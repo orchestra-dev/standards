@@ -99,6 +99,11 @@ class CompilerScope(StrEnum):
     OTHER = auto()
 
 
+def compiler_path(path: PurePath, *, cwd: str) -> str:
+    filename = absolute(path.as_posix(), cwd=cwd)
+    return normalized(filename)
+
+
 def scoped(
     rules: FileRules,
     *,
@@ -110,7 +115,7 @@ def scoped(
     files = FrozenList(
         file
         for file in rules.files
-        if (normalized(absolute(file.as_posix(), cwd=cwd_text)) in root_files)
+        if (compiler_path(file, cwd=cwd_text) in root_files)
         == (scope is CompilerScope.ROOT)
     )
     return (
@@ -160,7 +165,7 @@ def overrides_for_root[V](
 ) -> FrozenOrderedDict[str, str]:
     directory = PurePosixPath(project_config).parent
     linted = FrozenOrderedSet(
-        normalized(absolute(path.as_posix(), cwd=directory.as_posix()))
+        compiler_path(path, cwd=directory.as_posix())
         for scope in program
         for path in scope.files
     )
@@ -189,13 +194,13 @@ def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
         case Err(error):
             return Err(error)
         case _:
+            merged_path = normalized(given.merged_path.as_posix())
             directory = PurePosixPath(
-                normalized(given.merged_path.as_posix()),
+                merged_path,
             ).parent.as_posix()
             return Ok(
                 FrozenList(
-                    normalized(absolute(file.as_posix(), cwd=directory))
-                    for file in config.value
+                    compiler_path(file, cwd=directory) for file in config.value
                 ),
             )
 
@@ -287,7 +292,8 @@ def overlay(
     )
 
     def listed(configs: Iterable[OrderedMapping[str, object]]) -> Outcome:
-        return listing(FrozenList(map(encoded, configs)))
+        lines = FrozenList(map(encoded, configs))
+        return listing(lines)
 
     configs = yield from parts
     return listed(configs)

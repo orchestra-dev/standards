@@ -218,13 +218,14 @@ def configured(texts: OrderedMapping[str, str], *files: str) -> Outcome:
         cwd="/work",
         files=FrozenList(map(PurePosixPath, files)),
     )
+    result = oxlint_config(
+        setup,
+        read=oxlint_read(texts),
+        templates=oxlint_templates(),
+        exceptions=excepted(texts),
+    )
     return ok(
-        oxlint_config(
-            setup,
-            read=oxlint_read(texts),
-            templates=oxlint_templates(),
-            exceptions=excepted(texts),
-        ),
+        result,
     )
 
 
@@ -258,10 +259,9 @@ def group(override: ImportOverride) -> FrozenList[str]:
 def scope(
     override: ImportOverride | UiOverride,
 ) -> tuple[FrozenList[str], FrozenList[str]]:
-    return (
-        FrozenList(map(str, override.get("files"))),
-        FrozenList(map(str, override.get("excludeFiles"))),
-    )
+    files = override.get("files")
+    excluded = override.get("excludeFiles")
+    return FrozenList(map(str, files)), FrozenList(map(str, excluded))
 
 
 TOOLING: Final = (
@@ -298,7 +298,8 @@ def test_oxlint_config_reads_the_sources_and_their_manifests() -> None:
 
 
 def test_each_package_restricts_imports_in_its_files_alone() -> None:
-    scopes = FrozenList(map(scope, overrides(NESTED, *NESTED_FILES)))
+    configured_imports = overrides(NESTED, *NESTED_FILES)
+    scopes = FrozenList(map(scope, configured_imports))
     assert scopes == (
         (
             ("**",),
@@ -443,7 +444,8 @@ def test_each_ui_package_bans_browser_globals_in_its_files() -> None:
     })
     outcome = configured(texts, "a/x.tsx", "b/y.tsx")
     config = outcome.writes.get(OXLINT_IMPORTS, "")
-    assert FrozenList(map(scope, ui_bans(config))) == (
+    restrictions = ui_bans(config)
+    assert FrozenList(map(scope, restrictions)) == (
         (("a/**",), TOOLING),
         (("b/**",), TOOLING),
         (("a/src/main.tsx", "b/src/main.tsx"), TOOLING),
@@ -893,10 +895,11 @@ def test_a_relative_import_leaving_the_project_is_not_restricted() -> None:
 
 def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
     texts = FrozenOrderedDict.of({"packages/a/package.json": "["})
+    package = layering.package_at(
+        manifests(texts), folder=PurePosixPath("packages/a")
+    )
     assert refusal(
-        layering.package_at(
-            manifests(texts), folder=PurePosixPath("packages/a")
-        ),
+        package,
     ).startswith("packages/a/package.json: ")
 
 
@@ -925,10 +928,14 @@ def browser_bans(*names: str) -> FrozenOrderedDict[str, JsonValue]:
 
 def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
     files = ("packages/app/c.tsx", "packages/io/a.ts")
+    located = layering.placed(
+        map(PurePosixPath, files), manifests=manifests(SPLIT)
+    )
     placements = ok(
-        layering.placed(map(PurePosixPath, files), manifests=manifests(SPLIT)),
+        located,
     ).placements
-    assert FrozenList(ui_bans(layering.ui_overrides(placements))) == (
+    configured_ui = layering.ui_overrides(placements)
+    assert FrozenList(ui_bans(configured_ui)) == (
         FrozenOrderedDict.of({
             "files": declared_globs(("packages/app/**",)),
             "excludeFiles": declared_globs(TOOLING),
@@ -944,8 +951,11 @@ def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
 
 def test_only_a_shell_package_may_import_node_modules() -> None:
     files = ("packages/app/c.tsx", "packages/io/a.ts")
+    located = layering.placed(
+        map(PurePosixPath, files), manifests=manifests(SPLIT)
+    )
     placements = ok(
-        layering.placed(map(PurePosixPath, files), manifests=manifests(SPLIT)),
+        located,
     ).placements
     override = layering.shell_overrides(placements)
     assert decode_json(

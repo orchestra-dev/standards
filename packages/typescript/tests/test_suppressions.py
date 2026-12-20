@@ -28,10 +28,11 @@ def found(
     texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
+    sources = sources_of(STANDARD_POLICY, texts=texts)
     issues = FrozenList(
         suppressions(
             ExceptedSources(
-                parsed=sources_of(STANDARD_POLICY, texts=texts),
+                parsed=sources,
                 exceptions=exceptions,
             ),
         ),

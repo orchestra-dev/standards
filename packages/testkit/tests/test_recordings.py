@@ -28,23 +28,23 @@ from standards_testkit.recordings import (
 from standards_testkit.shells import AT_PINS, faked
 from standards_testkit.worktrees import repository, write
 
+SOURCES: Final = FrozenOrderedDict.of({"src/a.py": "import os\n"})
 CASE: Final = Case(
     rule="F401",
     check="lint",
-    files=FrozenOrderedDict(
-        fixture_files(FrozenOrderedDict.of({"src/a.py": "import os\n"}))
-    ),
+    files=FrozenOrderedDict(fixture_files(SOURCES)),
     record="unused-import",
 )
 
 
 def recording(version: str) -> str:
+    record = Recording(
+        tools=FrozenOrderedDict.of({"OXLINT": version}),
+        outputs=FrozenOrderedDict(),
+    )
     return ok(
         encoded(
-            Recording(
-                tools=FrozenOrderedDict.of({"OXLINT": version}),
-                outputs=FrozenOrderedDict(),
-            ),
+            record,
         )
     )
 

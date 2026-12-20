@@ -19,15 +19,16 @@ RESHAPE: Final = (
 
 def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
     files = FrozenList(path for path in texts if path != "exceptions.toml")
-    return lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(files),
-            ),
-            texts,
+    outcome = policy_run(
+        Policy(
+            configuration=TYPESCRIPT,
+            standards=STD,
+            files=posix_paths(files),
         ),
+        texts,
+    )
+    return lines(
+        outcome,
     )
 
 

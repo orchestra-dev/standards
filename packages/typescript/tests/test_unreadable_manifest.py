@@ -47,8 +47,9 @@ def test_the_pin_check_names_a_package_json_not_in_utf8(tmp_path: Path) -> None:
     loaded = languages().get("typescript")
     assert loaded is not None
     given = shells.shell(project)
+    profile = ok(loaded())
     started = started_run(
-        ok(loaded()),
+        profile,
         part=Part(language="typescript", path=PurePosixPath()),
         selection=Selection(mode="run"),
         shell=given,

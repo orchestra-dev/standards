@@ -24,11 +24,12 @@ def stryker_config_of(
 
 
 def test_a_stryker_config_rejects_non_string_globs() -> None:
+    payload = dumps(
+        FrozenOrderedDict.of({"mutate": FrozenList(("src/**", 3))}),
+        default=dict,
+    )
     result = stryker_config_of(
-        dumps(
-            FrozenOrderedDict.of({"mutate": FrozenList(("src/**", 3))}),
-            default=dict,
-        ),
+        payload,
         path=PurePosixPath("stryker.json"),
     )
     assert isinstance(result, Err)

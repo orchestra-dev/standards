@@ -36,7 +36,10 @@ def test_a_lock_of_every_tool_at_its_pin_matches() -> None:
     assert lock_mismatch(lock_at(PINNED, PINNED), pins=PINS) is None
 
 
-@pytest.mark.parametrize(("package", "name"), FrozenList(LOCKED.items()))
+LOCKED_TOOLS: Final = FrozenList(LOCKED.items())
+
+
+@pytest.mark.parametrize(("package", "name"), LOCKED_TOOLS)
 def test_each_tool_is_checked_against_its_own_pin(
     package: str,
     name: PinName,
@@ -82,7 +85,5 @@ def test_a_lock_that_declares_nothing_locks_the_first_tool_at_nothing() -> None:
     (first, name), *_ = LOCKED.items()
     pin = PINS.version(name)
     expected = f"locks {first} at nothing and {pin}, not {name}={pin}"
-    assert (
-        lock_mismatch(lock_at(FrozenOrderedDict(), PINNED), pins=PINS)
-        == expected
-    )
+    lock = lock_at(FrozenOrderedDict(), PINNED)
+    assert lock_mismatch(lock, pins=PINS) == expected

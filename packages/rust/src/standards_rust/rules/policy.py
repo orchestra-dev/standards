@@ -81,7 +81,8 @@ WRAPPERS: Final = FrozenOrderedSet((
 
 def unwrapped(node: SyntaxNode) -> SyntaxNode:
     if node.type in WRAPPERS:
-        return unwrapped(next(reversed(node.named_children)))
+        inner = next(reversed(node.named_children))
+        return unwrapped(inner)
     return node
 
 
@@ -286,10 +287,11 @@ def test_module_issues(
 
 def source_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     for file, source in sources.items():
+        preserved = FrozenList(kept(source))
         yield from file_issues(
             file,
             source=source,
-            kept=FrozenList(kept(source)),
+            kept=preserved,
             failures=FrozenOrderedDict(
                 (comment, failure(comment)) for comment in source.comments
             ),

@@ -17,6 +17,11 @@ from tests.compiler import host_capabilities
 from tests.crates import MANIFEST, crate
 
 
+def compiler_verdict(project: Path) -> Verdict:
+    given = real(project, tools=SUBPROCESSES)
+    return completed(checked(given))
+
+
 def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
     crate(
         tmp_path,
@@ -35,7 +40,7 @@ def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
             "pub fn checked(input: Input) -> Input { Ok(input?) }\n"
         ),
     )
-    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(tmp_path)
     assert FrozenList(
         (finding.rule, finding.line) for finding in verdict.findings
     ) == FrozenList((
@@ -134,7 +139,7 @@ def test_feature_and_test_targets_provide_separate_evidence(
     _ = (tmp_path / "Cargo.toml").write_text(
         MANIFEST + "\n[features]\noptional = []\n"
     )
-    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(tmp_path)
     assert isinstance(verdict.status, Failed)
     assert sites(verdict) == (
         ("discarded-result-error", 2),
@@ -164,7 +169,7 @@ def test_numeric_choices_report_writes_with_the_resolved_field_name(
             "}\n"
         ),
     )
-    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (
         ("numeric-choice", 7),
         ("numeric-choice", 8),
@@ -193,7 +198,7 @@ def test_trait_advice_uses_resolved_implementations(tmp_path: Path) -> None:
             "pub fn first(readings: &dyn Readings) -> u8 { readings.first() }\n"
         ),
     )
-    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (
         ("impl-trait", 3),
         ("impl-trait", 8),
@@ -310,7 +315,7 @@ pub fn discarded(flag: bool) -> Unrelated {
 }
 """,
     )
-    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (("numeric-choice", 9),)
     assert any("`bytes`" in finding.message for finding in verdict.findings)
 
@@ -343,7 +348,7 @@ pub fn project(out: &mut Vec<Reading>, enabled: bool, events: &[u8]) {
 }
 """,
     )
-    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (("numeric-choice", 14), ("numeric-choice", 16))
     audio, stored = verdict.findings
     assert "`mix.echo_enabled`" in audio.message
@@ -401,7 +406,7 @@ pub fn ignored(flag: bool) -> Unrelated { Unrelated::quantity(i64::from(flag)) }
         MANIFEST
         + '\n[dependencies]\nreadings = { path = "../measurements", package = "measurements" }\n'
     )
-    verdict = completed(checked(real(project, tools=SUBPROCESSES)))
+    verdict = compiler_verdict(project)
     assert sites(verdict) == (
         ("numeric-choice", 4),
         ("numeric-choice", 8),

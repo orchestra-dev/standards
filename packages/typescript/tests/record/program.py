@@ -83,9 +83,8 @@ def oxlint_items(
         else 0,
     )
     for item in items:
-        rules = FrozenList(
-            lint_rules(typescript.lint_diagnostic(item), rules=(rule,))
-        )
+        diagnostic = typescript.lint_diagnostic(item)
+        rules = FrozenList(lint_rules(diagnostic, rules=(rule,)))
         if not rules:
             message = "Oxlint reported a failure without a rule code"
             raise ValueError(message)

@@ -177,7 +177,8 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
         record("nowhere", spans=(span(variant=SecondarySpan),)),
         record("aborting due to 1 previous error"),
     )
-    assert FrozenList(clippy_findings(PurePosixPath(ROOT), messages=found)) == (
+    root = PurePosixPath(ROOT)
+    assert FrozenList(clippy_findings(root, messages=found)) == (
         Finding(
             rule="clippy::unwrap_used",
             message="used `unwrap()`",
@@ -195,20 +196,19 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
 
 def test_compiler_messages_decode_the_diagnostic() -> None:
     (found,) = messages(record("x", spans=(span(line=None),), rendered="r"))
+    payload = dumps(
+        FrozenOrderedDict.of({
+            "message": "x",
+            "level": "error",
+            "code": FrozenOrderedDict.of({"code": "clippy::unwrap_used"}),
+            "spans": FrozenList((span(line=None),)),
+            "rendered": "r",
+        }),
+        default=dict,
+    )
     assert found.message == payloads.diagnostic(
         decode_json(
-            dumps(
-                FrozenOrderedDict.of({
-                    "message": "x",
-                    "level": "error",
-                    "code": FrozenOrderedDict.of({
-                        "code": "clippy::unwrap_used"
-                    }),
-                    "spans": [span(line=None)],
-                    "rendered": "r",
-                }),
-                default=dict,
-            ),
+            payload,
             schema=payloads.DiagnosticFields,
         ),
     )

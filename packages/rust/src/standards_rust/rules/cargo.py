@@ -291,16 +291,18 @@ def members_of(
     root: PurePosixPath,
 ) -> Iterator[Package]:
     names = FrozenOrderedDict((found, member.name) for member, found in folders)
+
+    def dependencies(member: CargoPackage) -> Iterator[str]:
+        for source in member.dependency_paths:
+            path = normalized_path(source.as_posix())
+            if (name := names.get(path)) is not None:
+                yield name
+
     return (
         Package(
             name=member.name,
             path=relative(found, root=root),
-            dependencies=FrozenList(
-                name
-                for source in member.dependency_paths
-                if (name := names.get(normalized_path(source.as_posix())))
-                is not None
-            ),
+            dependencies=FrozenList(dependencies(member)),
         )
         for member, found in folders
     )

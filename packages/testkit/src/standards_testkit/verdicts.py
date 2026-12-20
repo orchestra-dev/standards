@@ -22,6 +22,7 @@ def ran(
         case Whole(run=run):
             return completed(run(given))
         case PerDefinition(run=run):
-            return completed(run(given, definitions=FrozenList(definitions)))
+            work = run(given, definitions=FrozenList(definitions))
         case step:
-            return completed(step(given, selected=FrozenList(selected)))
+            work = step(given, selected=FrozenList(selected))
+    return completed(work)

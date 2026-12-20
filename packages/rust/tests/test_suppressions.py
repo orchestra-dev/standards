@@ -23,10 +23,11 @@ def found(
     texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
+    sources = sources_of(STANDARD_POLICY, texts=texts)
     issues = FrozenList(
         suppressions(
             ExceptedSources(
-                parsed=sources_of(STANDARD_POLICY, texts=texts),
+                parsed=sources,
                 exceptions=exceptions,
             ),
         ),
@@ -108,8 +109,9 @@ def test_used_attributes() -> None:
         "a.rs": RUST,
         "b.py": '#[expect(clippy::c, reason = "x")]',
     })
+    sources = sources_of(STANDARD_POLICY, texts=texts)
     assert FrozenList(
-        used_attributes(sources_of(STANDARD_POLICY, texts=texts)),
+        used_attributes(sources),
     ) == (("a.rs", "clippy::a"), ("a.rs", "clippy::b"))
 
 

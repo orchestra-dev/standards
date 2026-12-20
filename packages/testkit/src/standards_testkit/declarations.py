@@ -47,4 +47,5 @@ def package_schema_names(package: ModuleType) -> Iterator[str]:
 
 
 def declared_schema_names(*packages: ModuleType) -> Iterator[str]:
-    return chain.from_iterable(FrozenList(map(package_schema_names, packages)))
+    groups = FrozenList(map(package_schema_names, packages))
+    return chain.from_iterable(groups)

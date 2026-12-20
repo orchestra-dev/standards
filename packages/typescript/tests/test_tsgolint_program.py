@@ -39,35 +39,37 @@ def fake_tsgolint(project: Path) -> Path:
 def launcher_of(project: Path, source: str) -> Path:
     root = project.as_posix()
     merged = project / "merged.json"
-    _ = merged.write_text(
-        dumps(
-            FrozenOrderedDict.of({
-                "extends": FrozenList((
-                    f"{root}/tsconfig.json",
-                    "/standard/tsconfig.base.json",
-                )),
-                "compilerOptions": FrozenOrderedDict.of({
-                    "typeRoots": FrozenList((f"{root}/node_modules/@types",)),
-                }),
+    configuration = dumps(
+        FrozenOrderedDict.of({
+            "extends": FrozenList((
+                f"{root}/tsconfig.json",
+                "/standard/tsconfig.base.json",
+            )),
+            "compilerOptions": FrozenOrderedDict.of({
+                "typeRoots": FrozenList((f"{root}/node_modules/@types",)),
             }),
-            default=dict,
-        ),
+        }),
+        default=dict,
+    )
+    _ = merged.write_text(
+        configuration,
     )
     _ = (project / "tsconfig.json").write_text('{"include": ["src"]}\n')
     included = project / "included.txt"
     _ = included.write_text(f"{source}\n")
     resolved = project / "resolved.json"
     _ = resolved.write_text('{"files": []}')
+    launcher = dumps(
+        FrozenOrderedDict.of({
+            "binary": str(fake_tsgolint(project)),
+            "merged": str(merged),
+            "included": str(included),
+            "resolved": str(resolved),
+        }),
+        default=dict,
+    )
     _ = (project / "launcher.json").write_text(
-        dumps(
-            FrozenOrderedDict.of({
-                "binary": str(fake_tsgolint(project)),
-                "merged": str(merged),
-                "included": str(included),
-                "resolved": str(resolved),
-            }),
-            default=dict,
-        ),
+        launcher,
     )
     return project / "launcher"
 

@@ -25,14 +25,18 @@ def documents(data: bytes) -> FrozenList[Document]:
 
 
 def test_index_reads_each_document_and_its_occurrences() -> None:
+    first_document = document(
+        PurePosixPath("a/src/lib.rs"), occurrence(3, 7, "s", 1)
+    )
+    second_document = document(
+        PurePosixPath("b/src/lib.rs"), occurrence(30, 2, "t", 2)
+    )
     data = (
         sized(1, b"metadata")
-        + sized(
-            2, document(PurePosixPath("a/src/lib.rs"), occurrence(3, 7, "s", 1))
-        )
+        + sized(2, first_document)
         + sized(
             2,
-            document(PurePosixPath("b/src/lib.rs"), occurrence(30, 2, "t", 2)),
+            second_document,
         )
     )
     assert documents(data) == (
@@ -59,16 +63,19 @@ def test_index_reads_each_document_and_its_occurrences() -> None:
 FIXED: Final = tagged(9, 1) + b"\xff" * 8 + tagged(9, 5) + b"\xff" * 4
 
 
+UNPACKED: Final = document(
+    PurePosixPath("x.rs"),
+    number(1, 500) + number(1, 9) + sized(2, b"s") + FIXED,
+)
+
+
 @pytest.mark.parametrize(
     ("data", "expected"),
     FrozenList((
         (
             sized(
                 2,
-                document(
-                    PurePosixPath("x.rs"),
-                    number(1, 500) + number(1, 9) + sized(2, b"s") + FIXED,
-                ),
+                UNPACKED,
             )
             + FIXED,
             Document(

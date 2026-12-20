@@ -262,38 +262,32 @@ def nearest(
     )
 
 
+@std.result.do
 def placed(
     files: Iterable[PurePosixPath],
     *,
     manifests: Manifests,
-) -> Result[Placed, Malformed]:
+) -> std.result.Steps[Placed, Malformed]:
     paths = FrozenOrderedSet(manifests)
-    match found := collected(
-        Ok((file, at.value))
-        if isinstance(
-            at := package_at(
-                manifests,
-                folder=nearest(file, manifests=paths),
-            ),
-            Ok,
+
+    @std.result.do
+    def locate(
+        file: PurePosixPath,
+    ) -> std.result.Steps[tuple[PurePosixPath, Package | Unknown], Malformed]:
+        package = yield from package_at(
+            manifests, folder=nearest(file, manifests=paths)
         )
-        else Err(at.error)
-        for file in files
-    ):
-        case Err(error):
-            return Err(error)
-        case _:
-            located = found.value
-    return Ok(
-        Placed(
-            placements=FrozenList(
-                Placement(file=file, package=at)
-                for file, at in located
-                if isinstance(at, Package)
-            ),
-            unknown=FrozenOrderedSet(
-                at for _, at in located if not isinstance(at, Package)
-            ),
+        return file, package
+
+    located = yield from collected(map(locate, files))
+    return Placed(
+        placements=FrozenList(
+            Placement(file=file, package=at)
+            for file, at in located
+            if isinstance(at, Package)
+        ),
+        unknown=FrozenOrderedSet(
+            at for _, at in located if not isinstance(at, Package)
         ),
     )
 
@@ -378,7 +372,8 @@ def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:
         )
         for placement in found.placements
     )
-    return listing((dumps(FrozenList(map(asdict, items)), default=str),))
+    records = FrozenList(map(asdict, items))
+    return listing((dumps(records, default=str),))
 
 
 def outer_files(
@@ -388,7 +383,8 @@ def outer_files(
 ) -> Result[FrozenList[str], Malformed]:
     match layer_map:
         case Err(error):
-            return Err(error.at(path.as_posix()))
+            failure = error.at(path.as_posix())
+            return Err(failure)
         case _:
             return Ok(
                 FrozenList(
@@ -820,23 +816,20 @@ def adjusted(
     exceptions: Exceptions,
     texts: OrderedMapping[PurePosixPath, str],
 ) -> OrderedMapping[FileRules, FrozenList[str]]:
-    policies = FrozenList(
-        (
-            FileRules(
-                package=placement.package,
-                allowed=FrozenList(
-                    allowed_imports(placement, exceptions=exceptions)
-                ),
-                relative=FrozenOrderedSet(
-                    relative_imports(
-                        placement,
-                        packages=packages,
-                        source=texts.get(placement.file),
-                    )
-                ),
+    def file_rules(placement: Placement) -> FileRules:
+        source = texts.get(placement.file)
+        return FileRules(
+            package=placement.package,
+            allowed=FrozenList(
+                allowed_imports(placement, exceptions=exceptions)
             ),
-            placement.file.as_posix(),
+            relative=FrozenOrderedSet(
+                relative_imports(placement, packages=packages, source=source)
+            ),
         )
+
+    policies = FrozenList(
+        (file_rules(placement), placement.file.as_posix())
         for placement in placements
     )
     return FrozenOrderedDict(
@@ -870,19 +863,18 @@ def import_overrides(
         for package in packages
         if (rule := layer_rule(package, packages=packages)) is not None
     )
-    per_file = "".join(
-        scoped(
-            files,
-            excluded=(),
-            rules=imports(
-                layer_rule(
-                    policy.package,
-                    packages=packages,
-                    allowed=policy.allowed,
-                    relative=policy.relative,
-                ),
-            ),
+
+    def policy_imports(policy: FileRules) -> str:
+        rule = layer_rule(
+            policy.package,
+            packages=packages,
+            allowed=policy.allowed,
+            relative=policy.relative,
         )
+        return imports(rule)
+
+    per_file = "".join(
+        scoped(files, excluded=(), rules=policy_imports(policy))
         for policy, files in adjusted(
             placed,
             packages=packages,
@@ -908,10 +900,15 @@ def in_ui(placed: Iterable[Placement], *, rules: str) -> str:
 
 def shell_overrides(placed: Iterable[Placement]) -> str:
     packages = packages_of(placed)
+
+    def exclusions(package: Package) -> str:
+        children = FrozenList(nested_in(package, packages=packages))
+        return dumps(children)
+
     return "".join(
         (
             f'\t\t{{"files": {dumps(FrozenList((folder_glob(package.folder),)))},'
-            f' "excludeFiles": {dumps(FrozenList(nested_in(package, packages=packages)))},'
+            f' "excludeFiles": {exclusions(package)},'
             f' "rules": {{"{NODE_MODULES_RULE}": "off"}}}},\n'
         )
         for package in packages

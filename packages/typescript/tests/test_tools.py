@@ -25,7 +25,8 @@ FIXTURE: Final = (
 def pins_checked(language: Language) -> Iterator[str]:
     loaded = languages().get(language)
     assert loaded is not None
-    declared = ok(ok(loaded()).tools(STANDARDS.as_posix(), project=FIXTURE))
+    declared_tools = ok(loaded()).tools(STANDARDS.as_posix(), project=FIXTURE)
+    declared = ok(declared_tools)
     return (tool.pin for tool in (*RUNTIME, *declared))
 
 
@@ -55,10 +56,13 @@ def required_version(invocation: Invocation) -> Finished:
 
 
 def probed(project: Path, pin: str) -> str:
+    declared_tools = typescript.tools(
+        STANDARDS.as_posix(), project=str(project)
+    )
     probes = FrozenList(
         tool
         for tool in ok(
-            typescript.tools(STANDARDS.as_posix(), project=str(project)),
+            declared_tools,
         )
         if tool.pin == pin
     )

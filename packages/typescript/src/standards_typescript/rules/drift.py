@@ -118,6 +118,10 @@ def severity_of(value: RuleSetting | None) -> Severity:
     return rule_severity(value) or "off"
 
 
+def setting_rank(value: RuleSetting | None) -> int:
+    return oxlint_rank(severity_of(value))
+
+
 def weaker(
     path: PurePosixPath,
     *,
@@ -230,11 +234,13 @@ def oxlint_drift(
         project=by_printed(actual),
     )
     for rule in RESTRICTED:
+        required = restricted(wanted.get(rule))
+        configured = restricted(actual.get(rule))
         yield from missing(
             path,
             key=f"rules.{printed(rule)}",
-            standard=restricted(wanted.get(rule)),
-            project=restricted(actual.get(rule)),
+            standard=required,
+            project=configured,
         )
     standard_overrides = oxlint_overrides(standard)
     yield from (
@@ -249,8 +255,7 @@ def oxlint_drift(
         )
         for found in oxlint_overrides(project)
         if found not in standard_overrides
-        and oxlint_rank(found.setting)
-        < oxlint_rank(severity_of(wanted.get(found.rule)))
+        and oxlint_rank(found.setting) < setting_rank(wanted.get(found.rule))
     )
     options = project.options
     yield from (
@@ -355,8 +360,9 @@ def oxlint_settings_drift(
     )
     match wanted & project:
         case Ok((wanted_config, project_config)):
+            issues = oxlint_drift(wanted_config, project=project_config)
             return Ok(
-                FrozenList(oxlint_drift(wanted_config, project=project_config)),
+                FrozenList(issues),
             )
         case failed:
             return Err(failed.error)
@@ -522,6 +528,7 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
             return Err(error)
         case _:
             configured = found_config.value
+    files = FrozenList(map(str, snapshot.files))
     refused = FrozenList(
         refusal(
             configured.path,
@@ -534,9 +541,7 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 " exception for them with its reason"
             ),
         )
-        for found in refusals(
-            configured.table, files=FrozenList(map(str, snapshot.files))
-        )
+        for found in refusals(configured.table, files=files)
     )
     pnpm = FrozenList(
         (
@@ -555,36 +560,22 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     return Ok(refused + pnpm)
 
 
+@std.result.do
 def stryker_config_drift(
     snapshot: Snapshot,
-) -> Result[FrozenList[Issue], Malformed]:
+) -> std.result.Steps[FrozenList[Issue], Malformed]:
     if STRYKER not in snapshot.project:
-        return Ok(FrozenList())
-    standard = stryker_config_of(
-        recorded(
-            snapshot,
-            schema=STRYKER_FIELDS,
-            source=snapshot.standards.get(STRYKER_STANDARD),
-        ),
+        return FrozenList()
+
+    def configuration(source: str | None) -> Result[StrykerConfig, Malformed]:
+        document = recorded(snapshot, schema=STRYKER_FIELDS, source=source)
+        return stryker_config_of(document)
+
+    standard = yield from configuration(
+        snapshot.standards.get(STRYKER_STANDARD)
     )
-    match standard:
-        case Err(error):
-            return Err(error)
-        case _:
-            project = stryker_config_of(
-                recorded(
-                    snapshot,
-                    schema=STRYKER_FIELDS,
-                    source=snapshot.project.get(STRYKER),
-                ),
-            )
-    match project:
-        case Err(error):
-            return Err(error)
-        case _:
-            return Ok(
-                FrozenList(stryker_drift(standard.value, project=project.value))
-            )
+    project = yield from configuration(snapshot.project.get(STRYKER))
+    return FrozenList(stryker_drift(standard, project=project))
 
 
 def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
@@ -600,19 +591,18 @@ def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 
     if vitest is None:
         return Ok(FrozenList())
-    return Ok(
-        FrozenList(
-            intensity(
-                PurePosixPath(vitest),
-                key="arbitrary",
-                setting="runs",
-                standard=vitest_runs(
-                    text(snapshot.standards, path=f"{folder}vitest.config.ts"),
-                ),
-                project=vitest_runs(text(snapshot.project, path=vitest)),
-            ),
-        ),
+    standard = vitest_runs(
+        text(snapshot.standards, path=f"{folder}vitest.config.ts")
     )
+    project = vitest_runs(text(snapshot.project, path=vitest))
+    issues = intensity(
+        PurePosixPath(vitest),
+        key="arbitrary",
+        setting="runs",
+        standard=standard,
+        project=project,
+    )
+    return Ok(FrozenList(issues))
 
 
 TYPESCRIPT_DRIFTS: Final = (
@@ -682,4 +672,5 @@ def oxlint_validate(
                     issue.rule, path=PurePosixPath(issue.location), item=UNNAMED
                 )
             )
-    return Ok(Outcome(lines=lines, status=int(bool(lines))))
+    status = int(bool(lines))
+    return Ok(Outcome(lines=lines, status=status))

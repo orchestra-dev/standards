@@ -179,7 +179,8 @@ def test_an_attribute_that_is_not_cfg_test_is_not_test_only() -> None:
 def test_each_cfg_predicate_says_whether_it_requires_test() -> None:
     (item,) = attribute_items("#[cfg(test, unix, all(test), all(unix))]\n")
     _, tree = attribute_of(item).named_children
-    assert FrozenList(map(requires_test, predicates(tree))) == (
+    conditions = predicates(tree)
+    assert FrozenList(map(requires_test, conditions)) == (
         True,
         False,
         True,

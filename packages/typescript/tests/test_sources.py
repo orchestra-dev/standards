@@ -73,13 +73,14 @@ def test_a_lint_disable_inside_a_typescript_string_is_no_suppression() -> None:
             "test_sources/a-lint-disable-inside-a-typescript-string-is-no-suppression.ts"
         ),
     })
-    assert FrozenList(
-        suppressions(
-            ExceptedSources(
-                parsed=sources_of(STANDARD_POLICY, texts=texts),
-                exceptions=load(None),
-            ),
+    found = suppressions(
+        ExceptedSources(
+            parsed=sources_of(STANDARD_POLICY, texts=texts),
+            exceptions=load(None),
         ),
+    )
+    assert FrozenList(
+        found,
     ) == (
         Issue(
             location="a.ts:2",

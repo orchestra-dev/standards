@@ -11,6 +11,7 @@ from std.collections import (
 )
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.values import Outcome
 
 from standards_typescript.languages.tsgolint import (
     CompilerOptions,
@@ -78,6 +79,15 @@ def given(resolved: Result[ResolvedConfig, Malformed]) -> Overlay:
         resolved=resolved_files(resolved),
         cwd=PurePosixPath("/p"),
     )
+
+
+def applied(
+    resolved: Result[ResolvedConfig, Malformed],
+    *,
+    payload: HeadlessPayload,
+) -> Result[Outcome, Malformed]:
+    program = Ok(headless_of(payload))
+    return overlay(given(resolved), headless=program)
 
 
 def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
@@ -154,8 +164,9 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
     resolved: ResolvedConfig = ResolvedConfig(
         files=FrozenList(("../p/src/a.ts", "../p/env.d.ts")),
     )
+    resolved_config = Ok(resolved)
     assert ok(
-        overlay(given(Ok(resolved)), headless=Ok(headless_of(PAYLOAD))),
+        applied(resolved_config, payload=PAYLOAD),
     ).lines == (root, other)
 
 
@@ -172,8 +183,9 @@ def test_a_root_program_without_declared_files_lists_only_the_linted() -> None:
         **MERGED,
         "extends": FrozenList((ORIGINAL, "/s/base.json")),
     })
+    resolved_config = Ok(ResolvedConfig())
     assert ok(
-        overlay(given(Ok(ResolvedConfig())), headless=Ok(headless_of(payload))),
+        applied(resolved_config, payload=payload),
     ).lines == (
         dumps(
             FrozenOrderedDict.of({
@@ -196,10 +208,8 @@ def test_a_root_program_without_declared_files_lists_only_the_linted() -> None:
 
 
 def test_an_overlay_without_a_resolved_root_config_is_refused() -> None:
-    found = overlay(
-        given(Err(Malformed(message="bad"))),
-        headless=Ok(headless_of(PAYLOAD)),
-    )
+    resolved_config = Err(Malformed(message="bad"))
+    found = applied(resolved_config, payload=PAYLOAD)
     assert found == Err(Malformed(message="bad"))
 
 
@@ -214,11 +224,9 @@ def test_an_overlay_without_root_files_leaves_the_resolved_config_unread() -> (
         ),
         overrides=None,
     )
+    resolved_config = Err(Malformed(message="bad"))
     assert ok(
-        overlay(
-            given(Err(Malformed(message="bad"))),
-            headless=Ok(headless_of(payload)),
-        ),
+        applied(resolved_config, payload=payload),
     ).lines == (
         dumps(
             FrozenOrderedDict.of({

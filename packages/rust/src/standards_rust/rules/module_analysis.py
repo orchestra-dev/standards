@@ -86,7 +86,7 @@ class ModuleReport:
 
 
 def unconditional(item: SyntaxNode) -> bool:
-    return coverage(FrozenList(attributes(item))) is Coverage.COMPLETE
+    return coverage(attributes(item)) is Coverage.COMPLETE
 
 
 def exports(module: Module) -> Iterator[Import]:
@@ -122,16 +122,18 @@ def flattening(module: Module, modules: Modules) -> Iterator[Flattening]:
         if (child := owner(leaf, module, modules=modules)) is not None
     )
     children = FrozenOrderedSet(child for child, _, _ in leaves)
-    if len(children) > 1 and module.coverage is Coverage.COMPLETE:
-        yield Flattening(
-            path=module.file,
-            line=module.body.start_point.row + 1,
-            root=module.root,
-            module=crate_path(module.path),
-            children=FrozenList(map(crate_path, sorted(children))),
-            leaves=len(leaves),
-            globs=sum(name == GLOB for _, name, _ in leaves),
-        )
+    if len(children) <= 1 or module.coverage is not Coverage.COMPLETE:
+        return
+    ordered = sorted(children)
+    yield Flattening(
+        path=module.file,
+        line=module.body.start_point.row + 1,
+        root=module.root,
+        module=crate_path(module.path),
+        children=FrozenList(map(crate_path, ordered)),
+        leaves=len(leaves),
+        globs=sum(name == GLOB for _, name, _ in leaves),
+    )
 
 
 def imported_name(module: Module) -> Import | None:
@@ -194,11 +196,8 @@ def direct_path(
         return Restricted(owner=hidden)
     if interface_coverage(origin) is not Coverage.COMPLETE:
         return None
-    return (
-        crate_path(target)
-        if defines_public_name(origin, next(reversed(target)))
-        else None
-    )
+    name = next(reversed(target))
+    return crate_path(target) if defines_public_name(origin, name) else None
 
 
 def available_name(parent: Module, name: str) -> bool:

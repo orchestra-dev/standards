@@ -90,15 +90,18 @@ def first_line(text: str) -> str:
     return first
 
 
-def relative(root: PurePath, *, path: PurePosixPath) -> PurePosixPath:
-    folder = PurePosixPath(normalized(root.as_posix()))
+def relative(root: PurePath, *, name: str) -> PurePosixPath:
+    directory = normalized(root.as_posix())
+    folder = PurePosixPath(directory)
+    path = PurePosixPath(normalized(name))
     if path != folder and path.is_relative_to(folder):
         return path.relative_to(folder)
     return path
 
 
 def failed_test(path: PurePosixPath, *, case: VitestCase) -> Finding:
-    failure = first_line(next(iter(case.failure_messages), ""))
+    message = next(iter(case.failure_messages), "")
+    failure = first_line(message)
     return Finding(
         rule="vitest",
         message=f"{case.full_name}: {failure}" if failure else case.full_name,
@@ -108,7 +111,7 @@ def failed_test(path: PurePosixPath, *, case: VitestCase) -> Finding:
 
 
 def test_file(root: PurePath, *, file: VitestFile) -> FrozenList[Finding]:
-    path = relative(root, path=PurePosixPath(normalized(file.name)))
+    path = relative(root, name=file.name)
     cases = FrozenList(
         failed_test(path, case=case)
         for case in file.assertion_results
@@ -139,7 +142,7 @@ def file_seconds(start_ms: float | None, *, end_ms: float | None) -> int | None:
 
 
 def test_scope(file: VitestFile, *, root: PurePath) -> ScopeName:
-    path = relative(root, path=PurePosixPath(normalized(file.name)))
+    path = relative(root, name=file.name)
     return ScopeName(path.as_posix())
 
 

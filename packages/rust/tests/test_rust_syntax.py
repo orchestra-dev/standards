@@ -24,8 +24,9 @@ fn packet() {
 }
 """,
     )
+    files = FrozenOrderedDict.of({"src/lib.rs": source})
     issues = FrozenList(
-        type_issues(FrozenOrderedDict.of({"src/lib.rs": source}), bans=BANS),
+        type_issues(files, bans=BANS),
     )
     assert FrozenList(issue.location for issue in issues) == (
         "src/lib.rs:1",
@@ -51,8 +52,9 @@ fn f() {
 }
 """,
     )
+    files = FrozenOrderedDict.of({"src/lib.rs": source})
     issues = FrozenList(
-        type_issues(FrozenOrderedDict.of({"src/lib.rs": source}), bans=bans),
+        type_issues(files, bans=bans),
     )
     assert FrozenList(
         (issue.location, issue.message) for issue in issues
@@ -71,16 +73,18 @@ fn f() {
 
 def test_importing_a_member_of_a_disallowed_type_is_caught() -> None:
     source = rust_source("use serde_json::{Value::Null};\n")
+    files = FrozenOrderedDict.of({"src/lib.rs": source})
     issues = FrozenList(
-        type_issues(FrozenOrderedDict.of({"src/lib.rs": source}), bans=BANS),
+        type_issues(files, bans=BANS),
     )
     assert FrozenList(issue.location for issue in issues) == ("src/lib.rs:1",)
 
 
 def test_only_rust_files_are_checked() -> None:
     source = rust_source("use serde_json::Value;\n")
+    files = FrozenOrderedDict.of({"src/lib.txt": source})
     assert not FrozenList(
-        type_issues(FrozenOrderedDict.of({"src/lib.txt": source}), bans=BANS),
+        type_issues(files, bans=BANS),
     )
 
 
@@ -95,8 +99,9 @@ fn f() {
 }
 """,
     )
+    files = FrozenOrderedDict.of({"src/lib.rs": source})
     issues = FrozenList(
-        assertion_issues(FrozenOrderedDict.of({"src/lib.rs": source})),
+        assertion_issues(files),
     )
     assert FrozenList((issue.location, issue.rule) for issue in issues) == (
         ("src/lib.rs:2", "assert-comparison"),
@@ -130,15 +135,17 @@ fn f() {
 }
 """,
     )
+    files = FrozenOrderedDict.of({"src/lib.rs": source})
     assert not FrozenList(
-        assertion_issues(FrozenOrderedDict.of({"src/lib.rs": source})),
+        assertion_issues(files),
     )
 
 
 def test_assertions_are_checked_only_in_rust_files() -> None:
     source = rust_source("fn f() { assert!(left != right); }")
+    files = FrozenOrderedDict.of({"README.md": source})
     assert not FrozenList(
-        assertion_issues(FrozenOrderedDict.of({"README.md": source})),
+        assertion_issues(files),
     )
 
 

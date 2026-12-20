@@ -223,16 +223,17 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
 
 
 def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
+    units = replace(
+        CRATES,
+        grain=resolved_inputs.workspace(context),
+        config=FrozenList((*CRATES.config, *check.units.config)),
+        configs=CRATES.configs | check.units.configs,
+    )
     return replace(
         check,
         run=Whole(run=partial(enforced, scans=scans)),
         checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
-        units=replace(
-            CRATES,
-            grain=resolved_inputs.workspace(context),
-            config=FrozenList((*CRATES.config, *check.units.config)),
-            configs=CRATES.configs | check.units.configs,
-        ),
+        units=units,
         options=CheckOptions(toolchain=Toolchain.PINNED),
         shipped=check.shipped
         + resolved.source_paths()

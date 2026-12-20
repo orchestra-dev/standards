@@ -303,21 +303,22 @@ def package_payload(
             ),
         )
     name = package.name
-    return Ok(
-        PackagePayload(
-            name=name,
-            manifest_path=PurePosixPath(member.folder) / MANIFEST,
-            targets=FrozenList(targets(name, member=member)),
-            dependencies=FrozenList(
-                dependencies(
-                    root,
-                    member=member,
-                    shared=workspace.dependencies,
-                ),
+    payload = PackagePayload(
+        name=name,
+        manifest_path=PurePosixPath(member.folder) / MANIFEST,
+        targets=FrozenList(targets(name, member=member)),
+        dependencies=FrozenList(
+            dependencies(
+                root,
+                member=member,
+                shared=workspace.dependencies,
             ),
-            metadata=standards_of(package),
-            publish=published(package, workspace=workspace),
         ),
+        metadata=standards_of(package),
+        publish=published(package, workspace=workspace),
+    )
+    return Ok(
+        payload,
     )
 
 

@@ -187,9 +187,10 @@ def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
         ),
         path: '{"name": "hidden"}',
     })
+    files = tracked(PurePosixPath("package.json"), PurePosixPath(path))
     assert (
         scopes(
-            tracked(PurePosixPath("package.json"), PurePosixPath(path)),
+            files,
             manifests=manifests(texts),
         )
         == ()

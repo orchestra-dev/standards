@@ -41,7 +41,8 @@ RESOLVED: Final = FrozenOrderedDict.of({
 
 
 def scripts(project: Project) -> FrozenList[PurePosixPath]:
-    return FrozenList(matching(posix_paths(project), globs=typescript.SCRIPTS))
+    paths = posix_paths(project)
+    return FrozenList(matching(paths, globs=typescript.SCRIPTS))
 
 
 def output(case: Case, name: str) -> Recorded:
@@ -56,9 +57,10 @@ def text(case: Case, name: str) -> str:
 
 
 def audit(case: Case, report: str, scope: str) -> Audit:
+    listed = typescript.listed_paths(text(case, scope))
     return Audit(
         report=typescript.read_lint_report(text(case, report)),
-        scope=FrozenOrderedSet(typescript.listed_paths(text(case, scope))),
+        scope=FrozenOrderedSet(listed),
     )
 
 
@@ -133,10 +135,11 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
         for name in SCANS
         if (found := case.recorded.get(name)) is not None
     )
+    records = schemas.known(schemas.DECODERS, wanted=ast_grep.wanted(report))
     return ast_grep.run(
         ast_grep.Scanned(report=report, files=scripts(project)),
         exceptions=excepted(project),
-        records=schemas.known(schemas.DECODERS, wanted=ast_grep.wanted(report)),
+        records=records,
     )
 
 

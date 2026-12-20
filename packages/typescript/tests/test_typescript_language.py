@@ -321,9 +321,8 @@ class Node:
             output.partition("=") for output in after(argv, "--output-file")
         )
         (config,) = after(argv, "--config")
-        self.wrote(
-            Path(report), KNIP_CONFIGS.get(Path(config).name, "knip-audit")
-        )
+        label = KNIP_CONFIGS.get(Path(config).name, "knip-audit")
+        self.wrote(Path(report), label)
         self.wrote(Path(hints), "knip-hints")
         return self.said("knip", self.text("knip-text"))
 
@@ -426,7 +425,8 @@ def mutation_ran(
     context: Context,
     definitions: Iterable[Definition],
 ) -> Verdict:
-    return completed(mutated(context, definitions=FrozenList(definitions)))
+    selected = FrozenList(definitions)
+    return completed(mutated(context, definitions=selected))
 
 
 def test_the_typescript_language_is_declared() -> None:
@@ -494,6 +494,11 @@ def test_format_is_scoped_by_the_workspaces_unless_a_config_is_kept(
     assert not LANGUAGE.packages(context(root))
 
 
+def mutable_paths(root: Path) -> FrozenList[PurePosixPath]:
+    given = context(root)
+    return ok(mutable(given))
+
+
 def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
     root: Path,
 ) -> None:
@@ -509,7 +514,7 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
             ),
         }),
     )
-    declared = ok(mutable(context(root)))
+    declared = mutable_paths(root)
     assert declared == (
         PurePosixPath("packages/a/src/x.ts"),
         PurePosixPath("src/y.ts"),
@@ -522,14 +527,14 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
             )
         }),
     )
-    assert ok(mutable(context(root))) == declared
+    assert mutable_paths(root) == declared
     write(
         root,
         files=FrozenOrderedDict.of({
             "stryker.config.json": '{"mutate": ["src/**/*.ts"]}\n',
         }),
     )
-    assert ok(mutable(context(root))) == (PurePosixPath("src/y.ts"),)
+    assert mutable_paths(root) == (PurePosixPath("src/y.ts"),)
     write(
         root,
         files=FrozenOrderedDict.of({
@@ -774,9 +779,10 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
     tools: Path,
 ) -> None:
     node = Node()
+    runner = shells.faked(partial(node.run, tools.parent))
     defaults = nowhere(
         STANDARDS / "packages/typescript/src/standards_typescript/config",
-        shells.faked(partial(node.run, tools.parent)),
+        runner,
     )
     own = replace(defaults, logs=tools.parent / "logs")
     assert ran(own, "exceptions", FrozenList()) == Verdict(status=Passed())
@@ -1318,8 +1324,9 @@ def test_lint_passes_an_exception_the_audit_report_finds_a_problem_for(
     crashed = Node(
         texts=texts, statuses=FrozenOrderedDict.of({"oxlint-audit": 2})
     )
+    crash = ran(given(tools, crashed), "lint", FrozenList())
     assert isinstance(
-        ran(given(tools, crashed), "lint", FrozenList()).status,
+        crash.status,
         Failed,
     )
 
@@ -1527,8 +1534,11 @@ def test_the_tests_report_the_failures_in_vitest_json(npx: Path) -> None:
     assert ran(given(npx, empty), check, FrozenList()) == Verdict(
         status=Passed(),
     )
+    reporting = given(
+        npx, Node(texts=FrozenOrderedDict.of({"vitest": reported}))
+    )
     _ = ran(
-        given(npx, Node(texts=FrozenOrderedDict.of({"vitest": reported}))),
+        reporting,
         check,
         FrozenList(),
     )
@@ -1579,7 +1589,7 @@ def vitest_key(project: Path, *, test: str) -> str:
             standards_source=ExternalStandards(),
             version="1",
             shipped=Shipped(
-                paths=FrozenList(map(Path, declared.shipped)),
+                paths=FrozenList(Path(path) for path in declared.shipped),
                 home=STANDARDS,
                 root=project,
             ),
@@ -1617,7 +1627,8 @@ def check_keys(
         environment=FrozenOrderedDict(),
         languages=FrozenOrderedDict(((LANGUAGE.language, LANGUAGE.files),)),
     )
-    found = prepared(started, host=replace(host(project.parent), profile=None))
+    workspace = replace(host(project.parent), profile=None)
+    found = prepared(started, host=workspace)
     session = replace(found.session, installed_standards="fixture")
     current = initial(session, project=found.project, errors=FrozenList())
     assert not current.errors
@@ -1992,8 +2003,9 @@ def test_a_mutant_counts_for_the_innermost_function_that_holds_it(
         }),
     )
     node = Node(texts=FrozenOrderedDict.of({"stryker": reported}))
+    result = mutation_ran(given(npx, node), (outer, inner))
     assert isinstance(
-        mutation_ran(given(npx, node), (outer, inner)).status,
+        result.status,
         Passed,
     )
     log = (npx.parent / "logs/mutation.log").read_text(encoding="utf-8")
@@ -2024,7 +2036,7 @@ def test_mutation_wraps_the_stryker_config_the_project_keeps(
     assert (
         web_fixture(
             "test_typescript_language/mutation-wraps-the-stryker-config-the-project-keeps-template.ts"
-        ).replace("__VALUE__", str((npx / kept).resolve().as_uri()))
+        ).replace("__VALUE__", (npx / kept).resolve().as_uri())
         in config
     )
     assert ("configFile" in config) is kept.endswith(".json")
@@ -2053,8 +2065,10 @@ def test_mutation_fails_when_stryker_fails(
         texts=FrozenOrderedDict.of({"stryker": reported}),
         statuses=FrozenOrderedDict.of({"stryker": status}),
     )
-    assert isinstance(mutation_ran(given(npx, node), (A,)).status, Failed)
-    assert len(FrozenList(npx_calls(npx))) == 1
+    failed = mutation_ran(given(npx, node), (A,))
+    assert isinstance(failed.status, Failed)
+    calls = FrozenList(npx_calls(npx))
+    assert len(calls) == 1
     malformed = Node(texts=FrozenOrderedDict.of({"stryker": "not json"}))
     verdict = mutation_ran(given(npx, malformed), (A,))
     assert isinstance(verdict.status, Failed)

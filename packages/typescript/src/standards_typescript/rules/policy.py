@@ -115,11 +115,10 @@ def parse(file: str, *, text: str) -> Source:
 
 
 def unwrapped(node: SyntaxNode) -> SyntaxNode:
-    return (
-        unwrapped(next(reversed(node.named_children)))
-        if node.type in WRAPPERS
-        else node
-    )
+    if node.type not in WRAPPERS:
+        return node
+    child = next(reversed(node.named_children))
+    return unwrapped(child)
 
 
 def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
@@ -291,12 +290,15 @@ def tag_issues(file: str, *, source: Source) -> Iterator[Issue]:
     )
 
 
+def suppression_comments(source: Source) -> FrozenList[Comment]:
+    return FrozenList(filter(is_suppression, source.comments))
+
+
 def suppressed(
     parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
-        (file, FrozenList(filter(is_suppression, source.comments)))
-        for file, source in parsed.items()
+        (file, suppression_comments(source)) for file, source in parsed.items()
     )
 
 
@@ -310,7 +312,7 @@ def findings(
         yield from file_issues(
             file,
             source=source,
-            kept=FrozenList(filter(is_suppression, source.comments)),
+            kept=suppression_comments(source),
             failures=FrozenOrderedDict(
                 (comment, failure(comment)) for comment in source.comments
             ),

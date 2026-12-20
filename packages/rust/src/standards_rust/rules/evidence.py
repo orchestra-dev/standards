@@ -195,7 +195,8 @@ def flaky_run(
             if entry.rule == FLAKY and str(entry.path) in stale
         ),
     )
-    return summarized(FrozenList(map(issue_line, issues)))
+    lines = FrozenList(map(issue_line, issues))
+    return summarized(lines)
 
 
 @final

@@ -193,7 +193,8 @@ def unknown_variant(
         ):
             array = reference.child_by_field_name("value")
             if array is not None and array.type == "array_expression":
-                return FrozenList(map(plain_label, children(array)))
+                elements = children(array)
+                return FrozenList(map(plain_label, elements))
         case _:
             pass
     return FrozenList()

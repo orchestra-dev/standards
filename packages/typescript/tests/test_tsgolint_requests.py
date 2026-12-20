@@ -15,15 +15,15 @@ def test_read_skips_missing_paths_and_directories(tmp_path: Path) -> None:
     _ = (tmp_path / "a.txt").write_text("a\n", encoding="utf-8")
     (tmp_path / "folder").mkdir()
     a, absent, folder = (tmp_path / name for name in ("a.txt", "b", "folder"))
-    assert ok(runtime.run(read(a))) == "a\n"
-    assert ok(runtime.run(read(absent))) is None
-    assert ok(runtime.run(read(folder))) is None
+    assert ok(read(a) > runtime.run) == "a\n"
+    assert ok(read(absent) > runtime.run) is None
+    assert ok(read(folder) > runtime.run) is None
 
 
 def test_read_normalizes_windows_line_endings(tmp_path: Path) -> None:
     _ = (tmp_path / "a.txt").write_bytes(b"one\r\ntwo\n")
     a = tmp_path / "a.txt"
-    assert ok(runtime.run(read(a))) == "one\ntwo\n"
+    assert ok(read(a) > runtime.run) == "one\ntwo\n"
 
 
 def test_the_request_reads_the_settings_only_when_run(tmp_path: Path) -> None:
@@ -32,7 +32,7 @@ def test_the_request_reads_the_settings_only_when_run(tmp_path: Path) -> None:
     pending = requested(given, stdin=payload, cwd=tmp_path)
     _ = (tmp_path / "launcher.json").write_bytes(b"\xff")
     assert payload.tell() == 0
-    match runtime.run(pending):
+    match pending > runtime.run:
         case Err(Malformed(message=message)):
             assert "UTF-8" in message
         case _:
@@ -48,7 +48,7 @@ def test_unreadable_launcher_keeps_the_operating_system_error(
     pending = requested(
         FrozenList(("launcher",)), stdin=StringIO(), cwd=tmp_path
     )
-    match runtime.run(pending):
+    match pending > runtime.run:
         case Err(OSError(filename=str() as filename)):
             assert filename == str(settings)
         case _:

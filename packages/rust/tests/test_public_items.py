@@ -39,14 +39,13 @@ def entry(
 
 
 def listed[V](index: OrderedMapping[str, V]) -> FrozenList[PublicItem]:
+    payload = dumps(
+        FrozenOrderedDict.of({"index": FrozenOrderedDict.of({**index})}),
+        default=dict,
+    )
     document = ok(
         decode_public(
-            dumps(
-                FrozenOrderedDict.of({
-                    "index": FrozenOrderedDict.of({**index})
-                }),
-                default=dict,
-            ),
+            payload,
         ),
     )
     return FrozenList(public_items(document.index))

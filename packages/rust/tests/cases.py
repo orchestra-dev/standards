@@ -152,9 +152,8 @@ def symbol(descriptors: str) -> str:
 
 
 def scip(*uses: str) -> str:
-    defined = document(
-        PurePosixPath(LIBRARY), occurrence(2, 7, symbol(TALLY), 1)
-    )
+    tally = symbol(TALLY)
+    defined = document(PurePosixPath(LIBRARY), occurrence(2, 7, tally, 1))
     used = document(
         PurePosixPath(APP),
         *(occurrence(1, 10, symbol(descriptors)) for descriptors in uses),

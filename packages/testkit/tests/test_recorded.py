@@ -24,7 +24,8 @@ def test_a_recording_round_trips_through_its_declared_schema() -> None:
         }),
     )
 
-    assert decoded(ok(encoded(recording))) == recording
+    text = ok(encoded(recording))
+    assert decoded(text) == recording
 
 
 def test_a_word_is_named_by_the_file_after_its_option() -> None:
@@ -35,6 +36,7 @@ def test_a_word_is_named_by_the_file_after_its_option() -> None:
 
 
 def test_a_recording_pins_the_tools_of_its_logged_outputs() -> None:
+    versions = pinned(FrozenOrderedDict.of({"RUFF": "0.9"}))
     recording = recording_of(
         FrozenOrderedDict.of({"ruff.json": "a", "extra.log": "b"}),
         statuses=FrozenOrderedDict.of({"ruff.json": 1, "extra.log": 0}),
@@ -42,7 +44,7 @@ def test_a_recording_pins_the_tools_of_its_logged_outputs() -> None:
             ("ruff.json", ("RUFF", "VULTURE")),
             ("absent.json", ("OXLINT",)),
         )),
-        versions=pinned(FrozenOrderedDict.of({"RUFF": "0.9"})),
+        versions=versions,
     )
 
     assert recording == Ok(

@@ -144,14 +144,15 @@ FINDINGS: Final = strategies.builds(
     path=strategies.none() | FILE_PATHS.map(posix_path),
     line=strategies.none() | strategies.integers(min_value=1),
 )
+ITEM_NAMES: Final = strategies.lists(IDENTIFIER, min_size=1, max_size=3).map(
+    ".".join
+)
 EXCEPTION_TABLES: Final = strategies.builds(
     ExceptionTable,
     path=GLOBS,
     rule=strategies.text(min_size=1, max_size=12).map(trimmed),
     reason=strategies.text(min_size=1, max_size=20).map(trimmed),
-    names=optional_list(
-        strategies.lists(IDENTIFIER, min_size=1, max_size=3).map(".".join),
-    ),
+    names=optional_list(ITEM_NAMES),
     binaries=optional_list(SEGMENT),
     dependencies=optional_list(SEGMENT),
     count=strategies.none() | strategies.integers(min_value=1),
@@ -210,21 +211,19 @@ def named_test_name(name: str) -> str:
 TEST_PATHS: Final = IDENTIFIER.map(named_test_path)
 TEST_NAMES: Final = IDENTIFIER.map(named_test_name)
 FUNCTIONS: Final = strategies.builds(function, TEST_NAMES, path=TEST_PATHS)
+PART_KEYS: Final = strategies.builds(keys.Part, path=REPO_PATHS)
+SUBJECT_FILES: Final = FILE_PATHS.map(classify)
+TEST_FILES: Final = TEST_PATHS.map(classify)
+MUTATIONS: Final = strategies.builds(EveryMutation)
 SUBJECTS: Final = strategies.one_of(
     strategies.builds(Whole),
-    strategies.builds(
-        InPart, part=strategies.builds(keys.Part, path=REPO_PATHS)
-    ),
-    strategies.builds(InFile, file=FILE_PATHS.map(classify)),
-    strategies.builds(
-        NamedTest, file=TEST_PATHS.map(classify), name=TEST_NAMES
-    ),
+    strategies.builds(InPart, part=PART_KEYS),
+    strategies.builds(InFile, file=SUBJECT_FILES),
+    strategies.builds(NamedTest, file=TEST_FILES, name=TEST_NAMES),
     strategies.builds(
         TestCase, test=FUNCTIONS, case=strategies.none() | IDENTIFIER
     ),
-    strategies.builds(
-        Mutant, symbol=FUNCTIONS, mutation=strategies.builds(EveryMutation)
-    ),
+    strategies.builds(Mutant, symbol=FUNCTIONS, mutation=MUTATIONS),
 )
 SCOPES: Final = SUBJECTS.map(named)
 
@@ -252,16 +251,13 @@ REASONS: Final = strategies.builds(
     text=strategies.text(min_size=1, max_size=32),
     fix=strategies.none() | strategies.text(min_size=1, max_size=32),
 )
-VERDICTS: Final = strategies.one_of(
-    strategies.builds(Verdict, status=strategies.builds(Passed)),
-    strategies.builds(Verdict, status=strategies.builds(Flaky)),
-    strategies.builds(
-        Verdict, status=strategies.builds(Skipped, reason=REASONS)
-    ),
-    strategies.builds(
-        Verdict, status=strategies.builds(Failed, reason=REASONS)
-    ),
+STATUSES: Final = strategies.one_of(
+    strategies.builds(Passed),
+    strategies.builds(Flaky),
+    strategies.builds(Skipped, reason=REASONS),
+    strategies.builds(Failed, reason=REASONS),
 )
+VERDICTS: Final = strategies.builds(Verdict, status=STATUSES)
 
 
 def failed_verdict(

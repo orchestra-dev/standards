@@ -66,7 +66,8 @@ def test_nextest_reports_the_first_outcome_of_each_case() -> None:
 
 @pytest.mark.parametrize("retried", FrozenList(("flakyFailure", "flakyError")))
 def test_a_flaky_first_outcome_marks_the_run_flaky(retried: str) -> None:
-    assert nextest_run(junit(case("retried", retried))) == NextestRun(
+    report = junit(case("retried", retried))
+    assert nextest_run(report) == NextestRun(
         findings=FrozenList((
             Finding(rule="nextest:flaky", message="app retried: "),
         )),
@@ -78,7 +79,8 @@ def test_a_run_without_a_report_found_nothing() -> None:
     assert NextestRun() == NextestRun(
         findings=FrozenList(), stability=NextestStability.STABLE
     )
-    assert nextest_run(junit(case("passes"))) == NextestRun()
+    report = junit(case("passes"))
+    assert nextest_run(report) == NextestRun()
 
 
 def mutated(texts: OrderedMapping[str, str]) -> Outcome:

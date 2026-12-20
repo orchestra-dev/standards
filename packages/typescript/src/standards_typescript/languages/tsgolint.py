@@ -14,7 +14,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.command import command_status
-from std.effect import Steps, collected, do, effect, settled
+from std.effect import Steps, collected, do, effect
 from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -64,9 +64,8 @@ def frozen_json(value: JsonValue) -> FrozenJsonValue:
         case str() | int() | float() | None:
             return value
         case {**document}:
-            return FrozenOrderedDict(
-                frozen_document(FrozenOrderedDict.of(document))
-            )
+            ordered = FrozenOrderedDict.of(document)
+            return FrozenOrderedDict(frozen_document(ordered))
         case _:
             return FrozenList(map(frozen_json, value))
 
@@ -78,30 +77,31 @@ def frozen_document(
 
 
 def merged_of(config: MergedConfig) -> Merged:
+    document = FrozenOrderedDict.of(config)
     return Merged(
         extends=config.get("extends"),
-        document=FrozenOrderedDict(
-            frozen_document(FrozenOrderedDict.of(config))
-        ),
+        document=FrozenOrderedDict(frozen_document(document)),
     )
 
 
 def file_rules(rules: RulesPayload) -> FileRules:
+    document = FrozenOrderedDict.of(rules)
     return FileRules(
-        files=FrozenList(map(PurePosixPath, rules.get("file_paths"))),
-        document=FrozenOrderedDict(
-            frozen_document(FrozenOrderedDict.of(rules))
+        files=FrozenList(
+            PurePosixPath(path) for path in rules.get("file_paths")
         ),
+        document=FrozenOrderedDict(frozen_document(document)),
     )
 
 
 def headless_of(payload: HeadlessPayload) -> Headless:
+    document = FrozenOrderedDict.of(payload)
     return Headless(
-        configs=FrozenList(map(file_rules, payload.get("configs"))),
-        source_overrides=payload.get("source_overrides") or FrozenOrderedDict(),
-        document=FrozenOrderedDict(
-            frozen_document(FrozenOrderedDict.of(payload))
+        configs=FrozenList(
+            file_rules(config) for config in payload.get("configs")
         ),
+        source_overrides=payload.get("source_overrides") or FrozenOrderedDict(),
+        document=FrozenOrderedDict(frozen_document(document)),
     )
 
 
@@ -116,7 +116,7 @@ def resolved_files(
     found: Result[ResolvedConfig, Malformed],
 ) -> std.result.Steps[FrozenList[PurePosixPath], Malformed]:
     config = yield from found
-    return FrozenList(map(PurePosixPath, config.get("files", ())))
+    return FrozenList(PurePosixPath(path) for path in config.get("files", ()))
 
 
 @effect
@@ -168,15 +168,14 @@ async def overlaid(
                 str() as resolved,
             )
         ):
+            files = resolved_files(Json(ResolvedConfig).parse(resolved))
             return Ok(
                 Overlay(
                     merged_path=PurePosixPath(launch.merged),
                     merged=merged_config(merged),
                     original=compiler,
                     included=included,
-                    resolved=resolved_files(
-                        Json(ResolvedConfig).parse(resolved)
-                    ),
+                    resolved=files,
                     cwd=cwd,
                 ),
             )
@@ -193,17 +192,16 @@ def tsgolint(
     stdin: TextIO,
     cwd: Path,
 ) -> Steps[int, Malformed | OSError]:
-    launch = yield from settled(Json(Launch).parse(text))
+    launch = yield from Json(Launch).parse(text)
     original = cwd / COMPILER
     found = yield from overlaid(launch, original=original, cwd=cwd)
     incoming = yield from offload(std.result.catching(OSError)(stdin.read))
-    headless = yield from settled(Json(HeadlessPayload).parse(incoming))
-    outcome = yield from settled(
-        overlay(found, headless=Ok(headless_of(headless)))
-    )
-    for payload in outcome.lines:
+    payload = yield from Json(HeadlessPayload).parse(incoming)
+    headless = headless_of(payload)
+    outcome = yield from overlay(found, headless=Ok(headless))
+    for line in outcome.lines:
         if status := (
-            yield from command_status((launch.binary, *flags), stdin=payload)
+            yield from command_status((launch.binary, *flags), stdin=line)
         ):
             return status
     return outcome.status

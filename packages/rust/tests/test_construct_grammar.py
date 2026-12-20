@@ -168,9 +168,8 @@ def grammar_kinds() -> FrozenOrderedSet[str]:
 
 
 def matcher_of(path: Path) -> RuleMatcher:
-    matcher = ok(decode_definition(path.read_text(encoding="utf-8"))).get(
-        "rule"
-    )
+    definition = path.read_text(encoding="utf-8")
+    matcher = ok(decode_definition(definition)).get("rule")
     assert matcher is not None, path
     return matcher
 

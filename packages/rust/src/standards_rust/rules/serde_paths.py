@@ -94,10 +94,9 @@ def scope_paths(node: SyntaxNode) -> Iterator[tuple[str, str]]:
 
 
 def bindings(node: SyntaxNode) -> OrderedMapping[str, str]:
+    enclosing = FrozenList(scopes(node))
     return FrozenOrderedDict(
-        pair
-        for scope in reversed(FrozenList(scopes(node)))
-        for pair in scope_paths(scope)
+        pair for scope in reversed(enclosing) for pair in scope_paths(scope)
     )
 
 
@@ -110,7 +109,8 @@ def head(node: SyntaxNode) -> SyntaxNode:
 
 
 def bound_name(node: SyntaxNode, *, names: OrderedMapping[str, str]) -> str:
-    return imported_path(path_of(head(node)), names=names)
+    spelling = path_of(head(node))
+    return imported_path(spelling, names=names)
 
 
 def imported_path(spelling: str, *, names: OrderedMapping[str, str]) -> str:
@@ -236,5 +236,6 @@ def codec_value_type(
             if not any(path in traits for path in names.values()):
                 return None
             if receiver.type == "bracketed_type":
-                return next(iter(children(receiver)), None)
+                parts = children(receiver)
+                return next(iter(parts), None)
             return receiver

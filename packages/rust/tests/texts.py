@@ -62,7 +62,8 @@ def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
 
 
 def read_metadata(text: str | None) -> CargoMetadata:
-    return ok(cargo.metadata_of(metadata(text)))
+    decoded = metadata(text)
+    return ok(cargo.metadata_of(decoded))
 
 
 def cargo_known(text: str) -> Records:
@@ -74,7 +75,8 @@ def clippy_config(text: str) -> ClippyConfig:
 
 
 def proptest_cases(text: str | None) -> Result[int | None, Malformed]:
-    return config.proptest_cases(ok(payloads.decode_cargo_config(text or "")))
+    decoded = ok(payloads.decode_cargo_config(text or ""))
+    return config.proptest_cases(decoded)
 
 
 def layers_run(text: str | None) -> Outcome:
@@ -88,7 +90,8 @@ def layered(text: str | None) -> Layers:
 
 
 def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
-    records = ok(cargo.cargo_records(text, records=cargo_known(text)))
+    known = cargo_known(text)
+    records = ok(cargo.cargo_records(text, records=known))
     return FrozenList(tool_output.compiler_messages(records))
 
 
@@ -99,11 +102,12 @@ def api_run(
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
     documents = FrozenList(documented)
+    records = payloads.staged(partial(api.wanted, documents))
     return ok(
         api.run(
             documents,
             exceptions=exceptions,
-            records=payloads.staged(partial(api.wanted, documents)),
+            records=records,
             completed=completed,
         ),
     )
@@ -113,11 +117,13 @@ def cargo_records(
     lines: Iterable[str],
 ) -> FrozenList[Artifact | CompilerMessage]:
     text = "\n".join(lines)
-    return ok(cargo.cargo_records(text, records=cargo_known(text)))
+    known = cargo_known(text)
+    return ok(cargo.cargo_records(text, records=known))
 
 
 def nextest_run(report: str) -> evidence.NextestRun:
-    return evidence.nextest_run(ok(decode_xml(report)))
+    parsed = ok(decode_xml(report))
+    return evidence.nextest_run(parsed)
 
 
 def flaky_run(
@@ -125,13 +131,15 @@ def flaky_run(
     listings: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
+    decoded = FrozenOrderedDict(
+        (glob, payloads.decode_nextest_list(text))
+        for glob, text in listings.items()
+    )
+    parsed = ok(decode_xml(report))
     return ok(
         evidence.flaky_run(
-            ok(decode_xml(report)),
-            listings=FrozenOrderedDict(
-                (glob, payloads.decode_nextest_list(text))
-                for glob, text in listings.items()
-            ),
+            parsed,
+            listings=decoded,
             exceptions=exceptions,
         ),
     )

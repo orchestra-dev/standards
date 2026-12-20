@@ -124,12 +124,23 @@ NOT_EXTENDED: Final = Drift(
 )
 
 
+def checked(
+    project: OrderedMapping[str, str],
+    *,
+    standards: OrderedMapping[str, str] = TYPESCRIPT_STANDARDS,
+    resolved: OrderedMapping[str, str] | None = None,
+) -> FrozenList[Issue]:
+    given = snapshot(project, standards, resolved=resolved)
+    return ok(typescript_drift(given))
+
+
 def validated(
     inspection: OxlintInspection,
     *,
     exceptions: Exceptions,
 ) -> Outcome:
-    return ok(oxlint_validate(Ok(inspection), exceptions=exceptions))
+    result = oxlint_validate(Ok(inspection), exceptions=exceptions)
+    return ok(result)
 
 
 def oxlint_drift_of[P](
@@ -156,9 +167,7 @@ def oxlint_drift_of[P](
             default=dict,
         ),
     })
-    return ok(
-        typescript_drift(snapshot(files, TYPESCRIPT_STANDARDS, (), resolved)),
-    )
+    return checked(files, resolved=resolved)
 
 
 def test_typescript_project_matching_the_standard_has_no_drift() -> None:
@@ -343,9 +352,7 @@ def resolved_drift[S, P](
             default=dict,
         ),
     })
-    return ok(
-        typescript_drift(snapshot(files, TYPESCRIPT_STANDARDS, (), resolved)),
-    )
+    return checked(files, resolved=resolved)
 
 
 def test_an_oxlint_config_weakening_a_scoped_plugins_rule() -> None:
@@ -468,14 +475,7 @@ def test_an_unresolved_oxlint_config_has_no_evidence_of_drift() -> None:
 
 
 def test_a_project_without_a_vitest_config_runs_the_standard_s() -> None:
-    assert (
-        ok(
-            typescript_drift(
-                snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS)
-            )
-        )
-        == ()
-    )
+    assert checked(FrozenOrderedDict()) == ()
 
 
 def test_a_vite_config_without_the_modes_runs_fewer_cases() -> None:
@@ -484,7 +484,7 @@ def test_a_vite_config_without_the_modes_runs_fewer_cases() -> None:
             "test_drift/a-vite-config-without-the-modes-runs-fewer-cases-project-vite-config.ts"
         ),
     })
-    found = ok(typescript_drift(snapshot(project, TYPESCRIPT_STANDARDS)))
+    found = checked(project)
     assert found == issues(
         Drift(
             PurePosixPath("vite.config.ts"),
@@ -539,7 +539,7 @@ def test_typescript_project_that_weakens_every_check() -> None:
             "fast: { runs: 9 }, full: { runs: 5000 }, mutation: { runs: 10 }"
         ),
     })
-    found = ok(typescript_drift(snapshot(project, TYPESCRIPT_STANDARDS)))
+    found = checked(project)
     assert found == issues(
         Drift(
             PurePosixPath("tsconfig.json"),
@@ -599,7 +599,7 @@ def test_typescript_strict_off_without_a_standard_flag() -> None:
         ),
         "vitest.config.ts": KEPT_RUNS,
     })
-    assert ok(typescript_drift(snapshot(project, standards))) == issues(
+    assert checked(project, standards=standards) == issues(
         Drift(
             PurePosixPath("tsconfig.json"),
             "compilerOptions.strict",
@@ -717,21 +717,23 @@ def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
         f"{OXLINT}#inspection": dumps(inspection, default=dict),
     })
     path = OXLINT if stage == "project" else f"config/{OXLINT}"
+    given = snapshot(
+        FrozenOrderedDict.of({OXLINT: EXTENDING}),
+        TYPESCRIPT_STANDARDS,
+        (),
+        resolved,
+    )
     found = typescript_drift(
-        snapshot(
-            FrozenOrderedDict.of({OXLINT: EXTENDING}),
-            TYPESCRIPT_STANDARDS,
-            (),
-            resolved,
-        ),
+        given,
     )
     assert search(f"^{path}: {setting}", refusal(found))
 
 
 def test_a_pnpm_workspace_is_refused() -> None:
     files = ("package.json", "pnpm-workspace.yaml")
+    given = snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS, files)
     found = typescript_drift(
-        snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS, files),
+        given,
     )
     assert ok(found) == refused((
         "pnpm-workspace.yaml",
@@ -760,8 +762,9 @@ def test_a_strict_flag_that_is_no_boolean_is_refused() -> None:
             default=dict,
         ),
     })
+    given = snapshot(project, standards)
     assert (
-        refusal(typescript_drift(snapshot(project, standards)))
+        refusal(typescript_drift(given))
         == "tsconfig.json: compilerOptions.strict must be a boolean"
     )
 
@@ -855,8 +858,9 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
         inheritance=OxlintInheritance.EXTENDS_STANDARD,
         standard=FrozenList((bad,)),
     )
+    result = oxlint_validate(Ok(inspection), exceptions=load(None))
     assert refusal(
-        oxlint_validate(Ok(inspection), exceptions=load(None)),
+        result,
     ).startswith(
         "config/oxlint.config.ts: categories.style",
     )

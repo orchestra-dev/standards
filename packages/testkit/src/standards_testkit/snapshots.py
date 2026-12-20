@@ -53,6 +53,7 @@ class Snapshots:
         )
 
         def wanted(records: Records) -> FrozenList[Wanted]:
-            return FrozenList(self.want(replace(laid, records=records)))
+            staged = replace(laid, records=records)
+            return FrozenList(self.want(staged))
 
         return replace(laid, records=schemas.staged(self.decoders, want=wanted))

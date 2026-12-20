@@ -742,7 +742,8 @@ def test_a_mutation_run_killed_partway_leaves_the_sources_unchanged(
         while not (instrumented(project) or running.done()):
             assert monotonic() < deadline, "Stryker never wrote its mutants"
             sleep(POLL_SECONDS)
-        assert FrozenList(ok(killed_descendants()))
+        killed = ok(killed_descendants())
+        assert FrozenList(killed)
         stopped = running.result()
     assert (stopped.status, instrumented(project)) == (-SIGKILL, True)
     assert not git(project, "status", "--porcelain", "--untracked-files=no")

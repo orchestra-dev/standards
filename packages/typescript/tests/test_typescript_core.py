@@ -18,6 +18,7 @@ from standards_typescript.rules.node_commands import (
 )
 from tests.texts import refusal, vitest_report
 
+ROOT: Final = PurePosixPath("/root")
 PATHS: Final = FrozenList(
     map(PurePosixPath, ("a.ts", "web/b.ts", "api/c.ts", "README.md"))
 )
@@ -87,17 +88,17 @@ def test_stryker_runs_its_config() -> None:
 
 
 def test_a_missing_vitest_report_has_no_findings() -> None:
-    assert ok(vitest_report(None, PurePosixPath("/root"))) == ()
+    assert ok(vitest_report(None, ROOT)) == ()
     report = """{"testResults": [{
         "name": "/root/a.test.ts",
         "status": "failed",
         "assertionResults": [],
         "message": "boom"
     }]}"""
-    assert ok(vitest_report(report, PurePosixPath("/root"))) == (
+    assert ok(vitest_report(report, ROOT)) == (
         Finding(rule="vitest", message="boom", path=PurePosixPath("a.test.ts")),
     )
-    assert refusal(vitest_report("", PurePosixPath("/root")))
+    assert refusal(vitest_report("", ROOT))
 
 
 def test_a_failed_test_reports_the_first_line_of_its_first_failure() -> None:
@@ -115,7 +116,7 @@ def test_a_failed_test_reports_the_first_line_of_its_first_failure() -> None:
             {"fullName": "c", "status": "passed"}
         ]
     }]}"""
-    assert ok(vitest_report(report, PurePosixPath("/root"))) == (
+    assert ok(vitest_report(report, ROOT)) == (
         Finding(rule="vitest", message="a", path=PurePosixPath("a.test.ts")),
         Finding(
             rule="vitest",
@@ -133,7 +134,7 @@ def test_a_test_file_failing_without_a_message_says_it_failed() -> None:
         "assertionResults": [],
         "message": " "
     }]}"""
-    assert ok(vitest_report(report, PurePosixPath("/root"))) == (
+    assert ok(vitest_report(report, ROOT)) == (
         Finding(
             rule="vitest",
             message="the test file failed",

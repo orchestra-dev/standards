@@ -98,11 +98,12 @@ def test_the_codec_follows_local_boolean_surrogates() -> None:
 def test_each_product_and_boolean_wire_conversion_has_one_finding(
     tmp_path: Path,
 ) -> None:
+    files = FrozenOrderedDict.of({FIXTURE: DECLARATIONS})
     assert FrozenList(
         reported_findings(
             "rust",
             root=tmp_path / "project",
-            files=FrozenOrderedDict.of({FIXTURE: DECLARATIONS}),
+            files=files,
             rules=FOCUSED_RULES,
             tools=SUBPROCESSES,
         )

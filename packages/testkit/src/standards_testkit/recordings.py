@@ -200,7 +200,9 @@ def check_run(language: str) -> CheckRun:
 
 def unchanged(project: Path) -> None:
     statuses = pygit2.Repository(str(project)).status()
-    untouched(FrozenList(edited(FrozenOrderedDict.of(statuses), kinds=EDITS)))
+    current = FrozenOrderedDict.of(statuses)
+    changes = FrozenList(edited(current, kinds=EDITS))
+    untouched(changes)
 
 
 def written(
@@ -236,7 +238,8 @@ def matches_of(report: Recorded) -> FrozenList[AstGrepRecord]:
 
 
 def stable_match(item: AstGrepRecord) -> str:
-    fields = ok(Json.parse(ok(Json(AstGrepRecord).render(item))))
+    text = ok(Json(AstGrepRecord).render(item))
+    fields = ok(Json.parse(text))
     return dumps(fields, sort_keys=True, separators=(",", ":"))
 
 
@@ -291,7 +294,8 @@ def made(
     tracked(project)
     recorder.prepare(project)
     watch = Watch(recorder.tools)
-    logs = Path(run_check(project, check=case.check, tools=watch.tools()))
+    output = run_check(project, check=case.check, tools=watch.tools())
+    logs = Path(output)
     unchanged(project)
     places = FrozenOrderedDict.of({
         str(logs.resolve()): LOGS,
@@ -306,16 +310,15 @@ def made(
     )
     names = projection.names if projection else recorder.outputs.keys()
     raw = FrozenOrderedDict(written(names, logs=logs))
-    statuses = written_by(
-        statuses_of(watch.seen, texts=raw.items()),
-        writers=recorder.writers,
+    captured = statuses_of(watch.seen, texts=raw.items())
+    statuses = written_by(captured, writers=recorder.writers)
+    texts = FrozenOrderedDict(
+        (name, portable(data.decode(), places=places))
+        for name, data in raw.items()
     )
     produced = ok(
         recording_of(
-            FrozenOrderedDict(
-                (name, portable(data.decode(), places=places))
-                for name, data in raw.items()
-            ),
+            texts,
             statuses=statuses,
             outputs=recorder.outputs,
             versions=PINS,

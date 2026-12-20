@@ -133,15 +133,16 @@ def attributed(
     selected: Iterable[str] = SELECTED,
     metadata: str = METADATA,
 ) -> FrozenList[str]:
+    result = passed(
+        check,
+        status=status,
+        evidence=given,
+        selected=FrozenList(selected),
+        metadata=read_metadata(metadata),
+    )
     return FrozenList(
         ok(
-            passed(
-                check,
-                status=status,
-                evidence=given,
-                selected=FrozenList(selected),
-                metadata=read_metadata(metadata),
-            ),
+            result,
         )
     )
 

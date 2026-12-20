@@ -45,15 +45,14 @@ def named(item: str) -> str:
 
 
 def reported(root: Path, *, exceptions: str = "") -> FrozenList[str]:
-    return FrozenList(
-        reported_findings(
-            "rust",
-            root=root,
-            files=project("unfinished", exceptions=exceptions),
-            rules=FrozenOrderedSet(("unfinished",)),
-            tools=SUBPROCESSES,
-        )
+    reported = reported_findings(
+        "rust",
+        root=root,
+        files=project("unfinished", exceptions=exceptions),
+        rules=FrozenOrderedSet(("unfinished",)),
+        tools=SUBPROCESSES,
     )
+    return FrozenList(reported)
 
 
 def test_a_project_rule_s_finding_is_waived_by_its_item(tmp_path: Path) -> None:
@@ -77,8 +76,9 @@ def test_a_row_naming_no_finding_of_a_project_rule_fails(
 def test_a_project_rule_may_not_take_a_standards_rule_s_id(
     tmp_path: Path,
 ) -> None:
+    root = tracked_project(tmp_path / "clash", files=project("array-type"))
     given = real(
-        tracked_project(tmp_path / "clash", files=project("array-type")),
+        root,
         tools=SUBPROCESSES,
     )
     assert isinstance(

@@ -107,7 +107,7 @@ from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected, failing
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.git_index import File
+lazy from checks.base.git_index import File, Snapshot
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
 
@@ -245,7 +245,7 @@ def vitest_file(payload: VitestFilePayload) -> VitestFile:
         name=payload.get("name"),
         status=payload.get("status"),
         assertion_results=FrozenList(
-            map(vitest_case, payload.get("assertionResults")),
+            (vitest_case(case) for case in payload.get("assertionResults")),
         ),
         message=payload.get("message", ""),
         seconds=reports.file_seconds(
@@ -271,7 +271,9 @@ def stryker_files(
         (
             path,
             StrykerFile(
-                mutants=FrozenList(map(stryker_mutant, file.get("mutants"))),
+                mutants=FrozenList(
+                    stryker_mutant(mutant) for mutant in file.get("mutants")
+                ),
             ),
         )
         for path, file in report.get("files").items()
@@ -288,18 +290,21 @@ def vitest_verdict(
         case None:
             return Ok(exited(status, missing=NO_NODE))
         case Ok(report):
-            files = FrozenList(map(vitest_file, report.get("testResults")))
+            files = FrozenList(
+                vitest_file(item) for item in report.get("testResults")
+            )
             verdict = exited(
                 status,
                 missing=NO_NODE,
                 findings=reports.vitest(files, root=root),
             )
+            durations = FrozenOrderedDict(
+                reports.vitest_times(files, root=root)
+            )
             return Ok(
                 replace(
                     verdict,
-                    duration_by_scope=FrozenOrderedDict(
-                        reports.vitest_times(files, root=root)
-                    ),
+                    duration_by_scope=durations,
                 )
             )
         case failed:
@@ -314,7 +319,8 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(STRYKER_FIELDS, decode=payloads.decode_stryker),
     schemas.declared(TSCONFIG, decode=payloads.decode_tsconfig),
 ))
-HOME: Final = Path(str(resources.files("standards_typescript")))
+PACKAGE: Final = resources.files("standards_typescript")
+HOME: Final = Path(str(PACKAGE))
 
 STANDARD_POLICY: Final = policies.Standard(
     configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
@@ -590,7 +596,9 @@ def oxlint_diagnostics(report: OxlintReport) -> Iterator[OxlintDiagnostic]:
             code=item.get("code") or "oxlint",
             severity=item.get("severity"),
             filename=item.get("filename"),
-            span=next(map(span_of, item.get("labels", ())), None),
+            span=next(
+                (span_of(label) for label in item.get("labels", ())), None
+            ),
         )
         for item in report.get("diagnostics")
     )
@@ -615,7 +623,9 @@ def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
 
 def lint_report(report: OxlintReport) -> LintReport:
     return LintReport(
-        diagnostics=FrozenList(map(lint_diagnostic, report.get("diagnostics"))),
+        diagnostics=FrozenList(
+            lint_diagnostic(item) for item in report.get("diagnostics")
+        ),
     )
 
 
@@ -679,8 +689,9 @@ def knip_groups(
 
 
 def knip_row(row: KnipFile) -> KnipRow:
+    path = normalized(row.get("file"))
     return KnipRow(
-        file=PurePosixPath(normalized(row.get("file"))),
+        file=PurePosixPath(path),
         issues=FrozenOrderedDict(
             (kind, groups)
             for kind, items in row.items()
@@ -822,6 +833,11 @@ def manifests_at(
     return decoded_manifests(texts)
 
 
+def project_listing(taken: Snapshot) -> FrozenList[File]:
+    entries = project(taken)
+    return FrozenList(files(entries))
+
+
 @std.result.do
 def manifests(
     context: Context,
@@ -847,7 +863,7 @@ def formatting(context: Context) -> std.result.Steps[Formatting, Malformed]:
         case Ok(taken) if not (
             own(context) or next(format_configs(context), None)
         ):
-            listing = FrozenList(files(project(taken)))
+            listing = project_listing(taken)
             found = yield from manifests(context, listing=listing)
             return workspace_format(listing, manifests=found)
         case _:
@@ -917,8 +933,9 @@ def oxfmt(
     flag: str,
     paths: Iterable[PurePosixPath],
 ) -> FrozenList[str]:
+    configs = FrozenList(format_configs(context))
     config = format_scopes.config_flags(
-        FrozenList(format_configs(context)),
+        configs,
         standard=(standard_folder(context) / OXFMT_CONFIG).as_posix(),
     )
     return FrozenList((
@@ -957,16 +974,15 @@ def formatted(
                 ),
             )
     shown(context, check="format", output=context.logs / "oxfmt.txt")
+    unformatted = tool_output.unformatted(
+        PurePosixPath(normalized(line))
+        for line in logged_lines(context, name="oxfmt.txt")
+        if line
+    )
     return exited(
         status,
         missing=NO_NODE,
-        findings=FrozenList(
-            tool_output.unformatted(
-                PurePosixPath(normalized(line))
-                for line in logged_lines(context, name="oxfmt.txt")
-                if line
-            )
-        ),
+        findings=FrozenList(unformatted),
     )
 
 
@@ -1118,14 +1134,13 @@ def typed(context: Context) -> Verdict:
                 argv=effect_tsgo(context, tools=tools),
             )
     shown(context, check="types", output=context.logs / "effect-tsgo.txt")
+    diagnostics = tool_output.compiled(
+        logged_lines(context, name="effect-tsgo.txt"),
+    )
     return exited(
         status,
         missing=NO_NODE,
-        findings=FrozenList(
-            tool_output.compiled(
-                logged_lines(context, name="effect-tsgo.txt"),
-            )
-        ),
+        findings=FrozenList(diagnostics),
     )
 
 
@@ -1250,13 +1265,7 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
 
 
 def typescript_template(name: str) -> str:
-    template = (
-        resources.files("standards_typescript")
-        / STANDARD
-        / "fixtures"
-        / "web-templates"
-        / name
-    )
+    template = PACKAGE / STANDARD / "fixtures" / "web-templates" / name
     return template.read_text(encoding="utf-8")
 
 
@@ -1488,7 +1497,8 @@ def compiler_scope(oxlint: OxlintRun) -> Iterator[str] | Verdict:
 def launcher_of(context: Context, *, launch: Launch, program: str) -> str:
     launcher: Path = context.logs / "tsgolint"
     settings = Path(f"{launcher}.json")
-    _ = settings.write_text(dumps(asdict(launch)), encoding="utf-8")
+    configuration = dumps(asdict(launch))
+    _ = settings.write_text(configuration, encoding="utf-8")
     _ = launcher.write_text(f"#!{program}\n", encoding="utf-8")
     launcher.chmod(0o755)
     return launcher.as_posix()
@@ -1607,8 +1617,9 @@ def oxlint_report(
     status = reported(oxlint, output=output, argv=argv, env=env)
     if status == NOT_STARTED:
         return NO_NODE
+    decoded = decoded_oxlint(output.read_bytes().decode(errors="replace"))
     match found := tool_output.oxlint(
-        decoded_oxlint(output.read_bytes().decode(errors="replace")),
+        decoded,
         status=status,
     ):
         case Err():
@@ -1942,11 +1953,12 @@ def knip_written(
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     found = yield from readable_texts(root, paths=knip.FILES)
     exceptions = yield from exceptions_at(root)
+    records = schemas.staged(DECODERS, want=partial(knip.wanted, found))
     outcome = yield from knip.run(
         setup,
         texts=found,
         exceptions=exceptions,
-        records=schemas.staged(DECODERS, want=partial(knip.wanted, found)),
+        records=records,
     )
     return outcome
 
@@ -2099,7 +2111,7 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
         )
         exceptions = yield from exceptions_at(root)
         outcome = yield from staleness.knip(
-            FrozenList(map(decoded_knip, reports)),
+            FrozenList(decoded_knip(report) for report in reports),
             exceptions=exceptions,
         )
         return outcome
@@ -2174,9 +2186,7 @@ def fast_check_manifests(context: Context) -> Iterator[PurePosixPath]:
         case Err():
             return
         case _:
-            declared = manifests(
-                context, listing=FrozenList(files(project(taken.value)))
-            )
+            declared = manifests(context, listing=project_listing(taken.value))
     match declared:
         case Err():
             return
@@ -2335,12 +2345,13 @@ def stryker_configured(
     setup: StrykerSetup,
     report: str,
 ) -> str | Verdict:
+    judge = partial(
+        stryker_config, setup, report=report, templates=stryker_templates()
+    )
     match found := accepted(
         context,
         check="mutation",
-        judge=partial(
-            stryker_config, setup, report=report, templates=stryker_templates()
-        ),
+        judge=judge,
     ):
         case Verdict():
             return found
@@ -2535,7 +2546,8 @@ def mutable(
         else FrozenList[str]()
     )
     selected = globs or (yield from mutate_globs(context, config=standard))
-    return FrozenList(mutation.mutable(script_paths(context), globs=selected))
+    scripts = script_paths(context)
+    return FrozenList(mutation.mutable(scripts, globs=selected))
 
 
 def mutation_units(sources: Iterable[PurePosixPath]) -> Units:
@@ -2720,12 +2732,11 @@ def shipped(check: Check, *, context: Context) -> Check:
 def checks(context: Context) -> FrozenList[Check]:
     config = project_vitest(context)
     setup = vitest_setup.files(context.project, config=config)
+    scan = partial(defer(vitest_setup.checked), setup=setup, scans=rule_scans)
     declarations = repository_checks(
         context,
         policy=excepted,
-        scan=partial(
-            defer(vitest_setup.checked), setup=setup, scans=rule_scans
-        ),
+        scan=scan,
         shipped=policies.shipped_standards(
             STANDARD_POLICY.configuration, standards=context.standards
         ),

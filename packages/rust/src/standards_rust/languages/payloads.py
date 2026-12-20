@@ -20,6 +20,7 @@ from std.codec import JsonValue, Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result, Steps, collected, do
 from std.schema import Malformed
+lazy from checks.base.globs import Glob, InvalidGlob
 lazy from checks.base.schema import Records
 lazy from checks.runtime.schemas import Decode, Decoders
 
@@ -253,11 +254,11 @@ def lint_section(
 
 
 def lints_table(fields: LintsFields) -> CargoLints:
+    rust = fields.get("rust", EMPTY_LINTS)
+    clippy = fields.get("clippy", EMPTY_LINTS)
     return CargoLints(
-        rust=FrozenOrderedDict(lint_section(fields.get("rust", EMPTY_LINTS))),
-        clippy=FrozenOrderedDict(
-            lint_section(fields.get("clippy", EMPTY_LINTS))
-        ),
+        rust=FrozenOrderedDict(lint_section(rust)),
+        clippy=FrozenOrderedDict(lint_section(clippy)),
         inheritance=CargoInheritance.WORKSPACE
         if fields.get("workspace", False)
         else CargoInheritance.LOCAL,
@@ -291,10 +292,11 @@ def cargo_target(fields: TargetFields) -> CargoTarget:
     variant = (
         ProcMacroTarget if fields.get("proc-macro", False) else OrdinaryTarget
     )
+    crate_types = fields.get("crate-type", ())
     return variant(
         name=fields.get("name"),
         path=PurePosixPath(path) if path is not None else None,
-        crate_types=FrozenList(fields.get("crate-type", ())),
+        crate_types=FrozenList(crate_types),
     )
 
 
@@ -388,13 +390,17 @@ def dependency_tables(document: ManifestDocument) -> Iterator[Dependencies]:
 
 def target_tables(
     document: ManifestDocument,
-) -> FrozenOrderedDict[str, FrozenList[CargoTarget]]:
-    return FrozenOrderedDict((
-        ("bin", FrozenList(map(cargo_target, document.get("bin", ())))),
-        ("example", FrozenList(map(cargo_target, document.get("example", ())))),
-        ("test", FrozenList(map(cargo_target, document.get("test", ())))),
-        ("bench", FrozenList(map(cargo_target, document.get("bench", ())))),
-    ))
+) -> Iterator[tuple[str, FrozenList[CargoTarget]]]:
+    groups = (
+        ("bin", document.get("bin", ())),
+        ("example", document.get("example", ())),
+        ("test", document.get("test", ())),
+        ("bench", document.get("bench", ())),
+    )
+    return (
+        (kind, FrozenList(map(cargo_target, targets)))
+        for kind, targets in groups
+    )
 
 
 def cargo_manifest(document: ManifestDocument) -> CargoManifest:
@@ -408,7 +414,7 @@ def cargo_manifest(document: ManifestDocument) -> CargoManifest:
         workspace=cargo_workspace(workspace) if workspace is not None else None,
         package=package_table(package) if package is not None else None,
         lib=cargo_target(library) if library is not None else None,
-        targets=target_tables(document),
+        targets=FrozenOrderedDict(target_tables(document)),
         dependencies=FrozenList(dependency_tables(document)),
     )
 
@@ -457,15 +463,15 @@ class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
     examine_re: FrozenList[str]
 
 
+def parsed_globs(expressions: Iterable[str]) -> FrozenList[Glob | InvalidGlob]:
+    return FrozenList(map(parse_glob, expressions))
+
+
 def mutants_config(document: MutantsDocument) -> MutantsConfig:
     return MutantsConfig(
-        exclude_globs=FrozenList(
-            map(parse_glob, document.get("exclude_globs", ())),
-        ),
+        exclude_globs=parsed_globs(document.get("exclude_globs", ())),
         exclude_re=FrozenList(document.get("exclude_re", ())),
-        examine_globs=FrozenList(
-            map(parse_glob, document.get("examine_globs", ())),
-        ),
+        examine_globs=parsed_globs(document.get("examine_globs", ())),
         examine_re=FrozenList(document.get("examine_re", ())),
     )
 
@@ -500,15 +506,13 @@ def nextest_profile(fields: NextestProfileFields) -> NextestProfile:
 
 
 def nextest_config(document: NextestDocument) -> NextestConfig:
+    profiles = document.get("profile", EMPTY_MAPPING)
     return NextestConfig(
         retries=RetryDeclaration.PRESENT
         if "retries" in document
         else RetryDeclaration.ABSENT,
         profiles=FrozenList(
-            map(
-                nextest_profile,
-                document.get("profile", EMPTY_MAPPING).values(),
-            ),
+            nextest_profile(fields) for fields in profiles.values()
         ),
     )
 
@@ -717,7 +721,9 @@ def documented_item(
         effect for part in item_parts(inner) for effect in effects(part)
     )
     span = item.get("span") or RustdocSpan()
-    line = next(iter(span.get("begin", ())), None)
+    begin = span.get("begin", ())
+    line = next(iter(begin), None)
+    filename = span.get("filename", "?")
     variant = AsyncItem if is_async(inner) else SynchronousItem
     return (
         ItemId(text=key),
@@ -728,7 +734,7 @@ def documented_item(
             ),
             item=variant(
                 name=item.get("name") or "impl",
-                path=PurePosixPath(span.get("filename", "?")),
+                path=PurePosixPath(filename),
                 line=line
                 if isinstance(line, int) and not isinstance(line, bool)
                 else 0,
@@ -969,8 +975,9 @@ def mutant_span(fields: SpanFields) -> Span:
 
 def mutant(payload: MutantPayload) -> Mutant:
     function = payload.get("function")
+    filename = payload.get("file")
     return Mutant(
-        file=PurePosixPath(posix(payload.get("file"))),
+        file=PurePosixPath(posix(filename)),
         name=payload.get("name"),
         package=payload.get("package"),
         span=mutant_span(span)
@@ -997,9 +1004,8 @@ def trial(payload: TrialPayload) -> Trial:
 
 
 def mutation_report(payload: ReportPayload) -> MutationReport:
-    return MutationReport(
-        outcomes=FrozenList(map(trial, payload.get("outcomes"))),
-    )
+    outcomes = payload.get("outcomes")
+    return MutationReport(outcomes=FrozenList(map(trial, outcomes)))
 
 
 class CargoRecordPayload(TypedDict, extra_items=JsonValue):
@@ -1055,13 +1061,14 @@ def diagnostic_span(fields: DiagnosticSpanFields) -> DiagnosticSpan:
 
 def diagnostic(fields: DiagnosticFields) -> Diagnostic:
     code = fields.get("code")
+    spans = fields.get("spans", ())
     return Diagnostic(
         message=fields.get("message"),
         level=fields.get("level"),
         code=DiagnosticCode(code=code.get("code"))
         if code is not None
         else None,
-        spans=FrozenList(map(diagnostic_span, fields.get("spans", ()))),
+        spans=FrozenList(map(diagnostic_span, spans)),
         rendered=fields.get("rendered"),
     )
 
@@ -1147,17 +1154,15 @@ def frozen_setting(
             return FrozenOrderedDict.of(value)
 
 
+def clippy_bans(settings: Iterable[BanSetting]) -> FrozenList[ClippyBan]:
+    return FrozenList(map(clippy_ban, settings))
+
+
 def clippy_config(document: ClippyDocument) -> ClippyConfig:
     return ClippyConfig(
-        disallowed_types=FrozenList(
-            map(clippy_ban, document.get("disallowed-types", ())),
-        ),
-        disallowed_methods=FrozenList(
-            map(clippy_ban, document.get("disallowed-methods", ())),
-        ),
-        disallowed_macros=FrozenList(
-            map(clippy_ban, document.get("disallowed-macros", ())),
-        ),
+        disallowed_types=clippy_bans(document.get("disallowed-types", ())),
+        disallowed_methods=clippy_bans(document.get("disallowed-methods", ())),
+        disallowed_macros=clippy_bans(document.get("disallowed-macros", ())),
         settings=FrozenOrderedDict(
             (key, frozen_setting(value))
             for key, value in document.items()
@@ -1177,6 +1182,10 @@ decode_cargo_config: Final[Decode[CargoConfig]] = schemas.converted(
 decode_clippy: Final[Decode[ClippyConfig]] = schemas.converted(
     Toml(ClippyDocument).parse,
     into=clippy_config,
+)
+decode_mutants_config: Final[Decode[MutantsConfig]] = schemas.converted(
+    Toml(MutantsDocument).parse,
+    into=mutants_config,
 )
 decode_nextest_config: Final[Decode[NextestConfig]] = schemas.converted(
     Toml(NextestDocument).parse,
@@ -1241,13 +1250,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
             into=compiler_message,
         ),
     ),
-    schemas.declared(
-        MUTANTS_CONFIG,
-        decode=schemas.converted(
-            Toml(MutantsDocument).parse,
-            into=mutants_config,
-        ),
-    ),
+    schemas.declared(MUTANTS_CONFIG, decode=decode_mutants_config),
     schemas.declared(NEXTEST_CONFIG, decode=decode_nextest_config),
     schemas.declared(PUBLIC_DOCUMENT, decode=decode_public),
     schemas.declared(

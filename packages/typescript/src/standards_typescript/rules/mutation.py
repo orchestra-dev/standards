@@ -5,7 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.mutation import Tally
-from checks.base.values import Outcome, matches, normalized
+from checks.base.values import Outcome, matches
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -143,7 +143,7 @@ def function_mutants(
         for name, file in files.items()
         for found in placed_in(
             file,
-            path=relative(root, path=PurePosixPath(normalized(name))),
+            path=relative(root, name=name),
             definitions=definitions,
         )
     )

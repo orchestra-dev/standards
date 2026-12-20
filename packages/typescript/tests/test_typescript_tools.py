@@ -65,23 +65,25 @@ class Npm:
         )
 
     def at(self, home: Path, cache: Path, *missing: str) -> Context:
+        tools = shells.faked(
+            partial(self.run, cache.parent / CALLS),
+            *missing,
+        )
         found = shells.context(
             cache.parent,
-            tools=shells.faked(
-                partial(self.run, cache.parent / CALLS),
-                *missing,
-            ),
+            tools=tools,
             environment=FrozenOrderedDict.of({"XDG_CACHE_HOME": str(cache)}),
         )
         return replace(found, standards=home)
 
 
 def real_lock() -> Lock:
+    decoded = decode_json(
+        (SOURCE / LOCK).read_text(encoding="utf-8"),
+        schema=ToolsLock,
+    )
     return lock_of(
-        decode_json(
-            (SOURCE / LOCK).read_text(encoding="utf-8"),
-            schema=ToolsLock,
-        ),
+        decoded,
     )
 
 
@@ -271,11 +273,12 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
         tmp_path / "project",
         environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"}),
     )
+    pins = pinned(FrozenOrderedDict.of({"KNIP": "0.0.1"}))
     found = checked(
         Part(language="typescript", path=PurePosixPath()),
         selection=Selection(),
         shell=replace(shell, home=home),
-        pins=pinned(FrozenOrderedDict.of({"KNIP": "0.0.1"})),
+        pins=pins,
     )
     assert found == 2
     captured = capsys.readouterr()

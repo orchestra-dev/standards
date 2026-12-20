@@ -105,6 +105,11 @@ def param(name: str, *bounds: object) -> object:
     })
 
 
+def bounded(name: str, trait: str) -> object:
+    parameter = param(name, bound(trait))
+    return generics(parameter)
+
+
 def span(line: int, filename: str = "core/src/lib.rs") -> object:
     return FrozenOrderedDict.of({
         "filename": filename,
@@ -264,7 +269,7 @@ def test_data_only_api_passes() -> None:
             "cloned",
             span(4),
             FrozenList((FrozenOrderedDict.of({"generic": "T"}),)),
-            generics(param("T", bound("2"))),
+            bounded("T", "2"),
         ),
         "12": FrozenOrderedDict.of({
             "crate_id": 1,
@@ -297,12 +302,13 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             "bounds": FrozenList((bound("4"),)),
         }),
     })
+    constraints = generics(where=FrozenList((lines_bound,)))
     index = FrozenOrderedDict.of({
         "20": function(
             "port",
             span(5),
             FrozenList((FrozenOrderedDict.of({"generic": "S"}),)),
-            generics(param("S", bound("1"))),
+            bounded("S", "1"),
         ),
         "21": function(
             "dyn_port",
@@ -322,7 +328,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             "lines",
             span(10),
             (),
-            generics(where=FrozenList((lines_bound,))),
+            constraints,
         ),
         "26": function(
             "unknown",
@@ -351,7 +357,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             "Engine",
             14,
             struct=FrozenOrderedDict.of({
-                "generics": generics(param("S", bound("1"))),
+                "generics": bounded("S", "1"),
             }),
         ),
         "32": FrozenOrderedDict.of({
@@ -406,8 +412,9 @@ def test_only_types_outside_function_pointers_are_decoded() -> None:
         ("function_pointer", pointer),
     ))
     assert FrozenList(effects(inside)) == (Ok(FunctionPointer()),)
+    nodes = FrozenList[FrozenJsonValue]((trait, inside))
     assert FrozenList(
-        effects(FrozenList[FrozenJsonValue]((trait, inside))),
+        effects(nodes),
     ) == (Ok(TraitObject(traits=FrozenList())), Ok(FunctionPointer()))
 
 
@@ -429,19 +436,19 @@ def test_impls() -> None:
             trait=FrozenOrderedDict.of({"id": "5", "args": boxed_fn}),
         ),
         "41": function("from", span(21), FrozenList((dyn(),))),
-        "42": implementation(22, generics=generics(param("I", bound("4")))),
+        "42": implementation(22, generics=bounded("I", "4")),
         "43": implementation(
             23,
             ("44",),
             is_synthetic=True,
-            generics=generics(param("T", bound("4"))),
+            generics=bounded("T", "4"),
         ),
         "44": function("synthetic_method", span(24), FrozenList((pointer(),))),
         "45": implementation(
             25,
             ("46",),
             blanket_impl=FrozenOrderedDict.of({"generic": "T"}),
-            generics=generics(param("T", bound("4"))),
+            generics=bounded("T", "4"),
         ),
         "46": function("blanket_method", span(26), FrozenList((pointer(),))),
         "47": implementation(
@@ -546,7 +553,8 @@ def test_other_exceptions_leave_api_findings(exceptions: str) -> None:
 
 
 def test_no_exceptions_file_covers_nothing() -> None:
-    assert len(api_run((document(EXCEPTED_INDEX),), load(None)).lines) == 3
+    outcome = api_run((document(EXCEPTED_INDEX),), load(None))
+    assert len(outcome.lines) == 3
 
 
 def test_untested_format() -> None:
@@ -566,10 +574,8 @@ def test_an_api_exception_stays_live_until_the_last_match_disappears() -> None:
     assert "exceptions.toml (core/**/*.rs, api)" in broad
     assert "exceptions.toml (core/src/lib.rs, api)" in exact
     assert summary == "Found 2 issues"
-    assert (
-        next(reversed(check(EMPTY_MAPPING, entries, version=62)))
-        == "Found 1 issues"
-    )
+    unsupported = check(EMPTY_MAPPING, entries, version=62)
+    assert next(reversed(unsupported)) == "Found 1 issues"
     assert check(
         EMPTY_MAPPING, entries, completed=RunCompletion.INCOMPLETE
     ) == ("All checks passed",)

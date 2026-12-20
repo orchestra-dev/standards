@@ -53,7 +53,8 @@ def reason_of(ban: ClippyBan) -> str:
 
 
 def ban_lines(bans: OrderedSequence[ClippyBan]) -> Iterator[str]:
-    for reason in sorted(FrozenOrderedSet(map(reason_of, bans))):
+    reasons = FrozenOrderedSet(map(reason_of, bans))
+    for reason in sorted(reasons):
         paths = FrozenList(
             str(ban.path) for ban in bans if reason_of(ban) == reason
         )

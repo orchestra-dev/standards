@@ -121,14 +121,15 @@ def core(
         if path.as_posix() in texts
     })
     ran = core_run(metadata, texts.get("d.jsonl"), completed=completed)
+    result = run(
+        ran,
+        found=found,
+        files=paths,
+        sources=sources,
+        exceptions=excepted(texts),
+    )
     return ok(
-        run(
-            ran,
-            found=found,
-            files=paths,
-            sources=sources,
-            exceptions=excepted(texts),
-        ),
+        result,
     )
 
 
@@ -156,15 +157,19 @@ def checked(
 
 def test_the_core_sources_are_the_core_files_the_metadata_names() -> None:
     found = libraries(read_metadata(METADATA))
-    assert FrozenList(sources_of(found, files=map(PurePosixPath, FILES))) == (
+    paths = map(PurePosixPath, FILES)
+    assert FrozenList(sources_of(found, files=paths)) == (
         PurePosixPath(CORE_ROOT),
         PurePosixPath("core/src/a.rs"),
     )
 
 
 def test_a_clean_core_passes() -> None:
+    finished = dumps(
+        FrozenOrderedDict.of({"reason": "build-finished"}), default=dict
+    )
     assert checked(
-        dumps(FrozenOrderedDict.of({"reason": "build-finished"}), default=dict),
+        finished,
         "noise",
     ) == (Outcome(lines=FrozenList(("no_std: core",))))
     empty = dumps(

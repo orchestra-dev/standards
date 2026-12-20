@@ -78,6 +78,11 @@ def oxlint_override(entry: ExceptionEntry) -> str:
     return f'\t\t{{ files: {files}, rules: {{ {key}: "off" }} }},\n'
 
 
+def config_url(name: str, *, cwd: str) -> str:
+    path = PurePosixPath(absolute(name, cwd=cwd))
+    return dumps(file_url(path))
+
+
 def file_url(path: PurePath) -> str:
     written = path.as_posix()
     if written.startswith("/"):
@@ -141,10 +146,9 @@ class OxlintSetup:
     analysis: OxlintAnalysis = OxlintAnalysis.TYPE_AWARE
 
     def imports(self, template: str) -> str:
-        config = dumps(
-            file_url(PurePosixPath(absolute(self.config, cwd=self.cwd)))
-        )
-        shared = dumps(file_url(self.shared()))
+        config = config_url(self.config, cwd=self.cwd)
+        standard = self.shared()
+        shared = dumps(file_url(standard))
         return render(
             template,
             slots=FrozenOrderedDict.of({"CONFIG": config, "SHARED": shared}),
@@ -289,7 +293,8 @@ def stryker_config_of(
         case None:
             return Ok(fields_config(StrykerFields()))
         case Err(error):
-            return Err(error.at(path.as_posix()))
+            failure = error.at(path.as_posix())
+            return Err(failure)
         case _:
             return Ok(fields_config(document.value))
 
@@ -351,11 +356,7 @@ def stryker_source(
     templates: StrykerTemplates,
 ) -> str:
     json_config = setup.config.suffix == ".json"
-    config = dumps(
-        file_url(
-            PurePosixPath(absolute(setup.config.as_posix(), cwd=setup.cwd))
-        )
-    )
+    config = config_url(setup.config.as_posix(), cwd=setup.cwd)
     binding = templates.json_import if json_config else templates.config_import
     config_import = render(
         binding, slots=FrozenOrderedDict.of({"CONFIG": config})

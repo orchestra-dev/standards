@@ -186,20 +186,18 @@ def build_driver(
     binary: Path,
     library: Path,
 ) -> Finished:
-    return logged(
-        context,
-        argv=rustup(
-            "rustc",
-            "--edition=2024",
-            source.as_posix(),
-            "-L",
-            library.as_posix(),
-            "-C",
-            f"link-arg=-Wl,-rpath,{library.as_posix()}",
-            "-o",
-            binary.as_posix(),
-        ),
+    command = rustup(
+        "rustc",
+        "--edition=2024",
+        source.as_posix(),
+        "-L",
+        library.as_posix(),
+        "-C",
+        f"link-arg=-Wl,-rpath,{library.as_posix()}",
+        "-o",
+        binary.as_posix(),
     )
+    return logged(context, argv=command)
 
 
 @std.effect.effect
@@ -212,7 +210,8 @@ async def optional_file(path: Path) -> Result[bool, OSError]:
         case Ok(FileKind.REGULAR):
             return Ok(True)
         case Ok():
-            return Err(OSError(str(path)))
+            error = OSError(str(path))
+            return Err(error)
         case _:
             assert_never(found)
 
@@ -448,23 +447,25 @@ def report(
 ) -> std.effect.Steps[Report, Malformed]:
     source = yield from absolute(fields.get("source"), project=project)
     manifest = yield from absolute(fields.get("manifest"), project=project)
-    loaded_files = yield from std.effect.collected(
-        map(partial(absolute, project=project), fields.get("files")), at_once=1
+    loaded_files = yield from (
+        Ok(fields.get("files"))
+        >> each(partial(absolute, project=project), at_once=1)
     )
-    diagnostics = yield from std.effect.collected(
-        map(partial(diagnostic, project=project), fields.get("findings")),
-        at_once=1,
+    diagnostics = yield from (
+        Ok(fields.get("findings"))
+        >> each(partial(diagnostic, project=project), at_once=1)
     )
-    allowed = yield from std.effect.collected(
-        map(partial(site, project=project), fields.get("allowed_macros")),
-        at_once=1,
+    allowed = yield from (
+        Ok(fields.get("allowed_macros"))
+        >> each(partial(site, project=project), at_once=1)
     )
+    features = fields.get("features")
     return Report(
         target=Target(
             source=source,
             manifest=manifest,
             profile=TargetKind(fields.get("profile")),
-            features=FrozenList(sorted(fields.get("features"))),
+            features=FrozenList(sorted(features)),
         ),
         package=fields.get("package"),
         platform=fields.get("target"),
@@ -532,11 +533,12 @@ def target_of(
     manifest = yield from absolute(
         artifact.get("manifest_path"), project=project
     )
+    features = artifact.get("features")
     return Target(
         source=source,
         manifest=manifest,
         profile=TargetKind.TEST if profile.get("test") else TargetKind.BUILD,
-        features=FrozenList(sorted(artifact.get("features"))),
+        features=FrozenList(sorted(features)),
     )
 
 
@@ -547,7 +549,8 @@ def expected_targets(
     workspace: WorkspaceFields,
     project: Path,
 ) -> std.effect.Steps[FrozenList[Target], Malformed]:
-    artifacts = yield from collected(map(artifact, text.splitlines()))
+    lines = text.splitlines()
+    artifacts = yield from collected(map(artifact, lines))
     targets = yield from std.effect.collected(
         (
             target_of(entry, project=project)

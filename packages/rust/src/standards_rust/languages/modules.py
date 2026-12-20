@@ -43,17 +43,14 @@ def roots_of(
     metadata: MetadataPayload,
 ) -> FrozenList[PurePosixPath]:
     base = PurePosixPath(root.as_posix())
-    return FrozenList(
-        sorted(
-            FrozenOrderedSet(
-                target.src_path.relative_to(base)
-                for package in metadata.packages
-                for target in package.targets
-                if target.src_path.is_relative_to(base)
-                and source_file(target.src_path.relative_to(base))
-            )
-        )
+    roots = FrozenOrderedSet(
+        target.src_path.relative_to(base)
+        for package in metadata.packages
+        for target in package.targets
+        if target.src_path.is_relative_to(base)
+        and source_file(target.src_path.relative_to(base))
     )
+    return FrozenList(sorted(roots))
 
 
 @catching(OSError, ValueError)

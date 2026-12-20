@@ -51,7 +51,9 @@ class InspectionDocument(TypedDict, extra_items=JsonValue):
 
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
     return OxlintOverride(
-        files=FrozenList(map(parse_glob, document.get("files", ()))),
+        files=FrozenList(
+            parse_glob(pattern) for pattern in document.get("files", ())
+        ),
         rules=document.get("rules", EMPTY_SETTINGS),
     )
 
@@ -61,7 +63,10 @@ def oxlint_config(document: OxlintDocument) -> OxlintConfig:
         categories=document.get("categories", EMPTY_SETTINGS),
         rules=document.get("rules", EMPTY_SETTINGS),
         overrides=FrozenList(
-            map(oxlint_override, document.get("overrides", ())),
+            (
+                oxlint_override(override)
+                for override in document.get("overrides", ())
+            ),
         ),
         options=document.get("options", EMPTY_SETTINGS),
         ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
@@ -75,8 +80,12 @@ def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
             if document.get("extendsStandard")
             else OxlintInheritance.STANDALONE
         ),
-        project=FrozenList(map(oxlint_config, document.get("project", ()))),
-        standard=FrozenList(map(oxlint_config, document.get("standard", ()))),
+        project=FrozenList(
+            oxlint_config(config) for config in document.get("project", ())
+        ),
+        standard=FrozenList(
+            oxlint_config(config) for config in document.get("standard", ())
+        ),
     )
 
 
@@ -96,6 +105,7 @@ def workspace_fields(document: WorkspaceDocument) -> WorkspaceFields:
 
 
 def knip_fields(document: KnipDocument) -> KnipFields:
+    ignored = patterns(document.get("ignoreFiles", ()))
     return KnipFields(
         entry=patterns(document.get("entry", ())),
         workspaces=FrozenOrderedDict(
@@ -107,7 +117,7 @@ def knip_fields(document: KnipDocument) -> KnipFields:
         ),
         ignore=patterns(document.get("ignore", ())),
         ignore_files=FrozenList(
-            map(parse_glob, patterns(document.get("ignoreFiles", ()))),
+            map(parse_glob, ignored),
         ),
     )
 

@@ -122,14 +122,15 @@ def findings(
     *,
     project: PurePosixPath,
 ) -> OrderedSequence[Diagnostic]:
+    diagnostics = FrozenOrderedSet(
+        diagnostic
+        for report in reports
+        for diagnostic in report.findings
+        if diagnostic.site.path.is_relative_to(project)
+    )
     return FrozenList(
         sorted(
-            FrozenOrderedSet(
-                diagnostic
-                for report in reports
-                for diagnostic in report.findings
-                if diagnostic.site.path.is_relative_to(project)
-            ),
+            diagnostics,
             key=order_of,
         )
     )

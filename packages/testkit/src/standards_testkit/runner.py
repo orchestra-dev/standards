@@ -258,15 +258,12 @@ def calls(work: Path) -> FrozenList[str]:
 
 
 def texts(tree: pygit2.Tree) -> Iterator[str]:
-    def walk_texts(folder: pygit2.Tree) -> Iterator[str]:
-        for entry in folder:
-            match entry:
-                case pygit2.Tree():
-                    yield from walk_texts(entry)
-                case _:
-                    yield entry.peel(pygit2.Blob).data.decode()
-
-    return iter(FrozenList(walk_texts(tree)))
+    for entry in tree:
+        match entry:
+            case pygit2.Tree():
+                yield from texts(entry)
+            case _:
+                yield entry.peel(pygit2.Blob).data.decode()
 
 
 def kind_of(line: str) -> str:
