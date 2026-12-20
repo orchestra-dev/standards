@@ -2859,6 +2859,38 @@ def traces() -> Effect[TracerPort, OSError, Scope]:
     return written("checkout")
 ```
 
+## `command-record-parser`
+
+Fails:
+
+```python
+parser.add_argument("--depth", type=int)
+```
+
+Passes:
+
+```python
+from typing import Annotated, Literal, final
+lazy from collections.abc import Iterable
+
+from standards_cli.arguments import build
+from standards_cli.schema import Positional
+from std.record import record
+from std.result import catching
+
+
+@final
+@record
+class Show:
+    command: Literal["show"]
+    name: Annotated[str, Positional(text="symbol to show")]
+
+
+@catching(TypeError)
+def parse(words: Iterable[str]) -> Show:
+    return build(Show, program="symbols").parse(words)
+```
+
 ## `comprehension-past-a-guard`
 
 Fails:

@@ -1,0 +1,5 @@
+[[exception]]
+path = "src/standards_cli/arguments.py"
+rule = "no-reflection"
+names = ["Parser.parse"]
+reason = "The pinned std.codec exposes its TypeForm decoder only through as_type.__class_getitem__. BasedPyright reads as_type[schema] as decoding a TypeForm instead of its command union. std.codec.decode(schema) replaces this call when std and Librarian advance together."

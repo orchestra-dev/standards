@@ -3,9 +3,10 @@ required-version = "==0.13.8"
 override-dependencies = ["std[shell]"]
 
 [tool.uv.workspace]
-members = ["checks", "packages/testkit", "packages/python", "packages/rust", "packages/typescript"]
+members = ["checks", "packages/cli", "packages/testkit", "packages/python", "packages/rust", "packages/typescript"]
 
 [tool.uv.sources]
+standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "96248c122d4fc2ea7b07cee475e308fd0f82902b" }
@@ -17,4 +18,18 @@ data = [
     "packages/typescript/src/standards_typescript/config/fixtures/web-literals",
     "packages/typescript/src/standards_typescript/config/fixtures/web-templates",
     "packages/typescript/src/standards_typescript/config/shell/package-version.ts",
+]
+
+[tool.librarian.reads]
+"packages/python/tests/test_remedies.py::test_every_shipped_python_rewrite_has_a_project_example" = [
+    "packages/python/src/standards_python/config/rules",
+    "packages/python/src/standards_python/config/rules-core",
+]
+"packages/python/tests/test_remedies.py::test_python_remedies_pass_the_assembled_rule_checks" = [
+    "packages/python/src/standards_python/config",
+    "packages/cli/src/standards_cli",
+]
+"packages/python/tests/test_remedies.py::test_a_fix_preserves_extension_of_local_and_imported_typed_dicts" = [
+    "packages/python/src/standards_python/config/rules",
+    "packages/python/src/standards_python/config/rules-core",
 ]

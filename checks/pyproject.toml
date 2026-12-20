@@ -11,6 +11,7 @@ dependencies = [
     "librarian",
     "grimp",
     "markdown-it-py",
+    "standards-cli",
     "std[shell]",
     "pydantic>=2.13",
     "pygit2>=1.21.0",

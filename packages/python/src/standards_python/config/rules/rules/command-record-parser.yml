@@ -1,0 +1,29 @@
+id: command-record-parser
+language: python
+severity: error
+message: "This CLI declares a command or option outside its command record."
+note: "Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`."
+metadata:
+  category: banned
+  topic: layers
+files:
+  - "**/cli.py"
+  - "**/cli.pyw"
+  - "**/__main__.py"
+  - "**/__main__.pyw"
+  - "**/cli/**/*.py"
+  - "**/cli/**/*.pyw"
+  - "**/shell/interfaces/**/*.py"
+  - "**/shell/interfaces/**/*.pyw"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+rule:
+  kind: call
+  has:
+    field: function
+    kind: attribute
+    has:
+      field: attribute
+      regex: "^(add_argument|add_parser)$"

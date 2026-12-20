@@ -58,6 +58,12 @@ def test_the_wheels_include_the_shipped_configuration(tmp_path: Path) -> None:
 
 
 CONFIGS: Final = FrozenOrderedDict.of({
+    "cli": FrozenOrderedSet((
+        "arguments.py",
+        "declarations.py",
+        "schema.py",
+        "py.typed",
+    )),
     "python": FrozenOrderedSet((
         "config/pyproject.toml",
         "config/rules/sgconfig.yml",

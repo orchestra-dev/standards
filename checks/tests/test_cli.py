@@ -56,6 +56,11 @@ KNOWN: Final = FrozenOrderedDict.of({
         ("immutability", "a.py"),
         ("verify-plan", "emit", "0"),
         ("notes",),
+        ("verify", "--reuse-proof", "--publish-proof"),
+        ("run", "--stat"),
+        ("generate", "unknown"),
+        ("explore", "checks"),
+        ("explore", "--seconds", "none", "checks", "tests"),
     )),
 )
 def test_any_other_command_is_refused_with_the_usage(

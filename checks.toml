@@ -6,6 +6,10 @@ path = "checks"
 
 [[part]]
 language = "python"
+path = "packages/cli"
+
+[[part]]
+language = "python"
 path = "packages/python"
 
 [[part]]
@@ -45,6 +49,8 @@ tools = [
 paths = [
     "checks/pyproject.toml",
     "checks/src",
+    "packages/cli/pyproject.toml",
+    "packages/cli/src",
     "packages/python/pyproject.toml",
     "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis_runner.py",
     "packages/rust/pyproject.toml",
@@ -65,6 +71,8 @@ tools = ["UV", "PYTHON", "ACTIONLINT", "SHELLCHECK"]
 paths = [
     "checks/pyproject.toml",
     "checks/src",
+    "packages/cli/pyproject.toml",
+    "packages/cli/src",
     "checks/tests/test_workflow_fixtures.py",
     "packages/python/pyproject.toml",
     "packages/python/src",
