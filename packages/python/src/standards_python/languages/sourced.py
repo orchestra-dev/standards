@@ -1,16 +1,18 @@
 from dataclasses import replace
-from functools import partial
+from functools import partial, wraps
 from pathlib import Path, PurePosixPath
-from typing import Final, Protocol
+from typing import Final, Never, Protocol
 lazy from ast import Module
+lazy from collections.abc import Callable
 
+import std.effect
 from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
 from checks.languages.judging import (
     exceptions_at,
+    judged,
     readable,
     readable_texts,
-    ruled,
     told,
 )
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
@@ -20,7 +22,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Err, Ok, Result, Steps, catching, do, value
+from std.effect import Effect, Scope, threaded
+from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
@@ -47,7 +50,7 @@ class SourceJudge(Protocol):
         /,
         *,
         files: OrderedSequence[PurePosixPath],
-    ) -> Result[Outcome, Malformed]: ...
+    ) -> Effect[Outcome, Malformed | MissingTypeStubsError, Scope]: ...
 
 
 class SourcesJudge(Protocol):
@@ -132,41 +135,46 @@ def indexed(tree: Module, path: PurePosixPath, *, root: Path) -> SymbolKinds:
     return symbol_kinds(tree, file=Path(path), root=root)
 
 
-@catching(MissingTypeStubsError)
-def judge_sources(
-    context: Context,
-    *,
-    check: str,
-    judge: SourceJudge,
-    files: OrderedSequence[PurePosixPath],
-) -> Verdict:
-    return ruled(
-        context,
-        check=check,
-        judge=partial(judge, context, files=files),
-    )
+def judge_sources[**P](
+    judge: Callable[P, Result[Outcome, Malformed]],
+) -> Callable[P, Effect[Outcome, Malformed | MissingTypeStubsError]]:
+    @wraps(judge)
+    def pending(
+        *args: P.args,
+        **kwargs: P.kwargs,
+    ) -> Effect[Outcome, Malformed | MissingTypeStubsError]:
+        return threaded(
+            partial(judge, *args, **kwargs), catching=MissingTypeStubsError
+        )
+
+    return pending
 
 
+@std.effect.do
 def checked(
     context: Context,
     *,
     check: str,
     judge: SourceJudge,
     files: OrderedSequence[PurePosixPath],
-) -> Verdict:
-    def unavailable(error: MissingTypeStubsError) -> Verdict:
-        return told(
-            context,
-            check=check,
-            outcome=Outcome(
+) -> std.effect.Steps[Verdict, Never, Scope]:
+    match (yield from judge(context, files=files).merged()):
+        case MissingTypeStubsError() as error:
+            unavailable = Outcome(
                 status=1,
                 lines=FrozenList((
                     f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment",
                 )),
-            ),
-        )
-
-    return value(
-        judge_sources(context, check=check, judge=judge, files=files)
-        | unavailable
+            )
+            result = yield from threaded(
+                partial(told, context, check=check, outcome=unavailable)
+            )
+            return result
+        case Malformed() as error:
+            outcome: Result[Outcome, Malformed] = Err(error)
+        case found:
+            outcome = Ok(found)
+    verdict = yield from threaded(
+        partial(judged, context, check=check, result=outcome)
     )
+    return verdict

@@ -1540,7 +1540,7 @@ def fixture_run(work: Path, selection: Selection) -> int:
         language="fixture",
         files=Files(files=FrozenList(), tests=FrozenList()),
         tools=language.tools,
-        checks=language.checks,
+        checks=defer(language.checks),
         toolchain=language.toolchain,
         packages=language.packages,
     )

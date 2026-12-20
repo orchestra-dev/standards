@@ -16,11 +16,10 @@ from std.collections import (
     OrderedSequence,
     grouped,
 )
-from std.effect import catching, effect, settled
+from std.effect import Effect, Scope, catching, effect, settled
 from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result
-from std.runtime import run
 from std.schema import Malformed
 
 from standards_python.languages.tool_reports import Diagnostic, TypeReport
@@ -252,15 +251,12 @@ def malformed(error: Malformed | OSError) -> Malformed:
     )
 
 
-def analyze_overlays(
+def project_overlay(
     context: Context,
     *,
-    pythonpath: str,
     config: str | None,
     overlays: OrderedMapping[Path, str],
-) -> Result[ProbeResults, Malformed]:
-    if not overlays:
-        return Ok(FrozenOrderedDict())
+) -> Result[Overlay, Malformed]:
     project = context.project.absolute()
     match snapshot := context.snapshot:
         case Ok(found):
@@ -281,15 +277,31 @@ def analyze_overlays(
             Malformed(message="Failure overlap source is outside its project")
         )
     selected = Path(normpath(project / config)) if config else None
-    overlay = Overlay(
-        context=context,
-        repo=repo,
-        project=project,
-        config=selected,
-        sources=overlays,
+    return Ok(
+        Overlay(
+            context=context,
+            repo=repo,
+            project=project,
+            config=selected,
+            sources=overlays,
+        )
     )
-    outcome = run(
-        temp_directory(prefix="failure-overlap-")
-        >> partial(analyzed, overlay=overlay, pythonpath=pythonpath)
-    )
-    return outcome.failing_as(malformed)
+
+
+def analyze_overlays(
+    context: Context,
+    *,
+    pythonpath: str,
+    config: str | None,
+    overlays: OrderedMapping[Path, str],
+) -> Effect[ProbeResults, Malformed, Scope]:
+    if not overlays:
+        return settled(Ok(FrozenOrderedDict()))
+    match project_overlay(context, config=config, overlays=overlays):
+        case Err(error):
+            return settled(Err(error))
+        case found:
+            return (
+                temp_directory(prefix="failure-overlap-")
+                >> partial(analyzed, overlay=found.value, pythonpath=pythonpath)
+            ).failing_as(malformed)

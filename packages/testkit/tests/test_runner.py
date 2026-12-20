@@ -15,7 +15,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
-from checks.runtime.runner import defer
+from checks.runtime.runner import completed, defer
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed
@@ -98,7 +98,7 @@ def test_a_fake_language_declares_its_checks_and_names_its_folders(
         FakeLanguage(declared=FrozenList()).toolchain(context)
         == f"toolchain with {len(PINS.versions())} pins"
     )
-    assert [found.name for found in fake.checks(context)] == [
+    assert [found.name for found in completed(fake.checks(context))] == [
         "lint",
         f"made-{len(PINS.versions())}",
     ]

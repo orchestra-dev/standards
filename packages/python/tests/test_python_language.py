@@ -272,7 +272,9 @@ def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
 
 
 def named(given: Context, name: str) -> Check:
-    return next(found for found in checks(given) if found.name == name)
+    return next(
+        found for found in completed(checks(given)) if found.name == name
+    )
 
 
 def ran(given: Context, check: str, *, selected: Iterable[str] = ()) -> Verdict:
@@ -298,7 +300,7 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
             "pyproject.toml": "[tool.importlinter]\n",
         }),
     )
-    declared = checks(context(root))
+    declared = completed(checks(context(root)))
     assert FrozenList(found.name for found in declared) == STATIC
     sides = FrozenOrderedDict.of({
         found.name: found.side for found in declared if found.side
@@ -354,7 +356,7 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": "", ".importlinter": ""}))
     given = context(root)
-    names = FrozenList(found.name for found in checks(given))
+    names = FrozenList(found.name for found in completed(checks(given)))
     assert "unused" in names
     assert "unused-tests" not in names
     assert named(given, "types").run == NO_LOCK
@@ -371,14 +373,16 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
         "lint-imports",
     )
     (root / ".importlinter").unlink()
-    assert "imports" not in FrozenList(found.name for found in checks(given))
+    assert "imports" not in FrozenList(
+        found.name for found in completed(checks(given))
+    )
 
 
 def test_a_project_with_only_tests_declares_only_unused_tests(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"tests/test_a.py": ""}))
-    names = FrozenList(found.name for found in checks(context(root)))
+    names = FrozenList(found.name for found in completed(checks(context(root))))
     assert "unused" not in names
     assert "unused-tests" in names
 
@@ -398,6 +402,26 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
     assert FrozenList(LANGUAGE.packages(context(root))) == ()
 
 
+def test_discovery_runs_once_when_the_declaration_is_requested(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "src/app.py": "",
+            "pyproject.toml": "[tool.importlinter]\n",
+        }),
+    )
+    given = faked(root, Fake(workspace=f"{root}\n"))
+    planned = checks(given)
+    write(root, files=FrozenOrderedDict.of({"uv.lock": "version = 1\n"}))
+    declared = completed(planned)
+    assert all(check.run != NO_LOCK for check in declared)
+    (root / "uv.lock").unlink()
+    _ = completed(checks(given))
+    assert calls(root, program="uv") == ("workspace dir",)
+
+
 def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
     member = '[project]\nname = "a"\nversion = "0"\n'
     write(
@@ -409,7 +433,7 @@ def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
         }),
     )
     given = faked(root / "a", Fake(workspace=f"{root}\n"))
-    assert locked(given)
+    assert completed(locked(given))
 
 
 def test_a_project_outside_any_workspace_needs_its_own_lock(root: Path) -> None:
@@ -419,9 +443,9 @@ def test_a_project_outside_any_workspace_needs_its_own_lock(root: Path) -> None:
             "pyproject.toml": '[project]\nname = "a"\nversion = "0"\n',
         }),
     )
-    assert not locked(context(root))
+    assert not completed(locked(context(root)))
     write(root, files=FrozenOrderedDict.of({"uv.lock": "version = 1\n"}))
-    assert locked(context(root))
+    assert completed(locked(context(root)))
 
 
 def test_format_checks_with_the_standard_config_and_the_exceptions(
@@ -1157,7 +1181,9 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
     )
     given = faked(root, Fake())
     grain = next(
-        check.units.grain for check in checks(given) if check.name == "rules"
+        check.units.grain
+        for check in completed(checks(given))
+        if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
     assert (
@@ -1226,7 +1252,9 @@ def test_only_the_runtime_role_skips_runtime_mechanism_rules(
     given = faked(root, fake)
     verdict = ran(given, "rules")
     grain = next(
-        check.units.grain for check in checks(given) if check.name == "rules"
+        check.units.grain
+        for check in completed(checks(given))
+        if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
     configured = grain.rules()

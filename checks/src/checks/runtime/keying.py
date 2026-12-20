@@ -6,10 +6,11 @@ from typing import NamedTuple, assert_never, final
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
 from pygit2 import Blob, GitError
+from std import runtime
 from std.codec import as_type, toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
-from std.result import Err, Ok, Result, catching, collected
+from std.result import Err, Ok, Result, catching, collected, value
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
@@ -54,7 +55,7 @@ def context_of(run: Run) -> Context:
 def declared(run: Run, *, context: Context) -> Declared:
     return Declared(
         toolchain=run.package.toolchain(context),
-        checks=run.package.checks(context),
+        checks=value(runtime.run(run.package.checks(context), core_limit=1)),
     )
 
 

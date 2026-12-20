@@ -130,10 +130,6 @@ def kept_displays(
     )
 
 
-def write_problem(error: OSError) -> Malformed:
-    return Malformed(message=str(error))
-
-
 @std.effect.do
 def fix_displays(
     context: Context,
@@ -156,7 +152,7 @@ def fix_displays(
     changed = yield from changes(report, texts=texts, protected=protected)
     _ = yield from write_changes(
         context.project, originals=texts, changes=changed
-    ).failing_as(write_problem)
+    )
     return None
 
 

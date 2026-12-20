@@ -6,7 +6,7 @@ from itertools import chain
 from math import ceil
 from os import pathsep
 from pathlib import Path, PurePosixPath
-from typing import Final, Protocol, assert_never, final
+from typing import Final, Never, Protocol, assert_never, final
 lazy from collections.abc import (
     Callable,
     Iterable,
@@ -44,6 +44,7 @@ from std.effect import Effect, threaded
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, value
 lazy from librarian.core.keys import KeyingRefused
+lazy from std.effect import Scope
 
 from checks.base.values import (
     Failed,
@@ -164,7 +165,6 @@ lazy from checks.base.sides import Files, Side
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
     Check,
-    CheckWork,
     Context,
     Definition,
     Tools,
@@ -522,15 +522,17 @@ def commanded(
     )
 
 
-def defer[**P](step: Callable[P, Verdict]) -> Callable[P, Effect[Verdict]]:
+def defer[**P, T: (Verdict, FrozenList[Check])](
+    step: Callable[P, T],
+) -> Callable[P, Effect[T]]:
     @wraps(step)
-    def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[Verdict]:
+    def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[T]:
         return threaded(partial(step, *args, **kwargs))
 
     return pending
 
 
-def completed(work: CheckWork) -> Verdict:
+def completed[T](work: Effect[T, Never, Scope]) -> T:
     return value(runtime.run(work, core_limit=1))
 
 

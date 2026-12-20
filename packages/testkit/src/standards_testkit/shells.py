@@ -10,6 +10,7 @@ from checks.base.values import Verdict
 from checks.plan.declaration import NO_TOOLS, Context, Finished, Locate, Tools
 from checks.runtime.git import git, resolved, worktree
 from checks.runtime.package import languages
+from checks.runtime.runner import completed
 from checks.runtime.shell import Shell
 from std.collections import (
     FrozenList,
@@ -147,7 +148,9 @@ def real(project: Path, *, tools: Tools) -> Context:
 def checked(language: str, *, check: str, given: Context) -> Verdict:
     (load,) = (found for name, found in languages().items() if name == language)
     package = ok(load())
-    (found,) = (step for step in package.checks(given) if step.name == check)
+    (found,) = (
+        step for step in completed(package.checks(given)) if step.name == check
+    )
     return ran(found, given=given)
 
 

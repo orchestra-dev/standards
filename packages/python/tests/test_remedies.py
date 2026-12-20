@@ -13,6 +13,7 @@ from checks.languages import rule_files, skills
 from checks.languages.judging import text_of
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.runner import completed
 from checks.runtime.schemas import decode_definition
 from standards_testkit import shells
 from standards_testkit.helpers import STANDARDS, ok
@@ -195,7 +196,7 @@ def check_project(
     ))
     refusals = FrozenList(
         line
-        for check in python.checks(given)
+        for check in completed(python.checks(given))
         if check.name in names
         for line in rejections(check, given=given, producers=producers)
     )
@@ -264,7 +265,7 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     examples = passing_examples()
     root = make_project(tmp_path / "project", examples=examples)
     given = shells.real(root, tools=SUBPROCESSES)
-    checks = python.checks(given)
+    checks = completed(python.checks(given))
     (symbols,) = (check for check in checks if check.name == "symbol-rules")
     (rules,) = (check for check in checks if check.name == RULES)
     expected = FrozenOrderedSet((
@@ -330,7 +331,9 @@ class Imported(Options):
     })
     project = tracked_project(tmp_path / "project", files=sources)
     given = shells.real(project, tools=SUBPROCESSES)
-    (rules,) = (step for step in python.checks(given) if step.name == RULES)
+    (rules,) = (
+        step for step in completed(python.checks(given)) if step.name == RULES
+    )
     shell = shells.shell(
         project, tools=given.tools, environment=given.environment
     )
