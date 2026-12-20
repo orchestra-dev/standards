@@ -215,6 +215,7 @@ from standards_python.rules import (
     structured_fields,
     suite_boundaries,
     symbol_rules,
+    thread_dispatch,
     vendor_calls,
     vulture,
     web_literals,
@@ -227,6 +228,7 @@ from standards_python.rules.catalog import (
     IMPORT_THE_NAME,
     NO_COLLECTIONS_MODULE,
     PYTHON_CODE,
+    THREAD_DISPATCH,
 )
 from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
@@ -2056,6 +2058,7 @@ def python_rule_paths(
             (rule, PurePosixPath(HOME) / "rules/direct_io.py")
             for rule in direct_io.GUIDANCE
         ),
+        THREAD_DISPATCH: PurePosixPath(HOME) / "rules/thread_dispatch.py",
         STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/suite_boundaries.py",
         IMPORT_THE_NAME: PurePosixPath(HOME) / "rules/module_reach.py",
         NO_COLLECTIONS_MODULE: PurePosixPath(HOME)
@@ -2630,6 +2633,7 @@ def declared_checks(
 GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
     **direct_io.GUIDANCE,
+    **thread_dispatch.GUIDANCE,
     **runtime_entry.GUIDANCE,
     **deterministic_tests.GUIDANCE,
     **purity.GUIDANCE,

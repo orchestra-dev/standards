@@ -1,4 +1,3 @@
-from asyncio import to_thread
 from enum import Enum
 from functools import partial
 from glob import glob
@@ -18,6 +17,7 @@ lazy from collections.abc import Iterable, Iterator
 
 import std.effect
 import std.files
+import std.result
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
@@ -344,9 +344,8 @@ class Build:
     mode: AnalysisMode
 
 
-@std.effect.catching(OSError)
-async def create_directory(directory: Path) -> None:
-    await to_thread(directory.mkdir, parents=True, exist_ok=True)
+def create_directory(directory: Path) -> Effect[None, OSError]:
+    return directory >> std.files.ensured_directory
 
 
 def cargo_check(
@@ -475,15 +474,14 @@ def report(
     )
 
 
-@std.effect.catching(OSError)
-async def evidence_files(
+@std.effect.do
+def evidence_files(
     directory: Path,
     *,
     pattern: str,
-) -> OrderedSequence[Path]:
-    names = await to_thread(
-        glob, pattern, root_dir=directory, include_hidden=True
-    )
+) -> std.effect.Steps[OrderedSequence[Path], OSError]:
+    matches = partial(glob, pattern, root_dir=directory, include_hidden=True)
+    names = yield from offload(std.result.catching(OSError)(matches))
     return FrozenList(directory / name for name in sorted(names))
 
 
@@ -571,7 +569,7 @@ def verified(
     directory: Path,
     workspace: WorkspaceFields,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
-    _ = yield from create_directory(directory / "evidence").failing_as(
+    yield from create_directory(directory / "evidence").failing_as(
         filesystem_error
     )
     finished = yield from offload(

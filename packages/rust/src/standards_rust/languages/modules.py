@@ -1,14 +1,16 @@
-from asyncio import to_thread
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never
 lazy from collections.abc import Iterator
 
 from checks.base.git_index import project, tracked
 from checks.languages.judging import readable_texts
+from checks.runtime.adapters import offload
 from checks.runtime.git import worktree
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.effect import effect
-from std.result import Err, Ok, Result, catching
+from std.effect import Effect
+from std.files import resolved_path
+from std.result import Err, Ok, catching
 lazy from checks.base.comments import Source
 lazy from checks.base.git_index import Snapshot
 
@@ -136,14 +138,9 @@ def report_text(report: ModuleReport, *, min_children: int) -> str:
     return "\n".join(lines)
 
 
-@effect
-async def project_report(
-    folder: Path,
-) -> Result[ModuleReport, OSError | ValueError]:
-    match location := await to_thread(catching(OSError)(folder.resolve)):
-        case Err(error):
-            return Err(error)
-        case Ok(root):
-            return await to_thread(report_modules, root)
-        case _:
-            assert_never(location)
+def inspected(root: Path) -> Effect[ModuleReport, OSError | ValueError]:
+    return offload(partial(report_modules, root))
+
+
+def project_report(folder: Path) -> Effect[ModuleReport, OSError | ValueError]:
+    return folder >> resolved_path >> inspected

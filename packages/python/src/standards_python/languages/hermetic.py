@@ -404,6 +404,18 @@ def outside_git(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
     return replace(tree, environment=environment)
 
 
+@do
+def with_hypothesis_storage(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
+    temp = tree.environment.get("TMPDIR")
+    scratch = yield from temp_directory(
+        prefix="standards-hypothesis-", inside=Path(temp) if temp else None
+    )
+    environment = tree.environment | FrozenOrderedDict.of({
+        "STANDARDS_HYPOTHESIS_HOME": str(scratch)
+    })
+    return replace(tree, environment=environment)
+
+
 def released(lease: ExitStack, _: Ending) -> Effect[None]:
     return offload(lease.close)
 
@@ -429,7 +441,7 @@ def opened(context: Context) -> Steps[PythonTree | Verdict, OSError, Scope]:
         case EnvironmentFailed():
             return refused(borrowed)
         case tree:
-            placed = yield from outside_git(tree)
+            placed = yield from outside_git(tree) >> with_hypothesis_storage
     loaded = yield from with_plugin_dependencies(
         PythonTree(context=context, run=placed, checkout=snapshot.root)
     )

@@ -21,14 +21,17 @@ from standards_python.rules import (
     deterministic_tests,
     hook_bases,
     runtime_mechanisms,
+    thread_dispatch,
     vendor_literals,
 )
 from standards_python.rules.catalog import (
     DIRECT_IO,
+    IMPORT_THE_NAME,
     NO_COLLECTIONS_MODULE,
     NO_TRY_EXCEPT,
     PYTHON_CODE,
     SYMBOL_RULE_IDS,
+    THREAD_DISPATCH,
 )
 from standards_python.rules.direct_io import (
     Scope,
@@ -118,12 +121,54 @@ def resource_judge(
 
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from judge_acquisition(node, scope)
+        if role != "runtime":
+            yield from thread_dispatch.judge(node, scope)
         if not implementation:
             yield from judge_runtime(node, scope)
         if layer is ResourceLayer.SHELL:
             yield from judge_collaborator(node, scope)
 
     return judge
+
+
+def testing_findings(
+    text: str,
+    *,
+    path: PurePosixPath,
+    role: ProjectRole | None,
+) -> Iterator[Finding]:
+    yield from deterministic_tests.file_findings(text, path=path)
+    if role != "runtime":
+        yield from scanned_file(text, path=path, judge=thread_dispatch.judge)
+
+
+def boundary_findings(
+    sources: OrderedMapping[PurePosixPath, str],
+    *,
+    scope: RuleScope,
+    standard: Iterable[str],
+) -> Iterator[tuple[PurePosixPath, Finding]]:
+    boundaries = FrozenList((
+        *io_findings(sources, scope=scope),
+        *(
+            (path, finding)
+            for path, text in sources.items()
+            if PYTHON_CODE.side(path) == "tests"
+            for finding in testing_findings(text, path=path, role=scope.role)
+        ),
+    ))
+    dispatches = FrozenOrderedSet(
+        (path, judged.line, judged.column)
+        for path, judged in boundaries
+        if judged.scope == THREAD_DISPATCH
+    )
+    for path, judged in import_findings(sources, standard=standard):
+        if scope.role == "runtime" and judged.scope == NO_COLLECTIONS_MODULE:
+            continue
+        site = path, judged.line, judged.column
+        if judged.scope != IMPORT_THE_NAME or site not in dispatches:
+            yield path, judged
+    yield from boundaries
 
 
 def run(
@@ -135,7 +180,6 @@ def run(
     scope: RuleScope = FULL_PROJECT,
 ) -> Outcome:
     files = FrozenList(sources)
-    imports = import_findings(sources, standard=standard)
     reported = (
         runtime_mechanisms.reported(matched, sources=sources)
         if scope.role == "runtime"
@@ -155,18 +199,7 @@ def run(
             )
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
-        *(
-            (path, judged)
-            for path, judged in imports
-            if scope.role != "runtime" or judged.scope != NO_COLLECTIONS_MODULE
-        ),
-        *io_findings(sources, scope=scope),
-        *(
-            (path, finding)
-            for path, text in sources.items()
-            if PYTHON_CODE.side(path) == "tests"
-            for finding in deterministic_tests.file_findings(text, path=path)
-        ),
+        *boundary_findings(sources, scope=scope, standard=standard),
     ))
     evidence = FrozenList(
         stale.Finding(path=path, rule=judged.key(), item=judged.item)
@@ -191,7 +224,12 @@ def run(
                     and (
                         scope.role != "runtime"
                         or entry.rule
-                        not in {DIRECT_IO, NO_COLLECTIONS_MODULE, NO_TRY_EXCEPT}
+                        not in {
+                            DIRECT_IO,
+                            NO_COLLECTIONS_MODULE,
+                            NO_TRY_EXCEPT,
+                            THREAD_DISPATCH,
+                        }
                     )
                 ),
             ),

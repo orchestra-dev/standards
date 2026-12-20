@@ -90,3 +90,9 @@ path = "src/checks/cli.py"
 rule = "no-monkeypatch"
 names = ["without_queue_tokens"]
 reason = "The merge queue fetches notes with a read token. In-process checks and tools may inspect the process environment directly. Remove both credentials for that scope and restore them on exit."
+
+[[exception]]
+path = "src/checks/runtime/adapters.py"
+rule = "asyncio-to-thread"
+names = ["checks.runtime.adapters.offload"]
+reason = "Blocking SDK calls such as pygit2 need a worker. Replace this adapter with the public std effect proposed in orchestra-dev/std#327 when it ships."

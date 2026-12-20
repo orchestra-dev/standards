@@ -2,7 +2,7 @@ id: structured-tasks
 language: python
 severity: error
 message: "this task has no owner to wait for it, so its failure and its cancellation are lost"
-note: "start it with `group.create_task(...)` inside `async with TaskGroup() as group:`; for blocking work, await `asyncio.to_thread(...)`"
+note: "start it with `group.create_task(...)` inside `async with TaskGroup() as group:`. For file operations, compose effects from `std.files`"
 metadata:
   category: banned
   topic: control-flow

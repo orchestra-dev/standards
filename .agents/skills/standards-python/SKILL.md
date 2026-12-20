@@ -64,7 +64,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - use `retry(on=Pending)[schedule](body)` with the matching failure. Keep the readiness check inside the body and one-time publication outside. For n attempts use `take(n - 1)` pauses after the first attempt (`retry-with-schedule`)
 - bracket the group you mean: `(a & b) >> f` to run `f` on the pair, or `a & (b >> f)` to run it on `b` (`shift-under-and-is-bracketed`)
 - write the fallback once: `stdout or ""` (`stdout-or-if-stdout`)
-- start it with `group.create_task(...)` inside `async with TaskGroup() as group:`; for blocking work, await `asyncio.to_thread(...)` (`structured-tasks`)
+- start it with `group.create_task(...)` inside `async with TaskGroup() as group:`. For file operations, compose effects from `std.files` (`structured-tasks`)
 - return the conditions joined in one expression: `return is_open(a) and is_open(b) and a == b` (`tail-predicate-chain`)
 - test for the value and put it first: `x if x is not None else y` (`ternary-none-comparison`)
 - return the conditions in one expression: `return a.ok and a.ready()` (`verbose-and-return`)
@@ -74,6 +74,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Functions
 
 - call the target directly in place of a function that only passes its arguments on to another call (`STR001`)
+- compose a public std effect with `>>`. For example, use `path >> read(str)` from `std.files` to read text. Keep blocking SDK calls behind one named shell adapter (`asyncio-to-thread`)
 - move a cohesive operation and its callers to their owner and remove the superseded entry point (`class-method-count`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
 - compose the existing steps with `>>`. Keep `@do` when a later step also needs an earlier value (`compose-forwarded-steps`)
