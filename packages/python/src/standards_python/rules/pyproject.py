@@ -3,12 +3,13 @@ from enum import Enum, StrEnum, auto
 from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal, final
 
-from checks.base.modules import ModuleName
+from checks.base.modules import ModuleName, within
 from checks.base.schema import FrozenJsonValue, Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedSet
 
 type ProjectRole = Literal["runtime"]
 type FixtureTool = Literal["UV", "NODE", "RUST", "SCC"]
@@ -139,6 +140,31 @@ class ImportLinter:
     root_package: ModuleName | None = None
     root_packages: FrozenList[ModuleName] = field(default_factory=FrozenList)
     contracts: FrozenList[ImportContract] = field(default_factory=FrozenList)
+
+
+SHELL_LAYERS: Final = LayerSettings(
+    coverage=LayerCoverage.EXHAUSTIVE,
+    layers=FrozenList(("(__main__)", "shell", "core")),
+)
+
+
+def shell_containers(project: ImportLinter) -> OrderedSet[ModuleName]:
+    roots = (
+        (project.root_package,)
+        if project.root_package is not None
+        else project.root_packages
+    )
+    profiles = (
+        contract
+        for contract in project.contracts
+        if contract.kind == "layers" and contract.layer_settings == SHELL_LAYERS
+    )
+    return FrozenOrderedSet(
+        container
+        for contract in profiles
+        for container in contract.containers
+        if within(container, roots=roots)
+    )
 
 
 @final

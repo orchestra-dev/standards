@@ -263,7 +263,7 @@ from standards_python.rules.mutmut import (
     mutmut_outcome,
     passing_functions,
 )
-from standards_python.rules.pyproject import Pyproject
+from standards_python.rules.pyproject import Pyproject, shell_containers
 from standards_python.rules.tool_config import (
     RUFF_EXCLUDED,
     RuffRun,
@@ -2495,9 +2495,8 @@ def imports(
         return FrozenList()
     argv = import_linter(context.pins, environment=environment)
     parsed = pyproject_loaded(context.project)
-    staged = (
-        isinstance(parsed, Ok)
-        and shell_architecture.shell_root(parsed.value) is not None
+    staged = isinstance(parsed, Ok) and bool(
+        shell_containers(parsed.value.tools.import_linter)
     )
     step = partial(defer(imports_checked), argv=argv)
     return FrozenList((

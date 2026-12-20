@@ -521,6 +521,43 @@ def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -
     )
 
 
+def test_contract_drift_names_only_the_missing_shell_container() -> None:
+    layers = (
+        '[tool.importlinter]\nroot_package = "app"\n'
+        '[[tool.importlinter.contracts]]\ntype = "layers"\n'
+        'containers = ["app"]\nlayers = ["(__main__)", "shell", "core"]\n'
+        "exhaustive = true\n"
+    )
+    boundary = (
+        '[[tool.importlinter.contracts]]\nname = "stores stand alone"\n'
+        'type = "independence"\nmodules = ["app.shell.infrastructure.*"]\n'
+    )
+    standard = FrozenOrderedDict.of({PYTHON_STANDARD: layers + boundary})
+    shared = (
+        '[[tool.importlinter.contracts]]\ntype = "layers"\n'
+        'containers = ["app"]\nlayers = ["commands", "shell", "core"]\n'
+    )
+    project = (
+        layers.replace('["app"]', '["app.first", "app.second"]')
+        + shared
+        + boundary.replace("app.shell", "app.first.shell")
+    )
+    (missing,) = drifted(
+        snapshot(FrozenOrderedDict.of({"pyproject.toml": project}), standard)
+    )
+    assert "app.second" in missing.message
+    assert "app.second" in missing.rule
+    complete = project + boundary.replace("app.shell", "app.second.shell")
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": complete}), standard
+            )
+        )
+        == ()
+    )
+
+
 def test_a_different_exhaustive_profile_keeps_its_own_layout() -> None:
     standard = FrozenOrderedDict.of({PYTHON_STANDARD: STANDARD_PYPROJECT})
     alternative = STANDARD_PYPROJECT + 'layers = ["cli", "runtime", "rules"]\n'
