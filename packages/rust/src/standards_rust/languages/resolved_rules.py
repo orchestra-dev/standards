@@ -1,14 +1,14 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import Final, Never
 lazy from collections.abc import Iterable
 
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Failed, Reason, Verdict, reason_of
 from checks.languages.checkout import written_in
-from checks.languages.judging import checkers_of, readable_texts, undecoded
+from checks.languages.judging import checkers_of, readable_texts
 from checks.languages.scanning import ScanPolicy, scanned
 from checks.plan.declaration import (
     Check,
@@ -17,21 +17,20 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from checks.runtime.runner import defer
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
 )
-from std.result import Err, Ok
+from std.effect import Scope, Steps, do, threaded
+from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
 from standards_rust.languages import resolved, resolved_inputs
 from standards_rust.languages.units import CRATES
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
-    CHECK,
     MACRO,
     RULES,
     Diagnostic,
@@ -159,10 +158,6 @@ def adjusted(
     ))
 
 
-def applicable(project: Path) -> bool:
-    return resolved.is_file(project / "Cargo.toml")
-
-
 def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
     compiler = reason_of(evidence.status) or Reason(
         text="the compiler provided no resolved analysis"
@@ -176,55 +171,60 @@ def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
     return replace(syntax, status=Failed(reason=combined))
 
 
-def enforced(context: Context, *, scans: Scans) -> Verdict:
-    match readable_texts(
-        context.project, paths=written_in(context, language="rust")
-    ):
-        case Err(error):
-            return undecoded(context, check=CHECK, error=error)
-        case loaded:
-            codecs = codec_matches(loaded.value)
-    match resolved.analysed(context):
-        case Err(error):
-            evidence = undecoded(context, check=CHECK, error=error)
-        case Ok(Verdict() as evidence):
-            pass
-        case Ok(FrozenList() as reports):
-            project = resolved.absolute(Path(), project=context.project)
-            return scanned(
-                context,
-                scans=scans,
-                selected=FrozenList(),
-                policy=ScanPolicy(
-                    allowed=allowed_macro,
-                    adjust=partial(
-                        adjusted,
-                        reports=reports,
-                        project=project,
-                        codecs=codecs,
-                    ),
-                    additional_rules=RULES,
+@do
+def compiler_policy(
+    context: Context,
+    *,
+    codecs: OrderedSequence[Match],
+) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
+    match (yield from resolved.analysed(context)):
+        case Verdict() as evidence:
+            return evidence
+        case reports:
+            project = yield from resolved.absolute(
+                Path(), project=context.project
+            )
+            return ScanPolicy(
+                allowed=allowed_macro,
+                adjust=partial(
+                    adjusted, reports=reports, project=project, codecs=codecs
                 ),
+                additional_rules=RULES,
             )
-        case _:
-            return resolved.failed(
-                "resolved analysis returned an invalid report"
-            )
-    syntax = scanned(
-        context,
-        scans=scans,
-        selected=FrozenList(),
-        policy=ScanPolicy(allowed=allowed_macro),
+
+
+@do
+def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
+    read = partial(
+        readable_texts,
+        context.project,
+        paths=written_in(context, language="rust"),
+    )
+    match (yield from threaded(read).merged()):
+        case Malformed() as error:
+            failure = yield from resolved.unreadable(error, context=context)
+            return failure
+        case loaded:
+            codecs = codec_matches(loaded)
+    scan = partial(scanned, context, scans=scans, selected=FrozenList())
+    match (yield from compiler_policy(context, codecs=codecs).merged()):
+        case Malformed() as error:
+            evidence = yield from resolved.unreadable(error, context=context)
+        case Verdict() as evidence:
+            pass
+        case policy:
+            verdict = yield from threaded(partial(scan, policy=policy))
+            return verdict
+    syntax = yield from threaded(
+        partial(scan, policy=ScanPolicy(allowed=allowed_macro))
     )
     return incomplete(syntax, evidence=evidence)
 
 
 def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
-    if not applicable(context.project):
-        return check
     return replace(
         check,
-        run=Whole(run=partial(defer(enforced), scans=scans)),
+        run=Whole(run=partial(enforced, scans=scans)),
         checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
         units=replace(
             CRATES,

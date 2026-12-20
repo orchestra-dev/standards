@@ -6,17 +6,17 @@ from pathlib import Path
 from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
+import std.effect
 from checks.languages.judging import utf8
 from checks.plan.units import PartScope, ProjectedPart
 from checks.runtime.keying import Input, file_hash, input_digest
 from checks.runtime.process import invoked
 from librarian.core.keys import Key
-from std import effect, result
+from std import result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, Scope, settled, threaded
 from std.files import FileKind, file_kind, temp_directory
 from std.result import Err, FailureError, Ok, raised
-from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.git_index import Snapshot
 lazy from checks.plan.declaration import Context
@@ -25,9 +25,11 @@ from standards_rust.languages.resolved import (
     NIGHTLY,
     canonical,
     cargo_command,
+    cargo_lock,
     cargo_metadata,
     lock_options,
     metadata_command,
+    optional_file,
     rustup,
 )
 lazy from standards_rust.languages.resolved import WorkspaceFields
@@ -55,50 +57,47 @@ def environment(context: Context) -> Iterator[Input]:
     )
 
 
-def optional_file(path: Path) -> bool:
-    match run(file_kind(path), core_limit=1):
-        case Err(FileNotFoundError()):
-            return False
-        case Err(error):
-            raise error
-        case Ok(FileKind.REGULAR):
-            return True
-        case _:
-            raise OSError(str(path))
-
-
-def config_folder(folder: Path) -> Iterator[Path]:
+@std.effect.do
+def config_folder(folder: Path) -> std.effect.Steps[Path | None, OSError]:
     for name in ("config", "config.toml"):
         path = folder / name
-        if optional_file(path):
-            yield path
-            return
+        if (yield from optional_file(path)):
+            return path
+    return None
 
 
 def cargo_configuration(context: Context) -> Iterator[Path]:
     root = context.project
     for folder in (root, *root.parents):
-        yield from config_folder(folder / ".cargo")
-    cargo_home = context.environment.get("CARGO_HOME")
-    user_home = context.environment.get("HOME")
-    if cargo_home:
-        yield from config_folder(Path(cargo_home))
-    elif user_home:
-        yield from config_folder(Path(user_home) / ".cargo")
+        yield folder / ".cargo"
+    if cargo_home := context.environment.get("CARGO_HOME"):
+        yield Path(cargo_home)
+    elif user_home := context.environment.get("HOME"):
+        yield Path(user_home) / ".cargo"
 
 
-def metadata(context: Context, *, options: Iterable[str]) -> WorkspaceFields:
-    found = invoked(context, argv=metadata_command(context, options=options))
-    return raised(cargo_metadata(found))
+def metadata(
+    context: Context,
+    *,
+    cargo: OrderedSequence[str],
+    options: Iterable[str],
+) -> Effect[WorkspaceFields, Malformed]:
+    command = metadata_command(cargo, options=options)
+    return threaded(partial(invoked, context, argv=command)) >> cargo_metadata
 
 
-def external_dependencies(context: Context, *, scratch: Path) -> Iterator[Path]:
-    initial = metadata(context, options=("--no-deps",))
-    locked = initial.get("workspace_root") / "Cargo.lock"
-    if optional_file(locked):
-        yield locked
-    complete = metadata(
+@std.effect.do
+def external_dependencies(
+    context: Context,
+    *,
+    scratch: Path,
+    cargo: OrderedSequence[str],
+) -> std.effect.Steps[FrozenOrderedSet[Path], OSError | Malformed]:
+    initial = yield from metadata(context, cargo=cargo, options=("--no-deps",))
+    locked = yield from cargo_lock(initial, scratch=scratch)
+    complete = yield from metadata(
         context,
+        cargo=cargo,
         options=(
             *lock_options(locked, scratch=scratch),
             "--offline",
@@ -110,27 +109,26 @@ def external_dependencies(context: Context, *, scratch: Path) -> Iterator[Path]:
     ) or FrozenOrderedSet(initial.get("workspace_members")) != FrozenOrderedSet(
         complete.get("workspace_members")
     ):
-        raise FailureError(
-            error=Malformed(
-                message="Cargo workspace changed during input discovery"
-            )
+        yield from Err(
+            Malformed(message="Cargo workspace changed during input discovery")
         )
-    if not optional_file(locked):
-        yield scratch / "Cargo.lock"
-    yield from (
-        entry.get("manifest_path").parent
-        for entry in complete.get("packages")
-        if entry.get("source") is None
-    )
-    yield from (
-        path
-        for entry in initial.get("packages")
-        for spec in entry.get("dependencies")
-        if (path := spec.get("path")) is not None
-    )
+    return FrozenOrderedSet((
+        locked,
+        *(
+            entry.get("manifest_path").parent
+            for entry in complete.get("packages")
+            if entry.get("source") is None
+        ),
+        *(
+            path
+            for entry in initial.get("packages")
+            for spec in entry.get("dependencies")
+            if (path := spec.get("path")) is not None
+        ),
+    ))
 
 
-@effect.catching(OSError)
+@std.effect.catching(OSError)
 async def directory_entries(folder: Path) -> OrderedSequence[Path]:
     names = await to_thread(listdir, folder)
     return FrozenList(
@@ -138,52 +136,60 @@ async def directory_entries(folder: Path) -> OrderedSequence[Path]:
     )
 
 
-def package_files(folder: Path) -> Iterator[Path]:
-    entries = raised(run(directory_entries(folder), core_limit=1))
-    for item in entries:
-        if item.is_symlink():
-            raise OSError(str(item))
-        match raised(run(file_kind(item), core_limit=1)):
-            case FileKind.DIRECTORY:
-                yield from package_files(item)
-            case FileKind.REGULAR:
-                yield item
-            case _:
-                raise OSError(str(item))
+@std.effect.do
+def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
+    entries = yield from directory_entries(folder)
+    groups = yield from std.effect.collected(
+        map(package_entry, entries), at_once=1
+    )
+    return FrozenList(path for group in groups for path in group)
 
 
-def outside(path: Path, *, root: Path) -> bool:
-    absolute = raised(run(canonical(path), core_limit=1))
-    return not absolute.is_relative_to(root)
+@std.effect.do
+def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
+    kind = yield from file_kind(path)
+    if kind is FileKind.OTHER:
+        yield from Err(OSError(str(path)))
+    return kind is FileKind.DIRECTORY
 
 
+@std.effect.do
+def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
+    if (yield from threaded(item.is_symlink, catching=OSError)):
+        yield from Err(OSError(str(item)))
+    if (yield from package_directory(item)):
+        files = yield from package_files(item)
+        return files
+    return FrozenList((item,))
+
+
+@std.effect.do
 def external_files(
-    context: Context,
+    path: Path,
     *,
     root: Path,
-    scratch: Path,
-) -> Iterator[Path]:
-    for path in FrozenOrderedSet(
-        external_dependencies(context, scratch=scratch)
-    ):
-        match raised(run(file_kind(path), core_limit=1)):
-            case FileKind.REGULAR:
-                yield path
-            case FileKind.DIRECTORY:
-                if outside(path, root=root):
-                    yield from package_files(path)
-            case _:
-                raise OSError(str(path))
+) -> std.effect.Steps[FrozenList[Path], OSError]:
+    if not (yield from package_directory(path)):
+        return FrozenList((path,))
+    absolute = yield from canonical(path)
+    if absolute.is_relative_to(root):
+        return FrozenList()
+    files = yield from package_files(path)
+    return files
 
 
-def compiler_inputs(context: Context) -> Iterator[Input]:
+def compiler_inputs(
+    context: Context,
+    *,
+    cargo: OrderedSequence[str],
+) -> Iterator[Input]:
     for command in (
         rustup("rustc", "-vV"),
         rustup("cargo", "--version"),
         ("rustup", "component", "list", "--toolchain", NIGHTLY, "--installed"),
         *(
             (("rustc", "-vV"), ("cargo", "--version"))
-            if cargo_command(context) == ("cargo",)
+            if cargo != rustup("cargo")
             else ()
         ),
     ):
@@ -206,12 +212,15 @@ def path_name(path: Path, *, root: Path, scratch: Path) -> str:
 
 
 @result.catching(OSError, UnicodeError, FailureError, ValueError)
-def key_in(scratch: Path, *, context: Context, taken: Snapshot) -> Key:
+def key_in(
+    scratch: Path,
+    *,
+    context: Context,
+    taken: Snapshot,
+    files: Iterable[Path],
+    cargo: OrderedSequence[str],
+) -> Key:
     root = taken.root
-    files = FrozenOrderedSet((
-        *external_files(context, root=root, scratch=scratch),
-        *cargo_configuration(context),
-    ))
     return Key(
         input_digest(
             FrozenList((
@@ -224,7 +233,7 @@ def key_in(scratch: Path, *, context: Context, taken: Snapshot) -> Key:
                     for entry in taken.worktree
                 ),
                 *environment(context),
-                *compiler_inputs(context),
+                *compiler_inputs(context, cargo=cargo),
                 *(
                     Input(
                         kind="config",
@@ -238,13 +247,41 @@ def key_in(scratch: Path, *, context: Context, taken: Snapshot) -> Key:
     )
 
 
+@std.effect.do
 def prepared(
     scratch: Path,
     *,
     context: Context,
     taken: Snapshot,
-) -> Effect[Key, Exception]:
-    return threaded(partial(key_in, scratch, context=context, taken=taken))
+) -> std.effect.Steps[
+    Key, Malformed | OSError | UnicodeError | FailureError | ValueError
+]:
+    cargo = yield from cargo_command(context)
+    dependencies = yield from external_dependencies(
+        context, scratch=scratch, cargo=cargo
+    )
+    external = yield from std.effect.collected(
+        (external_files(path, root=taken.root) for path in dependencies),
+        at_once=1,
+    )
+    configs = yield from std.effect.collected(
+        map(config_folder, cargo_configuration(context)), at_once=1
+    )
+    files = FrozenOrderedSet((
+        *(path for group in external for path in group),
+        *(path for path in configs if path is not None),
+    ))
+    key = yield from threaded(
+        partial(
+            key_in,
+            scratch,
+            context=context,
+            taken=taken,
+            files=files,
+            cargo=cargo,
+        )
+    )
+    return key
 
 
 def digest(context: Context) -> Effect[Key | None, Never, Scope]:

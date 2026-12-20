@@ -1825,6 +1825,8 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
             )
         ),
     )
+    if existing(context, names=(MANIFEST.as_posix(),)) is None:
+        return keyed
     return resolved_rules.with_analysis(
         keyed, context=context, scans=rule_scans
     )

@@ -11,8 +11,10 @@ from checks.plan.declaration import Context
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.runner import completed
 from standards_testkit.helpers import excepted, ok, posix_paths
 from standards_testkit.shells import real
+from std import runtime
 from std.codec import as_type, json
 from std.collections import (
     FrozenList,
@@ -21,7 +23,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Err, Ok, Steps, do
+from std.effect import Steps, collected, do
+from std.result import Err, Ok
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case
 
@@ -199,7 +202,7 @@ path = "core/src/lib.rs"
         verdict = (
             host_capabilities(given, libraries=("fixture",))
             if case.rule == "core-host-capability"
-            else checked(given)
+            else completed(checked(given))
         )
         return Outcome(
             status=int(not isinstance(verdict.status, Passed)),
@@ -213,22 +216,29 @@ def inventory_libraries(
 ) -> Steps[OrderedSequence[Report], Malformed]:
     text = yield from evidence_text(context.logs / "inventory.json")
     rows = yield from json.decode(text) >> as_type[FrozenList[ReportFields]]
-    return FrozenList(
-        report(row, project=context.project)
-        for row in rows
-        if row.get("artifact") == "library" and row.get("profile") == "build"
+    reports = yield from collected(
+        (
+            report(row, project=context.project)
+            for row in rows
+            if row.get("artifact") == "library"
+            and row.get("profile") == "build"
+        ),
+        at_once=1,
     )
+    return reports
 
 
 def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
-    match analysed(context, mode=AnalysisMode.INVENTORY):
+    match runtime.run(
+        analysed(context, mode=AnalysisMode.INVENTORY), core_limit=1
+    ):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(Verdict() as verdict):
             return verdict
         case _:
             pass
-    match inventory := inventory_libraries(context):
+    match inventory := runtime.run(inventory_libraries(context), core_limit=1):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(reports):
@@ -239,8 +249,10 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
                 return failed(
                     f"missing resolved core library evidence for {', '.join(missing)}"
                 )
-            return reported(
-                context, reports=chosen, rules=("core-host-capability",)
+            return completed(
+                reported(
+                    context, reports=chosen, rules=("core-host-capability",)
+                )
             )
         case _:
             assert_never(inventory)

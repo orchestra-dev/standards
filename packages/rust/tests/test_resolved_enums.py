@@ -5,6 +5,7 @@ import pytest
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import ok
 from standards_testkit.shells import real
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet
 
 from standards_rust.languages.resolved import AnalysisMode, analysed
@@ -60,7 +61,9 @@ reverse!(North, East, South);
     assert "lib.rs:13" in message
     assert "lib.rs:28" in message
 
-    result = ok(analysed(real(tmp_path, tools=SUBPROCESSES)))
+    result = ok(
+        runtime.run(analysed(real(tmp_path, tools=SUBPROCESSES)), core_limit=1)
+    )
     assert isinstance(result, FrozenList)
     assert all(
         finding.rule != "enum-pair"
@@ -71,7 +74,9 @@ reverse!(North, East, South);
 
 def pair_messages(project: Path) -> Iterator[str]:
     given = real(project, tools=SUBPROCESSES)
-    reports = ok(analysed(given, mode=AnalysisMode.INVENTORY))
+    reports = ok(
+        runtime.run(analysed(given, mode=AnalysisMode.INVENTORY), core_limit=1)
+    )
     assert isinstance(reports, FrozenList)
     assert (given.logs / "inventory.json").is_file()
     return (

@@ -1,5 +1,3 @@
-import os
-import sys
 from asyncio import to_thread
 from enum import Enum
 from functools import partial
@@ -9,6 +7,7 @@ from pathlib import Path, PurePosixPath
 from typing import (
     Final,
     Literal,
+    Never,
     NewType,
     NotRequired,
     TypedDict,
@@ -17,21 +16,18 @@ from typing import (
 )
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.pins import Pins
+import std.effect
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
     exceptions_at,
-    ruled,
+    judged,
     undecoded,
     utf8,
 )
 from checks.plan.declaration import Context, Finished
-from checks.runtime.git import worktree
-from checks.runtime.installed_tools import read_pins, standards
-from checks.runtime.process import SUBPROCESSES, invoked, kept
+from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
-from std import effect
 from std.codec import as_type, json
 from std.collections import (
     FrozenList,
@@ -49,7 +45,6 @@ from std.files import (
 )
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
-from std.runtime import run
 from std.schema import Malformed
 
 from standards_rust.rules.resolved import (
@@ -210,26 +205,37 @@ def build_driver(
     )
 
 
-def cargo_command(context: Context) -> FrozenList[str]:
-    if any(
-        is_file(context.project / name)
-        for name in ("rust-toolchain.toml", "rust-toolchain")
-    ):
-        return FrozenList(("cargo",))
+@std.effect.effect
+async def optional_file(path: Path) -> Result[bool, OSError]:
+    match found := await file_kind(path):
+        case Err(FileNotFoundError()):
+            return Ok(False)
+        case Err(error):
+            return Err(error)
+        case Ok(FileKind.REGULAR):
+            return Ok(True)
+        case Ok():
+            return Err(OSError(str(path)))
+        case _:
+            assert_never(found)
+
+
+@std.effect.do
+def cargo_command(
+    context: Context,
+) -> std.effect.Steps[FrozenList[str], OSError]:
+    for name in ("rust-toolchain.toml", "rust-toolchain"):
+        if (yield from optional_file(context.project / name)):
+            return FrozenList(("cargo",))
     return rustup("cargo")
 
 
 def metadata_command(
-    context: Context,
+    cargo: OrderedSequence[str],
     *,
     options: Iterable[str],
 ) -> FrozenList[str]:
-    return FrozenList((
-        *cargo_command(context),
-        "metadata",
-        "--format-version=1",
-        *options,
-    ))
+    return FrozenList((*cargo, "metadata", "--format-version=1", *options))
 
 
 def invalid_utf8(error: UnicodeDecodeError) -> Malformed:
@@ -264,17 +270,31 @@ def cargo_metadata(result: Finished) -> Steps[WorkspaceFields, Malformed]:
     return workspace
 
 
+@std.effect.do
+def cargo_lock(
+    workspace: WorkspaceFields,
+    *,
+    scratch: Path,
+) -> std.effect.Steps[Path, OSError]:
+    lock = workspace.get("workspace_root") / "Cargo.lock"
+    return lock if (yield from optional_file(lock)) else scratch / "Cargo.lock"
+
+
 def lock_options(lock: Path, *, scratch: Path) -> FrozenList[str]:
-    if is_file(lock):
+    if lock != scratch / "Cargo.lock":
         return FrozenList(("--locked",))
     return FrozenList((
         "--config",
-        f"resolver.lockfile-path='{(scratch / 'Cargo.lock').as_posix()}'",
+        f"resolver.lockfile-path='{lock.as_posix()}'",
     ))
 
 
-def check_compiler(context: Context) -> Verdict | None:
-    if cargo_command(context) == rustup("cargo"):
+def check_compiler(
+    context: Context,
+    *,
+    cargo: OrderedSequence[str],
+) -> Verdict | None:
+    if cargo == rustup("cargo"):
         return None
     compiler = logged(context, argv=("rustc", "-vV"))
     if (
@@ -323,32 +343,29 @@ def configured_features(
 @record
 class Build:
     binary: Path
+    cargo: FrozenList[str]
     lock_options: FrozenList[str]
     mode: AnalysisMode
 
 
-@effect.catching(OSError)
+@std.effect.catching(OSError)
 async def create_directory(directory: Path) -> None:
     await to_thread(directory.mkdir, parents=True, exist_ok=True)
 
 
-@do
 def cargo_check(
     context: Context,
     *,
     build: Build,
     directory: Path,
     features: OrderedSequence[str],
-) -> Steps[Finished, Malformed]:
+) -> Finished:
     evidence = directory / "evidence"
-    _ = yield from run(create_directory(evidence), core_limit=1).failing_as(
-        filesystem_error
-    )
     target = directory / "target"
     result = invoked(
         context,
         argv=(
-            *cargo_command(context),
+            *build.cargo,
             "check",
             "--workspace",
             "--all-targets",
@@ -381,28 +398,29 @@ def filesystem_error(error: OSError) -> Malformed:
     return Malformed(message=str(error))
 
 
-def is_file(path: Path) -> bool:
-    return run(file_kind(path), core_limit=1) == Ok(FileKind.REGULAR)
+def canonical(path: Path) -> Effect[Path, OSError]:
+    return threaded(path.resolve, catching=OSError)
 
 
-@effect.catching(OSError)
-async def canonical(path: Path) -> Path:
-    return await to_thread(path.resolve)
+@std.effect.do
+def absolute(
+    path: Path,
+    *,
+    project: Path,
+) -> std.effect.Steps[PurePosixPath, Malformed]:
+    resolved = yield from canonical(project / path).failing_as(filesystem_error)
+    return PurePosixPath(resolved.as_posix())
 
 
-def absolute(path: Path, *, project: Path) -> PurePosixPath:
-    match found := run(canonical(project / path), core_limit=1):
-        case Ok(resolved):
-            return PurePosixPath(resolved.as_posix())
-        case Err(error):
-            raise error
-        case _:
-            assert_never(found)
-
-
-def site(fields: SiteFields, *, project: Path) -> Site:
+@std.effect.do
+def site(
+    fields: SiteFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[Site, Malformed]:
+    path = yield from absolute(fields.get("path"), project=project)
     return Site(
-        path=absolute(fields.get("path"), project=project),
+        path=path,
         line=fields.get("line"),
         column=fields.get("column"),
         byte_column=fields.get("byte_column"),
@@ -412,40 +430,56 @@ def site(fields: SiteFields, *, project: Path) -> Site:
     )
 
 
-def diagnostic(fields: DiagnosticFields, *, project: Path) -> Diagnostic:
+@std.effect.do
+def diagnostic(
+    fields: DiagnosticFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[Diagnostic, Malformed]:
+    location = yield from site(fields.get("site"), project=project)
     return Diagnostic(
-        site=site(fields.get("site"), project=project),
+        site=location,
         rule=fields.get("rule"),
         owner=fields.get("owner"),
         message=fields.get("message"),
     )
 
 
-def report(fields: ReportFields, *, project: Path) -> Report:
+@std.effect.do
+def report(
+    fields: ReportFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[Report, Malformed]:
+    source = yield from absolute(fields.get("source"), project=project)
+    manifest = yield from absolute(fields.get("manifest"), project=project)
+    loaded_files = yield from std.effect.collected(
+        map(partial(absolute, project=project), fields.get("files")), at_once=1
+    )
+    diagnostics = yield from std.effect.collected(
+        map(partial(diagnostic, project=project), fields.get("findings")),
+        at_once=1,
+    )
+    allowed = yield from std.effect.collected(
+        map(partial(site, project=project), fields.get("allowed_macros")),
+        at_once=1,
+    )
     return Report(
         target=Target(
-            source=absolute(fields.get("source"), project=project),
-            manifest=absolute(fields.get("manifest"), project=project),
+            source=source,
+            manifest=manifest,
             profile=TargetKind(fields.get("profile")),
-            features=FrozenList(
-                sorted(fields.get("features")),
-            ),
+            features=FrozenList(sorted(fields.get("features"))),
         ),
         package=fields.get("package"),
         platform=fields.get("target"),
-        files=FrozenList(
-            map(partial(absolute, project=project), fields.get("files"))
-        ),
-        findings=FrozenList(
-            map(partial(diagnostic, project=project), fields.get("findings"))
-        ),
-        allowed_macros=FrozenList(
-            map(partial(site, project=project), fields.get("allowed_macros"))
-        ),
+        files=loaded_files,
+        findings=diagnostics,
+        allowed_macros=allowed,
     )
 
 
-@effect.catching(OSError)
+@std.effect.catching(OSError)
 async def evidence_files(
     directory: Path,
     *,
@@ -457,26 +491,29 @@ async def evidence_files(
     return FrozenList(directory / name for name in sorted(names))
 
 
-def evidence_text(path: Path) -> Result[str, Malformed]:
-    contents = run(read_bytes(path), core_limit=1).failing_as(filesystem_error)
+def evidence_text(path: Path) -> Effect[str, Malformed]:
+    contents = read_bytes(path).failing_as(filesystem_error)
     return contents >> partial(decoded_text, path=path)
 
 
-@do
+@std.effect.do
 def decoded_reports(
     directory: Path,
     *,
     project: Path,
-) -> Steps[FrozenList[Report], Malformed]:
-    paths = yield from run(
-        evidence_files(directory / "evidence", pattern="*.json"), core_limit=1
+) -> std.effect.Steps[FrozenList[Report], Malformed]:
+    paths = yield from evidence_files(
+        directory / "evidence", pattern="*.json"
     ).failing_as(filesystem_error)
-    reports = yield from collected(
-        evidence_text(path)
-        >> json.decode
-        >> as_type[ReportFields]
-        >> partial(report, project=project)
-        for path in paths
+    reports = yield from std.effect.collected(
+        (
+            evidence_text(path)
+            >> json.decode
+            >> as_type[ReportFields]
+            >> partial(report, project=project)
+            for path in paths
+        ),
+        at_once=1,
     )
     return reports
 
@@ -491,42 +528,67 @@ def artifact(line: str) -> Steps[CargoArtifact | None, Malformed]:
     return None
 
 
-def target_of(artifact: CargoArtifact, *, project: Path) -> Target:
+@std.effect.do
+def target_of(
+    artifact: CargoArtifact,
+    *,
+    project: Path,
+) -> std.effect.Steps[Target, Malformed]:
     target = artifact.get("target")
     profile = artifact.get("profile")
+    source = yield from absolute(target.get("src_path"), project=project)
+    manifest = yield from absolute(
+        artifact.get("manifest_path"), project=project
+    )
     return Target(
-        source=absolute(target.get("src_path"), project=project),
-        manifest=absolute(artifact.get("manifest_path"), project=project),
+        source=source,
+        manifest=manifest,
         profile=TargetKind.TEST if profile.get("test") else TargetKind.BUILD,
         features=FrozenList(sorted(artifact.get("features"))),
     )
 
 
-@do
+@std.effect.do
 def expected_targets(
     text: str,
     *,
     workspace: WorkspaceFields,
     project: Path,
-) -> Steps[FrozenList[Target], Malformed]:
+) -> std.effect.Steps[FrozenList[Target], Malformed]:
     artifacts = yield from collected(map(artifact, text.splitlines()))
-    return FrozenList(
-        target_of(entry, project=project)
-        for entry in artifacts
-        if entry is not None
-        if entry.get("package_id") in workspace.get("workspace_members")
+    targets = yield from std.effect.collected(
+        (
+            target_of(entry, project=project)
+            for entry in artifacts
+            if entry is not None
+            if entry.get("package_id") in workspace.get("workspace_members")
+        ),
+        at_once=1,
     )
+    return targets
 
 
-@do
+@std.effect.do
 def verified(
     context: Context,
     *,
-    result: Result[Finished, Malformed],
+    build: Build,
+    features: OrderedSequence[str],
     directory: Path,
     workspace: WorkspaceFields,
-) -> Steps[FrozenList[Report] | Verdict, Malformed]:
-    finished = yield from result
+) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
+    _ = yield from create_directory(directory / "evidence").failing_as(
+        filesystem_error
+    )
+    finished = yield from threaded(
+        partial(
+            cargo_check,
+            context,
+            build=build,
+            directory=directory,
+            features=features,
+        )
+    )
     emitted = yield from decoded_reports(directory, project=context.project)
     if finished.status:
         return failed(
@@ -545,39 +607,39 @@ def verified(
     return emitted
 
 
-@do
+@std.effect.do
 def workspace_reports(
     context: Context,
     *,
     binary: Path,
+    cargo: OrderedSequence[str],
     scratch: Path,
     mode: AnalysisMode,
-) -> Steps[FrozenList[Report] | Verdict, Malformed]:
-    viewed = logged(
-        context, argv=metadata_command(context, options=("--no-deps",))
-    )
+) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
+    command = metadata_command(cargo, options=("--no-deps",))
+    viewed = yield from threaded(partial(logged, context, argv=command))
     workspace = yield from cargo_metadata(viewed)
+    lock = yield from cargo_lock(workspace, scratch=scratch).failing_as(
+        filesystem_error
+    )
     build = Build(
         binary=binary,
-        lock_options=lock_options(
-            workspace.get("workspace_root") / "Cargo.lock", scratch=scratch
-        ),
+        cargo=FrozenList(cargo),
+        lock_options=lock_options(lock, scratch=scratch),
         mode=mode,
     )
-    reports = yield from collected(
-        verified(
-            context,
-            result=cargo_check(
+    reports = yield from std.effect.collected(
+        (
+            verified(
                 context,
                 build=build,
-                directory=directory,
                 features=features,
-            ),
-            directory=directory,
-            workspace=workspace,
-        )
-        for index, features in enumerate(configured_features(workspace))
-        if (directory := scratch / str(index))
+                directory=scratch / str(index),
+                workspace=workspace,
+            )
+            for index, features in enumerate(configured_features(workspace))
+        ),
+        at_once=1,
     )
     if (
         failure := next(
@@ -593,45 +655,52 @@ def workspace_reports(
     )
 
 
-@do
+@std.effect.do
 def inventory_written(
     context: Context,
     *,
     scratch: Path,
-) -> Steps[None, Malformed]:
-    paths = yield from run(
-        evidence_files(scratch, pattern="*/evidence/*.json"), core_limit=1
+) -> std.effect.Steps[None, Malformed]:
+    paths = yield from evidence_files(
+        scratch, pattern="*/evidence/*.json"
     ).failing_as(filesystem_error)
-    payloads = yield from collected(map(evidence_text, paths))
+    payloads = yield from std.effect.collected(
+        map(evidence_text, paths), at_once=1
+    )
     raw = yield from collected(map(json.decode, sorted(payloads)))
     encoded = yield from json.encode(raw)
-    _ = yield from run(
-        write_bytes(
-            context.logs / "inventory.json", encoded.encode(), mode="replace"
-        ),
-        core_limit=1,
+    _ = yield from write_bytes(
+        context.logs / "inventory.json", encoded.encode(), mode="replace"
     ).failing_as(filesystem_error)
     return None
 
 
-def analyse_in(
-    scratch: Path,
-    *,
+@std.effect.do
+def analysed(
     context: Context,
-    mode: AnalysisMode,
-) -> Result[FrozenList[Report] | Verdict, Malformed]:
+    *,
+    mode: AnalysisMode = AnalysisMode.CHECK,
+) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
+    scratch = yield from analysis_directory()
     binary = scratch / "standards-rust-driver"
-    if failure := check_compiler(context) or compile_driver(
-        context, binary=binary
+    cargo = yield from cargo_command(context).failing_as(filesystem_error)
+    if failure := (
+        yield from threaded(partial(check_compiler, context, cargo=cargo))
     ):
-        return Ok(failure)
-    match result := workspace_reports(
-        context, binary=binary, scratch=scratch, mode=mode
+        return failure
+    if unavailable := (
+        yield from threaded(partial(compile_driver, context, binary=binary))
     ):
-        case Ok(FrozenList()) if mode is AnalysisMode.INVENTORY:
-            return inventory_written(context, scratch=scratch) >> result
+        return unavailable
+    result = yield from workspace_reports(
+        context, binary=binary, cargo=cargo, scratch=scratch, mode=mode
+    )
+    match result:
+        case FrozenList() if mode is AnalysisMode.INVENTORY:
+            _ = yield from inventory_written(context, scratch=scratch)
         case _:
-            return result
+            pass
+    return result
 
 
 def analysis_directory() -> Effect[Path, Malformed, Scope]:
@@ -640,66 +709,48 @@ def analysis_directory() -> Effect[Path, Malformed, Scope]:
     )
 
 
-def analysed(
-    context: Context,
-    *,
-    mode: AnalysisMode = AnalysisMode.CHECK,
-) -> Result[FrozenList[Report] | Verdict, Malformed]:
-    return run(
-        analysis_directory()
-        >> partial(threaded_analysis, context=context, mode=mode),
-        core_limit=1,
-    )
-
-
-def threaded_analysis(
-    scratch: Path,
-    *,
-    context: Context,
-    mode: AnalysisMode,
-) -> Effect[FrozenList[Report] | Verdict, Malformed]:
-    return threaded(partial(analyse_in, scratch, context=context, mode=mode))
-
-
-@do
+@std.effect.do
 def report_outcome(
     context: Context,
     *,
     reports: Iterable[Report],
     rules: Iterable[str],
-) -> Steps[Outcome, Malformed]:
-    project = absolute(Path(), project=context.project)
+) -> std.effect.Steps[Outcome, Malformed]:
+    project = yield from absolute(Path(), project=context.project)
     active = FrozenOrderedSet(rules)
     rows = FrozenList(
         row for row in findings(reports, project=project) if row.rule in active
     )
-    exceptions = yield from exceptions_at(context.project)
+    exceptions = yield from threaded(partial(exceptions_at, context.project))
     return outcome(exceptions, diagnostics=rows, project=project, rules=active)
 
 
-def reported(
+@std.effect.effect
+async def reported(
     context: Context,
     *,
     reports: Iterable[Report],
     rules: Iterable[str],
-) -> Verdict:
-    return ruled(
-        context,
-        check=CHECK,
-        judge=partial(report_outcome, context, reports=reports, rules=rules),
-    )
+) -> Result[Verdict, Never]:
+    result = await report_outcome(context, reports=reports, rules=rules)
+    return await threaded(partial(judged, context, check=CHECK, result=result))
 
 
-def checked(context: Context) -> Verdict:
-    match analysed(context):
-        case Err(error):
-            return undecoded(context, check=CHECK, error=error)
-        case Ok(Verdict() as verdict):
+def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:
+    return threaded(partial(undecoded, context, check=CHECK, error=error))
+
+
+@std.effect.do
+def checked(context: Context) -> std.effect.Steps[Verdict, Never, Scope]:
+    match (yield from analysed(context).merged()):
+        case Malformed() as error:
+            failure = yield from unreadable(error, context=context)
+            return failure
+        case Verdict() as verdict:
             return verdict
-        case Ok(FrozenList() as reports):
-            return reported(context, reports=reports, rules=RULES)
-        case _:
-            return failed("resolved analysis returned an invalid report")
+        case reports:
+            result = yield from reported(context, reports=reports, rules=RULES)
+            return result
 
 
 def source_paths() -> FrozenList[str]:
@@ -710,69 +761,3 @@ def source_paths() -> FrozenList[str]:
         source.as_posix(),
         (package / "rules" / "resolved.py").as_posix(),
     ))
-
-
-def configured_inventory(*, project: Path, output: Path) -> int:
-    home = standards()
-    match read_pins(home):
-        case Err(error):
-            _ = sys.stderr.write(f"{error.message}\n")
-            return 2
-        case pinned:
-            return run_inventory(
-                project=project, output=output, home=home, pins=pinned.value
-            )
-
-
-@effect.catching(OSError)
-async def inventory_paths(
-    project: Path,
-    *,
-    output: Path,
-) -> Result[tuple[Path, Path], OSError]:
-    root = await to_thread(project.resolve)
-    logs = await to_thread(output.resolve)
-    match created := await create_directory(logs):
-        case Err(error):
-            return Err(error)
-        case Ok():
-            return Ok((root, logs))
-        case _:
-            assert_never(created)
-
-
-def run_inventory(
-    *,
-    project: Path,
-    output: Path,
-    home: Path,
-    pins: Pins,
-) -> int:
-    match paths := run(inventory_paths(project, output=output), core_limit=1):
-        case Err(error):
-            _ = sys.stderr.write(f"{error}\n")
-            return 2
-        case Ok((root, logs)):
-            pass
-        case _:
-            assert_never(paths)
-    context = Context(
-        project=root,
-        standards=home,
-        pins=pins,
-        snapshot=worktree(root),
-        logs=logs,
-        tools=SUBPROCESSES,
-        environment=FrozenOrderedDict.of(os.environ),
-    )
-    match analysed(context, mode=AnalysisMode.INVENTORY):
-        case Err(error):
-            _ = sys.stderr.write(f"{error.message}\n")
-            return 2
-        case Ok(Verdict(status=Failed(reason=Reason(text=reason)))):
-            _ = sys.stderr.write(f"{reason}\n")
-            return 1
-        case Ok(Verdict()):
-            return 1
-        case _:
-            return 0
