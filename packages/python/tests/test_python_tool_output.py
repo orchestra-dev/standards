@@ -4,7 +4,7 @@ from typing import Final
 
 import pytest
 from checks.base.markup import XmlElement
-from checks.base.values import Finding, Outcome
+from checks.base.values import Finding, Outcome, ScopeName
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok
@@ -21,6 +21,7 @@ from standards_python.languages.tool_reports import (
 )
 from standards_python.rules.tool_output import (
     RuffViolation,
+    case_durations,
     failed_case,
     failures,
     finding_line,
@@ -246,6 +247,59 @@ def test_testcases_are_found_at_any_depth_in_document_order() -> None:
     assert junit_cases(REPORT) == (PASSING, FAILING, BROKEN)
     assert junit_cases(PASSING) == (PASSING,)
     assert junit_cases(element("testsuite")) == ()
+
+
+def test_parameter_times_add_up_before_rounding_and_keep_the_class() -> None:
+    report = element(
+        "testsuite",
+        element(
+            "testcase",
+            name="test_add[1]",
+            classname="tests.test_maths.Math",
+            time="119.501",
+            file="tests/test_maths.py",
+        ),
+        element(
+            "testcase",
+            name="test_add[2]",
+            classname="tests.test_maths.Math",
+            time="0.499",
+            file="tests/test_maths.py",
+        ),
+        element(
+            "testcase",
+            name="test_add",
+            classname="tests.test_maths",
+            time="120.001",
+            file="/work/tests/test_maths.py",
+        ),
+        element(
+            "testcase",
+            name="test_error",
+            classname="tests.other",
+            time="401",
+            file="tests/test_maths.py",
+        ),
+        element("testcase", name="test_missing", time="402"),
+    )
+    assert FrozenOrderedDict(
+        case_durations(ROOT, report=report)
+    ) == FrozenOrderedDict((
+        (ScopeName("tests/test_maths.py::Math::test_add"), 120),
+        (ScopeName("tests/test_maths.py::test_add"), 121),
+    ))
+
+
+@pytest.mark.parametrize("invalid", FrozenList(("", "nan", "-10", "1.0.5")))
+def test_partial_case_timings_leave_a_test_unmeasured(invalid: str) -> None:
+    report = element(
+        "testsuite",
+        element("testcase", name="test_sum[1]", time="3", file="test_sum.py"),
+        element(
+            "testcase", name="test_sum[2]", time=invalid, file="test_sum.py"
+        ),
+    )
+    assert not FrozenOrderedDict(case_durations(ROOT, report=report))
 
 
 def test_a_failed_case_names_its_test_file_and_line() -> None:

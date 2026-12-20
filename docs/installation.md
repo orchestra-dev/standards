@@ -64,6 +64,10 @@ File and directory variables may use absolute paths or paths relative to the par
 
 Standards declares Python compatibility in `requires-python`, its interpreter in `.python-version` and its uv version in `tool.uv.required-version`. Python tool versions come from its lockfile. TypeScript installs its npm tools from the shipped lockfile beside the [tools manifest](../packages/typescript/src/standards_typescript/config/tools/package.json), which specifies the Node version. A missing or mismatched standalone tool reports the install command declared under `[tools]` in Standards' `checks.toml`.
 
+Standards ships the time limits under `[budgets]` in its `checks.toml`. A measured unit may take up to 180 seconds for static checks, 300 seconds for tests and project commands, or 120 seconds for mutation. A slower unit fails and leaves no reusable pass. Reusing a pass costs no time against the limit.
+
+The runner uses individual timings from test reports when available. It never charges the full batch time to every unit. If a Stryker batch takes longer than the limit, the runner splits it to isolate slow functions. Local runs and the merge queue report elapsed wall time against a five-minute target. Exceeding that target alone does not fail the run.
+
 `checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match. A timeout leaves incomplete work eligible for retry.
 
 Executed checks write spans under `~/.local/share/telemetry/standards`. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Import them with `tuner collect`. Verification uses Librarian outcomes independently of the telemetry files.

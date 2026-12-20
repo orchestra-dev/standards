@@ -1,13 +1,17 @@
+from decimal import Decimal
+from functools import partial
+from math import ceil
 from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.values import Finding, Outcome, relative
+from checks.base.values import Finding, Outcome, ScopeName, relative
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    grouped,
 )
 from std.record import record
 lazy from checks.base.markup import XmlElement
@@ -65,6 +69,49 @@ def junit_cases(element: XmlElement) -> FrozenList[XmlElement]:
         *((element,) if element.tag == "testcase" else ()),
         *(case for child in element.children for case in junit_cases(child)),
     ))
+
+
+def case_scope(case: XmlElement, *, root: PurePath) -> ScopeName | None:
+    file = case.attribute("file")
+    name, _, _ = case.attribute("name").partition("[")
+    if not file or not name:
+        return None
+    path = PurePosixPath(relative(file, cwd=root.as_posix()))
+    module = ".".join(path.with_suffix("").parts)
+    owner = case.attribute("classname")
+    if owner and owner != module and not owner.startswith(f"{module}."):
+        return None
+    classes = owner.removeprefix(module).strip(".").replace(".", "::")
+    return ScopeName("::".join(filter(None, (path.as_posix(), classes, name))))
+
+
+def case_seconds(case: XmlElement) -> Decimal | None:
+    raw = case.attribute("time")
+    whole, point, fraction = raw.partition(".")
+    if not whole.isdecimal() or (point and not fraction.isdecimal()):
+        return None
+    return Decimal(raw)
+
+
+def group_seconds(cases: OrderedSequence[XmlElement]) -> int | None:
+    seconds = FrozenList(
+        elapsed for case in cases if (elapsed := case_seconds(case)) is not None
+    )
+    return ceil(sum(seconds)) if len(seconds) == len(cases) else None
+
+
+def case_durations(
+    root: PurePath,
+    *,
+    report: XmlElement,
+) -> Iterator[tuple[ScopeName, int]]:
+    by_scope = grouped(junit_cases(report), by=partial(case_scope, root=root))
+    return (
+        (scope, seconds)
+        for scope, cases in by_scope.items()
+        if scope is not None
+        if (seconds := group_seconds(cases)) is not None
+    )
 
 
 def failed_case(

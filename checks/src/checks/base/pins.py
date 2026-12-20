@@ -1,8 +1,9 @@
 from dataclasses import field, fields
-from typing import Final, Literal, TypeIs, final
+from typing import Annotated, Final, Literal, TypeIs, final
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from std.schema import Range
 
 type PinName = Literal[
     "UV",
@@ -51,9 +52,22 @@ NPM_TOOLS: Final = FrozenOrderedDict[PinName, str]((
 ))
 
 
+type Seconds = Annotated[int, Range(least=1)]
+
+
+@final
+@record
+class Budgets:
+    fast: Seconds
+    slow: Seconds
+    mutation: Seconds
+    gate: Seconds
+
+
 @final
 @record
 class Pins:
+    budgets: Budgets
     UV: str
     PYTHON: str
     NODE: str
@@ -126,7 +140,9 @@ class Pins:
 
 
 PIN_NAMES: Final = FrozenOrderedSet(
-    field.name for field in fields(Pins) if field.name != "installs"
+    field.name
+    for field in fields(Pins)
+    if field.name not in {"installs", "budgets"}
 )
 
 

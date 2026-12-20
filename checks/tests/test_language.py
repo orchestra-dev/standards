@@ -58,6 +58,9 @@ STRYKER: Final = (
     "npm install -D @stryker-mutator/core@{} @stryker-mutator/vitest-runner@{}"
 )
 ABSENT: Final = FrozenList(("no-such-program-of-checks",))
+ELAPSED: Final = (
+    "checks run: 0.00s elapsed, within the 300s target (report only)\n"
+)
 TOOLS: Final = faked(AT_PINS.run, *ABSENT)
 type Known = FrozenOrderedDict[str, Callable[[], Result[Package, Malformed]]]
 
@@ -154,8 +157,9 @@ def test_a_part_runs_the_checks_of_its_language(
     lines = ('path = "part"', checks)
     assert ran(tmp_path, "run", *lines, tools=faked(placed), known=known) == 0
     captured = capsys.readouterr()
-    (warning,) = FrozenOrderedSet(captured.err.splitlines(keepends=True))
-    assert warning == unkept(tmp_path / "part")
+    assert FrozenOrderedSet(
+        captured.err.splitlines(keepends=True)
+    ) == FrozenOrderedSet((unkept(tmp_path / "part"), ELAPSED))
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
     lint = decode_json(first, schema=CheckLine)
@@ -281,7 +285,7 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
         == 0
     )
     assert not seen.seen()
-    assert not capsys.readouterr().err
+    assert capsys.readouterr().err == ELAPSED
     assert recorded_in(Path(origin)) == ("passed", "passed")
 
 

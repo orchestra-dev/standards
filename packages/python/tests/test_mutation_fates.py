@@ -20,6 +20,7 @@ from std.result import Err, Ok
 from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.mutation import EffectiveCoverage
+lazy from std.collections import OrderedSequence
 
 from standards_python.languages.mutation_fates import (
     MUTMUT_VERSION,
@@ -33,6 +34,7 @@ from standards_python.languages.mutation_fates import (
     reused,
     scanned_sources,
     verified_membership,
+    within_budget,
 )
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutmut import (
@@ -191,7 +193,9 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         }),
     )
     scores = ok(judge_mutmut(ran, definitions=(definition(),)))
-    assert next(measured_scopes(scores, run=ran, work=work), None) is None
+    assert FrozenOrderedDict(measured_scopes(scores, run=ran, work=work)) == (
+        FrozenOrderedDict.of({"src/app.py::f": 2})
+    )
     assert FrozenOrderedDict(measured_scopes(scores, run=ran, work=None)) == (
         FrozenOrderedDict.of({"src/app.py::f": 82})
     )
@@ -246,6 +250,27 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             ),
         ),
     ))
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    FrozenList(((119, (definition(),)), (120, (definition(),)), (121, ()))),
+)
+def test_an_overrun_cannot_leave_reusable_mutant_observations(
+    seconds: int,
+    expected: OrderedSequence[Definition],
+) -> None:
+    target = definition()
+    assert (
+        FrozenList(
+            within_budget(
+                (target,),
+                durations=FrozenOrderedDict(((target.scope, seconds),)),
+                limit=120,
+            )
+        )
+        == expected
+    )
 
 
 def test_recorded_membership_never_proves_unseen_functions() -> None:

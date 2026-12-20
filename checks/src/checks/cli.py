@@ -34,6 +34,7 @@ from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
 from checks.languages.documentation import generate
 from checks.languages.judging import exceptions_at, parent_exceptions_at
+from checks.plan.budget import total_time
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.parts import failures
@@ -528,6 +529,18 @@ def stages_checked(
     )
 
 
+def report_total(
+    shell: Shell,
+    *,
+    mode: Mode,
+    started: float,
+    pins: Pins,
+) -> None:
+    elapsed = shell.clock() - started
+    text = total_time(elapsed, target=pins.budgets.gate)
+    _ = shell.tell(f"checks {mode}: {text}\n")
+
+
 def concluded(
     mode: Mode,
     *,
@@ -555,6 +568,7 @@ def all_checked(
     mode: CommandMode,
     parts: OrderedSequence[Part],
 ) -> int:
+    started = shell.clock()
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
@@ -590,11 +604,14 @@ def all_checked(
         tools=shell.tools,
         tell=shell.tell,
     )
-    return synced(
+    status = synced(
         remote,
         launch=launch,
         share=Sharing.ALLOWED if share else Sharing.LOCAL_ONLY,
     )
+    if mode != "verify":
+        report_total(shell, mode=mode, started=started, pins=pins)
+    return status
 
 
 @do
@@ -636,7 +653,23 @@ def proof_for(
         case Err():
             return None
         case returned:
-            installed = returned.value
+            return pinned_proof(
+                shell,
+                number=number,
+                parts=parts,
+                mode=mode,
+                installed=returned.value,
+            )
+
+
+def pinned_proof(
+    shell: Shell,
+    *,
+    number: int,
+    parts: OrderedSequence[Part],
+    mode: ProofMode,
+    installed: Pins,
+) -> Proof | None:
     placed = replace(shell, environment=shell.environment | selected(installed))
     match collected(
         part_inputs(part, shell=placed, pins=installed) for part in parts
@@ -714,12 +747,29 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
 
 
 def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    started = shell.clock()
+    pins = pinned("verify", shell=shell)
+    if pins is None:
+        return 2
     mode = (
         ProofMode.QUEUE
         if shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
         else ProofMode.REUSE
     )
-    match queue_reused(shell, parts=parts, mode=mode):
+    status = proof_checked(shell, parts=parts, mode=mode, pins=pins)
+    if mode is ProofMode.QUEUE:
+        report_total(shell, mode="queue", started=started, pins=pins)
+    return status
+
+
+def proof_checked(
+    shell: Shell,
+    *,
+    parts: OrderedSequence[Part],
+    mode: ProofMode,
+    pins: Pins,
+) -> int:
+    match queue_reused(shell, parts=parts, mode=mode, pins=pins):
         case Err():
             _ = shell.tell("checks verify: could not read the queue proof\n")
             return 2
@@ -733,7 +783,7 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
         case _ if mode is ProofMode.QUEUE:
             return queue_evidence.concluded(
                 shell,
-                status=queue_verified(shell, parts=parts),
+                status=queue_verified(shell, parts=parts, pins=pins),
                 projects=(
                     (shell.folder / part.path).resolve() for part in parts
                 ),
@@ -748,12 +798,15 @@ def queue_reused(
     *,
     parts: OrderedSequence[Part],
     mode: ProofMode,
+    pins: Pins,
 ) -> bool:
     number = queue_proof.pr_number(shell, mode=mode)
     if number is None:
         return False
     started = shell.clock()
-    proof = proof_for(shell, number=number, parts=parts, mode=mode)
+    proof = pinned_proof(
+        shell, number=number, parts=parts, mode=mode, installed=pins
+    )
     if proof is None:
         return False
     match queue_proof.reused(proof):
@@ -785,10 +838,12 @@ def without_queue_tokens() -> Generator[None]:
         os.environ.update(tokens.items())
 
 
-def queue_verified(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
-    pins = pinned("verify", shell=shell)
-    if pins is None:
-        return 2
+def queue_verified(
+    shell: Shell,
+    *,
+    parts: OrderedSequence[Part],
+    pins: Pins,
+) -> int:
     environment = FrozenOrderedDict(
         (name, value)
         for name, value in shell.environment.items()

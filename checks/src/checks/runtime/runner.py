@@ -65,8 +65,11 @@ from checks.plan.budget import (
     batched,
     budget_of,
     lasted_after,
+    measured_seconds,
     over_budget,
+    overrun,
     scaled_budget,
+    unit_limit,
 )
 from checks.plan.command_checks import (
     CHECKS_TOML,
@@ -587,7 +590,10 @@ def executed(
         case Verdict() as verdict:
             return FinishedRun(verdict=verdict)
         case Whole(run=run):
-            return stepped(host, context=context, name=check.name, run=run)
+            ran = stepped(host, context=context, name=check.name, run=run)
+            return replace(
+                ran, verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes)
+            )
         case PerDefinition(run=run):
             return stepped(
                 host,
@@ -615,6 +621,10 @@ def unrun_scoped(
 ) -> Verdict:
     return replace(
         verdict,
+        duration_by_scope=FrozenOrderedDict(
+            (scopes.get(test, test), seconds)
+            for test, seconds in verdict.duration_by_scope.items()
+        ),
         unrun=FrozenOrderedDict(
             (scopes.get(test, test), reason)
             for test, reason in verdict.unrun.items()
@@ -876,6 +886,58 @@ def reported(
     )
 
 
+def overruns(
+    session: Session,
+    *,
+    reached: Reached,
+    ran: Ran,
+) -> OrderedMapping[ScopeName, Reason]:
+    if ran.logged is None:
+        return FrozenOrderedDict()
+    limit = unit_limit(
+        reached.name, kind=reached.kind, budgets=session.run.pins.budgets
+    )
+    return FrozenOrderedDict(
+        (scoped.scope, problem)
+        for scoped in reached.scopes
+        if scoped.scope not in ran.verdict.unrun
+        if (
+            problem := overrun(
+                reached.name,
+                scope=scoped.scope,
+                elapsed=measured_seconds(
+                    scoped.scope,
+                    reported=ran.verdict.duration_by_scope,
+                    elapsed=None
+                    if isinstance(reached.checking.units.grain, PerTest)
+                    else ran.logged.seconds,
+                    units=len(reached.scopes),
+                ),
+                limit=limit,
+                log=ran.logged.log,
+            )
+        )
+        is not None
+    )
+
+
+def limited(
+    checked: CheckResult,
+    *,
+    exceeded: OrderedMapping[ScopeName, Reason],
+) -> CheckResult:
+    match checked.decision, exceeded.get(checked.scope):
+        case LoggedRun(
+            status=Passed() | Flaky(), logged=logged
+        ), Reason() as reason:
+            return replace(
+                checked,
+                decision=LoggedRun(status=Failed(reason=reason), logged=logged),
+            )
+        case _:
+            return checked
+
+
 def concluded(
     session: Session,
     *,
@@ -884,15 +946,21 @@ def concluded(
     ran: Ran,
 ) -> State:
     charged = charged_of(state, reached=reached, ran=ran)
+    exceeded = overruns(session, reached=reached, ran=charged)
     results = FrozenList(
-        result(session, reached=reached, ran=charged, scoped=scoped)
+        limited(
+            result(session, reached=reached, ran=charged, scoped=scoped),
+            exceeded=exceeded,
+        )
         for scoped in reached.scopes
     )
     measurements.checked(
         session.run,
         check=reached.name,
         scopes=reached.scopes,
-        verdict=charged.verdict,
+        verdict=replace(charged.verdict, status=Failed())
+        if exceeded
+        else charged.verdict,
     )
     told = reported(
         session,
@@ -901,7 +969,19 @@ def concluded(
     )
     if counts := charged.verdict.survivors:
         measurements.write(session.run, repo=session.repo, survivors=counts)
-    return remembered(session, state=told, reached=reached, ran=charged)
+    eligible = (
+        replace(
+            reached,
+            scopes=FrozenList(
+                scoped
+                for scoped in reached.scopes
+                if scoped.scope not in exceeded
+            ),
+        )
+        if exceeded
+        else reached
+    )
+    return remembered(session, state=told, reached=eligible, ran=charged)
 
 
 def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
@@ -1114,6 +1194,38 @@ def checked(state: State, check: Check, *, session: Session) -> State:
         )
 
 
+def split_needed(
+    ran: Ran,
+    *,
+    check: Check,
+    limit: int,
+    remaining: float,
+    budget: int,
+) -> bool:
+    match ran, check.run:
+        case TimedOutRun(), _:
+            return remaining > budget
+        case (
+            FinishedRun(
+                logged=Logged(seconds=seconds), verdict=Verdict(status=Passed())
+            ),
+            PerDefinition(mutation_selection=MutationPrecision.SCOPED),
+        ):
+            return seconds > limit and not ran.verdict.duration_by_scope
+        case _:
+            return False
+
+
+def test_shipment(checking: Checking, *, library: Opened | None) -> str | None:
+    match checking.units.grain, library:
+        case PerCase() | PerTest(), Opened(keys=keys) if (
+            checking.shipped is not None
+        ):
+            return shipped_version(checking, keys=keys)
+        case _:
+            return None
+
+
 def batch_checked(
     state: State,
     scopes: OrderedSequence[Scoped],
@@ -1140,14 +1252,7 @@ def batch_checked(
     remaining = (
         deadline - session.host.clock() if deadline is not None else budget
     )
-    checking = batching.checking
-    shipment = (
-        shipped_version(checking, keys=state.library.keys)
-        if state.library is not None
-        and checking.shipped is not None
-        and isinstance(checking.units.grain, PerCase | PerTest)
-        else None
-    )
+    shipment = test_shipment(batching.checking, library=state.library)
     ran = budgeted(
         session,
         budget=min(budget, remaining),
@@ -1163,30 +1268,36 @@ def batch_checked(
             chosen=chosen,
         ),
     )
-    match ran:
-        case TimedOutRun() if deadline is not None:
-            if len(scopes) > 1 and remaining > budget:
-                measurements.checked(
-                    session.run,
-                    check=check.name,
-                    scopes=scopes,
-                    verdict=ran.verdict,
-                )
-                middle = len(scopes) // 2
-                first = batch_checked(
-                    state,
-                    FrozenList(scopes[:middle]),
-                    session=session,
-                    batching=batching,
-                )
-                return batch_checked(
-                    first,
-                    FrozenList(scopes[middle:]),
-                    session=session,
-                    batching=batching,
-                )
-        case _:
-            pass
+    if (
+        deadline is not None
+        and len(scopes) > 1
+        and split_needed(
+            ran,
+            check=check,
+            limit=session.run.pins.budgets.mutation,
+            remaining=remaining,
+            budget=budget,
+        )
+    ):
+        measurements.checked(
+            session.run,
+            check=check.name,
+            scopes=scopes,
+            verdict=ran.verdict,
+        )
+        middle = len(scopes) // 2
+        first = batch_checked(
+            state,
+            FrozenList(scopes[:middle]),
+            session=session,
+            batching=batching,
+        )
+        return batch_checked(
+            first,
+            FrozenList(scopes[middle:]),
+            session=session,
+            batching=batching,
+        )
     reached = Reached(
         name=check.name,
         checking=batching.checking,

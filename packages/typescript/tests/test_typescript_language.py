@@ -1461,6 +1461,38 @@ def npx_calls(project: Path) -> Iterator[str]:
     )
 
 
+def test_vitest_reports_each_files_duration_from_its_own_timestamps(
+    npx: Path,
+) -> None:
+    report = dumps(
+        FrozenOrderedDict.of({
+            "testResults": FrozenList(
+                FrozenOrderedDict.of({
+                    "name": str(npx / file),
+                    "startTime": 1500,
+                    "endTime": end,
+                    "status": "passed",
+                    "assertionResults": FrozenList[str](),
+                })
+                for file, end in (
+                    ("a.test.ts", 301500),
+                    ("b.test.ts", 301501),
+                    ("b.test.ts", 3000),
+                    ("missing.test.ts", None),
+                    ("invalid.test.ts", 0),
+                )
+            ),
+        }),
+        default=dict,
+    )
+    node = Node(texts=FrozenOrderedDict.of({"vitest": report}))
+    verdict = ran(given(npx, node), "test", FrozenList())
+    assert verdict.duration_by_scope == FrozenOrderedDict.of({
+        "a.test.ts": 300,
+        "b.test.ts": 301,
+    })
+
+
 def test_the_tests_report_the_failures_in_vitest_json(npx: Path) -> None:
     check = "test"
     root = npx.resolve().as_posix()

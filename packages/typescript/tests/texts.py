@@ -15,7 +15,7 @@ from std.collections import (
 )
 from std.result import Err, Result
 lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.values import Finding, Outcome
+lazy from checks.base.values import Finding, Outcome, Verdict
 lazy from checks.rules.repository.policy import Policy
 lazy from std.schema import Malformed
 
@@ -89,11 +89,18 @@ def knip(text: str, status: int = 0) -> Result[Outcome, Malformed]:
     return tool_output.knip(typescript.decoded_knip(text), status=status)
 
 
+def reported_findings(verdict: Verdict) -> FrozenList[Finding]:
+    return verdict.findings
+
+
 def vitest_report(
     text: str | None,
     root: PurePath,
 ) -> Result[FrozenList[Finding], Malformed]:
-    return typescript.vitest_findings(text, root=root)
+    return (
+        typescript.vitest_verdict(text, root=root, status=1)
+        >> reported_findings
+    )
 
 
 def layers_of(

@@ -1,10 +1,17 @@
+from functools import partial
+from math import ceil, isfinite
 from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.mutation import Fate, Tally, tallied
-from checks.base.values import Finding, normalized
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from checks.base.values import Finding, ScopeName, normalized
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
 from std.record import record
 
 UNSCORED: Final = FrozenOrderedDict.of({
@@ -54,6 +61,7 @@ class VitestFile:
     status: str
     assertion_results: FrozenList[VitestCase]
     message: str = ""
+    seconds: int | None = None
 
 
 @final
@@ -114,6 +122,37 @@ def test_file(root: PurePath, *, file: VitestFile) -> FrozenList[Finding]:
 
 def vitest(files: Iterable[VitestFile], *, root: PurePath) -> Iterator[Finding]:
     return (finding for file in files for finding in test_file(root, file=file))
+
+
+MILLISECONDS: Final = 1000
+
+
+def file_seconds(start_ms: float | None, *, end_ms: float | None) -> int | None:
+    match start_ms, end_ms:
+        case (None, _) | (_, None):
+            return None
+        case _:
+            elapsed = end_ms - start_ms
+    if not isfinite(elapsed) or elapsed < 0:
+        return None
+    return ceil(elapsed / MILLISECONDS)
+
+
+def test_scope(file: VitestFile, *, root: PurePath) -> ScopeName:
+    path = relative(root, path=PurePosixPath(normalized(file.name)))
+    return ScopeName(path.as_posix())
+
+
+def vitest_times(
+    files: Iterable[VitestFile],
+    *,
+    root: PurePath,
+) -> Iterator[tuple[ScopeName, int]]:
+    by_file = grouped(files, by=partial(test_scope, root=root))
+    for scope, runs in by_file.items():
+        measured = (run.seconds for run in runs if run.seconds is not None)
+        if (longest := max(measured, default=None)) is not None:
+            yield scope, longest
 
 
 def survivor(

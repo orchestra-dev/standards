@@ -135,6 +135,7 @@ from standards_python.languages.mutation_fates import (
     mutation_work,
     reused,
     scanned_sources,
+    within_budget,
 )
 from standards_python.languages.mutmut_coverage import (
     coverage_discovery,
@@ -271,6 +272,7 @@ from standards_python.rules.tool_config import (
     ruff_stale,
 )
 from standards_python.rules.tool_output import (
+    case_durations,
     failures,
     lint_outcome,
     reported,
@@ -1002,19 +1004,25 @@ def mapped_report(
     return mapped
 
 
-def failed_tests(
+def pytest_report(
     context: Context,
     *,
     check: str,
     contents: bytes | None,
+    status: int,
 ) -> Verdict:
     if contents is None:
-        return Verdict(status=Failed())
+        return Verdict(status=Passed() if status == 0 else Failed())
     match decode_xml(contents.decode(errors="replace")):
         case Ok(decoded):
             return Verdict(
-                status=Failed(),
-                findings=FrozenList(failures(context.project, report=decoded)),
+                status=Passed() if status == 0 else Failed(),
+                findings=FrozenList(failures(context.project, report=decoded))
+                if status
+                else FrozenList(),
+                duration_by_scope=FrozenOrderedDict(
+                    case_durations(context.project, report=decoded)
+                ),
             )
         case failure:
             return undecoded(context, check=check, error=failure.error)
@@ -1073,16 +1081,18 @@ def pytested(
         done = yield from threaded(partial(tree.pytest, flags, log=log))
         status = done.status
     contents = yield from mapped_report(tree, report)
-    match status:
-        case 0:
-            return Verdict(status=Passed())
-        case status if status == NOT_STARTED:
-            return failed_start()
-        case _:
-            failed = yield from threaded(
-                partial(failed_tests, context, check=check, contents=contents)
-            )
-            return Unfound(failed=failed) if status == USAGE_ERROR else failed
+    if status == NOT_STARTED:
+        return failed_start()
+    verdict = yield from threaded(
+        partial(
+            pytest_report,
+            context,
+            check=check,
+            contents=contents,
+            status=status,
+        )
+    )
+    return Unfound(failed=verdict) if status == USAGE_ERROR else verdict
 
 
 def uncollected(
@@ -1805,6 +1815,7 @@ def score_mutants(
     metadata = reused(found, work=work)
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     scores = yield from judge_mutmut(ran, definitions=definitions)
+    durations = FrozenOrderedDict(measured_scopes(scores, run=ran, work=work))
     if trial is not None and work is not None and trial.killers is not None:
         observed = yield from observed_work(
             tree, definitions=definitions, trial=trial
@@ -1814,7 +1825,11 @@ def score_mutants(
                 partial(
                     mutation_observations,
                     ran,
-                    definitions=definitions,
+                    definitions=within_budget(
+                        definitions,
+                        durations=durations,
+                        limit=context.pins.budgets.mutation,
+                    ),
                     selected=FrozenOrderedSet(work.selected),
                     killers=trial.killers,
                 )
@@ -1825,9 +1840,7 @@ def score_mutants(
     )
     return replace(
         verdict,
-        duration_by_scope=FrozenOrderedDict(
-            measured_scopes(scores, run=ran, work=work)
-        ),
+        duration_by_scope=durations,
         unrun=FrozenOrderedDict(
             (each.definition.scope, Reason(text=unfinished.text()))
             for each in scores

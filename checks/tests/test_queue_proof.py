@@ -1,6 +1,7 @@
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
+from itertools import count
 from os import environ
 from pathlib import Path
 from typing import Final
@@ -91,11 +92,11 @@ def tool_lock() -> str:
 
 def fixture_files(parts: str) -> FrozenOrderedDict[str, str]:
     pins = pin_files()
-    _, heading, tools = pins.get("checks.toml", "").partition("\n[tools]\n")
+    _, heading, policy = pins.get("checks.toml", "").partition("\n[budgets]\n")
     return FrozenOrderedDict.of({
         **pins,
         ".gitignore": ".venv\n",
-        "checks.toml": parts + heading + tools,
+        "checks.toml": parts + heading + policy,
         "exceptions.toml": counted_row(2),
         "pyproject.toml": f'[tool.uv]\nrequired-version = "=={PINS.UV}"\n',
         "uv.lock": tool_lock(),
@@ -346,15 +347,31 @@ def delta_fixture(project: Path, *, status: int) -> Shell:
     )
 
 
+def with_elapsed_time(supplied: Shell) -> Shell:
+    ticks = count(step=100)
+
+    def clock() -> float:
+        return float(next(ticks))
+
+    return replace(supplied, clock=clock)
+
+
+def assert_above_target(output: str, *, mode: str) -> None:
+    assert output.count(f"checks {mode}:") == 1
+    assert "above the 300s target (report only)" in output
+
+
 @pytest.mark.parametrize("status", FrozenList((0, 1)))
 def test_queue_runs_only_the_units_with_changed_keys(
     tmp_path: Path,
     status: int,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fresh, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     _ = git_at(fresh, "push", "origin", f":{MAIN}", f":{PR}")
     initial = delta_fixture(fresh, status=status)
-    assert commanded(initial, given=("run",)) == 0
+    assert commanded(with_elapsed_time(initial), given=("run",)) == 0
+    assert_above_target(capsys.readouterr().err, mode="run")
     calls = tmp_path / "calls"
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
@@ -373,10 +390,14 @@ def test_queue_runs_only_the_units_with_changed_keys(
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
     assert (
-        commanded(queue_event(changed), given=("verify", "--reuse-proof"))
+        commanded(
+            with_elapsed_time(queue_event(changed)),
+            given=("verify", "--reuse-proof"),
+        )
         == status
     )
     assert calls.read_text(encoding="utf-8") == "quick\ntest\ntest\n"
+    assert_above_target(capsys.readouterr().err, mode="queue")
     assert git_at(fresh, "ls-remote", "origin") == before
     if status == 0:
         assert "refs/worktree/standards/queue-outcomes" in git_at(

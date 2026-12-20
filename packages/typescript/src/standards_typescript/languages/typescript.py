@@ -33,7 +33,6 @@ from checks.base.package_json import (
 from checks.base.pins import PinName, Pins
 from checks.base.values import (
     Failed,
-    Finding,
     Outcome,
     Passed,
     Reason,
@@ -200,6 +199,8 @@ class VitestFilePayload(TypedDict, extra_items=json.Value):
     status: str
     assertionResults: FrozenList[VitestCasePayload]
     message: NotRequired[str]
+    startTime: NotRequired[float | None]
+    endTime: NotRequired[float | None]
 
 
 class VitestReport(TypedDict, extra_items=json.Value):
@@ -247,6 +248,9 @@ def vitest_file(payload: VitestFilePayload) -> VitestFile:
             map(vitest_case, payload.get("assertionResults")),
         ),
         message=payload.get("message", ""),
+        seconds=reports.file_seconds(
+            payload.get("startTime"), end_ms=payload.get("endTime")
+        ),
     )
 
 
@@ -274,21 +278,34 @@ def stryker_files(
     )
 
 
-def vitest_findings(
+def vitest_verdict(
     text: str | None,
     *,
     root: PurePath,
-) -> Result[FrozenList[Finding], Malformed]:
+    status: int,
+) -> Result[Verdict, Malformed]:
     match (
         (json.decode(text) >> as_type[VitestReport])
         if text is not None
         else None
     ):
         case None:
-            return Ok(FrozenList())
+            return Ok(exited(status, missing=NO_NODE))
         case Ok(report):
             files = FrozenList(map(vitest_file, report.get("testResults")))
-            return Ok(FrozenList(reports.vitest(files, root=root)))
+            verdict = exited(
+                status,
+                missing=NO_NODE,
+                findings=reports.vitest(files, root=root),
+            )
+            return Ok(
+                replace(
+                    verdict,
+                    duration_by_scope=FrozenOrderedDict(
+                        reports.vitest_times(files, root=root)
+                    ),
+                )
+            )
         case failed:
             return Err(failed.error)
 
@@ -2245,12 +2262,12 @@ def vitested(context: Context, *, check: str) -> Verdict:
         return NO_NODE
     match found := (
         readable(context.project, path=report)
-        >> partial(vitest_findings, root=root(context))
+        >> partial(vitest_verdict, root=root(context), status=status)
     ):
         case Err(error):
             return undecoded(context, check=check, error=error)
         case _:
-            return exited(status, missing=NO_NODE, findings=found.value)
+            return found.value
 
 
 def exploration(

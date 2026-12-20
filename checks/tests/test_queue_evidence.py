@@ -88,7 +88,10 @@ def test_exact_proof_exports_no_new_keys_and_skips_planning(
         verify_at(project, scope="merge/17"), directory=directory
     )
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
-    assert "without per-unit planning" in capsys.readouterr().out
+    output = capsys.readouterr()
+    assert "without per-unit planning" in output.out
+    assert output.err.count("checks queue:") == 1
+    assert "within the 300s target (report only)" in output.err
     assert read_plan(receipt(project, folder=directory)) == OutcomePlan(
         commit=git_at(project, "rev-parse", "HEAD"), keys=FrozenList()
     )
