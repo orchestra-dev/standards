@@ -4,7 +4,7 @@ from typing import Literal
 import pytest
 from checks.base.comments import Comment, ParseStatus
 from checks.base.exceptions import ExceptedSources, Issue
-from checks.languages.shared import sources_of
+from checks.languages.policies import sources_of
 from checks.rules.repository.policy import is_source
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict

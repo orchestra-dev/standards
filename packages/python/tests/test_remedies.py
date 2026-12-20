@@ -1,7 +1,7 @@
 from ast import dump, parse
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, final
 lazy from collections.abc import Iterator
 
 from checks.base import imports
@@ -9,15 +9,15 @@ from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.values import Passed, Verdict
 from checks.cli import host
-from checks.languages import skills
-from checks.runtime.decoder import decode_yaml
+from checks.languages import rule_files, skills
+from checks.languages.judging import text_of
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.schemas import decode_definition
 from standards_testkit import shells
 from standards_testkit.helpers import STANDARDS, ok
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import held, tracked, tracked_project, write
-from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -46,20 +46,19 @@ from tests.remedies import (
 LAZY_IMPORT: Final = "lazy-import"
 
 
-class RuleFix(TypedDict, extra_items=json.Value):
-    fix: NotRequired[json.Value]
-
-
 def shipped_rules() -> Iterator[Path]:
     teaching = python.teaching(STANDARDS.as_posix())
-    return skills.rule_files((*teaching.configs, *teaching.core_configs))
+    return rule_files.configured_files((
+        *teaching.configs,
+        *teaching.core_configs,
+    ))
 
 
 def fix_rules() -> OrderedSet[str]:
     return FrozenOrderedSet(
         path.stem
         for path in shipped_rules()
-        if "fix" in ok(decode_yaml(skills.text_of(path), RuleFix))
+        if "fix" in ok(decode_definition(text_of(path)))
     )
 
 
@@ -77,8 +76,8 @@ class Example:
 def catalog_examples() -> Iterator[tuple[str, Example]]:
     teaching = python.teaching(STANDARDS.as_posix())
     for configs, reach in skills.reaches(teaching):
-        for path in skills.rule_files(configs):
-            rule = skills.rule_source(path, language="python", reach=reach)
+        for path in rule_files.configured_files(configs):
+            rule = rule_files.rule_source(path, language="python", reach=reach)
             assert rule is not None, path
             assert isinstance(rule.guide, Guided), rule.rule
             assert rule.passing is not None, rule.rule

@@ -2,7 +2,7 @@ lazy from collections.abc import Iterator
 
 import pytest
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
-from checks.languages.shared import sources_of
+from checks.languages.policies import sources_of
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping

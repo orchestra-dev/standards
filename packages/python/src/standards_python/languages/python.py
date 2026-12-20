@@ -24,6 +24,7 @@ from checks.base.values import (
     Verdict,
     summarized,
 )
+from checks.languages import metrics, policies, scanning
 from checks.languages.judging import (
     checkers_of,
     end_to_end_at,
@@ -34,24 +35,8 @@ from checks.languages.judging import (
     told,
     undecoded,
 )
-from checks.languages.shared import (
-    NO_UVX,
-    SCC,
-    ItemMatching,
-    Scan,
-    Standard,
-    ast_grep_report,
-    duplication,
-    into,
-    manifest,
-    picked,
-    piped,
-    policed,
-    repository_checks,
-    shipped_standards,
-    volume,
-    with_project,
-)
+from checks.languages.repository import repository_checks
+from checks.languages.tools import NO_UVX, into, piped
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -66,7 +51,7 @@ from checks.plan.declaration import (
     Whole,
 )
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
-from checks.plan.units import PerRule
+from checks.plan.units import PerRule, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
@@ -294,7 +279,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(pyproject.PYPROJECT, decode=decode_pyproject),
 ))
 HOME: Final = Path(str(files("standards_python")))
-STANDARD_POLICY: Final = Standard(
+STANDARD_POLICY: Final = policies.Standard(
     configuration=replace(PYTHON, home=HOME.as_posix()),
     drift=python_drift,
     wanted=python_wanted,
@@ -1801,17 +1786,17 @@ def rule_scans(
     files: OrderedSequence[PurePosixPath],
     *,
     declared: Pyproject,
-) -> FrozenList[Scan]:
+) -> FrozenList[scanning.Scan]:
     return FrozenList((
-        Scan(
+        scanning.Scan(
             config=HOME / RULES_CONFIG,
             files=FrozenOrderedSet(files),
-            item_matching=ItemMatching.UNNAMED,
+            item_matching=scanning.ItemMatching.UNNAMED,
         ),
-        Scan(
+        scanning.Scan(
             config=HOME / RULES_CORE_CONFIG,
             files=FrozenOrderedSet(purity.core_paths(declared, paths=files)),
-            item_matching=ItemMatching.UNNAMED,
+            item_matching=scanning.ItemMatching.UNNAMED,
         ),
     ))
 
@@ -1832,8 +1817,8 @@ def scanned(
             pass
         case failure:
             return undecoded(context, check="rules", error=failure.error)
-    chosen = FrozenList(picked(files, selected=selected))
-    scans = with_project(
+    chosen = FrozenList(scanning.picked(files, selected=selected))
+    scans = scanning.with_project(
         context,
         scans=rule_scans(chosen, declared=project),
     )
@@ -1842,7 +1827,7 @@ def scanned(
             return verdict
         case _:
             pass
-    report = ast_grep_report(context, scans=scans)
+    report = scanning.ast_grep_report(context, scans=scans)
     match report:
         case Verdict() as verdict:
             return verdict
@@ -2414,7 +2399,7 @@ def tools(
     _standards: str,
     **_: Unpack[Project],
 ) -> Result[FrozenList[Tool], Malformed]:
-    return Ok(FrozenList((SCC,)))
+    return Ok(FrozenList((metrics.SCC,)))
 
 
 def toolchain(context: Context) -> str:
@@ -2429,17 +2414,17 @@ def checks(context: Context) -> FrozenList[Check]:
             for check in repository_checks(
                 context,
                 policy=partial(
-                    policed,
+                    policies.policed,
                     standard=STANDARD_POLICY,
                     decoders=DECODERS,
                 ),
                 scan=partial(scanned, files=found.files()),
                 rule_config=FrozenList((
-                    *manifest(PYPROJECT.as_posix()),
+                    nearest(PYPROJECT.as_posix()),
                     units.ROLE,
                     units.PART_ROLE,
                 )),
-                shipped=shipped_standards(
+                shipped=policies.shipped_standards(
                     STANDARD_POLICY.configuration,
                     standards=HOME,
                 ),
@@ -2472,8 +2457,8 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         *imports(context),
         *mutation(context, sources=found.sources),
-        duplication(context, formats="python"),
-        volume("py,pyw"),
+        metrics.duplication(context, formats="python"),
+        metrics.volume("py,pyw"),
     ))
 
 

@@ -4,10 +4,14 @@ from pathlib import Path, PurePath
 from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
-lazy from std.collections import OrderedSequence
 
 from checks.base.exceptions import EXCEPTIONS, load
 from checks.base.modules import module_name
@@ -24,6 +28,7 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.declaration import Context
 
 type Judge = Callable[[], Result[Outcome, Malformed]]
+
 
 PARENT: Final = "HEAD^1"
 
@@ -173,3 +178,20 @@ def checkers_of[**P, R](function: Callable[P, R]) -> OrderedSequence[Checker]:
         if callable(each)
         for checker in checkers_of(each)
     )
+
+
+def accepted(
+    context: Context,
+    *,
+    check: str,
+    judge: Judge,
+) -> Outcome | Verdict:
+    match applied(context, check=check, judge=judge):
+        case Outcome() as outcome if outcome.status:
+            return told(context, check=check, outcome=outcome)
+        case returned:
+            return returned
+
+
+def text_of(path: Path) -> str:
+    return path.read_bytes().decode() if path.is_file() else ""

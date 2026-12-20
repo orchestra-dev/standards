@@ -10,8 +10,10 @@ from checks.base.git_index import File, matching
 from checks.base.modules import module_name
 from checks.base.sides import language_of
 from checks.base.values import Outcome
+from checks.languages.automation import STEP_FILES
 from checks.languages.judging import readable
-from checks.languages.shared import STEP_FILES, declared_coverage, policy_judged
+from checks.languages.policies import policy_judged
+from checks.languages.tracked_files import declared_coverage
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Finished
 from checks.rules.repository import markdown, policy, script_mode, workflows

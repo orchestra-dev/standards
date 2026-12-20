@@ -2,7 +2,7 @@ from typing import Final
 
 from checks.base.comments import Attribute
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
-from checks.languages.shared import sources_of
+from checks.languages.policies import sources_of
 from checks.rules.repository.suppressions import used_attributes
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load

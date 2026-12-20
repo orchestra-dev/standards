@@ -109,13 +109,13 @@ def test_an_entry_point_that_is_no_package_stops_the_run(
 ) -> None:
     point = EntryPoint(
         "rust",
-        "checks.languages.shared:SCC",
+        "checks.languages.metrics:SCC",
         "standards.languages",
     )
     known = FrozenOrderedDict.of({"rust": partial(loaded, point)})
     assert ran(tmp_path, "run", 'path = "."', known=known) == 2
     told = (
-        ".: checks.languages.shared:SCC is no language package; fix:"
+        ".: checks.languages.metrics:SCC is no language package; fix:"
         " register a Package under standards.languages\n"
     )
     assert capsys.readouterr().err.startswith(told)

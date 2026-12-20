@@ -4,11 +4,15 @@ lazy from collections.abc import Callable, Iterable
 
 from std.codec import as_type, json, toml
 from std.collections import FrozenOrderedDict
-from std.result import Err, Result
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from checks.base.ast_grep import AST_GREP_RECORD, ITEM_RECORD
-from checks.base.exceptions import EXCEPTION_DOCUMENT, RULE_DEFINITION
+from checks.base.exceptions import (
+    EXCEPTION_DOCUMENT,
+    RULE_DEFINITION,
+    AstGrepRule,
+)
 from checks.base.schema import JSON_TABLE, FrozenJsonValue
 from checks.rules.repository.run_steps import STEP_FILE
 from checks.rules.repository.workflows import ACTIONLINT_ERROR
@@ -86,6 +90,24 @@ def declared[T](
     return schema.name, decode
 
 
+decode_definition: Final[Decode[RuleDefinition]] = unconverted(
+    "yaml",
+    payload=RuleDefinition,
+)
+
+
+def decode_rule(text: str) -> Result[AstGrepRule, Malformed]:
+    match decode_definition(text):
+        case Err(error):
+            return Err(error)
+        case Ok({"id": rule, "rule": _}):
+            return Ok(AstGrepRule(id=rule))
+        case _:
+            return Err(
+                Malformed(message="Expected an ast-grep rule with a matcher")
+            )
+
+
 decode_exceptions: Final[Decode[ExceptionsFile]] = converted(
     as_type[toml.Text[ExceptionDocument]],
     into=payloads.exceptions_file,
@@ -132,14 +154,7 @@ DECODERS: Final[Decoders] = FrozenOrderedDict((
         JSON_TABLE,
         decode=decode_table,
     ),
-    declared(
-        RULE_DEFINITION,
-        decode=payload(
-            "yaml",
-            payload=RuleDefinition,
-            into=payloads.ast_grep_rule,
-        ),
-    ),
+    declared(RULE_DEFINITION, decode=decode_rule),
     declared(
         STEP_FILE,
         decode=payload("yaml", payload=StepFile, into=payloads.workflow),

@@ -20,15 +20,11 @@ from std.schema import Malformed
 
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
-from checks.languages.judging import checkers_of, readable_texts
-from checks.languages.shared import (
-    accepted,
-    cased,
-    duplication,
-    repository_checks,
-    volume,
-    workflow,
-)
+from checks.languages.automation import workflow
+from checks.languages.judging import accepted, checkers_of, readable_texts
+from checks.languages.metrics import duplication, volume
+from checks.languages.repository import repository_checks
+from checks.languages.rule_cases import cased
 from checks.plan.declaration import (
     Command,
     Context,

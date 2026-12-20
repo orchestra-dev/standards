@@ -3,7 +3,7 @@ from typing import Final
 lazy from pathlib import Path
 
 from checks.base.values import Failed, Passed, Verdict
-from checks.languages.shared import scanned
+from checks.languages.scanning import scanned
 from checks.plan.end_to_end import E2E_RUNS, STARTS_OWN_PROGRAM
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells

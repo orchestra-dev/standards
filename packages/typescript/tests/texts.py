@@ -3,7 +3,7 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
-from checks.languages.shared import standard_run, standard_wanted
+from checks.languages.policies import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
 from std.codec import as_type, json

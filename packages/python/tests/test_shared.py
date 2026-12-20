@@ -4,7 +4,8 @@ lazy from pathlib import Path
 
 import pytest
 from checks.base.values import Failed, Passed, Verdict
-from checks.languages.shared import policed, repository_checks
+from checks.languages.policies import policed
+from checks.languages.repository import repository_checks
 from standards_testkit.helpers import entry
 from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran

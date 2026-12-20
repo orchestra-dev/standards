@@ -42,7 +42,10 @@ from checks.base.values import (
     normalized,
     reason_of,
 )
+from checks.languages import metrics, policies, scanning
+from checks.languages.checkout import files
 from checks.languages.judging import (
+    accepted,
     applied,
     checkers_of,
     exceptions_at,
@@ -52,21 +55,8 @@ from checks.languages.judging import (
     told,
     undecoded,
 )
-from checks.languages.shared import (
-    SCC,
-    ItemMatching,
-    Scan,
-    Standard,
-    accepted,
-    checked_policy,
-    duplication,
-    files,
-    into,
-    piped,
-    repository_checks,
-    shipped_standards,
-    volume,
-)
+from checks.languages.repository import repository_checks
+from checks.languages.tools import into, piped
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -313,7 +303,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
 ))
 HOME: Final = Path(str(resources.files("standards_typescript")))
 
-STANDARD_POLICY: Final = Standard(
+STANDARD_POLICY: Final = policies.Standard(
     configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
     drift=typescript_drift,
     wanted=typescript_wanted,
@@ -522,7 +512,7 @@ def tools(
                         ),
                     ),
                     *declared,
-                    SCC,
+                    metrics.SCC,
                 )),
             )
         case Err(error):
@@ -1311,7 +1301,7 @@ def resolved(
         return NO_NODE
     if status:
         return rejected(context, inspection=inspection)
-    return checked_policy(
+    return policies.checked_policy(
         context,
         standard=STANDARD_POLICY,
         decoders=DECODERS,
@@ -1365,7 +1355,7 @@ def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
     if not project_oxlint(context):
         return threaded(
             partial(
-                checked_policy,
+                policies.checked_policy,
                 context,
                 standard=STANDARD_POLICY,
                 decoders=DECODERS,
@@ -1400,20 +1390,20 @@ def tsx_config(context: Context) -> Path:
     return config
 
 
-def rule_scans(context: Context) -> FrozenList[Scan]:
+def rule_scans(context: Context) -> FrozenList[scanning.Scan]:
     scripts = FrozenOrderedSet(script_paths(context))
     return FrozenList((
-        Scan(
+        scanning.Scan(
             config=HOME / RULES_FOLDER / SGCONFIG,
             files=scripts,
-            item_matching=ItemMatching.NAMED,
+            item_matching=scanning.ItemMatching.NAMED,
         ),
-        Scan(
+        scanning.Scan(
             config=tsx_config(context),
             files=FrozenOrderedSet(
                 path for path in scripts if path.suffix == ".tsx"
             ),
-            item_matching=ItemMatching.UNNAMED,
+            item_matching=scanning.ItemMatching.UNNAMED,
         ),
     ))
 
@@ -2712,7 +2702,7 @@ def checks(context: Context) -> FrozenList[Check]:
         context,
         policy=excepted,
         scan=partial(vitest_setup.checked, config=config, scans=rule_scans),
-        shipped=shipped_standards(
+        shipped=policies.shipped_standards(
             STANDARD_POLICY.configuration, standards=context.standards
         ),
     )
@@ -2726,8 +2716,8 @@ def checks(context: Context) -> FrozenList[Check]:
             )
         ),
         *(shipped(check, context=context) for check in tool_checks(context)),
-        duplication(context, formats="typescript,javascript,css"),
-        volume("ts,tsx,js,mjs,jsx,css"),
+        metrics.duplication(context, formats="typescript,javascript,css"),
+        metrics.volume("ts,tsx,js,mjs,jsx,css"),
     ))
 
 

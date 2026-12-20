@@ -27,7 +27,7 @@ from checks.base.exceptions import (
 )
 from checks.base.schema import Wanted
 from checks.base.values import Finding, Outcome
-from checks.languages.shared import Standard, standard_run, standard_wanted
+from checks.languages.policies import Standard, standard_run, standard_wanted
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.drift import Configuration, Snapshot, drift
 from checks.rules.repository.policy import (

@@ -1,10 +1,9 @@
 from dataclasses import field, replace
 from functools import partial, reduce
 from pathlib import Path, PurePosixPath
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -13,53 +12,47 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedSet
 
 from checks.base import ast_grep
 from checks.base.exceptions import RuleId
+from checks.base.git_index import project
 from checks.base.globs import ANY_DEPTH
-from checks.base.guidance import SKILLS, Guided, Reach, generated, topic_named
+from checks.base.guidance import SKILLS, Guided, Reach, generated
 from checks.base.sides import Language
+from checks.base.values import Outcome, Verdict
+from checks.languages.checkout import tracked_paths, unworked, worktree_step
+from checks.languages.judging import checkers_of, exceptions_at, ruled, text_of
+from checks.languages.rule_files import (
+    configured_files,
+    grammar_of,
+    rule_source,
+    shown_rule,
+)
 from checks.plan import skills
 from checks.plan.command_checks import CHECKS_TOML
+from checks.plan.declaration import Check
 from checks.plan.parts import load
 from checks.plan.skills import (
     REPOSITORY,
     CoreSettings,
     Missing,
     RuleSource,
-    Snippet,
     Unguided,
+    drifted,
 )
+from checks.plan.units import WHOLE
 from checks.rules.repository.guidance import GUIDED
-from checks.runtime.decoder import decode_yaml
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
+lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context
-lazy from checks.plan.skills import Guide, Profile
+lazy from checks.plan.skills import Profile
 lazy from checks.runtime.package import Formatter, Loader, Package, Teaching
 
-HIDDEN: Final = FrozenOrderedSet(("hint", "off"))
-RULE_FILES: Final = "rules/*.yml"
-
-
-class RuleMetadata(TypedDict, extra_items=json.Value):
-    topic: NotRequired[str]
-
-
-class GuidedRule(TypedDict, extra_items=json.Value):
-    id: str
-    language: NotRequired[str]
-    severity: NotRequired[str]
-    note: NotRequired[str]
-    metadata: NotRequired[RuleMetadata]
-
-
-class RuleCases(TypedDict, extra_items=json.Value):
-    valid: NotRequired[FrozenList[str]]
-    invalid: NotRequired[FrozenList[str]]
+SKILLS_CHECK: Final = "skills"
 
 
 @final
@@ -79,98 +72,6 @@ class Taught:
 class Enabled:
     package: Package
     parts: FrozenList[PurePosixPath]
-
-
-def text_of(path: Path) -> str:
-    return path.read_bytes().decode() if path.is_file() else ""
-
-
-def guide_of(note: str | None, *, topic: str, reach: Reach) -> Guide:
-    named = topic_named(topic)
-    if note and named is not None:
-        return Guided(note=note, topic=named, reach=reach)
-    return Unguided(
-        missing=FrozenOrderedSet(
-            missing
-            for missing, absent in (
-                (Missing.NOTE, not note),
-                (Missing.TOPIC, named is None),
-            )
-            if absent
-        ),
-        unknown="" if named is not None else topic,
-    )
-
-
-def shown_rule(rule: Path) -> GuidedRule | None:
-    match decode_yaml(text_of(rule), GuidedRule):
-        case Ok(found) if found.get("severity", "error") not in HIDDEN:
-            return found
-        case _:
-            return None
-
-
-def guide_in(found: GuidedRule, *, reach: Reach) -> Guide:
-    metadata = found.get("metadata", RuleMetadata())
-    return guide_of(
-        found.get("note"),
-        topic=metadata.get("topic", ""),
-        reach=reach,
-    )
-
-
-def rule_guide(rule: Path) -> Unguided | None:
-    found = shown_rule(rule)
-    if found is None:
-        return None
-    guide = guide_in(found, reach=Reach.EVERYWHERE)
-    return guide if isinstance(guide, Unguided) else None
-
-
-def first(cases: OrderedSequence[str] | None) -> Snippet | None:
-    match cases:
-        case [code, *_]:
-            return Snippet(code=code)
-        case _:
-            return None
-
-
-def cases_of(rule: Path) -> RuleCases:
-    path = ast_grep.case_of(rule)
-    match decode_yaml(text_of(path), RuleCases):
-        case Ok(found):
-            return found
-        case _:
-            return RuleCases()
-
-
-def rule_source(
-    rule: Path,
-    *,
-    language: Language,
-    reach: Reach,
-) -> RuleSource | None:
-    match shown_rule(rule):
-        case {"id": named} as found:
-            cases = cases_of(rule)
-            return RuleSource(
-                rule=RuleId(named),
-                language=language,
-                origin=rule.as_posix(),
-                guide=guide_in(found, reach=reach),
-                failing=first(cases.get("invalid")),
-                passing=first(cases.get("valid")),
-            )
-        case _:
-            return None
-
-
-def rule_files(configs: Iterable[str]) -> Iterator[Path]:
-    return (
-        rule
-        for config in configs
-        for rule in sorted(Path(config).parent.glob(RULE_FILES))
-    )
 
 
 def guided_sources(
@@ -200,7 +101,7 @@ def taught_sources(
         *(
             source
             for configs, reach in reaches(teaching)
-            for rule in rule_files(configs)
+            for rule in configured_files(configs)
             if (source := rule_source(rule, language=language, reach=reach))
             is not None
         ),
@@ -281,15 +182,6 @@ def core_settings(
     )
 
 
-def grammar_in(rule: Path) -> ast_grep.Grammar | None:
-    shown = shown_rule(rule)
-    return (
-        ast_grep.GRAMMARS.get(shown.get("language", "").lower())
-        if shown is not None
-        else None
-    )
-
-
 def foreign_rules(
     folder: Path,
     *,
@@ -299,7 +191,10 @@ def foreign_rules(
     own = FrozenOrderedSet(
         rule.resolve()
         for teaching in found.values()
-        for rule in rule_files((*teaching.configs, *teaching.core_configs))
+        for rule in configured_files((
+            *teaching.configs,
+            *teaching.core_configs,
+        ))
     )
     return (
         rule
@@ -317,7 +212,7 @@ def project_rules(
     return FrozenList(
         (rule, grammar.language)
         for rule in foreign_rules(folder, paths=paths, found=found)
-        if (grammar := grammar_in(rule)) is not None
+        if (grammar := grammar_of(shown_rule(rule))) is not None
         and grammar.language in found
     )
 
@@ -411,7 +306,7 @@ def every_source(
 
 
 def reads_of(teaching: Teaching) -> Iterator[Path]:
-    for rule in rule_files((*teaching.configs, *teaching.core_configs)):
+    for rule in configured_files((*teaching.configs, *teaching.core_configs)):
         yield rule
         yield ast_grep.case_of(rule)
     yield from map(Path, teaching.sources)
@@ -527,4 +422,82 @@ def shown(origin: str, *, folder: Path) -> str:
         path.resolve().relative_to(root).as_posix()
         if path.is_absolute() and path.resolve().is_relative_to(root)
         else origin
+    )
+
+
+@do
+def skills_taught(
+    context: Context,
+    *,
+    loaders: OrderedMapping[str, Loader],
+) -> Steps[Taught, Malformed]:
+    return taught(
+        context.project,
+        standards=str(context.standards),
+        loaders=loaders,
+        exceptions=(yield from exceptions_at(context.project)),
+        paths=tracked_paths(context),
+    )
+
+
+def skills_drifted(
+    context: Context,
+    *,
+    loaders: OrderedMapping[str, Loader],
+) -> Verdict:
+    match context.snapshot:
+        case Err(error):
+            return unworked(error)
+        case returned:
+            taken = returned.value
+    contents = committed(
+        context.project,
+        paths=(entry.path for entry in project(taken)),
+    )
+    return ruled(
+        context,
+        check=SKILLS_CHECK,
+        judge=partial(
+            skills_judged,
+            context=context,
+            loaders=loaders,
+            committed=contents,
+        ),
+    )
+
+
+@do
+def skills_judged(
+    *,
+    context: Context,
+    loaders: OrderedMapping[str, Loader],
+    committed: OrderedMapping[PurePosixPath, str],
+) -> Steps[Outcome, Malformed]:
+    found = yield from skills_taught(context, loaders=loaders)
+    expected = yield from wanted(found, context=context)
+    return drifted(expected, committed=committed)
+
+
+def skills_check(
+    context: Context,
+    *,
+    loaders: OrderedMapping[str, Loader],
+) -> Check:
+    tools: FrozenList[PinName]
+    match skills_taught(context, loaders=loaders):
+        case Err():
+            tools = FrozenList()
+        case loaded:
+            tools = FrozenList(
+                formatter.pin for formatter in loaded.value.formatters
+            )
+    return Check(
+        name=SKILLS_CHECK,
+        run=worktree_step(
+            context,
+            step=partial(skills_drifted, loaders=loaders),
+        ),
+        checkers=checkers_of(skills_drifted),
+        units=WHOLE,
+        tools=tools,
     )
