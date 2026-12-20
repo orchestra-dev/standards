@@ -49,6 +49,8 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.plan.package import Package
+from checks.plan.skills import Teaching
 from checks.plan.tools import Availability, Tool
 from checks.plan.units import nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
@@ -56,7 +58,6 @@ from checks.runtime import schemas
 from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
-from checks.runtime.package import Package, Teaching
 from checks.runtime.pool import granted
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of

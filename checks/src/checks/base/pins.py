@@ -37,6 +37,17 @@ type PinName = Literal[
 ]
 
 
+PYTHON_TOOLS: Final = FrozenOrderedDict.of({
+    "ACTIONLINT": "actionlint-py",
+    "AST_GREP": "ast-grep-cli",
+    "BASEDPYRIGHT": "basedpyright",
+    "IMPORT_LINTER": "import-linter",
+    "RUFF": "ruff",
+    "SHELLCHECK": "shellcheck-py",
+    "VULTURE": "vulture",
+})
+
+
 NPM_TOOLS: Final = FrozenOrderedDict[PinName, str]((
     ("CLOUDFLARE_OXLINT_CONFIG", "@cloudflare/oxlint-config"),
     ("EFFECT", "effect"),

@@ -1,24 +1,15 @@
 from pathlib import Path
 
-from standards_testkit.helpers import GIT
+import pygit2
+from standards_testkit.worktrees import commit_index
 
-from checks.runtime.git import git, resolved
+from checks.runtime.git import resolved
 
 
 def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:
-    directory = str(tmp_path)
-    _ = git(GIT, "init", "-q", directory=directory)
+    _ = pygit2.init_repository(str(tmp_path))
     assert resolved(tmp_path, revision="HEAD") is None
-    _ = git(
-        GIT,
-        "commit",
-        "-q",
-        "--allow-empty",
-        "-m",
-        "first",
-        directory=directory,
-    )
-    head = git(GIT, "rev-parse", "HEAD", directory=directory).stdout.strip()
+    head = commit_index(tmp_path)
     assert resolved(tmp_path, revision="HEAD") == head
     assert resolved(tmp_path, revision=head[:12]) == head
     assert resolved(tmp_path, revision="HEAD^{tree}") is None

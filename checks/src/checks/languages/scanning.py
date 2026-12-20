@@ -33,9 +33,8 @@ from checks.languages.judging import (
 )
 from checks.languages.rule_files import beside, head_of, rule_files, writes_in
 from checks.languages.tools import NO_UVX, ast_grep_cli, logged_text
-from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.end_to_end import started
-from checks.plan.units import EXCEPTED, PerRule, Units, at_root, config_names
+from checks.plan.end_to_end import SUITE_CONFIG, started
+from checks.plan.units import EXCEPTED, PerRule, Units, config_names
 from checks.plan.verdicts import FAILED, stopped
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
@@ -103,7 +102,7 @@ def rules_units(
         grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
         config=FrozenList((
             EXCEPTED,
-            at_root(CHECKS_TOML.as_posix(), "e2e"),
+            SUITE_CONFIG,
             *config,
         )),
         tool="ast-grep",

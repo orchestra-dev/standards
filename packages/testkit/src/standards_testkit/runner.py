@@ -4,7 +4,7 @@ from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from shutil import copytree
-from typing import Unpack, final
+from typing import final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
@@ -13,27 +13,42 @@ from checks.base.sides import Files
 from checks.base.values import Passed, Verdict
 from checks.languages.judging import readable, undecoded
 from checks.plan.declaration import Check, Finished, Invocation, Step, Tools
+from checks.plan.package import (
+    Loader,
+    Package,
+    Run,
+    always_ready,
+    coreless,
+    untaught,
+)
 from checks.plan.stream import CheckLine, RunResult
-from checks.runtime.package import Loader, Package, Run
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.units import warmed
 from librarian.core.hermetic import FixedInput, InputEffect, RunnerProfile
+from librarian.core.symbols import Function
 from librarian.core.tree import RepoPath, Segment
+from librarian.shell import application
 from librarian.shell.infrastructure.notes import LOCAL_OUTCOMES
 from librarian.shell.infrastructure.outcome_notes.data import WIRE_OBSERVATION
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import stateful
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
+lazy from checks.plan.package import Cores, Unready
 lazy from checks.plan.selection import Selection
+lazy from checks.plan.skills import Formatter, Teaching
 lazy from checks.plan.tools import Tool
-lazy from checks.runtime.package import Pinned, Project
 lazy from std.schema import Malformed
 
 from standards_testkit.fakes import Told, chosen, edited, installed
-from standards_testkit.helpers import NO_ENVIRONMENT, PINS, decode_json
+from standards_testkit.helpers import GIT, NO_ENVIRONMENT, PINS, decode_json
 from standards_testkit.worktrees import commit_index, held, track
 
 type Loaders = FrozenOrderedDict[str, Loader]
@@ -49,20 +64,21 @@ class FakeLanguage:
     made: FrozenList[Callable[[Context], Check]] = field(
         default_factory=FrozenList,
     )
-
     required: FrozenList[Tool] = field(default_factory=FrozenList)
+    teaching: Callable[[str], Teaching] = untaught
+    cores: Cores = coreless
+    unready: Unready = always_ready
+    formatter: Formatter | None = None
 
     def tools(
         self,
         _standards: str,
         /,
-        **_: Unpack[Project],
+        *,
+        project: str,
     ) -> Result[FrozenList[Tool], Malformed]:
+        _ = project
         return Ok(self.required)
-
-    @staticmethod
-    def unready(_standards: str, /, **_: Unpack[Pinned]) -> None:
-        return None
 
     def toolchain(self, context: Context) -> str:
         return f"{self.chain} with {len(context.pins.versions())} pins"
@@ -170,6 +186,9 @@ def packaged(fake: FakeLanguage) -> Package:
         toolchain=fake.toolchain,
         packages=fake.packages,
         unready=fake.unready,
+        teaching=fake.teaching,
+        cores=fake.cores,
+        formatter=fake.formatter,
     )
 
 
@@ -299,3 +318,90 @@ def read_check(path: PurePosixPath, context: Context) -> Verdict:
             return undecoded(context, check="read", error=error)
         case _:
             return Verdict(status=Passed())
+
+
+@final
+@record
+class Entered:
+    co_filename: str
+    co_name: str
+    co_firstlineno: int
+
+
+@final
+@record
+class Trace:
+    path: Path
+    test: str
+    source: Path
+    function: str
+
+
+def entered(
+    library: application.Librarian,
+    *,
+    path: Path,
+    name: str,
+) -> Entered:
+    relative = path.relative_to(library.checkout.root).as_posix()
+    for item in library.symbols(relative):
+        match item:
+            case Function() if str(item.id.qualname) == name:
+                return Entered(
+                    co_filename=str(path),
+                    co_name=name,
+                    co_firstlineno=item.span.start.line,
+                )
+            case _:
+                pass
+    message = f"no function {relative}::{name} to record"
+    raise ValueError(message)
+
+
+def traced(
+    library: application.Librarian,
+    *,
+    trace: Trace,
+) -> application.CaseRun:
+    test = entered(library, path=trace.path, name=trace.test)
+    source = entered(library, path=trace.source, name=trace.function)
+    return application.CaseRun(
+        path=trace.path,
+        test=trace.test,
+        case=None,
+        codes=FrozenList((test, source)),
+        opened=FrozenOrderedSet(),
+    )
+
+
+def module_trace(path: Path) -> application.ModuleRun:
+    module = Entered(
+        co_filename=str(path), co_name="<module>", co_firstlineno=1
+    )
+    return application.ModuleRun(
+        path=path, codes=FrozenList((module,)), opened=FrozenOrderedSet()
+    )
+
+
+def record_calls(project: Path, *, traces: Iterable[Trace]) -> None:
+    library = application.Librarian.at(project, environment=GIT)
+    if library is None:
+        message = f"no checkout at {project} to record"
+        raise ValueError(message)
+    cases = FrozenList(traced(library, trace=trace) for trace in traces)
+    if not cases:
+        message = "a test recording needs at least one case"
+        raise ValueError(message)
+    modules = FrozenList(module_trace(case.path) for case in cases)
+    runs = application.SessionRuns(modules=modules, cases=cases)
+    found = application.recorded(library, runs=runs)
+    if found.unrecorded or len(found.recordings) != len(cases):
+        locations = ", ".join(
+            f"{code.co_filename}:{code.co_firstlineno} ({code.co_name})"
+            for case in cases
+            for code in case.codes
+        )
+        message = f"incomplete recording for {locations}"
+        raise ValueError(message)
+    library.graph.record("fixture", recordings=found.recordings)
+    application.share_run(library, run="fixture")

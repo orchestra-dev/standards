@@ -12,7 +12,7 @@ from std.record import stateful
 lazy from std.collections import OrderedMapping
 
 from checks.runtime import pool
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell, Write
 
 UNFINISHED: Final = 2
 ALONE: Final = 1
@@ -63,7 +63,7 @@ def forked(name: str, *, task: Task, shell: Shell, stack: ExitStack) -> Forked:
     return started
 
 
-def told(file: IO[str], *, write: Callable[[str], object]) -> None:
+def told(file: IO[str], *, write: Write) -> None:
     _ = file.seek(0)
     if text := file.read():
         _ = write(text)

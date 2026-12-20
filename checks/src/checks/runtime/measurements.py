@@ -28,10 +28,10 @@ from checks.runtime.git import origin_of, top
 from checks.runtime.publication import published
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.values import Verdict
+lazy from checks.plan.package import Run
 lazy from checks.plan.results import RunStatus
 lazy from checks.plan.selection import Scoped
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.package import Run
 
 
 def resource(

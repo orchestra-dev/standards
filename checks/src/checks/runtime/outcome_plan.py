@@ -2,8 +2,9 @@ from pathlib import Path
 
 from std.result import Err
 
+from checks.base.git_index import hidden_from_status
 from checks.runtime.git import git, repository, resolved, top
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell
 
 
 def clean_commit(shell: Shell, *, commit: str) -> bool:
@@ -42,8 +43,4 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
         "-v",
         directory=directory.as_posix(),
     )
-    hidden_from_status = any(
-        line[:1].islower() or line.startswith("S ")
-        for line in flags.stdout.splitlines()
-    )
-    return flags.returncode == 0 and not hidden_from_status
+    return flags.returncode == 0 and not hidden_from_status(flags.stdout)

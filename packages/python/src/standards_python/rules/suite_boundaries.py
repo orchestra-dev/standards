@@ -22,6 +22,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.ast_grep import Match
 from checks.base.exceptions import RULES, RuleId
+from checks.base.guidance import Guided, Topic
 from checks.base.imports import parsed_module, source
 from checks.base.items import UNNAMED, item_at
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, EndToEndSuite, started
@@ -64,6 +65,7 @@ from std.collections import (
 from std.record import record
 from std.result import Ok
 
+from standards_python.rules.catalog import SHELL_BOUNDARY
 from standards_python.rules.data_index import (
     assignments,
     lexical_nodes,
@@ -73,7 +75,17 @@ from standards_python.rules.direct_io import Scope, scan
 from standards_python.rules.source import Finding
 
 NO_SUITES: Final = FrozenOrderedSet[PurePosixPath]()
-SHELL_BOUNDARY: Final = RuleId("test-shell-boundary")
+GUIDANCE: Final = FrozenOrderedDict.of({
+    SHELL_BOUNDARY: Guided(
+        note=(
+            "test one shell module per file. Fake collaborators reached through"
+            " test helpers or pytest fixtures, or use a versioned recording."
+            " The check follows static fixture requests, including autouse and"
+            " usefixtures. It skips dynamic getfixturevalue calls and plugin discovery"
+        ),
+        topic=Topic.TESTS,
+    ),
+})
 CONFTEST: Final = "conftest.py"
 PROCESS_APIS: Final = FrozenOrderedSet((
     "subprocess.run",
@@ -356,7 +368,7 @@ def called_helpers(module: TestModule) -> Iterator[tuple[SymbolId, SymbolId]]:
 @record
 class BoundaryGraph:
     edges: FrozenOrderedDict[SymbolId, FrozenOrderedSet[SymbolId]]
-    shell: FrozenOrderedSet[RepoPath]
+    shell: FrozenOrderedSet[SymbolId]
 
 
 def inherited_requests(
@@ -433,7 +445,9 @@ def boundary_graph(
         tree=tree,
     )
     return BoundaryGraph(
-        shell=FrozenOrderedSet(shell),
+        shell=FrozenOrderedSet(
+            SymbolId(path=path, qualname=TOPLEVEL) for path in shell
+        ),
         edges=FrozenOrderedDict.of(
             group((
                 *((edge.src, edge.dst) for edge in fixtures),
@@ -492,7 +506,9 @@ def shell_findings(
     roots = FrozenOrderedDict(((top, FrozenList((top,))),))
     reached = expand_routes(roots, seen=roots, graph=graph)
     shell = FrozenList(
-        route for target, route in reached.items() if target.path in graph.shell
+        route
+        for target, route in reached.items()
+        if target != top and target in graph.shell
     )
     for route in shell[1:]:
         via = " -> ".join(
@@ -530,12 +546,14 @@ def has_initializer_code(path: RepoPath, *, text: str) -> bool:
             return True
 
 
-def evaluate(
+def shell_violations(
     sources: OrderedMapping[PurePosixPath, str],
     *,
     shell: OrderedSet[PurePosixPath],
     suites: OrderedSet[PurePosixPath] = NO_SUITES,
-) -> FrozenList[tuple[PurePosixPath, Finding]]:
+) -> Iterator[tuple[PurePosixPath, Finding]]:
+    if not shell:
+        return
     paths = (
         (parse_path(file.as_posix()), text)
         for file, text in sorted(sources.items())
@@ -558,6 +576,20 @@ def evaluate(
             and has_module_code(path, text=text)
         ),
     )
+    yield from (
+        (file, finding)
+        for path, module in modules.items()
+        if is_suite(path) and (file := PurePosixPath(str(path))) not in suites
+        for finding in shell_findings(module, graph=graph)
+    )
+
+
+def evaluate(
+    sources: OrderedMapping[PurePosixPath, str],
+    *,
+    shell: OrderedSet[PurePosixPath],
+    suites: OrderedSet[PurePosixPath] = NO_SUITES,
+) -> FrozenList[tuple[PurePosixPath, Finding]]:
     processes = started(
         process_matches(sources, existing=()),
         suites=FrozenList(EndToEndSuite(path=path) for path in suites),
@@ -577,11 +609,5 @@ def evaluate(
             )
             for found in processes
         ),
-        *(
-            (file, finding)
-            for path, module in modules.items()
-            if is_suite(path)
-            and (file := PurePosixPath(str(path))) not in suites
-            for finding in shell_findings(module, graph=graph)
-        ),
+        *shell_violations(sources, shell=shell, suites=suites),
     ))

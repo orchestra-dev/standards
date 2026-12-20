@@ -37,6 +37,8 @@ from checks.languages.judging import exceptions_at, parent_exceptions_at
 from checks.plan.budget import total_time
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
+from checks.plan.host import Shell
+from checks.plan.package import Loader, Package, Run
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed, unused_pins
@@ -70,7 +72,7 @@ from checks.runtime.outcome_publication import (
     scoped_run,
     staged_at,
 )
-from checks.runtime.package import Loader, Package, Run, languages
+from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.queue_proof import ProofMode
 from checks.runtime.runner import (
@@ -82,16 +84,15 @@ from checks.runtime.runner import (
     synced,
 )
 from checks.runtime.schemas import decode_parts
-from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
 from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
+lazy from checks.plan.host import NoteFailure
 lazy from checks.plan.parts import Part, Parts
 lazy from checks.plan.selection import CommandMode, Mode, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
-lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude, Prepared
 
@@ -558,7 +559,7 @@ def concluded(
     parts: OrderedSequence[Part],
     shell: Shell,
     pins: Pins,
-    unfetched: Failure | None,
+    unfetched: NoteFailure | None,
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
     warmed(
@@ -909,7 +910,7 @@ def queue_concluded(
     shell: Shell,
     pins: Pins,
     parts: OrderedSequence[Part],
-    unfetched: Failure | None,
+    unfetched: NoteFailure | None,
 ) -> int:
     if unfetched is not None:
         return 2

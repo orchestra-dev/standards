@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import pygit2
@@ -13,49 +13,33 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     plan_json,
     read_plan,
 )
-from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
 from std.result import Err, catching, raised
 from std.runtime import run
 
+from checks.plan.receipts import (
+    Checkout,
+    Evidence,
+    Receipt,
+    artifact_name,
+    evidence_text,
+    expected,
+    run_name,
+)
 from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.outcome_plan import clean_commit
+lazy from checks.plan.host import Shell
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.shell import Shell
 
 DIRECTORY: Final = "STANDARDS_QUEUE_EVIDENCE"
 LOCAL: Final = "refs/worktree/standards/queue-outcomes"
-
-
-@final
-@record
-class Evidence:
-    receipt: receipts.Receipt
-    keys: FrozenList[str]
-
-
-def run_name(id_: int, *, attempt: int) -> str:
-    return f"github-{id_}-{attempt}"
-
-
-def rendered(evidence: Evidence) -> str:
-    return raised(Json(Evidence).render(evidence)) + "\n"
-
-
-def expected(path: Path) -> Path:
-    return path.with_name(f"{path.name}.executions.json")
 
 
 def write_expected(path: Path, *, executions: Iterable[str]) -> None:
     receipts.write_executions(
         expected(path), executions=sorted(executions), mode="replace"
     )
-
-
-def artifact_name(tree: str, *, attempt: int) -> str:
-    return f"queue-{tree}-{attempt}.json"
 
 
 def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
@@ -136,15 +120,15 @@ def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
         repo, root=shell.root.folder, projects=parts, commit=revision
     )
     tree = str(repo.head.peel(pygit2.Commit).tree_id)
-    receipt = receipts.Receipt(
+    receipt = Receipt(
         run=run_name(identifier, attempt=attempt),
-        checkout=receipts.Checkout(commit=revision, tree=tree, index=tree),
+        checkout=Checkout(commit=revision, tree=tree, index=tree),
         executions=receipts.collected(
             shell.root.temp, projects=parts, stages=FrozenList(("all",))
         ),
     )
     keys = FrozenList(sorted(passed))
-    data = rendered(Evidence(receipt=receipt, keys=keys))
+    data = raised(evidence_text(Evidence(receipt=receipt, keys=keys)))
     path = folder / artifact_name(tree, attempt=attempt)
     raised(data >> std.files.write(str, mode="exclusive") >> path > run)
 

@@ -24,7 +24,7 @@ from checks.runtime.schemas import decode_checks
 lazy from checks.base.git_index import GitFailure, Snapshot
 lazy from checks.plan.command_checks import ChecksFile, Manifests
 lazy from checks.plan.declaration import Check
-lazy from checks.runtime.package import Run
+lazy from checks.plan.package import Run
 
 
 @final

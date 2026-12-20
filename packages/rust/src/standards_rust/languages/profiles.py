@@ -3,8 +3,7 @@ from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import FrozenTomlValue
-from checks.plan.skills import Linter, Profile
-from checks.runtime.package import Teaching
+from checks.plan.skills import Linter, Profile, Teaching
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,

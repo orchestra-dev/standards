@@ -50,8 +50,8 @@ from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context
-lazy from checks.plan.skills import Profile
-lazy from checks.runtime.package import Formatter, Loader, Package, Teaching
+lazy from checks.plan.package import Loader, Package
+lazy from checks.plan.skills import Formatter, Profile, Teaching
 
 SKILLS_CHECK: Final = "skills"
 

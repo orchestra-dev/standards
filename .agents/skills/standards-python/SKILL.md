@@ -251,6 +251,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - pass the collaborator or the environment in as a parameter, and hand the test a fake runner or a temporary folder (`no-monkeypatch`)
 - call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a helper cached with `functools.cache` (`setup-from-helpers`)
 - call the rule's function, or run its case through the in-process case runner `standards_testkit.cases.ran`; only a test file declared in `[[e2e]]` in checks.toml starts the program, at most 8 times (`starts-own-program`)
+- test one shell module per file. Fake collaborators reached through test helpers or pytest fixtures, or use a versioned recording. The check follows static fixture requests, including autouse and usefixtures. It skips dynamic getfixturevalue calls and plugin discovery (`test-shell-boundary`)
 
 ## Modules
 

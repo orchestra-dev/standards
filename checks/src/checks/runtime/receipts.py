@@ -13,32 +13,14 @@ from std.record import record
 from std.result import Ok, catching, raised, value
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
+from checks.plan.receipts import CURRENT, IMPORTED, RECEIPT, Checkout, Receipt
 from checks.runtime.git import repository, resolved, top, worktree
 from checks.runtime.keying import Input, input_digest
+lazy from checks.plan.host import Shell
 lazy from checks.plan.selection import Stage
 lazy from checks.plan.units import Keyed
-lazy from checks.runtime.shell import Shell
 
 EXECUTIONS: Final = Json(FrozenList[str])
-CURRENT: Final = "standards-run"
-RECEIPT: Final = "standards-receipt.json"
-IMPORTED: Final = "STANDARDS_VERIFIED_RECEIPT"
-
-
-@final
-@record
-class Checkout:
-    commit: str
-    tree: str
-    index: str
-
-
-@final
-@record
-class Receipt:
-    run: str
-    checkout: Checkout
-    executions: FrozenList[str]
 
 
 @final

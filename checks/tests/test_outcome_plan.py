@@ -3,28 +3,30 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
+import pygit2
 import pytest
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     plan_is_attested,
     plan_json,
 )
+from pygit2.enums import ResetMode
 from standards_testkit.helpers import GIT, decode_json, pin_files
 from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import cache_at, committed, shell
-from standards_testkit.worktrees import write
+from standards_testkit.worktrees import track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import settled
 from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSequence
 
+from checks.base.git_index import hidden_from_status
 from checks.base.values import Passed, Reason, Skipped, Verdict
 from checks.cli import commanded
-from checks.plan.declaration import Check, Command, Context, Whole
+from checks.plan.declaration import Check, CheckWork, Command, Context, Whole
 from checks.plan.stream import CheckLine
 from checks.plan.units import PerFile, Units
-from checks.runtime.git import git, repository, resolved
-from checks.runtime.runner import defer
-lazy from checks.runtime.package import Loader
+lazy from checks.plan.package import Loader
 
 TRIM: Final = Check(
     name="trim",
@@ -99,11 +101,10 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     actual = decode_json(output, schema=OutcomePlan)
     assert actual == OutcomePlan(commit=commit, keys=keys, version=1)
     assert output == plan_json(actual)
-    repo = repository(project)
-    assert isinstance(repo, Ok)
-    assert plan_is_attested(repo.value, actual)
+    repo = pygit2.Repository(project)
+    assert plan_is_attested(repo, actual)
     empty = replace(actual, keys=FrozenList())
-    assert not plan_is_attested(repo.value, empty)
+    assert not plan_is_attested(repo, empty)
 
 
 @pytest.mark.parametrize(
@@ -113,8 +114,6 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
         "unstaged",
         "untracked",
         "wrong-commit",
-        "--assume-unchanged",
-        "--skip-worktree",
     )),
 )
 def test_outcome_plan_refuses_a_different_tree(
@@ -138,13 +137,9 @@ def test_outcome_plan_refuses_a_different_tree(
                 "VALUE = 3\n", encoding="utf-8"
             )
             if change == "staged":
-                _ = git(GIT, "add", "one/a.py", directory=str(project))
+                track(project / "one/a.py")
         case "untracked":
             _ = (project / "one/other.py").touch()
-        case "--assume-unchanged" | "--skip-worktree":
-            _ = git(
-                GIT, "update-index", change, "one/a.py", directory=str(project)
-            )
         case _:
             pass
     revision = "0" * len(commit) if change == "wrong-commit" else commit
@@ -158,6 +153,17 @@ def test_outcome_plan_refuses_a_different_tree(
     actual = capsys.readouterr()
     assert not actual.out
     assert "outcome-plan" in actual.err
+
+
+@pytest.mark.parametrize(
+    "listing",
+    FrozenList(("h one/a.py", "S one/a.py", "H a.py\ns hidden.py")),
+)
+def test_assume_unchanged_and_skip_worktree_hide_files_from_status(
+    listing: str,
+) -> None:
+    assert hidden_from_status(listing)
+    assert not hidden_from_status("H staged.txt\nH one/a.py\n")
 
 
 def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
@@ -184,10 +190,9 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
     actual = capsys.readouterr()
     assert not actual.out
     assert "two: the part names the check missing" in actual.err
-    repo = repository(project)
-    assert isinstance(repo, Ok)
+    repo = pygit2.Repository(project)
     assert not plan_is_attested(
-        repo.value, OutcomePlan(commit=commit, keys=FrozenList())
+        repo, OutcomePlan(commit=commit, keys=FrozenList())
     )
 
 
@@ -206,37 +211,17 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
     )
     origin = str(tmp_path / "origin.git")
     project = tmp_path / "project"
-    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
-    _ = git(
-        GIT,
-        "notes",
-        "--ref",
-        RUN_NOTES,
-        "add",
-        "-m",
-        "fixture",
-        directory=str(source),
-    )
-    _ = git(
-        GIT,
-        "push",
-        "-q",
-        origin,
-        "HEAD:refs/heads/main",
-        RUN_NOTES,
-        directory=str(source),
-    )
-    _ = git(
-        GIT,
-        "clone",
-        "-q",
-        "--branch",
-        "main",
-        origin,
-        str(project),
-        directory=str(tmp_path),
-    )
-    assert resolved(project, revision=RUN_NOTES) is None
+    repo = pygit2.init_repository(origin, bare=True)
+    source_remote = repo.remotes.create("source", str(source))
+    _ = source_remote.fetch()
+    _ = repo.references.create("refs/heads/main", commit)
+    signer = pygit2.Signature("fixture", "fixture@localhost")
+    _ = repo.create_note("fixture", signer, signer, commit, RUN_NOTES)
+    fresh = pygit2.init_repository(project)
+    remote = fresh.remotes.create("origin", origin)
+    _ = remote.fetch()
+    fresh.reset(commit, ResetMode.HARD)
+    assert RUN_NOTES not in fresh.references
     given = shell(
         project,
         profile=controlled("checks.toml"),
@@ -247,9 +232,10 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
     assert decode_json(capsys.readouterr().out, schema=OutcomePlan).keys
-    expected = resolved(source, revision=RUN_NOTES)
-    assert expected is not None
-    assert resolved(project, revision=RUN_NOTES) == expected
+    assert (
+        fresh.lookup_reference(RUN_NOTES).target
+        == repo.lookup_reference(RUN_NOTES).target
+    )
 
 
 def test_an_unavailable_origin_prevents_an_outcome_plan(
@@ -264,7 +250,7 @@ def test_an_unavailable_origin_prevents_an_outcome_plan(
         }),
     )
     origin = str(tmp_path / "absent.git")
-    _ = git(GIT, "remote", "add", "origin", origin, directory=str(tmp_path))
+    _ = pygit2.Repository(tmp_path).remotes.create("origin", origin)
     given = shell(tmp_path, known=LANGUAGES, environment=GIT)
     assert commanded(given, given=("outcome-plan", commit)) == INVALID
     captured = capsys.readouterr()
@@ -278,9 +264,8 @@ def fixture_checks(*checks: Check) -> OrderedMapping[str, Loader]:
     })
 
 
-@defer
-def run_mutation(_: Context) -> Verdict:
-    return Verdict(status=Passed())
+def run_mutation(_: Context) -> CheckWork:
+    return settled(Ok(Verdict(status=Passed())))
 
 
 def test_plan_covers_current_aggregate_mutation_keys(
@@ -350,7 +335,7 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
     )
     assert commanded(given, given=("outcome-plan", before)) == 0
     prior = decode_json(capsys.readouterr().out, schema=OutcomePlan)
-    _ = git(GIT, "rm", "removed.py", directory=str(project))
+    (project / "removed.py").unlink()
     after = committed(
         project,
         files=FrozenOrderedDict.of({"edited.py": "EDITED = 3\n"}),

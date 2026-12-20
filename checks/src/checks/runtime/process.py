@@ -2,7 +2,7 @@ from functools import partial
 from pathlib import Path
 from shutil import rmtree, which
 from subprocess import CompletedProcess
-from typing import Final, assert_never
+from typing import Final, Protocol, assert_never
 lazy from collections.abc import Iterable
 
 import std.files
@@ -13,6 +13,9 @@ from std.effect import Scope, Steps, do
 from std.files import temp_directory
 from std.result import raised
 lazy from librarian.shell.process_environment import ProcessEnvironment
+lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.command import Exited
+lazy from std.effect import Effect
 
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -66,11 +69,40 @@ def denied(error: OSError, *, streams: OutputStreams) -> Finished:
             assert_never(streams)
 
 
+class Capture(Protocol):
+    @staticmethod
+    def __call__(
+        argv: OrderedSequence[str],
+        /,
+        *,
+        cwd: Path,
+        env: OrderedMapping[str, str],
+        stdin: bytes | None,
+    ) -> Effect[Exited, OSError]: ...
+
+
+class AppendLog(Protocol):
+    @staticmethod
+    def __call__(
+        argv: OrderedSequence[str],
+        /,
+        *,
+        cwd: Path,
+        env: OrderedMapping[str, str],
+        log: Path,
+    ) -> Effect[None, CommandFailed | OSError]: ...
+
+
 @do
-def merged(log: Path, *, invocation: Invocation) -> Steps[Finished, OSError]:
+def merged(
+    log: Path,
+    *,
+    invocation: Invocation,
+    append: AppendLog,
+) -> Steps[Finished, OSError]:
     yield from (b"" >> std.files.write(bytes) >> log)
     match result := (
-        yield from command_logged(
+        yield from append(
             invocation.argv,
             cwd=Path(invocation.cwd),
             env=invocation.env,
@@ -90,7 +122,12 @@ def merged(log: Path, *, invocation: Invocation) -> Steps[Finished, OSError]:
 
 
 @do
-def spawned(invocation: Invocation) -> Steps[Finished, OSError, Scope]:
+def spawned(
+    invocation: Invocation,
+    *,
+    capture: Capture,
+    append: AppendLog,
+) -> Steps[Finished, OSError, Scope]:
     match invocation.streams:
         case MergedStreams():
             if invocation.output is not None:
@@ -98,10 +135,12 @@ def spawned(invocation: Invocation) -> Steps[Finished, OSError, Scope]:
             else:
                 scratch = yield from temp_directory(prefix="checks-command-")
                 log = scratch / "output"
-            finished = yield from merged(log, invocation=invocation)
+            finished = yield from merged(
+                log, invocation=invocation, append=append
+            )
             return finished
         case SeparateStreams(stdin=stdin):
-            done = yield from executed(
+            done = yield from capture(
                 invocation.argv,
                 cwd=Path(invocation.cwd),
                 env=invocation.env,
@@ -120,8 +159,15 @@ def spawned(invocation: Invocation) -> Steps[Finished, OSError, Scope]:
             assert_never(invocation.streams)
 
 
-def started(invocation: Invocation) -> Finished:
-    work = spawned(invocation) | partial(denied, streams=invocation.streams)
+def started(
+    invocation: Invocation,
+    *,
+    capture: Capture = executed,
+    append: AppendLog = command_logged,
+) -> Finished:
+    work = spawned(invocation, capture=capture, append=append) | partial(
+        denied, streams=invocation.streams
+    )
     return completed(work)
 
 

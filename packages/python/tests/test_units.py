@@ -1,7 +1,6 @@
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
-from sys import executable
 from typing import Final
 
 import pytest
@@ -9,7 +8,6 @@ from checks.base.modules import module_name
 from checks.base.values import Failed, Finding, Verdict
 from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
-from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
@@ -22,6 +20,7 @@ from checks.runtime.units import (
 )
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
+from standards_testkit.runner import Trace, record_calls
 from standards_testkit.shells import committed, context, declared
 from standards_testkit.worktrees import tracked, write
 from std.collections import (
@@ -125,24 +124,26 @@ def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     )
 
 
-def recorded(root: Path, *, selected: str = "tests") -> None:
-    done = run(
-        executable,
-        "-m",
-        "pytest",
-        "-q",
-        "-p",
-        "librarian.shell.interfaces.recorder",
-        selected,
-        cwd=str(root / "project"),
+def trace(root: Path, *, file: str, test: str, function: str) -> Trace:
+    project = root / "project"
+    return Trace(
+        path=project / "tests" / file,
+        test=test,
+        source=project / "app.py",
+        function=function,
     )
-    assert done.returncode == 0, done.stdout
 
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     assert committed(tmp_path, files=SOURCES)
-    recorded(tmp_path)
+    record_calls(
+        tmp_path,
+        traces=(
+            trace(tmp_path, file="test_a.py", test="test_f", function="f"),
+            trace(tmp_path, file="test_b.py", test="test_g", function="g"),
+        ),
+    )
     return tmp_path
 
 
@@ -374,7 +375,8 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
         ("project/tests/test_c.py", TEST_C),
     ))
     assert committed(tmp_path, files=files)
-    recorded(tmp_path, selected="tests/test_c.py::test_one")
+    one = trace(tmp_path, file="test_c.py", test="test_one", function="f")
+    record_calls(tmp_path, traces=(one,))
     library = opened(tmp_path / "project", root=tmp_path)
     assert isinstance(library, Opened)
     found = keyed(
@@ -585,4 +587,57 @@ def test_the_test_units_are_the_test_files_pytest_collects(
 ) -> None:
     assert units.collected_test(path) is (
         discovery is PytestDiscovery.COLLECTED
+    )
+
+
+def symbol_fingerprints(library: Opened, *, root: Path) -> FrozenList[str]:
+    check = checking("symbol-rules", given=units.SYMBOL_RULES)
+    batch = keyed((check,), growing=growing(library, root=root))
+    assert not batch.unknown
+    (unit,) = batch.keyed.get(check.check, FrozenList())
+    assert unit.fingerprints
+    return FrozenList(unit.fingerprints.values())
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    FrozenList((
+        (
+            PurePosixPath("checks.toml"),
+            '[[e2e]]\npath = "project/tests/test_a.py"\n',
+        ),
+        (
+            PurePosixPath("project/pyproject.toml"),
+            PYPROJECT
+            + '[[tool.importlinter.contracts]]\ntype = "layers"\ncontainers = ["app"]\nlayers = ["shell", "core"]\n',
+        ),
+        (PurePosixPath("project/tests/helper.py"), "import app\n"),
+    )),
+)
+def test_shell_inputs_invalidate_a_warm_symbol_result(
+    root: Path,
+    path: PurePosixPath,
+    text: str,
+) -> None:
+    library = opened(root / "project", root=root)
+    assert isinstance(library, Opened)
+    before = symbol_fingerprints(library, root=root)
+    write(root, files=FrozenOrderedDict(((path.as_posix(), text),)))
+    tracked(root)
+    fresh = library.keys.refreshed()
+    assert isinstance(fresh, Keys)
+    changed = symbol_fingerprints(
+        Opened(keys=fresh, part=library.part), root=root
+    )
+    assert changed != before
+    if path == PurePosixPath("project/pyproject.toml"):
+        write(root, files=FrozenOrderedDict(((path.as_posix(), PYPROJECT),)))
+    else:
+        (root / path).unlink()
+    tracked(root)
+    restored = fresh.refreshed()
+    assert isinstance(restored, Keys)
+    assert (
+        symbol_fingerprints(Opened(keys=restored, part=library.part), root=root)
+        == before
     )

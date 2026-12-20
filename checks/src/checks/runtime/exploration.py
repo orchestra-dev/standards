@@ -4,9 +4,11 @@ lazy from collections.abc import Callable
 
 from std.result import Err, catching
 
+from checks.plan.budget import OverBudgetError
 from checks.plan.declaration import Invocation, MergedStreams
-from checks.runtime.budget import OverBudgetError, bounded
+from checks.runtime.budget import bounded
 lazy from checks.plan.declaration import Command, Context, Finished
+lazy from checks.plan.host import Write
 
 BUDGET: Final = 600
 EXPIRED: Final = 124
@@ -50,7 +52,7 @@ def run(
     *,
     command: Callable[[], Command | None],
     seconds: int,
-    write: Callable[[str], object],
+    write: Write,
 ) -> int:
     log = context.logs / "explore.log"
     match attempted(context, command=command, log=log, seconds=seconds):

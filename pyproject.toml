@@ -11,10 +11,11 @@ standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "cc8ddf2f96550242b9737ed5592ff766aecbeea7" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "2c28c5fed650b594fe59f5da22139dee52d72a0b" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "d4740127de3877827bb269382dc7aaf94ad62a69" }
 
 [tool.librarian]
 data = [
+    "checks/tests/data",
     "packages/python/tests/fixtures/web_literals",
     "packages/typescript/src/standards_typescript/config/fixtures/web-literals",
     "packages/typescript/src/standards_typescript/config/fixtures/web-templates",
@@ -22,6 +23,7 @@ data = [
 ]
 
 [tool.librarian.reads]
+"checks/tests/test_snapshot.py::oracle" = ["checks/tests/data/git-snapshots.json"]
 "checks/tests/test_imports.py::test_language_checks_leave_std_runtime_to_the_runner" = [
     "checks/src/checks/languages",
     "packages/python/src/standards_python/languages",

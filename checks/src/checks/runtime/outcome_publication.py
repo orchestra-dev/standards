@@ -25,20 +25,15 @@ from std.result import Err, Ok, catching, value
 lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
+from checks.plan.queue import MAIN, CommandError, ResolutionError
 from checks.runtime.git import has_remote, repository, resolved
-from checks.runtime.merge_group_outcomes.program import (
-    MAIN,
-    CommandError,
-    ResolutionError,
-    open_number,
-)
+from checks.runtime.merge_group_outcomes.program import open_number
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
+lazy from checks.plan.host import NoteFailure, Shell
 lazy from checks.plan.selection import Mode
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.runner import Conclude
-lazy from checks.runtime.shell import Shell
 
 
 class StartingCheckout(Enum):
@@ -232,7 +227,7 @@ def publishing(
     shell: Shell,
     launch: Conclude,
     plan_at: PlanAt,
-    unfetched: Failure | None,
+    unfetched: NoteFailure | None,
 ) -> int:
     status = launch(unfetched=unfetched)
     match catching(ValueError)(Oid)(hex=found.commit):

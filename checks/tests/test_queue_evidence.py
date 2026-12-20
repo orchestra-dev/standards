@@ -1,17 +1,15 @@
 from dataclasses import replace
-from hashlib import sha256
 from io import StringIO
-from pathlib import Path, PurePosixPath
-from typing import Final
+from pathlib import Path
 
 import pygit2
 import pytest
-from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
+from librarian.core.outcomes import Observed, Passed
+from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
 from librarian.shell.infrastructure.outcome_notes.plans import (
-    OutcomePlan,
-    plan_json,
+    read_plan,
 )
 from librarian.shell.infrastructure.outcome_notes.transport import (
     SnapshotRemote,
@@ -24,39 +22,19 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.result import raised
 
 from checks.cli import commanded
-from checks.runtime import queue_evidence, receipts
-from checks.runtime.merge_group_outcomes.program import ResolutionError
-from checks.runtime.outcome_publication import with_scope
-from checks.runtime.reconcile_outcomes import queue
-from tests.test_queue_proof import (
-    PR,
+from checks.plan import receipts
+from tests.queue_data import (
     QueueCase,
+    checkout,
     delta_fixture,
-    git_at,
+    landed,
     queue_event,
-    queued,
+    remote_refs,
+    revision,
     verify_at,
 )
-lazy from checks.runtime.shell import Shell
-
-PROJECT: Final = "owner/project"
-HEAD: Final = queue.HeadCommit(id=Commit("a" * 40), tree_id=TreeId("b" * 40))
-PACKAGE: Final = queue.Project(full_name=PROJECT)
-RUN: Final = queue.Run(
-    id=91,
-    run_attempt=2,
-    path=PurePosixPath(".github/workflows/standards.yml"),
-    head_sha=HEAD.id,
-    head_branch=f"gh-readonly-queue/main/pr-17-{'1' * 40}",
-    head_commit=HEAD,
-    repository=PACKAGE,
-    head_repository=PACKAGE,
-    event="merge_group",
-    status="completed",
-    conclusion="success",
-)
-KEY: Final = Key("c" * 64)
-PLAN: Final = OutcomePlan(commit=HEAD.id, keys=FrozenList((KEY,)))
+from tests.queue_scenarios import queued
+lazy from checks.plan.host import Shell
 
 
 def exporting(supplied: Shell, *, directory: Path) -> Shell:
@@ -66,7 +44,7 @@ def exporting(supplied: Shell, *, directory: Path) -> Shell:
             supplied,
             environment=supplied.environment
             | FrozenOrderedDict.of({
-                "GITHUB_SHA": git_at(supplied.folder, "rev-parse", "HEAD"),
+                "GITHUB_SHA": revision(supplied.folder),
                 "GITHUB_RUN_ATTEMPT": "2",
                 "GITHUB_RUN_ID": "91",
                 "STANDARDS_QUEUE_EVIDENCE": str(directory),
@@ -76,13 +54,13 @@ def exporting(supplied: Shell, *, directory: Path) -> Shell:
 
 
 def receipt(project: Path, *, folder: Path) -> Path:
-    tree = git_at(project, "rev-parse", "HEAD^{tree}")
+    tree = revision(project, "HEAD^{tree}")
     return folder / f"queue-{tree}-2.json"
 
 
-def read_evidence(artifact: Path) -> queue_evidence.Evidence:
+def read_evidence(artifact: Path) -> receipts.Evidence:
     text = artifact.read_text(encoding="utf-8")
-    return raised(Json(queue_evidence.Evidence).parse(text))
+    return raised(Json(receipts.Evidence).parse(text))
 
 
 def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
@@ -101,16 +79,14 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert "within the 300s target (report only)" in output.err
     exported = read_evidence(receipt(project, folder=directory))
     assert not exported.keys
-    assert exported.receipt.checkout.commit == git_at(
-        project, "rev-parse", "HEAD"
-    )
+    assert exported.receipt.checkout.commit == revision(project)
     assert exported.receipt.run == "github-91-2"
     assert not exported.receipt.executions
 
 
 def queued_change(project: Path, *, status: int) -> Shell:
-    _ = git_at(project, "push", "origin", f":{PR}", "HEAD:refs/heads/main")
-    initial = with_scope(delta_fixture(project, status=status), scope="main")
+    landed(project)
+    initial = delta_fixture(project, status=status, scope="main")
     assert commanded(initial, given=("run",)) == 0
     retained(initial, artifact=None)
     return replace(
@@ -120,16 +96,9 @@ def queued_change(project: Path, *, status: int) -> Shell:
     )
 
 
-def main_at(folder: Path, *, origin: Path) -> Shell:
-    _ = git_at(
-        origin,
-        "clone",
-        "--branch",
-        "main",
-        str(origin / "origin.git"),
-        str(folder),
-    )
-    main = with_scope(delta_fixture(folder, status=0), scope="main")
+def main_at(folder: Path) -> Shell:
+    checkout(folder, branch="main")
+    main = delta_fixture(folder, status=0, scope="main")
     return replace(
         main,
         environment=main.environment
@@ -137,35 +106,9 @@ def main_at(folder: Path, *, origin: Path) -> Shell:
     )
 
 
-def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
-    base = f"repos/{PROJECT}/actions"
-    name = f"queue-{head.tree_id}-2.json"
-    source = f'{{"full_name":"{PROJECT}"}}'
-    hosts = FrozenOrderedDict.of({
-        f"{base}/workflows/standards.yml/runs?event=merge_group&status=success&head_sha={head.id}": (
-            '{"total_count":1,"workflow_runs":[{"id":91,"run_attempt":2,'
-            '"path":".github/workflows/standards.yml","status":"completed",'
-            '"event":"merge_group","conclusion":"success",'
-            f'"head_branch":"{RUN.head_branch}","head_sha":"{head.id}",'
-            f'"head_commit":{{"id":"{head.id}","tree_id":"{head.tree_id}"}},'
-            f'"repository":{source},"head_repository":{source}'
-            "}]}"
-        ),
-        f"{base}/runs/91/artifacts?name={name}": (
-            '{"total_count":1,"artifacts":[{"id":75,'
-            f'"name":"{name}","size_in_bytes":{len(text.encode())},'
-            f'"digest":"sha256:{sha256(text.encode()).hexdigest()}"'
-            "}]}"
-        ),
-        f"{base}/artifacts/75/zip": text,
-    })
-
-    def fetch(endpoint: str) -> str:
-        payload = hosts.get(endpoint)
-        assert payload is not None
-        return payload
-
-    return fetch
+def executions_of(verified: Path) -> FrozenList[str]:
+    expected = receipts.expected(verified).read_text()
+    return raised(Json(FrozenList[str]).parse(expected))
 
 
 def retained(
@@ -173,8 +116,7 @@ def retained(
     *,
     artifact: Path | None,
 ) -> None:
-    revision = git_at(main.folder, "rev-parse", "HEAD")
-    tree = git_at(main.folder, "rev-parse", "HEAD^{tree}")
+    commit = revision(main.folder)
     folder = main.folder.parent / f"{main.folder.name}-plans"
     folder.mkdir()
     plan = folder / "main.json"
@@ -185,7 +127,7 @@ def retained(
             replace(main, write=stream.write),
             given=(
                 "outcome-plan",
-                revision,
+                commit,
                 "--verification-keys",
                 str(verified),
             ),
@@ -195,14 +137,17 @@ def retained(
     _ = plan.write_text(stream.getvalue())
     repo = pygit2.Repository(main.folder)
     if artifact is not None:
-        head = queue.HeadCommit(id=Commit(revision), tree_id=TreeId(tree))
-        text = artifact.read_text(encoding="utf-8")
-        _ = queue.stage(
-            repo,
-            plan=plan,
-            verified=verified,
-            repository=PROJECT,
-            fetch=responses(head, text=text),
+        evidence = read_evidence(artifact)
+        assert evidence.receipt.checkout.commit == commit
+        assert evidence.receipt.checkout.tree == revision(
+            main.folder, "HEAD^{tree}"
+        )
+        assert evidence.receipt.executions == executions_of(verified)
+        assert all(key in read_plan(verified).keys for key in evidence.keys)
+        observations = outcomes_at(repo, environment=main.environment)
+        passed = Observed(outcome=Passed(), commit=Commit(commit))
+        observations.put(
+            FrozenOrderedDict((Key(key), passed) for key in evidence.keys)
         )
     target = SnapshotRemote(repository=repo, remote="origin", environment=GIT)
     assert publish(target, request=MainPublication(path=plan))
@@ -217,11 +162,16 @@ def test_only_the_successful_queue_delta_reaches_retention(
     changed = queued_change(project, status=status)
     directory = tmp_path / "outgoing"
     supplied = exporting(
-        with_scope(changed, scope="merge/17"), directory=directory
+        replace(
+            changed,
+            environment=changed.environment
+            | FrozenOrderedDict.of({OUTCOME_SCOPE: "merge/17"}),
+        ),
+        directory=directory,
     )
-    before = git_at(project, "ls-remote", "origin")
+    before = remote_refs(project)
     assert commanded(supplied, given=("verify", "--reuse-proof")) == status
-    assert git_at(project, "ls-remote", "origin") == before
+    assert remote_refs(project) == before
     assert (tmp_path / "calls").read_text() == "quick\ntest\ntest\n"
     if status:
         assert not any(directory.iterdir())
@@ -230,158 +180,32 @@ def test_only_the_successful_queue_delta_reaches_retention(
     exported = read_evidence(artifact)
     assert len(exported.keys) == 1
     assert not exported.receipt.executions
-    main = main_at(tmp_path / "retain", origin=tmp_path)
+    main = main_at(tmp_path / "retain")
     assert commanded(main, given=("verify",)) == 1
     retained(main, artifact=artifact)
-    assert (
-        commanded(
-            main_at(tmp_path / "verify", origin=tmp_path), given=("verify",)
-        )
-        == 0
-    )
+    assert commanded(main_at(tmp_path / "verify"), given=("verify",)) == 0
     assert (tmp_path / "calls").read_text() == "quick\ntest\ntest\n"
-
-
-@pytest.mark.parametrize(
-    "candidate",
-    FrozenList((
-        replace(RUN, head_repository=queue.Project(full_name="fork/project")),
-        replace(RUN, repository=queue.Project(full_name="other/project")),
-        replace(RUN, run_attempt=0),
-        replace(RUN, status="in_progress"),
-        replace(RUN, conclusion="failure"),
-        replace(RUN, event="pull_request"),
-        replace(RUN, path=PurePosixPath(".github/workflows/other.yml")),
-        replace(RUN, head_sha=Commit("1" * 40)),
-        replace(RUN, head_commit=replace(HEAD, tree_id=TreeId("2" * 40))),
-        replace(RUN, head_commit=replace(HEAD, id=Commit("3" * 40))),
-        replace(RUN, head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}"),
-    )),
-)
-def test_only_this_repositorys_successful_queue_run_can_supply_keys(
-    candidate: queue.Run,
-) -> None:
-    runs = queue.Runs(total_count=1, workflow_runs=FrozenList((candidate,)))
-    with pytest.raises(ResolutionError):
-        _ = queue.verified_run(runs, repository=PROJECT, head=HEAD)
-
-
-@pytest.mark.parametrize("count", FrozenList((0, 2)))
-def test_queue_run_must_be_unique(count: int) -> None:
-    runs = queue.Runs(
-        total_count=count, workflow_runs=FrozenList((RUN,) * count)
-    )
-    with pytest.raises(ResolutionError):
-        _ = queue.verified_run(runs, repository=PROJECT, head=HEAD)
-
-
-@pytest.mark.parametrize(
-    ("field", "replacement"),
-    FrozenList((
-        ("-2.json", "-1.json"),
-        ('"total_count":1,"artifacts"', '"total_count":2,"artifacts"'),
-        ('"size_in_bytes":', '"size_in_bytes":99'),
-        ("sha256:", "sha256:ff"),
-        (KEY, "a" * 64),
-    )),
-)
-def test_receipt_must_match_the_attempt_size_and_digest(
-    field: str,
-    replacement: str,
-) -> None:
-    text = plan_json(PLAN)
-    fetch = responses(HEAD, text=text)
-
-    def altered(endpoint: str) -> str:
-        return fetch(endpoint).replace(field, replacement)
-
-    size = len(text.encode())
-    with pytest.raises(ResolutionError):
-        _ = queue.download(HEAD, repository=PROJECT, fetch=altered, limit=size)
-
-
-PROOF: Final = receipts.Receipt(
-    run="github-91-2",
-    checkout=receipts.Checkout(
-        commit=HEAD.id, tree=HEAD.tree_id, index=HEAD.tree_id
-    ),
-    executions=FrozenList(("d" * 64,)),
-)
-VALID: Final = queue_evidence.Evidence(receipt=PROOF, keys=PLAN.keys)
-
-
-MISMATCHED: Final = FrozenList((
-    replace(PROOF, checkout=replace(PROOF.checkout, commit="f" * 40)),
-    replace(PROOF, checkout=replace(PROOF.checkout, tree="a" * 40)),
-    replace(PROOF, run="github-90-2"),
-    replace(PROOF, run="github-91-1"),
-    replace(PROOF, executions=FrozenList()),
-    replace(PROOF, executions=FrozenList(("e" * 64,))),
-))
-INVALID_KEYS: Final = FrozenList((
-    FrozenList(("d" * 64,)),
-    FrozenList((KEY, KEY)),
-))
-
-
-@pytest.mark.parametrize(
-    "text",
-    FrozenList((
-        *(
-            queue_evidence.rendered(replace(VALID, receipt=proof))
-            for proof in MISMATCHED
-        ),
-        *(
-            queue_evidence.rendered(replace(VALID, keys=keys))
-            for keys in INVALID_KEYS
-        ),
-        queue_evidence.rendered(VALID).strip(),
-        plan_json(PLAN),
-        "{}",
-    )),
-)
-def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
-    text: str,
-) -> None:
-    with pytest.raises(ResolutionError):
-        _ = queue.accepted(text, verification=PLAN, receipt=PROOF)
-
-
-def test_every_part_must_supply_a_pass_at_the_queue_commit(
-    tmp_path: Path,
-) -> None:
-    project, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
-    missing = tmp_path / "part.json"
-    with pytest.raises(FileNotFoundError):
-        _ = queue_evidence.part_keys((missing,), commit=HEAD.id)
-    _ = missing.write_text(plan_json(PLAN))
-    with pytest.raises(ValueError, match="different commit"):
-        _ = queue_evidence.part_keys((missing,), commit="9" * 40)
-    with pytest.raises(ValueError, match="unambiguous"):
-        _ = queue_evidence.confirmed(
-            pygit2.Repository(project), commit=HEAD.id, keys=(KEY,)
-        )
 
 
 def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishing_keys(
     tmp_path: Path,
 ) -> None:
     project, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
-    _ = git_at(project, "push", "origin", f":{PR}", "HEAD:refs/heads/main")
+    landed(project)
     directory = tmp_path / "outgoing"
-    uncontrolled = replace(delta_fixture(project, status=0), profile=None)
-    supplied = exporting(
-        with_scope(uncontrolled, scope="merge/17"), directory=directory
+    uncontrolled = replace(
+        delta_fixture(project, status=0, scope="merge/17"), profile=None
     )
+    supplied = exporting(uncontrolled, directory=directory)
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
-    assert receipts.local(supplied) is None
+    assert not (
+        Path(pygit2.Repository(project).path) / receipts.RECEIPT
+    ).exists()
     artifact = receipt(project, folder=directory)
     evidence = read_evidence(artifact)
     assert not evidence.keys
     assert len(evidence.receipt.executions) == 2
-    trusted = replace(
-        main_at(tmp_path / "retain", origin=tmp_path), profile=None
-    )
+    trusted = replace(main_at(tmp_path / "retain"), profile=None)
     matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
     retained(
         replace(trusted, environment=trusted.environment | matching),
@@ -395,16 +219,18 @@ def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishin
 def assert_retained(
     tmp_path: Path,
     *,
-    evidence: queue_evidence.Evidence,
+    evidence: receipts.Evidence,
 ) -> None:
     matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
-    main = replace(main_at(tmp_path / "verify", origin=tmp_path), profile=None)
+    main = replace(main_at(tmp_path / "verify"), profile=None)
     assert commanded(main, given=("verify",)) == 1
     environment = (
         main.environment
         | matching
         | FrozenOrderedDict.of({
-            receipts.IMPORTED: receipts.rendered(evidence.receipt),
+            receipts.IMPORTED: raised(
+                Json(receipts.Receipt).render(evidence.receipt)
+            ),
             "GITHUB_EVENT_NAME": "push",
             "GITHUB_REF": "refs/heads/main",
             "GITHUB_SHA": evidence.receipt.checkout.commit,

@@ -2,7 +2,7 @@ from dataclasses import field
 from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import PurePosixPath
-from typing import Final, NewType, assert_never, final
+from typing import Final, NewType, Protocol, assert_never, final, override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
@@ -11,16 +11,20 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import record
+from std.record import record, stateful
 lazy from std.collections import OrderedMapping
+lazy from std.result import Result
+lazy from std.schema import Malformed
 
 from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
 from checks.base.stale import reported
 from checks.base.values import Finding
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.modules import ModuleName
+lazy from checks.base.pins import PinName
 lazy from checks.base.sides import Language
 lazy from checks.base.values import Outcome
+lazy from checks.plan.declaration import Context
 
 SkillName = NewType("SkillName", str)
 
@@ -119,6 +123,54 @@ class CoreSettings:
     source: PurePosixPath
     modules: FrozenOrderedSet[ModuleName]
     pure: FrozenList[ModuleName]
+
+
+@final
+@record
+class Teaching:
+    configs: FrozenList[str] = field(default_factory=FrozenList)
+    core_configs: FrozenList[str] = field(default_factory=FrozenList)
+    guided: FrozenOrderedDict[RuleId, Guided] = field(
+        default_factory=FrozenOrderedDict,
+    )
+    profiles: FrozenList[Profile] = field(default_factory=FrozenList)
+    sources: FrozenList[str] = field(default_factory=FrozenList)
+
+
+class Formats(Protocol):
+    @staticmethod
+    def __call__(
+        context: Context,
+        /,
+        *,
+        path: PurePosixPath,
+        text: str,
+    ) -> Result[str, Malformed]: ...
+
+
+@final
+@stateful
+class Formatter:
+    pin: PinName
+    configs: FrozenList[str]
+    format: Formats
+
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.pin,
+            self.configs,
+            self.format,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Formatter):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
 
 
 type Grouped = FrozenOrderedDict[Topic, FrozenList[Guidance]]

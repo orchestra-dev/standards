@@ -68,6 +68,8 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.plan.package import Package
+from checks.plan.skills import Formatter, Teaching
 from checks.plan.tools import Tool
 from checks.plan.units import (
     DEFINITIONS,
@@ -88,7 +90,6 @@ from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
-from checks.runtime.package import Formatter, Package, Teaching
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.units import Interface

@@ -17,22 +17,25 @@ from checks.plan.selection import Selection
 from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.runner import defer
+from librarian.shell import application
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed
-from standards_testkit.helpers import PINS, ok
+from standards_testkit.helpers import GIT, PINS, ok
 from standards_testkit.runner import (
     FakeLanguage,
     appended,
     batch,
     calls,
     copied,
+    entered,
     fake_tools,
     gone,
     host,
     indexed,
     packaged,
     read,
+    record_calls,
     recorded,
     run_fake,
     started,
@@ -271,3 +274,28 @@ def test_a_run_told_on_stderr_names_each_check_without_a_pass(
         selection=Selection(mode="verify"),
     )
     assert FrozenList(found.missing()) == ("python lint",)
+
+
+def test_recorded_functions_use_their_declared_positions(work: Path) -> None:
+    project = work / "project"
+    path = project / "app.py"
+    write(path, text="def first(): pass\n\ndef second(): pass\n")
+    library = application.Librarian.at(project, environment=GIT)
+    assert library is not None
+    code = entered(library, path=path, name="second")
+    assert (code.co_filename, code.co_name, code.co_firstlineno) == (
+        str(path),
+        "second",
+        3,
+    )
+    with pytest.raises(ValueError, match=r"app\.py::missing"):
+        _ = entered(library, path=path, name="missing")
+
+
+def test_recordings_require_a_checkout_and_at_least_one_case(
+    work: Path,
+) -> None:
+    with pytest.raises(ValueError, match="no checkout"):
+        record_calls(work, traces=())
+    with pytest.raises(ValueError, match="at least one case"):
+        record_calls(work / "project", traces=())

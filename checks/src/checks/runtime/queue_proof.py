@@ -23,7 +23,7 @@ from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell
 
 RUNS_REF: Final = "refs/notes/librarian-runs"
 REJECTIONS: Final = "refs/notes/librarian-read-rejections"

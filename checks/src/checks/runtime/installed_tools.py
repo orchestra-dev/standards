@@ -22,21 +22,12 @@ from checks.base.pin_files import (
     PYTHON_VERSION,
     STANDALONE,
 )
-from checks.base.pins import NPM_TOOLS, Budgets, Pins, is_pin
+from checks.base.pins import NPM_TOOLS, PYTHON_TOOLS, Budgets, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation, ProgramLookup
 from checks.plan.tools import Availability, Tool, mismatch, probe
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell
 
 EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
-PYTHON_TOOLS: Final = FrozenOrderedDict.of({
-    "ACTIONLINT": "actionlint-py",
-    "AST_GREP": "ast-grep-cli",
-    "BASEDPYRIGHT": "basedpyright",
-    "IMPORT_LINTER": "import-linter",
-    "RUFF": "ruff",
-    "SHELLCHECK": "shellcheck-py",
-    "VULTURE": "vulture",
-})
 
 
 @with_config(strict=True)

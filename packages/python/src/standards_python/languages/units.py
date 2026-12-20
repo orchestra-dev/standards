@@ -6,6 +6,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.exceptions import EXCEPTIONS, NAMES
 from checks.base.values import any_match
+from checks.plan.end_to_end import SUITE_CONFIG
 from checks.plan.units import (
     EXCEPTED,
     Matching,
@@ -82,7 +83,7 @@ UNUSED: Final = Units(
 )
 
 
-SYMBOL_RULES: Final = Units(
+RECORD_RULES: Final = Units(
     grain=PerPart(scope=PartScope.WHOLE),
     config=FrozenList((
         *POLICY,
@@ -92,8 +93,13 @@ SYMBOL_RULES: Final = Units(
 )
 
 BOOLEAN_RULES: Final = Units(
-    grain=SYMBOL_RULES.grain,
-    config=FrozenList((*SYMBOL_RULES.config, CONTRACTS)),
+    grain=RECORD_RULES.grain,
+    config=FrozenList((*RECORD_RULES.config, CONTRACTS)),
+)
+
+SYMBOL_RULES: Final = Units(
+    grain=RECORD_RULES.grain,
+    config=FrozenList((*RECORD_RULES.config, CONTRACTS, SUITE_CONFIG)),
 )
 
 FAILURE_OVERLAP: Final = Units(
