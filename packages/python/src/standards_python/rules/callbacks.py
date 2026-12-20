@@ -35,6 +35,7 @@ from standards_python.rules.data_index import (
 from standards_python.rules.direct_io import (
     APIS,
     BUILTINS,
+    Execution,
     Scope,
     advice,
     resolved,
@@ -162,7 +163,7 @@ def judge(
     targets: OrderedMapping[SymbolFact, Callback],
 ) -> Iterator[Finding]:
     match node:
-        case Call() if not scope.asynchronous:
+        case Call() if scope.execution is not Execution.ASYNC:
             pass
         case _:
             return

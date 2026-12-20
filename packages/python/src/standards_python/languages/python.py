@@ -215,11 +215,8 @@ from standards_python.rules import (
     web_literals,
 )
 from standards_python.rules.catalog import (
-    ACQUIRE_IN_WITH,
     CLI_MAIN,
     DETERMINISTIC_TEST_RULE_IDS,
-    DIRECT_IO,
-    EFFECTS_ARE_COLLABORATORS,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
     IMPORT_THE_NAME,
@@ -2017,10 +2014,11 @@ def python_rule_paths(
     shipped: RuleFiles,
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
-        ACQUIRE_IN_WITH: PurePosixPath(HOME) / "rules/direct_io.py",
-        EFFECTS_ARE_COLLABORATORS: PurePosixPath(HOME) / "rules/direct_io.py",
+        **FrozenOrderedDict(
+            (rule, PurePosixPath(HOME) / "rules/direct_io.py")
+            for rule in direct_io.GUIDANCE
+        ),
         STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/suite_boundaries.py",
-        DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
         IMPORT_THE_NAME: PurePosixPath(HOME) / "rules/module_reach.py",
         NO_COLLECTIONS_MODULE: PurePosixPath(HOME)
         / "rules/collections_imports.py",

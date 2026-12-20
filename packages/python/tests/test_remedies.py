@@ -31,11 +31,16 @@ lazy from checks.plan.declaration import Check, Context
 lazy from std.collections import OrderedMapping, OrderedSet
 
 from standards_python.languages import python
-from standards_python.rules.catalog import ENUM_MEMBER_SET, SPECIALISE_THE_CALL
+from standards_python.rules.catalog import (
+    ENUM_MEMBER_SET,
+    NESTED_EFFECT_RUN,
+    SPECIALISE_THE_CALL,
+)
 from tests.cases import CASES
 from tests.remedies import (
     CHECKED_POSITION,
     CHECKS,
+    COMPOSED_WORK,
     LANGUAGE_TRAITS,
     PROJECT,
     QUEUE,
@@ -95,6 +100,10 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
 def passing_examples() -> OrderedMapping[str, Example]:
     examples = FrozenList((
         *catalog_examples(),
+        (
+            rule_path(NESTED_EFFECT_RUN),
+            Example(rule=NESTED_EFFECT_RUN, code=COMPOSED_WORK),
+        ),
         (
             rule_path(ENUM_MEMBER_SET),
             Example(rule=ENUM_MEMBER_SET, code=LANGUAGE_TRAITS),

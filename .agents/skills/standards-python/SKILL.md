@@ -86,6 +86,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - declare one parameter per value, or unpack the sequence with a pattern: `match args: case [first, second]: ...` (`len-arity-raise`)
 - Use a span with `Effect.traced` from std.effect. (`measure-through-telemetry`)
 - pass an existing named callable or define a function with `def` (`named-functions`)
+- use `yield from work` in `@std.effect.do` or `await work` for its Result inside an async effect. Call `std.runtime.run` at the program entry point (`nested-effect-run`)
 - record elapsed work in a span with `Effect.traced` and counts as OpenTelemetry metrics. Use Tuner to report them (`no-report-tables`)
 - read the value from `self` in the method, or make the parameter required (`optional-param-self-getter-fallback`)
 - pass the single argument positionally when either spelling works, as in `normalize(text)`. Keep a required keyword (`positional-single-argument`)

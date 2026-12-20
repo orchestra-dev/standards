@@ -19,6 +19,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 CLI_MAIN: Final = RuleId("cli-main")
 DIRECT_IO: Final = RuleId("direct-io")
+NESTED_EFFECT_RUN: Final = RuleId("nested-effect-run")
 ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
 EFFECTS_ARE_COLLABORATORS: Final = RuleId("effects-are-collaborators")
 DIRECT_TEST_ENTROPY: Final = RuleId("deterministic-test-input")
@@ -103,6 +104,7 @@ def python_rule_is_known(rule: str, *, defined: Iterable[RuleKey]) -> bool:
                 in {
                     ACQUIRE_IN_WITH,
                     DIRECT_IO,
+                    NESTED_EFFECT_RUN,
                     EFFECTS_ARE_COLLABORATORS,
                     IMPORT_THE_NAME,
                     NO_COLLECTIONS_MODULE,

@@ -164,6 +164,23 @@ def selected(rows: OrderedSequence[int]) -> OrderedSequence[int]:
 ))
 
 
+COMPOSED_WORK: Final = """\
+from std.effect import Effect, Steps, do, effect
+from std.result import Result
+
+
+@do
+def doubled(work: Effect[int, OSError]) -> Steps[int, OSError]:
+    value = yield from work
+    return value * 2
+
+
+@effect
+async def delivered(work: Effect[int, OSError]) -> Result[int, OSError]:
+    return await work
+"""
+
+
 LANGUAGE_TRAITS: Final = """\
 from collections.abc import Iterable
 from enum import Enum, auto, unique

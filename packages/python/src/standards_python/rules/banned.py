@@ -35,6 +35,7 @@ from standards_python.rules.direct_io import (
     file_findings,
     judge_acquisition,
     judge_collaborator,
+    judge_runtime,
     scanned_file,
 )
 from standards_python.rules.module_reach import import_findings
@@ -105,6 +106,7 @@ class ResourceLayer(Enum):
 def resource_judge(*, layer: ResourceLayer) -> Judge:
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from judge_acquisition(node, scope)
+        yield from judge_runtime(node, scope)
         if layer is ResourceLayer.SHELL:
             yield from judge_collaborator(node, scope)
 

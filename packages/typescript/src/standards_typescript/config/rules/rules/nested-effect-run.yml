@@ -1,0 +1,159 @@
+id: nested-effect-run
+language: typescript
+severity: error
+message: this callback starts a second Effect runtime while its effect is running
+note: "compose work with `yield* work` in a generator or return it from `Effect.flatMap`. Start the runtime at the program entry point"
+metadata:
+  topic: functions
+utils:
+  effect-binding:
+    kind: import_statement
+    not: { has: { regex: "^type$" } }
+    any:
+      - all:
+          - has: { field: source, regex: '^[''"]effect[''"]$' }
+          - has:
+              stopBy: end
+              kind: import_specifier
+              not: { has: { regex: "^type$" } }
+              all:
+                - has: { field: name, regex: "^Effect$" }
+                - any:
+                    - has: { field: alias, pattern: $FX }
+                    - all:
+                        - not: { has: { field: alias, kind: identifier } }
+                        - has: { field: name, pattern: $FX }
+      - all:
+          - has: { field: source, regex: '^[''"]effect/Effect[''"]$' }
+          - has:
+              stopBy: end
+              kind: namespace_import
+              has: { kind: identifier, pattern: $FX }
+  callback:
+    any:
+      - kind: generator_function
+      - kind: function_expression
+      - kind: arrow_function
+  runner:
+    regex: "^run(Callback|Fork|Promise(Exit)?|Sync(Exit)?)(With)?$"
+  constructor:
+    regex: "^(gen|fn|fnUntraced|sync|suspend|promise|tryPromise|flatMap|map|tap|forEach|catch|catchTag|andThen)$"
+  namespace:
+    kind: member_expression
+    all:
+      - has: { field: object, kind: identifier, pattern: $FX }
+      - inside:
+          kind: program
+          stopBy: end
+          has: { matches: effect-binding }
+      - not:
+          inside:
+            stopBy: end
+            any:
+              - has: { field: parameters, has: { has: { field: pattern, pattern: $FX } } }
+              - has: { field: parameter, pattern: $FX }
+              - kind: statement_block
+                has: { has: { kind: variable_declarator, has: { field: name, pattern: $FX } } }
+  named:
+    kind: import_statement
+    has: { field: source, regex: '^[''"]effect/Effect[''"]$' }
+    not: { has: { regex: "^type$" } }
+  imported-runner:
+    kind: import_specifier
+    not: { has: { regex: "^type$" } }
+    all:
+      - has: { field: name, matches: runner }
+      - any:
+          - has: { field: alias, pattern: $RUN }
+          - all:
+              - not: { has: { field: alias, kind: identifier } }
+              - has: { field: name, pattern: $RUN }
+  imported-constructor:
+    kind: import_specifier
+    not: { has: { regex: "^type$" } }
+    all:
+      - has: { field: name, matches: constructor }
+      - any:
+          - has: { field: alias, pattern: $BUILD }
+          - all:
+              - not: { has: { field: alias, kind: identifier } }
+              - has: { field: name, pattern: $BUILD }
+  composition:
+    any:
+      - matches: namespace
+        has: { field: property, matches: constructor }
+      - kind: identifier
+        pattern: $BUILD
+        all:
+          - inside:
+              stopBy: end
+              kind: program
+              has: { matches: named, has: { stopBy: end, matches: imported-constructor } }
+          - not:
+              inside:
+                stopBy: end
+                any:
+                  - has: { field: parameters, has: { has: { field: pattern, pattern: $BUILD } } }
+                  - has: { field: parameter, pattern: $BUILD }
+                  - kind: statement_block
+                    has:
+                      { has: { kind: variable_declarator, has: { field: name, pattern: $BUILD } } }
+  curried:
+    any:
+      - kind: member_expression
+        has: { field: property, regex: "With$" }
+      - kind: identifier
+        pattern: $RUN
+        inside:
+          stopBy: end
+          kind: program
+          has:
+            matches: named
+            has:
+              stopBy: end
+              matches: imported-runner
+              has: { field: name, regex: "With$" }
+  run:
+    any:
+      - matches: namespace
+        has: { field: property, matches: runner }
+      - kind: identifier
+        pattern: $RUN
+        all:
+          - inside:
+              stopBy: end
+              kind: program
+              has: { matches: named, has: { stopBy: end, matches: imported-runner } }
+          - not:
+              inside:
+                stopBy: end
+                any:
+                  - has: { field: parameters, has: { has: { field: pattern, pattern: $RUN } } }
+                  - has: { field: parameter, pattern: $RUN }
+                  - kind: statement_block
+                    has: { has: { kind: variable_declarator, has: { field: name, pattern: $RUN } } }
+rule:
+  kind: call_expression
+  all:
+    - has: { field: function, matches: run }
+    - any:
+        - not: { has: { field: function, matches: curried } }
+        - inside: { field: function, kind: call_expression }
+    - inside:
+        matches: callback
+        stopBy:
+          any:
+            - matches: callback
+            - kind: function_declaration
+            - kind: generator_function_declaration
+            - kind: method_definition
+        inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              any:
+                - matches: composition
+                - kind: call_expression
+                  has: { field: function, matches: composition, regex: '\.fn$' }

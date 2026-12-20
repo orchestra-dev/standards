@@ -1,0 +1,120 @@
+id: nested-effect-run
+valid:
+  - |
+    import { Effect } from "effect";
+    const message = Effect.succeed("Ada");
+    export const greeting = Effect.gen(function* () {
+      return yield* message;
+    });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.flatMap(input, (value) => read(value));
+    Effect.runPromise(flow);
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => () => Effect.runSync(work));
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => custom.runSync(work));
+  - |
+    import { Effect } from "other";
+    const flow = Effect.fn(function* () { return Effect.runSync(work); });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.fn(function* (Effect: Tool) { return Effect.runSync(work); });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.map(input, Effect => Effect.runSync(work));
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.gen(function* () { return Effect.runner(work); });
+  - |
+    import type { Effect } from "effect";
+    const flow = Effect.gen(function* () { return Effect.runSync(work); });
+  - |
+    import { Effect as Fx } from "effect";
+    const flow = Effect.gen(function* () { return Effect.runSync(work); });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.gen(function* () {
+      function start() { Effect.runSync(work); }
+      return start;
+    });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => {
+      const Effect = tool;
+      return Effect.runSync(work);
+    });
+  - |
+    import { gen, runSync } from "effect/Effect";
+    function wrap(runSync: Tool) {
+      return gen(function* () { return runSync(work); });
+    }
+  - |
+    import { gen, runSync } from "third-party";
+    const flow = gen(function* () { return runSync(work); });
+  - |
+    import { gen, runSync } from "effect/Effect";
+    function wrap(gen: Tool) {
+      return gen(function* () { return runSync(work); });
+    }
+  - |
+    import { gen, runSync as start } from "effect/Effect";
+    const flow = gen(function* () { return runSync(work); });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => Effect.runSyncWith(context));
+  - |
+    import { sync, runSync } from "effect/Effect";
+    const flow = sync(() => {
+      const runSync = tool;
+      return runSync(work);
+    });
+  - |
+    import { sync, runSyncWith as bind } from "effect/Effect";
+    const flow = sync(() => bind(context));
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => plain(Effect.runSyncWith(context)));
+invalid:
+  - |
+    import { Effect } from "effect";
+    const message = Effect.succeed("Ada");
+    export const greeting = Effect.gen(function* () {
+      return Effect.runSync(message);
+    });
+  - |
+    import { Effect as Fx } from "effect";
+    const flow = Fx.fn(function* () { return Fx.runPromise(work); });
+  - |
+    import * as Task from "effect/Effect";
+    const flow = Task.flatMap(load, (text) => Task.runFork(save(text)));
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => Effect.runSyncExit(work));
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.fn("consume")(function* () { return Effect.runPromiseExit(work); });
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.promise(async () => await Effect.runPromise(work));
+  - |
+    import { gen as flow, runSync as start } from "effect/Effect";
+    const result = flow(function* () { return start(work); });
+  - |
+    import { Effect } from "effect";
+    import { runFork } from "effect/Effect";
+    const flow = Effect.tap(input, () => runFork(save()));
+  - |
+    import { runSync, sync } from "effect/Effect";
+    const flow = sync(() => runSync(work));
+  - |
+    import { Effect } from "effect";
+    const flow = Effect.sync(() => Effect.runSyncWith(context)(work));
+  - |
+    import { sync, runSyncWith as bind } from "effect/Effect";
+    const flow = sync(() => bind(context)(work));
+  - |
+    import { sync, runSync as startWith } from "effect/Effect";
+    const flow = sync(() => startWith(work));

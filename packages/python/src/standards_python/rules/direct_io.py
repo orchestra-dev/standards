@@ -6,13 +6,16 @@ from ast import (
     Attribute,
     Call,
     ClassDef,
+    Compare,
     Del,
     DictComp,
     Expr,
     FunctionDef,
     GeneratorExp,
+    Gt,
     Lambda,
     ListComp,
+    Lt,
     Module,
     Name,
     Return,
@@ -24,6 +27,7 @@ from ast import (
     iter_child_nodes,
 )
 from dataclasses import replace
+from enum import Enum, auto
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -46,6 +50,7 @@ from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
     DIRECT_IO,
     EFFECTS_ARE_COLLABORATORS,
+    NESTED_EFFECT_RUN,
 )
 from standards_python.rules.data_index import (
     PATH_TYPE,
@@ -62,6 +67,14 @@ lazy from standards_python.rules.data_index import Bindings
 
 EFFECT: Final = Guided(
     note="move the call into an async `@effect` function",
+    topic=Topic.FUNCTIONS,
+)
+COMPOSE: Final = Guided(
+    note=(
+        "use `yield from work` in `@std.effect.do` or `await work` for its"
+        " Result inside an async effect. Call `std.runtime.run` at the"
+        " program entry point"
+    ),
     topic=Topic.FUNCTIONS,
 )
 LIFETIME: Final = Guided(
@@ -83,6 +96,7 @@ COLLABORATOR: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({
     ACQUIRE_IN_WITH: LIFETIME,
     DIRECT_IO: EFFECT,
+    NESTED_EFFECT_RUN: COMPOSE,
     EFFECTS_ARE_COLLABORATORS: COLLABORATOR,
 })
 BUILTINS: Final = FrozenOrderedDict.of({
@@ -289,13 +303,36 @@ def diagnostic(node: Call, *, api: str, names: OrderedSequence[str]) -> Finding:
 type Judge = Callable[[AST, Scope], Iterator[Finding]]
 
 
+class Execution(Enum):
+    SYNC = auto()
+    ASYNC = auto()
+    STEPS = auto()
+
+
+def execution(
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    bindings: Bindings,
+) -> Execution:
+    match node:
+        case AsyncFunctionDef():
+            return Execution.ASYNC
+        case FunctionDef() if any(
+            reference(decorator, bindings=bindings) == "std.effect.do"
+            for decorator in node.decorator_list
+        ):
+            return Execution.STEPS
+        case _:
+            return Execution.SYNC
+
+
 @final
 @stateful
 class Scope:
     bindings: Bindings
     names: FrozenList[str]
     judge: Judge
-    asynchronous: bool = False
+    execution: Execution = Execution.SYNC
     outside_class: Bindings | None = None
     owned: FrozenOrderedSet[Call] = FrozenOrderedSet[Call]()
     method: bool = False
@@ -326,7 +363,7 @@ def scan_function(
             node, outer=scope.lexical_parent(), annotations=scope.bindings
         ),
         names=names,
-        asynchronous=isinstance(node, AsyncFunctionDef),
+        execution=execution(node, bindings=scope.bindings),
         outside_class=None,
         method=scope.method
         or (scope.outside_class is not None and not factory(node, scope=scope)),
@@ -349,7 +386,7 @@ def scan_lambda(node: Lambda, *, scope: Scope) -> Iterator[Finding]:
         scope=replace(
             scope,
             bindings=scoped_bindings(node, outer=scope.lexical_parent()),
-            asynchronous=False,
+            execution=Execution.SYNC,
             outside_class=None,
         ),
     )
@@ -402,8 +439,31 @@ def scan_comprehension(
             yield from scan(child, scope=scoped)
 
 
+def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
+    if scope.execution is Execution.SYNC:
+        return
+    match node:
+        case (
+            Call(func=runner)
+            | Compare(ops=[Gt()], comparators=[runner])
+            | Compare(left=runner, ops=[Lt()])
+        ):
+            if reference(runner, bindings=scope.bindings) == "std.runtime.run":
+                yield replace(
+                    guided_finding(
+                        node,
+                        rule=NESTED_EFFECT_RUN,
+                        message="`std.runtime.run` starts a runtime inside running work",
+                        guide=COMPOSE,
+                    ),
+                    item=item_at(scope.names),
+                )
+        case _:
+            pass
+
+
 def judge_io(node: AST, scope: Scope) -> Iterator[Finding]:
-    if scope.asynchronous:
+    if scope.execution is Execution.ASYNC:
         return
     match node:
         case Call(func=callee):

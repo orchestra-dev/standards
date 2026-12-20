@@ -1177,6 +1177,7 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
         files=FrozenOrderedDict.of({
             "a.py": "def step():\n    print('file')\n",
             "b.py": "async def step():\n    print('file')\n",
+            "c.py": "from std.runtime import run\nasync def step():\n    run(work)\n",
         }),
     )
     given = faked(root, Fake())
@@ -1186,16 +1187,22 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
         if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
-    assert (
-        grain.rules().get("direct-io")
-        == PurePosixPath(HOME) / "rules/direct_io.py"
-    )
+    rules = grain.rules()
+    direct = PurePosixPath(HOME) / "rules/direct_io.py"
+    assert rules.get("direct-io") == direct
+    assert rules.get("nested-effect-run") == direct
     assert ran(given, "rules", selected=("b.py",)) == Verdict(status=Passed())
     (finding,) = ran(given, "rules", selected=("a.py",)).findings
     assert (finding.rule, str(finding.path), finding.line) == (
         "direct-io",
         "a.py",
         2,
+    )
+    (nested,) = ran(given, "rules", selected=("c.py",)).findings
+    assert (nested.rule, str(nested.path), nested.line) == (
+        "nested-effect-run",
+        "c.py",
+        3,
     )
 
 

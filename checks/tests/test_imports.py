@@ -1,6 +1,7 @@
 from ast import If, ImportFrom, parse
 from pathlib import PurePosixPath
 
+from standards_testkit.helpers import STANDARDS
 from std.collections import FrozenList
 
 from checks.base.imports import (
@@ -93,3 +94,24 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
 
 def test_a_name_has_its_first_part_as_its_top() -> None:
     assert (module_name("a.b.c").top(), module_name("").top()) == ("a", "")
+
+
+def test_language_checks_leave_std_runtime_to_the_runner() -> None:
+    runtime = module_name("std.runtime")
+    roots = (
+        STANDARDS / "checks" / "src",
+        *(STANDARDS / "packages").glob("*/src"),
+    )
+    files = FrozenList(
+        path for root in roots for path in root.glob("*/languages/**/*.py")
+    )
+    assert files
+    for path in files:
+        relative = PurePosixPath(path.relative_to(STANDARDS))
+        tree = parse(path.read_text(encoding="utf-8"), filename=str(relative))
+        for line in imported(tree, origin=source(relative)):
+            assert not any(
+                name.within(runtime) for name in (line.module, *line.members)
+            ), (
+                f"{relative}:{line.statement.lineno} must return its work to the runner"
+            )
