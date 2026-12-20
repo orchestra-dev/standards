@@ -48,7 +48,8 @@ def opens_file(
 def is_whole_line(comment: Comment, *, line: str) -> bool:
     if comment.kind == "docstring":
         return False
-    first = next(iter(comment.text.splitlines())).strip()
+    lines = comment.text.splitlines()
+    first = next(iter(lines)).strip()
     return line.strip() == first
 
 
@@ -72,9 +73,8 @@ def licence(
     if not opens_file(lines, block=first):
         return FrozenList()
     numbered = FrozenOrderedDict(enumerate(lines, 1))
-    header = FrozenList(
-        takewhile(partial(whole_line, numbered=numbered), first),
-    )
+    standalone = partial(whole_line, numbered=numbered)
+    header = FrozenList(takewhile(standalone, first))
     named = any(LICENCE.search(comment.text) for comment in header)
     return header if named else FrozenList()
 

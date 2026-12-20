@@ -33,9 +33,8 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
     assert "narrow checks" in brief.markdown
     assert "limits" in brief.markdown
     assert "Stop at push" in brief.markdown
-    worker = ok(
-        rendered(replace(LANE, role="worker"), ticket=TICKET, revision="r1")
-    )
+    assignment = replace(LANE, role="worker")
+    worker = ok(rendered(assignment, ticket=TICKET, revision="r1"))
     assert worker.markdown != brief.markdown
     assert worker.name != brief.name
 
@@ -53,19 +52,19 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
 def test_one_nonempty_target_and_acceptance_are_required(
     sections: OrderedSequence[Section],
 ) -> None:
+    ticket = replace(TICKET, sections=FrozenList(sections))
     result = rendered(
         LANE,
-        ticket=replace(TICKET, sections=FrozenList(sections)),
+        ticket=ticket,
         revision="r",
     )
     assert isinstance(result, Err)
 
 
 def test_a_different_issue_and_missing_revision_are_refused() -> None:
+    other = replace(LANE, issue=IssueId("1452"))
     assert isinstance(
-        rendered(
-            replace(LANE, issue=IssueId("1452")), ticket=TICKET, revision="r1"
-        ),
+        rendered(other, ticket=TICKET, revision="r1"),
         Err,
     )
     assert isinstance(rendered(LANE, ticket=TICKET, revision=""), Err)
@@ -78,7 +77,8 @@ def test_refuse_before_any_write_when_home_reports_no_target(
         assert call.argv == ("home", "issue", "show", "demo", "1451", "--json")
         return Finished(status=0, stdout=payload(FrozenList((DONE,))))
 
-    found = prepare(shell(tmp_path, tools=faked(read)), assignment=LANE)
+    given = shell(tmp_path, tools=faked(read))
+    found = prepare(given, assignment=LANE)
     assert isinstance(found, Err)
     assert "Deletion target" in found.error.message
     assert not any(tmp_path.iterdir())
@@ -92,9 +92,8 @@ def test_malformed_home_data_does_not_start_a_lane(
     def read(_: Invocation) -> Finished:
         return Finished(status=0, stdout=body)
 
-    assert isinstance(
-        prepare(shell(tmp_path, tools=faked(read)), assignment=LANE), Err
-    )
+    given = shell(tmp_path, tools=faked(read))
+    assert isinstance(prepare(given, assignment=LANE), Err)
 
 
 def test_a_different_file_prevents_publication(tmp_path: Path) -> None:
@@ -104,8 +103,9 @@ def test_a_different_file_prevents_publication(tmp_path: Path) -> None:
     destination = tmp_path / "brief.md"
     _ = destination.write_bytes(b"another brief")
     prepared = ok(rendered(LANE, ticket=TICKET, revision="r1"))
+    given = shell(tmp_path, tools=faked(not_reached))
     result = deliver(
-        shell(tmp_path, tools=faked(not_reached)),
+        given,
         brief=prepared,
         output=destination,
     )
@@ -122,8 +122,9 @@ def test_retry_rejects_a_link_even_to_an_identical_file(tmp_path: Path) -> None:
     original = tmp_path / "other.md"
     _ = original.write_bytes(prepared.markdown.encode())
     destination.symlink_to(original)
+    given = shell(tmp_path, tools=faked(not_reached))
     result = deliver(
-        shell(tmp_path, tools=faked(not_reached)),
+        given,
         brief=prepared,
         output=destination,
     )

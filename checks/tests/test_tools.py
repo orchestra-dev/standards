@@ -173,9 +173,10 @@ def test_a_standalone_tool_names_the_declared_install_command(
         version=FrozenList(("scc", "--version")),
         install="old command",
     )
+    pins = ok(read_pins(tmp_path))
     message = mismatch(
         tool,
-        pins=ok(read_pins(tmp_path)),
+        pins=pins,
         found=found,
         source=str(tmp_path / "checks.toml"),
     )

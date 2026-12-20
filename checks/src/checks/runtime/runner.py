@@ -6,7 +6,7 @@ from itertools import chain
 from math import ceil
 from os import pathsep
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, Protocol, assert_never, final
+from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import (
     Callable,
     Iterable,
@@ -32,7 +32,6 @@ from librarian.core.keys import (
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
 from librarian.shell.infrastructure.notes import Outcomes
-from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -44,10 +43,9 @@ from std.collections import (
 )
 from std.effect import Effect
 from std.record import record, stateful
-from std.result import Err, Ok, Result, catching, value
+from std.result import Err, Ok, Result, catching
 lazy from librarian.core.hermetic import RunnerProfile
 lazy from librarian.core.keys import KeyingRefused
-lazy from std.effect import Scope
 
 from checks.base.values import (
     Failed,
@@ -131,7 +129,7 @@ from checks.runtime import (
     queue_evidence,
     receipts,
 )
-from checks.runtime.adapters import offload
+from checks.runtime.adapters import completed, offload
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
@@ -603,10 +601,6 @@ def defer[**P, T: (Verdict, FrozenList[Check])](
     return pending
 
 
-def completed[T](work: Effect[T, Never, Scope]) -> T:
-    return value(runtime.run(work, core_limit=1))
-
-
 def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
     log: Path = log_of(context, name=name)
     log.touch()
@@ -670,11 +664,12 @@ def executed(
                 run=partial(run, definitions=chosen.definitions),
             )
         case step:
+            selected = FrozenList(chosen.selected)
             ran = stepped(
                 host,
                 context=context,
                 name=check.name,
-                run=partial(step, selected=FrozenList(chosen.selected)),
+                run=partial(step, selected=selected),
             )
             return replace(
                 ran,
@@ -917,30 +912,18 @@ def retained(
             pass
         case _:
             return state
-    after = keyed(
-        (reached.checking,),
-        growing=growing_of(
-            session,
-            library=fresh,
-            checkings=checkings_of(session, project=state.project),
-        ),
+    after = current_keys(
+        session, project=state.project, library=fresh, checking=reached.checking
     )
     if after.unknown:
         return replanned(state, checking=reached.checking, batch=after)
     commit = resolved(top(repo), revision="HEAD") or ""
     if reached.audit is not None:
         _ = reached.audit.finish(fresh, commit=commit)
+    planned = after.keyed.get(reached.checking.check, FrozenList())
+    execution = observing(reached, verdict=ran.verdict, after=planned)
     kept = observe(
-        observed(
-            Observing(
-                grain=reached.checking.units.grain,
-                verdict=ran.verdict,
-                ran=FrozenList(stale_in(reached.scopes)),
-                after=after.keyed.get(reached.checking.check, FrozenList()),
-            ),
-            keys=fresh.keys,
-            part=fresh.part,
-        ),
+        observed(execution, keys=fresh.keys, part=fresh.part),
         keys=fresh.keys,
         commit=commit,
         local=(
@@ -985,6 +968,12 @@ def overruns(
     limit = unit_limit(
         reached.name, kind=reached.kind, budgets=session.run.pins.budgets
     )
+    count = len(reached.scopes)
+    elapsed = (
+        None
+        if isinstance(reached.checking.units.grain, PerTest)
+        else ran.logged.seconds
+    )
     return FrozenOrderedDict(
         (scoped.scope, problem)
         for scoped in reached.scopes
@@ -996,10 +985,8 @@ def overruns(
                 elapsed=measured_seconds(
                     scoped.scope,
                     reported=ran.verdict.duration_by_scope,
-                    elapsed=None
-                    if isinstance(reached.checking.units.grain, PerTest)
-                    else ran.logged.seconds,
-                    units=len(reached.scopes),
+                    elapsed=elapsed,
+                    units=count,
                 ),
                 limit=limit,
                 log=ran.logged.log,
@@ -1082,31 +1069,42 @@ def concluded(
     )
 
 
+def observing(
+    reached: Reached,
+    *,
+    verdict: Verdict,
+    after: OrderedSequence[Keyed],
+) -> Observing:
+    return Observing(
+        grain=reached.checking.units.grain,
+        verdict=verdict,
+        ran=FrozenList(stale_in(reached.scopes)),
+        after=FrozenList(after),
+    )
+
+
 def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
     match state.library:
         case Opened(keys=keys, part=part):
+            execution = observing(
+                reached, verdict=ran.verdict, after=FrozenList()
+            )
             return replace(
-                ran,
-                verdict=attributed(
-                    Observing(
-                        grain=reached.checking.units.grain,
-                        verdict=ran.verdict,
-                        ran=FrozenList(stale_in(reached.scopes)),
-                        after=FrozenList(),
-                    ),
-                    keys=keys,
-                    part=part,
-                ),
+                ran, verdict=attributed(execution, keys=keys, part=part)
             )
         case _:
             return ran
+
+
+def planned_units(state: State, *, check: str) -> FrozenList[Keyed]:
+    return state.units.get(check, FrozenList())
 
 
 def standings_of(state: State, *, check: str) -> Iterator[Standing] | None:
     library = state.library
     if library is None:
         return None
-    found = standings(state.units.get(check, FrozenList()), keys=library.keys)
+    found = standings(planned_units(state, check=check), keys=library.keys)
     return (
         replace(
             each,
@@ -1210,17 +1208,26 @@ def replanned(state: State, *, checking: Checking, batch: Batch) -> State:
     )
 
 
+def current_keys(
+    session: Session,
+    *,
+    project: Project,
+    library: Opened,
+    checking: Checking,
+) -> Batch:
+    checkings = checkings_of(session, project=project)
+    growing = growing_of(session, library=library, checkings=checkings)
+    return keyed((checking,), growing=growing)
+
+
 def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
     match checking.units.grain, state.library:
         case PerMutant(), Opened() as library:
-            checkings = checkings_of(session, project=state.project)
-            batch = keyed(
-                (checking,),
-                growing=growing_of(
-                    session,
-                    library=library,
-                    checkings=checkings,
-                ),
+            batch = current_keys(
+                session,
+                project=state.project,
+                library=library,
+                checking=checking,
             )
             return replanned(state, checking=checking, batch=batch)
         case _:
@@ -1279,14 +1286,15 @@ def checked(state: State, check: Check, *, session: Session) -> State:
             jobs=jobs,
             deadline=deadline,
         )
+        batches = batches_of(
+            check,
+            state=told,
+            scopes=scopes,
+            room=batch_room(session.host.ceiling, jobs=jobs),
+        )
         return reduce(
             partial(batch_checked, session=session, batching=batching),
-            batches_of(
-                check,
-                state=told,
-                scopes=scopes,
-                room=batch_room(session.host.ceiling, jobs=jobs),
-            ),
+            batches,
             told,
         )
 
@@ -1334,7 +1342,7 @@ def batch_context(
         pytest_audit.pending(
             state.library,
             scopes=scopes,
-            planned=state.units.get(batching.checking.check, FrozenList()),
+            planned=planned_units(state, check=batching.checking.check),
             directory=session.run.logs,
             run=state.project.context.tools.run,
         )
@@ -1561,12 +1569,12 @@ def command_checked(
     if not scopes:
         return told
     command = pinned_command(session.host, context=project.context, check=check)
+    budget = budget_of(
+        told.lasted.get(check.name), ceiling=session.host.ceiling
+    )
     ran = budgeted(
         session,
-        budget=budget_of(
-            told.lasted.get(check.name),
-            ceiling=session.host.ceiling,
-        ),
+        budget=budget,
         log=log_of(project.context, name=check.name),
         attempt=partial(
             commanded,
@@ -1932,12 +1940,11 @@ class PlanKeys:
     executions: FrozenOrderedSet[str]
 
 
-def addresses(groups: Iterable[Iterable[Keyed]]) -> Iterator[str]:
-    return (
-        key
-        for unit in chain.from_iterable(groups)
-        for key in unit.keys.values()
-    )
+def addresses[S: OrderedSequence[Keyed]](
+    groups: OrderedMapping[str, S],
+) -> Iterator[str]:
+    units = chain.from_iterable(groups.values())
+    return (key for unit in units for key in unit.keys.values())
 
 
 def plan_keys(
@@ -1967,15 +1974,15 @@ def plan_keys(
     )
     if mutations.unknown:
         return Err(mutations.unknown)
-    return Ok(
-        PlanKeys(
-            verification=FrozenOrderedSet(addresses(state.units.values())),
-            executions=FrozenOrderedSet(
-                receipts.needed(str(state.library.part.path), units=state.units)
-            ),
-            mutations=FrozenOrderedSet(addresses(mutations.keyed.values())),
-        )
+    executions = receipts.needed(
+        str(state.library.part.path), units=state.units
     )
+    plan = PlanKeys(
+        verification=FrozenOrderedSet(addresses(state.units)),
+        executions=FrozenOrderedSet(executions),
+        mutations=FrozenOrderedSet(addresses(mutations.keyed)),
+    )
+    return Ok(plan)
 
 
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:

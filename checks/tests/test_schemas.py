@@ -67,9 +67,10 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
 
 def test_staged_json_tables_freeze_nested_arrays_and_objects() -> None:
     text = '{"nested":[{"answer":42},true,null]}'
+    records = known(sought(JSON_TABLE, text))
     staged_table = ok(
         decoded(
-            known(FrozenList(sought(JSON_TABLE, text))),
+            records,
             schema=JSON_TABLE,
             source=text,
         )
@@ -129,7 +130,7 @@ def test_a_text_that_was_not_read_is_not_decoded() -> None:
     assert FrozenList(sought(JSON_TABLE, None, TABLE)) == (
         Wanted(schema=JSON_TABLE, text=TABLE),
     )
-    records = known(FrozenList(sought(JSON_TABLE, TABLE)))
+    records = known(sought(JSON_TABLE, TABLE))
     assert recorded(records, schema=JSON_TABLE, source=None) is None
     assert recorded(records, schema=JSON_TABLE, source=TABLE) == A_IS_ONE
 
@@ -141,7 +142,7 @@ def test_a_record_the_shell_did_not_decode_is_malformed() -> None:
 
 
 def test_a_malformed_record_is_refused_where_the_core_needs_it() -> None:
-    records = known(FrozenList(sought(JSON_TABLE, COMMENTED, TABLE)))
+    records = known(sought(JSON_TABLE, COMMENTED, TABLE))
     assert (
         decoded(records, schema=JSON_TABLE, source=TABLE, origin="a.json")
         == A_IS_ONE

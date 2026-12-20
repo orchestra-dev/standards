@@ -31,6 +31,7 @@ from checks.rules.docs.doc_links import (
     line_breaks,
     markdown,
     parse,
+    tokens_at,
 )
 lazy from checks.base.values import Outcome
 
@@ -245,7 +246,11 @@ def markdown_parts(inline: Token, *, start: int) -> Iterator[tuple[int, str]]:
         *(index for index, slash in enumerate(slashes) if slash != CLOSING),
     ))
     return (
-        (start + sum(map(line_breaks, islice(children, index))), part)
+        (
+            start
+            + sum(line_breaks(child) for child in islice(children, index)),
+            part,
+        )
         for index, token in enumerate(children)
         if (part := markdown_part(token, index=index, hidden=hidden))
         is not None
@@ -255,7 +260,8 @@ def markdown_parts(inline: Token, *, start: int) -> Iterator[tuple[int, str]]:
 def html_label(block: Token) -> Label:
     start, _ = block.map or FrozenList[int]()
     (inline,) = markdown().parseInline(block.content)
-    return label_at(FrozenList(markdown_parts(inline, start=start + 1)))
+    parts = markdown_parts(inline, start=start + 1)
+    return label_at(FrozenList(parts))
 
 
 class MarkdownRole(Enum):
@@ -447,7 +453,7 @@ def glossary_findings(
     texts: OrderedMapping[PurePosixPath, str],
     project: PurePosixPath,
 ) -> Iterator[str]:
-    tokens = FrozenList(parse(text(texts, path=name)))
+    tokens = tokens_at(texts, path=name)
     declared = FrozenList(terms(tokens))
     if not any(term.avoided for term in declared):
         return

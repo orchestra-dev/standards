@@ -72,7 +72,8 @@ def linting(
     lint: int = 0,
     fetch: int = 0,
 ) -> Context:
-    return context(root, tools=faked(partial(uvx_run, errors, lint, fetch)))
+    actionlint = partial(uvx_run, errors, lint, fetch)
+    return context(root, tools=faked(actionlint))
 
 
 def test_workflows_runs_the_pinned_actionlint_over_the_workflows(
@@ -101,7 +102,8 @@ def test_workflows_runs_the_pinned_actionlint_over_the_workflows(
 
 def test_workflows_reports_what_actionlint_found(uvx: Path) -> None:
     given = linting(uvx, UNQUOTED, 1)
-    assert isinstance(ran(workflow(given), given=given).status, Failed)
+    verdict = ran(workflow(given), given=given)
+    assert isinstance(verdict.status, Failed)
     *_, finding, summary = log(given, check="workflows").splitlines()
     assert finding.startswith(f"{WORKFLOW}:6:9: ")
     assert "[workflows/shellcheck/SC2086]" in finding
@@ -192,7 +194,8 @@ def test_workflows_checks_the_steps_of_an_action_without_actionlint(
     (uvx / WORKFLOW).unlink()
     write(uvx, files=FrozenOrderedDict.of({ACTION: SCRIPTED}))
     given = linting(uvx)
-    assert isinstance(ran(workflow(given), given=given).status, Failed)
+    verdict = ran(workflow(given), given=given)
+    assert isinstance(verdict.status, Failed)
     first, second, summary = log(given, check="workflows").splitlines()
     assert first.startswith(f"{ACTION}: step 1 uses `for`, `;` [workflows/run]")
     assert second.startswith(f"{ACTION}: step 2 uses `shell: python`")

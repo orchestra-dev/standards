@@ -130,7 +130,7 @@ async def source_root(folder: Path, *, package: str) -> Result[Path, Malformed]:
             case Err(FileNotFoundError() | NotADirectoryError()):
                 pass
             case Err(error):
-                return Err(failure(str(error)))
+                return Err(failure(f"{error}"))
             case _:
                 pass
     return Err(failure(f"architecture cannot find source package {package}"))

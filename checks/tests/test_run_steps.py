@@ -198,7 +198,8 @@ def test_the_workflows_check_reports_and_excepts_a_run_step() -> None:
     first, summary = found.lines
     assert first.startswith(f"{PATH}: job `build` step 2 uses `&&`")
     assert summary == "Found 1 issues"
-    excepting = load(entry(PATH.as_posix(), rule="workflows/run"))
+    excepted = entry(PATH.as_posix(), rule="workflows/run")
+    excepting = load(excepted)
     assert workflows_run("", excepting, files).status == 0
     stale = workflows_run(
         "",

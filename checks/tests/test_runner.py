@@ -94,7 +94,7 @@ from checks.plan.units import (
 )
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime import notes, pool, process, runner
-from checks.runtime.adapters import offload
+from checks.runtime.adapters import completed, offload
 from checks.runtime.budget import OverBudgetError
 from checks.runtime.git import git, repository
 from checks.runtime.package import Package, Run
@@ -103,7 +103,6 @@ from checks.runtime.runner import (
     UNFETCHED,
     UNSTORED,
     Remote,
-    completed,
     defer,
     run,
     synced,
@@ -150,6 +149,16 @@ def watched(work: Path) -> tuple[Tools, Spy[Invocation]]:
 def file_of(test_id: str) -> str:
     file, _, _ = test_id.partition("::")
     return file
+
+
+def reported_run(work: Path, *, begun: Run) -> Told:
+    status = run(begun, host=host(work))
+    return told(work, status=status)
+
+
+def reported_sync(work: Path, *, begun: Run) -> Told:
+    status = synced_run(begun, kept=host(work))
+    return told(work, status=status)
 
 
 def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
@@ -253,8 +262,9 @@ class StandardsCheckout(Enum):
 def with_standards_check(work: Path, *, home: Path) -> Run:
     checker = Checker(module=module_name("standards"), qualname="lint")
     lint = Check(name="lint", run=PASS, checkers=FrozenList((checker,)))
+    fake = FakeLanguage(declared=FrozenList((lint,)))
     return replace(
-        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
+        started(work, fake=fake),
         home=home,
     )
 
@@ -290,16 +300,14 @@ def test_an_external_standards_check_uses_its_checkout_head(
         _ = copied(source, to=home)
     begun = with_standards_check(work, home=home)
 
-    ran = told(work, status=synced_run(begun, kept=host(work)))
+    ran = reported_sync(work, begun=begun)
     assert ran.status == 0, ran.run.errors
     (first,) = ran.of("lint")
     advanced = git(
         GIT, "commit", "--allow-empty", "-m", "next", directory=str(home)
     )
     assert advanced.returncode == 0
-    (next_head,) = told(work, status=synced_run(begun, kept=host(work))).of(
-        "lint"
-    )
+    (next_head,) = reported_sync(work, begun=begun).of("lint")
     assert next_head.status == "passed"
     assert next_head.key != first.key
 
@@ -310,7 +318,7 @@ def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
     home = work / "project/standards"
     home.mkdir()
     begun = with_standards_check(work, home=home)
-    found = told(work, status=synced_run(begun, kept=host(work)))
+    found = reported_sync(work, begun=begun)
     (error,) = found.run.errors
     assert "standards.lint names no function in the checkout" in error
 
@@ -794,9 +802,10 @@ def test_a_command_check_runs_on_the_plain_path_without_a_pinned_python(
 ) -> None:
     write(work / "project/checks.toml", text=COMMAND_CHECK)
     fake = FakeLanguage(declared=FrozenList())
+    without_interpreter = replace(host(work), interpreter=None)
     status = run(
         started(work, fake=fake),
-        host=replace(host(work), interpreter=None),
+        host=without_interpreter,
     )
     assert status == 0
     assert read(work / "logs/scrub.log").splitlines() == [
@@ -844,7 +853,8 @@ def test_a_verify_holds_the_runs_of_origin_before_it_keys(
     ref = "refs/notes/librarian-runs"
     _ = repo.create_note("recorded", signer, signer, about, ref)
     assert run_fake(work, fake=(check("lint"),)).status == 0
-    second = ok(repository(cloned(work)))
+    checkout = cloned(work)
+    second = ok(repository(checkout))
     held = Spy[str]()
 
     def keyed(*, unfetched: notes.Failure | None) -> int:
@@ -1063,7 +1073,7 @@ def mode_run(
         started(work, fake=fake, selection=selection),
         project=project,
     )
-    return told(work, status=run(given, host=host(work)))
+    return reported_run(work, begun=given)
 
 
 def documented_check(
@@ -1090,7 +1100,7 @@ def docs_run(work: Path, *, project: Path) -> Told:
         )),
     )
     begun = replace(started(work, fake=fake), project=project)
-    return told(work, status=run(begun, host=host(work)))
+    return reported_run(work, begun=begun)
 
 
 def docs_keys(run: Told) -> OrderedMapping[str, str | None]:
@@ -1479,9 +1489,8 @@ def test_only_a_mutation_within_policy_leaves_a_reusable_pass(
         fake=FakeLanguage(declared=FrozenList((check("mutation"),))),
         selection=MUTATE,
     )
-    found = told(
-        work, status=synced_run(begun, kept=replace(host(work), clock=clock))
-    )
+    timed = replace(host(work), clock=clock)
+    found = told(work, status=synced_run(begun, kept=timed))
     (result,) = found.of("mutation")
     assert result.logged == Logged(
         log=str(work / "logs/mutation.log"), seconds=seconds
@@ -1497,7 +1506,7 @@ def test_only_a_mutation_within_policy_leaves_a_reusable_pass(
         )
         assert result.reason.fix
         assert recorded(work) == ()
-    repeated = told(work, status=synced_run(begun, kept=host(work)))
+    repeated = reported_sync(work, begun=begun)
     (again,) = repeated.of("mutation")
     assert again.status == ("recorded" if seconds <= 120 else "passed")
     assert repeated.status == 0
@@ -2569,9 +2578,14 @@ class TelemetryRequest:
     resource_spans: FrozenList[TelemetryResource]
 
 
+def attribute_value(item: TelemetryAttribute) -> str:
+    (text,) = item.value.values()
+    return text
+
+
 def attributes(span: TelemetrySpan) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
-        (item.key, next(iter(item.value.values()))) for item in span.attributes
+        (item.key, attribute_value(item)) for item in span.attributes
     )
 
 
@@ -2700,7 +2714,7 @@ def test_a_long_scoped_batch_without_timings_measures_each_unit(
     elapsed = Spy[int]()
 
     def clock() -> float:
-        return float(sum(elapsed.seen()))
+        return sum(elapsed.seen(), 0.0)
 
     @defer
     def mutated(
@@ -2783,19 +2797,19 @@ def test_a_nested_parts_pass_cannot_cover_the_repository_root(
     )
     given = started(work, fake=fake)
     nested = replace(given, project=root / "a")
-    passed = told(work, status=run(nested, host=host(work)))
+    passed = reported_run(work, begun=nested)
     assert passed.status == 0
     verified = replace(given, selection=Selection(mode="verify"))
-    missing = told(work, status=run(verified, host=host(work)))
+    missing = reported_run(work, begun=verified)
     assert missing.status == 1
-    failed = told(work, status=run(given, host=host(work)))
+    failed = reported_run(work, begun=given)
     assert failed.status == 1
     (result,) = failed.of("parts")
     assert result.key != docs_keys(passed).get("parts")
     assert FrozenOrderedSet(
         str(hit.path) for hit in result.findings
     ) == FrozenOrderedSet(("app.py", "b/lib.py"))
-    cached = told(work, status=run(nested, host=host(work)))
+    cached = reported_run(work, begun=nested)
     assert FrozenList(cached.statuses()) == (("parts", ".", "recorded"),)
 
 
@@ -2955,9 +2969,7 @@ def test_a_case_reports_every_difference_and_keeps_no_pass(
         )
 
     tools = replace(begun.tools, run=differences)
-    observed = told(
-        work, status=run(replace(begun, tools=tools), host=host(work))
-    )
+    observed = reported_run(work, begun=replace(begun, tools=tools))
     (failed,) = observed.checks
     assert failed.status == "failed"
     assert FrozenList(f.message for f in failed.findings) == (
@@ -2983,9 +2995,7 @@ def test_a_changed_case_declaration_cannot_publish_a_pass(
         return Finished(status=0)
 
     tools = replace(begun.tools, run=editing)
-    report = told(
-        work, status=run(replace(begun, tools=tools), host=host(work))
-    )
+    report = reported_run(work, begun=replace(begun, tools=tools))
     assert report.status != 0
     assert any("case declaration" in error for error in report.run.errors)
     assert not recorded(work)

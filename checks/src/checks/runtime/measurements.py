@@ -108,7 +108,8 @@ def write(
     root = root_of(started)
     path = root / "standards" / f"metrics-{getpid()}.jsonl"
     line = dumps(payload, separators=(",", ":"), default=dict) + "\n"
-    _ = run(published(path, data=line.encode(), mode="append"), core_limit=1)
+    append = published(path, data=line.encode(), mode="append")
+    _ = run(append, core_limit=1)
 
 
 type Ending = Literal["completed", "timeout"]
@@ -257,7 +258,8 @@ def traced[T](
         try:
             result = work()
             completed = _active.get() or trace
-            _ = _active.set(replace(completed, outcome=status_of(result)))
+            outcome = status_of(result)
+            _ = _active.set(replace(completed, outcome=outcome))
             return result
         finally:
             publish(

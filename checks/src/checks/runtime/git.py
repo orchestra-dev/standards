@@ -326,14 +326,16 @@ def snapshot_of(
     add_worktree(repo, index=index)
     worktree = entries(index)
     whole = str(index.write_tree())
+    tree = tree_of(repo, whole=whole, worktree=worktree, prefix=prefix)
+    ignored_files = FrozenList(ignored(repo, tracked=before))
     return Ok(
         Snapshot(
             root=root,
             prefix=prefix,
-            tree=tree_of(repo, whole=whole, worktree=worktree, prefix=prefix),
+            tree=tree,
             index=before,
             worktree=worktree,
-            ignored=FrozenList(ignored(repo, tracked=before)),
+            ignored=ignored_files,
         ),
     )
 

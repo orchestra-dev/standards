@@ -24,9 +24,10 @@ def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
     folder = cache_root(run.environment) / FOLDER
     match repo:
         case Ok(found):
+            prefix = prefix_of(top(found), directory=project)
             return folder / place_of(
                 origin_of(found),
-                prefix=prefix_of(top(found), directory=project),
+                prefix=prefix,
                 language=language,
             )
         case _:

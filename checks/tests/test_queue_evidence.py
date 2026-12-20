@@ -80,6 +80,11 @@ def receipt(project: Path, *, folder: Path) -> Path:
     return folder / f"queue-{tree}-2.json"
 
 
+def read_evidence(artifact: Path) -> queue_evidence.Evidence:
+    text = artifact.read_text(encoding="utf-8")
+    return raised(Json(queue_evidence.Evidence).parse(text))
+
+
 def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -94,11 +99,7 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert "after checking eligibility" in output.out
     assert output.err.count("checks queue:") == 1
     assert "within the 300s target (report only)" in output.err
-    exported = raised(
-        Json(queue_evidence.Evidence).parse(
-            receipt(project, folder=directory).read_text()
-        )
-    )
+    exported = read_evidence(receipt(project, folder=directory))
     assert not exported.keys
     assert exported.receipt.checkout.commit == git_at(
         project, "rev-parse", "HEAD"
@@ -195,12 +196,13 @@ def retained(
     repo = pygit2.Repository(main.folder)
     if artifact is not None:
         head = queue.HeadCommit(id=Commit(revision), tree_id=TreeId(tree))
+        text = artifact.read_text(encoding="utf-8")
         _ = queue.stage(
             repo,
             plan=plan,
             verified=verified,
             repository=PROJECT,
-            fetch=responses(head, text=artifact.read_text(encoding="utf-8")),
+            fetch=responses(head, text=text),
         )
     target = SnapshotRemote(repository=repo, remote="origin", environment=GIT)
     assert publish(target, request=MainPublication(path=plan))
@@ -225,7 +227,7 @@ def test_only_the_successful_queue_delta_reaches_retention(
         assert not any(directory.iterdir())
         return
     artifact = receipt(project, folder=directory)
-    exported = raised(Json(queue_evidence.Evidence).parse(artifact.read_text()))
+    exported = read_evidence(artifact)
     assert len(exported.keys) == 1
     assert not exported.receipt.executions
     main = main_at(tmp_path / "retain", origin=tmp_path)
@@ -293,10 +295,9 @@ def test_receipt_must_match_the_attempt_size_and_digest(
     def altered(endpoint: str) -> str:
         return fetch(endpoint).replace(field, replacement)
 
+    size = len(text.encode())
     with pytest.raises(ResolutionError):
-        _ = queue.download(
-            HEAD, repository=PROJECT, fetch=altered, limit=len(text.encode())
-        )
+        _ = queue.download(HEAD, repository=PROJECT, fetch=altered, limit=size)
 
 
 PROOF: Final = receipts.Receipt(
@@ -309,42 +310,31 @@ PROOF: Final = receipts.Receipt(
 VALID: Final = queue_evidence.Evidence(receipt=PROOF, keys=PLAN.keys)
 
 
+MISMATCHED: Final = FrozenList((
+    replace(PROOF, checkout=replace(PROOF.checkout, commit="f" * 40)),
+    replace(PROOF, checkout=replace(PROOF.checkout, tree="a" * 40)),
+    replace(PROOF, run="github-90-2"),
+    replace(PROOF, run="github-91-1"),
+    replace(PROOF, executions=FrozenList()),
+    replace(PROOF, executions=FrozenList(("e" * 64,))),
+))
+INVALID_KEYS: Final = FrozenList((
+    FrozenList(("d" * 64,)),
+    FrozenList((KEY, KEY)),
+))
+
+
 @pytest.mark.parametrize(
     "text",
     FrozenList((
-        queue_evidence.rendered(
-            replace(
-                VALID,
-                receipt=replace(
-                    PROOF, checkout=replace(PROOF.checkout, commit="f" * 40)
-                ),
-            )
+        *(
+            queue_evidence.rendered(replace(VALID, receipt=proof))
+            for proof in MISMATCHED
         ),
-        queue_evidence.rendered(
-            replace(
-                VALID,
-                receipt=replace(
-                    PROOF, checkout=replace(PROOF.checkout, tree="a" * 40)
-                ),
-            )
+        *(
+            queue_evidence.rendered(replace(VALID, keys=keys))
+            for keys in INVALID_KEYS
         ),
-        queue_evidence.rendered(
-            replace(VALID, receipt=replace(PROOF, run="github-90-2"))
-        ),
-        queue_evidence.rendered(
-            replace(VALID, receipt=replace(PROOF, run="github-91-1"))
-        ),
-        queue_evidence.rendered(
-            replace(VALID, receipt=replace(PROOF, executions=FrozenList()))
-        ),
-        queue_evidence.rendered(
-            replace(
-                VALID,
-                receipt=replace(PROOF, executions=FrozenList(("e" * 64,))),
-            )
-        ),
-        queue_evidence.rendered(replace(VALID, keys=FrozenList(("d" * 64,)))),
-        queue_evidence.rendered(replace(VALID, keys=FrozenList((KEY, KEY)))),
         queue_evidence.rendered(VALID).strip(),
         plan_json(PLAN),
         "{}",
@@ -386,7 +376,7 @@ def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishin
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
     assert receipts.local(supplied) is None
     artifact = receipt(project, folder=directory)
-    evidence = raised(Json(queue_evidence.Evidence).parse(artifact.read_text()))
+    evidence = read_evidence(artifact)
     assert not evidence.keys
     assert len(evidence.receipt.executions) == 2
     trusted = replace(

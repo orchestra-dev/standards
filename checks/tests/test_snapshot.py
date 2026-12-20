@@ -2,7 +2,7 @@ from dataclasses import replace
 from os import fsdecode, fsencode
 from pathlib import Path, PurePosixPath
 from typing import Final, Literal, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 import pytest
 from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
@@ -10,7 +10,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedSequence,
 )
 from std.record import record
 from std.result import Err, Ok
@@ -183,7 +182,8 @@ def dirtied(root: Path) -> None:
     write(root / "staged.txt", "third\n")
     write(root / "new.txt", "new\n")
     write(root / "crlf.txt", b"one\r\ntwo\r\n")
-    write(root / "binary.bin", bytes(range(256)))
+    binary = bytes(range(256))
+    write(root / "binary.bin", binary)
     write(root / "project/new.py", "VALUE = 3\n")
     write(root / "project/tool", SCRIPT)
     write(root / "fresh/deep/script", SCRIPT, mode=0o755)
@@ -216,15 +216,15 @@ def names(text: bytes) -> Iterator[str]:
     return (path for path in text.decode().split("\0") if path)
 
 
-def paths(entries: OrderedSequence[Entry]) -> Iterator[str]:
+def paths(entries: Iterable[Entry]) -> Iterator[str]:
     return (entry.path.as_posix() for entry in entries)
 
 
-def at(entries: OrderedSequence[Entry], path: PurePosixPath) -> Entry:
+def at(entries: Iterable[Entry], path: PurePosixPath) -> Entry:
     return next(entry for entry in entries if entry.path == path)
 
 
-def records(entries: OrderedSequence[Entry]) -> bytes:
+def records(entries: Iterable[Entry]) -> bytes:
     return b"".join(
         b"%s %s %d\t%s\0"
         % (
@@ -254,12 +254,13 @@ def assert_agrees_with_git(
     taken = taken_in(directory)
     top = taken.root
     whole = records(taken.worktree)
-    assert records(FrozenList(project(taken))) == oracle.listing(directory)
+    assert records(project(taken)) == oracle.listing(directory)
     assert taken.tree == oracle.tree(directory)
     assert whole == oracle.listing(top)
+    ignored = output(directory, "ls-files", "-ci", "--exclude-standard", "-z")
     assert FrozenList(ignored_in_project(taken)) == FrozenList(
         names(
-            output(directory, "ls-files", "-ci", "--exclude-standard", "-z"),
+            ignored,
         )
     )
     assert records(taken.index) == output(
@@ -305,7 +306,8 @@ def test_the_snapshot_holds_what_the_fixture_did(root: Path) -> None:
     for absent in ("scratch.log", "build/out.o", "empty"):
         assert absent not in present
     assert taken.ignored == ("build/tracked.o", "project/debug.log")
-    assert FrozenList(paths(FrozenList(project(taken)))) == (
+    entries = project(taken)
+    assert FrozenList(paths(entries)) == (
         "debug.log",
         "naïve.txt",
         "new.py",

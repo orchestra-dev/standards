@@ -71,7 +71,8 @@ def inputs(
 
 def test_project_glossary_and_scoped_docs_are_inputs() -> None:
     assert not documents(scope_of((), prefix=COMMAND))
-    assert FrozenList(map(str, documents(scope_of(FILES, prefix=COMMAND)))) == (
+    paths = documents(scope_of(FILES, prefix=COMMAND))
+    assert FrozenList(map(str, paths)) == (
         "GLOSSARY.md",
         "docs/guide.md",
         "docs/figure.svg",
@@ -130,12 +131,11 @@ def test_locations_follow_multiline_code_and_punctuation() -> None:
 
 
 def test_svg_locations_follow_multiline_tags() -> None:
+    svg = web_fixture("test_glossary/svg-locations-follow-multiline-tags.html")
     assert checked(
         COMMAND,
         inputs(
-            svg=web_fixture(
-                "test_glossary/svg-locations-follow-multiline-tags.html"
-            ),
+            svg=svg,
         ),
     ).lines == ('figure.svg:2: "factory"; fix: use "Core"', "Found 1 issues")
 
@@ -175,7 +175,8 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
         "docs/a.md": "# Factory",
     })
     root = scope_of(files, prefix=ROOT, parts=(PurePosixPath(),))
-    assert FrozenList(map(str, documents(root))) == (
+    paths = documents(root)
+    assert FrozenList(map(str, paths)) == (
         "GLOSSARY.md",
         "docs/GLOSSARY.md",
         "docs/a.md",
@@ -216,13 +217,10 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
 
 
 def test_malformed_svg_reports_its_location() -> None:
+    svg = web_fixture("test_glossary/malformed-svg-reports-its-location.html")
     outcome = checked(
         COMMAND,
-        inputs(
-            svg=web_fixture(
-                "test_glossary/malformed-svg-reports-its-location.html"
-            )
-        ),
+        inputs(svg=svg),
     )
 
     assert outcome.status == 1
@@ -341,7 +339,7 @@ def test_an_avoid_line_outside_the_glossary_is_checked() -> None:
 def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
     files = (PurePosixPath("docs/guide.md"),)
     texts = FrozenOrderedDict.of({"docs/guide.md": "x"})
-    assert FrozenList(map(str, documents(scope_of(files, prefix=ROOT)))) == ()
+    assert not documents(scope_of(files, prefix=ROOT))
     assert checked(ROOT, texts, files=files).lines == ("All checks passed",)
     assert flagged("A factory.", "## Core\n") == ("All checks passed",)
 

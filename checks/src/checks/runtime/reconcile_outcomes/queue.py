@@ -200,13 +200,13 @@ def accepted(
     receipt: receipts.Receipt,
 ) -> Evidence:
     passes = decode(text, Evidence)
+    keys = FrozenOrderedSet(passes.keys)
     if (
         passes.receipt != receipt
         or receipt.checkout.commit != verification.commit
         or rendered(passes) != text
-        or passes.keys != FrozenList(sorted(FrozenOrderedSet(passes.keys)))
-        or not FrozenOrderedSet(passes.keys)
-        <= FrozenOrderedSet(verification.keys)
+        or passes.keys != FrozenList(sorted(keys))
+        or not keys <= FrozenOrderedSet(verification.keys)
     ):
         raise ResolutionError(
             message="the queue receipt must match the successful run, landed tree and planned checks"

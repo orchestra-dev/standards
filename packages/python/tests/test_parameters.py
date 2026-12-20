@@ -5,9 +5,9 @@ lazy from pathlib import Path
 import pytest
 from checks.base.values import Failed, Passed
 from checks.cli import host
+from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import completed
 from standards_testkit import shells
 from standards_testkit.worktrees import repository, tracked, write
 from std.collections import FrozenList, FrozenOrderedDict

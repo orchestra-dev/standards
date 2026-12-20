@@ -84,7 +84,6 @@ from librarian.core.units import (
 )
 from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from librarian.shell.interfaces.library import Keys
-from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -94,7 +93,6 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record, stateful
-from std.result import value
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.holds import UnitKeyer
 lazy from librarian.core.keys import KeyingRefused
@@ -128,6 +126,7 @@ from checks.plan.units import (
     Standing,
     named,
 )
+from checks.runtime.adapters import completed
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Checker
 lazy from checks.plan.units import (
@@ -340,7 +339,8 @@ def shipped_file(path: Path, *, root: Path | None, keys: Keys) -> str:
         return external_file(path)
     read = Read(selection=Exactly(file=file), aspect=Aspect.BODY)
     digests = read_digests((read,), snapshot=keys.session)
-    return next(iter(digests.values()))
+    (digest,) = digests.values()
+    return digest
 
 
 def shipped_entry(path: Path, *, shipped: Shipped, keys: Keys) -> ShippedEntry:
@@ -523,7 +523,8 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
                 tree=keys.tree,
                 graph=keys.session.graph,
             )
-            return next(iter(selection.symbols_of(found)), None)
+            symbols = selection.symbols_of(found)
+            return next(iter(symbols), None)
         case _:
             return None
 
@@ -571,11 +572,7 @@ def checks_of(
     units = checking.units
     config = FrozenList((
         *units.config,
-        *(
-            value(runtime.run(units.found(), core_limit=1))
-            if units.found is not None
-            else ()
-        ),
+        *(completed(units.found()) if units.found is not None else ()),
     ))
     tool = Tool(
         name=ToolName(units.tool or checking.check),
@@ -943,13 +940,11 @@ def files_of(
         case PerPart() | ProjectedPart():
             return
         case _:
+            wanted = wanted_of(
+                grain.files, otherwise=growing.otherwise(checking)
+            )
             yield from files_in(
-                growing.keys.tree,
-                part=growing.part,
-                wanted=wanted_of(
-                    grain.files,
-                    otherwise=growing.otherwise(checking),
-                ),
+                growing.keys.tree, part=growing.part, wanted=wanted
             )
 
 
@@ -1169,7 +1164,7 @@ def command_fingerprints(
 ) -> OrderedMapping[Unit, Key]:
     match inputs:
         case ProjectedPart():
-            digest = value(runtime.run(inputs.digest(), core_limit=1))
+            digest = completed(inputs.digest())
             if digest is None:
                 return FrozenOrderedDict()
             return FrozenOrderedDict(
@@ -1688,13 +1683,15 @@ def settled(
         place = place_of(each)
         unchanged = recorded or before.get(each.scope) == each.fingerprints
         ran_here = place in own and each.scope not in ran.verdict.unrun
-        if ran_here and unchanged:
-            yield (
-                each,
-                Passed()
-                if place in ran.verdict.passed
-                else outcome_of(found.get(place, FrozenList()), part=part),
-            )
+        if not ran_here or not unchanged:
+            continue
+        findings = found.get(place, FrozenList())
+        yield (
+            each,
+            Passed()
+            if place in ran.verdict.passed
+            else outcome_of(findings, part=part),
+        )
 
 
 def observed(

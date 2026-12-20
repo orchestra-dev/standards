@@ -49,4 +49,5 @@ def payload(
         ("revision", revision),
         ("state", state),
     ))
-    return ok(Json.render(FrozenOrderedDict.of({"record": record}))).encode()
+    document = FrozenOrderedDict.of({"record": record})
+    return ok(Json.render(document)).encode()

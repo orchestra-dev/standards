@@ -182,13 +182,13 @@ def item_report(
     scans: Iterable[Scan],
 ) -> Steps[str, Verdict | Malformed]:
     exceptions = yield from exceptions_at(context.project)
-    named = FrozenList(
-        replace(
-            scan,
-            files=FrozenOrderedSet(
-                ast_grep.named_files(scan.files, exceptions=exceptions)
-            ),
-        )
+
+    def named_scan(scan: Scan) -> Scan:
+        files = ast_grep.named_files(scan.files, exceptions=exceptions)
+        return replace(scan, files=FrozenOrderedSet(files))
+
+    named = (
+        named_scan(scan)
         for scan in scans
         if scan.item_matching is ItemMatching.NAMED
     )
@@ -361,7 +361,8 @@ def with_project(
 ) -> FrozenList[Scan] | Verdict:
     files = FrozenOrderedSet(path for scan in scans for path in scan.files)
     applied = applying(context, scans=scans, files=files)
-    if clashes := FrozenList(reused(applied, taken=standards_ids(scans))):
+    taken = standards_ids(scans)
+    if clashes := FrozenList(reused(applied, taken=taken)):
         return told(context, check=RULES, outcome=summarized(clashes))
     return FrozenList((
         *scans,
@@ -399,16 +400,13 @@ def selected_scans(
             return standard
         case _:
             pass
-    return with_project(
-        context,
-        scans=FrozenList(
-            replace(
-                scan,
-                files=FrozenOrderedSet(picked(scan.files, selected=selected)),
-            )
-            for scan in standard
-        ),
-    )
+
+    def chosen(scan: Scan) -> Scan:
+        files = picked(scan.files, selected=selected)
+        return replace(scan, files=FrozenOrderedSet(files))
+
+    narrowed = FrozenList(map(chosen, standard))
+    return with_project(context, scans=narrowed)
 
 
 def as_scan_result[T](found: T | Verdict) -> Result[T, Verdict]:
@@ -499,13 +497,11 @@ def scanned(
     @do
     def scan_outcome() -> Steps[Outcome, Malformed]:
         exceptions = yield from exceptions_at(context.project)
+        required = ast_grep.wanted(judged.report, items=judged.items)
         outcome = yield from rules_outcome(
             judged,
             exceptions=exceptions,
-            records=known(
-                DECODERS,
-                wanted=ast_grep.wanted(judged.report, items=judged.items),
-            ),
+            records=known(DECODERS, wanted=required),
             suites=suites.suites,
             policy=policy,
         )
@@ -528,8 +524,9 @@ def rules_outcome(
         items=scanned.items,
         records=records,
     )
+    adjusted = policy.adjusted(matched)
     return ast_grep.judged(
-        started(policy.adjusted(matched), suites=suites),
+        started(adjusted, suites=suites),
         scanned=replace(scanned, rules=scanned.rules | policy.additional_rules),
         exceptions=exceptions,
     )

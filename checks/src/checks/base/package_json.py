@@ -49,6 +49,7 @@ def load_package_json(
         case None:
             return Ok(PackageManifest())
         case Err(error):
-            return Err(error.at(path.as_posix()))
+            origin = path.as_posix()
+            return Err(error.at(origin))
         case _:
             return document

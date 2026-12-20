@@ -88,10 +88,11 @@ def python_module(
         case Err(problem):
             raise SymbolIndexError(message=problem.message)
         case Ok(str() as contents):
+            parsed = parsed_module(contents, filename=path.as_posix())
             return ModuleSource(
                 module=ModuleName(name),
                 file=path,
-                tree=raised(parsed_module(contents, filename=path.as_posix())),
+                tree=raised(parsed),
             )
         case _:
             raise SymbolIndexError(message=f"{path} is missing")
@@ -119,10 +120,9 @@ def referenced(
                     message=f"ambiguous module {name} in {paths_found}"
                 )
 
+    roots = symbols.namespaces(paths)
     return FrozenList(
-        symbols.references(
-            scope, texts=sources, roots=symbols.namespaces(paths), read=read
-        )
+        symbols.references(scope, texts=sources, roots=roots, read=read)
     )
 
 
@@ -297,20 +297,23 @@ def write_generated(
     return FrozenList(str(path) for path in files)
 
 
-@std.effect.do
+def glossary_texts(
+    root: Path,
+    *,
+    paths: Iterable[PurePosixPath],
+) -> Effect[FrozenOrderedDict[PurePosixPath, str], Malformed]:
+    return offload(partial(readable_texts, root, paths=paths))
+
+
 def defined(
     root: Path,
     *,
     scope: Scope,
-) -> std.effect.Steps[Outcome, Malformed]:
-    return glossary.run(
-        scope,
-        texts=(
-            yield from offload(
-                partial(readable_texts, root, paths=glossary.documents(scope))
-            )
-        ),
-    )
+) -> Effect[Outcome, Malformed]:
+    def judge(texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
+        return glossary.run(scope, texts=texts)
+
+    return glossary_texts(root, paths=glossary.documents(scope)) >> judge
 
 
 class DocumentStep[T](Protocol):
@@ -398,18 +401,17 @@ def linked_digest(
     )
 
 
-@std.effect.do
 def glossary_digest(
     root: Path,
     *,
     scope: Scope,
-) -> std.effect.Steps[Key, Malformed]:
+) -> Effect[Key, Malformed]:
     paths = glossary.documents(scope)
-    return documents_digest(
-        scope,
-        paths=paths,
-        found=(yield from offload(partial(readable_texts, root, paths=paths))),
-    )
+
+    def digest(texts: OrderedMapping[PurePosixPath, str]) -> Key:
+        return documents_digest(scope, paths=paths, found=texts)
+
+    return glossary_texts(root, paths=paths) >> digest
 
 
 @std.effect.do

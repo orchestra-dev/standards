@@ -51,7 +51,8 @@ def module_of(path: PurePosixPath, *, scope: Scope) -> str:
         key=depth,
         default=PurePosixPath(),
     )
-    return str(source(path.relative_to(root)).module)
+    relative = path.relative_to(root)
+    return str(source(relative).module)
 
 
 def modules(scope: Scope) -> FrozenOrderedDict[str, FrozenList[PurePosixPath]]:
@@ -83,11 +84,15 @@ def qualified(content: str, *, roots: OrderedSet[str]) -> str | None:
 
 def owning_module(name: str, *, read: ReadModule) -> ModuleSource | None:
     qualified_name = module_name(name)
+    parents = (
+        qualified_name.parent(level)
+        for level in range(len(qualified_name.parts))
+    )
     return next(
         (
             found
-            for level in range(len(qualified_name.parts))
-            if (found := read(str(qualified_name.parent(level)))) is not None
+            for parent in parents
+            if (found := read(str(parent))) is not None
         ),
         None,
     )

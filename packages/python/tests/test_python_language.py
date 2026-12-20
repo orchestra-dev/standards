@@ -27,10 +27,10 @@ from checks.plan.declaration import (
 )
 from checks.plan.units import Matching, PerMutant, PerRule, nearest
 from checks.plan.verdicts import NOT_STARTED
+from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import completed
 from librarian.core.hermetic import (
     TRACKED_PYTEST,
     EnvironmentFailed,

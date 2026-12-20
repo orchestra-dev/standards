@@ -86,10 +86,9 @@ def untidy(folder: Path) -> Iterator[Path]:
 def formatter(invocation: Invocation) -> Finished:
     match invocation.argv:
         case ("fmt", "--check"):
+            directory = Path(invocation.cwd)
             return Finished(
-                status=1
-                if next(untidy(Path(invocation.cwd)), None) is not None
-                else 0
+                status=1 if next(untidy(directory), None) is not None else 0
             )
         case ("fmt",):
             for path in untidy(Path(invocation.cwd)):
@@ -454,4 +453,5 @@ def test_mutate_runs_the_chosen_python_part_without_scc(
     check, result = capsys.readouterr().out.splitlines()
     measured = decode_json(check, schema=CheckLine)
     assert (measured.check, measured.status) == ("mutation", "passed")
-    assert part_of(Path(decode_json(result, schema=RunResult).logs)) == "b"
+    finished = decode_json(result, schema=RunResult)
+    assert part_of(Path(finished.logs)) == "b"

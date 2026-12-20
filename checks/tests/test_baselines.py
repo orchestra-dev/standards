@@ -252,7 +252,8 @@ def github_event(
     head: str,
     payload: JsonValue,
 ) -> FrozenOrderedDict[str, str]:
-    _ = path.write_text(ok(Json.render(payload)), encoding="utf-8")
+    text = ok(Json.render(payload))
+    _ = path.write_text(text, encoding="utf-8")
     return FrozenOrderedDict.of({
         "GITHUB_ACTIONS": "true",
         "GITHUB_EVENT_NAME": name,

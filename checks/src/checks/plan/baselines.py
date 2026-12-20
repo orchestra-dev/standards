@@ -127,10 +127,11 @@ def at(
     declaration: Declaration,
     key: Key,
 ) -> Steps[Values, Malformed]:
-    if len(key) == len(declaration.select):
+    depth = len(key)
+    if depth == len(declaration.select):
         found = yield from integer(value, key=key)
         return found
-    segment = next(islice(declaration.select, len(key), None))
+    segment = next(islice(declaration.select, depth, None))
     if segment == "*":
         rows = yield from row_children(
             value, identity=declaration.identity, key=key

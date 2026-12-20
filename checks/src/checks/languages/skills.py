@@ -492,11 +492,12 @@ def skills_check(
             tools = FrozenList(
                 formatter.pin for formatter in loaded.value.formatters
             )
+    drift = defer(skills_drifted)
     return Check(
         name=SKILLS_CHECK,
         run=worktree_step(
             context,
-            step=partial(defer(skills_drifted), loaders=loaders),
+            step=partial(drift, loaders=loaders),
         ),
         checkers=checkers_of(skills_drifted),
         units=WHOLE,

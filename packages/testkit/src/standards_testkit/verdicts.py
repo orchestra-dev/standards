@@ -2,7 +2,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.values import Verdict
 from checks.plan.declaration import Command, PerDefinition, Whole
-from checks.runtime.runner import completed
+from checks.runtime.adapters import completed
 from std.collections import FrozenList
 lazy from checks.plan.declaration import Check, Context, Definition
 

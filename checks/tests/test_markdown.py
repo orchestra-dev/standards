@@ -208,17 +208,11 @@ def test_a_stale_generated_section_names_its_fix() -> None:
 
 
 def test_visuals_outside_generated_sections_fail() -> None:
-    assert (
-        len(
-            found(
-                FrozenOrderedDict.of({
-                    "README.md": "![Graph][graph]\n\n[graph]: graph.png\n",
-                    "AGENTS.md": "~~~mermaid\nflowchart TD\n~~~\n",
-                })
-            )
-        )
-        == 2
-    )
+    files = FrozenOrderedDict.of({
+        "README.md": "![Graph][graph]\n\n[graph]: graph.png\n",
+        "AGENTS.md": "~~~mermaid\nflowchart TD\n~~~\n",
+    })
+    assert len(found(files)) == 2
 
 
 def test_an_unknown_generator_fails() -> None:

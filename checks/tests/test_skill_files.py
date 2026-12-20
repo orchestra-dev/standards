@@ -172,15 +172,16 @@ def loaders(
 ) -> FrozenOrderedDict[str, partial[Result[Package, Malformed]]]:
     config = (tmp_path / "home" / "rules" / "sgconfig.yml").as_posix()
     base = packaged(FakeLanguage(declared=FrozenList()))
+    python = replace(
+        base,
+        teaching=partial(teaching, config=config),
+        cores=cores,
+        formatter=formatter,
+    )
     return FrozenOrderedDict.of({
         "python": partial(
             loaded,
-            replace(
-                base,
-                teaching=partial(teaching, config=config),
-                cores=cores,
-                formatter=formatter,
-            ),
+            python,
         ),
         "rust": partial(
             loaded,
@@ -194,7 +195,8 @@ def wanted(
     *,
     root: Path,
 ) -> FrozenOrderedDict[PurePosixPath, str]:
-    return ok(skills.wanted(found, context=context(root)))
+    given = context(root)
+    return ok(skills.wanted(found, context=given))
 
 
 def generate(
@@ -203,11 +205,12 @@ def generate(
     tmp_path: Path,
     formatter: Formatter | None = None,
 ) -> skills.Taught:
+    exceptions = ok(exceptions_at(root))
     found = skills.taught(
         root,
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path, formatter=formatter),
-        exceptions=ok(exceptions_at(root)),
+        exceptions=exceptions,
         paths=FrozenList(),
     )
     _ = skills.written(root, wanted=wanted(found, root=root))
@@ -272,11 +275,12 @@ def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
 
 def test_a_project_without_parts_wants_no_skills(tmp_path: Path) -> None:
     root = repository(tmp_path)
+    exceptions = ok(exceptions_at(root))
     found = skills.taught(
         root,
         standards=str(tmp_path),
         loaders=loaders(tmp_path),
-        exceptions=ok(exceptions_at(root)),
+        exceptions=exceptions,
         paths=FrozenList(),
     )
     assert wanted(found, root=root) == FrozenOrderedDict()
@@ -287,8 +291,9 @@ def test_checks_skills_writes_the_skills_and_names_rules_without_a_topic(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    known = loaders(tmp_path)
     given = replace(
-        shell(project, known=loaders(tmp_path)),
+        shell(project, known=known),
         home=tmp_path / "home",
     )
     assert commanded(given, given=("skills",)) == 0
@@ -312,12 +317,13 @@ def test_the_skill_lists_the_project_rules_of_an_enabled_language(
         ),
     })
     write(project, files=rules)
+    exceptions = ok(exceptions_at(project))
     found = skills.taught(
         project,
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path),
-        exceptions=ok(exceptions_at(project)),
-        paths=FrozenList(map(PurePosixPath, rules)),
+        exceptions=exceptions,
+        paths=FrozenList(PurePosixPath(path) for path in rules),
     )
     written = wanted(found, root=project).get(PurePosixPath(SKILL_MD), "")
     assert "- own it short (`own`)\n" in written
@@ -344,11 +350,12 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
     given = replace(context(project), standards=str(tmp_path / "home"))
     known = loaders(tmp_path, formatter=BRACKETED)
     assert skills_drifted(given, loaders=known).status == Passed()
+    exceptions = ok(exceptions_at(project))
     again = skills.taught(
         project,
         standards=str(tmp_path / "home"),
         loaders=known,
-        exceptions=ok(exceptions_at(project)),
+        exceptions=exceptions,
         paths=FrozenList(),
     )
     assert skills.written(project, wanted=wanted(again, root=project)) == ()
@@ -360,8 +367,9 @@ def test_checks_skills_stops_on_a_formatter_that_fails(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     failing = replace(BRACKETED, format=refused)
+    known = loaders(tmp_path, formatter=failing)
     given = replace(
-        shell(project, known=loaders(tmp_path, formatter=failing)),
+        shell(project, known=known),
         home=tmp_path / "home",
     )
     assert commanded(given, given=("skills",)) == 2

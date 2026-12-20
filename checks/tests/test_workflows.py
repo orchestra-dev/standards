@@ -78,9 +78,10 @@ def test_a_run_step_finding_is_reported_at_its_file_without_the_path() -> None:
             path=PurePosixPath(ACTION),
         ),
     )
+    exceptions = load(entry(ACTION, rule="workflows/run"))
     excepted = workflows_run(
         "",
-        load(entry(ACTION, rule="workflows/run")),
+        exceptions,
         FrozenOrderedDict.of({ACTION: SCRIPTED}),
     )
     assert excepted == Outcome(lines=FrozenList(("All checks passed",)))

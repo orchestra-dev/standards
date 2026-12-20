@@ -113,10 +113,9 @@ def test_the_origin_is_independent_of_the_key_and_decision(
         findings=FrozenList(),
     )
     expected = replace(check("recorded"), kind=origin, key=key, reason=None)
-    assert check_line(result) == expected
-    assert (
-        decode_json(compact(check_line(result)), schema=CheckLine) == expected
-    )
+    line = check_line(result)
+    assert line == expected
+    assert decode_json(compact(line), schema=CheckLine) == expected
 
 
 def test_a_finding_keeps_its_place_in_the_line() -> None:
@@ -145,17 +144,17 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
 
 
 def test_a_field_the_record_does_not_declare_is_an_error() -> None:
+    extended = SKIPPED.replace("{", '{"extra":1,', 1)
     assert isinstance(
-        Json(CheckLine).parse(SKIPPED.replace("{", '{"extra":1,', 1)),
+        Json(CheckLine).parse(extended),
         Err,
     )
 
 
 def test_the_record_field_marks_a_check_line() -> None:
+    mismatched = SKIPPED.replace('"record":"check"', '"record":"run"')
     assert isinstance(
-        Json(CheckLine).parse(
-            SKIPPED.replace('"record":"check"', '"record":"run"')
-        ),
+        Json(CheckLine).parse(mismatched),
         Err,
     )
 
@@ -163,11 +162,11 @@ def test_the_record_field_marks_a_check_line() -> None:
 def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
     logged = Logged(log="/logs/lint.log", seconds=1.5)
     ran = replace(check("passed"), logged=logged)
-    assert compact(decode_json(compact(ran), schema=CheckLine)) == compact(ran)
+    line = compact(ran)
+    assert compact(decode_json(line, schema=CheckLine)) == line
+    untimed = SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}')
     assert isinstance(
-        Json(CheckLine).parse(
-            SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}')
-        ),
+        Json(CheckLine).parse(untimed),
         Err,
     )
 

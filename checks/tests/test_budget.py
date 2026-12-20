@@ -139,7 +139,8 @@ def test_units_are_batched_in_order_within_the_room() -> None:
     assert FrozenList(batched(sized, room=10_000)) == (
         ("a", "b", "c", "d", "e"),
     )
-    assert FrozenList(batched(FrozenList[tuple[str, int]](), room=750)) == ()
+    empty = FrozenList[tuple[str, int]]()
+    assert FrozenList(batched(empty, room=750)) == ()
 
 
 @pytest.mark.parametrize(

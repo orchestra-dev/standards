@@ -383,17 +383,22 @@ def undecided(
     )
 
 
+def declared_name(language: str, *, check: Check | CommandCheck) -> str:
+    match check:
+        case CommandCheck():
+            return command_check_name(language, check=check)
+        case Check():
+            return check_name(language, check=check.name)
+        case _:
+            assert_never(check)
+
+
 def unproven(
     language: str,
     *,
     planned: Planned[Check] | Planned[CommandCheck],
 ) -> FrozenList[str]:
-    declared = planned.declared
-    name = (
-        command_check_name(language, check=declared)
-        if isinstance(declared, CommandCheck)
-        else check_name(language, check=declared.name)
-    )
+    name = declared_name(language, check=planned.declared)
     match FrozenList(
         result.scope
         for result in planned.results
@@ -413,9 +418,14 @@ def unproven(
 def standings_for[S: Iterable[Standing]](
     standings: OrderedMapping[str, S] | None,
     *,
-    name: str,
+    language: str,
+    check: Check | CommandCheck,
 ) -> Iterable[Standing] | None:
-    return standings.get(name, ()) if standings is not None else None
+    return (
+        standings.get(declared_name(language, check=check), ())
+        if standings is not None
+        else None
+    )
 
 
 def plan[S: Iterable[Standing]](
@@ -433,10 +443,7 @@ def plan[S: Iterable[Standing]](
         planned_check(
             selection,
             project=project,
-            standings=standings_for(
-                standings,
-                name=check_name(language, check=check.name),
-            ),
+            standings=standings_for(standings, language=language, check=check),
             check=check,
         )
         for check in checks
@@ -446,10 +453,7 @@ def plan[S: Iterable[Standing]](
         planned_command_check(
             selection,
             project=project,
-            standings=standings_for(
-                standings,
-                name=command_check_name(language, check=check),
-            ),
+            standings=standings_for(standings, language=language, check=check),
             check=check,
         )
         for check in chosen_command_checks(

@@ -45,7 +45,8 @@ def git_at(project: Path, *args: str) -> str:
 
 def verify_at(project: Path, *, scope: str, fixture: str = "initial") -> Shell:
     if not (project / ".venv").exists():
-        write(project, files=FrozenOrderedDict(tool_metadata()))
+        metadata = FrozenOrderedDict(tool_metadata())
+        write(project, files=metadata)
     environment = GIT | cache_at(project.parent / f"{project.name}-cache")
     return replace(
         shell(
@@ -391,9 +392,10 @@ def test_queue_runs_only_the_units_with_changed_keys(
     assert commanded(queue_event(changed), given=("verify",)) == 1
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
+    timed = with_elapsed_time(queue_event(changed))
     assert (
         commanded(
-            with_elapsed_time(queue_event(changed)),
+            timed,
             given=("verify", "--reuse-proof"),
         )
         == status

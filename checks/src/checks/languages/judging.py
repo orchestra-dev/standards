@@ -68,7 +68,9 @@ def readable_texts[P: PurePath](
         text = yield from readable(root, path=path)
         return path, text
 
-    entries = yield from collected(map(entry, FrozenOrderedSet(paths)))
+    entries = yield from collected(
+        entry(path) for path in FrozenOrderedSet(paths)
+    )
     return FrozenOrderedDict(
         (path, text) for path, text in entries if text is not None
     )

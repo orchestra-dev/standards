@@ -77,16 +77,17 @@ def test_membership_uses_only_current_killers_and_changes_the_survivor_key() -> 
         )),
     )
     part = Part(path=ROOT)
+    audited = FrozenOrderedSet(known.tests.values())
     one = covered_keys(
         known,
         selectors=("tests/test_first.py::test_keep[case::extra]",),
-        audited=FrozenOrderedSet(known.tests.values()),
+        audited=audited,
         part=part,
     )
     two = covered_keys(
         known,
         selectors=("tests/test_second.py::test_other",),
-        audited=FrozenOrderedSet(known.tests.values()),
+        audited=audited,
         part=part,
     )
     assert one.coverage is KeyCoverage.PARTIAL
@@ -97,7 +98,7 @@ def test_membership_uses_only_current_killers_and_changes_the_survivor_key() -> 
             "tests/test_first.py::test_keep",
             "tests/test_second.py::test_other",
         ),
-        audited=FrozenOrderedSet(known.tests.values()),
+        audited=audited,
         part=part,
     )
     assert both.coverage is KeyCoverage.COMPLETE
@@ -117,10 +118,11 @@ def test_unkeyed_dynamic_test_blocks_only_observation_of_a_survivor() -> None:
     )
     part = Part(path=ROOT)
     killer = "tests/test_first.py::test_keep"
+    audited = FrozenOrderedSet(known.tests.values())
     found = covered_keys(
         known,
         selectors=(killer, "tests/test_dynamic.py::test_injected"),
-        audited=FrozenOrderedSet(known.tests.values()),
+        audited=audited,
         part=part,
     )
     survivor = Finding(
@@ -251,11 +253,12 @@ def test_missing_membership_or_invocation_cannot_supply_an_execution() -> None:
         kills=FrozenOrderedDict(((first, Key("1" * 64)),)),
     )
     for selectors in (None, ()):
+        audited = FrozenOrderedSet(known.tests.values())
         found = covered_keys(
             known,
             selectors=selectors,
             part=Part(path=ROOT),
-            audited=FrozenOrderedSet(known.tests.values()),
+            audited=audited,
         )
         assert not found.keyed.kills
         assert found.coverage is KeyCoverage.PARTIAL

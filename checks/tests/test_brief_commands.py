@@ -24,7 +24,8 @@ def captured(call: Invocation) -> str:
     )
     assert isinstance(call.streams, SeparateStreams)
     assert call.streams.stdin is not None
-    canvas = ok(Json(Canvas).parse(call.streams.stdin.decode()))
+    text = call.streams.stdin.decode()
+    canvas = ok(Json(Canvas).parse(text))
     (block,) = canvas.blocks
     return f"# {canvas.title}\n\n{block.prose.text}\n"
 
@@ -58,19 +59,16 @@ def test_brief_retries_only_the_requested_revision(
         destination, recorded=Finished(status=1, stderr=b"confirmation lost")
     )
     retried = tracker(destination, recorded=Finished(status=0))
-    assert (
-        commanded(shell(tmp_path, tools=faked(refused)), given=arguments) == 2
-    )
+    refusing = shell(tmp_path, tools=faked(refused))
+    assert commanded(refusing, given=arguments) == 2
     assert "confirmation lost" in capsys.readouterr().err
     assert destination.read_bytes() == wanted.encode()
-    assert (
-        commanded(shell(tmp_path, tools=faked(changed)), given=arguments) == 2
-    )
+    outdated = shell(tmp_path, tools=faked(changed))
+    assert commanded(outdated, given=arguments) == 2
     assert "different contents" in capsys.readouterr().err
     assert destination.read_bytes() == wanted.encode()
-    assert (
-        commanded(shell(tmp_path, tools=faked(retried)), given=arguments) == 0
-    )
+    retrying = shell(tmp_path, tools=faked(retried))
+    assert commanded(retrying, given=arguments) == 0
     assert destination.read_bytes() == wanted.encode()
 
 
@@ -83,9 +81,7 @@ def test_home_read_failure_stops_before_the_brief_is_written(
         return Finished(status=1, stderr=b"tracker unavailable")
 
     arguments = ("brief", "demo", "1451", "worker", "lane.md")
-    assert (
-        commanded(shell(tmp_path, tools=faked(unavailable)), given=arguments)
-        == 2
-    )
+    offline = shell(tmp_path, tools=faked(unavailable))
+    assert commanded(offline, given=arguments) == 2
     assert "tracker unavailable" in capsys.readouterr().err
     assert not any(tmp_path.iterdir())

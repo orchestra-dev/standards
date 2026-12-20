@@ -252,16 +252,12 @@ def decode_pins(
                 )
             )
         case Ok(pins):
-            return Ok(
-                replace(
-                    pins,
-                    installs=FrozenOrderedDict(
-                        (name, tool.get("install"))
-                        for name, tool in tools.items()
-                        if is_pin(name)
-                    ),
-                )
+            installs = FrozenOrderedDict(
+                (name, tool.get("install"))
+                for name, tool in tools.items()
+                if is_pin(name)
             )
+            return Ok(replace(pins, installs=installs))
         case _:
             assert_never(parsed)
 
@@ -301,7 +297,8 @@ def packaged_pins() -> Path:
 
 
 def standards() -> Path:
-    module = Path(str(files("checks"))).resolve()
+    package = files("checks")
+    module = Path(str(package)).resolve()
     match module.parts[-3:]:
         case ["checks", "src", "checks"]:
             return module.parent.parent.parent
@@ -324,7 +321,8 @@ def installed(shell: Shell, *, argv: Iterable[str]) -> str | None:
     if found.status != 0:
         return None
     printed = (found.stdout + found.stderr).decode(errors="replace")
-    return next(iter(printed.splitlines()), "")
+    lines = printed.splitlines()
+    return next(iter(lines), "")
 
 
 def required(tool: Tool, *, shell: Shell) -> bool:
@@ -345,23 +343,19 @@ def unpinned(
     pins: Pins,
     home: Path,
 ) -> str | None:
-    return next(
-        (
-            message
-            for tool in tools
-            if required(tool, shell=shell)
-            if (
-                message := mismatch(
-                    tool,
-                    pins=pins,
-                    found=installed(shell, argv=probe(tool, pins=pins)),
-                    source=str(home / source_of(tool.pin)),
-                )
-            )
-            is not None
-        ),
-        None,
-    )
+    for tool in tools:
+        if not required(tool, shell=shell):
+            continue
+        found = installed(shell, argv=probe(tool, pins=pins))
+        message = mismatch(
+            tool,
+            pins=pins,
+            found=found,
+            source=str(home / source_of(tool.pin)),
+        )
+        if message is not None:
+            return message
+    return None
 
 
 def interpreter(shell: Shell, *, pins: Pins) -> str | None:

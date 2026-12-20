@@ -8,9 +8,9 @@ lazy from collections.abc import Callable, Iterator
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Verdict
 from checks.plan.declaration import NO_TOOLS, Context, Finished, Locate, Tools
+from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
-from checks.runtime.runner import completed
 from checks.runtime.shell import Shell
 from std.collections import (
     FrozenList,

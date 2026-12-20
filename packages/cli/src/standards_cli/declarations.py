@@ -171,7 +171,8 @@ def flag_type(form: object) -> bool:
     )
 
 
-def parameter(name: str, *, hint: Annotation, default: object) -> Argument:
+def parameter(name: str, *, declared: object, default: object) -> Argument:
+    hint = annotation(declared)
     if not accepted(default, form=hint.form):
         raise invalid(name, reason="The default must match its annotation")
     style = style_of(hint, name=name)
@@ -261,7 +262,7 @@ def command(variant: object) -> Command:
     parameters = FrozenList(
         parameter(
             item.name,
-            hint=annotation(hints.get(item.name)),
+            declared=hints.get(item.name),
             default=item.default,
         )
         for item in members
@@ -283,7 +284,7 @@ def commands(spec: object) -> FrozenList[Command]:
     resolved = underlying(spec)
     if get_origin(resolved) is not UnionType:
         return FrozenList((command(resolved),))
-    variants = FrozenList(map(command, arguments(resolved)))
+    variants = FrozenList(command(variant) for variant in arguments(resolved))
     if repeated := duplicates(
         item.tag.name for item in variants if item.tag is not None
     ):

@@ -1,9 +1,10 @@
 from pathlib import PurePosixPath
+lazy from collections.abc import Iterable
 
 from standards_testkit.helpers import ok
 from std.collections import FrozenOrderedDict
 from std.result import Result
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping
 lazy from std.schema import Malformed
 
 from checks.base.globs import Glob, parse_glob
@@ -20,7 +21,7 @@ def glob(text: str) -> Glob:
     return found
 
 
-def known(wanted: OrderedSequence[Wanted]) -> Records:
+def known(wanted: Iterable[Wanted]) -> Records:
     return schemas.known(schemas.DECODERS, wanted=wanted)
 
 
@@ -37,11 +38,12 @@ def workflows_result(
         (PurePosixPath(path), text)
         for path, text in (files.items() if files else ())
     )
+    required = workflows.wanted(errors, files=given)
     return workflows.run(
         errors,
         files=given,
         exceptions=exceptions,
-        records=known(workflows.wanted(errors, files=given)),
+        records=known(required),
     )
 
 

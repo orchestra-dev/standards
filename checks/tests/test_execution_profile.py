@@ -60,4 +60,5 @@ def test_a_success_without_the_requested_read_trail_cannot_be_reused(
     first, second = requests.seen()
     assert first == second
     assert first.startswith(f"python -m pytest -p {pytest_audit.PLUGIN}\n")
-    assert len(FrozenList((work / "logs").glob("librarian-reads-*.json"))) == 2
+    recordings = FrozenList((work / "logs").glob("librarian-reads-*.json"))
+    assert len(recordings) == 2

@@ -51,8 +51,8 @@ def test_a_finding_at_another_unit_leaves_each_unit_charge(
     added: Finding,
 ) -> None:
     unit = str(added.path)
-    before = by_place(FrozenList(map(at_path, findings)))
-    after = by_place(FrozenList(map(at_path, (*findings, added))))
+    before = by_place(FrozenList(at_path(hit) for hit in findings))
+    after = by_place(FrozenList(at_path(hit) for hit in (*findings, added)))
     assert others(after, place=unit) == others(before, place=unit)
 
 
