@@ -1,10 +1,9 @@
-import sys
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TextIO, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.schema import FrozenJsonValue
-from std.codec import as_type, json
+from std.codec import as_type, decode_text, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -12,12 +11,12 @@ from std.collections import (
     OrderedSequence,
 )
 from std.command import command_status
-from std.effect import Steps, do, settled
+from std.effect import Steps, collected, do, effect, settled, threaded
+from std.files import FileKind, file_kind, read_bytes
 from std.result import Err, Ok, Result
-from std.runtime import run
 from std.schema import Malformed
 
-from standards_typescript.languages.typescript import COMPILER, TSGOLINT
+from standards_typescript.languages.typescript import COMPILER
 from standards_typescript.rules.tsgolint import (
     FileRules,
     Headless,
@@ -107,30 +106,50 @@ def resolved_files(config: ResolvedConfig) -> Iterator[PurePosixPath]:
     return map(PurePosixPath, config.get("files", ()))
 
 
-def read(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    return path.read_bytes().decode().replace("\r\n", "\n")
+@effect
+async def read(path: Path) -> Result[str | None, Malformed | OSError]:
+    match await file_kind(path):
+        case Err(FileNotFoundError() | NotADirectoryError()):
+            return Ok(None)
+        case Err(error):
+            return Err(error)
+        case Ok(FileKind.REGULAR):
+            match await read_bytes(path):
+                case Err(error):
+                    return Err(error)
+                case content:
+                    return decode_text(content.value) >> normalized_text
+        case _:
+            return Ok(None)
 
 
-def overlaid(
+def normalized_text(text: str) -> str:
+    return text.replace("\r\n", "\n")
+
+
+@effect
+async def overlaid(
     launch: Launch,
     *,
     original: Path,
     cwd: Path,
-) -> Result[Overlay, Malformed]:
+) -> Result[Overlay, Malformed | OSError]:
     paths = (
         Path(launch.merged),
         original,
         Path(launch.included),
         Path(launch.resolved),
     )
-    match FrozenList(read(path) for path in paths):
-        case (
-            str() as merged,
-            str() as compiler,
-            str() as included,
-            str() as resolved,
+    match await collected(map(read, paths)):
+        case Err(error):
+            return Err(error)
+        case Ok(
+            (
+                str() as merged,
+                str() as compiler,
+                str() as included,
+                str() as resolved,
+            )
         ):
             return Ok(
                 Overlay(
@@ -152,11 +171,6 @@ def overlaid(
             return Err(Malformed(message=missing))
 
 
-def refused(error: Malformed) -> int:
-    _ = sys.stderr.write(f"{TSGOLINT}: {error.message}\n")
-    return 1
-
-
 @do
 def tsgolint(
     text: str,
@@ -167,10 +181,9 @@ def tsgolint(
 ) -> Steps[int, Malformed | OSError]:
     launch = yield from settled(json.decode(text) >> as_type[Launch])
     original = cwd / COMPILER
-    found = yield from settled(overlaid(launch, original=original, cwd=cwd))
-    headless = (
-        json.decode(stdin.read()) >> as_type[HeadlessPayload] >> headless_of
-    )
+    found = yield from overlaid(launch, original=original, cwd=cwd)
+    incoming = yield from threaded(stdin.read, catching=OSError)
+    headless = json.decode(incoming) >> as_type[HeadlessPayload] >> headless_of
     outcome = yield from settled(overlay(found, headless=headless))
     for payload in outcome.lines:
         if status := (
@@ -180,31 +193,20 @@ def tsgolint(
     return outcome.status
 
 
-def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
-    if given:
-        launcher, *flags = given
-        settings = cwd / f"{launcher}.json"
-        if settings.is_file():
-            text = settings.read_text(encoding="utf-8")
-            flow = (
-                tsgolint(
-                    text, flags=FrozenList(flags), stdin=stdin, cwd=cwd
-                ).on(Malformed)
-                | refused
-            )
-            match flow > run:
-                case Err(error):
-                    raise error
-                case completed:
-                    return completed.value
-    told = (
-        f"{TSGOLINT}: run it through the TypeScript lint, which gives"
-        " it the file of its settings\n"
+@do
+def requested(
+    given: OrderedSequence[str],
+    *,
+    stdin: TextIO,
+    cwd: Path,
+) -> Steps[int | None, Malformed | OSError]:
+    if not given:
+        return None
+    launcher, *flags = given
+    settings = yield from read(cwd / f"{launcher}.json")
+    if settings is None:
+        return None
+    status = yield from tsgolint(
+        settings, flags=FrozenList(flags), stdin=stdin, cwd=cwd
     )
-    _ = sys.stderr.write(told)
-    return 2
-
-
-def main() -> int:
-    _, *given = sys.argv
-    return launched(FrozenList(given), stdin=sys.stdin, cwd=Path.cwd())
+    return status

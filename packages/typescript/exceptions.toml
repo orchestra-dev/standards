@@ -2,8 +2,6 @@
 path = "src/standards_typescript/**/*.py"
 rule = "direct-io"
 names = [
-    "standards_typescript.languages.tsgolint.launched",
-    "standards_typescript.languages.tsgolint.read",
     "standards_typescript.languages.typescript.carried",
     "standards_typescript.languages.typescript.compiler_config",
     "standards_typescript.languages.typescript.completed",
