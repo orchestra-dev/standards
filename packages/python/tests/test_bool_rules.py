@@ -1,10 +1,8 @@
 from ast import parse
-from json import dumps
 from pathlib import Path, PurePosixPath
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
-from standards_testkit.helpers import ok
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -18,14 +16,10 @@ from standards_python.languages.ruff_policy import (
     Probe,
     policy_findings,
 )
-from standards_python.languages.tool_reports import (
-    Location,
-    RuffFinding,
-    ruff_violations,
-)
 from standards_python.rules import ruff_booleans
 from standards_python.rules.bool_rules import RecordForm, findings
 from standards_python.rules.catalog import BOOL_FIELD, BOOL_PARAMETER
+from standards_python.rules.tool_output import RuffViolation
 
 
 @pytest.mark.parametrize(
@@ -239,22 +233,6 @@ def test_ruff_exempts_only_std_boolean_payload_sites(tmp_path: Path) -> None:
     )
 
 
-def positional_value_at(
-    file: Path,
-    *,
-    code: str,
-    row: int,
-    column: int,
-) -> RuffFinding:
-    return RuffFinding(
-        code=code,
-        name=None,
-        message="boolean positional argument",
-        filename=str(file),
-        location=Location(row=row, column=column),
-    )
-
-
 @pytest.mark.parametrize("probe", FrozenList((Probe.ACTIVE, Probe.UNEXCEPTED)))
 def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
     tmp_path: Path,
@@ -263,24 +241,20 @@ def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
     file = PurePosixPath("program.py")
     statement = "label = 'é'; other(True); Start(False)\n"
     text = "from std.result import Ok as Start\n" + statement
-    report = dumps((
-        positional_value_at(
-            tmp_path / file,
+    violations = FrozenList(
+        RuffViolation(
+            path=file,
             code="FBT003",
-            row=2,
-            column=statement.index("True") + 1,
-        ),
-        positional_value_at(
-            tmp_path / file,
-            code="FBT003",
-            row=2,
-            column=statement.index("False") + 1,
-        ),
-    ))
+            name=None,
+            message="boolean positional argument",
+            line=2,
+            column=statement.index(literal) + 1,
+        )
+        for literal in ("True", "False")
+    )
 
-    decoded = ok(ruff_violations(report, root=tmp_path))
     remaining = policy_findings(
-        decoded,
+        violations,
         policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
         root=tmp_path,
         sources=FrozenOrderedDict.of({file: text}),

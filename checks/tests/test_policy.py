@@ -1,6 +1,5 @@
 import re
 from dataclasses import replace
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
@@ -27,7 +26,7 @@ from checks.base.exceptions import (
 )
 from checks.base.schema import Wanted
 from checks.base.values import Finding, Outcome
-from checks.languages.policies import Standard, standard_run, standard_wanted
+from checks.languages.policies import Standard, policy_judged
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.drift import Configuration, Snapshot, drift
 from checks.rules.repository.policy import (
@@ -42,8 +41,6 @@ from checks.rules.repository.policy import (
 )
 from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
-from checks.runtime import schemas
-from checks.runtime.package import Readers
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
@@ -168,18 +165,16 @@ STANDARD: Final = Standard(
     configuration=FAKE,
     drift=drifted,
     wanted=nothing_wanted,
-    readers=Readers(parse=parse, findings=findings, suppressions=suppressions),
+    parse=parse,
+    findings=findings,
+    suppressions=suppressions,
 )
 SHARED: Final = FrozenOrderedDict.of({"tool.cfg": "", f"{STD}/tool.cfg": ""})
 
 
 def run(policy: Policy, texts: OrderedMapping[str, str]) -> Outcome:
     shared = FrozenOrderedDict.of({**SHARED, **texts})
-    held = schemas.staged(
-        schemas.DECODERS,
-        want=partial(standard_wanted, policy, standard=STANDARD, found=shared),
-    )
-    return ok(standard_run(policy, standard=STANDARD, found=shared, held=held))
+    return ok(policy_judged(policy, standard=STANDARD, found=shared))
 
 
 def checked(

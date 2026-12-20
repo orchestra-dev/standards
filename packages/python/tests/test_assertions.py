@@ -1,3 +1,4 @@
+from importlib.resources import files
 from sys import executable
 from typing import Final
 lazy from pathlib import Path
@@ -6,8 +7,8 @@ from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
 from std.collections import FrozenList, OrderedSequence
 
-from standards_python.languages.python import STANDARD
 from standards_python.languages.tool_reports import RuffFinding
+from standards_python.rules.drift import PYTHON_STANDARD
 
 UNITTEST: Final = """\
 import unittest
@@ -35,7 +36,7 @@ def ruff_codes(folder: Path, text: str) -> OrderedSequence[str | None]:
         "check",
         "--no-cache",
         "--config",
-        STANDARD.as_posix(),
+        str(files("standards_python") / PYTHON_STANDARD),
         "--output-format",
         "json",
         str(path),

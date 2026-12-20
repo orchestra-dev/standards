@@ -1,15 +1,11 @@
 from json import dumps
 from pathlib import PurePosixPath, PureWindowsPath
-from re import search
 from typing import Final
 
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.result import Err
-from std.schema import Malformed
 
-from standards_typescript.languages import payloads
 from standards_typescript.languages.typescript import (
     oxlint_templates,
     stryker_templates,
@@ -21,8 +17,6 @@ from standards_typescript.rules.tool_config import (
     OXLINT_AUDIT_IMPORTS,
     OXLINT_IMPORTS,
     OxlintSetup,
-    StrykerConfig,
-    StrykerFields,
     StrykerSetup,
     file_url,
     oxlint_config,
@@ -34,7 +28,6 @@ from tests.texts import (
     mutation_exclusions,
     oxlint_read,
     refusal,
-    stryker_config_of,
 )
 from tests.web_fixtures import web_fixture
 
@@ -267,51 +260,6 @@ def test_mutation_rejects_an_invalid_layer_map() -> None:
         "layers.json": '[{"layer": "Shell", "folder": ".", "path": "src/main.ts"}]',
     })
     assert refusal(mutation_exclusions(layers)).startswith("layers.json:")
-
-
-def test_a_stryker_config_rejects_non_string_globs() -> None:
-    assert search(
-        r"^stryker\.json: .*mutate",
-        refusal(
-            stryker_config_of(
-                dumps(
-                    FrozenOrderedDict.of({"mutate": FrozenList(("src/**", 3))}),
-                    default=dict,
-                ),
-                path=PurePosixPath("stryker.json"),
-            ),
-        ),
-    )
-
-
-def test_a_missing_stryker_config_reads_as_empty() -> None:
-    assert ok(stryker_config_of(None)) == StrykerConfig(
-        fields=StrykerFields(),
-        mutate=FrozenList(),
-        vitest=FrozenOrderedDict(),
-    )
-
-
-def test_a_stryker_config_reads_its_globs_and_vitest() -> None:
-    text = dumps(
-        FrozenOrderedDict.of({
-            "mutate": FrozenList(("src/**",)),
-            "vitest": FrozenOrderedDict.of({"configFile": "v.ts"}),
-        }),
-        default=dict,
-    )
-    config = ok(stryker_config_of(text))
-    assert config == StrykerConfig(
-        fields=ok(payloads.decode_stryker(text)),
-        mutate=FrozenList(("src/**",)),
-        vitest=FrozenOrderedDict.of({"configFile": "v.ts"}),
-    )
-
-
-def test_a_malformed_stryker_config_is_named_by_its_default_path() -> None:
-    assert refusal(
-        tool_config.stryker_config_of(Err(Malformed(message="bad"))),
-    ).startswith("stryker.config.json: ")
 
 
 def test_a_file_url_escapes_all_but_a_windows_drive() -> None:

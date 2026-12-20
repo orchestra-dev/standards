@@ -2,12 +2,11 @@ import sys
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable, Iterator
+lazy from collections.abc import Callable
 
 import pytest
 from checks.base import ast_grep
 from checks.base.git_index import File, matching
-from checks.base.modules import module_name
 from checks.base.sides import language_of
 from checks.base.values import Outcome
 from checks.languages.automation import STEP_FILES
@@ -15,7 +14,7 @@ from checks.languages.judging import readable
 from checks.languages.policies import policy_judged
 from checks.languages.tracked_files import declared_coverage
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import Finished
+from checks.plan.declaration import NO_TOOLS, Finished
 from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
@@ -30,8 +29,8 @@ from standards_testkit.helpers import (
     ok,
     posix_paths,
 )
-from standards_testkit.recorded import overlaid
-from standards_testkit.worktrees import tracked_project
+from standards_testkit.recorded import PROJECT, overlaid, portable
+from standards_testkit.worktrees import tracked_project, write
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -40,47 +39,28 @@ from std.collections import (
 )
 from std.result import Ok
 from std.runtime import run
-lazy from checks.plan.declaration import Invocation
+lazy from checks.plan.declaration import Context, Invocation
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import python, unused
-from standards_python.languages.payloads import decode_pyproject
-from standards_python.languages.sourced import PYPROJECT, indexed
-from standards_python.languages.tool_reports import ruff_violations
-from standards_python.rules import (
-    banned,
-    cli_main,
-    immutability,
-    purity,
-    structure,
-    vendor_calls,
-)
+from standards_python.languages import python
+from standards_python.rules import banned
 from standards_python.rules.catalog import FAILURE_OVERLAP, PYTHON_CODE
-from standards_python.rules.pyproject import Pyproject, load_pyproject
-from standards_python.rules.tool_output import lint_outcome, ruff_finding
-from standards_python.rules.vulture import pairs_tests
-from tests.cases import CASES, EXAMPLE, SCANS
+from tests.cases import CASES, EXAMPLE, PYPROJECT, SCANS
 
 type Project = OrderedMapping[str, str]
 type Judge = Callable[[Case, Project], Outcome]
 
-ROOT: Final = "/project"
-STD_CORE: Final = FrozenList(
-    map(module_name, ("std.collections", "std.record", "std.schema")),
-)
-
-
-def python_files(project: Project, *sides: str) -> Iterator[PurePosixPath]:
-    return (
-        path
-        for entry in project
-        if PYTHON_CODE.side(path := PurePosixPath(entry)) in sides
-    )
+TRUSTED: Final = """
+[tool.standards]
+pure = ["std.collections", "std.record", "std.schema"]
+"""
 
 
 def files(project: Project) -> OrderedSequence[PurePosixPath]:
-    return FrozenList(python_files(project, "sources", "tests"))
+    return FrozenList(
+        path for path in posix_paths(project) if PYTHON_CODE.holds(path)
+    )
 
 
 def among(
@@ -91,55 +71,6 @@ def among(
         (path, text)
         for path in paths
         if (text := project.get(path.as_posix())) is not None
-    )
-
-
-def declared(project: Project) -> Pyproject:
-    text = project.get(PYPROJECT.as_posix())
-    return ok(
-        load_pyproject(decode_pyproject(text) if text is not None else None),
-    )
-
-
-def immutable(_: Case, project: Project) -> Outcome:
-    return immutability.run(
-        among(project, files(project)),
-        exceptions=excepted(project),
-        index=partial(indexed, root=Path(ROOT)),
-    )
-
-
-def pure(_: Case, project: Project) -> Outcome:
-    found = among(project, files(project))
-    return purity.run(
-        declared(project),
-        sources=found,
-        exceptions=excepted(project),
-        trusted=STD_CORE,
-    )
-
-
-def launched(_: Case, project: Project) -> Outcome:
-    return cli_main.run(
-        declared(project),
-        sources=among(project, files(project)),
-        exceptions=excepted(project),
-    )
-
-
-def guarded(_: Case, project: Project) -> Outcome:
-    return vendor_calls.run(
-        declared(project),
-        sources=among(project, files(project)),
-        exceptions=excepted(project),
-        standard=python.STANDARD_MODULES,
-    )
-
-
-def structured(_: Case, project: Project) -> Outcome:
-    return structure.run(
-        among(project, files(project)),
-        exceptions=excepted(project),
     )
 
 
@@ -162,39 +93,27 @@ def scanned(case: Case, project: Project) -> Outcome:
     )
 
 
-def swept(_: Case, project: Project) -> Outcome:
-    paths = files(project)
-    found = excepted(project)
-    paired = pairs_tests("sources", entries=found.entries, paths=paths)
-    reach = unused.Reach(
-        callers=FrozenList(),
-        tests=FrozenList(python_files(project, "sources")) if paired else None,
-        loaded=unused.loaded_names(
-            declared(project),
-            paths=paths,
-            sources=FrozenOrderedDict(
-                (PurePosixPath(path), text) for path, text in project.items()
-            ),
-        ),
-    )
-    return unused.swept(
-        "sources",
-        paths=paths,
-        reach=reach,
-        sources=FrozenOrderedDict(
-            (PurePosixPath(path), text) for path, text in project.items()
-        ),
-        excepted=found,
-    )
-
-
-def linted(case: Case, project: Project) -> Outcome:
+def linted(
+    case: Case,
+    *,
+    given: Context,
+    paths: OrderedSequence[PurePosixPath],
+) -> Outcome:
     ruff = case.recorded.get("ruff.json")
     assert ruff is not None
-    violations = ok(ruff_violations(ruff.text, root=Path(ROOT)))
-    found = FrozenList(map(ruff_finding, violations))
-    assert not excepted(project).entries
-    return lint_outcome(found, status=ruff.status, stale=Outcome())
+    report = portable(
+        ruff.text,
+        places=FrozenOrderedDict.of({PROJECT: given.project.as_posix()}),
+    )
+    write(given.logs, files=FrozenOrderedDict.of({"ruff.json": report}))
+    judged = python.lint_judged(
+        given,
+        configs=ok(python.lint_configs(given, sources=paths)),
+        sources=paths,
+        status=ruff.status,
+    )
+    assert isinstance(judged, Outcome)
+    return judged
 
 
 def shared_text(project: Project, path: PurePosixPath) -> str | None:
@@ -222,7 +141,6 @@ def policed(_: Case, project: Project) -> Outcome:
         policy_judged(
             asked,
             standard=python.STANDARD_POLICY,
-            decoders=python.DECODERS,
             found=found,
         ),
     )
@@ -292,18 +210,11 @@ def actionlinted(case: Case, project: Project) -> Outcome:
 
 
 JUDGES: Final = FrozenOrderedDict[str, Judge]((
-    ("cli-main", launched),
     ("exceptions", policed),
-    ("guarded-vendor-calls", guarded),
-    ("immutability", immutable),
-    ("lint", linted),
     ("markdown", budgeted),
     ("mode", executable),
     ("parts", covered),
-    ("purity", pure),
     ("rules", scanned),
-    ("structure", structured),
-    ("unused", swept),
     ("workflows", actionlinted),
 ))
 
@@ -315,20 +226,29 @@ def checker(invocation: Invocation) -> Finished:
 
 
 def judged(case: Case, project: Project, *, root: Path) -> Outcome:
-    if case.check == FAILURE_OVERLAP:
-        given = shells.real(
-            tracked_project(root / "project", files=project),
-            tools=shells.faked(checker),
-        )
-        return ok(
-            run(
-                python.failure_overlap_judged(given, files=files(project)),
-                core_limit=1,
-            )
-        )
-    judge = JUDGES.get(case.check)
-    assert judge is not None
-    return judge(case, project)
+    if judge := JUDGES.get(case.check):
+        return judge(case, project)
+    if case.check == "purity":
+        write(root / "std", files=FrozenOrderedDict.of({PYPROJECT: TRUSTED}))
+        source = '\n[tool.uv.sources]\nstd = { path = "../std" }\n'
+        configured = FrozenOrderedDict.of(project) | FrozenOrderedDict.of({
+            PYPROJECT: project.get(PYPROJECT, "") + source,
+        })
+    else:
+        configured = project
+    folder = tracked_project(root / "project", files=configured)
+    given = shells.real(
+        folder,
+        tools=shells.faked(checker)
+        if case.check == FAILURE_OVERLAP
+        else NO_TOOLS,
+    )
+    paths = files(project)
+    if case.check == "lint":
+        return linted(case, given=given, paths=paths)
+    rule = python.rules(given).get(case.check)
+    assert rule is not None
+    return ok(run(rule.judge(given, files=paths), core_limit=1))
 
 
 @pytest.mark.parametrize(

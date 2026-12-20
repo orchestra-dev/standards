@@ -22,10 +22,9 @@ from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import payloads, typescript
+from standards_typescript.languages import typescript
 from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit, LintRule
+from standards_typescript.rules.staleness import Audit
 from tests import texts
 from tests.cases import SCANS
 
@@ -68,8 +67,8 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
         return Ok(Outcome())
     imported = "oxlint-audit-imports.json" in case.recorded
     rules = case.recorded.get("oxlint-rules.json")
-    found = LintAudit(
-        main=audit(case, "oxlint-audit.json", "oxlint-audit-files"),
+    found = typescript.lint_audit(
+        audit(case, "oxlint-audit.json", "oxlint-audit-files"),
         imports=audit(
             case,
             "oxlint-audit-imports.json",
@@ -77,10 +76,7 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
         )
         if imported
         else None,
-        untyped_rules=payloads.decode_lint_rules(rules.text)
-        >> FrozenList[LintRule]
-        if rules
-        else None,
+        rules=rules.text if rules else None,
     )
     return staleness.lint(found, files=scripts(project), exceptions=exceptions)
 
@@ -176,8 +172,9 @@ def shared_text(
 
 
 def validated(case: Case, project: Project) -> Outcome:
-    inspection = payloads.decode_inspection(text(case, INSPECTION))
-    match found := oxlint_validate(inspection, exceptions=excepted(project)):
+    match found := typescript.inspection_outcome(
+        text(case, INSPECTION), exceptions=excepted(project)
+    ):
         case Err(error):
             return Outcome(
                 lines=FrozenList((f"exceptions: {error.message}",)),
@@ -230,7 +227,6 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
     outcome = yield from policy_judged(
         asked,
         standard=typescript.STANDARD_POLICY,
-        decoders=typescript.DECODERS,
         found=found,
     )
     return outcome

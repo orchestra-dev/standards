@@ -9,7 +9,7 @@ from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet
 
 from standards_rust.languages.resolved import AnalysisMode, analysed
-from tests.test_resolved_fixtures import MANIFEST, crate
+from tests.crates import MANIFEST, crate
 
 
 def test_enum_inventory_reports_resolved_macro_and_from_conversions(

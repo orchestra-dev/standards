@@ -508,3 +508,14 @@ CASES: Final = FrozenList((
         FrozenOrderedDict.of({SCAN: ""}),
     ),
 ))
+
+
+COMPILER_CASES: Final = FrozenList(
+    case for case in CASES if case.check == RESOLVED
+)
+POLICY_CASES: Final = FrozenList(
+    case for case in CASES if case.check == "exceptions"
+)
+TOOL_CASES: Final = FrozenList(
+    case for case in CASES if case.check not in {RESOLVED, "exceptions"}
+)

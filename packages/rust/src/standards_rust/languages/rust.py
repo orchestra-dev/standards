@@ -54,7 +54,7 @@ from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
-from checks.runtime.package import Package, Readers, Teaching
+from checks.runtime.package import Package, Teaching
 from checks.runtime.pool import granted
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
@@ -74,7 +74,6 @@ from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
-lazy from checks.base.schema import Wanted
 lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSet
 
@@ -88,6 +87,7 @@ from standards_rust.languages.payloads import (
     decode_mutants,
     decode_mutation_report,
     decode_nextest_list,
+    staged,
 )
 from standards_rust.languages.units import (
     API,
@@ -205,22 +205,13 @@ STANDARD_POLICY: Final = policies.Standard(
     configuration=replace(RUST, home=HOME.as_posix()),
     drift=rust_drift,
     wanted=rust_wanted,
-    readers=Readers(
-        parse=parse,
-        findings=rust_sources,
-        suppressions=suppressions,
-    ),
+    parse=parse,
+    findings=rust_sources,
+    suppressions=suppressions,
+    decoders=DECODERS,
 )
 
 NO_EXTRA: Final = FrozenOrderedDict[str, str]()
-
-
-def known(wanted: Iterable[Wanted]) -> Records:
-    return schemas.known(DECODERS, wanted=wanted)
-
-
-def staged(want: schemas.Want) -> Records:
-    return schemas.staged(DECODERS, want=want)
 
 
 MANIFEST: Final = PurePosixPath("Cargo.toml")
@@ -1895,7 +1886,6 @@ def checks(context: Context) -> FrozenList[Check]:
                 policy=partial(
                     defer(policies.policed),
                     standard=STANDARD_POLICY,
-                    decoders=DECODERS,
                 ),
                 scan=partial(
                     defer(scanning.scanned),

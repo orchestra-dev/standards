@@ -2,7 +2,6 @@ from functools import partial
 from typing import Final
 lazy from collections.abc import Iterable
 
-from checks.languages.policies import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
 from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok
@@ -16,9 +15,8 @@ from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
 lazy from checks.base.values import Outcome
-lazy from checks.rules.repository.policy import Policy
 
-from standards_rust.languages import payloads, rust
+from standards_rust.languages import payloads
 from standards_rust.rules import (
     api,
     cargo,
@@ -41,8 +39,6 @@ lazy from standards_rust.rules.clippy import ClippyConfig
 lazy from standards_rust.rules.layering import Layers
 
 DECODERS: Final = payloads.DECODERS
-known: Final = rust.known
-staged: Final = rust.staged
 
 
 CARGO_METADATA: Final = TypeAdapter[MetadataPayload](MetadataPayload)
@@ -70,15 +66,7 @@ def read_metadata(text: str | None) -> CargoMetadata:
 
 
 def cargo_known(text: str) -> Records:
-    return staged(partial(cargo_wanted, text))
-
-
-def policy_run(asked: Policy, texts: OrderedMapping[str, str]) -> Outcome:
-    standard = rust.STANDARD_POLICY
-    held = staged(
-        partial(standard_wanted, asked, standard=standard, found=texts),
-    )
-    return ok(standard_run(asked, standard=standard, found=texts, held=held))
+    return payloads.staged(partial(cargo_wanted, text))
 
 
 def clippy_config(text: str) -> ClippyConfig:
@@ -115,7 +103,7 @@ def api_run(
         api.run(
             documents,
             exceptions=exceptions,
-            records=staged(partial(api.wanted, documents)),
+            records=payloads.staged(partial(api.wanted, documents)),
             completed=completed,
         ),
     )

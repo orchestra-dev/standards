@@ -13,8 +13,8 @@ from std.collections import (
 )
 
 from standards_rust.rules.drift import RUST
+from tests.policies import policy_run
 from tests.serde_samples import CODEC, FIXTURE, OTHER
-from tests.texts import policy_run
 
 DECLARATIONS: Final = """\
 type Pair = ((Cell, Cursor), (Note,));

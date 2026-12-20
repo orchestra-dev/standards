@@ -1,14 +1,11 @@
 from typing import Final
 
-from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.catalog import RUST_RULES
-from standards_rust.rules.drift import RUST
 from standards_rust.rules.sources import rust_source
 from standards_rust.rules.syntax import assertion_issues, type_issues
-from tests.texts import clippy_config, policy_run
+from tests.texts import clippy_config
 
 BANS: Final = clippy_config(
     'disallowed-types = [{ path = "serde_json::Value", reason = "fix: use a declared type" }]',
@@ -38,27 +35,6 @@ fn packet() {
     assert first.message == (
         "[record-format] uses a disallowed type `serde_json::Value`; fix: use a declared type"
     )
-
-
-def test_required_external_value_has_a_file_scoped_exception() -> None:
-    source = "fn packet() { let _ = serde_json::Value::Null; }"
-    result = policy_run(
-        Policy(
-            configuration=RUST,
-            standards="/std",
-            files=posix_paths(("vendor.rs", "internal.rs")),
-        ),
-        FrozenOrderedDict.of({
-            "vendor.rs": source,
-            "internal.rs": source,
-            "exceptions.toml": entry("vendor.rs", rule="record-format"),
-            "/std/config/clippy.toml": 'disallowed-types = [{ path = "serde_json::Value" }]',
-        }),
-    )
-    assert result.status == 1
-    diagnostic, summary = result.lines
-    assert diagnostic.startswith("internal.rs:1:")
-    assert summary == "Found 1 issues"
 
 
 def test_every_record_format_crate_is_checked_and_others_are_not() -> None:
@@ -164,25 +140,6 @@ def test_assertions_are_checked_only_in_rust_files() -> None:
     assert not FrozenList(
         assertion_issues(FrozenOrderedDict.of({"README.md": source})),
     )
-
-
-def test_the_policy_reports_an_assert_over_an_inequality() -> None:
-    result = policy_run(
-        Policy(
-            configuration=RUST,
-            standards="/std",
-            files=posix_paths(("src/lib.rs",)),
-        ),
-        FrozenOrderedDict.of({
-            "src/lib.rs": "fn f() { assert!(left != right); }",
-            "/std/config/clippy.toml": "",
-        }),
-    )
-    assert result.status == 1
-    diagnostic, summary = result.lines
-    assert diagnostic.startswith("src/lib.rs:1:")
-    assert "[assert-comparison]" in diagnostic
-    assert summary == "Found 1 issues"
 
 
 def test_an_exception_may_name_assert_comparison() -> None:

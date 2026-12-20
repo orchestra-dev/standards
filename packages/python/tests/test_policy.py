@@ -8,7 +8,7 @@ from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from standards_python.languages.python import HOME, STANDARD_POLICY
-from tests.texts import policy_run
+from tests.policies import policy_run
 
 STD: Final = "C:/standards"
 PYTHON: Final = STANDARD_POLICY.configuration
