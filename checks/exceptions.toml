@@ -58,8 +58,6 @@ names = [
     "checks.runtime.runner.noted",
     "checks.runtime.runner.outside_commit",
     "checks.runtime.runner.stepped",
-    "checks.runtime.temp.logs_in",
-    "checks.runtime.temp.made",
     "checks.runtime.temp.signal_process",
     "checks.runtime.temp.stale",
     "checks.runtime.temp.swept",

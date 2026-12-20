@@ -86,6 +86,122 @@ def test_a_process_is_owned_only_by_its_with_item() -> None:
     ) == (("acquire-in-with", 4),)
 
 
+@pytest.mark.parametrize(
+    ("step", "fix"),
+    FrozenList((
+        ("make()", "temp_directory"),
+        ("launch(path, argv, env)", "waitpid"),
+        ("os.posix_spawnp(path, argv, env)", "waitpid"),
+        ("lock(fd, ex | locks.LOCK_NB)", "LOCK_UN"),
+        ("lock(fd, locks.LOCK_SH)", "LOCK_UN"),
+        ("Worker(target=job).start()", "std"),
+    )),
+)
+def test_unnamed_resources_need_an_api_specific_cleanup(
+    step: str,
+    fix: str,
+) -> None:
+    text = (
+        "import os\n"
+        "from os import posix_spawn as launch\n"
+        "from tempfile import mkdtemp as make\n"
+        "from threading import Thread as Worker\n"
+        "import fcntl as locks\n"
+        "from fcntl import flock as lock, LOCK_EX as ex\n"
+        "async def execute():\n"
+        f"    {step}\n"
+    )
+    (finding,) = checked(text).findings
+    assert finding.rule == "acquire-in-with"
+    assert fix in finding.message
+
+
+PUBLIC_RESOURCES: Final = (
+    "import fcntl as locks\n"
+    "from os import posix_spawnp as spawn, waitpid as wait\n"
+    "from tempfile import mkdtemp as make\n"
+    "from shutil import rmtree as remove\n"
+    "from contextlib import asynccontextmanager\n"
+    "@asynccontextmanager\n"
+    "async def owner(fd):\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("acquire", "name", "release"),
+    FrozenList((
+        ("folder = make()", "folder", "remove(folder)"),
+        ("pid = spawn(path, argv, env)", "pid", "wait(pid, 0)"),
+        (
+            "locks.flock(fd, locks.LOCK_EX)",
+            "fd",
+            "locks.flock(fd, locks.LOCK_UN)",
+        ),
+    )),
+)
+def test_the_manager_releases_the_resource_it_yields(
+    acquire: str,
+    name: str,
+    release: str,
+) -> None:
+    body = f"    {acquire}\n    try:\n        yield {name}\n    finally:\n"
+    managed = PUBLIC_RESOURCES + body
+    assert checked(managed + f"        {release}\n").findings == ()
+    mismatched = release.replace(f"({name}", "(other")
+    (finding,) = checked(managed + f"        {mismatched}\n").findings
+    assert finding.rule == "acquire-in-with"
+
+
+def test_closing_the_owned_descriptor_releases_its_lock() -> None:
+    managed = (
+        "from contextlib import asynccontextmanager\n"
+        "import os\n"
+        "from os import close\n"
+        "import fcntl\n"
+        "@asynccontextmanager\n"
+        "async def granted(path):\n"
+        "    slot = os.open(path, os.O_RDWR)\n"
+        "    try:\n"
+        "        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+        "        yield slot\n"
+        "    finally:\n"
+        "        close(slot)\n"
+    )
+    assert checked(managed).findings == ()
+    for broken in (
+        managed.replace("close(slot)", "close(other)"),
+        managed.replace("flock(slot", "flock(other"),
+        managed.replace("yield slot", "slot = other\n        yield slot"),
+    ):
+        (finding,) = checked(broken).findings
+        assert finding.rule == "acquire-in-with"
+
+
+def test_nonblocking_wait_does_not_prove_the_child_has_exited() -> None:
+    text = PUBLIC_RESOURCES + (
+        "    pid = spawn(path, argv, env)\n"
+        "    try:\n"
+        "        yield pid\n"
+        "    finally:\n"
+        "        wait(pid, flags)\n"
+    )
+    (finding,) = checked(text).findings
+    assert finding.rule == "acquire-in-with"
+
+
+def test_unlock_and_shadowed_factories_do_not_acquire_resources() -> None:
+    text = (
+        "from fcntl import flock, LOCK_UN\n"
+        "from threading import Thread\n"
+        "from tempfile import mkdtemp\n"
+        "def leave(fd, Thread, mkdtemp):\n"
+        "    flock(fd, LOCK_UN)\n"
+        "    Thread().start()\n"
+        "    mkdtemp()\n"
+    )
+    assert checked(text).findings == ()
+
+
 def test_shell_methods_use_injected_effects_after_construction() -> None:
     text = (
         "from time import time as clock\n"

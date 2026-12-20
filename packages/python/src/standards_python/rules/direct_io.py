@@ -4,9 +4,12 @@ from ast import (
     Assign,
     AsyncFunctionDef,
     Attribute,
+    BinOp,
+    BitOr,
     Call,
     ClassDef,
     Compare,
+    Constant,
     Del,
     DictComp,
     Expr,
@@ -511,6 +514,23 @@ def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
 
 
 SQLITE: Final = "sqlite3.connect"
+DIRECTORY: Final = "tempfile.mkdtemp"
+SPAWNS: Final = FrozenOrderedSet(("os.posix_spawn", "os.posix_spawnp"))
+FLOCK: Final = "fcntl.flock"
+UNLOCK: Final = "fcntl.LOCK_UN"
+THREAD_START: Final = "threading.Thread.start"
+CLEANUP: Final = FrozenOrderedDict.of({
+    DIRECTORY: "use `std.files.temp_directory` for scoped work. For output that the caller keeps, use `std.files.allocate_directory` and give the caller responsibility for cleanup",
+    FLOCK: "use `std.files.locked` or unlock the same descriptor with `fcntl.LOCK_UN` in the context manager's `finally` block",
+    THREAD_START: "compose the work with `std.effect` so its owner waits for it to finish",
+    **FrozenOrderedDict(
+        (
+            name,
+            "use `std.command.command` or reap the child with `os.waitpid(pid, 0)` in the context manager's `finally` block",
+        )
+        for name in SPAWNS
+    ),
+})
 CONTEXT_ACQUISITIONS: Final = FrozenOrderedSet((
     "builtins.open",
     "io.open",
@@ -528,6 +548,9 @@ CLOSABLE: Final = FrozenOrderedSet((
     "socket.socket",
     "tempfile.NamedTemporaryFile",
 ))
+
+
+MANAGED_CALLS: Final = FrozenOrderedSet((*CLOSABLE, *SPAWNS, DIRECTORY))
 
 
 def owned_call(node: expr, *, bindings: Bindings) -> Call | None:
@@ -571,10 +594,69 @@ def closes(node: stmt, *, name: str) -> bool:
             return False
 
 
-def releases(block: stmt, *, name: str) -> bool:
+def unlocks(node: expr, *, bindings: Bindings) -> bool:
+    match node:
+        case BinOp(left=left, op=BitOr(), right=right):
+            return unlocks(left, bindings=bindings) or unlocks(
+                right, bindings=bindings
+            )
+        case _:
+            return reference(node, bindings=bindings) == UNLOCK
+
+
+def acquired_api(call: Call, *, bindings: Bindings) -> str:
+    match call.func:
+        case Attribute(value=Call(func=builder), attr="start") if (
+            reference(builder, bindings=bindings) == "threading.Thread"
+        ):
+            return THREAD_START
+        case callee:
+            api = resolved(callee, bindings=bindings)
+    match call.args:
+        case [_, flags] if api == FLOCK and unlocks(flags, bindings=bindings):
+            return ""
+        case _:
+            return api
+
+
+def cleanup_matches(
+    node: stmt,
+    *,
+    name: str,
+    api: str,
+    bindings: Bindings,
+) -> bool:
+    if api in CLOSABLE:
+        return closes(node, name=name)
+    match node:
+        case Expr(
+            value=Call(
+                func=callee, args=[Name(id=target), *arguments], keywords=[]
+            )
+        ) if target == name:
+            fn = reference(callee, bindings=bindings)
+        case _:
+            return False
+    match fn, arguments:
+        case "os.waitpid", [Constant(value=0)]:
+            return api in SPAWNS
+        case "shutil.rmtree", []:
+            return api == DIRECTORY
+        case "fcntl.flock", [flags]:
+            return api == FLOCK and unlocks(flags, bindings=bindings)
+        case _:
+            return False
+
+
+def releases(block: stmt, *, name: str, call: Call, bindings: Bindings) -> bool:
     match block:
         case Try(finalbody=[first, *_], body=body, handlers=[], orelse=[]) if (
-            closes(first, name=name)
+            cleanup_matches(
+                first,
+                name=name,
+                api=acquired_api(call, bindings=bindings),
+                bindings=bindings,
+            )
         ):
             return yields_resource(FrozenList(body), name=name)
         case _:
@@ -605,7 +687,11 @@ def acquired(node: stmt, *, bindings: Bindings) -> tuple[str, Call] | None:
         case (
             Assign(targets=[Name(id=name)], value=Call() as call)
             | AnnAssign(target=Name(id=name), value=Call() as call)
-        ) if resolved(call.func, bindings=bindings) in CLOSABLE:
+        ) if resolved(call.func, bindings=bindings) in MANAGED_CALLS:
+            return name, call
+        case Expr(value=Call(args=[Name(id=name), _]) as call) if (
+            acquired_api(call, bindings=bindings) == FLOCK
+        ):
             return name, call
         case _:
             return None
@@ -624,17 +710,59 @@ def manager_owned(
     ):
         return
     for first, second in pairwise(node.body):
+        yield from closed_locks(first, block=second, bindings=body.bindings)
         match acquired(first, bindings=body.bindings):
-            case name, call if releases(second, name=name):
+            case name, call if releases(
+                second, name=name, call=call, bindings=body.bindings
+            ):
                 yield call
             case _:
                 pass
 
 
+def closed_locks(
+    opening: stmt,
+    *,
+    block: stmt,
+    bindings: Bindings,
+) -> Iterator[Call]:
+    match opening, block:
+        case (
+            Assign(targets=[Name(id=name)], value=Call(func=opened)),
+            Try(
+                body=steps,
+                handlers=[],
+                orelse=[],
+                finalbody=[
+                    Expr(
+                        value=Call(func=close, args=[Name(id=fd)], keywords=[])
+                    ),
+                    *_,
+                ],
+            ),
+        ) if (
+            name == fd
+            and reference(opened, bindings=bindings) == "os.open"
+            and reference(close, bindings=bindings) == "os.close"
+            and yields_resource(FrozenList(steps), name=name)
+        ):
+            for step in steps:
+                match acquired(step, bindings=bindings):
+                    case target, call if (
+                        target == name
+                        and acquired_api(call, bindings=bindings) == FLOCK
+                    ):
+                        yield call
+                    case _:
+                        pass
+        case _:
+            pass
+
+
 def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
     match node:
-        case Call(func=callee) if node not in scope.owned:
-            api = resolved(callee, bindings=scope.bindings)
+        case Call() if node not in scope.owned:
+            api = acquired_api(node, bindings=scope.bindings)
         case _:
             return
     if api == SQLITE:
@@ -643,9 +771,9 @@ def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
             "use `with contextlib.closing(sqlite3.connect(...))` or bind"
             " `sqlite3.connect` and `sqlite3.Connection.close` with `key.managed`"
         )
-    elif api in CONTEXT_ACQUISITIONS:
+    elif api in CONTEXT_ACQUISITIONS or api in CLEANUP:
         message = f"`{api}` acquires a resource outside its cleanup scope"
-        note = LIFETIME.note
+        note = CLEANUP.get(api, LIFETIME.note)
     else:
         return
     yield replace(
@@ -683,11 +811,12 @@ METHOD_EFFECTS: Final = FrozenOrderedSet((
     SQLITE,
     "os.getenv",
     "os.popen",
-    "os.posix_spawn",
-    "os.posix_spawnp",
+    *SPAWNS,
     "os.system",
     "time.monotonic",
     "time.monotonic_ns",
+    "time.perf_counter",
+    "time.perf_counter_ns",
     "time.time",
     "time.time_ns",
     *(f"subprocess.{name}" for name in PROCESSES),

@@ -1,7 +1,7 @@
 import os
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from fcntl import LOCK_EX, LOCK_NB, flock
-from itertools import chain, islice
+from itertools import islice
 from os import O_CREAT, O_RDWR, close, process_cpu_count
 from time import sleep
 from typing import Final
@@ -9,7 +9,7 @@ lazy from collections.abc import Callable, Generator, Iterable
 lazy from pathlib import Path
 
 from std.collections import FrozenList
-from std.result import Err, catching
+from std.result import Ok, catching
 lazy from std.collections import OrderedMapping
 
 from checks.runtime.cache import cache_root
@@ -26,25 +26,28 @@ def cores() -> int:
     return process_cpu_count() or 1
 
 
-def held(path: Path) -> FrozenList[int]:
+@contextmanager
+def held(path: Path) -> Generator[int]:
     descriptor = os.open(path, O_RDWR | O_CREAT, 0o600)
-    match locked(descriptor):
-        case Err():
-            close(descriptor)
-            return FrozenList()
-        case _:
-            return FrozenList((descriptor,))
+    try:
+        flock(descriptor, LOCK_EX | LOCK_NB)
+        yield descriptor
+    finally:
+        close(descriptor)
 
 
 @catching(BlockingIOError)
-def locked(descriptor: int) -> None:
-    flock(descriptor, LOCK_EX | LOCK_NB)
+def locked(path: Path, *, stack: ExitStack) -> int:
+    return stack.enter_context(held(path))
 
 
-def taken(paths: Iterable[Path], *, wanted: int) -> FrozenList[int]:
-    return FrozenList(
-        islice(chain.from_iterable(held(path) for path in paths), wanted),
+def taken(paths: Iterable[Path], *, wanted: int, stack: ExitStack) -> int:
+    available = (
+        entry.value
+        for path in paths
+        if isinstance(entry := locked(path, stack=stack), Ok)
     )
+    return sum(1 for _ in islice(available, wanted))
 
 
 @contextmanager
@@ -60,10 +63,9 @@ def granted(
     folder.mkdir(parents=True, exist_ok=True)
     paths = FrozenList(folder / str(index) for index in range(count))
     limit = min(wanted or count, count) - owned
-    while not (descriptors := taken(paths, wanted=limit)) and not owned:
-        _ = pause(PAUSE)
-    try:
-        yield owned + len(descriptors)
-    finally:
-        for descriptor in descriptors:
-            close(descriptor)
+    with ExitStack() as stack:
+        while (
+            not (extra := taken(paths, wanted=limit, stack=stack)) and not owned
+        ):
+            _ = pause(PAUSE)
+        yield owned + extra
