@@ -19,6 +19,8 @@ from std.result import Err, Ok
 from std.schema import Malformed
 
 from checks.base.git_index import listed, project_ignored
+from checks.base.globs import declared_globs
+from checks.base.sides import Files
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.automation import workflow
 from checks.languages.judging import accepted, checkers_of, readable_texts
@@ -460,9 +462,9 @@ def test_the_document_and_mode_checks_name_why_they_need_a_git_worktree(
 ) -> None:
     work = tmp_path / "work"
     write(work, files=FrozenOrderedDict.of({"README.md": "[gone](gone.md)\n"}))
-    given = context(work)
+    given = replace(context(work), snapshot=NO_REPOSITORY)
     skipped = Verdict(
-        status=Skipped(reason=Reason(text=f"no Git repository at {work}")),
+        status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )
     for check in (
         repository_check("doc-links", given),
@@ -880,12 +882,29 @@ SOURCES: Final = FrozenOrderedDict.of({
 })
 
 
+def parts_context(root: Path, *, logs: Path | None = None) -> Context:
+    return replace(
+        context(root, logs=logs),
+        languages=FrozenOrderedDict.of({
+            "python": Files(
+                files=declared_globs(("**/*.py",)), tests=FrozenList()
+            ),
+            "rust": Files(
+                files=declared_globs(("**/*.rs",)), tests=FrozenList()
+            ),
+            "typescript": Files(
+                files=declared_globs(("**/*.ts",)), tests=FrozenList()
+            ),
+        }),
+    )
+
+
 def test_parts_counts_a_part_with_explicit_checks_for_its_language(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({**SOURCES, "checks.toml": PARTS}))
     tracked(root)
-    given = context(root)
+    given = parts_context(root)
     check = repository_check("parts", given)
     assert check.name == "parts"
     result = ran(check, given=given)
@@ -912,7 +931,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
         }),
     )
     tracked(root)
-    given = context(root)
+    given = parts_context(root)
     result = ran(repository_check("parts", given), given=given)
     indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
     assert result == Verdict(status=Passed()), (
@@ -927,7 +946,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
         }),
     )
     (root.parent / "stale").mkdir()
-    stale = context(root, logs=root.parent / "stale")
+    stale = parts_context(root, logs=root.parent / "stale")
     assert isinstance(
         ran(repository_check("parts", stale), given=stale).status,
         Failed,
@@ -941,7 +960,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
 def test_parts_passes_a_project_that_declares_no_parts(root: Path) -> None:
     write(root, files=SOURCES)
     tracked(root)
-    given = context(root)
+    given = parts_context(root)
     assert ran(repository_check("parts", given), given=given) == Verdict(
         status=Passed(),
     )
@@ -956,7 +975,7 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
         }),
     )
     tracked(root)
-    given = context(root)
+    given = parts_context(root)
     assert ran(repository_check("parts", given), given=given) == Verdict(
         status=Failed(),
     )
@@ -965,7 +984,7 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"checks.toml": 'specs = "."\n'}))
     tracked(root)
     (root.parent / "unfit").mkdir()
-    unfit = context(root, logs=root.parent / "unfit")
+    unfit = parts_context(root, logs=root.parent / "unfit")
     _ = ran(repository_check("parts", unfit), given=unfit)
     (first, *_) = log(unfit, check="parts").splitlines()
     assert first == UNFIT_SPECS
@@ -975,7 +994,7 @@ def test_parts_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"checks.toml": PARTS}))
     _ = (root / "exceptions.toml").write_bytes(b"\xff")
     tracked(root)
-    broken = context(root)
+    broken = parts_context(root)
     result = ran(repository_check("parts", broken), given=broken)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None
@@ -988,8 +1007,8 @@ def test_parts_reports_exceptions_that_are_not_utf8(root: Path) -> None:
 def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({**SOURCES, "checks.toml": PARTS}))
     tracked(root)
-    check = repository_check("parts", context(root))
-    bare = replace(context(root), snapshot=NO_REPOSITORY)
+    check = repository_check("parts", parts_context(root))
+    bare = replace(parts_context(root), snapshot=NO_REPOSITORY)
     skipped = Verdict(
         status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )
