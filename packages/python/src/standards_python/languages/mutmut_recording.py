@@ -33,7 +33,7 @@ from standards_python.languages.pytest_recording_data import (
 )
 lazy from standards_python.languages.hermetic import PythonTree
 
-PLUGIN: Final = "standards_python.languages.pytest_recording"
+PLUGIN: Final = "standards_python.pytest_recording"
 
 
 def witness_of(context: Context, *, stamp: str) -> Path:

@@ -10,8 +10,9 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
-from typing import Final, Unpack, assert_never, final
+from typing import Final, Never, Unpack, assert_never, final
 
+import std.effect
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
 from checks.base.values import (
@@ -91,6 +92,7 @@ lazy from checks.runtime.schemas import Decoders
 from standards_python.languages import profiles, units, unused, vendor_fixes
 from standards_python.languages.coverage_context import (
     HYPOTHESIS_PLUGIN,
+    TEST_PLUGINS,
     coverage_context_stamp,
 )
 from standards_python.languages.failure_overlap_checker import analyze_overlays
@@ -1194,7 +1196,7 @@ def tests(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(tested),
             units=units.TESTS,
             tools=tool_pins(context.project),
-            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
+            shipped=TEST_PLUGINS,
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
     ))
@@ -1760,7 +1762,7 @@ def mutation(
                 mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
-            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
+            shipped=TEST_PLUGINS,
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
@@ -1869,26 +1871,36 @@ def scanned(
     )
 
 
+@std.effect.do
+def rewrite_sources(
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
+) -> std.effect.Steps[Verdict, Verdict | Malformed]:
+    project = yield from threaded(partial(pyproject_loaded, context.project))
+    exceptions = yield from threaded(partial(declared_exceptions, context))
+    verdict = yield from vendor_fixes.fixed(
+        context,
+        scans=rule_scans(files, declared=project),
+        exceptions=exceptions,
+    )
+    return verdict
+
+
+@std.effect.do
 def rules_rewritten(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Verdict:
-    match pyproject_loaded(context.project):
-        case Ok(project):
-            pass
-        case failure:
-            return undecoded(context, check="rules", error=failure.error)
-    match declared_exceptions(context):
-        case Ok(rule_exceptions):
-            pass
-        case failure:
-            return undecoded(context, check="rules", error=failure.error)
-    return vendor_fixes.fixed(
-        context,
-        scans=rule_scans(files, declared=project),
-        exceptions=rule_exceptions,
-    )
+) -> std.effect.Steps[Verdict, Never]:
+    match (yield from rewrite_sources(context, files=files).merged()):
+        case Malformed() as error:
+            failure = yield from threaded(
+                partial(undecoded, context, check="rules", error=error)
+            )
+            return failure
+        case verdict:
+            return verdict
 
 
 def python_rule_paths(
@@ -1930,7 +1942,7 @@ def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
                 rules=partial(python_rule_paths, shipped=rule_grain.rules),
             ),
         ),
-        fix=Whole(run=partial(defer(rules_rewritten), files=files)),
+        fix=Whole(run=partial(rules_rewritten, files=files)),
     )
 
 

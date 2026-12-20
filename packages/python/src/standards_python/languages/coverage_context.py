@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from checks.runtime.units import external_file
+from std.collections import FrozenList
 from std.result import Ok
 lazy from checks.plan.declaration import Context
 
@@ -12,6 +13,11 @@ HYPOTHESIS_PLUGIN: Final = str(
     / "hypothesis_plugin"
     / "standards_hypothesis_runner.py",
 )
+TEST_PLUGINS: Final = FrozenList((
+    HYPOTHESIS_PLUGIN,
+    str(Path(__file__).parent.parent / "pytest_recording.py"),
+    str(Path(__file__).parent / "pytest_recording_data.py"),
+))
 CACHE_FORMAT: Final = "mutmut-3.10-coverage-2"
 
 
@@ -21,7 +27,8 @@ def coverage_context_stamp(context: Context) -> str | None:
             state = sha256(
                 dumps((CACHE_FORMAT, context.project.as_posix())).encode()
             )
-            state.update(external_file(Path(HYPOTHESIS_PLUGIN)).encode())
+            for plugin in TEST_PLUGINS:
+                state.update(external_file(Path(plugin)).encode())
             for entry in taken.worktree:
                 state.update(
                     dumps((
