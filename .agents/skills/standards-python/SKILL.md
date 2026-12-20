@@ -120,6 +120,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - annotate the parameters with the types the function reads, without `None`, and resolve them where the input enters (`defensive-validator-returnmix`)
 - delete the property and read the attribute; name the field for what the property was called (`direct-attributes`)
 - when the kind determines behaviour, match on distinct record variants such as `case Function():`. Keep independent labels as data and pass them through directly (`dispatch-on-a-kind-field`)
+- use a mapping for a lookup. When callers need the enum type, give each member a frozen record value with the classification, such as `language.value.family`. Use `@unique` to catch equal values. For all members, iterate the enum (`enum-member-set`)
 - use `Path` for paths on the host filesystem. Use `PurePosixPath` when the format specifies POSIX syntax, such as a Git tree entry. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses. (`filesystem-path-type`)
 - annotate the parameters with the types the work needs, and decode the input into them once, where it enters (`function-with-many-type-guards`)
 - name the element type, `dict[str, int]`, or spell the shape as a `@record` or a `Protocol` (`generic-with-any`)

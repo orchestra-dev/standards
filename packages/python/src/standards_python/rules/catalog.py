@@ -36,6 +36,7 @@ BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
 IMPORT_THE_NAME: Final = RuleId("import-the-name")
 NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 NO_TRY_EXCEPT: Final = RuleId("no-try-except")
+ENUM_MEMBER_SET: Final = RuleId("enum-member-set")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 POSITIONAL_SINGLE_ARGUMENT: Final = RuleId("positional-single-argument")
 NO_REPORT_TABLES: Final = RuleId("no-report-tables")
@@ -59,6 +60,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     WEB_LITERAL,
     DISPATCH_ON_A_KIND_FIELD,
     EAGER_NEXT_DEFAULT,
+    ENUM_MEMBER_SET,
     IGNORED_COMPREHENSION,
     NESTED_FROZEN_CONVERSION,
     HOST_FILESYSTEM_PATH,
