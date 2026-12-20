@@ -40,6 +40,7 @@ from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed, unused_pins
 from checks.runtime import (
     baselines,
+    briefs,
     exploration,
     notes,
     options,
@@ -1086,18 +1087,30 @@ def generated(shell: Shell, *, name: str) -> int:
             return 0
 
 
+def written(
+    shell: Shell,
+    *,
+    command: options.Skills | options.Generate | options.Brief,
+) -> int:
+    match command:
+        case options.Skills():
+            return skills_written(shell)
+        case options.Generate(name=name):
+            return generated(shell, name=name)
+        case options.Brief():
+            return briefs.written(shell, command=command)
+        case _:
+            assert_never(command)
+
+
 def commanded(shell: Shell, *, given: Iterable[str]) -> int:
     match command := options.parser().parse(given):
         case options.Verify(proof_mode=mode):
             return owning(shell, work=partial(verify, proof_mode=mode))
         case options.Fix(parts=parts):
             return owning(shell, work=partial(fixed, given=parts))
-        case options.Skills() | options.Generate():
-            return (
-                skills_written(shell)
-                if isinstance(command, options.Skills)
-                else generated(shell, name=command.name)
-            )
+        case options.Skills() | options.Generate() | options.Brief():
+            return written(shell, command=command)
         case options.Plan():
             return owning(
                 shell,

@@ -1,0 +1,116 @@
+from typing import Final, Literal, NewType, final
+
+from std.collections import FrozenList
+from std.record import record
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
+IssueId = NewType("IssueId", str)
+type Role = Literal["integrator", "worker"]
+
+TEMPLATE: Final = "1"
+REQUIRED: Final = FrozenList(("Deletion target", "Acceptance"))
+STANDING: Final = """Run narrow checks for the units your change touches. Leave the full gate and the complete replay, witness and fault runs to landing.
+
+Keep the accepted limits and baselines. Report a regression with the failing unit and its inputs. Do not raise a limit to pass the check.
+
+Stop at push. Report the branch, commit, checks and any unresolved failures. The coordinator handles the merge queue and CI."""
+
+
+@final
+@record
+class Assignment:
+    project: str
+    issue: IssueId
+    role: Role
+
+
+@final
+@record
+class Section:
+    heading: str
+    text: str
+
+
+@final
+@record(unknown="ignore")
+class Ticket:
+    id: IssueId
+    title: str
+    sections: FrozenList[Section]
+
+
+@final
+@record
+class Brief:
+    assignment: Assignment
+    title: str
+    text: str
+
+    @property
+    def name(self) -> str:
+        return f"brief-{self.assignment.role}"
+
+    @property
+    def markdown(self) -> str:
+        return f"# {self.title}\n\n{self.text}\n"
+
+
+def required(ticket: Ticket, *, name: str) -> bool:
+    match FrozenList(
+        section.text
+        for section in ticket.sections
+        if section.heading.strip().casefold() == name.casefold()
+    ):
+        case [text] if text.strip():
+            return True
+        case _:
+            return False
+
+
+def scope(role: Role) -> str:
+    return (
+        "Integrate the assigned changes and verify their shared boundaries. Report what was deleted against the target."
+        if role == "integrator"
+        else "Change only the assigned units. Report the checks you ran and what you removed against the target."
+    )
+
+
+def rendered(
+    assignment: Assignment,
+    *,
+    ticket: Ticket,
+    revision: str,
+) -> Result[Brief, Malformed]:
+    if ticket.id != assignment.issue or not revision.strip():
+        return Err(
+            Malformed(
+                message="Home must supply the requested issue and its revision"
+            )
+        )
+    if missing := FrozenList(
+        name for name in REQUIRED if not required(ticket, name=name)
+    ):
+        return Err(
+            Malformed(
+                message=f"Expected one nonempty section for each of {', '.join(missing)}"
+            )
+        )
+    text = "\n\n".join((
+        f"Issue revision `{revision}` · Brief template {TEMPLATE}",
+        f"## {ticket.title}",
+        *(
+            f"## {section.heading}\n\n{section.text}"
+            for section in ticket.sections
+        ),
+        "## Lane instructions",
+        scope(assignment.role),
+        STANDING,
+    ))
+    return Ok(
+        Brief(
+            assignment=assignment,
+            title=f"{assignment.project} #{ticket.id} · {assignment.role}",
+            text=text,
+        )
+    )

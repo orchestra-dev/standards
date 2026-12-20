@@ -7,6 +7,7 @@ from std.collections import FrozenList
 from std.record import record
 lazy from standards_cli.arguments import Parser
 
+from checks.plan.briefs import Role
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.selection import RunScope
 from checks.runtime.exploration import BUDGET
@@ -142,7 +143,27 @@ class Skills:
     ]
 
 
-type Command = Run | Verify | Plan | Mutate | Generate | Explore | Fix | Skills
+@final
+@record
+class Brief:
+    command: Annotated[
+        Literal["brief"],
+        Help(text="write a lane brief and record it on the issue"),
+    ]
+    project: Annotated[str, Positional(metavar="PROJECT")]
+    issue: Annotated[str, Positional(metavar="ISSUE")]
+    role: Annotated[Role, Positional()]
+    output: Annotated[
+        Path,
+        Positional(
+            metavar="FILE", text="write a new brief or retry an identical one"
+        ),
+    ]
+
+
+type Command = (
+    Run | Verify | Plan | Mutate | Generate | Explore | Fix | Skills | Brief
+)
 
 
 def parser() -> Parser[Command]:
