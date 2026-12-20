@@ -1626,7 +1626,7 @@ def aggregate_mutations(
     mutation = replace(
         session, run=replace(session.run, selection=selection), test_inputs=None
     )
-    every = checkings_of(mutation, project=project)
+    every = FrozenList(checkings_of(mutation, project=project))
     return keyed(
         chosen_checkings(mutation, project=project, every=every),
         growing=growing_of(mutation, library=library, checkings=every),
