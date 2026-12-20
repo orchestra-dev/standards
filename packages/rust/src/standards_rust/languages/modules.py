@@ -1,15 +1,17 @@
 import sys
-from argparse import ArgumentParser
 from asyncio import to_thread
 from pathlib import Path, PurePosixPath
-from typing import Final, assert_never, final
+from typing import Annotated, Final, assert_never, final
 lazy from collections.abc import Iterator
 
 from checks.base.git_index import project, tracked
 from checks.languages.judging import readable_texts
 from checks.runtime.git import worktree
+from standards_cli.arguments import build
+from standards_cli.schema import Positional
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import effect
+from std.record import record
 from std.result import Err, Ok, Result, catching
 from std.runtime import run
 lazy from checks.base.comments import Source
@@ -142,18 +144,17 @@ def report_text(report: ModuleReport, *, min_children: int) -> str:
 
 
 @final
+@record
 class Options:
-    project: Path = Path()
+    project: Annotated[Path, Positional()]
     min_children: int = MIN_CHILDREN
 
 
 def main(arguments: OrderedSequence[str]) -> int:
-    parser = ArgumentParser(prog="python -m standards_rust modules")
-    _ = parser.add_argument("project", type=Path)
-    _ = parser.add_argument("--min-children", type=int, default=MIN_CHILDREN)
-    options = parser.parse_args(arguments, namespace=Options())
+    parser = build(Options, program="python -m standards_rust modules")
+    options = parser.parse(arguments)
     if options.min_children < MIN_CHILDREN:
-        parser.error("--min-children must be at least 2")
+        parser.program.error("--min-children must be at least 2")
     match outcome := run(project_report(options.project), core_limit=1):
         case Err(error):
             _ = sys.stderr.write(f"{error}\n")

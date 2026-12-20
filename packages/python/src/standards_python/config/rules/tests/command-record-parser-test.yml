@@ -1,0 +1,30 @@
+id: command-record-parser
+valid:
+  - |
+    from typing import Annotated, Literal, final
+    lazy from collections.abc import Iterable
+
+    from standards_cli.arguments import build
+    from standards_cli.schema import Positional
+    from std.record import record
+    from std.result import catching
+
+
+    @final
+    @record
+    class Show:
+        command: Literal["show"]
+        name: Annotated[str, Positional(text="symbol to show")]
+
+
+    @catching(TypeError)
+    def parse(words: Iterable[str]) -> Show:
+        return build(Show, program="symbols").parse(words)
+  - 'parser.parse_args(arguments)'
+  - 'help_text = parser.add_argument'
+  - 'actions.add_parser_alias("show")'
+invalid:
+  - 'parser.add_argument("--depth", type=int)'
+  - 'sub.add_parser("show")'
+  - 'cli.add_subparsers().add_parser("notes")'
+  - 'group.add_argument("--brief", action="store_true")'

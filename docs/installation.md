@@ -2,17 +2,18 @@
 
 ## Install from Git
 
-Add the core and the languages your project uses to the dev group in `pyproject.toml`. Use one Standards commit for all of them. A Python project needs these entries.
+Add the core, the CLI package and the languages your project uses to the dev group in `pyproject.toml`. Use one Standards commit for all of them. A Python project needs these entries.
 
 ```toml
 [dependency-groups]
-dev = ["checks", "standards-python"]
+dev = ["checks", "standards-cli", "standards-python"]
 
 [tool.uv]
 override-dependencies = ["std[shell]"]
 
 [tool.uv.sources]
 checks = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "checks" }
+standards-cli = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/cli" }
 standards-python = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/python" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "LIBRARIAN_REV" }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "STD_REV" }
@@ -68,3 +69,31 @@ Standards declares Python compatibility in `requires-python`, its interpreter in
 Executed checks write spans under `~/.local/share/telemetry/standards`. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Import them with `tuner collect`. Verification uses Librarian outcomes independently of the telemetry files.
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
+
+## Build a Python CLI
+
+The `standards-cli` wheel depends on std. A project can use the parser without installing the checks runner. Declare the fields on frozen command records and call `build` in the CLI module.
+
+```python
+from pathlib import Path
+from typing import Annotated, Literal, final
+
+from standards_cli.arguments import build
+from standards_cli.schema import Help, Positional
+from std.record import record
+
+
+@final
+@record
+class Show:
+    command: Literal["show"]
+    folder: Annotated[Path, Positional(text="project folder")]
+    max_depth: Annotated[int | None, Help(short="-d")] = None
+
+
+parser = build(Show, program="catalog")
+```
+
+`parser.parse(("show", "src", "-d", "2"))` returns a `Show` with a path and integer depth. The long option is `--max-depth`. Pass a union of tagged records to add subcommands. A single record without a `command` field takes its arguments directly.
+
+Use strings, integers, paths or string literals as values. Give a field a fixed default to allow omission. A `FrozenList` takes repeated options or several values in the last positional slot. Use `Flag` metadata to map mutually exclusive switches to named cases. See [the Checks commands](../checks/src/checks/runtime/options.py) for examples. Invalid declarations raise `TypeError` during construction. Invalid arguments print usage and exit with status 2.

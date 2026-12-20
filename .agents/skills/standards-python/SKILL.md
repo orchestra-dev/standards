@@ -181,6 +181,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Layers
 
 - list in `[tool.standards] pure` only a module that a core module imports and no layer contract or built-in pure module covers (`PUR002`)
+- Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`. (`command-record-parser`)
 
 ## Collections
 
@@ -255,6 +256,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 These rules apply only to core modules. A core module imports only core modules, the pure standard library modules and what its part's `[tool.standards] pure` lists. The project's settings say which modules are core:
 
 - In `checks`, the layer contracts in `checks/pyproject.toml` make `checks.plan`, `checks.rules`, `checks.base` and `checks.rules.docs` core.
+- In `packages/cli`, the layer contracts in `packages/cli/pyproject.toml` make `standards_cli.schema` core.
 - In `packages/python`, the layer contracts in `packages/python/pyproject.toml` make `standards_python.rules` core, and `[tool.standards] pure` lists `tree_sitter_css` and `tree_sitter_html`.
 - In `packages/testkit`, the layer contracts in `packages/testkit/pyproject.toml` make `standards_testkit.catalogued`, `standards_testkit.contexts`, `standards_testkit.drift`, `standards_testkit.fakes`, `standards_testkit.fixes`, `standards_testkit.recorded`, `standards_testkit.strategies` and `standards_testkit.verdicts` core.
 - In `packages/rust`, the layer contracts in `packages/rust/pyproject.toml` make `standards_rust.rules` core.

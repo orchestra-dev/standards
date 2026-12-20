@@ -1,13 +1,12 @@
 import os
 import sys
-from argparse import ArgumentParser
 from contextlib import contextmanager
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from time import monotonic
-from typing import Final, Literal, final
+from typing import Final, Literal, assert_never
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from librarian.shell.infrastructure.outcome_notes.plans import (
@@ -43,6 +42,7 @@ from checks.runtime import (
     baselines,
     exploration,
     notes,
+    options,
     queue_evidence,
     queue_proof,
     runner,
@@ -84,7 +84,7 @@ from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
-lazy from checks.plan.selection import CommandMode, Mode, RunScope, Stage
+lazy from checks.plan.selection import CommandMode, Mode, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
@@ -1067,136 +1067,6 @@ def explored(
     )
 
 
-def proof_options(verification: ArgumentParser) -> None:
-    proofs = verification.add_mutually_exclusive_group()
-    _ = proofs.add_argument(
-        "--publish-proof",
-        action="store_const",
-        const=ProofMode.PUBLISH,
-        dest="proof_mode",
-        help="publish a complete ordinary verification for the open pull request",
-    )
-    _ = proofs.add_argument(
-        "--reuse-proof",
-        action="store_const",
-        const=ProofMode.REUSE,
-        dest="proof_mode",
-        help="reuse a complete pass for an identical merge-group tree",
-    )
-
-
-def exploration_options(exploring: ArgumentParser) -> None:
-    _ = exploring.add_argument(
-        "--seconds",
-        type=int,
-        default=exploration.BUDGET,
-        help="wall-clock budget in seconds (default: %(default)s)",
-    )
-    _ = exploring.add_argument("part", metavar="PART")
-    _ = exploring.add_argument(
-        "targets",
-        nargs="+",
-        metavar="TEST",
-        help="pytest node IDs, Cargo test name filters, or Vitest file filters",
-    )
-
-
-def parser() -> ArgumentParser:
-    found = ArgumentParser(
-        prog="checks",
-        description=f"Run, verify or fix the checks of the parts in {CHECKS_TOML}.",
-        allow_abbrev=False,
-    )
-    commands = found.add_subparsers(dest="command", required=True)
-    running = commands.add_parser(
-        "run",
-        help="run checks without a pass, record the passes and push them",
-        allow_abbrev=False,
-    )
-    _ = running.add_argument(
-        "--static",
-        action="store_const",
-        const="static",
-        dest="run_scope",
-        help="run the fast checks only, skipping tests and project commands",
-    )
-    _ = running.add_argument(
-        "parts",
-        nargs="*",
-        metavar="PART",
-        help="the parts to run, all if none",
-    )
-    verification = commands.add_parser(
-        "verify",
-        help="run nothing; fail naming each check without a pass",
-    )
-    proof_options(verification)
-    planning = commands.add_parser(
-        "outcome-plan",
-        help="emit the complete verification keys at a clean checkout's commit",
-    )
-    _ = planning.add_argument("commit", help="the full object ID of HEAD")
-    _ = planning.add_argument(
-        "--verification-keys",
-        type=Path,
-        metavar="FILE",
-        help="also write the keys checked by verify without aggregate mutation keys",
-    )
-    mutating = commands.add_parser(
-        "mutate",
-        help="measure mutation survivors",
-    )
-    _ = mutating.add_argument(
-        "parts",
-        nargs="*",
-        metavar="PART",
-        help="the parts to measure, all if none",
-    )
-    generating = commands.add_parser(
-        "generate",
-        help="refresh generated sections in project documentation",
-        allow_abbrev=False,
-    )
-    _ = generating.add_argument("name", choices=("architecture",))
-    exploring = commands.add_parser(
-        "explore",
-        help="draw fresh property examples for selected core tests",
-    )
-    exploration_options(exploring)
-    fixing = commands.add_parser(
-        "fix",
-        help="write the fixes the checks declare and name each file changed",
-    )
-    _ = fixing.add_argument(
-        "parts",
-        nargs="*",
-        metavar="PART",
-        help="the parts to fix, all if none",
-    )
-    _ = commands.add_parser(
-        "skills",
-        help=(
-            "write the agent skills the enabled rules teach into"
-            " .agents/skills and name each rule without a note or topic"
-        ),
-    )
-    return found
-
-
-@final
-class Commanded:
-    command: Verb = "verify"
-    name: str = ""
-    run_scope: RunScope = "full"
-    parts: Iterable[str] | None = None
-    commit: str = ""
-    verification_keys: Path | None = None
-    proof_mode: ProofMode | None = None
-    part: str = ""
-    targets: Iterable[str] = ()
-    seconds: int = exploration.BUDGET
-
-
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
     with owned(base_of(shell.environment)) as root:
         temp = FrozenOrderedDict.of({TMPDIR: str(root.temp)})
@@ -1217,23 +1087,18 @@ def generated(shell: Shell, *, name: str) -> int:
 
 
 def commanded(shell: Shell, *, given: Iterable[str]) -> int:
-    command = parser().parse_args(FrozenList(given), namespace=Commanded())
-    parts = FrozenList(command.parts or ())
-    match command.command:
-        case "verify":
-            return owning(
-                shell,
-                work=partial(verify, proof_mode=command.proof_mode),
-            )
-        case "fix":
+    match command := options.parser().parse(given):
+        case options.Verify(proof_mode=mode):
+            return owning(shell, work=partial(verify, proof_mode=mode))
+        case options.Fix(parts=parts):
             return owning(shell, work=partial(fixed, given=parts))
-        case "generate" | "skills":
+        case options.Skills() | options.Generate():
             return (
                 skills_written(shell)
-                if command.command == "skills"
+                if isinstance(command, options.Skills)
                 else generated(shell, name=command.name)
             )
-        case "outcome-plan":
+        case options.Plan():
             return owning(
                 shell,
                 work=partial(
@@ -1242,21 +1107,28 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
                     verification=command.verification_keys,
                 ),
             )
-        case "explore":
+        case options.Explore():
             return owning(
                 shell,
                 work=partial(
                     explored,
                     part_name=command.part,
-                    targets=FrozenList(command.targets),
+                    targets=command.targets,
                     seconds=command.seconds,
                 ),
             )
-        case mode:
-            return owning(
-                replace(shell, run_scope=command.run_scope),
-                work=partial(every, mode=mode, given=parts),
+        case options.Run() | options.Mutate():
+            scope = (
+                command.run_scope
+                if isinstance(command, options.Run)
+                else "full"
             )
+            return owning(
+                replace(shell, run_scope=scope),
+                work=partial(every, mode=command.command, given=command.parts),
+            )
+        case _:
+            assert_never(command)
 
 
 def main() -> int:
