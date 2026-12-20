@@ -103,6 +103,51 @@ def test_shared_helper_counts_owning_stores_and_relative_imports() -> None:
     assert all("files.py" not in line for line in findings(two))
 
 
+def test_only_the_declared_shell_containers_count_their_own_stores() -> None:
+    profile = PROFILE.replace(
+        'containers = ["sample"]',
+        'containers = ["sample.a", "sample.b", "sample.a", "samples.c"]',
+    )
+    files = FrozenOrderedDict.of({
+        "src/sample/shell/application.py": "print('root')",
+        "src/samples/c/shell/application.py": "print('different root')",
+        "src/sample/a/shell/application.py": "print('a')",
+        "src/sample/b/shell/interfaces/cli.py": "open('file')",
+        "src/sample/a/shell/infrastructure/shared/files.py": "",
+        "src/sample/b/shell/infrastructure/shared/files.py": "",
+        "src/sample/a/shell/infrastructure/checkout.py": "from .shared import files",
+        "src/sample/b/shell/infrastructure/checkout.py": "from .shared import files",
+        "src/sample/b/shell/infrastructure/index.py": "from .shared import files",
+    })
+    result = inspect_shell(
+        loaded(profile),
+        sources=FrozenOrderedDict(
+            (PurePosixPath(path), text) for path, text in files.items()
+        ),
+    )
+    assert FrozenList(
+        str(found.path) for found in result.findings
+    ) == FrozenList((
+        "src/sample/a/shell/application.py",
+        "src/sample/a/shell/infrastructure/shared/files.py",
+        "src/sample/b/shell/interfaces/cli.py",
+    ))
+
+
+def test_a_multi_root_part_checks_each_exhaustive_shell() -> None:
+    profile = PROFILE.replace(
+        'root_package = "sample"', 'root_packages = ["sample", "other"]'
+    ).replace('containers = ["sample"]', 'containers = ["sample", "other"]')
+    result = inspect_shell(
+        loaded(profile),
+        sources=FrozenOrderedDict.of({
+            PurePosixPath("src/sample/shell/application.py"): "print('sample')",
+            PurePosixPath("src/other/shell/application.py"): "print('other')",
+        }),
+    )
+    assert len(result.findings) == 2
+
+
 @pytest.mark.parametrize(
     ("edited", "statement", "broken"),
     FrozenList((
@@ -191,15 +236,21 @@ def test_shipped_import_contracts(
         assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.parametrize("container", FrozenList(("sample", "sample.tools")))
 def test_imports_check_reports_path_scoped_io_and_shared_ownership(
     tmp_path: Path,
+    *,
+    container: str,
 ) -> None:
+    shell = f"src/{container.replace('.', '/')}/shell"
     root = tracked_project(
         tmp_path,
         files=FrozenOrderedDict.of({
-            "pyproject.toml": PROFILE,
-            "src/sample/shell/interfaces/cli.py": "def main():\n    return open('a')\n",
-            "src/sample/shell/infrastructure/shared/unused.py": "",
+            "pyproject.toml": PROFILE.replace(
+                'containers = ["sample"]', f'containers = ["{container}"]'
+            ),
+            f"{shell}/interfaces/cli.py": "def main():\n    return open('a')\n",
+            f"{shell}/infrastructure/shared/unused.py": "",
         }),
     )
     logs = tmp_path / "logs"

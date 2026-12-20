@@ -48,6 +48,7 @@ from standards_python.rules.pyproject import (
     RuffRules,
     VultureConfiguration,
     load_pyproject,
+    shell_containers,
 )
 lazy from standards_python.rules.pyproject import (
     ImportLinter,
@@ -431,49 +432,35 @@ def packaged_contract(
     )
 
 
-def uses_shell_profile(
-    standard: ImportLinter,
-    *,
-    project: ImportLinter,
-) -> bool:
-    return any(
-        expected.kind == "layers"
-        and bool(expected.layer_settings.layers)
-        and expected.layer_settings == actual.layer_settings
-        and actual.kind == "layers"
-        for expected in standard.contracts
-        for actual in project.contracts
-    )
-
-
 def shell_contract_drift(
     path: PurePosixPath,
     *,
     standard: ImportLinter,
     project: ImportLinter,
 ) -> Iterator[Issue]:
-    if standard.root_package is None:
+    if (
+        standard.root_package is None
+        or standard.root_package not in shell_containers(standard)
+    ):
         return
-    if project.root_package is None:
-        return
-    if not uses_shell_profile(standard, project=project):
-        return
-    yield from (
-        drift(
-            path,
-            key=f"tool.importlinter.contracts:{contract.name}",
-            problem=f"shell contract `{contract.name}` differs from the standard",
-            fix=f"copy the standard contract for {project.root_package}",
+    for container in shell_containers(project):
+        prefix = "" if container == project.root_package else f"{container}:"
+        yield from (
+            drift(
+                path,
+                key=f"tool.importlinter.contracts:{prefix}{contract.name}",
+                problem=f"shell contract `{contract.name}` for {container} differs from the standard",
+                fix=f"copy the standard contract for {container}",
+            )
+            for contract in standard.contracts
+            if contract.kind in {"forbidden", "independence"}
+            and packaged_contract(
+                contract,
+                standard=str(standard.root_package),
+                project=str(container),
+            )
+            not in project.contracts
         )
-        for contract in standard.contracts
-        if contract.kind in {"forbidden", "independence"}
-        and packaged_contract(
-            contract,
-            standard=str(standard.root_package),
-            project=str(project.root_package),
-        )
-        not in project.contracts
-    )
 
 
 def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:

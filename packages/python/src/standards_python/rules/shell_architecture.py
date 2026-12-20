@@ -25,14 +25,12 @@ from standards_python.rules.direct_io import (
     resolved,
     scan,
 )
-from standards_python.rules.purity import layer_contracts
-from standards_python.rules.pyproject import LayerCoverage
+from standards_python.rules.pyproject import shell_containers
 lazy from standards_python.rules.pyproject import Pyproject
 
 SHELL_IO: Final = RuleId("shell-layer-io")
 SHARED_STORES: Final = RuleId("shared-stores")
 MIN_STORES: Final = 2
-LAYERS: Final = FrozenList(("(__main__)", "shell", "core"))
 PROCESS: Final = FrozenOrderedSet((
     "builtins.print",
     "builtins.input",
@@ -63,20 +61,6 @@ GUIDANCE: Final = Guided(
     note="keep process inputs in the interface and move other I/O to a store",
     topic=Topic.FUNCTIONS,
 )
-
-
-def shell_root(project: Pyproject) -> str | None:
-    root = project.tools.import_linter.root_package
-    if root is None:
-        return None
-    if any(
-        contract.layer_settings.layers == LAYERS
-        and contract.layer_settings.coverage is LayerCoverage.EXHAUSTIVE
-        and root in contract.containers
-        for contract in layer_contracts(project)
-    ):
-        return f"{root}.shell"
-    return None
 
 
 def inside(module: str, prefix: str) -> bool:
@@ -242,14 +226,11 @@ def shared_findings(
         )
 
 
-def inspect_shell(
-    project: Pyproject,
+def container_findings(
+    shell: str,
     *,
     sources: OrderedMapping[PurePosixPath, str],
-) -> Outcome:
-    shell = shell_root(project)
-    if shell is None:
-        return reported(())
+) -> Iterator[Finding]:
     trees = FrozenOrderedDict(
         (path, parsed.value)
         for path, text in sources.items()
@@ -258,9 +239,17 @@ def inspect_shell(
             (parsed := parsed_module(text, filename=path.as_posix())), Ok
         )
     )
+    yield from io_findings(trees, shell=shell)
+    yield from shared_findings(trees, infrastructure=f"{shell}.infrastructure")
+
+
+def inspect_shell(
+    project: Pyproject,
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
+) -> Outcome:
     return reported(
-        FrozenList((
-            *io_findings(trees, shell=shell),
-            *shared_findings(trees, infrastructure=f"{shell}.infrastructure"),
-        ))
+        finding
+        for container in shell_containers(project.tools.import_linter)
+        for finding in container_findings(f"{container}.shell", sources=sources)
     )
