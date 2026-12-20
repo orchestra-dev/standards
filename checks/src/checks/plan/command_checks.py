@@ -1,15 +1,16 @@
 import re
-from dataclasses import field
+from dataclasses import field, replace
 from functools import partial
 from itertools import chain
 from pathlib import PurePosixPath
-from re import Match
+from re import Match, search
 from shlex import join
-from typing import Final, final
+from typing import Final, NewType, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
@@ -17,10 +18,14 @@ from std.collections import (
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base.pins import PinName, is_pin
+from checks.base.values import Finding, Verdict
 from checks.plan.units import PartScope, PerPart, Units
+from checks.plan.verdicts import explained, verdict_of
 lazy from checks.base.pins import Pins
+lazy from checks.plan.declaration import Check
 
 CHECKS_TOML: Final = PurePosixPath("checks.toml")
 COMMAND_CHECK_KEYS: Final = FrozenOrderedSet[str]((
@@ -30,6 +35,7 @@ COMMAND_CHECK_KEYS: Final = FrozenOrderedSet[str]((
     "reads",
     "paths",
     "packages",
+    "cases",
 ))
 NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
 GLOB: Final = re.compile(r"[*?{}\[\]]")
@@ -66,6 +72,7 @@ class CommandCheck:
     reads: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     paths: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     packages: FrozenList[str] = field(default_factory=FrozenList)
+    manifest: PurePosixPath | None = None
 
 
 @final
@@ -93,7 +100,32 @@ class CommandCheckTable:
     reads: FrozenList[Place] | None = field(default_factory=FrozenList)
     paths: FrozenList[Place] | None = field(default_factory=FrozenList)
     packages: FrozenList[str] | None = field(default_factory=FrozenList)
+    cases: Place | None = None
     unknown: FrozenList[str] = field(default_factory=FrozenList)
+
+
+InputName = NewType("InputName", str)
+
+
+@final
+@record
+class RunnerCase:
+    name: str
+    arguments: FrozenList[str] | None = None
+    paths: FrozenList[InputName] = field(default_factory=FrozenList)
+    reads: FrozenList[InputName] = field(default_factory=FrozenList)
+
+
+@final
+@record
+class CaseManifest:
+    case: FrozenList[RunnerCase]
+
+
+type Manifests = OrderedMapping[PurePosixPath, Result[CaseManifest, Malformed]]
+NO_MANIFESTS: Final = FrozenOrderedDict[
+    PurePosixPath, Result[CaseManifest, Malformed]
+]()
 
 
 @final
@@ -118,7 +150,7 @@ def unknown_keys(keys: Iterable[str], *, known: OrderedSet[str]) -> str:
 
 
 def relative_path(path: str | None) -> PurePosixPath | None:
-    if path is None:
+    if path is None or "\x00" in path:
         return None
     pure = PurePosixPath(path)
     fits = (
@@ -237,7 +269,9 @@ def command_problems(
             ' `command = ["tools/scrub", "--check"]`'
         )
         return
-    if any("\n" in word or "\t" in word for word in words):
+    if any("\x00" in word for word in words):
+        yield f"{where} contains a null byte; fix: use plain command arguments"
+    if any(search(r"[\n\r\t]", word) for word in words):
         yield (
             f"{where} command holds a line break or a tab; fix: write each"
             " argument on one line without tabs, or move it into a script"
@@ -271,6 +305,16 @@ def command_check_problems(
         ("paths", fields.paths, "src"),
     ):
         yield from place_problems(where, key=key, value=value, example=example)
+    match fields.cases:
+        case InvalidPlace():
+            yield (
+                f"{where} cases needs a relative file name; fix: point `cases` at"
+                " a tracked TOML manifest in the part"
+            )
+        case PurePosixPath():
+            yield from runner_problems(where, fields=fields)
+        case None:
+            pass
     if texts(fields.packages) is None:
         yield f'{where} packages {STRINGS}, such as `packages = ["core"]`'
     yield from package_problems(
@@ -279,6 +323,23 @@ def command_check_problems(
         language=language,
         packages=packages,
     )
+
+
+def runner_problems(where: str, *, fields: CommandCheckTable) -> Iterator[str]:
+    match fields.command:
+        case [program, *_] if "/" in program:
+            if place(program.removeprefix("./")) is None or PIN.search(program):
+                yield (
+                    f"{where} case runner has no stable path; fix: use"
+                    " a tracked script relative to the part"
+                )
+        case [_, *_] if not (fields.paths or fields.reads):
+            yield (
+                f"{where} case runner has no shared inputs; fix: name the"
+                " runner sources in `paths` or use a tracked script"
+            )
+        case _:
+            pass
 
 
 def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
@@ -291,6 +352,9 @@ def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
         reads=FrozenList(located(fields.reads)),
         paths=FrozenList(located(fields.paths)),
         packages=texts(fields.packages) or FrozenList(),
+        manifest=fields.cases
+        if isinstance(fields.cases, PurePosixPath)
+        else None,
     )
 
 
@@ -307,11 +371,137 @@ def repeats(
     return FrozenList((repeat,) if fields.name in earlier else ())
 
 
+def case_fields(row: RunnerCase) -> CommandCheckTable:
+    return CommandCheckTable(
+        name=row.name,
+        command=row.arguments
+        if row.arguments is not None
+        else FrozenList((row.name,)),
+        paths=case_places(row.paths),
+        reads=case_places(row.reads),
+    )
+
+
+def case_places(items: OrderedSequence[str]) -> FrozenList[Place] | None:
+    parsed = places(items)
+    return FrozenList(parsed) if parsed is not None else None
+
+
+def case_paths(
+    shared: CommandCheck,
+    *,
+    case: CommandCheck,
+) -> FrozenList[PurePosixPath]:
+    paths = shared.paths + case.paths
+    if not (paths or shared.reads or case.reads):
+        return paths
+    program, *_ = shared.command
+    if (
+        "/" in program
+        and (runner := place(program.removeprefix("./")))
+        and runner not in paths
+    ):
+        return FrozenList((*paths, runner))
+    return paths
+
+
+def invocation(
+    shared: CommandCheck,
+    *,
+    case: CommandCheck,
+) -> CommandCheck:
+    return replace(
+        shared,
+        name=f"{shared.name}.{case.name}",
+        command=shared.command + case.command,
+        paths=case_paths(shared, case=case),
+        reads=shared.reads + case.reads,
+    )
+
+
+def rejected(problem: str) -> CommandChecks:
+    return CommandChecks(entries=FrozenList(), problems=FrozenList((problem,)))
+
+
+def expanded(
+    shared: CommandCheck,
+    *,
+    manifests: Manifests,
+) -> CommandChecks:
+    path = shared.manifest
+    if path is None:
+        return CommandChecks(
+            entries=FrozenList((shared,)), problems=FrozenList()
+        )
+    match manifests.get(path):
+        case Ok(CaseManifest(case=[_, *_] as rows)):
+            pass
+        case Ok():
+            return rejected(
+                f"{path}: empty case list; fix: declare at least one `[[case]]`"
+            )
+        case Err(error):
+            return rejected(
+                f"{path}: {error.message}; fix: correct the case manifest"
+            )
+        case None:
+            return rejected(
+                f"{path}: case manifest unavailable; fix: name a tracked file in the part"
+            )
+    cases = checked_entries(
+        FrozenList(map(case_fields, rows)),
+        source=path,
+        language="case",
+        packages=None,
+    )
+    return CommandChecks(
+        entries=FrozenList(
+            invocation(shared, case=case) for case in cases.entries
+        ),
+        problems=cases.problems,
+    )
+
+
+def checked_entries(
+    entries: OrderedSequence[CommandCheckTable],
+    *,
+    source: PurePosixPath,
+    language: str,
+    packages: OrderedSet[str] | None,
+) -> CommandChecks:
+    names = FrozenList(str(fields.name) for fields in entries)
+    kind = "check" if source == CHECKS_TOML else "case"
+    checked = FrozenList(
+        (
+            fields,
+            FrozenList((
+                *command_check_problems(
+                    where := f"{source}: {kind} {index + 1}",
+                    fields=fields,
+                    language=language,
+                    packages=packages,
+                ),
+                *repeats(where, fields=fields, earlier=names[:index]),
+            )),
+        )
+        for index, fields in enumerate(entries)
+    )
+    return CommandChecks(
+        entries=FrozenList(
+            parse_command_check(fields)
+            for fields, found in checked
+            if not found
+        ),
+        problems=FrozenList(chain.from_iterable(found for _, found in checked)),
+    )
+
+
 def load(
     document: Result[ChecksFile, Malformed] | None,
     *,
     language: str,
     packages: Iterable[str] | None,
+    manifests: Manifests = NO_MANIFESTS,
 ) -> CommandChecks:
     match document:
         case Err():
@@ -334,37 +524,57 @@ def load(
         (PART_E2E,) if "e2e" in tables and "part" not in tables else (),
     )
     entries = FrozenList(entry or CommandCheckTable() for entry in data.checks)
-    names = FrozenList(str(fields.name) for fields in entries)
-    checked = FrozenList(
-        (
-            fields,
-            FrozenList((
-                *command_check_problems(
-                    where := f"{CHECKS_TOML}: check {index + 1}",
-                    fields=fields,
-                    language=language,
-                    packages=available,
-                ),
-                *repeats(where, fields=fields, earlier=names[:index]),
-            )),
-        )
-        for index, fields in enumerate(entries)
+    checked = checked_entries(
+        entries,
+        source=CHECKS_TOML,
+        language=language,
+        packages=available,
+    )
+    groups = FrozenList(
+        expanded(check, manifests=manifests) for check in checked.entries
     )
     return CommandChecks(
         entries=FrozenList(
-            parse_command_check(fields)
-            for fields, found in checked
-            if not found
+            chain.from_iterable(group.entries for group in groups)
         ),
         problems=FrozenList((
             *problems,
-            *chain.from_iterable(found for _, found in checked),
+            *checked.problems,
+            *chain.from_iterable(group.problems for group in groups),
         )),
     )
 
 
 def line(check: CommandCheck) -> str:
     return join(check.command)
+
+
+DIFFERENCE: Final = "checks-finding:"
+
+
+def command_verdict(
+    check: Check | CommandCheck,
+    *,
+    status: int,
+    log: str,
+) -> Verdict:
+    match check:
+        case CommandCheck(manifest=PurePosixPath()):
+            pass
+        case _:
+            return explained(verdict_of(status), log=log)
+    findings = FrozenList(
+        Finding(
+            rule=check.name,
+            message=row.removeprefix(DIFFERENCE).strip()
+            or "Missing case difference",
+        )
+        for row in log.splitlines()
+        if row.startswith(DIFFERENCE)
+    )
+    return explained(
+        verdict_of(1 if findings else status, findings=findings), log=log
+    )
 
 
 def pin(found: Match[str], *, check: CommandCheck, pins: Pins) -> str:
@@ -381,6 +591,17 @@ def argv(check: CommandCheck, *, pins: Pins) -> Iterator[str]:
     )
 
 
+def unit_tool(check: CommandCheck) -> str:
+    if check.manifest is None:
+        return line(check)
+    return join((
+        str(check.manifest),
+        line(check),
+        join(map(str, check.paths)),
+        join(map(str, check.reads)),
+    ))
+
+
 def units_of(check: CommandCheck) -> Units:
     return Units(
         grain=PerPart(
@@ -388,7 +609,7 @@ def units_of(check: CommandCheck) -> Units:
             paths=check.paths,
             reads=check.reads,
         ),
-        tool=line(check),
+        tool=unit_tool(check),
     )
 
 

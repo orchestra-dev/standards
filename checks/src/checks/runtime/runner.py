@@ -66,7 +66,12 @@ from checks.plan.budget import (
     over_budget,
     scaled_budget,
 )
-from checks.plan.command_checks import argv, units_of
+from checks.plan.command_checks import (
+    CHECKS_TOML,
+    argv,
+    command_verdict,
+    units_of,
+)
 from checks.plan.declaration import (
     Command,
     JobAllocation,
@@ -106,7 +111,7 @@ from checks.plan.selection import (
     unproven,
 )
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest, Standing
-from checks.plan.verdicts import explained, verdict_of
+from checks.plan.verdicts import explained
 from checks.runtime import (
     durations,
     measurements,
@@ -150,6 +155,7 @@ from checks.runtime.units import (
     standings,
     test_scopes,
     version_of,
+    within,
 )
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.mutation import PlanMutations
@@ -290,6 +296,7 @@ class Reached:
     scopes: FrozenList[Scoped]
     kind: Kind
     shipped_version: str | None = None
+    manifest: PurePosixPath | None = None
 
 
 @final
@@ -490,7 +497,7 @@ def commanded(
     host: Host,
     *,
     context: Context,
-    name: str,
+    check: CommandCheck | Check,
     command: Command,
 ) -> Ran:
     missing = missing_of(context, command=command)
@@ -505,12 +512,11 @@ def commanded(
                 ),
             ),
         )
-    log = log_of(context, name=name)
+    log = log_of(context, name=check.name)
     started = host.clock()
     status = process.logged(context.tools, command=command, log=log)
-    verdict = verdict_of(status)
     return FinishedRun(
-        verdict=explained(verdict, log=logged(log)),
+        verdict=command_verdict(check, status=status, log=logged(log)),
         logged=Logged(log=str(log), seconds=host.clock() - started),
     )
 
@@ -568,7 +574,7 @@ def executed(
             return commanded(
                 host,
                 context=context,
-                name=check.name,
+                check=check,
                 command=placed,
             )
         case Verdict() as verdict:
@@ -741,6 +747,16 @@ def changed_test_state(
     before: Opened,
     fresh: Opened,
 ) -> State | None:
+    if reached.manifest is not None and any(
+        before.keys.session.files.get(path)
+        != fresh.keys.session.files.get(path)
+        for path in (
+            within(before.part, path=CHECKS_TOML),
+            within(before.part, path=reached.manifest),
+        )
+    ):
+        message = "case declaration changed during execution; fix: restore the inputs and rerun"
+        return replace(state, errors=state.errors + FrozenList((message,)))
     shipment = reached.shipped_version
     if shipment is not None and shipment != shipped_version(
         reached.checking, keys=fresh.keys
@@ -1281,7 +1297,9 @@ def command_checked(
     *,
     session: Session,
 ) -> State:
-    if session.run.selection.mode == "queue" and state.errors:
+    if state.errors and (
+        check.manifest is not None or session.run.selection.mode == "queue"
+    ):
         return state
     project = state.project
     checking = command_checking(
@@ -1311,7 +1329,7 @@ def command_checked(
             commanded,
             session.host,
             context=project.context,
-            name=check.name,
+            check=check,
             command=command,
         ),
     )
@@ -1320,6 +1338,7 @@ def command_checked(
         checking=checking,
         scopes=scopes,
         kind="command",
+        manifest=check.manifest,
     )
     return concluded(session, state=told, reached=reached, ran=ran)
 

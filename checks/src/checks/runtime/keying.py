@@ -1,21 +1,27 @@
 from json import dumps
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISREG
-from typing import NamedTuple, final
+from typing import NamedTuple, assert_never, final
 
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
-from std.collections import FrozenList, FrozenOrderedSet
+from pygit2 import Blob, GitError
+from std.codec import as_type, toml
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Err, Ok, Result, catching, collected
+from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
-from checks.plan.command_checks import CHECKS_TOML, load, nameable
+from checks.base.git_index import project, tracked
+from checks.plan.command_checks import CHECKS_TOML, CaseManifest, load, nameable
 from checks.plan.declaration import Context
 from checks.plan.selection import Project
-from checks.runtime.git import untracked, worktree
+from checks.runtime.git import repository, untracked, worktree
 from checks.runtime.schemas import decode_checks
+lazy from checks.plan.command_checks import ChecksFile, Manifests
 lazy from checks.plan.declaration import Check
+lazy from checks.runtime.git import Repository
 lazy from checks.runtime.package import Run
 
 
@@ -141,6 +147,62 @@ def digest_if_present(entries: OrderedSequence[Input]) -> str | None:
     return input_digest(entries) if entries else None
 
 
+@catching(GitError, KeyError, ValueError, UnicodeError)
+def case_text(repo: Repository, *, blob: str) -> str:
+    match repo.get(blob):
+        case Blob() as found:
+            return found.data.decode()
+        case _:
+            message = "missing case manifest blob"
+            raise ValueError(message)
+
+
+def case_manifest(
+    repo: Repository,
+    *,
+    blob: str,
+) -> Result[CaseManifest, Malformed]:
+    match source := case_text(repo, blob=blob):
+        case Err(error):
+            return Err(Malformed(message=str(error)))
+        case Ok(text):
+            return as_type[toml.Text[CaseManifest]](text)
+        case _:
+            assert_never(source)
+
+
+def case_manifests(
+    document: Result[ChecksFile, Malformed] | None,
+    *,
+    context: Context,
+) -> Manifests:
+    match document, context.snapshot:
+        case Ok(data), Ok(snapshot):
+            pass
+        case _:
+            return FrozenOrderedDict()
+    wanted = FrozenOrderedSet(
+        fields.cases
+        for fields in data.checks
+        if fields is not None and isinstance(fields.cases, PurePosixPath)
+    )
+    if not wanted:
+        return FrozenOrderedDict()
+    match found := repository(snapshot.root):
+        case Err(error):
+            return FrozenOrderedDict(
+                (name, Err(Malformed(message=error.message))) for name in wanted
+            )
+        case Ok(repo):
+            return FrozenOrderedDict(
+                (entry.path, case_manifest(repo, blob=entry.blob))
+                for entry in project(tracked(snapshot))
+                if entry.path in wanted and entry.mode in {"100644", "100755"}
+            )
+        case _:
+            assert_never(found)
+
+
 def project_of(run: Run, *, context: Context) -> Project:
     language = run.package.language
     members = FrozenList(run.package.packages(context))
@@ -148,13 +210,15 @@ def project_of(run: Run, *, context: Context) -> Project:
     declared_checks = (
         None if untracked(root, name=CHECKS_TOML) else read(root / CHECKS_TOML)
     )
+    document = (
+        decode_checks(declared_checks) if declared_checks is not None else None
+    )
     return Project(
         language=language,
         members=members,
         command_checks=load(
-            decode_checks(declared_checks)
-            if declared_checks is not None
-            else None,
+            document,
+            manifests=case_manifests(document, context=context),
             language=language,
             packages=nameable(
                 members,
