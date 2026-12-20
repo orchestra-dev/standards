@@ -30,7 +30,7 @@ from checks.plan.declaration import Context, Finished
 from checks.runtime.adapters import offload
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
-from std.codec import Json, JsonValue
+from std.codec import Json, JsonValue, decode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -42,6 +42,7 @@ from std.files import FileKind, file_kind, temp_directory
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
+from std.stream import each
 
 from standards_rust.rules.resolved import (
     CHECK,
@@ -654,13 +655,14 @@ def inventory_written(
     *,
     scratch: Path,
 ) -> std.effect.Steps[None, Malformed]:
-    paths = yield from evidence_files(
-        scratch, pattern="*/evidence/*.json"
-    ).failing_as(filesystem_error)
-    payloads = yield from std.effect.collected(
-        map(evidence_text, paths), at_once=1
+    raw = yield from (
+        evidence_files(scratch, pattern="*/evidence/*.json").failing_as(
+            filesystem_error
+        )
+        >> each(evidence_text, at_once=1)
+        >> sorted
+        >> each(decode(Json), at_once=1)
     )
-    raw = yield from collected(map(Json.parse, sorted(payloads)))
     encoded = yield from Json.render(raw)
     _ = yield from (
         encoded.encode()

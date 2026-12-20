@@ -230,6 +230,34 @@ def needs_script_config(languages: Iterable[Language]) -> bool:
 """
 
 
+COLLECTED_PAYLOADS: Final = """\
+from collections.abc import Iterable
+
+from std.codec import Json
+from std.effect import do
+from std.result import collected
+
+
+@do
+def documents(texts: Iterable[str]):
+    return (yield from collected(map(Json.parse, texts)))
+"""
+DECODED_PAYLOADS: Final = """\
+lazy from collections.abc import Iterable
+
+from std.codec import Json, JsonValue, decode
+from std.collections import FrozenList
+from std.effect import Effect
+from std.result import Ok
+from std.schema import Malformed
+from std.stream import each
+
+
+def documents(texts: Iterable[str]) -> Effect[FrozenList[JsonValue], Malformed]:
+    return Ok(texts) >> each(decode(Json), at_once=1)
+"""
+
+
 PRICE_STEPS: Final = """\
 from typing import Final
 

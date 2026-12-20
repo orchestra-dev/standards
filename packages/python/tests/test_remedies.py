@@ -33,6 +33,7 @@ lazy from std.collections import OrderedMapping, OrderedSet
 from standards_python.languages import python
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
+    COLLECTION_PIPELINE,
     COMPOSE_FORWARDED_STEPS,
     ENUM_MEMBER_SET,
     HOST_FILESYSTEM_PATH,
@@ -44,8 +45,10 @@ from tests.cases import CASES
 from tests.remedies import (
     CHECKED_POSITION,
     CHECKS,
+    COLLECTED_PAYLOADS,
     COMPOSED_PRICE,
     COMPOSED_WORK,
+    DECODED_PAYLOADS,
     FILE_STEPS,
     FORWARDED_PRICE,
     LANGUAGE_TRAITS,
@@ -110,6 +113,10 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
 def passing_examples() -> OrderedMapping[str, Example]:
     examples = FrozenList((
         *catalog_examples(),
+        (
+            rule_path(COLLECTION_PIPELINE),
+            Example(rule=COLLECTION_PIPELINE, code=DECODED_PAYLOADS),
+        ),
         (
             rule_path(COMPOSE_FORWARDED_STEPS),
             Example(rule=COMPOSE_FORWARDED_STEPS, code=COMPOSED_PRICE),
@@ -256,6 +263,7 @@ def make_project(root: Path, *, examples: OrderedMapping[str, Example]) -> Path:
             "src/remedies/__init__.py": "",
             rule_path(SPECIALISE_THE_CALL): QUEUE,
             rule_path(RETRY_WITH_SCHEDULE): POLLING,
+            rule_path(COLLECTION_PIPELINE): COLLECTED_PAYLOADS,
             rule_path(COMPOSE_FORWARDED_STEPS): FORWARDED_PRICE,
             **FrozenOrderedDict(
                 (example.path, example.source) for example in REWRITES
@@ -308,6 +316,7 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     expected = FrozenOrderedSet((
         (rule_path(SPECIALISE_THE_CALL), SPECIALISE_THE_CALL),
         (rule_path(RETRY_WITH_SCHEDULE), RETRY_WITH_SCHEDULE),
+        (rule_path(COLLECTION_PIPELINE), COLLECTION_PIPELINE),
         (rule_path(COMPOSE_FORWARDED_STEPS), COMPOSE_FORWARDED_STEPS),
     ))
     assert observed(ran(symbols, given=given)) == expected
