@@ -97,3 +97,11 @@ parser = build(Show, program="catalog")
 `parser.parse(("show", "src", "-d", "2"))` returns a `Show` with a path and integer depth. The long option is `--max-depth`. Pass a union of tagged records to add subcommands. A single record without a `command` field takes its arguments directly.
 
 Use strings, integers, paths or string literals as values. Give a field a fixed default to allow omission. A `FrozenList` takes repeated options or several values in the last positional slot. Use `Flag` metadata to map mutually exclusive switches to named cases. See [the Checks commands](../checks/src/checks/runtime/options.py) for examples. Invalid declarations raise `TypeError` during construction. Invalid arguments print usage and exit with status 2.
+
+## Write a lane brief
+
+Run `checks brief PROJECT ISSUE ROLE FILE` with Home on your path. Use `worker` for an implementation lane or `integrator` to combine changes. Give the issue one nonempty **Deletion target** section and one nonempty **Acceptance** section. The command refuses a missing or ambiguous section before writing anything.
+
+The brief preserves the issue sections in order and identifies the issue revision and template version. It tells the lane to run narrow checks, keep the agreed limits and stop after pushing. The command writes the Markdown file and records the same brief on the issue as a named Home canvas, `brief-worker` or `brief-integrator`.
+
+If recording fails, retry the same command. An identical regular file is safe to reuse. A changed revision or different contents require a fresh destination. Each role has one canvas per issue. Recording a later brief for that role replaces the earlier canvas. The command leaves issue claims and worktree creation to the project.
