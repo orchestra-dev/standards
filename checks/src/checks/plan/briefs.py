@@ -42,6 +42,25 @@ class Ticket:
 
 @final
 @record
+class Prose:
+    text: str
+
+
+@final
+@record
+class Block:
+    prose: Prose
+
+
+@final
+@record
+class Canvas:
+    title: str
+    blocks: FrozenList[Block]
+
+
+@final
+@record
 class Brief:
     assignment: Assignment
     title: str

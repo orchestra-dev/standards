@@ -20,10 +20,10 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 from checks.base.values import Passed, Reason, Skipped, Verdict
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Context, Whole
+from checks.plan.stream import CheckLine
 from checks.plan.units import PerFile, Units
 from checks.runtime.git import git, repository, resolved
 from checks.runtime.runner import defer
-from checks.runtime.stream import CheckLine
 lazy from checks.runtime.package import Loader
 
 TRIM: Final = Check(

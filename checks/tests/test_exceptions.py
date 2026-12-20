@@ -10,7 +10,7 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import entry, load, ok
-from std.codec import as_type, toml
+from std.codec import toml
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -40,8 +40,11 @@ from checks.base.exceptions import (
 )
 from checks.base.globs import declared_globs
 from checks.base.items import UNNAMED
-from checks.runtime.payloads import ExceptionDocument, exceptions_file
-from checks.runtime.schemas import decode_definition, decode_rule
+from checks.runtime.schemas import (
+    decode_definition,
+    decode_exceptions,
+    decode_rule,
+)
 from tests.texts import glob
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
@@ -113,12 +116,10 @@ def parse_entry(
     index: int,
     fields: toml.Value,
 ) -> Result[ExceptionEntry, Issue]:
-    document = ok(
-        as_type[ExceptionDocument](
-            FrozenOrderedDict.of({"exception": (fields,)})
-        )
+    text = ok(
+        toml.encode(FrozenOrderedDict.of({"exception": FrozenList((fields,))}))
     )
-    (table,) = exceptions_file(document).tables
+    (table,) = ok(decode_exceptions(text)).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
 
 

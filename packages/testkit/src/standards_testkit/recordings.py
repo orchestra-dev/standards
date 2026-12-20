@@ -14,10 +14,10 @@ from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
+from checks.plan.stream import RunResult
 from checks.runtime import package
 from checks.runtime.payloads import AstGrepRecord
 from checks.runtime.shell import Shell
-from checks.runtime.stream import RunResult
 from std.codec import as_type, as_value, json
 from std.collections import (
     FrozenList,

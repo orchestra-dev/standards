@@ -43,3 +43,27 @@ def tracked_project(root: Path, *, files: OrderedMapping[str, str]) -> Path:
     write(root, files=files)
     tracked(root)
     return root
+
+
+def with_origin(project: Path) -> Path:
+    origin = project.parent / "origin.git"
+    _ = pygit2.init_repository(str(origin), bare=True)
+    repo = pygit2.init_repository(str(project))
+    _ = repo.remotes.create("origin", str(origin))
+    return origin
+
+
+def commit_index(folder: Path) -> str:
+    repo = pygit2.Repository(str(folder))
+    signer = pygit2.Signature("fixture", "fixture@localhost")
+    tree = repo.index.write_tree()
+    return str(
+        repo.create_commit(
+            "HEAD",
+            signer,
+            signer,
+            "fixture",
+            tree,
+            [] if repo.head_is_unborn else [repo.head.target],
+        )
+    )

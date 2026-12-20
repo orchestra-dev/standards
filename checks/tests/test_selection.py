@@ -36,8 +36,8 @@ from checks.plan.selection import (
     running,
     unproven,
 )
+from checks.plan.stream import CheckLine, check_line, rendered_key
 from checks.plan.units import Keyed, Standing
-from checks.runtime.stream import CheckLine, check_line, rendered_key
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))

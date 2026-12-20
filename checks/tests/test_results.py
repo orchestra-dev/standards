@@ -24,13 +24,13 @@ from checks.plan.results import (
     exit_code,
     run_status,
 )
-from checks.runtime.stream import (
+from checks.plan.stream import (
     CheckLine,
     Indexing,
     RunResult,
     check_line,
-    emit,
 )
+from checks.runtime.stream import emit
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'

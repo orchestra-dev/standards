@@ -2,7 +2,7 @@ from dataclasses import field
 from functools import partial
 from itertools import count
 from os import pathsep
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import Final, Unpack, final
 lazy from collections.abc import Callable, Iterable, Iterator
@@ -10,16 +10,18 @@ lazy from collections.abc import Callable, Iterable, Iterator
 import pygit2
 from checks.base.globs import declared_globs
 from checks.base.sides import Files
+from checks.base.values import Passed, Verdict
+from checks.languages.judging import readable, undecoded
 from checks.plan.declaration import Check, Finished, Invocation, Step, Tools
-from checks.runtime.package import Package, Run
+from checks.plan.stream import CheckLine, RunResult
+from checks.runtime.package import Loader, Package, Run
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, defer, run, synced
-from checks.runtime.stream import CheckLine, RunResult
 from checks.runtime.units import warmed
 from librarian.shell.infrastructure.notes import OBSERVED_WIRE
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import stateful
-from std.result import Ok, Result
+from std.result import Err, Ok, Result
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.selection import Selection
@@ -29,7 +31,9 @@ lazy from std.schema import Malformed
 
 from standards_testkit.fakes import Told, chosen, edited, installed
 from standards_testkit.helpers import NO_ENVIRONMENT, PINS, decode_json
-from standards_testkit.worktrees import held, track
+from standards_testkit.worktrees import commit_index, held, track
+
+type Loaders = FrozenOrderedDict[str, Loader]
 
 
 @final
@@ -43,13 +47,15 @@ class FakeLanguage:
         default_factory=FrozenList,
     )
 
-    @staticmethod
+    required: FrozenList[Tool] = field(default_factory=FrozenList)
+
     def tools(
+        self,
         _standards: str,
         /,
         **_: Unpack[Project],
     ) -> Result[FrozenList[Tool], Malformed]:
-        return Ok(FrozenList())
+        return Ok(self.required)
 
     @staticmethod
     def unready(_standards: str, /, **_: Unpack[Pinned]) -> None:
@@ -123,10 +129,7 @@ def checkout(tmp_path: Path) -> Path:
 
 
 def committed(folder: Path) -> None:
-    repo = pygit2.Repository(str(folder))
-    signer = pygit2.Signature("fixture", "fixture@localhost")
-    tree = repo.index.write_tree()
-    _ = repo.create_commit("HEAD", signer, signer, "fixture", tree, [])
+    _ = commit_index(folder)
 
 
 def indexed(tmp_path: Path) -> Path:
@@ -276,3 +279,12 @@ def recorded(work: Path) -> FrozenList[str]:
 
 def batch(check: str, *, step: Step) -> Check:
     return Check(name=check, run=step, checkers=FrozenList())
+
+
+@defer
+def read_check(path: PurePosixPath, context: Context) -> Verdict:
+    match readable(context.project, path=path):
+        case Err(error):
+            return undecoded(context, check="read", error=error)
+        case _:
+            return Verdict(status=Passed())

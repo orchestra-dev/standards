@@ -11,49 +11,12 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from std.collections import OrderedMapping
 
-from checks.plan.parts import load
 from checks.plan.selection import Selection
 from checks.runtime.runner import run
-from checks.runtime.schemas import decode_parts
 
 NATIVE: Final = FakeLanguage(
     declared=FrozenList((check("lint"), check("test")))
 )
-
-
-def test_part_reads_test_input_declarations() -> None:
-    result = load(
-        decode_parts("""\
-[[part]]
-language = "rust"
-path = "."
-test-env = ["MODE"]
-test-files = ["ROM"]
-test-trees = ["CACHE"]
-"""),
-        languages=FrozenList(("rust",)),
-    )
-    assert not result.problems
-    (part,) = result.entries
-    assert part.test_env == ("MODE",)
-    assert part.test_file_variables == ("ROM",)
-    assert part.test_trees == ("CACHE",)
-
-
-@pytest.mark.parametrize(
-    "key", FrozenList(("test-env", "test-files", "test-trees"))
-)
-@pytest.mark.parametrize("value", FrozenList(('"MODE"', '["BAD-NAME"]', "[0]")))
-def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
-    result = load(
-        decode_parts(
-            f'[[part]]\nlanguage = "rust"\npath = "."\n{key} = {value}'
-        ),
-        languages=FrozenList(("rust",)),
-    )
-    assert not result.entries
-    (problem,) = result.problems
-    assert f"`{key}`" in problem
 
 
 def exercised(

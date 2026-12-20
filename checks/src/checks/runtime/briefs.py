@@ -12,7 +12,16 @@ from std.result import Err, Ok, Result, Steps, do, value
 from std.runtime import run
 from std.schema import Malformed, keyed, pascal
 
-from checks.plan.briefs import Assignment, Brief, IssueId, Ticket, rendered
+from checks.plan.briefs import (
+    Assignment,
+    Block,
+    Brief,
+    Canvas,
+    IssueId,
+    Prose,
+    Ticket,
+    rendered,
+)
 from checks.plan.declaration import Invocation, SeparateStreams
 lazy from checks.runtime import options
 lazy from checks.runtime.shell import Shell
@@ -42,25 +51,6 @@ class IssueRecord:
 @record(unknown="ignore")
 class Response:
     record: IssueRecord
-
-
-@final
-@record
-class Prose:
-    text: str
-
-
-@final
-@record
-class Block:
-    prose: Prose
-
-
-@final
-@record
-class Canvas:
-    title: str
-    blocks: FrozenList[Block]
 
 
 def home(
