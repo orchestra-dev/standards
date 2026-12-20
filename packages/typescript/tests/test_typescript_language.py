@@ -28,9 +28,15 @@ from checks.plan.declaration import (
     SeparateStreams,
     Tools,
 )
+from checks.plan.selection import Selection
 from checks.runtime.git import worktree
-from checks.runtime.package import languages
-from checks.runtime.runner import completed
+from checks.runtime.package import Run, languages
+from checks.runtime.runner import (
+    aggregate_mutations,
+    completed,
+    initial,
+    prepared,
+)
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
@@ -45,7 +51,7 @@ from librarian.core.units import NamedTest, Recorded, Unit
 from standards_testkit import shells, verdicts
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
-from standards_testkit.runner import appended
+from standards_testkit.runner import appended, host
 from standards_testkit.shells import CALLS, calls, context
 from standards_testkit.worktrees import (
     repository,
@@ -1556,6 +1562,145 @@ def vitest_key(project: Path, *, test: str) -> str:
     (key,) = library.keys.unit_keys((unit,)).values()
     assert isinstance(key, str)
     return key
+
+
+def mutation_keys(project: Path) -> OrderedMapping[str, str]:
+    return check_keys(project, selection=Selection(mode="mutate"))
+
+
+def check_keys(
+    project: Path,
+    *,
+    selection: Selection,
+) -> OrderedMapping[str, str]:
+    tracked(project)
+    started = Run(
+        package=LANGUAGE,
+        selection=selection,
+        project=project,
+        home=STANDARDS,
+        pins=PINS,
+        logs=project.parent / "logs",
+        tools=NO_TOOLS,
+        environment=FrozenOrderedDict(),
+        languages=FrozenOrderedDict(((LANGUAGE.language, LANGUAGE.files),)),
+    )
+    found = prepared(started, host=host(project.parent))
+    session = replace(found.session, installed_standards="fixture")
+    current = initial(session, project=found.project, errors=FrozenList())
+    assert not current.errors
+    assert current.library is not None
+    if selection.mode == "mutate":
+        planned = aggregate_mutations(
+            session, project=found.project, library=current.library
+        )
+        assert not planned.unknown
+        assert planned.keyed == current.units
+    (scopes,) = current.units.values()
+    return FrozenOrderedDict(
+        (str(scope.scope), str(key))
+        for scope in scopes
+        for key in scope.keys.values()
+    )
+
+
+def test_format_rechecks_a_changed_rule_even_when_every_script_has_a_pass(
+    root: Path,
+) -> None:
+    selection = Selection(checks=FrozenList(("format",)))
+    source = "src/a.ts"
+    rule = "rules/nested-effect-run.yml"
+    lock = "package-lock.json"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            source: web_fixture("test_typescript_language/npx-a.ts"),
+            rule: 'id: "nested-effect-run"\n',
+            lock: "{}\n",
+        }),
+    )
+    before = check_keys(root, selection=selection)
+    assert before.get(source)
+    assert before.get(rule)
+    assert lock not in before
+    write(root, files=FrozenOrderedDict(((rule, "id: nested-effect-run\n"),)))
+    after = check_keys(root, selection=selection)
+    assert before.get(rule) != after.get(rule)
+    assert before.get(source) == after.get(source)
+
+
+def mutation_project(project: Path, *, test: str) -> None:
+    write(
+        project,
+        files=FrozenOrderedDict.of({
+            "tsconfig.json": '{"include":["**/*.ts"]}',
+            "src/b.ts": web_fixture("test_typescript_language/npx-a.ts"),
+            "src/a.test.ts": web_fixture(test),
+            "src/b.test.ts": web_fixture("mutation-keys/b.test.ts"),
+            "bridge.ts": web_fixture("mutation-keys/bridge.ts"),
+        }),
+    )
+
+
+@pytest.mark.parametrize(
+    "test", FrozenList(("mutation-keys/a.test.ts", "mutation-keys/via.test.ts"))
+)
+def test_mutation_follows_the_importing_test_through_helpers(
+    npx: Path,
+    test: str,
+) -> None:
+    mutation_project(npx, test=test)
+    before = mutation_keys(npx)
+    alpha = "src/a.ts::a"
+    beta = "src/b.ts::a"
+    assert before.get(alpha)
+    assert before.get(beta)
+    source = web_fixture(test)
+    write(
+        npx,
+        files=FrozenOrderedDict((
+            ("src/a.test.ts", source.replace("a(1)", "a(2)")),
+        )),
+    )
+    changed = mutation_keys(npx)
+    assert before.get(alpha) != changed.get(alpha)
+    assert before.get(beta) == changed.get(beta)
+    (npx / "src/a.test.ts").unlink()
+    removed = mutation_keys(npx)
+    assert changed.get(alpha) != removed.get(alpha)
+    assert before.get(beta) == removed.get(beta)
+    write(npx, files=FrozenOrderedDict((("src/a.test.ts", source),)))
+    assert mutation_keys(npx) == before
+
+
+def test_vitest_and_mutation_share_setup_imports(npx: Path) -> None:
+    mutation_project(npx, test="mutation-keys/a.test.ts")
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            "vitest.config.ts": web_fixture("test_vitest_setup/direct-path.ts"),
+            "tests/recording.ts": web_fixture("mutation-keys/setup.ts"),
+            "seed.ts": web_fixture("test_typescript_language/npx-a.ts"),
+        }),
+    )
+    before = mutation_keys(npx)
+    test = vitest_key(npx, test="src/a.test.ts")
+    write(
+        npx,
+        files=FrozenOrderedDict((
+            (
+                "seed.ts",
+                web_fixture("test_typescript_language/npx-a.ts").replace(
+                    "=== 1", "=== 2"
+                ),
+            ),
+        )),
+    )
+    changed = mutation_keys(npx)
+    assert len(before) == 2
+    assert changed.keys() == before.keys()
+    assert all(changed.get(key) != value for key, value in before.items())
+    assert vitest_key(npx, test="src/a.test.ts") != test
 
 
 def test_vitest_rekeys_for_the_part_config_only(npx: Path) -> None:

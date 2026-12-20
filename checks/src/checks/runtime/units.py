@@ -9,7 +9,15 @@ lazy from collections.abc import Callable, Iterable, Iterator
 from librarian.core import declared_reads, selection
 from librarian.core.declarations import AlwaysRuns
 from librarian.core.digests import blob_id
-from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
+from librarian.core.grouping import group
+from librarian.core.holds import (
+    Aspect,
+    Commit,
+    Read,
+    read_digests,
+    unit_key,
+    unit_keyer,
+)
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
 from librarian.core.probes import lookup_digests
@@ -88,8 +96,10 @@ from std.collections import (
 )
 from std.record import record, stateful
 from std.result import value
+lazy from librarian.core.holds import UnitKeyer
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
+lazy from librarian.core.reaches import UnitKey
 lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
@@ -587,10 +597,16 @@ def checks_of(
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown
+        case rules:
+            entries = FrozenList((
+                *rules,
+                *supporting_files(units, keys=keys, part=part),
+            ))
+    match entries:
         case [single]:
             rule = single
-        case rules:
-            rule = RuleGroup(rules=rules)
+        case _:
+            rule = RuleGroup(rules=entries)
     return FrozenList((
         Check(
             tool=tool,
@@ -640,6 +656,7 @@ class Grown:
     checks: OrderedSequence[Check]
     subject: Subject
     inputs: Union | ProjectedPart | None = None
+    tests: FrozenOrderedSet[Unit] = FrozenOrderedSet[Unit]()
 
 
 type By = Callable[[str], Checking | None]
@@ -650,13 +667,71 @@ def mutants_in(
     *,
     keys: Keys,
     kinds: OrderedSet[SymbolKind],
-) -> Iterator[Subject]:
+) -> Iterator[Mutant]:
     yield from (
         Mutant(symbol=symbol, mutation=EveryMutation())
         for file in files
         if file.role is Role.SOURCE
         for symbol in symbols_of(keys, file=file)
         if kind_of(symbol) in kinds
+    )
+
+
+def imports_of(file: File, *, keys: Keys) -> OrderedSet[File]:
+    own = Exactly(file=file)
+    imports = selection.Imports(of=own, within=Under(directory=keys.tree.root))
+    targets = selection.Reached(of=selection.Defines(of=own))
+    reached = selection.select(
+        Union(
+            parts=FrozenList((
+                selection.Closure(step=imports),
+                selection.DefinedIn(of=targets),
+            ))
+        ),
+        tree=keys.tree,
+        graph=keys.session.graph,
+    )
+    return selection.files_of(reached)
+
+
+def supporting_files(
+    units: Units,
+    *,
+    keys: Keys,
+    part: Part,
+) -> Iterator[RuleFile]:
+    dependencies = FrozenOrderedSet(
+        item
+        for path in units.support
+        if (file := tracked(keys.tree, path=within(part, path=path)))
+        is not None
+        for item in (file, *imports_of(file, keys=keys))
+    )
+    yield from (RuleFile(file=dependency) for dependency in dependencies)
+
+
+def importing_tests(
+    covering: Checking | None,
+    *,
+    tested: Check,
+    growing: Growing,
+) -> OrderedMapping[RepoPath, FrozenOrderedSet[Unit]]:
+    match covering:
+        case Checking(units=declaration_units) if isinstance(
+            declaration_units.grain, PerTest
+        ):
+            tests = files_of(
+                declaration_units.grain, checking=covering, growing=growing
+            )
+        case _:
+            return FrozenOrderedDict()
+    return group(
+        (
+            source.path,
+            Unit(check=tested, subject=NamedTest(file=test, name=WHOLE_FILE)),
+        )
+        for test in tests
+        for source in imports_of(test, keys=growing.keys)
     )
 
 
@@ -668,7 +743,7 @@ def mutated(
     files: Iterable[File],
 ) -> Iterator[Grown] | Unknown:
     keys, part = growing.keys, growing.part
-    match growing.by(grain.by):
+    match covering := growing.by(grain.by):
         case None:
             tested = Check(
                 tool=Tool(name=ToolName(grain.by), version=Version("")),
@@ -676,7 +751,7 @@ def mutated(
                 config=FrozenList(),
                 reach=Recorded(),
             )
-        case covering:
+        case _:
             match checks_of(covering, reach=Recorded(), keys=keys, part=part):
                 case Unknown() as unknown:
                     return unknown
@@ -689,9 +764,13 @@ def mutated(
             return unknown
         case checks:
             stored_checks = FrozenList(checks)
+            tests = importing_tests(covering, tested=tested, growing=growing)
             return (
                 Grown(
-                    scope=named(subject), checks=stored_checks, subject=subject
+                    scope=named(subject),
+                    checks=stored_checks,
+                    subject=subject,
+                    tests=tests.get(subject.symbol.id.path, FrozenOrderedSet()),
                 )
                 for subject in mutants_in(files, keys=keys, kinds=grain.kinds)
             )
@@ -1120,6 +1199,59 @@ def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
     )
 
 
+def covered_key(
+    unit: Unit,
+    *,
+    tests: OrderedSet[Unit] | None,
+    keys: OrderedMapping[Unit, UnitKey],
+    key_for: UnitKeyer,
+) -> UnitKey | None:
+    if not tests:
+        return keys.get(unit)
+    reads = FrozenList(keys.get(each) for each in (unit, *tests))
+    for read in reads:
+        match read:
+            case str():
+                continue
+            case refusal:
+                return refusal
+    return key_for(
+        unit, reads=FrozenList(read for read in reads if isinstance(read, str))
+    )
+
+
+def library_keys(
+    planned: OrderedSequence[Grown],
+    *,
+    keys: Keys,
+) -> OrderedMapping[Unit, UnitKey]:
+    covered = FrozenOrderedDict(
+        (unit, each.tests)
+        for each in planned
+        if each.tests
+        for unit in units_of((each,))
+    )
+    planned_units = units_of(each for each in planned if each.inputs is None)
+    if not covered:
+        return keys.unit_keys(planned_units)
+    wanted = FrozenOrderedSet(planned_units)
+    tests = FrozenOrderedSet(
+        test for group in covered.values() for test in group
+    )
+    found = keys.unit_keys((*wanted, *tests))
+    key_for = unit_keyer(keys.session.pins)
+    return FrozenOrderedDict(
+        (unit, key)
+        for unit in wanted
+        if (
+            key := covered_key(
+                unit, tests=covered.get(unit), keys=found, key_for=key_for
+            )
+        )
+        is not None
+    )
+
+
 def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
     requested = FrozenList(checkings)
     found = FrozenOrderedDict(
@@ -1132,9 +1264,7 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
         if not isinstance(each, Unknown | Unnamed)
     )
     units = FrozenList(each for group in known.values() for each in group)
-    keys = growing.keys.unit_keys(
-        units_of(each for each in units if each.inputs is None)
-    )
+    keys = library_keys(units, keys=growing.keys)
     declared = FrozenOrderedDict(
         (unit, key)
         for each in units
@@ -1143,7 +1273,7 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
             each, inputs=each.inputs, keys=growing.keys
         ).items()
     )
-    combined = keys | declared
+    combined = declared | keys
     planned = FrozenOrderedDict(
         (
             check,

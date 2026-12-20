@@ -6,14 +6,54 @@ lazy from pathlib import Path
 
 from checks.base.ast_grep import Match
 from checks.base.exceptions import RULES
-from checks.base.values import Verdict
+from checks.base.values import Failed, Reason, Verdict
 from checks.languages.judging import readable, undecoded
 from checks.languages.scanning import ScanPolicy, Scans, scanned
 from checks.plan.declaration import Check, Context
-from std.collections import FrozenList, OrderedSequence, OrderedSet
-from std.result import Err
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
+from std.result import Err, Ok, Result
+lazy from std.schema import Malformed
 
 from standards_typescript.rules.vitest_setup import declared
+
+
+def files(
+    project: Path,
+    *,
+    config: str,
+) -> Result[OrderedSet[PurePosixPath], Malformed]:
+    if not config:
+        return Ok(FrozenOrderedSet[PurePosixPath]())
+    path = PurePosixPath(config)
+    match readable(project, path=path):
+        case Err(error):
+            return Err(error)
+        case loaded:
+            return Ok(declared(path, text=loaded.value or ""))
+
+
+def supported(
+    check: Check,
+    *,
+    config: str,
+    setup: Result[OrderedSet[PurePosixPath], Malformed],
+) -> Check:
+    if check.name not in {"test", "mutation"} or not config:
+        return check
+    match setup:
+        case Err(error):
+            return replace(
+                check,
+                run=Verdict(status=Failed(reason=Reason(text=error.message))),
+            )
+        case _:
+            support = FrozenOrderedSet((PurePosixPath(config), *setup.value))
+    return replace(check, units=replace(check.units, support=support))
 
 
 def keyed(
@@ -40,21 +80,20 @@ def allows(match: Match, *, setup: OrderedSet[PurePosixPath]) -> bool:
 def checked(
     context: Context,
     *,
-    config: str,
+    setup: Result[OrderedSet[PurePosixPath], Malformed],
     scans: Scans,
     selected: OrderedSequence[str],
 ) -> Verdict:
-    if not config:
-        return scanned(context, scans=scans, selected=selected)
-    path = PurePosixPath(config)
-    match readable(context.project, path=path):
+    match setup:
         case Err(error):
             return undecoded(context, check=RULES, error=error)
-        case loaded:
-            setup = declared(path, text=loaded.value or "")
+        case Ok(paths) if not paths:
+            return scanned(context, scans=scans, selected=selected)
+        case _:
+            policy = ScanPolicy(allowed=partial(allows, setup=setup.value))
     return scanned(
         context,
         scans=scans,
         selected=selected,
-        policy=ScanPolicy(allowed=partial(allows, setup=setup)),
+        policy=policy,
     )

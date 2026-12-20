@@ -1032,7 +1032,6 @@ LAYERS: Final = FrozenList(
         setting_path(*layering.LAYER.split(".")),
     )
 )
-FORMAT: Final = Units(grain=PerFile(), tool="oxfmt")
 LINT: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((COMPILED, MANIFESTED, *LAYERS, EXCEPTED)),
@@ -1061,11 +1060,15 @@ def format_check(context: Context) -> Check:
             )
         case _:
             scoped = found.value
+    paths = FrozenOrderedSet(format_paths(context))
     return Check(
         name="format",
         run=partial(defer(formatted), owners=scoped.owners),
         checkers=checkers_of(formatted),
-        units=FORMAT,
+        units=Units(
+            grain=PerFile(files=Matching(wanted=partial(contains, paths))),
+            tool="oxfmt",
+        ),
         tools=FrozenList(("OXFMT",)),
         options=CheckOptions(toolchain=Toolchain.PINNED),
         fix=Whole(run=defer(reformatted)),
@@ -2674,7 +2677,7 @@ OWN_CONFIGS: Final = FrozenOrderedDict.of({
     "unused": knip.CONFIGS,
     "unused-tests": knip.CONFIGS,
     "test": VITEST_CONFIGS,
-    "mutation": STRYKER_CONFIGS,
+    "mutation": (*STRYKER_CONFIGS, *VITEST_CONFIGS),
 })
 
 
@@ -2698,11 +2701,12 @@ def shipped(check: Check, *, context: Context) -> Check:
 
 def checks(context: Context) -> FrozenList[Check]:
     config = project_vitest(context)
+    setup = vitest_setup.files(context.project, config=config)
     declarations = repository_checks(
         context,
         policy=excepted,
         scan=partial(
-            defer(vitest_setup.checked), config=config, scans=rule_scans
+            defer(vitest_setup.checked), setup=setup, scans=rule_scans
         ),
         shipped=policies.shipped_standards(
             STANDARD_POLICY.configuration, standards=context.standards
@@ -2717,7 +2721,13 @@ def checks(context: Context) -> FrozenList[Check]:
                 declarations, project=context.project, config=config
             )
         ),
-        *(shipped(check, context=context) for check in tool_checks(context)),
+        *(
+            shipped(
+                vitest_setup.supported(check, config=config, setup=setup),
+                context=context,
+            )
+            for check in tool_checks(context)
+        ),
         metrics.duplication(context, formats="typescript,javascript,css"),
         metrics.volume("ts,tsx,js,mjs,jsx,css"),
     ))

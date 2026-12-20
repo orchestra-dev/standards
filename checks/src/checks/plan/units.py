@@ -1,8 +1,8 @@
 from dataclasses import field
 from enum import Enum, auto
+from pathlib import PurePosixPath
 from typing import Final, Never, Protocol, assert_never, final, override
 lazy from collections.abc import Callable, Iterable
-lazy from pathlib import PurePosixPath
 
 from librarian.core import settings
 from librarian.core.outcomes import Failed, Passed
@@ -214,6 +214,7 @@ class Units:
     grain: Grain = field(default_factory=PerPart)
     config: FrozenList[Config] = field(default_factory=FrozenList)
     file_config: FrozenList[Config] = field(default_factory=FrozenList)
+    support: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
     tool: str | None = None
     found: FoundConfig | None = None
     configs: FrozenOrderedSet[Segment] = NO_NAMES
@@ -224,6 +225,7 @@ class Units:
             self.grain,
             self.config,
             self.file_config,
+            self.support,
             self.tool,
             self.found,
         ))
