@@ -33,6 +33,7 @@ FAILURE_OVERLAP: Final = RuleId("failure-overlap")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
 BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
+IMPORT_THE_NAME: Final = RuleId("import-the-name")
 NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 NO_TRY_EXCEPT: Final = RuleId("no-try-except")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
@@ -99,6 +100,7 @@ def python_rule_is_known(rule: str, *, defined: Iterable[RuleKey]) -> bool:
                     ACQUIRE_IN_WITH,
                     DIRECT_IO,
                     EFFECTS_ARE_COLLABORATORS,
+                    IMPORT_THE_NAME,
                     NO_COLLECTIONS_MODULE,
                 }
                 or key.rule_id in SYMBOL_RULE_IDS

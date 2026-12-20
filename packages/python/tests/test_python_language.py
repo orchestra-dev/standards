@@ -924,16 +924,31 @@ def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
     assert "at byte 2" in log(given, check="symbol-rules")
 
 
-def test_the_companion_skips_the_rules_that_point_to_it(root: Path) -> None:
-    write(root, files=FrozenOrderedDict.of({"src/a.py": "x = {1}\n"}))
-    assert isinstance(ran(context(root), "immutability").status, Failed)
+@pytest.mark.parametrize("folder", FrozenList((".", "component")))
+def test_only_a_root_runtime_role_can_skip_the_collection_rules(
+    root: Path,
+    folder: str,
+) -> None:
+    component = root / folder
     write(
-        root,
+        component,
         files=FrozenOrderedDict.of({
+            "src/a.py": "x = {1}\n",
             "pyproject.toml": '[project]\nname = "std"\n',
         }),
     )
-    assert ran(context(root), "immutability") == Verdict(status=Passed())
+    (found,) = ran(context(component), "immutability").findings
+    assert found.rule == "IMM004"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": '[tool.standards]\nrole = "runtime"\n',
+        }),
+    )
+    assert ran(context(component), "immutability") == Verdict(status=Passed())
+    write(root, files=FrozenOrderedDict.of({"pyproject.toml": ""}))
+    (again,) = ran(context(component), "immutability").findings
+    assert again.rule == "IMM004"
 
 
 def test_an_adopter_cannot_declare_itself_the_companion(root: Path) -> None:
@@ -1206,7 +1221,14 @@ def test_only_the_runtime_role_skips_runtime_mechanism_rules(
         "metadata": EMPTY_MAPPING,
     })
     fake = Fake(probed=f"{dumps(match, default=dict)}\n")
-    verdict = ran(faked(root, fake), "rules")
+    given = faked(root, fake)
+    verdict = ran(given, "rules")
+    grain = next(
+        check.units.grain for check in checks(given) if check.name == "rules"
+    )
+    assert isinstance(grain, PerRule)
+    configured = grain.rules()
+    assert all(rule in configured for rule in expected)
     assert (
         FrozenOrderedSet(finding.rule for finding in verdict.findings)
         == expected
@@ -2146,3 +2168,21 @@ def test_skill_examples_take_the_shape_the_format_check_accepts(
     path = PurePosixPath(".agents/skills/standards-python/examples.md")
     assert formatted_text(given, path=path, text=UNSHAPED) == Ok(SHAPED)
     assert formatted_text(given, path=path, text=SHAPED) == Ok(SHAPED)
+
+
+def test_the_runtime_fixer_keeps_assignments_that_install_a_schema(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": '[tool.standards]\nrole = "runtime"\n',
+            "config.py": 'def configure(cls): setattr(cls, "__pydantic_config__", {})\n',
+        }),
+    )
+    track(root / "pyproject.toml")
+    given = faked(root, Fake(found="[]"))
+    assert fixed(given, "lint") == Verdict(status=Passed())
+    *_, command = calls(root)
+    assert "--unfixable B010" in command
+    assert "--fix" in command

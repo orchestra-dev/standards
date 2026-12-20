@@ -21,7 +21,7 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.exceptions import RULES, RuleId
+from checks.base.exceptions import RULES
 from checks.base.imports import source
 from checks.base.items import UNNAMED
 from std.collections import (
@@ -33,10 +33,10 @@ from std.collections import (
 )
 
 from standards_python.rules import collections_imports
+from standards_python.rules.catalog import IMPORT_THE_NAME
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import Finding, dotted
 
-IMPORT_THE_NAME: Final = RuleId("import-the-name")
 BUILTIN_LOOKALIKES: Final = FrozenOrderedSet(("Set",))
 LIVE_SLOTS: Final = FrozenOrderedSet((
     "os.environ",

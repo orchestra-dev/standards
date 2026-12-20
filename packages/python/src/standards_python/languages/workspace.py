@@ -261,7 +261,7 @@ def pure(
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     declared = yield from pyproject_loaded(root)
-    exceptions = yield from declared_exceptions(root)
+    exceptions = yield from declared_exceptions(context)
     trusted = yield from trusted_cores(context)
     sources = yield from readable_texts(root, paths=files)
     return purity.run(

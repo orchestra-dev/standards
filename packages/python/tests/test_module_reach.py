@@ -6,7 +6,8 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.languages.python import STANDARD_MODULES
-from standards_python.rules.module_reach import IMPORT_THE_NAME, import_findings
+from standards_python.rules.catalog import IMPORT_THE_NAME
+from standards_python.rules.module_reach import import_findings
 
 OWN: Final = PurePosixPath("src/housestyle/shell/names.py")
 CHECKED: Final = PurePosixPath("src/housestyle/shell/rules.py")

@@ -197,9 +197,8 @@ class Pyproject:
     tools: PythonTools = field(default_factory=PythonTools)
 
 
-COMPANION: Final = "std"
 TEST_SUPPORT: Final = "standards-testkit"
-COMPANION_RULES: Final = FrozenOrderedSet[str]((
+RUNTIME_RULES: Final = FrozenOrderedSet[str]((
     "IMM004",
     "IMM005",
     "IMM006",
@@ -230,7 +229,7 @@ def load_pyproject(
             return document
 
 
-def skipped_rules(document: Pyproject) -> FrozenOrderedSet[str]:
-    if document.name == COMPANION:
-        return COMPANION_RULES
+def skipped_rules(role: ProjectRole | None) -> FrozenOrderedSet[str]:
+    if role == "runtime":
+        return RUNTIME_RULES
     return FrozenOrderedSet()

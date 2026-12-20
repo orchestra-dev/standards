@@ -17,22 +17,18 @@ from std.collections import (
     grouped,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, catching
+from std.result import Ok, Result, catching
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
-from standards_python.languages.sourced import (
-    PYPROJECT,
-    indexed,
-    pyproject_loaded,
-)
-from standards_python.rules import ruff_booleans
+from standards_python.languages.sourced import indexed
+from standards_python.rules import ruff_booleans, runtime_mechanisms
 from standards_python.rules.drift import explicit_reexports
 from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import dotted
 from standards_python.rules.vendor_calls import bound_modules, top_of
-lazy from standards_python.rules.pyproject import ProjectRole, Pyproject
+lazy from standards_python.rules.pyproject import ProjectRole
 lazy from standards_python.rules.tool_output import RuffViolation
 
 SERIALIZERS: Final = FrozenOrderedSet((
@@ -79,29 +75,6 @@ class RuffSource:
     path: PurePosixPath
     tree: Module
     lines: FrozenOrderedDict[int, str]
-
-
-def project_role(
-    context: Context,
-    *,
-    part: Pyproject,
-) -> Result[ProjectRole | None, Malformed]:
-    match context.snapshot:
-        case Ok(snapshot) if snapshot.root != context.project:
-            root = snapshot.root
-        case _:
-            return Ok(part.tools.role)
-    if part.tools.role is not None:
-        return Err(
-            Malformed(
-                message=f"{context.project}/{PYPROJECT}: declare tool.standards.role in the project root"
-            )
-        )
-
-    def role(declared: Pyproject) -> ProjectRole | None:
-        return declared.tools.role
-
-    return pyproject_loaded(root) >> role
 
 
 def banned_api(item: RuffViolation) -> str:
@@ -335,6 +308,13 @@ def excluded_findings(
     )
     yield from excluded_security(findings, role=policy.role, source=source)
     yield from excluded_booleans(findings, source=source)
+    if policy.role == "runtime":
+        mechanisms = FrozenOrderedSet(runtime_mechanisms.lint_sites(tree))
+        yield from (
+            item
+            for item in findings
+            if (item.code, offset(item, lines=source.lines)) in mechanisms
+        )
     if imports.source(path).module in policy.interfaces:
         yield from excluded_reexports(findings, source=source)
 
@@ -362,7 +342,12 @@ def candidate(item: RuffViolation, *, policy: ApiPolicy, probe: Probe) -> bool:
             item.code == PICKLE_IMPORT
             and (probe is Probe.ACTIVE or policy.role == "runtime")
         )
-        or (policy.role == "runtime" and item.code == PICKLE_USE)
+        or (
+            policy.role == "runtime"
+            and (
+                item.code == PICKLE_USE or item.code in runtime_mechanisms.LINT
+            )
+        )
         or (
             item.code == REDUNDANT_ALIAS
             and imports.source(item.path).module in policy.interfaces
