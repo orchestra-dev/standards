@@ -27,12 +27,12 @@ lazy from ast import expr, stmt
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
+from checks.base.imports import parsed_module
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
 lazy from checks.base.ast_grep import Match
 lazy from std.collections import OrderedMapping
 
-from standards_python.rules.items import parsed_module
 from standards_python.rules.vendor_literals import (
     resolved_nodes,
     scoped,

@@ -14,7 +14,7 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.imports import source
+from checks.base.imports import parsed_module, source
 from checks.base.modules import module_name
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
@@ -38,7 +38,6 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.result import Steps
 
 from standards_python.rules.catalog import PYTHON_RULES
-from standards_python.rules.items import parsed_module
 from standards_python.rules.pyproject import (
     PYPROJECT,
     Basedpyright,

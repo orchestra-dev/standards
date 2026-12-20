@@ -8,7 +8,7 @@ lazy from collections.abc import Iterator
 from checks.base import imports
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
-from checks.base.imports import imported
+from checks.base.imports import imported, parsed_module
 from checks.base.stale import reported
 from checks.base.values import Finding, Outcome
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -25,7 +25,6 @@ from standards_python.rules.direct_io import (
     resolved,
     scan,
 )
-from standards_python.rules.items import parsed_module
 from standards_python.rules.purity import layer_contracts
 from standards_python.rules.pyproject import LayerCoverage
 lazy from standards_python.rules.pyproject import Pyproject

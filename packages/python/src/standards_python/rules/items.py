@@ -1,10 +1,11 @@
-from ast import AsyncFunctionDef, ClassDef, FunctionDef, Module, parse, walk
+from ast import AsyncFunctionDef, ClassDef, FunctionDef, Module, walk
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePosixPath
 
 from checks.base.ast_grep import Item, Position, Span
+from checks.base.imports import parsed_module
 from std.collections import OrderedMapping
-from std.result import Ok, catching
+from std.result import Ok
 
 type Definition = ClassDef | FunctionDef | AsyncFunctionDef
 
@@ -14,11 +15,6 @@ def first_line(node: Definition) -> int:
         (decorator.lineno for decorator in node.decorator_list),
         default=node.lineno,
     )
-
-
-@catching(SyntaxError)
-def parsed_module(text: str, *, filename: str = "<unknown>") -> Module:
-    return parse(text, filename=filename)
 
 
 def python_items(path: PurePosixPath, *, text: str) -> Iterator[Item]:

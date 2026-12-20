@@ -8,6 +8,7 @@ lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
+from checks.base.imports import parsed_module
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -36,7 +37,7 @@ from standards_python.rules import (
     web_literals,
 )
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
-from standards_python.rules.items import parsed_module, python_items
+from standards_python.rules.items import python_items
 from standards_python.rules.source import Finding, completed
 lazy from standards_python.rules.type_applications import IndexSymbols
 

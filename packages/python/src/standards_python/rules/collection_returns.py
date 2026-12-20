@@ -36,6 +36,7 @@ lazy from ast import AST, Module, expr, stmt
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.guidance import Guided, Topic
+from checks.base.imports import parsed_module
 from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
@@ -48,7 +49,6 @@ lazy from checks.base.ast_grep import Match
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import RETURN_THE_STREAM
-from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding, guided_finding
 lazy from standards_python.rules.structure import Function
 lazy from standards_python.rules.type_applications import IndexSymbols

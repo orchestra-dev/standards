@@ -1,10 +1,11 @@
-from ast import AST, Import, ImportFrom, Module, stmt, walk
+from ast import AST, Import, ImportFrom, Module, parse, stmt, walk
 from pathlib import PurePosixPath
 from typing import final, override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
 from std.record import record, stateful
+from std.result import catching
 
 from checks.base.modules import ModuleName, module_name
 
@@ -22,6 +23,11 @@ class PackageSource:
 
 
 type Source = ModuleSource | PackageSource
+
+
+@catching(SyntaxError)
+def parsed_module(text: str, *, filename: str = "<unknown>") -> Module:
+    return parse(text, filename=filename)
 
 
 def source(path: PurePosixPath) -> Source:
