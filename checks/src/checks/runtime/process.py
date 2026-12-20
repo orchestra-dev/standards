@@ -5,11 +5,12 @@ from subprocess import CompletedProcess
 from typing import Final, assert_never
 lazy from collections.abc import Iterable
 
+import std.files
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import CommandFailed, command_logged, executed
 from std.effect import Scope, Steps, do
-from std.files import read_bytes, temp_directory, write_bytes
+from std.files import temp_directory
 from std.result import raised, value
 lazy from librarian.shell.process_environment import ProcessEnvironment
 
@@ -70,7 +71,7 @@ def denied(error: OSError, *, streams: OutputStreams) -> Finished:
 
 @do
 def merged(log: Path, *, invocation: Invocation) -> Steps[Finished, OSError]:
-    yield from write_bytes(log, b"")
+    yield from (b"" >> std.files.write(bytes) >> log)
     match result := (
         yield from command_logged(
             invocation.argv,
@@ -87,7 +88,7 @@ def merged(log: Path, *, invocation: Invocation) -> Steps[Finished, OSError]:
             code = 0
         case _:
             assert_never(result)
-    data = yield from read_bytes(log)
+    data = yield from (log >> std.files.read(bytes))
     return Finished(status=code, stdout=data)
 
 
@@ -110,7 +111,11 @@ def spawned(invocation: Invocation) -> Steps[Finished, OSError, Scope]:
                 stdin=stdin,
             )
             if invocation.output is not None:
-                yield from write_bytes(Path(invocation.output), done.stdout)
+                yield from (
+                    done.stdout
+                    >> std.files.write(bytes)
+                    >> Path(invocation.output)
+                )
             return Finished(
                 status=done.status, stdout=done.stdout, stderr=done.stderr
             )

@@ -8,7 +8,7 @@ from standards_testkit.helpers import (
     excepted,
     ok,
 )
-from std.codec import as_type, json, toml
+from std.codec import JsonValue, Toml
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -38,7 +38,7 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
     assert isinstance(encoded, Ok)
     assert decode_json(
         encoded.value,
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     ) == FrozenOrderedDict.of({
         "typeCheckingMode": "recommended",
         "extraPaths": ["/project/src", "/project"],
@@ -57,7 +57,7 @@ def ruff_ignores(
         excepted(texts or FrozenOrderedDict()).entries, shell=shell_paths
     )
     return ruff(
-        ok(as_type[toml.Text[RuffTable]](line)),
+        ok(Toml(RuffTable).parse(line)),
     ).lint.extend_per_file_ignores
 
 
@@ -86,7 +86,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
         (),
         skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
     )
-    ignores = ruff(ok(as_type[toml.Text[RuffTable]](line))).lint
+    ignores = ruff(ok(Toml(RuffTable).parse(line))).lint
     assert ignores.extend_per_file_ignores == FrozenOrderedDict.of({
         **ruff_ignores(),
         "**": ("FURB180",),

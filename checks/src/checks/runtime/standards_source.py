@@ -1,11 +1,10 @@
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
+import std.files
 from librarian.core.dependencies import Git
 from librarian.shell.manifests import read_lock
-from std.codec import decode_text, toml
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.files import read_bytes
 from std.result import Ok, catching
 from std.runtime import run
 
@@ -13,13 +12,11 @@ from checks.runtime.keying import Input, input_digest
 
 
 def installed_revisions(root: Path) -> OrderedMapping[str, str]:
-    match run(
-        read_bytes(root / "uv.lock") >> decode_text >> toml.decode, core_limit=1
-    ):
+    match run((root / "uv.lock" >> std.files.read(bytes)), core_limit=1):
         case Ok(lock):
             return FrozenOrderedDict(
                 (str(package.name), source.commit)
-                for package in read_lock(lock)
+                for package in read_lock(lock).sources
                 if isinstance(source := package.source, Git) and source.commit
             )
         case _:

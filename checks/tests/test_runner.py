@@ -44,7 +44,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Scope, Steps, do, threaded
+from std.effect import Scope, Steps, do
 from std.files import temp_directory
 from std.record import record
 from std.result import Err, Ok, Result
@@ -94,6 +94,7 @@ from checks.plan.units import (
 )
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime import notes, pool, process, runner
+from checks.runtime.adapters import offload
 from checks.runtime.budget import OverBudgetError
 from checks.runtime.git import git, repository
 from checks.runtime.package import Package, Run
@@ -191,7 +192,7 @@ def deferred(context: Context) -> Steps[Verdict, Never, Scope]:
     scratch = yield from temp_directory(inside=context.logs).merged()
     assert isinstance(scratch, Path)
     assert scratch.is_dir()
-    yield from threaded(
+    yield from offload(
         partial(appended, f"{scratch}\n", path=context.logs / "observed")
     )
     return Verdict(status=Passed())
@@ -312,6 +313,41 @@ def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
     found = told(work, status=synced_run(begun, kept=host(work)))
     (error,) = found.run.errors
     assert "standards.lint names no function in the checkout" in error
+
+
+def profile_key(work: Path, *, option: str, profile: str) -> str:
+    path = work / "project" / profile
+    write(path, text="threshold = 7\n")
+    command = Command(argv=FrozenList(("pass", option, str(path))))
+    lint = replace(
+        check("lint", command=command),
+        shipped=FrozenList((str(path),)),
+    )
+    found = run_fake(work, fake=(lint,))
+    assert found.status == 0
+    (result,) = found.checks
+    assert result.key is not None
+    return result.key
+
+
+def test_a_shipped_argument_follows_the_checkout_without_losing_its_identity(
+    tmp_path: Path,
+    template: Path,
+) -> None:
+    def key(
+        name: str,
+        *,
+        option: str = "--config",
+        profile: str = "one/rule.toml",
+    ) -> str:
+        return profile_key(
+            copied(template, to=tmp_path / name), option=option, profile=profile
+        )
+
+    first = key("checkout")
+    assert key("replay") == first
+    assert key("option", option="--alternate") != first
+    assert key("moved", profile="two/rule.toml") != first
 
 
 def test_a_shipped_profile_tracks_mode_and_dirty_content(work: Path) -> None:
@@ -781,18 +817,19 @@ def cloned(work: Path) -> Path:
     return clone
 
 
-def test_recorded_passes_are_pushed_to_origin_at_the_end(work: Path) -> None:
+def test_unscoped_runs_keep_their_passes_local(work: Path) -> None:
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
     repo = ok(repository(work / "project"))
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     found = run_fake(work, fake=(check("lint"),))
     assert not found.stderr
-    assert recorded_in(work / "origin.git") == recorded(work)
+    assert not recorded_in(work / "origin.git")
+    assert recorded(work) == ("passed",)
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
     there = replace(started(work, fake=fake), project=cloned(work))
     assert synced_run(there, kept=host(work)) == 0
     assert FrozenList(told(work, status=0).statuses()) == (
-        ("lint", ".", "recorded"),
+        ("lint", ".", "passed"),
     )
 
 
@@ -837,7 +874,7 @@ def test_passes_that_cannot_be_pushed_fail_the_run_and_are_named(
     assert recorded(work) == ("passed",)
 
 
-def test_a_failed_run_pushes_the_passes_recorded_before_it(work: Path) -> None:
+def test_a_failed_unscoped_run_keeps_prior_passes_local(work: Path) -> None:
     first = run_fake(work, fake=(check("lint"),))
     assert first.status == 0
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
@@ -846,7 +883,8 @@ def test_a_failed_run_pushes_the_passes_recorded_before_it(work: Path) -> None:
     found = run_fake(work, fake=(check("lint"), check("format", command=FAIL)))
     assert found.status == 1
     assert not found.stderr
-    assert recorded_in(work / "origin.git") == recorded(work)
+    assert not recorded_in(work / "origin.git")
+    assert recorded(work) == ("passed",)
 
 
 def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
@@ -1737,7 +1775,7 @@ def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
     assert run_fake(work, fake=(tests,), selection=verify).status == 1
 
 
-def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
+def test_unaudited_runs_keep_executing_every_test(work: Path) -> None:
     project = work / "project"
     write_tested(project)
     given = Spy[FrozenList[str]]()
@@ -1757,14 +1795,14 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     stored = run_fake(work, fake=(tests,))
     assert FrozenList(stored.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
-        ("test", "tests/test_b.py::test_g", "recorded"),
+        ("test", "tests/test_b.py::test_g", "passed"),
     )
     (recalled, _) = stored.checks
     assert [each.path for each in recalled.findings] == [
         PurePosixPath("tests/test_a.py"),
     ]
-    assert given.seen() == (both, ("tests/test_a.py::test_f",), both)
-    assert recorded(work) == ("failed", "passed", "passed", "passed", "passed")
+    assert given.seen() == (both,) * 5
+    assert not recorded(work)
 
 
 def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
@@ -1799,14 +1837,14 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     )
     (uncollected, _) = found.of("test")
     assert uncollected.reason == told
-    assert recorded(work) == ("passed",)
+    assert not recorded(work)
     assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
-        ("test", "tests/test_b.py::test_g", "recorded"),
         ("test", "tests/test_a.py::test_f", "failed"),
+        ("test", "tests/test_b.py::test_g", "passed"),
     )
     assert given.seen() == (
         ("tests/test_a.py::test_f", "tests/test_b.py::test_g"),
-        ("tests/test_a.py::test_f",),
+        ("tests/test_a.py::test_f", "tests/test_b.py::test_g"),
     )
 
 
@@ -1866,7 +1904,7 @@ class SourceChange(Enum):
 @pytest.mark.parametrize(
     "change", FrozenList((SourceChange.UNCHANGED, SourceChange.EDITED))
 )
-def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
+def test_a_recording_alone_cannot_certify_a_pytest_run(
     work: Path,
     *,
     change: SourceChange,
@@ -1903,26 +1941,21 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
         "refs/notes/librarian-runs"
         in pygit2.Repository(str(project)).references
     )
-    assert recorded(work) == (
-        () if change is SourceChange.EDITED else ("passed",)
+    assert not recorded(work)
+    repeated = run_fake(work, fake=(tests,))
+    assert FrozenList(repeated.statuses()) == FrozenList(first.statuses())
+    assert not recorded(work)
+    assert (
+        run_fake(work, fake=(tests,), selection=Selection(mode="verify")).status
+        == 1
     )
-    if change is SourceChange.EDITED:
-        assert FrozenList(
-            run_fake(work, fake=(tests,)).statuses()
-        ) == FrozenList(first.statuses())
-    recalled = run_fake(work, fake=(tests,))
-    assert FrozenList(recalled.statuses()) == (
-        ("test", "tests/test_a.py::test_f", "recorded"),
-    )
-    if change is SourceChange.EDITED:
-        assert next(iter(recalled.checks)).key != next(iter(first.checks)).key
 
 
 def is_lib_py(path: PurePosixPath) -> bool:
     return path == PurePosixPath("lib.py")
 
 
-def test_a_measured_slow_function_leaves_its_siblings_pass_intact(
+def test_a_slow_function_fails_alone_and_unaudited_siblings_run_again(
     work: Path,
 ) -> None:
     project = work / "project"
@@ -1958,11 +1991,11 @@ def test_a_measured_slow_function_leaves_its_siblings_pass_intact(
         ("mutation", "lib.py::g", "passed"),
     )
     assert first.status == 1
-    assert recorded(work) == ("passed",)
+    assert not recorded(work)
     second = run_fake(work, fake=(mutation,), selection=MUTATE)
     assert FrozenList(second.statuses()) == (
-        ("mutation", "lib.py::g", "recorded"),
         ("mutation", "lib.py::f", "failed"),
+        ("mutation", "lib.py::g", "passed"),
     )
 
 
@@ -2019,7 +2052,7 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     )
 
 
-def test_a_covered_check_hands_its_step_only_its_stale_definitions(
+def test_a_covered_check_without_an_enforced_test_runner_executes_every_definition(
     work: Path,
 ) -> None:
     project = work / "project"
@@ -2074,18 +2107,14 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
     ) == (
         ("mutation", "lib.py::f", "failed"),
-        ("mutation", "lib.py::g", "recorded"),
+        ("mutation", "lib.py::g", "passed"),
     )
     write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
     assert run_fake(work, fake=(mutation,), selection=MUTATE).status == 1
     write(project / "lib.py", text=LIB.replace("return 2", "return 20"))
     assert run_fake(work, fake=(mutation,), selection=MUTATE).status == 1
-    assert given.seen() == (
-        ("lib.py::f", "lib.py::g"),
-        ("lib.py::f",),
-        ("lib.py::g",),
-    )
-    assert recorded(work) == ("failed", "failed", "passed", "passed")
+    assert given.seen() == (("lib.py::f", "lib.py::g"),) * 4
+    assert not recorded(work)
 
 
 @pytest.mark.parametrize(
@@ -2189,11 +2218,11 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ("lib.py::f",),
         ("lib.py::g",),
     )
-    assert recorded(work) == ("passed",)
+    assert not recorded(work)
     assert FrozenList(
         run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
     ) == (
-        ("mutation", "lib.py::f", "recorded"),
+        ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
     assert given.seen().count(("lib.py::g",)) == 2
@@ -2618,7 +2647,7 @@ def test_telemetry_storage_failure_does_not_prevent_verifying_a_pass(
     assert not blocked.exists()
 
 
-def test_one_execution_span_carries_all_keys_in_a_test_batch(
+def test_each_unaudited_execution_has_its_own_batch_span(
     work: Path,
 ) -> None:
     write_tested(work / "project")
@@ -2629,12 +2658,14 @@ def test_one_execution_span_carries_all_keys_in_a_test_batch(
     first = run_fake(work, fake=(tests,), environment=environment)
     again = run_fake(work, fake=(tests,), environment=environment)
     assert (first.status, again.status) == (0, 0)
-    (actual,) = given.seen()
+    actual, repeated = given.seen()
+    assert repeated == actual
     assert actual == ("tests/test_a.py::test_f", "tests/test_b.py::test_g")
-    (child, parent, cached) = telemetry_lines(home)
-    assert (child.name, parent.name, cached.name) == (
+    (child, parent, retry, rerun) = telemetry_lines(home)
+    assert (child.name, parent.name, retry.name, rerun.name) == (
         "check",
         "run",
+        "check",
         "run",
     )
     assert (
@@ -2704,13 +2735,13 @@ def test_a_long_scoped_batch_without_timings_measures_each_unit(
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
-    assert recorded(work) == ("passed",)
+    assert not recorded(work)
     again = told(work, status=synced_run(begun, kept=kept))
     assert FrozenList(again.statuses()) == (
-        ("mutation", "lib.py::f", "recorded"),
+        ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
-    assert elapsed.seen() == (240, 119, 121, 121)
+    assert elapsed.seen() == (240, 119, 121, 240, 119, 121)
 
 
 def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:

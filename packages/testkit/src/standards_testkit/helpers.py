@@ -20,7 +20,7 @@ from checks.runtime.schemas import (
     decode_exceptions,
     decode_package,
 )
-from std.codec import as_type, json
+from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -111,14 +111,14 @@ def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
 
 
 def decode_json[T](text: str, *, schema: type[T]) -> T:
-    return ok(json.decode(text) >> as_type[schema])
+    return ok(Json(schema).parse(text))
 
 
 def as_json[V](
     value: OrderedMapping[str, V],
-) -> OrderedMapping[str, json.Value]:
+) -> OrderedMapping[str, JsonValue]:
     decoded = decode_json(
-        dumps(value, default=dict), schema=dict[str, json.Value]
+        dumps(value, default=dict), schema=dict[str, JsonValue]
     )
     return FrozenOrderedDict.of(decoded)
 

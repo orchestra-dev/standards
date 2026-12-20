@@ -7,13 +7,14 @@ from typing import Annotated, Final, assert_never, final
 from checks.base.pins import Pins
 from checks.base.values import Failed, Reason, Verdict
 from checks.plan.declaration import Context
+from checks.runtime.adapters import offload
 from checks.runtime.git import worktree
 from checks.runtime.installed_tools import read_pins, standards
 from checks.runtime.process import SUBPROCESSES
 from standards_cli.arguments import build
 from standards_cli.schema import Positional
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.effect import Scope, Steps, do, threaded
+from std.effect import Scope, Steps, do
 from std.record import record
 from std.result import Err, Ok
 from std.runtime import run
@@ -84,7 +85,7 @@ def inventory(
     root = yield from canonical(project).failing_as(filesystem_error)
     logs = yield from canonical(output).failing_as(filesystem_error)
     _ = yield from create_directory(logs).failing_as(filesystem_error)
-    context = yield from threaded(
+    context = yield from offload(
         partial(inventory_context, root, home=home, logs=logs, pins=pins)
     )
     reports = yield from analysed(context, mode=AnalysisMode.INVENTORY)

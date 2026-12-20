@@ -1,15 +1,16 @@
 import re
 from dataclasses import replace
-from functools import partial
 from importlib.resources import files
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from pydantic import with_config
-from std.codec import as_type, json, toml
+from std.codec import Json, JsonValue, Toml, TomlValue, decode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result, catching, collected
+from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -39,29 +40,29 @@ PYTHON_TOOLS: Final = FrozenOrderedDict.of({
 
 
 @with_config(strict=True)
-class Pyproject(TypedDict, extra_items=toml.Value):
-    tool: FrozenOrderedDict[str, FrozenOrderedDict[str, toml.Value]]
+class Pyproject(TypedDict, extra_items=TomlValue):
+    tool: FrozenOrderedDict[str, FrozenOrderedDict[str, TomlValue]]
 
 
-class Distribution(TypedDict, extra_items=toml.Value):
+class Distribution(TypedDict, extra_items=TomlValue):
     name: str
     version: str
 
 
 @with_config(strict=True)
-class PythonLock(TypedDict, extra_items=toml.Value):
+class PythonLock(TypedDict, extra_items=TomlValue):
     package: FrozenList[Distribution]
 
 
-class Manifest(TypedDict, extra_items=json.Value):
+class Manifest(TypedDict, extra_items=JsonValue):
     engines: FrozenOrderedDict[str, str]
 
 
-class NpmPackage(TypedDict, total=False, extra_items=json.Value):
+class NpmPackage(TypedDict, total=False, extra_items=JsonValue):
     version: str
 
 
-class NpmLock(TypedDict, extra_items=json.Value):
+class NpmLock(TypedDict, extra_items=JsonValue):
     packages: FrozenOrderedDict[str, NpmPackage]
 
 
@@ -71,7 +72,7 @@ class StandaloneTool(TypedDict, closed=True):
 
 
 @with_config(strict=True)
-class StandaloneTools(TypedDict, extra_items=toml.Value):
+class StandaloneTools(TypedDict, extra_items=TomlValue):
     tools: FrozenOrderedDict[str, StandaloneTool]
     budgets: Budgets
 
@@ -96,18 +97,16 @@ def source_of(name: str) -> str:
             return STANDALONE
 
 
+@std.result.do
 def python_versions(
     text: str,
-) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    return (
-        as_type[toml.Text[PythonLock]](text)
-        >> python_lock_versions
-        >> FrozenOrderedDict[str, str]
-    )
+) -> std.result.Steps[FrozenOrderedDict[str, str], Malformed]:
+    lock = yield from Toml(PythonLock).parse(text)
+    return FrozenOrderedDict[str, str](python_lock_versions(lock))
 
 
 def python_lock_versions(
-    lock: toml.Text[PythonLock],
+    lock: PythonLock,
 ) -> Iterator[tuple[str, str]]:
     return (
         (pin, package.get("version"))
@@ -117,13 +116,12 @@ def python_lock_versions(
     )
 
 
-def npm_versions(text: str) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    return (
-        json.decode(text)
-        >> as_type[NpmLock]
-        >> npm_lock_versions
-        >> FrozenOrderedDict[str, str]
-    )
+@std.result.do
+def npm_versions(
+    text: str,
+) -> std.result.Steps[FrozenOrderedDict[str, str], Malformed]:
+    lock = yield from Json(NpmLock).parse(text)
+    return FrozenOrderedDict[str, str](npm_lock_versions(lock))
 
 
 def npm_lock_versions(lock: NpmLock) -> Iterator[tuple[str, str]]:
@@ -140,13 +138,17 @@ def runtime_versions(
     home: Path,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
     python = text(home, PYTHON_VERSION).strip()
-    project = as_type[toml.Text[Pyproject]](text(home, PYPROJECT))
-    node = json.decode(text(home, NPM_MANIFEST)) >> as_type[Manifest]
-    return (project & node) >> partial(decoded_versions, python=python)
+    project = Toml(Pyproject).parse(text(home, PYPROJECT))
+    node = Json(Manifest).parse(text(home, NPM_MANIFEST))
+    match project & node:
+        case std.result.Ok(manifests):
+            return decoded_versions(manifests, python=python)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def decoded_versions(
-    decoded: tuple[toml.Text[Pyproject], Manifest],
+    decoded: tuple[Pyproject, Manifest],
     *,
     python: str,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
@@ -187,12 +189,15 @@ def decoded_versions(
 
 
 def resolved_pins(home: Path) -> Result[Pins, Malformed]:
-    native = collected((
+    match collected((
         runtime_versions(home),
         python_versions(text(home, PYTHON_LOCK)),
         npm_versions(text(home, NPM_LOCK)),
-    ))
-    return native >> partial(with_standalone, home=home)
+    )):
+        case std.result.Ok(versions):
+            return with_standalone(versions, home=home)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def with_standalone(
@@ -200,12 +205,15 @@ def with_standalone(
     *,
     home: Path,
 ) -> Result[Pins, Malformed]:
-    standalone = as_type[toml.Text[StandaloneTools]](text(home, STANDALONE))
-    return standalone >> partial(pins_from, native=native)
+    match Toml(StandaloneTools).parse(text(home, STANDALONE)):
+        case std.result.Ok(tools):
+            return pins_from(tools, native=native)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def pins_from(
-    standalone: toml.Text[StandaloneTools],
+    standalone: StandaloneTools,
     *,
     native: OrderedSequence[FrozenOrderedDict[str, str]],
 ) -> Result[Pins, Malformed]:
@@ -236,7 +244,7 @@ def decode_pins(
     budgets: Budgets,
 ) -> Result[Pins, Malformed]:
     provided = FrozenOrderedDict.of({**versions, "budgets": budgets})
-    match parsed := as_type[Pins](provided):
+    match parsed := (Ok(provided) >> decode(Pins)) > run:
         case Err(error):
             return Err(
                 Malformed(

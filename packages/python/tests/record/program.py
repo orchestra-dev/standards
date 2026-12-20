@@ -20,7 +20,7 @@ from standards_testkit.recordings import (
     checked_status,
     record,
 )
-from std.codec import as_value, json
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -55,10 +55,7 @@ def ruff(reports: Iterable[Recorded], rule: str) -> Recorded:
         raise ValueError(message)
     selected = FrozenList(item for item in items if item.get("code") == rule)
     return Recorded(
-        text=ok(
-            as_value[json.Value](selected, schema=FrozenList[RuffFinding])
-            >> json.encode
-        ),
+        text=ok(Json(FrozenList[RuffFinding]).render(selected)),
         status=1 if selected else 0,
     )
 

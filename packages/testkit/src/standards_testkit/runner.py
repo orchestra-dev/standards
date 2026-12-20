@@ -4,7 +4,7 @@ from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from shutil import copytree
-from typing import Final, Unpack, final
+from typing import Unpack, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
@@ -18,7 +18,10 @@ from checks.runtime.package import Loader, Package, Run
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.units import warmed
-from librarian.shell.infrastructure.notes import OBSERVED_WIRE
+from librarian.core.hermetic import FixedInput, InputEffect, RunnerProfile
+from librarian.core.tree import RepoPath, Segment
+from librarian.shell.infrastructure.notes import LOCAL_OUTCOMES
+from librarian.shell.infrastructure.outcome_notes.data import WIRE_OBSERVATION
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import stateful
 from std.result import Err, Ok, Result
@@ -102,6 +105,15 @@ def fake_tools(logs: Path) -> Tools:
     return Tools(run=partial(fake_run, logs=logs), locate=installed)
 
 
+def controlled(recipe: str) -> RunnerProfile:
+    return RunnerProfile(
+        recipe=RepoPath(parts=FrozenList((Segment(recipe),))),
+        inputs=FrozenOrderedDict(
+            (effect, FixedInput()) for effect in InputEffect
+        ),
+    )
+
+
 def host(tmp_path: Path, *, ceiling: int = 3600) -> Host:
     ticks = count()
 
@@ -110,6 +122,7 @@ def host(tmp_path: Path, *, ceiling: int = 3600) -> Host:
 
     return Host(
         interpreter="/pinned/bin",
+        profile=controlled("fake-runner.txt"),
         clock=clock,
         write=partial(appended, path=tmp_path / "stdout"),
         tell=partial(appended, path=tmp_path / "stderr"),
@@ -121,6 +134,10 @@ def checkout(tmp_path: Path) -> Path:
     _ = pygit2.init_repository(str(tmp_path / "home"))
     _ = pygit2.init_repository(str(tmp_path / "project"))
     write(tmp_path / "home/.python-version", text="3.15.2\n")
+    write(
+        tmp_path / "project/fake-runner.txt",
+        text="Fixed clock and in-memory tools v1\n",
+    )
     write(tmp_path / "project/app.py", text="VALUE = 1\n")
     write(tmp_path / "project/a/lib.py", text="A = 1\n")
     write(tmp_path / "project/b/lib.py", text="B = 1\n")
@@ -240,9 +257,6 @@ def calls(work: Path) -> FrozenList[str]:
     return FrozenList(gone(work / "logs/calls").splitlines())
 
 
-OUTCOMES: Final = "refs/notes/librarian-outcomes"
-
-
 def texts(tree: pygit2.Tree) -> Iterator[str]:
     def walk_texts(folder: pygit2.Tree) -> Iterator[str]:
         for entry in folder:
@@ -256,11 +270,11 @@ def texts(tree: pygit2.Tree) -> Iterator[str]:
 
 
 def kind_of(line: str) -> str:
-    return OBSERVED_WIRE.validate_json(line).outcome.kind
+    return WIRE_OBSERVATION.validate_json(line).outcome.kind
 
 
 def recorded_in(folder: Path) -> FrozenList[str]:
-    match pygit2.Repository(str(folder)).references.get(OUTCOMES):
+    match pygit2.Repository(str(folder)).references.get(LOCAL_OUTCOMES):
         case None:
             return FrozenList()
         case found:

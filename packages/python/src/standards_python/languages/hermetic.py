@@ -4,9 +4,11 @@ from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
-from typing import Final, final
+from typing import Final, assert_never, final
 lazy from collections.abc import Iterable
 
+import std.files
+import std.result
 from checks.base.values import Failed, Reason, Verdict
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -15,8 +17,13 @@ from checks.plan.declaration import (
     MergedStreams,
     ProgramLookup,
 )
+from checks.runtime.adapters import offload
 from checks.runtime.process import invoked, kept
-from librarian.core.hermetic import HERMETIC_PLUGIN, EnvironmentFailed
+from librarian.core.hermetic import (
+    HERMETIC_PLUGIN,
+    EnvironmentFailed,
+    PreparationFailure,
+)
 from librarian.core.indexers import SCIP_PYTHON
 from librarian.shell.infrastructure.index import indexer_cache
 from std.collections import (
@@ -25,7 +32,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.effect import Effect, Scope, Steps, do, threaded
+from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
 from std.record import stateful
 from std.result import Ok
@@ -158,9 +165,25 @@ class PythonTree:
         return done
 
 
+def preparation_problem(failure: EnvironmentFailed) -> str:
+    match failure.reason:
+        case PreparationFailure.SYNC:
+            return f"`{' '.join(failure.command)}` failed"
+        case PreparationFailure.FILES_CHANGED:
+            return "the prepared files differ from the tracked snapshot"
+        case PreparationFailure.INTERPRETER_CHANGED:
+            return (
+                "the prepared interpreter differs from the pinned interpreter"
+            )
+        case PreparationFailure.DEPENDENCIES_CHANGED:
+            return "the installed dependencies differ from the snapshot"
+        case _:
+            assert_never(failure.reason)
+
+
 def refused(failure: EnvironmentFailed | None = None) -> Verdict:
     reason = (
-        f"could not prepare librarian's test tree with `{' '.join(failure.command)}`"
+        f"could not prepare librarian's test tree: {preparation_problem(failure)}"
         if failure is not None
         else "librarian's test tree requires a Git checkout"
     )
@@ -183,7 +206,7 @@ def with_plugin_dependencies(
 ) -> Steps[PythonTree, OSError, Scope]:
     if HERMETIC_PLUGIN not in tree.run.command:
         return tree
-    probe = yield from threaded(
+    probe = yield from offload(
         partial(tree.called, (tree.python, "-c", FIND_STD))
     )
     if probe.status != 1:
@@ -194,14 +217,17 @@ def with_plugin_dependencies(
         case _:
             missing = "TMPDIR"
             raise KeyError(missing)
-    folder = yield from temp_directory(prefix="librarian-plugin.", inside=temp)
-    yield from threaded(
-        partial(
-            (folder / "std").symlink_to,
-            str(files("std")),
-            target_is_directory=True,
-        ),
-        catching=OSError,
+    folder = yield from temp_directory(
+        prefix="librarian-plugin.", inside=Path(temp)
+    )
+    yield from offload(
+        std.result.catching(OSError)(
+            partial(
+                (folder / "std").symlink_to,
+                str(files("std")),
+                target_is_directory=True,
+            )
+        )
     )
     return replace(tree, dependencies=FrozenList((folder,)))
 
@@ -241,7 +267,7 @@ def link_programs(
 ) -> Steps[Verdict | None, OSError]:
     context = tree.context
     for name in programs:
-        target = yield from threaded(
+        target = yield from offload(
             partial(
                 context.tools.locate,
                 ProgramLookup(program=name, environment=context.environment),
@@ -255,28 +281,31 @@ def link_programs(
                     )
                 )
             )
-        yield from threaded(
-            partial((folder / name).symlink_to, target), catching=OSError
+        yield from offload(
+            std.result.catching(OSError)(
+                partial((folder / name).symlink_to, target)
+            )
         )
     return None
 
 
-def link_directory(target: Path, *, source: Path) -> Effect[None, OSError]:
-    return threaded(
-        partial(target.parent.mkdir, parents=True, exist_ok=True),
-        catching=OSError,
-    ) >> threaded(
-        partial(target.symlink_to, source, target_is_directory=True),
-        catching=OSError,
+@do
+def link_directory(target: Path, *, source: Path) -> Steps[None, OSError]:
+    yield from target.parent >> std.files.ensured_directory
+    yield from offload(
+        std.result.catching(OSError)(
+            partial(target.symlink_to, source, target_is_directory=True)
+        )
     )
 
 
 @do
 def link_scip(tree: PythonTree) -> Steps[None, OSError]:
-    package, _, version = SCIP_PYTHON.rpartition("@")
-    relative = Path(package) / version
+    relative = Path(SCIP_PYTHON.name) / SCIP_PYTHON.version
     source = indexer_cache(tree.context.environment) / relative
-    if not (yield from threaded(source.is_dir)):
+    if (
+        yield from std.files.file_kind(source).merged()
+    ) is not std.files.FileKind.DIRECTORY:
         return None
     match tree.run.environment:
         case {"HOME": home}:
@@ -297,7 +326,7 @@ def link_compiler(
     home: Path,
 ) -> Steps[Verdict | None, OSError]:
     pin = context.pins.RUST
-    found = yield from threaded(
+    found = yield from offload(
         partial(
             invoked,
             context,
@@ -325,7 +354,7 @@ def link_compiler(
 def with_fixture_tools(
     tree: PythonTree,
 ) -> Steps[PythonTree | Verdict, OSError, Scope]:
-    tools = yield from threaded(partial(fixture_tools, tree.project))
+    tools = yield from offload(partial(fixture_tools, tree.project))
     if not tools:
         return tree
     environment = tree.run.environment
@@ -334,14 +363,16 @@ def with_fixture_tools(
             pass
         case _:
             return refused()
-    folder = yield from temp_directory(prefix="fixture-tools.", inside=temp)
+    folder = yield from temp_directory(
+        prefix="fixture-tools.", inside=Path(temp)
+    )
     programs = FrozenOrderedSet(
         name for pin in tools for name in PROGRAMS.get(pin, ())
     )
     failed = yield from link_programs(tree, folder, programs=programs)
     if failed is not None:
         return failed
-    if (yield from threaded(partial(uses_testkit, tree.project))):
+    if (yield from offload(partial(uses_testkit, tree.project))):
         yield from link_scip(tree)
     search_path = environment | FrozenOrderedDict.of({
         "PATH": f"{folder}{pathsep}{search}"
@@ -374,7 +405,7 @@ def outside_git(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
 
 
 def released(lease: ExitStack, _: Ending) -> Effect[None]:
-    return threaded(lease.close)
+    return offload(lease.close)
 
 
 @do
@@ -387,10 +418,12 @@ def opened(context: Context) -> Steps[PythonTree | Verdict, OSError, Scope]:
             pass
         case _:
             return refused()
-    lease = yield from threaded(ExitStack).released(by=released)
+    lease = yield from settled(Ok(ExitStack())).released(by=released)
     match borrowed := (
-        yield from threaded(
-            partial(lease.enter_context, open_tree()), catching=OSError
+        yield from offload(
+            std.result.catching(OSError)(
+                partial(lease.enter_context, open_tree())
+            )
         )
     ):
         case EnvironmentFailed():

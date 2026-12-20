@@ -8,7 +8,7 @@ from checks.base.mutation import Tally
 from checks.base.values import Outcome, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -270,7 +270,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
 
 def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
     texts = FrozenOrderedDict.of({EXCEPTIONS: entry(PATH, rule="unused")})
-    issues = FrozenList[OrderedMapping[str, json.Value]]((
+    issues = FrozenList[OrderedMapping[str, JsonValue]]((
         FrozenOrderedDict.of({
             "file": PATH,
             "owners": FrozenList((FrozenOrderedDict.of({"name": "team"}),)),

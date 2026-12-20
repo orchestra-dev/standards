@@ -1,17 +1,14 @@
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
-from itertools import chain
 from pathlib import PurePosixPath
 from typing import Literal, final
 lazy from collections.abc import Iterable, Iterator
 
-from librarian.core.collection import collected_file
-from librarian.core.digests import chunks_digest, content_digest
-from librarian.core.holds import Commit, unit_key
-from librarian.core.keys import Key
+from librarian.core.holds import Commit
+from librarian.core.keys import Invocation, Key
 from librarian.core.mutants import Fate, Killed, MutantKeys, Survived
-from librarian.core.units import Change, Composed, Mutant, NamedTest, Unit
+from librarian.core.units import Change, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
 from std.collections import (
     FrozenList,
@@ -19,17 +16,15 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 from std.record import record
-from std.result import Ok
 lazy from librarian.core.keys import Part
-lazy from librarian.core.units import Check
 lazy from librarian.shell.interfaces.library import Keys
 
 from checks.base.mutation import DeferredKeying, KilledBy, MutationPlan
 from checks.runtime.mutation_coverage import candidate_coverage
-from checks.runtime.units import stored, test_cases, test_id, tracked, within
-lazy from checks.base.git_index import Taken
+from checks.runtime.units import stored, test_id
 lazy from checks.base.mutation import (
     Candidate,
     EffectiveCoverage,
@@ -70,7 +65,7 @@ def exact_scope(
 ) -> Iterator[tuple[str, Unit]]:
     yield from (
         entry
-        for unit in scope.keys
+        for unit in scope.units
         if isinstance(subject := unit.subject, Mutant)
         for entry in exact_in(unit, subject=subject, ordered=ordered)
     )
@@ -140,64 +135,61 @@ class KeyCoverage(Enum):
 class CoveredKeys:
     keyed: MutantKeys
     coverage: KeyCoverage
-    missing: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
 
 
-def invocation_key(key: Key, *, execution: str) -> Key:
-    return Key(
-        content_digest(f"mutation-invocation:{execution}:{key}".encode())
+def invocation(
+    unit: Unit,
+    *,
+    execution: str,
+    selectors: Iterable[str] | None = None,
+) -> Unit:
+    match unit.check.invocation:
+        case Invocation(arguments=arguments):
+            original = arguments
+        case _:
+            return unit
+    members = (
+        ("membership", *sorted(FrozenOrderedSet(selectors)))
+        if selectors is not None
+        else ()
     )
-
-
-def member_key(key: Key, *, selectors: Iterable[str]) -> Key:
-    return Key(
-        content_digest(
-            "\0".join(("mutation-membership", key, *selectors)).encode()
-        )
+    call = Invocation(
+        arguments=FrozenList((*original, "execution", execution, *members))
     )
+    return replace(unit, check=replace(unit.check, invocation=call))
 
 
 def covered_keys(
     known: MutantKeys,
     *,
     selectors: Iterable[str] | None,
-    execution: str,
     part: Part,
+    audited: OrderedSet[Key],
 ) -> CoveredKeys:
-    salted = FrozenOrderedDict(
-        (unit, invocation_key(key, execution=execution))
-        for unit, key in known.kills.items()
-    )
-    if selectors is None:
-        return CoveredKeys(
-            keyed=replace(known, kills=salted), coverage=KeyCoverage.PARTIAL
+    indexed = indexed_tests(known.kills, part=part)
+    selected = (
+        FrozenOrderedSet(
+            selected_test(node, indexed=indexed) for node in selectors
         )
-    ordered = FrozenList(sorted(FrozenOrderedSet(selectors)))
-    indexed = indexed_tests(salted, part=part)
-    matched = FrozenOrderedDict(
-        (node, selected_test(node, indexed=indexed)) for node in ordered
+        if selectors is not None
+        else FrozenOrderedSet[Unit | None]()
     )
-    missing = FrozenOrderedSet(
-        node for node, unit in matched.items() if unit is None
+    tests = FrozenOrderedDict(
+        (unit, key)
+        for unit, key in known.tests.items()
+        if unit in selected and key in audited
     )
-    members = FrozenOrderedSet(matched.values())
     kills = FrozenOrderedDict(
-        (unit, key) for unit, key in salted.items() if unit in members
+        (unit, key) for unit, key in known.kills.items() if unit in tests
     )
-    full = known.full
-    complete = not missing and isinstance(full, str)
+    complete = (
+        bool(kills)
+        and len(kills) == len(selected) == len(known.tests)
+        and isinstance(known.full, str)
+    )
     return CoveredKeys(
-        keyed=replace(
-            known,
-            kills=kills,
-            full=member_key(
-                invocation_key(full, execution=execution), selectors=ordered
-            )
-            if complete and isinstance(full, str)
-            else full,
-        ),
+        keyed=replace(known, kills=kills, tests=tests),
         coverage=KeyCoverage.COMPLETE if complete else KeyCoverage.PARTIAL,
-        missing=missing,
     )
 
 
@@ -289,15 +281,6 @@ def kept_status(
             return None
 
 
-@final
-@record
-class PlannedMutation:
-    name: str
-    unit: Unit
-    raw: MutantKeys
-    covered: CoveredKeys
-
-
 def selected_members(
     name: str,
     *,
@@ -306,175 +289,29 @@ def selected_members(
     return effective.get(name) if effective is not None else None
 
 
-def initially_keyed(
+def bound_mutations(
+    units: OrderedMapping[str, Unit],
+    *,
+    selection: MutationSelection,
+) -> OrderedMapping[str, Unit]:
+    return FrozenOrderedDict(
+        (name, invocation(unit, execution=selection.execution))
+        for name, unit in units.items()
+    )
+
+
+def authorized(
     units: OrderedMapping[str, Unit],
     *,
     library: Opened,
-    selection: MutationSelection,
-) -> Iterator[PlannedMutation]:
-    keyed = library.keys.mutant_keys(units.values())
-    yield from (
-        PlannedMutation(
-            name=name,
-            unit=unit,
-            raw=found,
-            covered=covered_keys(
-                found,
-                selectors=selected_members(name, effective=selection.effective),
-                execution=selection.execution,
-                part=library.part,
-            ),
-        )
-        for name, unit in units.items()
-        if isinstance(found := keyed.get(unit), MutantKeys)
+) -> OrderedMapping[str, MutantKeys]:
+    approved = library.keys.mutant_keys(
+        units.values(), enforced=library.enforced
     )
-
-
-def runtime_test(node: str, *, checking: Check, library: Opened) -> Unit | None:
-    filename, _, _ = node.partition("::")
-    file = tracked(
-        library.keys.tree,
-        path=within(library.part, path=PurePosixPath(filename)),
-    )
-    if file is None or not collected_file(
-        file, collection=library.keys.session.collection
-    ):
-        return None
-    known = indexed_tests(
-        (
-            Unit(check=checking, subject=each)
-            for each in test_cases(file, keys=library.keys)
-        ),
-        part=library.part,
-    )
-    return selected_test(node, indexed=known)
-
-
-def missing_tests(each: PlannedMutation) -> Iterator[tuple[Check, str]]:
-    match each.unit.check.reach:
-        case Composed(by=by):
-            yield from ((by, node) for node in each.covered.missing)
-        case _:
-            return
-
-
-def runtime_tests(
-    planned: Iterable[PlannedMutation],
-    *,
-    library: Opened,
-) -> Iterator[tuple[tuple[Check, str], Unit]]:
-    missing = FrozenOrderedSet(
-        item for each in planned for item in missing_tests(each)
-    )
-    return (
-        ((by, node), test)
-        for by, node in missing
-        if (test := runtime_test(node, checking=by, library=library))
-        is not None
-    )
-
-
-def runtime_snapshot(snapshot: Taken) -> str | None:
-    match snapshot:
-        case Ok(found):
-            entries = (
-                f"{entry.path}\0{entry.blob}\0{entry.mode}\0".encode(
-                    errors="surrogateescape"
-                )
-                for entry in found.worktree
-            )
-            return chunks_digest(
-                chain((b"mutation-runtime-snapshot",), entries)
-            )
-        case _:
-            return None
-
-
-def snapshot_key(key: Key, *, stamp: str) -> Key:
-    return Key(content_digest(f"mutation-runtime-key:{stamp}:{key}".encode()))
-
-
-@final
-@record
-class RuntimeEvidence:
-    tests: FrozenOrderedDict[tuple[Check, str], Unit]
-    keys: FrozenOrderedDict[Unit, Key]
-    stamp: str
-
-
-def runtime_evidence(
-    planned: Iterable[PlannedMutation],
-    *,
-    library: Opened,
-    snapshot: Taken,
-) -> RuntimeEvidence | None:
-    tests = FrozenOrderedDict(runtime_tests(planned, library=library))
-    if not tests or not (stamp := runtime_snapshot(snapshot)):
-        return None
-    keyed = library.keys.unit_keys(FrozenOrderedSet(tests.values()))
-    return RuntimeEvidence(
-        tests=tests,
-        keys=FrozenOrderedDict(
-            (unit, recorded)
-            for unit, recorded in keyed.items()
-            if isinstance(recorded, str)
-        ),
-        stamp=stamp,
-    )
-
-
-def runtime_kills(
-    each: PlannedMutation,
-    *,
-    evidence: RuntimeEvidence,
-    keys: Keys,
-) -> OrderedMapping[Unit, Key]:
-    inputs = each.raw.inputs
     return FrozenOrderedDict(
-        (
-            test,
-            snapshot_key(
-                unit_key(
-                    each.unit,
-                    reads=FrozenList(
-                        (inputs, key) if inputs is not None else (key,)
-                    ),
-                    pins=keys.session.pins,
-                ),
-                stamp=evidence.stamp,
-            ),
-        )
-        for match in missing_tests(each)
-        if (test := evidence.tests.get(match)) is not None
-        if (key := evidence.keys.get(test)) is not None
-    )
-
-
-def with_runtime_keys(
-    each: PlannedMutation,
-    *,
-    evidence: RuntimeEvidence,
-    library: Opened,
-    selection: MutationSelection,
-) -> CoveredKeys:
-    added = runtime_kills(each, evidence=evidence, keys=library.keys)
-    if not added:
-        return each.covered
-    full = each.raw.full
-    return covered_keys(
-        replace(
-            each.raw,
-            full=snapshot_key(
-                member_key(full, selectors=FrozenList(sorted(added.values()))),
-                stamp=evidence.stamp,
-            )
-            if isinstance(full, str)
-            else full,
-            kills=each.raw.kills | added,
-        ),
-        selectors=selected_members(each.name, effective=selection.effective),
-        execution=selection.execution,
-        part=library.part,
+        (name, found)
+        for name, unit in units.items()
+        if isinstance(found := approved.get(unit), MutantKeys)
     )
 
 
@@ -483,22 +320,44 @@ def keyed_mutations(
     *,
     library: Opened,
     selection: MutationSelection,
-    snapshot: Taken,
 ) -> OrderedMapping[str, CoveredKeys]:
-    planned = FrozenList(
-        initially_keyed(units, library=library, selection=selection)
+    if not library.enforced:
+        return FrozenOrderedDict()
+    witnesses = authorized(
+        bound_mutations(units, selection=selection), library=library
     )
-    evidence = runtime_evidence(planned, library=library, snapshot=snapshot)
+    grouped = FrozenOrderedDict(
+        (
+            name,
+            invocation(
+                unit, execution=selection.execution, selectors=selectors
+            ),
+        )
+        for name, unit in units.items()
+        if (selectors := selected_members(name, effective=selection.effective))
+        is not None
+    )
+    survivors = authorized(grouped, library=library)
+    tests = FrozenOrderedSet(
+        key for known in witnesses.values() for key in known.tests.values()
+    )
+    audited = FrozenOrderedSet(
+        key
+        for key, entry in library.keys.pytest.audited_outcomes(tests).items()
+        if entry is not None
+    )
     return FrozenOrderedDict(
         (
-            each.name,
-            with_runtime_keys(
-                each, evidence=evidence, library=library, selection=selection
-            )
-            if evidence is not None and each.covered.missing
-            else each.covered,
+            name,
+            covered_keys(
+                replace(known, full=survivor.full),
+                selectors=selected_members(name, effective=selection.effective),
+                part=library.part,
+                audited=audited,
+            ),
         )
-        for each in planned
+        for name, known in witnesses.items()
+        if (survivor := survivors.get(name)) is not None
     )
 
 
@@ -508,7 +367,6 @@ def plan_mutations(
     library: Opened,
     commit: str,
     scopes: OrderedSequence[Keyed],
-    snapshot: Taken,
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)
@@ -521,9 +379,7 @@ def plan_mutations(
             )
         case _:
             pass
-    known = keyed_mutations(
-        units, library=library, selection=selection, snapshot=snapshot
-    )
+    known = keyed_mutations(units, library=library, selection=selection)
     return MutationPlan(
         kept=FrozenOrderedDict(kept_mutations(known, units=units, keys=keys))
         if selection.effective is not None

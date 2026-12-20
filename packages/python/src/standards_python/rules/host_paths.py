@@ -1,9 +1,10 @@
-from ast import Attribute, BinOp, Call, Div, walk
+from ast import Attribute, BinOp, Call, Div, Name, RShift, walk
 from typing import Final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
+from librarian.core.python_bindings import Defined
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -77,11 +78,8 @@ FILES: Final = (
         "shutil.rmtree",
         "std.files.file_kind",
         "std.files.file_size",
-        "std.files.locked",
-        "std.files.read_bytes",
-        "std.files.read_toml",
+        "std.files.file_stat",
         "std.files.renamed",
-        "std.files.write_bytes",
         "std.stream.file_lines",
         *(f"{module}.{name}" for module in PATH_MODULES for name in OS_PATH),
     ))
@@ -169,21 +167,87 @@ def file_arguments(
             yield argument.value
 
 
+FILE_STEPS: Final = FrozenOrderedSet((
+    "std.files.read",
+    "std.files.exclusive",
+    "std.files.shared",
+    "std.files.with_suffix",
+))
+PATH_STEPS: Final = FrozenOrderedSet((
+    "std.files.ensured_directory",
+    "std.files.resolved_path",
+    "std.files.unlinked",
+))
+WRITER: Final = "std.files.write"
+
+
+def file_step(node: expr, *, kinds: SymbolKinds) -> str:
+    match node:
+        case Call(func=callee):
+            return qualified(kinds.resolve(callee))
+        case Name() | Attribute() if (fact := kinds.resolve(node)) is not None:
+            if qualified(fact) in PATH_STEPS:
+                return qualified(fact)
+            match kinds.definition(fact):
+                case Defined(value=Call(func=callee)):
+                    return qualified(kinds.resolve(callee, module=fact.module))
+                case _:
+                    return ""
+        case _:
+            return ""
+
+
+def first_step(node: expr) -> expr:
+    match node:
+        case BinOp(left=left, op=RShift()):
+            return first_step(left)
+        case _:
+            return node
+
+
+def pipeline_paths(shift: BinOp, *, kinds: SymbolKinds) -> Iterator[expr]:
+    left, right = shift.left, shift.right
+    if file_step(first_step(right), kinds=kinds) in FILE_STEPS | PATH_STEPS:
+        yield left
+    step = (
+        left.right
+        if isinstance(left, BinOp) and isinstance(left.op, RShift)
+        else left
+    )
+    if file_step(step, kinds=kinds) == WRITER:
+        yield right
+
+
+def host_arguments(
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    decorators: OrderedSet[str],
+) -> Iterator[expr]:
+    for node in walk(tree):
+        match node:
+            case Call():
+                yield from file_arguments(
+                    node, kinds=kinds, decorators=decorators
+                )
+            case BinOp(op=RShift()):
+                yield from pipeline_paths(node, kinds=kinds)
+            case _:
+                pass
+
+
 def findings(
     tree: Module,
     *,
     kinds: SymbolKinds,
     decorators: OrderedSet[str] = NO_DECORATORS,
 ) -> Iterator[Finding]:
-    for call in (node for node in walk(tree) if isinstance(node, Call)):
-        for argument in file_arguments(
-            call, kinds=kinds, decorators=decorators
-        ):
-            path = original(argument, kinds=kinds)
-            if path_kind(path, kinds=kinds, decorators=decorators) in PURE:
-                yield guided_finding(
-                    path,
-                    rule=HOST_FILESYSTEM_PATH,
-                    message="A pure path names a file without locating it on the host",
-                    guide=GUIDE,
-                )
+    for argument in host_arguments(tree, kinds=kinds, decorators=decorators):
+        path = original(argument, kinds=kinds)
+        if path_kind(path, kinds=kinds, decorators=decorators) in PURE:
+            yield guided_finding(
+                path,
+                rule=HOST_FILESYSTEM_PATH,
+                message="A pure path names a file without locating it on the host",
+                guide=GUIDE,
+            )

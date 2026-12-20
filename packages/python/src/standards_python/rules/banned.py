@@ -89,6 +89,7 @@ def io_findings(
             for found in scanned_file(
                 text,
                 path=path,
+                role=scope.role,
                 judge=resource_judge(
                     layer=ResourceLayer.SHELL
                     if path in scope.shell

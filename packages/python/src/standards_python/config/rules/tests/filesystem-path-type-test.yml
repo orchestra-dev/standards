@@ -4,11 +4,11 @@ valid:
     from pathlib import Path
 
     from std.effect import Effect
-    from std.files import read_bytes
+    from std.files import read
 
 
-    def read(path: Path) -> Effect[bytes, OSError]:
-        return read_bytes(path)
+    def contents(path: Path) -> Effect[bytes, OSError]:
+        return path >> read(bytes)
   - |
     def read(path: Path) -> bytes:
         return path.read_bytes()

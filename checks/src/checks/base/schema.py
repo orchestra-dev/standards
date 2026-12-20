@@ -16,17 +16,11 @@ type FrozenJsonValue = (
     | FrozenOrderedDict[str, FrozenJsonValue]
     | None
 )
-type FrozenTomlValue = (
-    bool
-    | int
-    | float
-    | str
-    | datetime
-    | date
-    | time
-    | FrozenList[FrozenTomlValue]
-    | FrozenOrderedDict[str, FrozenTomlValue]
+type TomlScalar = bool | int | float | str | datetime | date | time
+type FrozenToml[T] = (
+    T | FrozenList[FrozenToml[T]] | FrozenOrderedDict[str, FrozenToml[T]]
 )
+type FrozenTomlValue = FrozenToml[TomlScalar]
 
 
 @final

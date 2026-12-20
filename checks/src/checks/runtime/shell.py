@@ -2,7 +2,9 @@ from typing import final
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
+from std.collections import FrozenOrderedSet
 from std.record import stateful
+lazy from librarian.core.hermetic import RunnerProfile
 lazy from std.collections import FrozenOrderedDict
 
 lazy from checks.plan.declaration import Tools
@@ -26,3 +28,5 @@ class Shell:
     unfetched: Failure | None = None
     root: RunRoot | None = None
     run_scope: RunScope = "full"
+    profile: RunnerProfile | None = None
+    accepted: FrozenOrderedSet[str] = FrozenOrderedSet()

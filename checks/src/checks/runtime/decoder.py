@@ -4,8 +4,8 @@ from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
 
 import yaml
-from std.codec import as_type, json
-from std.result import Err, Ok, Result, catching
+from std.codec import Json, JsonValue
+from std.result import Err, Ok, Result, Steps, catching, do
 from std.schema import Malformed
 
 BOOL: Final = "tag:yaml.org,2002:bool"
@@ -66,15 +66,24 @@ def _yaml_loaded(text: str) -> object:
     return _yaml_contents(yaml.load, text=text)
 
 
+@do
+def decode_fields[T](
+    value: JsonValue,
+    schema: type[T],
+    /,
+) -> Steps[T, Malformed]:
+    text = yield from Json.render(value)
+    decoded = yield from Json(schema).parse(text)
+    return decoded
+
+
 def decode_yaml[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
     match _yaml_loaded(text):
-        case Ok(contents):
-            return as_type[schema](contents)
+        case Ok(contents) if Json.syntax.accepts(contents):
+            return decode_fields(contents, schema)
         case _:
             return Err(Malformed(message="Invalid YAML"))
 
 
 def decode_data[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
-    return (
-        json.decode(text) >> as_type[dict[str, json.Value]] >> as_type[schema]
-    )
+    return Json(schema).parse(text)

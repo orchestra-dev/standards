@@ -6,6 +6,7 @@ from typing import Final, final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from checks.base import imports
 from checks.base.modules import ModuleName, module_name
 from checks.languages.judging import readable_texts
@@ -17,7 +18,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record, stateful
-from std.result import Ok, Result, catching
+from std.result import Ok, catching
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
@@ -364,13 +365,14 @@ def finding_path(item: RuffViolation) -> PurePosixPath:
     return item.path
 
 
+@std.result.do
 def scoped_findings(
     context: Context,
     found: OrderedSequence[RuffViolation],
     *,
     policy: ApiPolicy,
     probe: Probe,
-) -> Result[Iterator[RuffViolation], Malformed]:
+) -> std.result.Steps[Iterator[RuffViolation], Malformed]:
     def scoped(
         sources: OrderedMapping[PurePosixPath, str],
     ) -> Iterator[RuffViolation]:
@@ -382,17 +384,15 @@ def scoped_findings(
             probe=probe,
         )
 
-    return (
-        readable_texts(
-            context.project,
-            paths=(
-                item.path
-                for item in found
-                if candidate(item, policy=policy, probe=probe)
-            ),
-        )
-        >> scoped
+    sources = yield from readable_texts(
+        context.project,
+        paths=(
+            item.path
+            for item in found
+            if candidate(item, policy=policy, probe=probe)
+        ),
     )
+    return scoped(sources)
 
 
 def policy_findings(

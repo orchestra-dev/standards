@@ -4,6 +4,7 @@ from pathlib import PurePath, PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from checks.base.schema import FrozenJsonValue
 from checks.base.values import Outcome, absolute, listing, normalized
 from std.collections import (
@@ -253,24 +254,17 @@ def scoped_payloads[V](
     return Ok(FrozenList((scoped, *others)))
 
 
+@std.result.do
 def overlay(
     given: Overlay,
     *,
     headless: Result[Headless, Malformed],
-) -> Result[Outcome, Malformed]:
-    merged = given.merged
-    match merged:
-        case Err(error):
-            return Err(error)
-        case _:
-            config = merged.value.document
-    extended_config, standard_config = merged.value.extends
+) -> std.result.Steps[Outcome, Malformed]:
+    merged = yield from given.merged
+    config = merged.document
+    extended_config, standard_config = merged.extends
     project_config = normalized(extended_config)
-    match headless:
-        case Err(error):
-            return Err(error)
-        case _:
-            payload = headless.value
+    payload = yield from headless
 
     original_in_project_directory = (
         project_config.removesuffix(".json") + ".standards-original.json"
@@ -295,4 +289,5 @@ def overlay(
     def listed(configs: Iterable[OrderedMapping[str, object]]) -> Outcome:
         return listing(FrozenList(map(encoded, configs)))
 
-    return parts >> listed
+    configs = yield from parts
+    return listed(configs)

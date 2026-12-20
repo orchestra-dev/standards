@@ -8,7 +8,7 @@ import pytest
 from librarian.core.keys import Key
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
-from std.codec import as_type, json
+from std.codec import Json
 from std.collections import FrozenList
 from std.result import Err
 lazy from std.collections import OrderedSequence
@@ -146,20 +146,16 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
 
 def test_a_field_the_record_does_not_declare_is_an_error() -> None:
     assert isinstance(
-        json.decode(
-            SKIPPED.replace("{", '{"extra":1,', 1),
-        )
-        >> as_type[CheckLine],
+        Json(CheckLine).parse(SKIPPED.replace("{", '{"extra":1,', 1)),
         Err,
     )
 
 
 def test_the_record_field_marks_a_check_line() -> None:
     assert isinstance(
-        json.decode(
-            SKIPPED.replace('"record":"check"', '"record":"run"'),
-        )
-        >> as_type[CheckLine],
+        Json(CheckLine).parse(
+            SKIPPED.replace('"record":"check"', '"record":"run"')
+        ),
         Err,
     )
 
@@ -169,10 +165,9 @@ def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
     ran = replace(check("passed"), logged=logged)
     assert compact(decode_json(compact(ran), schema=CheckLine)) == compact(ran)
     assert isinstance(
-        json.decode(
-            SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}'),
-        )
-        >> as_type[CheckLine],
+        Json(CheckLine).parse(
+            SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}')
+        ),
         Err,
     )
 

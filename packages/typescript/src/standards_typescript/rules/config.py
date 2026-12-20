@@ -4,15 +4,16 @@ from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.schema import FrozenJsonValue, Schema
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
-type RuleSetting = json.Value
+type RuleSetting = JsonValue
 type Severity = Literal["off", "allow", "warn", "error", "deny"]
 
 SEVERITIES: Final[FrozenList[Severity]] = FrozenList((
@@ -89,7 +90,7 @@ class OxlintInspection:
     standard: FrozenList[OxlintConfig] = FrozenList()
 
 
-def severity(value: json.Value) -> Severity | None:
+def severity(value: JsonValue) -> Severity | None:
     match value:
         case bool():
             return None
@@ -135,7 +136,7 @@ def unknown_severity(
     path: PurePosixPath,
     *,
     setting: str,
-    value: json.Value,
+    value: JsonValue,
 ) -> Malformed:
     return Malformed(
         message=f"{path}: {setting} has unknown Oxlint severity in {value!r}",
@@ -181,7 +182,11 @@ def oxlint_inspection_of(
             ),
         )
 
-    return document >> validate
+    match document:
+        case std.result.Ok(config):
+            return validate(config)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def oxlint_config_of(
@@ -192,7 +197,11 @@ def oxlint_config_of(
     def validate(config: OxlintConfig) -> Result[OxlintConfig, Malformed]:
         return checked_severities(config, checked=((config, path),))
 
-    return document >> validate
+    match document:
+        case std.result.Ok(config):
+            return validate(config)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 @final

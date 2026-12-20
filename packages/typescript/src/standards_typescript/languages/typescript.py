@@ -86,12 +86,13 @@ from checks.plan.units import (
 )
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
+from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.package import Formatter, Package, Teaching
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.units import Interface
-from std.codec import as_type, json
+from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -100,7 +101,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Effect, Scope, Steps, do, settled, threaded
+from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected, failing
@@ -156,14 +157,12 @@ from standards_typescript.rules.staleness import (
     Audit,
     LintAudit,
     LintReport,
-    LintRule,
 )
 from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
     OxlintRead,
     OxlintSetup,
     OxlintTemplates,
-    StrykerConfig,
     StrykerSetup,
     StrykerTemplates,
     oxlint_config,
@@ -184,18 +183,18 @@ from standards_typescript.rules.tsgolint import Launch, merged
 from standards_typescript.rules.tsx import tsx_twin
 
 
-class LinePayload(TypedDict, extra_items=json.Value):
+class LinePayload(TypedDict, extra_items=JsonValue):
     line: int
 
 
-class VitestCasePayload(TypedDict, extra_items=json.Value):
+class VitestCasePayload(TypedDict, extra_items=JsonValue):
     fullName: str
     status: str
     failureMessages: NotRequired[FrozenList[str]]
     location: NotRequired[LinePayload | None]
 
 
-class VitestFilePayload(TypedDict, extra_items=json.Value):
+class VitestFilePayload(TypedDict, extra_items=JsonValue):
     name: str
     status: str
     assertionResults: FrozenList[VitestCasePayload]
@@ -204,26 +203,26 @@ class VitestFilePayload(TypedDict, extra_items=json.Value):
     endTime: NotRequired[float | None]
 
 
-class VitestReport(TypedDict, extra_items=json.Value):
+class VitestReport(TypedDict, extra_items=JsonValue):
     testResults: FrozenList[VitestFilePayload]
 
 
-class StrykerLocationPayload(TypedDict, extra_items=json.Value):
+class StrykerLocationPayload(TypedDict, extra_items=JsonValue):
     start: LinePayload
 
 
-class StrykerMutantPayload(TypedDict, extra_items=json.Value):
+class StrykerMutantPayload(TypedDict, extra_items=JsonValue):
     mutatorName: str
     status: str
     location: StrykerLocationPayload
     replacement: NotRequired[str]
 
 
-class StrykerFilePayload(TypedDict, extra_items=json.Value):
+class StrykerFilePayload(TypedDict, extra_items=JsonValue):
     mutants: FrozenList[StrykerMutantPayload]
 
 
-class StrykerReport(TypedDict, extra_items=json.Value):
+class StrykerReport(TypedDict, extra_items=JsonValue):
     files: FrozenOrderedDict[str, StrykerFilePayload]
 
 
@@ -285,11 +284,7 @@ def vitest_verdict(
     root: PurePath,
     status: int,
 ) -> Result[Verdict, Malformed]:
-    match (
-        (json.decode(text) >> as_type[VitestReport])
-        if text is not None
-        else None
-    ):
+    match (Json(VitestReport).parse(text)) if text is not None else None:
         case None:
             return Ok(exited(status, missing=NO_NODE))
         case Ok(report):
@@ -538,12 +533,12 @@ def tools(
             assert_never(found)
 
 
-class LockedPackage(TypedDict, total=False, extra_items=json.Value):
+class LockedPackage(TypedDict, total=False, extra_items=JsonValue):
     version: str
     dependencies: FrozenOrderedDict[str, str]
 
 
-class ToolsLock(TypedDict, extra_items=json.Value):
+class ToolsLock(TypedDict, extra_items=JsonValue):
     packages: FrozenOrderedDict[str, LockedPackage]
 
 
@@ -561,16 +556,16 @@ def lock_of(document: ToolsLock) -> Lock:
     )
 
 
-class OxlintSpan(TypedDict, extra_items=json.Value):
+class OxlintSpan(TypedDict, extra_items=JsonValue):
     line: int
     column: int
 
 
-class OxlintLabel(TypedDict, extra_items=json.Value):
+class OxlintLabel(TypedDict, extra_items=JsonValue):
     span: OxlintSpan
 
 
-class OxlintItem(TypedDict, extra_items=json.Value):
+class OxlintItem(TypedDict, extra_items=JsonValue):
     message: str
     code: NotRequired[str]
     severity: str
@@ -579,7 +574,7 @@ class OxlintItem(TypedDict, extra_items=json.Value):
     help: NotRequired[str | None]
 
 
-class OxlintReport(TypedDict, extra_items=json.Value):
+class OxlintReport(TypedDict, extra_items=JsonValue):
     diagnostics: FrozenList[OxlintItem]
 
 
@@ -601,15 +596,12 @@ def oxlint_diagnostics(report: OxlintReport) -> Iterator[OxlintDiagnostic]:
     )
 
 
+@std.result.do
 def decoded_oxlint(
     text: str,
-) -> Result[FrozenList[OxlintDiagnostic], Malformed]:
-    return (
-        json.decode(text)
-        >> as_type[OxlintReport]
-        >> oxlint_diagnostics
-        >> FrozenList[OxlintDiagnostic]
-    )
+) -> std.result.Steps[FrozenList[OxlintDiagnostic], Malformed]:
+    report = yield from Json(OxlintReport).parse(text)
+    return FrozenList[OxlintDiagnostic](oxlint_diagnostics(report))
 
 
 def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
@@ -627,11 +619,13 @@ def lint_report(report: OxlintReport) -> LintReport:
     )
 
 
-def read_lint_report(text: str) -> Result[LintReport, Malformed]:
-    return json.decode(text) >> as_type[OxlintReport] >> lint_report
+@std.result.do
+def read_lint_report(text: str) -> std.result.Steps[LintReport, Malformed]:
+    report = yield from Json(OxlintReport).parse(text)
+    return lint_report(report)
 
 
-class KnipItem(TypedDict, extra_items=json.Value):
+class KnipItem(TypedDict, extra_items=JsonValue):
     name: str
     namespace: NotRequired[str]
     line: NotRequired[int]
@@ -644,7 +638,7 @@ class KnipFile(TypedDict, extra_items=KnipIssues):
     file: str
 
 
-class KnipJson(TypedDict, extra_items=json.Value):
+class KnipJson(TypedDict, extra_items=JsonValue):
     issues: FrozenList[KnipFile]
 
 
@@ -699,13 +693,10 @@ def knip_rows(report: KnipJson) -> Iterator[KnipRow]:
     return map(knip_row, report.get("issues"))
 
 
-def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
-    return (
-        json.decode(text)
-        >> as_type[KnipJson]
-        >> knip_rows
-        >> FrozenList[KnipRow]
-    )
+@std.result.do
+def decoded_knip(text: str) -> std.result.Steps[FrozenList[KnipRow], Malformed]:
+    report = yield from Json(KnipJson).parse(text)
+    return FrozenList[KnipRow](knip_rows(report))
 
 
 def unlocked(_standards: str, *, pins: Pins) -> str | None:
@@ -719,7 +710,7 @@ def lock_problem(folder: Path, *, pins: Pins) -> str | None:
             return f"{lock}: {error}"
         case _:
             text = result.value
-    match decoded := json.decode(text) >> as_type[ToolsLock]:
+    match decoded := Json(ToolsLock).parse(text):
         case Err(error):
             return f"{lock}: {error.message}"
         case _:
@@ -821,55 +812,46 @@ def decoded_manifests(
     )
 
 
+@std.result.do
 def manifests_at(
     root: Path,
     *,
     paths: Iterable[PurePosixPath],
-) -> Result[Manifests, Malformed]:
-    return readable_texts(root, paths=paths) >> decoded_manifests
+) -> std.result.Steps[Manifests, Malformed]:
+    texts = yield from readable_texts(root, paths=paths)
+    return decoded_manifests(texts)
 
 
+@std.result.do
 def manifests(
     context: Context,
     *,
     listing: OrderedSequence[File],
-) -> Result[Manifests, Malformed]:
+) -> std.result.Steps[Manifests, Malformed]:
     if not any(
         file.path == MANIFEST_PATH and file.mode in REGULAR for file in listing
     ):
-        return Ok(FrozenOrderedDict())
-    match text := readable(context.project, path=MANIFEST_PATH):
-        case Err(error):
-            return Err(error)
-        case _:
-            manifest = (
-                schemas.decode_package(text.value)
-                if text.value is not None
-                else None
-            )
+        return FrozenOrderedDict()
+    text = yield from readable(context.project, path=MANIFEST_PATH)
+    manifest = schemas.decode_package(text) if text is not None else None
     members = format_scopes.member_manifests(listing, manifest=manifest)
-    return (
-        readable_texts(
-            context.project,
-            paths=(MANIFEST_PATH, *members),
-        )
-        >> decoded_manifests
+    texts = yield from readable_texts(
+        context.project, paths=(MANIFEST_PATH, *members)
     )
+    return decoded_manifests(texts)
 
 
-def formatting(context: Context) -> Result[Formatting, Malformed]:
+@std.result.do
+def formatting(context: Context) -> std.result.Steps[Formatting, Malformed]:
     match context.snapshot:
         case Ok(taken) if not (
             own(context) or next(format_configs(context), None)
         ):
             listing = FrozenList(files(project(taken)))
-
-            def formatted_manifests(found: Manifests) -> Formatting:
-                return workspace_format(listing, manifests=found)
-
-            return manifests(context, listing=listing) >> formatted_manifests
+            found = yield from manifests(context, listing=listing)
+            return workspace_format(listing, manifests=found)
         case _:
-            return Ok(Formatting())
+            return Formatting()
 
 
 @catching(OSError)
@@ -915,11 +897,17 @@ def completed(status: int, *, report: Path) -> int | Verdict:
     return status
 
 
-def read_or_empty(root: Path, *, path: PurePath) -> Result[str, Malformed]:
+@std.result.do
+def read_or_empty(
+    root: Path,
+    *,
+    path: PurePath,
+) -> std.result.Steps[str, Malformed]:
     def empty_if_missing(text: str | None) -> str:
         return text or ""
 
-    return readable(root, path=path) >> empty_if_missing
+    text = yield from readable(root, path=path)
+    return empty_if_missing(text)
 
 
 def oxfmt(
@@ -1358,7 +1346,7 @@ def oxlinted(
     judge: Callable[[OxlintRun], Verdict | Result[Verdict, Verdict]],
 ) -> Steps[Verdict, Verdict, Scope]:
     match tools := (
-        yield from threaded(partial(prepared_tools, context, check=check))
+        yield from offload(partial(prepared_tools, context, check=check))
     ):
         case Verdict():
             return tools
@@ -1367,11 +1355,11 @@ def oxlinted(
     run = yield from temp_directory(prefix="run.", inside=tools).failing_as(
         unavailable_folder
     )
-    folder = yield from threaded(
+    folder = yield from offload(
         partial(oxlint_folder, context, run=run)
     ).failing_as(unavailable_folder)
     oxlint = OxlintRun(context=context, tools=tools, run=folder, check=check)
-    verdict = yield from threaded(partial(judge, oxlint))
+    verdict = yield from offload(partial(judge, oxlint))
     return verdict
 
 
@@ -1380,7 +1368,7 @@ def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
         context.snapshot, globs=("*",)
     )
     if not project_oxlint(context):
-        return threaded(
+        return offload(
             partial(
                 policies.checked_policy,
                 context,
@@ -1446,10 +1434,11 @@ def layered(
             code, manifests=found, listing_kind=layering.LayerListing.ALL
         )
 
-    return (
-        manifests_at(context.project, paths=layering.manifests(code))
-        >> listing_for
-    )
+    match manifests_at(context.project, paths=layering.manifests(code)):
+        case std.result.Ok(sources):
+            return listing_for(sources)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def layer_map(
@@ -1728,7 +1717,7 @@ def lint_audit(
     return LintAudit(
         main=main,
         imports=imports,
-        untyped_rules=payloads.decode_lint_rules(rules) >> FrozenList[LintRule]
+        untyped_rules=payloads.decode_lint_rules(rules)
         if rules is not None
         else None,
     )
@@ -2059,10 +2048,13 @@ def knip_reported(
         case Verdict():
             return status
         case _:
-            found = tool_output.knip(
-                read_or_empty(context.project, path=report) >> decoded_knip,
-                status=status,
-            )
+            match read_or_empty(context.project, path=report):
+                case Err(error):
+                    return undecoded(context, check=knip_run.check, error=error)
+                case text:
+                    found = tool_output.knip(
+                        decoded_knip(text.value), status=status
+                    )
     match found:
         case Err(error):
             return undecoded(context, check=knip_run.check, error=error)
@@ -2152,7 +2144,7 @@ def unused_tests(context: Context) -> Verdict:
         text = yield from read_or_empty(root, path=hints)
         exceptions = yield from exceptions_at(root)
         outcome = yield from knip.stale(
-            json.decode(text) >> as_type[list[KnipHint]],
+            Json(list[KnipHint]).parse(text),
             exceptions=exceptions,
         )
         return outcome
@@ -2275,10 +2267,14 @@ def vitested(context: Context, *, check: str) -> Verdict:
     )
     if status == NOT_STARTED:
         return NO_NODE
-    match found := (
-        readable(context.project, path=report)
-        >> partial(vitest_verdict, root=root(context), status=status)
-    ):
+    match readable(context.project, path=report):
+        case Err(error):
+            return undecoded(context, check=check, error=error)
+        case text:
+            found = vitest_verdict(
+                text.value, root=root(context), status=status
+            )
+    match found:
         case Err(error):
             return undecoded(context, check=check, error=error)
         case _:
@@ -2322,11 +2318,15 @@ def layer_maps_at(
         found: OrderedMapping[PurePath, str],
     ) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
         return FrozenOrderedDict(
-            (path, json.decode(text) >> as_type[FrozenList[Mapped]])
+            (path, Json(FrozenList[Mapped]).parse(text))
             for path, text in found.items()
         )
 
-    return readable_texts(root, paths=paths) >> decoded
+    match readable_texts(root, paths=paths):
+        case std.result.Ok(texts):
+            return Ok(decoded(texts))
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def stryker_configured(
@@ -2438,13 +2438,13 @@ def mutation_run(
         case _:
             setup = result.value
     report = context.logs / "stryker.json"
-    ran = stryker_ran(
+    ran = yield from stryker_ran(
         context,
         log=log_of(context, name="mutation"),
         setup=setup,
         report=report,
     )
-    status = yield from (ran >> partial(mutants_run, report=report))
+    status = yield from mutants_run(ran, report=report)
     mutants = stryker_mutants(context, report=report, definitions=definitions)
     match mutants:
         case Verdict():
@@ -2483,11 +2483,12 @@ def stryker_mutants(
 ) -> OrderedSequence[mutation.FunctionMutants] | Verdict:
     if not report.is_file():
         return mutation.untested(definitions)
-    match checked := (
-        read_or_empty(context.project, path=report)
-        >> json.decode
-        >> as_type[StrykerReport]
-    ):
+    match read_or_empty(context.project, path=report):
+        case Err(error):
+            return undecoded(context, check="mutation", error=error)
+        case text:
+            checked = Json(StrykerReport).parse(text.value)
+    match checked:
         case Err(error):
             return undecoded(context, check="mutation", error=error)
         case _:
@@ -2503,7 +2504,7 @@ def mutated(
     *,
     definitions: OrderedSequence[Definition],
 ) -> Effect[Verdict]:
-    return threaded(
+    return offload(
         partial(mutation_run, context, definitions=definitions)
     ).merged()
 
@@ -2514,42 +2515,27 @@ def mutate_globs(
     *,
     config: PurePath,
 ) -> Generator[Err[Malformed, object], None, FrozenList[str]]:
-    def mutates(found: StrykerConfig) -> FrozenList[str]:
-        return found.mutate
-
     text = yield from readable(context.project, path=config)
-    globs = yield from (
-        stryker_config_of(
-            payloads.decode_stryker(text) if text is not None else None,
-            path=config,
-        )
-        >> mutates
+    found = yield from stryker_config_of(
+        payloads.decode_stryker(text) if text is not None else None,
+        path=config,
     )
-    return globs
+    return found.mutate
 
 
-def mutable(context: Context) -> Result[FrozenList[PurePosixPath], Malformed]:
+@std.result.do
+def mutable(
+    context: Context,
+) -> std.result.Steps[FrozenList[PurePosixPath], Malformed]:
     kept = project_stryker(context)
     standard = standard_folder(context) / "stryker.config.json"
-    own = (
-        mutate_globs(context, config=kept)
+    globs = (
+        (yield from mutate_globs(context, config=kept))
         if kept.suffix == ".json"
-        else Ok(FrozenList[str]())
+        else FrozenList[str]()
     )
-
-    def project_or_standard(
-        globs: OrderedSequence[str],
-    ) -> Result[FrozenList[str], Malformed]:
-        return (
-            Ok(FrozenList(globs))
-            if globs
-            else mutate_globs(context, config=standard)
-        )
-
-    def mutable_paths(globs: OrderedSequence[str]) -> FrozenList[PurePosixPath]:
-        return FrozenList(mutation.mutable(script_paths(context), globs=globs))
-
-    return own >> project_or_standard >> mutable_paths
+    selected = globs or (yield from mutate_globs(context, config=standard))
+    return FrozenList(mutation.mutable(script_paths(context), globs=selected))
 
 
 def mutation_units(sources: Iterable[PurePosixPath]) -> Units:

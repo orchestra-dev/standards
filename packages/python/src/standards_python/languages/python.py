@@ -13,6 +13,8 @@ from sys import stdlib_module_names
 from typing import Final, Never, Unpack, assert_never, final
 
 import std.effect
+import std.files
+import std.result
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
 from checks.base.values import (
@@ -60,6 +62,7 @@ from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
 from checks.plan.units import PerRule, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
+from checks.runtime.adapters import offload
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Formatter, Package, Teaching
 from checks.runtime.process import appended, kept, removed
@@ -73,12 +76,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Effect, Scope, collected, threaded
-from std.files import (
-    allocate_directory,
-    read_bytes,
-    write_bytes,
-)
+from std.effect import Effect, Scope, collected
+from std.files import allocate_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
@@ -202,10 +201,12 @@ from standards_python.rules import (
     record_fields,
     record_variants,
     report_tables,
+    retry_loops,
     runtime_mechanisms,
     shell_architecture,
     single_argument,
     specialise,
+    step_composition,
     string_dispatch,
     structure,
     structured_fields,
@@ -377,19 +378,21 @@ class RuffExceptions(Enum):
     DEFAULTS = auto()
 
 
+@std.result.do
 def config_line(
     context: Context,
     *,
     shell: Iterable[PurePosixPath] = (),
     exceptions: RuffExceptions = RuffExceptions.PROJECT,
-) -> Result[str, Malformed]:
+) -> std.result.Steps[str, Malformed]:
     def configured_line(declared: Exceptions) -> str:
         entries = (
             declared.entries if exceptions is RuffExceptions.PROJECT else ()
         )
         return ruff_config(entries, shell=shell, skipped=declared.skipped)
 
-    return declared_exceptions(context) >> configured_line
+    declared = yield from declared_exceptions(context)
+    return configured_line(declared)
 
 
 def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
@@ -466,7 +469,7 @@ def parameter_edits(
     )
     if mode is Formatting.CHECK:
         if found := FrozenList(parameters.findings(texts)):
-            reported_edits = yield from threaded(
+            reported_edits = yield from offload(
                 partial(
                     told,
                     context,
@@ -510,21 +513,21 @@ def format_checked(
     *,
     mode: Formatting,
 ) -> std.effect.Steps[Verdict, Malformed]:
-    argv = yield from threaded(partial(format_arguments, context, mode=mode))
+    argv = yield from offload(partial(format_arguments, context, mode=mode))
     match (yield from parameter_edits(context, mode=mode)):
         case None | Verdict(status=Passed()):
             pass
         case failure:
             return failure
     invoke = partial(executed, context, check="format", argv=argv)
-    status = yield from threaded(invoke)
+    status = yield from offload(invoke)
     if status or mode is Formatting.CHECK:
         return exited(status, missing=NO_UVX)
     match (yield from parameter_edits(context, mode=mode)):
         case None:
             return Verdict(status=Passed())
         case Verdict(status=Passed()):
-            return exited((yield from threaded(invoke)), missing=NO_UVX)
+            return exited((yield from offload(invoke)), missing=NO_UVX)
         case failure:
             return failure
 
@@ -537,7 +540,7 @@ def formatted(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from format_checked(context, mode=mode).merged()):
         case Malformed() as error:
-            failure = yield from threaded(
+            failure = yield from offload(
                 partial(undecoded, context, check="format", error=error)
             )
             return failure
@@ -734,9 +737,12 @@ def lint_report(
     status: int,
     policy: ApiPolicy,
 ) -> Outcome | Verdict:
-    match tool_output(context, name="ruff.json") >> partial(
-        ruff_violations, root=context.project
-    ):
+    match tool_output(context, name="ruff.json"):
+        case Err(error):
+            return undecoded(context, check="lint", error=error)
+        case report:
+            violations = ruff_violations(report.value, root=context.project)
+    match violations:
         case Ok(found):
             pass
         case failure:
@@ -876,9 +882,11 @@ def types_config(context: Context) -> Steps[Path, Malformed]:
 
 
 def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
-    return tool_output(context, name="basedpyright.json") >> partial(
-        type_findings, root=context.project
-    )
+    match tool_output(context, name="basedpyright.json"):
+        case std.result.Ok(report):
+            return type_findings(report, root=context.project)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def type_checked(
@@ -999,7 +1007,7 @@ def mapped_report(
         return None
     mapped = tree.reported(contents)
     if mapped != contents:
-        yield from write_bytes(report, mapped)
+        yield from (mapped >> std.files.write(bytes) >> report)
     return mapped
 
 
@@ -1042,7 +1050,7 @@ def basetemp(
             return FrozenList()
         case temp:
             folder = yield from allocate_directory(
-                prefix=f"{check}.", inside=temp
+                prefix=f"{check}.", inside=Path(temp)
             )
             return FrozenList((f"--basetemp={folder}",))
 
@@ -1062,9 +1070,7 @@ def pytested(
 ) -> std.effect.Steps[Verdict | Unfound, OSError, Scope]:
     context = tree.context
     report = context.logs / f"{check}.xml"
-    yield from threaded(
-        partial(report.unlink, missing_ok=True), catching=OSError
-    )
+    yield from removed_file(report)
     scratch = yield from basetemp(tree, check=check)
     flags = (
         *arguments,
@@ -1074,15 +1080,20 @@ def pytested(
         "junit_family=xunit1",
     )
     log = log_of(context, name=check)
-    if (yield from threaded(partial(recorder, tree))) == 0:
+    if context.audit_pytest is not None:
+        tools = replace(context.tools, run=context.audit_pytest)
+        auditing = replace(tree, context=replace(context, tools=tools))
+        done = yield from offload(partial(auditing.pytest, flags, log=log))
+        status = done.status
+    elif (yield from offload(partial(recorder, tree))) == 0:
         status = yield from recording_run(tree, arguments=flags, log=log)
     else:
-        done = yield from threaded(partial(tree.pytest, flags, log=log))
+        done = yield from offload(partial(tree.pytest, flags, log=log))
         status = done.status
     contents = yield from mapped_report(tree, report)
     if status == NOT_STARTED:
         return failed_start()
-    verdict = yield from threaded(
+    verdict = yield from offload(
         partial(
             pytest_report,
             context,
@@ -1119,7 +1130,9 @@ def pytest_verdict(
     return pytested(
         tree,
         check="test",
-        arguments=(*RELEASE, *selected),
+        arguments=RELEASE
+        if tree.context.audit_pytest is not None
+        else (*RELEASE, *selected),
     )
 
 
@@ -1153,7 +1166,7 @@ def collected_run(
     selected: OrderedSequence[str],
     failed: Verdict,
 ) -> std.effect.Steps[Verdict, OSError, Scope]:
-    match (yield from threaded(partial(uncollected, tree, selected=selected))):
+    match (yield from offload(partial(uncollected, tree, selected=selected))):
         case Verdict() as verdict:
             return verdict
         case lost:
@@ -1220,6 +1233,8 @@ def judged_run(
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, OSError, Scope]:
     match first := (yield from pytest_verdict(tree, selected=selected)):
+        case Unfound(failed=failed) if tree.context.audit_pytest is not None:
+            return failed
         case Unfound(failed=failed):
             retried = yield from collected_run(
                 tree, selected=selected, failed=failed
@@ -1269,21 +1284,20 @@ def mutation_verdict(
     )
 
 
+@std.result.do
 def shell_only(
     context: Context,
     *,
     sources: OrderedSequence[PurePosixPath],
-) -> Result[FrozenList[PurePosixPath], Malformed]:
+) -> std.result.Steps[FrozenList[PurePosixPath], Malformed]:
     def shell_sources(
         cores: OrderedSequence[ModuleName],
     ) -> Iterator[PurePosixPath]:
         return (path for path in sources if purity.in_shell(path, cores=cores))
 
-    return (
-        pyproject_loaded(context.project)
-        >> purity.core_modules
-        >> shell_sources
-        >> FrozenList[PurePosixPath]
+    manifest = yield from pyproject_loaded(context.project)
+    return FrozenList[PurePosixPath](
+        shell_sources(purity.core_modules(manifest))
     )
 
 
@@ -1315,7 +1329,7 @@ def mutated(
         ).merged()
     ):
         case Malformed() as error:
-            failed = yield from threaded(
+            failed = yield from offload(
                 partial(undecoded, context, check="mutation", error=error)
             )
             return failed
@@ -1358,7 +1372,7 @@ def mutated_in(
     unmutated: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    probe = yield from threaded(
+    probe = yield from offload(
         partial(
             mutation_command,
             tree,
@@ -1415,9 +1429,7 @@ def tried_mutants(
 ) -> std.effect.Steps[MutationTrial, OSError]:
     context = tree.context
     run_log = context.logs / "mutmut-run"
-    yield from threaded(
-        partial(run_log.unlink, missing_ok=True), catching=OSError
-    )
+    yield from removed_file(run_log)
     if work is not None:
         killers = yield from (
             allocate_directory(prefix="mutmut-killers.", inside=context.logs)
@@ -1444,7 +1456,7 @@ def tried_mutants(
             coverage=coverage,
         ),
     )
-    status = yield from threaded(
+    status = yield from offload(
         partial(
             mutation_command,
             tree,
@@ -1481,15 +1493,13 @@ def generated_mutants(
         *unmutated,
     )
     log = log_of(context, name="mutation")
-    if (yield from threaded(partial(mutation_command, tree, argv, log=log))):
+    if (yield from offload(partial(mutation_command, tree, argv, log=log))):
         return FAILED
     match (yield from types_filtered(tree).merged()):
         case None:
             return None
         case rejected:
-            yield from threaded(
-                partial(version.unlink, missing_ok=True), catching=OSError
-            )
+            yield from removed_file(version)
             match rejected:
                 case Verdict():
                     return rejected
@@ -1536,7 +1546,7 @@ def prepare_mutations(
         ),
     )
     log = log_of(context, name="mutation")
-    if (yield from threaded(partial(mutation_command, tree, argv, log=log))):
+    if (yield from offload(partial(mutation_command, tree, argv, log=log))):
         return FAILED
     discovered = yield from prepared()
     return (
@@ -1556,7 +1566,7 @@ def types_filtered(
     if not sources:
         return None
     match (
-        yield from threaded(
+        yield from offload(
             partial(
                 type_checked,
                 replace(context, project=tree.project),
@@ -1573,12 +1583,12 @@ def types_filtered(
             return verdict
         case _:
             pass
-    report = yield from threaded(
+    report = yield from offload(
         partial(tool_output, context, name="mutants-basedpyright.json")
     )
     findings = yield from type_findings(report, root=context.logs)
     count = yield from filtered_sources(context.logs, findings=findings)
-    yield from threaded(
+    yield from offload(
         partial(
             kept,
             log_of(context, name="mutation"),
@@ -1607,7 +1617,7 @@ def ready_mutations(
     unmutated: OrderedSequence[str],
 ) -> std.effect.Steps[MutationWork | Verdict, Malformed | OSError]:
     match (
-        yield from threaded(
+        yield from offload(
             partial(
                 planned_mutations,
                 tree,
@@ -1683,12 +1693,14 @@ def planned_mutations(
 def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
     if context.plan_mutations is None:
         return None
-    snapshot = yield from threaded(partial(coverage_context_stamp, context))
+    snapshot = yield from offload(partial(coverage_context_stamp, context))
     if not snapshot:
         return None
     digest = sha256(snapshot.encode())
     scripts = (PREPARE, MUTMUT_RUNNER, *FILTERS, __file__)
-    contents = yield from collected(read_bytes(script) for script in scripts)
+    contents = yield from collected(
+        (Path(script) >> std.files.read(bytes)) for script in scripts
+    )
     for content in contents:
         digest.update(sha256(content).digest())
     return digest.hexdigest()
@@ -1709,19 +1721,28 @@ def reusable_generation(
     return bool(version)
 
 
+@std.effect.effect
+async def removed_file(path: Path) -> Result[None, OSError]:
+    match await (path >> std.files.unlinked):
+        case Err(FileNotFoundError()):
+            return Ok(None)
+        case result:
+            return result
+
+
+@std.effect.do
 def reset_mutants(
     project: Path,
     *,
     inputs: str | None,
-) -> Effect[None, OSError]:
+) -> std.effect.Steps[None, OSError]:
     folder = project / "mutants"
-    removed_folder = threaded(partial(removed, folder))
-    fresh = removed_folder >> threaded(folder.mkdir, catching=OSError)
-    return (
-        fresh >> write_bytes(project / MUTANT_INPUTS, inputs.encode())
-        if inputs is not None
-        else fresh
-    )
+    yield from offload(partial(removed, folder))
+    yield from offload(std.result.catching(OSError)(folder.mkdir))
+    if inputs is not None:
+        yield from (
+            inputs.encode() >> std.files.write(bytes) >> project / MUTANT_INPUTS
+        )
 
 
 @std.effect.do
@@ -1731,12 +1752,14 @@ def run_mutants(
     context = tree.context
     project = context.logs
     inputs = yield from mutant_inputs(context)
-    previous = yield from threaded(partial(readable, project, path=MUTANTS_RUN))
+    previous = yield from offload(partial(readable, project, path=MUTANTS_RUN))
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
-    marker = write_bytes(project / MUTANTS_RUN, run_stamp.encode())
-    reusable = yield from threaded(
+    marker = (
+        run_stamp.encode() >> std.files.write(bytes) >> project / MUTANTS_RUN
+    )
+    reusable = yield from offload(
         partial(reusable_generation, project, inputs=inputs)
     )
     if not reusable:
@@ -1753,8 +1776,8 @@ def mutants_judged(
     trial: MutationTrial,
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    told_run = yield from read_bytes(context.logs / "mutmut-run")
-    yield from threaded(
+    told_run = yield from (context.logs / "mutmut-run" >> std.files.read(bytes))
+    yield from offload(
         partial(kept, log_of(context, name="mutation"), text=told_run)
     )
     if NOTHING_MATCHES in told_run and trial.work is None:
@@ -1808,7 +1831,7 @@ def score_mutants(
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
     modules = FrozenOrderedSet(each.path for each in definitions)
-    found = yield from threaded(
+    found = yield from offload(
         partial(module_metadata, context.logs, modules=modules)
     )
     metadata = reused(found, work=work)
@@ -1820,7 +1843,7 @@ def score_mutants(
             tree, definitions=definitions, trial=trial
         )
         if observed is not None:
-            observations = yield from threaded(
+            observations = yield from offload(
                 partial(
                     mutation_observations,
                     ran,
@@ -1833,8 +1856,8 @@ def score_mutants(
                     killers=trial.killers,
                 )
             )
-            yield from threaded(partial(observed.plan.observe, observations))
-    verdict = yield from threaded(
+            yield from offload(partial(observed.plan.observe, observations))
+    verdict = yield from offload(
         partial(mutation_verdict, context, scores=scores)
     )
     return replace(
@@ -1905,8 +1928,8 @@ def guarded_calls(
 ) -> std.effect.Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from threaded(partial(declared_exceptions, context))
-    sources = yield from threaded(partial(readable_texts, root, paths=files))
+    exceptions = yield from offload(partial(declared_exceptions, context))
+    sources = yield from offload(partial(readable_texts, root, paths=files))
     return vendor_calls.run(
         manifest,
         sources=sources,
@@ -1995,8 +2018,8 @@ def rewrite_sources(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Verdict, Verdict | Malformed]:
-    project = yield from threaded(partial(pyproject_loaded, context.project))
-    exceptions = yield from threaded(partial(declared_exceptions, context))
+    project = yield from offload(partial(pyproject_loaded, context.project))
+    exceptions = yield from offload(partial(declared_exceptions, context))
     verdict = yield from vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
@@ -2013,7 +2036,7 @@ def rules_rewritten(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from rewrite_sources(context, files=files).merged()):
         case Malformed() as error:
-            failure = yield from threaded(
+            failure = yield from offload(
                 partial(undecoded, context, check="rules", error=error)
             )
             return failure
@@ -2145,14 +2168,14 @@ def overlaps_checked(
     *,
     prepared: OrderedMapping[PurePosixPath, failure_probes.Overlay],
 ) -> std.effect.Steps[FrozenList[failure_overlap.Candidate], Malformed, Scope]:
-    config = yield from threaded(partial(types_config, context))
+    config = yield from offload(partial(types_config, context))
     path = (
         context.project / config
         if config == Path(PYPROJECT)
         else config / "pyrightconfig.json"
     )
     name = "failure-overlap-environment"
-    status = yield from threaded(
+    status = yield from offload(
         partial(
             into,
             context,
@@ -2180,7 +2203,7 @@ def overlaps_checked(
             ),
         )
 
-    interpreter = yield from threaded(partial(tool_output, context, name=name))
+    interpreter = yield from offload(partial(tool_output, context, name=name))
     reported = yield from analyze_overlays(
         context,
         pythonpath=interpreter.strip(),
@@ -2199,9 +2222,9 @@ def failure_overlap_judged(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError, Scope]:
-    excepted = yield from threaded(partial(declared_exceptions, context))
+    excepted = yield from offload(partial(declared_exceptions, context))
     root = context.project.absolute()
-    sources = yield from threaded(partial(readable_texts, root, paths=files))
+    sources = yield from offload(partial(readable_texts, root, paths=files))
 
     def overlays() -> OrderedMapping[PurePosixPath, failure_probes.Overlay]:
         candidates = FrozenList(
@@ -2211,7 +2234,9 @@ def failure_overlap_judged(
         )
         return failure_probes.overlays(sources=sources, candidates=candidates)
 
-    prepared = yield from threaded(overlays, catching=MissingTypeStubsError)
+    prepared = yield from offload(
+        std.result.catching(MissingTypeStubsError)(overlays)
+    )
     confirmed = (
         (yield from overlaps_checked(context, prepared=prepared))
         if prepared
@@ -2277,7 +2302,7 @@ def dependents(
         declared = (
             Ok(member)
             if member is not None
-            else (yield from threaded(partial(pyproject_at, place)))
+            else (yield from offload(partial(pyproject_at, place)))
         )
         return dependent, dependent_use(
             declared,
@@ -2360,12 +2385,12 @@ def vultured(
     side: Side,
 ) -> std.effect.Steps[Outcome, Malformed]:
     cwd = context.project
-    excepted = yield from threaded(partial(exceptions_at, cwd))
+    excepted = yield from offload(partial(exceptions_at, cwd))
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     caller_paths = yield from callers(context, side=side)
     test_paths = (yield from callers(context, side="tests")) if paired else None
-    manifest = yield from threaded(partial(pyproject_loaded, cwd))
-    sources = yield from threaded(
+    manifest = yield from offload(partial(pyproject_loaded, cwd))
+    sources = yield from offload(
         partial(
             readable_texts,
             cwd,
@@ -2532,7 +2557,7 @@ def checks(context: Context) -> std.effect.Steps[FrozenList[Check], Never]:
         if (yield from locked(context))
         else ImportEnvironment.ISOLATED
     )
-    declared = yield from threaded(
+    declared = yield from offload(
         partial(declared_checks, context, environment=environment)
     )
     return declared
@@ -2617,6 +2642,8 @@ GUIDED: Final = FrozenOrderedDict.of({
     **report_tables.GUIDANCE,
     **host_paths.GUIDANCE,
     **single_argument.GUIDANCE,
+    **retry_loops.GUIDANCE,
+    **step_composition.GUIDANCE,
     **specialise.GUIDANCE,
     **string_dispatch.GUIDANCE,
     **structure.GUIDANCE,

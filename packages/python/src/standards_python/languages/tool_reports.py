@@ -2,10 +2,10 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
+import std.result
 from checks.base.values import Finding, relative
-from std.codec import as_type, json
+from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
-from std.result import Result
 from std.schema import Malformed
 
 from standards_python.rules.tool_output import RuffViolation
@@ -13,12 +13,12 @@ from standards_python.rules.tool_output import RuffViolation
 REPORTED: Final = FrozenOrderedSet(("error", "warning"))
 
 
-class Location(TypedDict, extra_items=json.Value):
+class Location(TypedDict, extra_items=JsonValue):
     row: int
     column: NotRequired[int]
 
 
-class RuffFinding(TypedDict, extra_items=json.Value):
+class RuffFinding(TypedDict, extra_items=JsonValue):
     code: str | None
     name: str | None
     message: str
@@ -26,15 +26,15 @@ class RuffFinding(TypedDict, extra_items=json.Value):
     location: Location | None
 
 
-class Position(TypedDict, extra_items=json.Value):
+class Position(TypedDict, extra_items=JsonValue):
     line: int
 
 
-class Span(TypedDict, extra_items=json.Value):
+class Span(TypedDict, extra_items=JsonValue):
     start: Position
 
 
-class Diagnostic(TypedDict, extra_items=json.Value):
+class Diagnostic(TypedDict, extra_items=JsonValue):
     file: str
     severity: str
     message: str
@@ -42,7 +42,7 @@ class Diagnostic(TypedDict, extra_items=json.Value):
     rule: NotRequired[str]
 
 
-class TypeReport(TypedDict, extra_items=json.Value):
+class TypeReport(TypedDict, extra_items=JsonValue):
     generalDiagnostics: FrozenList[Diagnostic]
 
 
@@ -60,22 +60,19 @@ def ruff_violation(root: Path, *, found: RuffFinding) -> RuffViolation:
     )
 
 
+@std.result.do
 def ruff_violations(
     report: str,
     *,
     root: Path,
-) -> Result[FrozenList[RuffViolation], Malformed]:
+) -> std.result.Steps[FrozenList[RuffViolation], Malformed]:
     def violations(
         items: OrderedSequence[RuffFinding],
     ) -> Iterator[RuffViolation]:
         return (ruff_violation(root, found=item) for item in items)
 
-    return (
-        json.decode(report)
-        >> as_type[FrozenList[RuffFinding]]
-        >> violations
-        >> FrozenList[RuffViolation]
-    )
+    found = yield from Json(FrozenList[RuffFinding]).parse(report)
+    return FrozenList[RuffViolation](violations(found))
 
 
 def ruff_scanned(listing: str, *, root: Path) -> Iterator[PurePosixPath]:
@@ -101,11 +98,12 @@ def diagnosed(root: Path, *, found: Diagnostic) -> Finding:
     )
 
 
+@std.result.do
 def type_findings(
     report: str,
     *,
     root: Path,
-) -> Result[FrozenList[Finding], Malformed]:
+) -> std.result.Steps[FrozenList[Finding], Malformed]:
     def findings(decoded: TypeReport) -> Iterator[Finding]:
         return (
             diagnosed(root, found=item)
@@ -113,9 +111,5 @@ def type_findings(
             if item.get("severity") in REPORTED
         )
 
-    return (
-        json.decode(report)
-        >> as_type[TypeReport]
-        >> findings
-        >> FrozenList[Finding]
-    )
+    found = yield from Json(TypeReport).parse(report)
+    return FrozenList[Finding](findings(found))

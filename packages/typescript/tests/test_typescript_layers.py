@@ -14,7 +14,7 @@ from standards_testkit.helpers import (
     manifests,
     ok,
 )
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -171,7 +171,7 @@ def named(name: str, layer: object = None) -> str:
     return dumps(FrozenOrderedDict.of({"name": name, **declared}), default=dict)
 
 
-class ImportPath(TypedDict, total=False, extra_items=json.Value):
+class ImportPath(TypedDict, total=False, extra_items=JsonValue):
     name: str
     allowImportNames: FrozenList[str]
     importNames: FrozenList[str]
@@ -181,12 +181,12 @@ class ImportPath(TypedDict, total=False, extra_items=json.Value):
 TYPE_IMPORTS: Final = '"allowTypeImports": true'
 
 
-class ImportPattern(TypedDict, extra_items=json.Value):
+class ImportPattern(TypedDict, extra_items=JsonValue):
     group: FrozenList[str]
     message: str
 
 
-class Restriction(TypedDict, total=False, extra_items=json.Value):
+class Restriction(TypedDict, total=False, extra_items=JsonValue):
     paths: FrozenList[ImportPath]
     patterns: FrozenList[ImportPattern]
 
@@ -200,16 +200,16 @@ ImportRules: Final = TypedDict(
 type ConfigGlob = Annotated[Glob, BeforeValidator(parse_glob)]
 
 
-class ImportOverride(TypedDict, extra_items=json.Value):
+class ImportOverride(TypedDict, extra_items=JsonValue):
     files: FrozenList[ConfigGlob]
     excludeFiles: FrozenList[ConfigGlob]
     rules: ImportRules
 
 
-class UiOverride(TypedDict, extra_items=json.Value):
+class UiOverride(TypedDict, extra_items=JsonValue):
     files: FrozenList[ConfigGlob]
     excludeFiles: FrozenList[ConfigGlob]
-    rules: FrozenOrderedDict[str, FrozenList[json.Value]]
+    rules: FrozenOrderedDict[str, FrozenList[JsonValue]]
 
 
 def configured(texts: OrderedMapping[str, str], *files: str) -> Outcome:
@@ -900,7 +900,7 @@ def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
     ).startswith("packages/a/package.json: ")
 
 
-def browser_bans(*names: str) -> FrozenOrderedDict[str, json.Value]:
+def browser_bans(*names: str) -> FrozenOrderedDict[str, JsonValue]:
     return FrozenOrderedDict.of({
         "no-restricted-globals": FrozenList((
             "error",
@@ -950,7 +950,7 @@ def test_only_a_shell_package_may_import_node_modules() -> None:
     override = layering.shell_overrides(placements)
     assert decode_json(
         override.strip().removesuffix(","),
-        schema=FrozenOrderedDict[str, json.Value],
+        schema=FrozenOrderedDict[str, JsonValue],
     ) == FrozenOrderedDict.of({
         "files": ["packages/io/**"],
         "excludeFiles": [],

@@ -9,7 +9,12 @@ from checks.base.mutation import Candidate
 from checks.base.values import Passed, Reason, ScopeName
 from checks.runtime.git import git
 from checks.runtime.process import SUBPROCESSES
-from librarian.core.hermetic import Scratch, TreeRun, tree_run
+from librarian.core.hermetic import (
+    EnvironmentFailed,
+    Scratch,
+    TreeRun,
+    tree_run,
+)
 from librarian.shell.infrastructure.trees import TrackedTree
 from standards_testkit.helpers import GIT, ok
 from standards_testkit.runner import write
@@ -25,9 +30,21 @@ def recording_project(project: Path) -> pygit2.Repository:
     repository = pygit2.init_repository(str(project))
     write(project / ".gitignore", text="__pycache__/\nignored-only\n")
     write(
-        project / "pyproject.toml", text='[tool.pytest]\npythonpath = ["."]\n'
+        project / "pyproject.toml",
+        text='[project]\nname = "sample"\nversion = "0.1.0"\nrequires-python = ">=3.15"\n\n[tool.pytest]\npythonpath = ["."]\n',
     )
-    write(project / "uv.lock", text="")
+    write(
+        project / "uv.lock",
+        text="""version = 1
+revision = 5
+requires-python = ">=3.15"
+
+[[package]]
+name = "sample"
+version = "0.1.0"
+source = { virtual = "." }
+""",
+    )
     write(project / "demo.py", text="def value():\n    return 42\n")
     write(
         project / "tests/conftest.py",
@@ -90,6 +107,7 @@ def test_other(project_value, tmp_path):
 
 def tracked_lease(repository: pygit2.Repository) -> TreeRun:
     tracked = TrackedTree.of(repository).synced()
+    assert not isinstance(tracked, EnvironmentFailed)
     scratch = Scratch.within(
         PurePosixPath(tracked.root.parent / "runs" / "scratch")
     )

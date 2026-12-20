@@ -11,7 +11,7 @@ rule:
   has:
     field: return_type
     not:
-      regex: "^((typing|collections[.]abc|abc)[.])?(Iterator|AsyncIterator|Generator|AsyncGenerator)\\b|^(std[.]effect[.])?Steps\\["
+      regex: "^((typing|collections[.]abc|abc)[.])?(Iterator|AsyncIterator|Generator|AsyncGenerator)\\b|^(std[.](effect|result)[.])?Steps\\["
   any:
     - has:
         field: body

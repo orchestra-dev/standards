@@ -6,7 +6,7 @@ from sys import executable, stderr
 from tempfile import TemporaryDirectory
 from typing import Final, TypedDict, final
 
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Ok
@@ -36,7 +36,7 @@ UV: Final = (
 )
 
 
-class PullRequestFields(TypedDict, extra_items=json.Value):
+class PullRequestFields(TypedDict, extra_items=JsonValue):
     state: str
     merged: bool
     merge_commit_sha: str | None

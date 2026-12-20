@@ -1,12 +1,12 @@
 import re
 from dataclasses import asdict
 from enum import Enum, StrEnum, auto, unique
-from functools import partial
 from json import dumps
 from pathlib import PurePath, PurePosixPath
 from typing import Final, Self, final, override
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.package_json import MANIFEST_PATH, Manifests, load_package_json
@@ -347,14 +347,16 @@ class LayerListing(StrEnum):
     UI = auto()
 
 
+@std.result.do
 def run(
     files: Iterable[PurePosixPath],
     *,
     manifests: Manifests,
     listing_kind: LayerListing,
-) -> Result[Outcome, Malformed]:
+) -> std.result.Steps[Outcome, Malformed]:
     located = placed(files, manifests=manifests)
-    return located >> partial(placed_listing, listing_kind=listing_kind)
+    found = yield from located
+    return placed_listing(found, listing_kind=listing_kind)
 
 
 def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:

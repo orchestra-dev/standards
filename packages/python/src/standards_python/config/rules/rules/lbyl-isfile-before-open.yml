@@ -2,7 +2,7 @@ id: lbyl-isfile-before-open
 language: python
 severity: error
 message: "an `os.path.isfile` guard before `open` is redundant and races the open"
-note: "read the file once with `read_bytes(path)` from `std.files` and handle the resulting `OSError` if the read fails"
+note: "read the file once with `path >> read(bytes)` from `std.files` and handle the resulting `OSError` if the read fails"
 metadata:
   category: banned
   topic: errors

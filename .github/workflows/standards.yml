@@ -104,6 +104,7 @@ jobs:
       - name: Verify the main push
         if: github.event_name == 'push'
         env:
+          STANDARDS_VERIFIED_RECEIPT: ${{ needs.retain.outputs.receipt }}
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
         run: uv run --no-sync -q --project checks python -I -m checks verify

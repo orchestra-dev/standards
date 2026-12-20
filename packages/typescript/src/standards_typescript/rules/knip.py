@@ -40,7 +40,7 @@ from checks.base.schema import (
 from checks.base.sides import tests_of
 from checks.base.stale import reported
 from checks.base.values import Outcome, matches
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -231,7 +231,7 @@ def patterns(value: str | Iterable[str]) -> FrozenList[str]:
     return FrozenList((value,) if isinstance(value, str) else value)
 
 
-def shown(value: json.Value) -> Iterator[str]:
+def shown(value: JsonValue) -> Iterator[str]:
     match value:
         case str():
             yield value
@@ -268,7 +268,7 @@ def problem(
 def workspace_refusals(
     where: str,
     *,
-    workspaces: json.Value,
+    workspaces: JsonValue,
     files: OrderedSequence[str],
 ) -> Iterator[Refusal]:
     for name, workspace in json_table(workspaces).items():
@@ -281,7 +281,7 @@ def workspace_refusals(
         )
 
 
-def scope_refusals[V: json.Value](
+def scope_refusals[V: JsonValue](
     where: str,
     *,
     scope: OrderedMapping[str, V],
@@ -317,7 +317,7 @@ def scope_refusals[V: json.Value](
             )
 
 
-def refusals[V: json.Value](
+def refusals[V: JsonValue](
     config: OrderedMapping[str, V],
     *,
     files: OrderedSequence[str],
@@ -390,10 +390,10 @@ def depth(pattern: str) -> int:
 
 
 def covering(
-    workspaces: OrderedMapping[str, json.Value],
+    workspaces: OrderedMapping[str, JsonValue],
     *,
     workspace: PurePosixPath,
-) -> OrderedMapping[str, json.Value]:
+) -> OrderedMapping[str, JsonValue]:
     exact = workspace.as_posix()
     if exact in workspaces:
         return json_table(workspaces.get(exact))
@@ -403,17 +403,17 @@ def covering(
     )
     return next(
         (json_table(workspaces.get(key)) for key in reversed(keys)),
-        FrozenOrderedDict[str, json.Value](),
+        FrozenOrderedDict[str, JsonValue](),
     )
 
 
 def with_names(
-    workspaces: OrderedMapping[str, json.Value],
+    workspaces: OrderedMapping[str, JsonValue],
     *,
     items: OrderedMapping[
         PurePosixPath, FrozenOrderedDict[str, FrozenOrderedSet[str]]
     ],
-) -> FrozenOrderedDict[str, json.Value]:
+) -> FrozenOrderedDict[str, JsonValue]:
     return FrozenOrderedDict.of({
         **workspaces,
         **{
@@ -430,7 +430,7 @@ def ignored(
     config: Config,
     *,
     exceptions: Exceptions,
-) -> FrozenOrderedDict[str, json.Value]:
+) -> FrozenOrderedDict[str, JsonValue]:
     return FrozenOrderedDict.of({
         **config.table,
         "ignore": FrozenList((*config.fields.ignore, *excepted(exceptions))),
@@ -442,7 +442,7 @@ def tests_config(
     *,
     exceptions: Exceptions,
     records: Records,
-) -> Result[FrozenOrderedDict[str, json.Value], Malformed]:
+) -> Result[FrozenOrderedDict[str, JsonValue], Malformed]:
     match found := config_of(texts, records=records):
         case Err(error):
             return Err(error)
@@ -492,7 +492,7 @@ def declared_entries(
     config: KnipFields,
     *,
     manifest: PackageManifest,
-) -> FrozenOrderedDict[str, json.Value]:
+) -> FrozenOrderedDict[str, JsonValue]:
     workspaces = config.workspaces
     root = workspaces.get(ROOT, WorkspaceFields())
     return FrozenOrderedDict.of({
@@ -513,7 +513,7 @@ def production_config(
     *,
     exceptions: Exceptions,
     records: Records,
-) -> Result[FrozenOrderedDict[str, json.Value], Malformed]:
+) -> Result[FrozenOrderedDict[str, JsonValue], Malformed]:
     found = config_of(texts, records=records)
     match found:
         case Err(error):
@@ -563,7 +563,7 @@ class Configure(Protocol):
         *,
         exceptions: Exceptions,
         records: Records,
-    ) -> Result[OrderedMapping[str, json.Value], Malformed]: ...
+    ) -> Result[OrderedMapping[str, JsonValue], Malformed]: ...
 
 
 def written_path(mode: KnipMode, *, purpose: ConfigPurpose) -> str:
@@ -588,13 +588,13 @@ def configure(mode: KnipMode) -> Configure:
 
 
 def with_fallback_stryker(
-    config: OrderedMapping[str, json.Value],
+    config: OrderedMapping[str, JsonValue],
     *,
     paths: OrderedSequence[PurePosixPath],
-) -> OrderedMapping[str, json.Value]:
+) -> OrderedMapping[str, JsonValue]:
     if not paths:
         return config
-    plugin: json.Value = FrozenOrderedDict.of({
+    plugin: JsonValue = FrozenOrderedDict.of({
         "config": FrozenList(path.as_posix() for path in paths)
     })
     if WORKSPACES not in config:

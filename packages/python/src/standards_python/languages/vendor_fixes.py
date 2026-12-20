@@ -7,9 +7,10 @@ lazy from collections.abc import Iterator
 import std.effect
 from checks.base.values import Verdict
 from checks.languages.scanning import Scan, rules_fixed, scan_report, unexcepted
+from checks.runtime.adapters import offload
 from checks.runtime.decoder import decode_data
 from std import result
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -19,7 +20,6 @@ from std.collections import (
     OrderedSet,
     grouped,
 )
-from std.effect import threaded
 from std.record import record
 from std.result import Steps, do
 from std.schema import Malformed
@@ -30,12 +30,12 @@ from standards_python.languages.files import read_sources, write_changes
 from standards_python.rules.vendor_literals import IMMUTABLE_LITERALS, positions
 
 
-class Position(TypedDict, extra_items=json.Value):
+class Position(TypedDict, extra_items=JsonValue):
     line: int
     column: int
 
 
-class Range(TypedDict, extra_items=json.Value):
+class Range(TypedDict, extra_items=JsonValue):
     start: Position
 
 
@@ -44,7 +44,7 @@ class ByteOffsets(TypedDict, closed=True):
     end: int
 
 
-class Replacement(TypedDict, extra_items=json.Value):
+class Replacement(TypedDict, extra_items=JsonValue):
     file: PurePosixPath
     range: Range
     replacementOffsets: NotRequired[ByteOffsets]
@@ -140,7 +140,7 @@ def fix_displays(
 ) -> std.effect.Steps[None, Verdict | Malformed]:
     if not protected:
         return None
-    report = yield from threaded(
+    report = yield from offload(
         partial(
             scan_report,
             context,
@@ -174,7 +174,7 @@ def fixed(
     _ = yield from fix_displays(
         context, scan=general, protected=protected, texts=texts
     )
-    verdict = yield from threaded(
+    verdict = yield from offload(
         partial(
             rules_fixed,
             context,

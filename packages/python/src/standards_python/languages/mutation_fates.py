@@ -1,4 +1,3 @@
-import os
 from dataclasses import replace
 from enum import Enum, auto
 from functools import lru_cache, partial
@@ -11,6 +10,8 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Never, NotRequired, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.files
+import std.result
 from checks.base.mutation import (
     DeferredKeying,
     ImmediateKeying,
@@ -20,7 +21,7 @@ from checks.base.mutation import (
 from checks.base.values import ScopeName
 from checks.languages.judging import readable, readable_texts
 from librarian.core.digests import content_digest
-from std.codec import as_type, json
+from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -29,8 +30,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.consumers import collect, fold
-from std.effect import catching, effect, settled, threaded
-from std.files import read_bytes, write_bytes
+from std.effect import catching, effect, settled
 from std.record import record, stateful
 from std.result import Ok, Result, Steps, collected, do, raised, value
 from std.stream import streamed
@@ -152,7 +152,7 @@ def decoded_changes(
     text: str,
 ) -> Steps[ModuleChanges, Malformed]:
     changes = yield from (
-        json.decode(text) >> as_type[FrozenOrderedDict[str, MutationChange]]
+        Json(FrozenOrderedDict[str, MutationChange]).parse(text)
     )
     return ModuleChanges(path=path, by_key=changes)
 
@@ -185,13 +185,14 @@ def module_changes(
     return FrozenOrderedDict((each.path, each.by_key) for each in loaded)
 
 
-class MutmutMetadataPayload(TypedDict, extra_items=json.Value):
+class MutmutMetadataPayload(TypedDict, extra_items=JsonValue):
     exit_code_by_key: FrozenOrderedDict[str, int | None]
     durations_by_key: NotRequired[FrozenOrderedDict[str, float]]
 
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
-def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
+@std.result.do
+def decoded_metadata(text: str) -> std.result.Steps[MutmutMetadata, Malformed]:
     def metadata(loaded: MutmutMetadataPayload) -> MutmutMetadata:
         return MutmutMetadata(
             exit_code_by_key=loaded.get("exit_code_by_key"),
@@ -200,7 +201,8 @@ def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
             ),
         )
 
-    return json.decode(text) >> as_type[MutmutMetadataPayload] >> metadata
+    fields = yield from Json(MutmutMetadataPayload).parse(text)
+    return metadata(fields)
 
 
 @do
@@ -514,7 +516,7 @@ def measured_scopes(
     )
 
 
-class MutantMeta(TypedDict, extra_items=json.Value):
+class MutantMeta(TypedDict, extra_items=JsonValue):
     exit_code_by_key: FrozenOrderedDict[str, int | None]
 
 
@@ -583,8 +585,8 @@ async def filtered_source(
 ) -> Result[MutantFilterCounts, Malformed]:
     path = project / source
     meta = path.with_name(f"{path.name}.meta")
-    raw = source_text(raised(await read_bytes(meta)))
-    metadata = json.decode(raw) >> as_type[MutantMeta]
+    raw = source_text(raised(await (meta >> std.files.read(bytes))))
+    metadata = Json(MutantMeta).parse(raw)
     return await (
         settled(metadata)
         >> partial(
@@ -608,7 +610,7 @@ async def filter_codes_in(
 ) -> Result[MutantFilterCounts, Malformed]:
     original = metadata.get("exit_code_by_key", FrozenOrderedDict())
     found = source_filtered(
-        source_text(raised(await read_bytes(path))),
+        source_text(raised(await (path >> std.files.read(bytes)))),
         findings=FrozenList(each for each in findings if each.path == source),
     )
     codes = filtered_codes(original, found=found)
@@ -620,8 +622,10 @@ async def filter_codes_in(
         )),
         default=dict,
     )
-    raised(await write_bytes(temporary, rendered.encode("utf-8")))
-    _ = await threaded(partial(os.replace, temporary, meta))
+    raised(
+        await (rendered.encode("utf-8") >> std.files.write(bytes) >> temporary)
+    )
+    _ = await std.files.renamed(temporary, to=meta)
     killed = sum(code == KILLED_BY_TYPES for code in codes.values())
     return Ok(
         MutantFilterCounts(

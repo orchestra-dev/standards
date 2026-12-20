@@ -3,10 +3,11 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
+import std.result
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests
 from standards_testkit.snapshots import PolicyCases
-from std.codec import as_type, json
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -42,7 +43,7 @@ def layer_maps(
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (PurePosixPath(path), json.decode(text) >> as_type[FrozenList[Mapped]])
+        (PurePosixPath(path), Json(FrozenList[Mapped]).parse(text))
         for path, text in texts.items()
     )
 
@@ -81,14 +82,13 @@ def reported_findings(verdict: Verdict) -> FrozenList[Finding]:
     return verdict.findings
 
 
+@std.result.do
 def vitest_report(
     text: str | None,
     root: PurePath,
-) -> Result[FrozenList[Finding], Malformed]:
-    return (
-        typescript.vitest_verdict(text, root=root, status=1)
-        >> reported_findings
-    )
+) -> std.result.Steps[FrozenList[Finding], Malformed]:
+    verdict = yield from typescript.vitest_verdict(text, root=root, status=1)
+    return reported_findings(verdict)
 
 
 def layers_of(

@@ -4,10 +4,11 @@ from typing import assert_never, final
 lazy from collections.abc import Iterable
 lazy from typing import TypeForm
 
-from std.codec import as_type
+from std.codec import decode
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Ok
+from std.runtime import run
 
 from standards_cli.declarations import commands
 from standards_cli.schema import Flags, Help, Positional
@@ -101,7 +102,7 @@ class Parser[T]:
                 defaults = self.defaults.get(None)
         if defaults is None:
             return self.program.error("Unknown command")
-        match as_type.__class_getitem__(self.schema)(defaults | values):
+        match (Ok(defaults | values) >> decode(self.schema)) > run:
             case Ok(result):
                 return result
             case failure:

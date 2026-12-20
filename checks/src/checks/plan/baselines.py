@@ -8,7 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
-lazy from std.codec import toml
+lazy from std.codec import TomlTable, TomlValue
 
 type Key = FrozenList[str]
 type Values = FrozenOrderedDict[Key, int]
@@ -45,7 +45,7 @@ def invalid_selection(key: Key, *, expects: str) -> Malformed:
     return Malformed(message=f"`{key_name(key)}` must hold {expects}")
 
 
-def is_table(value: toml.Value) -> TypeIs[toml.Table]:
+def is_table(value: TomlValue) -> TypeIs[TomlTable]:
     match value:
         case {}:
             return True
@@ -54,11 +54,11 @@ def is_table(value: toml.Value) -> TypeIs[toml.Table]:
 
 
 def identified(
-    value: toml.Value,
+    value: TomlValue,
     *,
     identity: str,
     key: Key,
-) -> Result[tuple[str, toml.Value], Malformed]:
+) -> Result[tuple[str, TomlValue], Malformed]:
     match value:
         case _ if (
             is_table(value)
@@ -76,11 +76,11 @@ def identified(
 
 @do
 def array_rows(
-    values: Iterable[toml.Value],
+    values: Iterable[TomlValue],
     *,
     identity: str,
     key: Key,
-) -> Steps[OrderedMapping[str, toml.Value], Malformed]:
+) -> Steps[OrderedMapping[str, TomlValue], Malformed]:
     entries = yield from collected(
         identified(value, identity=identity, key=key) for value in values
     )
@@ -95,11 +95,11 @@ def array_rows(
 
 
 def row_children(
-    value: toml.Value,
+    value: TomlValue,
     *,
     identity: str,
     key: Key,
-) -> Result[OrderedMapping[str, toml.Value], Malformed]:
+) -> Result[OrderedMapping[str, TomlValue], Malformed]:
     match value:
         case _ if not identity and is_table(value):
             return Ok(FrozenOrderedDict.of(value))
@@ -110,7 +110,7 @@ def row_children(
             return Err(invalid_selection(key, expects=expects))
 
 
-def integer(value: toml.Value, *, key: Key) -> Result[Values, Malformed]:
+def integer(value: TomlValue, *, key: Key) -> Result[Values, Malformed]:
     match value:
         case bool():
             return Err(invalid_selection(key, expects="an integer"))
@@ -122,7 +122,7 @@ def integer(value: toml.Value, *, key: Key) -> Result[Values, Malformed]:
 
 @do
 def at(
-    value: toml.Value,
+    value: TomlValue,
     *,
     declaration: Declaration,
     key: Key,

@@ -11,6 +11,7 @@ from typing import Final, Never, NotRequired, Protocol, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
+import std.result
 from checks.base.exceptions import FLAKY
 from checks.base.git_index import listed
 from checks.base.pins import PinName
@@ -52,6 +53,7 @@ from checks.plan.tools import Availability, Tool
 from checks.plan.units import nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
+from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Teaching
@@ -59,7 +61,7 @@ from checks.runtime.pool import granted
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.digests import content_digest
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -67,7 +69,6 @@ from std.collections import (
     OrderedSequence,
     grouped,
 )
-from std.effect import threaded
 from std.files import allocate_directory
 from std.record import record
 from std.result import Err, Ok, Result, Steps, catching, collected, do
@@ -664,17 +665,17 @@ def lint_outcome(
     )
 
 
-class ClippyDependency(TypedDict, extra_items=json.Value):
+class ClippyDependency(TypedDict, extra_items=JsonValue):
     path: NotRequired[PurePosixPath | None]
 
 
-class ClippyMember(TypedDict, extra_items=json.Value):
+class ClippyMember(TypedDict, extra_items=JsonValue):
     name: str
     manifest_path: str
     dependencies: FrozenList[ClippyDependency]
 
 
-class ClippyWorkspace(TypedDict, extra_items=json.Value):
+class ClippyWorkspace(TypedDict, extra_items=JsonValue):
     workspace_root: str
     packages: FrozenList[ClippyMember]
 
@@ -1345,17 +1346,26 @@ def junit_run(
     check: str,
     junit: Path,
 ) -> NextestRun | Verdict:
-    match readable(context.project, path=junit) >> nextest_document:
+    match readable(context.project, path=junit):
+        case Err(error):
+            return undecoded(context, check=check, error=error)
+        case text:
+            parsed = nextest_document(text.value)
+    match parsed:
         case Err(error):
             return undecoded(context, check=check, error=error)
         case report:
             return report.value
 
 
-def nextest_document(source: str | None) -> Result[NextestRun, Malformed]:
+@std.result.do
+def nextest_document(
+    source: str | None,
+) -> std.result.Steps[NextestRun, Malformed]:
     if source is None:
-        return Ok(NextestRun())
-    return decode_xml(source) >> nextest_run
+        return NextestRun()
+    document = yield from decode_xml(source)
+    return nextest_run(document)
 
 
 def nextested(
@@ -1551,7 +1561,7 @@ def mutated(
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Never]:
     match (
-        yield from threaded(
+        yield from offload(
             partial(selected_mutants, context, selected=selected)
         )
     ):
@@ -1567,7 +1577,7 @@ def mutated(
         case OSError() as error:
             return Verdict(status=Failed(reason=Reason(text=str(error))))
         case output:
-            measured = yield from threaded(
+            measured = yield from offload(
                 partial(mutants_run, context, options=options, output=output)
             )
             return measured

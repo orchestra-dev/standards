@@ -40,7 +40,6 @@ EFFECT_NAMES: Final = FrozenOrderedSet((
     "entered",
     "partitioned",
     "settled",
-    "threaded",
 ))
 CHAIN_DECORATORS: Final = FrozenOrderedSet((
     ("std.effect", "do"),

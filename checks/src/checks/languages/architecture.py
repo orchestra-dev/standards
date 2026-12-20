@@ -6,15 +6,16 @@ lazy from collections.abc import Iterator
 
 from grimp import ImportGraph, build_graph
 from grimp.exceptions import GrimpException
-from std.codec import as_type, decode_text, toml
+from std.codec import Toml, TomlValue, Utf8
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.command import executed
-from std.effect import Steps, do, effect, threaded
+from std.effect import Steps, do, effect
 from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
 
 from checks.languages.judging import readable
+from checks.runtime.adapters import offload
 
 TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
 PROJECT: Final = PurePosixPath("pyproject.toml")
@@ -93,15 +94,15 @@ def mermaid(graph: ImportGraph, *, package: str) -> str:
     ))
 
 
-class ImportLinter(TypedDict, total=False, extra_items=toml.Value):
+class ImportLinter(TypedDict, total=False, extra_items=TomlValue):
     root_package: str
 
 
-class Tools(TypedDict, total=False, extra_items=toml.Value):
+class Tools(TypedDict, total=False, extra_items=TomlValue):
     importlinter: ImportLinter
 
 
-class Pyproject(TypedDict, total=False, extra_items=toml.Value):
+class Pyproject(TypedDict, total=False, extra_items=TomlValue):
     tool: Tools
 
 
@@ -145,8 +146,8 @@ def scanner_error(error: OSError) -> Malformed:
 
 @do
 def diagram(folder: Path) -> Steps[str, Malformed]:
-    text = yield from threaded(partial(readable, folder, path=PROJECT))
-    project = yield from as_type[toml.Text[Pyproject]](text or "")
+    text = yield from offload(partial(readable, folder, path=PROJECT))
+    project = yield from Toml(Pyproject).parse(text or "")
     package = yield from project_root(project)
     source = yield from source_root(folder, package=package)
     rendered = yield from render(source, package=package)
@@ -162,7 +163,7 @@ async def render(source: Path, *, package: str) -> Result[str, Malformed]:
         case result:
             finished = result.value
     if finished.status:
-        match decode_text(finished.stderr):
+        match Utf8.parse(finished.stderr):
             case Err(error):
                 return Err(error)
             case message:
@@ -171,7 +172,11 @@ async def render(source: Path, *, package: str) -> Result[str, Malformed]:
                         f"architecture could not scan {package}: {message.value.strip()}"
                     )
                 )
-    return decode_text(finished.stdout) >> normalized
+    match Utf8.parse(finished.stdout):
+        case Ok(text):
+            return Ok(normalized(text))
+        case malformed:
+            return Err(malformed.error)
 
 
 def normalized(text: str) -> str:

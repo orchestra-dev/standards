@@ -31,12 +31,19 @@ from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import completed
-from librarian.core.hermetic import EnvironmentFailed, TreeRun
+from librarian.core.hermetic import (
+    TRACKED_PYTEST,
+    EnvironmentFailed,
+    Isolation,
+    PreparationFailure,
+    TreeRun,
+    pytest_limitation,
+)
 from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
 from standards_testkit.worktrees import repository, track, write
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -261,6 +268,11 @@ def with_tree(given: Context) -> Context:
             "no:cacheprovider",
         )),
         environment=given.environment,
+        requested=TRACKED_PYTEST,
+        isolation=Isolation.TRACKED_TREE,
+        limitation=pytest_limitation(
+            TRACKED_PYTEST, isolation=Isolation.TRACKED_TREE
+        ),
     )
     return replace(given, open_tree=partial(nullcontext, tree))
 
@@ -866,7 +878,7 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     )
     config = decode_json(
         (given.logs / "pyrightconfig.json").read_text(encoding="utf-8"),
-        schema=FrozenOrderedDict[str, json.Value],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
     assert config.get("extraPaths") == [
         f"{root.as_posix()}/src",
@@ -1634,6 +1646,11 @@ def test_a_tree_lease_belongs_to_one_run(
                     root=PurePosixPath(root),
                     command=FrozenList(("tree-python", "-m", "pytest")),
                     environment=given.environment,
+                    requested=TRACKED_PYTEST,
+                    isolation=Isolation.TRACKED_TREE,
+                    limitation=pytest_limitation(
+                        TRACKED_PYTEST, isolation=Isolation.TRACKED_TREE
+                    ),
                 )
             )
         finally:
@@ -1649,18 +1666,42 @@ def test_a_tree_lease_belongs_to_one_run(
     assert isinstance(result.status, expected)
 
 
-def test_test_reports_librarian_s_environment_failure(root: Path) -> None:
+@pytest.mark.parametrize(
+    ("reason", "message"),
+    FrozenList((
+        (PreparationFailure.SYNC, "`uv sync --frozen` failed"),
+        (
+            PreparationFailure.FILES_CHANGED,
+            "the prepared files differ from the tracked snapshot",
+        ),
+        (
+            PreparationFailure.INTERPRETER_CHANGED,
+            "the prepared interpreter differs from the pinned interpreter",
+        ),
+        (
+            PreparationFailure.DEPENDENCIES_CHANGED,
+            "the installed dependencies differ from the snapshot",
+        ),
+    )),
+)
+def test_test_reports_librarian_s_environment_failure(
+    root: Path,
+    reason: PreparationFailure,
+    message: str,
+) -> None:
     write(
         root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
     )
-    failure = EnvironmentFailed(command=FrozenList(("uv", "sync", "--frozen")))
+    failure = EnvironmentFailed(
+        command=FrozenList(("uv", "sync", "--frozen")), reason=reason
+    )
     given = replace(
         faked(root, Fake()), open_tree=partial(nullcontext, failure)
     )
     assert ran(given, "test") == Verdict(
         status=Failed(
             reason=Reason(
-                text="could not prepare librarian's test tree with `uv sync --frozen`"
+                text=f"could not prepare librarian's test tree: {message}"
             ),
         ),
     )

@@ -12,7 +12,6 @@ from librarian.core.keys import Key
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     plan_json,
-    read_plan,
 )
 from librarian.shell.infrastructure.outcome_notes.transport import (
     SnapshotRemote,
@@ -20,10 +19,12 @@ from librarian.shell.infrastructure.outcome_notes.transport import (
 from librarian.shell.outcome_publication import publish
 from librarian.shell.outcome_request import MainPublication
 from standards_testkit.helpers import GIT
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import raised
 
 from checks.cli import commanded
-from checks.runtime import queue_evidence
+from checks.runtime import queue_evidence, receipts
 from checks.runtime.merge_group_outcomes.program import ResolutionError
 from checks.runtime.outcome_publication import with_scope
 from checks.runtime.reconcile_outcomes import queue
@@ -67,6 +68,7 @@ def exporting(supplied: Shell, *, directory: Path) -> Shell:
             | FrozenOrderedDict.of({
                 "GITHUB_SHA": git_at(supplied.folder, "rev-parse", "HEAD"),
                 "GITHUB_RUN_ATTEMPT": "2",
+                "GITHUB_RUN_ID": "91",
                 "STANDARDS_QUEUE_EVIDENCE": str(directory),
             }),
         )
@@ -78,7 +80,7 @@ def receipt(project: Path, *, folder: Path) -> Path:
     return folder / f"queue-{tree}-2.json"
 
 
-def test_exact_proof_exports_no_new_keys_and_skips_planning(
+def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -89,12 +91,20 @@ def test_exact_proof_exports_no_new_keys_and_skips_planning(
     )
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
     output = capsys.readouterr()
-    assert "without per-unit planning" in output.out
+    assert "after checking eligibility" in output.out
     assert output.err.count("checks queue:") == 1
     assert "within the 300s target (report only)" in output.err
-    assert read_plan(receipt(project, folder=directory)) == OutcomePlan(
-        commit=git_at(project, "rev-parse", "HEAD"), keys=FrozenList()
+    exported = raised(
+        Json(queue_evidence.Evidence).parse(
+            receipt(project, folder=directory).read_text()
+        )
     )
+    assert not exported.keys
+    assert exported.receipt.checkout.commit == git_at(
+        project, "rev-parse", "HEAD"
+    )
+    assert exported.receipt.run == "github-91-2"
+    assert not exported.receipt.executions
 
 
 def queued_change(project: Path, *, status: int) -> Shell:
@@ -185,7 +195,7 @@ def retained(
     repo = pygit2.Repository(main.folder)
     if artifact is not None:
         head = queue.HeadCommit(id=Commit(revision), tree_id=TreeId(tree))
-        queue.stage(
+        _ = queue.stage(
             repo,
             plan=plan,
             verified=verified,
@@ -215,7 +225,9 @@ def test_only_the_successful_queue_delta_reaches_retention(
         assert not any(directory.iterdir())
         return
     artifact = receipt(project, folder=directory)
-    assert len(read_plan(artifact).keys) == 1
+    exported = raised(Json(queue_evidence.Evidence).parse(artifact.read_text()))
+    assert len(exported.keys) == 1
+    assert not exported.receipt.executions
     main = main_at(tmp_path / "retain", origin=tmp_path)
     assert commanded(main, given=("verify",)) == 1
     retained(main, artifact=artifact)
@@ -287,25 +299,62 @@ def test_receipt_must_match_the_attempt_size_and_digest(
         )
 
 
+PROOF: Final = receipts.Receipt(
+    run="github-91-2",
+    checkout=receipts.Checkout(
+        commit=HEAD.id, tree=HEAD.tree_id, index=HEAD.tree_id
+    ),
+    executions=FrozenList(("d" * 64,)),
+)
+VALID: Final = queue_evidence.Evidence(receipt=PROOF, keys=PLAN.keys)
+
+
 @pytest.mark.parametrize(
     "text",
     FrozenList((
-        plan_json(replace(PLAN, commit="f" * 40)),
-        plan_json(replace(PLAN, keys=FrozenList(("d" * 64,)))),
-        plan_json(replace(PLAN, keys=FrozenList((KEY, KEY)))),
-        plan_json(PLAN).strip(),
-        plan_json(PLAN).replace('"version":1', '"version":2'),
+        queue_evidence.rendered(
+            replace(
+                VALID,
+                receipt=replace(
+                    PROOF, checkout=replace(PROOF.checkout, commit="f" * 40)
+                ),
+            )
+        ),
+        queue_evidence.rendered(
+            replace(
+                VALID,
+                receipt=replace(
+                    PROOF, checkout=replace(PROOF.checkout, tree="a" * 40)
+                ),
+            )
+        ),
+        queue_evidence.rendered(
+            replace(VALID, receipt=replace(PROOF, run="github-90-2"))
+        ),
+        queue_evidence.rendered(
+            replace(VALID, receipt=replace(PROOF, run="github-91-1"))
+        ),
+        queue_evidence.rendered(
+            replace(VALID, receipt=replace(PROOF, executions=FrozenList()))
+        ),
+        queue_evidence.rendered(
+            replace(
+                VALID,
+                receipt=replace(PROOF, executions=FrozenList(("e" * 64,))),
+            )
+        ),
+        queue_evidence.rendered(replace(VALID, keys=FrozenList(("d" * 64,)))),
+        queue_evidence.rendered(replace(VALID, keys=FrozenList((KEY, KEY)))),
+        queue_evidence.rendered(VALID).strip(),
+        plan_json(PLAN),
         "{}",
     )),
 )
 def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
-    tmp_path: Path,
     text: str,
 ) -> None:
-    with pytest.raises((ResolutionError, ValueError)):
-        _ = queue.accepted(
-            text, verification=PLAN, destination=tmp_path / "receipt"
-        )
+    with pytest.raises(ResolutionError):
+        _ = queue.accepted(text, verification=PLAN, receipt=PROOF)
 
 
 def test_every_part_must_supply_a_pass_at_the_queue_commit(
@@ -322,3 +371,57 @@ def test_every_part_must_supply_a_pass_at_the_queue_commit(
         _ = queue_evidence.confirmed(
             pygit2.Repository(project), commit=HEAD.id, keys=(KEY,)
         )
+
+
+def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishing_keys(
+    tmp_path: Path,
+) -> None:
+    project, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
+    _ = git_at(project, "push", "origin", f":{PR}", "HEAD:refs/heads/main")
+    directory = tmp_path / "outgoing"
+    uncontrolled = replace(delta_fixture(project, status=0), profile=None)
+    supplied = exporting(
+        with_scope(uncontrolled, scope="merge/17"), directory=directory
+    )
+    assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
+    assert receipts.local(supplied) is None
+    artifact = receipt(project, folder=directory)
+    evidence = raised(Json(queue_evidence.Evidence).parse(artifact.read_text()))
+    assert not evidence.keys
+    assert len(evidence.receipt.executions) == 2
+    trusted = replace(
+        main_at(tmp_path / "retain", origin=tmp_path), profile=None
+    )
+    matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
+    retained(
+        replace(trusted, environment=trusted.environment | matching),
+        artifact=artifact,
+    )
+    assert_retained(tmp_path, evidence=evidence)
+    assert commanded(supplied, given=("verify",)) == 1
+    assert (tmp_path / "calls").read_text() == "quick\ntest\n"
+
+
+def assert_retained(
+    tmp_path: Path,
+    *,
+    evidence: queue_evidence.Evidence,
+) -> None:
+    matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
+    main = replace(main_at(tmp_path / "verify", origin=tmp_path), profile=None)
+    assert commanded(main, given=("verify",)) == 1
+    environment = (
+        main.environment
+        | matching
+        | FrozenOrderedDict.of({
+            receipts.IMPORTED: receipts.rendered(evidence.receipt),
+            "GITHUB_EVENT_NAME": "push",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_SHA": evidence.receipt.checkout.commit,
+        })
+    )
+    confirmed = replace(main, environment=environment)
+    assert commanded(confirmed, given=("verify",)) == 0
+    assert commanded(queue_event(confirmed), given=("verify",)) == 1
+    assert commanded(main, given=("run", "missing")) == 2
+    assert commanded(confirmed, given=("verify",)) == 1

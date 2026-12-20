@@ -12,10 +12,12 @@ from ast import (
     Constant,
     Del,
     DictComp,
+    Eq,
     Expr,
     FunctionDef,
     GeneratorExp,
     Gt,
+    If,
     Lambda,
     ListComp,
     Lt,
@@ -23,11 +25,14 @@ from ast import (
     Name,
     Return,
     SetComp,
+    Starred,
     Store,
     Try,
+    Tuple,
     With,
     Yield,
     iter_child_nodes,
+    keyword,
 )
 from dataclasses import replace
 from enum import Enum, auto
@@ -67,6 +72,7 @@ from standards_python.rules.source import (
     guided_finding,
 )
 lazy from standards_python.rules.data_index import Bindings
+lazy from standards_python.rules.pyproject import ProjectRole
 
 EFFECT: Final = Guided(
     note="move the call into an async `@effect` function",
@@ -80,12 +86,22 @@ COMPOSE: Final = Guided(
     ),
     topic=Topic.FUNCTIONS,
 )
+SPAWN_GUIDANCE: Final = (
+    "use `std.command.command` to wait for completion or `std.command.command_logged`"
+    " to wait with both streams in one file. For a PID, cancellation or exit status,"
+    " supervise the child and reap it with `os.waitpid(pid, 0)` in `finally`."
+    " For a worker that must outlive its caller and append both streams to one log,"
+    " use `std.command.detached(argv, log=path)` when your std pin provides it."
+    " Success confirms launch only. The host must reap orphans."
+    " Check the worker's state before retrying a cancelled launch"
+)
+ACQUIRE: Final = (
+    "acquire it in a `with` that releases it, yield it from a context"
+    " manager that closes it, or bind the acquisition and release with"
+    " `key.managed(acquire, release)(argument)(work)` from `std.capabilities`"
+)
 LIFETIME: Final = Guided(
-    note=(
-        "acquire it in a `with` that releases it, yield it from a context"
-        " manager that closes it, or bind the acquisition and release with"
-        " `key.managed(acquire, release)(...)[work]` from `std.capabilities`"
-    ),
+    note=f"{ACQUIRE}. For a POSIX spawn, {SPAWN_GUIDANCE}",
     topic=Topic.CONTROL_FLOW,
 )
 COLLABORATOR: Final = Guided(
@@ -263,8 +279,11 @@ APIS: Final = FrozenOrderedSet((
 ))
 ALTERNATIVES: Final = FrozenOrderedDict.of({
     "os.system": "std.command.command",
-    "pathlib.Path.read_bytes": "std.files.read_bytes",
-    "pathlib.Path.write_bytes": "std.files.write_bytes",
+    "pathlib.Path.read_bytes": "source >> read(bytes)",
+    "pathlib.Path.write_bytes": "data >> write(bytes) >> target",
+    "pathlib.Path.write_text": "text >> write(str) >> target",
+    "pathlib.Path.unlink": "path >> unlinked",
+    "pathlib.Path.resolve": "path >> resolved_path",
     "tempfile.TemporaryDirectory": "std.files.temp_directory",
     **FrozenOrderedDict(
         (f"subprocess.{name}", "std.command.command")
@@ -287,7 +306,7 @@ def advice(api: str) -> str:
     if alternative := ALTERNATIVES.get(api):
         return f"use `{alternative}` or {EFFECT.note}"
     if api == f"{PATH_TYPE}.read_text":
-        return f"use `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
+        return f"use `source >> read(str)` or `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
     return EFFECT.note
 
 
@@ -521,12 +540,12 @@ UNLOCK: Final = "fcntl.LOCK_UN"
 THREAD_START: Final = "threading.Thread.start"
 CLEANUP: Final = FrozenOrderedDict.of({
     DIRECTORY: "use `std.files.temp_directory` for scoped work. For output that the caller keeps, use `std.files.allocate_directory` and give the caller responsibility for cleanup",
-    FLOCK: "use `std.files.locked` or unlock the same descriptor with `fcntl.LOCK_UN` in the context manager's `finally` block",
+    FLOCK: "use `locked[exclusive()](body)` from `std.files` or unlock the same descriptor with `fcntl.LOCK_UN` in the context manager's `finally` block",
     THREAD_START: "compose the work with `std.effect` so its owner waits for it to finish",
     **FrozenOrderedDict(
         (
             name,
-            "use `std.command.command` or reap the child with `os.waitpid(pid, 0)` in the context manager's `finally` block",
+            SPAWN_GUIDANCE,
         )
         for name in SPAWNS
     ),
@@ -773,7 +792,7 @@ def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
         )
     elif api in CONTEXT_ACQUISITIONS or api in CLEANUP:
         message = f"`{api}` acquires a resource outside its cleanup scope"
-        note = CLEANUP.get(api, LIFETIME.note)
+        note = CLEANUP.get(api, ACQUIRE)
     else:
         return
     yield replace(
@@ -787,11 +806,44 @@ def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
     )
 
 
+def launcher_handoff(tree: Module) -> Iterator[Call]:
+    match tree.body:
+        case [
+            *_,
+            If(
+                test=Compare(
+                    left=Name(id="__name__"),
+                    ops=[Eq()],
+                    comparators=[Constant(value="__main__")],
+                ),
+                body=[*_, Assign(targets=[Name(id="_")], value=Call() as call)],
+                orelse=[],
+            ),
+        ]:
+            pass
+        case _:
+            return
+    match call:
+        case Call(
+            func=Name(id="posix_spawnp"),
+            args=[
+                Name(id=program),
+                Tuple(elts=[Name(id=executable), Starred(value=Name())]),
+                Name(id="environ"),
+            ],
+            keywords=[keyword(arg="setpgroup", value=Constant(value=0))],
+        ) if program == executable:
+            yield call
+        case _:
+            return
+
+
 def scanned_file(
     text: str,
     *,
     path: PurePosixPath,
     judge: Judge,
+    role: ProjectRole | None = None,
 ) -> Iterator[Finding]:
     match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
@@ -801,6 +853,10 @@ def scanned_file(
                     bindings=BUILTINS,
                     names=source(path).module.parts,
                     judge=judge,
+                    owned=FrozenOrderedSet(launcher_handoff(tree))
+                    if role == "runtime"
+                    and path == PurePosixPath("src/std/_launch.py")
+                    else FrozenOrderedSet(),
                 ),
             )
         case _:

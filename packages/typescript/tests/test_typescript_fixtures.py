@@ -180,8 +180,8 @@ def verdict_of(result: CheckLine) -> Verdict:
     plain = ANSI.sub("", log)
     *_, last = ("", *plain.splitlines())
     summary = (
-        "passed (recorded)"
-        if result.status == "recorded"
+        result.status
+        if result.status in {"passed", "recorded"}
         else "no recorded pass"
         if result.status == "unproven"
         else result.reason.text
@@ -584,7 +584,7 @@ def assert_passes_until_committed(fixtures: Fixtures, project: Path) -> None:
     for check in flags:
         verdict = untracked.checks.get(check)
         assert verdict is not None
-        assert verdict.summary == "passed (recorded)"
+        assert verdict.summary == "passed"
     _ = git(project, "add", broken)
     _ = git(project, "commit", "-qm", "Commit the broken file")
     committed = fixtures.run(project, *flags)

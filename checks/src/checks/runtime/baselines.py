@@ -5,12 +5,12 @@ from stat import S_ISREG
 from typing import Final, NewType, TypedDict, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.files
 from pygit2 import Blob, Commit, GitError, Oid, Tree
 from pygit2.enums import FileMode
-from std.codec import as_type, json, toml
+from std.codec import Json, Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.effect import threaded
-from std.files import FileKind, file_kind, read_bytes
+from std.files import FileKind, file_kind
 from std.record import error, record
 from std.result import Err, Ok, Result, catching, raised
 from std.runtime import run
@@ -59,7 +59,7 @@ class Fields:
     identity: str = ""
 
 
-class BaselineDocument(TypedDict, total=False, extra_items=toml.Value):
+class BaselineDocument(TypedDict, total=False, extra_items=TomlValue):
     baseline: FrozenList[Fields]
 
 
@@ -170,7 +170,7 @@ def declarations(text: str | None) -> FrozenOrderedSet[Declaration]:
     if text is None:
         return FrozenOrderedSet()
     decoded = parsed(
-        as_type[toml.Text[BaselineDocument]](text), source=str(CHECKS_TOML)
+        Toml(BaselineDocument).parse(text), source=str(CHECKS_TOML)
     )
     entries = FrozenList(map(declaration, decoded.get("baseline", ())))
     selectors = FrozenOrderedSet(
@@ -203,16 +203,15 @@ def accepted_sha(shell: Shell, *, head: Commit, repo: Repository) -> str | None:
         raise BaselineError(
             message="missing GITHUB_EVENT_PATH; fix: verify in the GitHub Actions checkout"
         )
-    raw = raised(run(read_bytes(Path(event_path)), core_limit=1))
+    raw = raised(run((Path(event_path) >> std.files.read(bytes)), core_limit=1))
     payload = raw.decode()
-    event_data = json.decode(payload)
     if event == "merge_group":
         group = parsed(
-            event_data >> as_type[QueueEvent], source="GitHub event"
+            Json(QueueEvent).parse(payload), source="GitHub event"
         ).merge_group
         base, candidate = group.base_sha, group.head_sha
     else:
-        push = parsed(event_data >> as_type[PushEvent], source="GitHub event")
+        push = parsed(Json(PushEvent).parse(payload), source="GitHub event")
         base, candidate = push.before, push.after
     if problem := revision_problem(
         base, candidate=candidate, head=head, shell=shell
@@ -268,7 +267,7 @@ def values(tree: Tree | None, *, trees: Trees, entry: Declaration) -> Values:
     text = read(tree, path=path)
     if text is None:
         return FrozenOrderedDict()
-    document = parsed(toml.decode(text), source=str(path))
+    document = parsed(Toml.parse(text), source=str(path))
     return parsed(
         at(document, declaration=entry, key=FrozenList()), source=str(path)
     )
@@ -389,7 +388,7 @@ def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
     candidate = file(tree, path=path)
     current = root / path
     match result := run(
-        threaded(current.lstat, catching=OSError), core_limit=1
+        std.files.file_stat(current, follow_symlinks=False), core_limit=1
     ):
         case Err(FileNotFoundError() | NotADirectoryError()):
             return candidate is None
@@ -397,7 +396,9 @@ def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
             return (
                 candidate is not None
                 and S_ISREG(info.st_mode)
-                and raised(run(read_bytes(current), core_limit=1))
+                and raised(
+                    run((current >> std.files.read(bytes)), core_limit=1)
+                )
                 == candidate.data
             )
         case Err(problem):
@@ -428,7 +429,9 @@ def uncommitted_declarations(folder: Path) -> FrozenList[str]:
     config = folder / CHECKS_TOML
     match result := run(file_kind(config), core_limit=1):
         case Ok(FileKind.REGULAR):
-            contents = raised(run(read_bytes(config), core_limit=1))
+            contents = raised(
+                run((config >> std.files.read(bytes)), core_limit=1)
+            )
             return uncommitted_problem(contents.decode())
         case Err(FileNotFoundError() | NotADirectoryError()) | Ok():
             return FrozenList()

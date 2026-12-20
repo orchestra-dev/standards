@@ -2,6 +2,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Callable, Iterable
 
+import std.result
 from checks.base import ast_grep
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import matching
@@ -11,7 +12,7 @@ from checks.languages.policies import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths
-from std.codec import as_type, json
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -81,10 +82,12 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     return staleness.lint(found, files=scripts(project), exceptions=exceptions)
 
 
+@std.result.do
 def joined(
     outcomes: Iterable[Result[Outcome, Malformed]],
-) -> Result[Outcome, Malformed]:
-    return collected(FrozenList(outcomes)) >> tool_output.joined
+) -> std.result.Steps[Outcome, Malformed]:
+    loaded = yield from collected(FrozenList(outcomes))
+    return tool_output.joined(loaded)
 
 
 def linted(case: Case, project: Project) -> Result[Outcome, Malformed]:
@@ -116,10 +119,7 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
-    hints = (
-        json.decode(text(case, "knip-tests.hints.json"))
-        >> as_type[list[knip.KnipHint]]
-    )
+    hints = Json(list[knip.KnipHint]).parse(text(case, "knip-tests.hints.json"))
     return joined((
         texts.knip(found.text, found.status),
         knip.stale(hints, exceptions=excepted(project)),

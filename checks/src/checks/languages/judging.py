@@ -4,6 +4,7 @@ from pathlib import Path, PurePath
 from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
+import std.result
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -77,19 +78,25 @@ def loaded_exceptions(text: str | None) -> Exceptions:
     return load(decode_exceptions(text) if text is not None else None)
 
 
-def exceptions_at(root: Path) -> Result[Exceptions, Malformed]:
+@std.result.do
+def exceptions_at(root: Path) -> std.result.Steps[Exceptions, Malformed]:
     if untracked(root, name=EXCEPTIONS):
-        return Ok(load(None))
-    return readable(root, path=EXCEPTIONS) >> loaded_exceptions
+        return load(None)
+    text = yield from readable(root, path=EXCEPTIONS)
+    return loaded_exceptions(text)
 
 
-def parent_exceptions_at(root: Path) -> Result[Exceptions | None, Malformed]:
+@std.result.do
+def parent_exceptions_at(
+    root: Path,
+) -> std.result.Steps[Exceptions | None, Malformed]:
     if resolved(root, revision=PARENT) is None:
-        return Ok(None)
+        return None
     contents = shown(root, revision=PARENT, path=EXCEPTIONS)
     if contents is None:
-        return Ok(load(None))
-    return decoded_text(contents, path=EXCEPTIONS) >> loaded_exceptions
+        return load(None)
+    text = yield from decoded_text(contents, path=EXCEPTIONS)
+    return loaded_exceptions(text)
 
 
 @do

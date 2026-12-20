@@ -26,8 +26,9 @@ from checks.runtime.outcome_plan import clean_commit
 lazy from checks.runtime.shell import Shell
 
 RUNS_REF: Final = "refs/notes/librarian-runs"
+REJECTIONS: Final = "refs/notes/librarian-read-rejections"
 PROOF_SLOTS: Final = 64
-PROOF_VERSION: Final = "standards queue proof v1"
+PROOF_VERSION: Final = "standards queue proof v2"
 RECORDER: Final = Signature("Standards", "checks@standards.invalid")
 
 
@@ -55,11 +56,7 @@ def pr_number(shell: Shell, *, mode: ProofMode) -> int | None:
         return None
     if mode is ProofMode.PUBLISH:
         return scope.number
-    match scope.included:
-        case [number]:
-            return number
-        case _:
-            return None
+    return next(iter(scope.included)) if len(scope.included) == 1 else None
 
 
 def linked_entries(index: Iterable[IndexEntry]) -> bool:
@@ -116,7 +113,9 @@ def candidate(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
     ref = f"refs/notes/standards-queue-proof/{number % PROOF_SLOTS}"
-    refs = remote.refs(MAIN_REF, MAIN_BACKUP, pr_ref(number), RUNS_REF, ref)
+    refs = remote.refs(
+        MAIN_REF, MAIN_BACKUP, pr_ref(number), RUNS_REF, REJECTIONS, ref
+    )
     if (
         MAIN_BACKUP in refs
         or MAIN_REF not in refs
@@ -186,9 +185,9 @@ def reused(proof: Proof) -> bool:
             raise OSError(message)
 
 
-def same_run_notes(proof: Proof) -> bool:
+def same_notes(proof: Proof, *, ref: str) -> bool:
     repo = proof.remote.repository
-    match repo.references.get(RUNS_REF), proof.refs.get(RUNS_REF):
+    match repo.references.get(ref), proof.refs.get(ref):
         case None, None:
             return True
         case (None, _) | (_, None):
@@ -211,7 +210,9 @@ def exact_sources(proof: Proof, *, shell: Shell) -> bool:
         (main, MAIN_REF),
         (pull, pr_ref(proof.number)),
     )
-    return same_run_notes(proof) and all(
+    return all(
+        same_notes(proof, ref=ref) for ref in (RUNS_REF, REJECTIONS)
+    ) and all(
         (reference.target if (reference := references.get(local)) else None)
         == proof.refs.get(origin)
         for local, origin in expected

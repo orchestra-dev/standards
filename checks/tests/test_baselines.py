@@ -6,7 +6,7 @@ import pytest
 from standards_testkit.helpers import ok
 from standards_testkit.shells import shell
 from standards_testkit.worktrees import commit_index, repository, tracked, write
-from std.codec import json
+from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from checks.cli import commanded
@@ -250,9 +250,9 @@ def github_event(
     *,
     name: str,
     head: str,
-    payload: json.Value,
+    payload: JsonValue,
 ) -> FrozenOrderedDict[str, str]:
-    _ = path.write_text(ok(json.encode(payload)), encoding="utf-8")
+    _ = path.write_text(ok(Json.render(payload)), encoding="utf-8")
     return FrozenOrderedDict.of({
         "GITHUB_ACTIONS": "true",
         "GITHUB_EVENT_NAME": name,

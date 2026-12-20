@@ -5,9 +5,10 @@ from pathlib import Path
 from typing import Final, final
 lazy from collections.abc import Iterator
 
+import std.result
 from checks.plan.declaration import Context
 from checks.runtime.process import invoked
-from std.codec import as_type, json
+from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -100,10 +101,10 @@ def settings(
     scratch: Path,
     *,
     overlay: Overlay,
-) -> FrozenOrderedDict[str, json.Value]:
+) -> FrozenOrderedDict[str, JsonValue]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = overlay.config
-    base = FrozenOrderedDict[str, json.Value]((
+    base = FrozenOrderedDict[str, JsonValue]((
         ("ignore", FrozenList[str]()),
         ("baselineFile", str(scratch / "unused-baseline.json")),
         *((rule, "error") for rule in DIAGNOSTICS),
@@ -157,11 +158,12 @@ def positioned(
                 pass
 
 
+@std.result.do
 def reported(
     output: str,
     *,
     paths: OrderedMapping[Path, Path],
-) -> Result[ProbeResults, Malformed]:
+) -> std.result.Steps[ProbeResults, Malformed]:
     def probes(decoded: TypeReport) -> ProbeResults:
         indexed = grouped(
             positioned(decoded.get("generalDiagnostics"), paths=paths),
@@ -175,7 +177,8 @@ def reported(
             for path in paths.values()
         )
 
-    return json.decode(output) >> as_type[TypeReport] >> probes
+    report = yield from Json(TypeReport).parse(output)
+    return probes(report)
 
 
 @catching(OSError)
@@ -187,7 +190,7 @@ async def analyzed(
 ) -> Result[ProbeResults, Malformed]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = project / ".standards-failure-overlap.json"
-    rendered = json.encode(settings(scratch, overlay=overlay))
+    rendered = Json.render(settings(scratch, overlay=overlay))
     return await (
         settled(rendered)
         >> partial(

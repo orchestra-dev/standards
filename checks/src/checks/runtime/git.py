@@ -4,6 +4,7 @@ from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import pygit2
+import std.result
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -73,16 +74,22 @@ def commit_named(repo: Repository, *, revision: str) -> str:
 
 
 def resolved(directory: Path, *, revision: str) -> str | None:
-    match repository(directory) >> partial(commit_named, revision=revision):
-        case Ok(found):
-            return found
+    match repository(directory):
+        case Ok(repo):
+            return std.result.value(
+                commit_named(repo, revision=revision) | Ok(None)
+            )
         case _:
             return None
 
 
 def shown(directory: Path, *, revision: str, path: PurePath) -> bytes | None:
-    named = partial(revision_of, revision=f"{revision}:{path.as_posix()}")
-    match repository(directory) >> named:
+    match repository(directory):
+        case Err():
+            return None
+        case opened:
+            repo = opened.value
+    match revision_of(repo, revision=f"{revision}:{path.as_posix()}"):
         case Ok(pygit2.Blob() as found):
             return found.data
         case _:
@@ -168,7 +175,11 @@ def untracked_repositories(repo: Repository) -> Iterator[PurePosixPath]:
 def commit_of(folder: Path) -> Result[pygit2.Oid, GitFailure]:
     if not (folder / ".git").exists():
         return Err(GitFailure(message=f"no Git repository at {folder}"))
-    return opened_at(folder).failing_as(failure_of) >> head_of
+    match opened_at(folder):
+        case Err(error):
+            return Err(failure_of(error))
+        case opened:
+            return Ok(head_of(opened.value))
 
 
 @catching(pygit2.GitError, OSError)
@@ -186,7 +197,11 @@ def gitlink(
     path: PurePosixPath,
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     linked = partial(gitlink_entry, path=path)
-    return commit_of(folder) >> linked
+    match commit_of(folder):
+        case std.result.Ok(commit):
+            return linked(commit)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def gitlink_entry(
@@ -290,7 +305,11 @@ def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> Iterator[str]:
 
 
 def snapshot(directory: Path) -> Result[Snapshot, GitFailure]:
-    return repository(directory) >> partial(snapshot_of, directory=directory)
+    match repository(directory):
+        case std.result.Ok(repo):
+            return snapshot_of(repo, directory=directory)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def snapshot_of(
@@ -339,12 +358,14 @@ def headed(
     )
 
 
+@std.result.do
 def shebangs(
     root: Path,
     *,
     among: Iterable[Entry],
-) -> Result[OrderedMapping[PurePosixPath, str], GitFailure]:
-    return repository(root) >> partial(repository_shebangs, among=among)
+) -> std.result.Steps[OrderedMapping[PurePosixPath, str], GitFailure]:
+    repo = yield from repository(root)
+    return repository_shebangs(repo, among=among)
 
 
 def repository_shebangs(
@@ -360,12 +381,14 @@ def repository_shebangs(
     )
 
 
+@std.result.do
 def scripts(
     root: Path,
     *,
     among: Iterable[Entry],
-) -> Result[FrozenOrderedSet[PurePosixPath], GitFailure]:
-    return shebangs(root, among=among) >> FrozenOrderedSet[PurePosixPath]
+) -> std.result.Steps[FrozenOrderedSet[PurePosixPath], GitFailure]:
+    found = yield from shebangs(root, among=among)
+    return FrozenOrderedSet[PurePosixPath](found)
 
 
 def untracked(folder: Path, *, name: PurePath) -> bool:

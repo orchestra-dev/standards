@@ -334,7 +334,7 @@ def test_a_malformed_record_reports_its_line_and_field(
     line: str,
     field: str,
 ) -> None:
-    message = f"ast-grep line 2: Invalid data for AstGrepRecord: {field}"
+    message = f"ast-grep line 2: Invalid JSON for AstGrepRecord: {field}"
     found = parsed_result(record(), line)
     assert isinstance(found, Err)
     assert found.error.message.startswith(message)
@@ -479,5 +479,5 @@ def test_an_item_that_binds_no_name_reports_its_line() -> None:
     found = judged_result(match_at(2), files=("src/a.rs",), items=(record(),))
     assert isinstance(found, Err)
     assert found.error.message.startswith(
-        "item line 1: Invalid data for ItemRecord: metaVariables: missing",
+        "item line 1: Invalid JSON for ItemRecord: metaVariables: missing",
     )

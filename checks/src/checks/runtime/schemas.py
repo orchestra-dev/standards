@@ -2,7 +2,8 @@ from functools import partial
 from typing import Final, Literal, Protocol
 lazy from collections.abc import Callable, Iterable
 
-from std.codec import as_type, json, toml
+import std.result
+from std.codec import Json, Toml
 from std.collections import FrozenOrderedDict
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -52,7 +53,7 @@ def _read_as[P](
 ) -> Result[P, Malformed]:
     match form:
         case "json":
-            return json.decode(text) >> as_type[payload]
+            return Json(payload).parse(text)
         case "yaml":
             return decode_yaml(text, payload)
         case "data":
@@ -76,8 +77,10 @@ def payload[P, T](
 
 
 def converted[P, T](read: Decode[P], *, into: Callable[[P], T]) -> Decode[T]:
-    def decode(text: str) -> Result[T, Malformed]:
-        return read(text) >> into
+    @std.result.do
+    def decode(text: str) -> std.result.Steps[T, Malformed]:
+        decoded = yield from read(text)
+        return into(decoded)
 
     return decode
 
@@ -109,15 +112,15 @@ def decode_rule(text: str) -> Result[AstGrepRule, Malformed]:
 
 
 decode_exceptions: Final[Decode[ExceptionsFile]] = converted(
-    as_type[toml.Text[ExceptionDocument]],
+    Toml(ExceptionDocument).parse,
     into=payloads.exceptions_file,
 )
 decode_checks: Final[Decode[ChecksFile]] = converted(
-    as_type[toml.Text[ChecksDocument]],
+    Toml(ChecksDocument).parse,
     into=payloads.checks_file,
 )
 decode_parts: Final[Decode[PartsFile]] = converted(
-    as_type[toml.Text[PartDocument]],
+    Toml(PartDocument).parse,
     into=payloads.parts_file,
 )
 decode_package: Final[Decode[PackageManifest]] = payload(

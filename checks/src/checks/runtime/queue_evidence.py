@@ -1,8 +1,9 @@
 from pathlib import Path
-from typing import Final
+from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 import pygit2
+import std.files
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
@@ -12,11 +13,13 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     plan_json,
     read_plan,
 )
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedSet
-from std.files import write_bytes
+from std.record import record
 from std.result import Err, catching, raised
 from std.runtime import run
 
+from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.outcome_plan import clean_commit
 lazy from checks.runtime.git import Repository
@@ -24,6 +27,30 @@ lazy from checks.runtime.shell import Shell
 
 DIRECTORY: Final = "STANDARDS_QUEUE_EVIDENCE"
 LOCAL: Final = "refs/worktree/standards/queue-outcomes"
+
+
+@final
+@record
+class Evidence:
+    receipt: receipts.Receipt
+    keys: FrozenList[str]
+
+
+def run_name(id_: int, *, attempt: int) -> str:
+    return f"github-{id_}-{attempt}"
+
+
+def rendered(evidence: Evidence) -> str:
+    return raised(Json(Evidence).render(evidence)) + "\n"
+
+
+def expected(path: Path) -> Path:
+    return path.with_name(f"{path.name}.executions.json")
+
+
+def write_expected(path: Path, *, executions: Iterable[str]) -> None:
+    text = raised(Json(FrozenList[str]).render(FrozenList(sorted(executions))))
+    receipts.saved(expected(path), text=text)
 
 
 def artifact_name(tree: str, *, attempt: int) -> str:
@@ -34,7 +61,13 @@ def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
     plan = OutcomePlan(
         commit=commit, keys=FrozenList(sorted(FrozenOrderedSet(keys)))
     )
-    raised(run(write_bytes(path, plan_json(plan).encode(), mode="exclusive")))
+    raised(
+        run(
+            plan_json(plan).encode()
+            >> std.files.write(bytes, mode="exclusive")
+            >> path
+        )
+    )
 
 
 def part_file(folder: Path, *, project: Path) -> Path:
@@ -73,10 +106,22 @@ def confirmed(
     return iter(seen)
 
 
+def confirmed_parts(
+    repo: Repository,
+    *,
+    root: Path,
+    projects: Iterable[Path],
+    commit: str,
+) -> Iterator[str]:
+    files = (part_file(root, project=project) for project in projects)
+    return confirmed(repo, commit=commit, keys=part_keys(files, commit=commit))
+
+
 @catching(OSError, ValueError, pygit2.GitError)
 def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
     revision = shell.environment.get("GITHUB_SHA", "")
     attempt = int(shell.environment.get("GITHUB_RUN_ATTEMPT", "0"))
+    identifier = int(shell.environment.get("GITHUB_RUN_ID", "0"))
     match repository(shell.folder):
         case Err(error):
             raise ValueError(error.message)
@@ -85,20 +130,26 @@ def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
     if (
         not clean_commit(shell, commit=revision)
         or attempt < 1
+        or identifier < 1
         or shell.root is None
     ):
         message = "expected a clean checkout at the merge group commit"
         raise ValueError(message)
-    root = shell.root.folder
-    files = (part_file(root, project=project) for project in projects)
-    keys = part_keys(files, commit=revision)
-    passed = confirmed(repo, commit=revision, keys=keys)
-    tree = str(repo.head.peel(pygit2.Commit).tree_id)
-    write_keys(
-        folder / artifact_name(tree, attempt=attempt),
-        commit=revision,
-        keys=passed,
+    parts = FrozenList(projects)
+    passed = confirmed_parts(
+        repo, root=shell.root.folder, projects=parts, commit=revision
     )
+    tree = str(repo.head.peel(pygit2.Commit).tree_id)
+    receipt = receipts.Receipt(
+        run=run_name(identifier, attempt=attempt),
+        checkout=receipts.Checkout(commit=revision, tree=tree, index=tree),
+        executions=receipts.collected(
+            shell.root.temp, projects=parts, stages=FrozenList(("all",))
+        ),
+    )
+    data = rendered(Evidence(receipt=receipt, keys=FrozenList(sorted(passed))))
+    path = folder / artifact_name(tree, attempt=attempt)
+    raised(run(data >> std.files.write(str, mode="exclusive") >> path))
 
 
 def concluded(shell: Shell, *, status: int, projects: Iterable[Path]) -> int:

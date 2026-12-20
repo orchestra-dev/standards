@@ -899,7 +899,7 @@ def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (unit.scope, key)
         for unit in keyed((checking,), growing=growing).keyed.get(check, ())
-        for key in unit.keys.values()
+        for key in unit.fingerprints.values()
     )
 
 

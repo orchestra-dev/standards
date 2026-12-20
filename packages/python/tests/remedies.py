@@ -228,3 +228,142 @@ BY_SUFFIX: Final = FrozenOrderedDict(
 def needs_script_config(languages: Iterable[Language]) -> bool:
     return any(language.value.family is Family.SCRIPT for language in languages)
 """
+
+
+PRICE_STEPS: Final = """\
+from typing import Final
+
+from std.effect import Steps, do
+from std.result import Err
+from std.stream import step
+
+LIMIT: Final = 50
+
+
+@step
+@do
+def price_items(units: int) -> Steps[int, ValueError]:
+    if units < 0:
+        yield Err(ValueError(units))
+    return units * 10
+
+
+@step
+@do
+def apply_discounts(price: int) -> Steps[float, OverflowError]:
+    if price > LIMIT:
+        yield Err(OverflowError(price))
+    return price * 0.9
+
+
+"""
+FORWARDED_PRICE: Final = (
+    PRICE_STEPS
+    + """\
+@step
+@do
+def total(units: int) -> Steps[float, ValueError | OverflowError]:
+    price = yield from (units >> price_items)
+    return (yield from (price >> apply_discounts))
+"""
+)
+COMPOSED_PRICE: Final = (
+    PRICE_STEPS + "total: Final = price_items >> apply_discounts\n"
+)
+POLLING: Final = """\
+from asyncio import sleep
+
+
+async def ready(scan):
+    while True:
+        found = await scan
+        if found:
+            return found
+        await sleep(1)
+"""
+SCHEDULED: Final = """\
+from typing import Final, final
+
+from std.capabilities import retry
+from std.codec import Json
+from std.effect import Steps, do
+from std.files import locked, published, read, shared, write
+from std.record import record
+from std.result import Err
+from std.schedule import Spaced, take
+from std.stream import step
+
+TARGET: Final = 3
+
+
+@final
+@record
+class BelowTarget:
+    total: int
+
+
+@step
+@do
+def at_least_three(total: int) -> Steps[int, BelowTarget]:
+    if total < TARGET:
+        yield Err(BelowTarget(total=total))
+    return total
+
+
+ready: Final = retry(on=BelowTarget)[Spaced(seconds=1) >> take(2)](
+    locked[shared(wait=False)](read(Json(int))) >> at_least_three
+)
+published_total: Final = published[ready >> write(Json(int), mode="replace")](
+    read(Json(int))
+)
+"""
+FILE_STEPS: Final = """\
+from typing import Final, final
+
+from std.codec import Json, decode, encode
+from std.files import exclusive, locked, read, write
+from std.record import record
+
+
+@final
+@record
+class Config:
+    name: str
+
+
+source: Final = locked[exclusive()](read(Json(Config)))
+export: Final = source >> write(Json(Config), mode="replace")
+checked: Final = encode(Json(Config)) >> decode(Json(Config))
+"""
+MANAGED: Final = """\
+from typing import Final, final
+lazy from collections.abc import Callable
+
+from std.capabilities import capability
+from std.effect import Effect, Steps, do
+from std.record import record
+
+
+@final
+@record
+class Connection:
+    port: int
+
+
+key: Final = capability(Connection)
+
+
+@do
+def work() -> Steps[int, OSError, Connection]:
+    connection = yield from key
+    return connection.port
+
+
+def served(
+    acquire: Callable[[int], Connection],
+    release: Callable[[Connection], None],
+    *,
+    port: int,
+) -> Effect[int, OSError]:
+    return key.managed(acquire, release)(port)(work())
+"""

@@ -92,20 +92,18 @@ PATH_RESULTS: Final = FrozenOrderedSet((
     "with_suffix",
 ))
 CAPABILITY: Final = "instance:std.capabilities.Capability"
-PROVIDER: Final = "instance:std.capabilities.Provider"
-PROVIDER_FACTORY: Final = "factory:std.capabilities.Provider"
-CAPABILITY_TYPES: Final = FrozenOrderedDict.of({
-    "std.capabilities.Capability": CAPABILITY,
-    "std.capabilities.Provider": PROVIDER,
-})
-CAPABILITY_CALLS: Final = FrozenOrderedDict.of({
-    **CAPABILITY_TYPES,
-    "std.capabilities.capability": CAPABILITY,
-    CAPABILITY: PROVIDER,
-    f"{CAPABILITY}.provides": PROVIDER,
-    f"{CAPABILITY}.managed": PROVIDER_FACTORY,
-    PROVIDER_FACTORY: PROVIDER,
-})
+CAPABILITY_TYPE: Final = "std.capabilities.Capability"
+RETRY: Final = "std.capabilities.retry"
+SELECTORS: Final = FrozenOrderedSet((
+    CAPABILITY,
+    RETRY,
+    "std.files.locked",
+    "std.files.published",
+))
+CAPABILITY_FACTORIES: Final = FrozenOrderedSet((
+    CAPABILITY_TYPE,
+    "std.capabilities.capability",
+))
 MATCH_TYPES: Final = FrozenOrderedSet(("re.Match", "typing.Match"))
 PATTERN_TYPES: Final = FrozenOrderedSet(("re.Pattern", "typing.Pattern"))
 COMPREHENSIONS: Final = (ListComp, SetComp, DictComp, GeneratorExp)
@@ -162,23 +160,23 @@ def path_type(node: expr | None, *, bindings: Bindings) -> bool:
 
 def capability_type(node: expr | None, *, bindings: Bindings) -> str:
     base = node.value if isinstance(node, Subscript) else node
-    return CAPABILITY_TYPES.get(reference(base, bindings=bindings), "")
+    return (
+        CAPABILITY
+        if reference(base, bindings=bindings) == CAPABILITY_TYPE
+        else ""
+    )
 
 
-def capability_value(node: expr | None, *, bindings: Bindings) -> str:
+def selector(node: expr | None, *, bindings: Bindings) -> str:
     match node:
         case Call(func=callee):
-            key = reference(callee, bindings=bindings) or capability_value(
-                callee, bindings=bindings
-            )
-            return CAPABILITY_CALLS.get(key, "")
+            name = reference(callee, bindings=bindings)
+            if name in CAPABILITY_FACTORIES:
+                return CAPABILITY
+            return RETRY if name == RETRY else ""
         case _:
-            value = reference(node, bindings=bindings)
-            return (
-                value
-                if value in {CAPABILITY, PROVIDER, PROVIDER_FACTORY}
-                else ""
-            )
+            name = reference(node, bindings=bindings)
+            return name if name in SELECTORS else ""
 
 
 def typed_binding(node: expr | None, *, bindings: Bindings) -> str:
@@ -208,7 +206,7 @@ def value_binding(node: expr | None, *, bindings: Bindings) -> str:
     return (
         PATH_TYPE
         if path_value(node, bindings=bindings)
-        else capability_value(node, bindings=bindings)
+        else selector(node, bindings=bindings)
         or regex_value(node, bindings=bindings)
     )
 
@@ -257,9 +255,9 @@ def declarations(node: AST) -> Iterator[tuple[str, str]]:
 def assignments(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
     match node:
         case FunctionDef(name=name, returns=annotation) if (
-            capability_type(annotation, bindings=bindings) == PROVIDER
+            capability_type(annotation, bindings=bindings) == CAPABILITY
         ):
-            yield name, PROVIDER_FACTORY
+            yield name, CAPABILITY_TYPE
         case FunctionDef(name=name) | AsyncFunctionDef(name=name):
             yield name, ""
         case Assign(targets=targets, value=expression):
@@ -397,8 +395,7 @@ def runtime_nodes(
                 case _ if (
                     type_application(node, kinds=kinds) is None
                     and regex_value(node.value, bindings=scoped) != "match"
-                    and capability_value(node.value, bindings=scoped)
-                    not in {CAPABILITY, PROVIDER}
+                    and not selector(node.value, bindings=scoped)
                 ):
                     yield node
                 case _:

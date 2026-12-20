@@ -7,14 +7,16 @@ from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
+import std.result
 from checks.languages.judging import utf8
 from checks.plan.units import PartScope, ProjectedPart
+from checks.runtime.adapters import offload
 from checks.runtime.keying import Input, file_hash, input_digest
 from checks.runtime.process import invoked
 from librarian.core.keys import Key
 from std import result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
-from std.effect import Effect, Scope, settled, threaded
+from std.effect import Effect, Scope, settled
 from std.files import FileKind, file_kind, temp_directory
 from std.result import Err, FailureError, Ok, raised
 from std.schema import Malformed
@@ -83,7 +85,7 @@ def metadata(
     options: Iterable[str],
 ) -> Effect[WorkspaceFields, Malformed]:
     command = metadata_command(cargo, options=options)
-    return threaded(partial(invoked, context, argv=command)) >> cargo_metadata
+    return offload(partial(invoked, context, argv=command)) >> cargo_metadata
 
 
 @std.effect.do
@@ -155,7 +157,7 @@ def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
 
 @std.effect.do
 def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    if (yield from threaded(item.is_symlink, catching=OSError)):
+    if (yield from offload(std.result.catching(OSError)(item.is_symlink))):
         yield from Err(OSError(str(item)))
     if (yield from package_directory(item)):
         files = yield from package_files(item)
@@ -271,7 +273,7 @@ def prepared(
         *(path for group in external for path in group),
         *(path for path in configs if path is not None),
     ))
-    key = yield from threaded(
+    key = yield from offload(
         partial(
             key_in,
             scratch,

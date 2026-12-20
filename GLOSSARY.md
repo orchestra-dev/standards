@@ -32,9 +32,9 @@ _Avoid_: suite
 **Key**: The identifier librarian computes for a unit and its inputs. A change to those inputs changes the key.
 **Pass**: A recorded successful outcome for a unit at a particular key.
 
-**Run**: `checks run [PART...]` runs the units that lack a pass for their key and records each successful outcome.
+**Run** executes each selected unit that lacks an eligible outcome. A full `checks run` issues a receipt for fresh executions tied to that run, commit, index and working tree.
 _Avoid_: gate, tier
 
 **Fix**: `checks fix [PART...]` runs the fix of each check of the parts that declares one, such as `format`, with the tools and config the check runs, and records nothing.
 
-**Verify** looks up each unit's key with `checks verify` and fails if any pass is missing. In a GitHub merge group, `checks verify --reuse-proof` accepts an exact tree proof or runs the units missing passes on the merged tree. The queue exports only new passes. Trusted retention validates them against the landed tree before main verification.
+**Verify** reads eligible passes and the receipt for the last successful full run. It fails on missing evidence. In a GitHub merge group, `checks verify --reuse-proof` checks current eligibility and runs units missing evidence, including those requiring fresh execution. Trusted retention validates the queue artifact against the landed tree before main verification.

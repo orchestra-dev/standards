@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.result import Ok
 
@@ -19,7 +19,7 @@ lazy from checks.plan.skills import Guide
 HIDDEN: Final = FrozenOrderedSet(("hint", "off"))
 
 
-class RuleCases(TypedDict, extra_items=json.Value):
+class RuleCases(TypedDict, extra_items=JsonValue):
     valid: NotRequired[FrozenList[str]]
     invalid: NotRequired[FrozenList[str]]
 

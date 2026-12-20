@@ -8,6 +8,7 @@ from urllib.parse import quote
 lazy from collections.abc import Iterable, Iterator
 lazy from re import Match
 
+import std.result
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue, Schema
 from checks.base.values import Outcome, absolute
@@ -301,9 +302,10 @@ def fields_config(fields: StrykerFields) -> StrykerConfig:
     )
 
 
+@std.result.do
 def mutation_exclusions(
     layer_maps: OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]],
-) -> Result[FrozenList[str], Malformed]:
+) -> std.result.Steps[FrozenList[str], Malformed]:
     outer = collected(
         FrozenList(
             layering.outer_files(source, path=path)
@@ -314,7 +316,8 @@ def mutation_exclusions(
     def exclusions(groups: Iterable[Iterable[str]]) -> Iterator[str]:
         return (f"!{file}" for files in groups for file in files)
 
-    return outer >> exclusions >> FrozenList[str]
+    groups = yield from outer
+    return FrozenList[str](exclusions(groups))
 
 
 STRYKER_JS_CONFIG: Final = "node_modules/.cache/standards/stryker.config.mjs"
@@ -435,15 +438,17 @@ class StrykerSetup:
     mutate: FrozenList[str] = FrozenList()
 
 
+@std.result.do
 def stryker_config(
     setup: StrykerSetup,
     *,
     report: str,
     templates: StrykerTemplates,
-) -> Result[Outcome, Malformed]:
+) -> std.result.Steps[Outcome, Malformed]:
     def wrapped(excluded: Iterable[str]) -> Outcome:
         return stryker_wrapper(
             setup, excluded=excluded, report=report, templates=templates
         )
 
-    return mutation_exclusions(setup.layer_maps) >> wrapped
+    ignored = yield from mutation_exclusions(setup.layer_maps)
+    return wrapped(ignored)

@@ -18,7 +18,7 @@ from checks.plan.stream import RunResult
 from checks.runtime import package
 from checks.runtime.payloads import AstGrepRecord
 from checks.runtime.shell import Shell
-from std.codec import as_type, as_value, json
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -84,7 +84,7 @@ class Recorder:
 
 
 def decoded(text: str) -> Recording:
-    found = ok(json.decode(text) >> as_type[Recording])
+    found = ok(Json(Recording).parse(text))
     if (found.outputs and not found.tools) or any(
         not version.strip() for version in found.tools.values()
     ):
@@ -95,7 +95,7 @@ def decoded(text: str) -> Recording:
 
 def run_logs(output: str) -> str:
     (logs,) = (
-        ok(json.decode(line) >> as_type[RunResult]).logs
+        ok(Json(RunResult).parse(line)).logs
         for line in output.splitlines()
         if line.endswith('"record":"run"}')
     )
@@ -236,7 +236,7 @@ def matches_of(report: Recorded) -> FrozenList[AstGrepRecord]:
 
 
 def stable_match(item: AstGrepRecord) -> str:
-    fields = ok(as_value[json.Value](item, schema=AstGrepRecord))
+    fields = ok(Json.parse(ok(Json(AstGrepRecord).render(item))))
     return dumps(fields, sort_keys=True, separators=(",", ":"))
 
 

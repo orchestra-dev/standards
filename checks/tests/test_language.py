@@ -225,7 +225,7 @@ def counting() -> tuple[Tools, Spy[FrozenList[str]]]:
     return faked(counted), seen
 
 
-def test_a_run_of_many_parts_shares_the_outcomes_of_each(
+def test_a_run_of_many_parts_keeps_uncontrolled_outcomes_private(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -263,7 +263,8 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
     )
     assert not seen.seen()
     assert capsys.readouterr().err == ELAPSED
-    assert recorded_in(origin) == ("passed", "passed")
+    assert not recorded_in(origin)
+    assert not recorded_in(project)
 
 
 OLD: Final = faked(printed("uv 0.0.1 (old)\nmore\n"))

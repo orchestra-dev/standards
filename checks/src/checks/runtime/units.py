@@ -10,6 +10,7 @@ from librarian.core import declared_reads, selection
 from librarian.core.declarations import AlwaysRuns
 from librarian.core.digests import blob_id
 from librarian.core.grouping import group
+from librarian.core.hermetic import TRACKED_PYTEST, RunnerProfile
 from librarian.core.holds import (
     Aspect,
     Commit,
@@ -18,7 +19,7 @@ from librarian.core.holds import (
     unit_key,
     unit_keyer,
 )
-from librarian.core.keys import Key, Part, Version
+from librarian.core.keys import AnalyzerInputs, Invocation, Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
 from librarian.core.probes import lookup_digests
 from librarian.core.python_bindings import ModuleName
@@ -60,13 +61,11 @@ from librarian.core.tree import (
     parse_path,
 )
 from librarian.core.units import (
-    UNSTATED,
     Check,
     Composed,
     EveryMutation,
     InFile,
     InPart,
-    Invocation,
     Local,
     Mutant,
     NamedTest,
@@ -96,6 +95,7 @@ from std.collections import (
 )
 from std.record import record, stateful
 from std.result import value
+lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.holds import UnitKeyer
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
@@ -141,6 +141,7 @@ lazy from checks.plan.units import (
 
 MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
 WHOLE_FILE: Final = ""
+NO_ELIGIBLE: Final = FrozenOrderedDict[Unit, Key]()
 
 
 @final
@@ -154,6 +155,7 @@ class NoLibrarian:
 class Opened:
     keys: Keys
     part: Part
+    enforced: FrozenOrderedSet[RunnerProfile] = FrozenOrderedSet()
 
 
 @final
@@ -199,6 +201,8 @@ class Checking:
     shipped: Shipped | None = None
     side: Side | None = None
     test_inputs: str | None = None
+    arguments: FrozenList[str] = FrozenList[str]()
+    execution: ExecutionProfile | None = None
 
 
 @final
@@ -275,7 +279,7 @@ def opened(
 def refreshed(found: Opened) -> Opened | KeyingRefused:
     match found.keys.refreshed():
         case Keys() as keys:
-            return Opened(keys=keys, part=found.part)
+            return replace(found, keys=keys)
         case failed:
             return failed
 
@@ -574,13 +578,15 @@ def checks_of(
         ),
     ))
     tool = Tool(
-        name=ToolName(checking.check),
+        name=ToolName(units.tool or checking.check),
         version=Version(shipped_version(checking, keys=keys)),
         configs=units.configs,
         scans=units.scans,
     )
     settings = FrozenList(settings_of(config, part=part, tree=keys.tree))
     arguments = FrozenList((
+        checking.check,
+        *checking.arguments,
         *(
             ("part", str(part.path))
             if isinstance(units.grain, PerPart | ProjectedPart)
@@ -593,7 +599,11 @@ def checks_of(
             else ()
         ),
     ))
-    invocation = Invocation(arguments=arguments) if arguments else UNSTATED
+    execution = (
+        TRACKED_PYTEST
+        if checking.execution is None and units.tool == "pytest"
+        else checking.execution
+    )
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown
@@ -613,7 +623,8 @@ def checks_of(
             rule=rule,
             config=settings,
             reach=reach,
-            invocation=invocation,
+            invocation=Invocation(arguments=arguments),
+            execution=execution,
         ),
     ))
 
@@ -637,7 +648,9 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
 def test_cases(file: File, *, keys: Keys) -> Iterator[Subject]:
     graph = keys.session.graph
     match file_cases(
-        file.path, graph=graph, collection=keys.session.collection
+        file.path,
+        graph=graph,
+        collection=keys.session.collection.for_path(file.path),
     ):
         case None:
             yield NamedTest(file=file, name=WHOLE_FILE)
@@ -823,8 +836,11 @@ def ruled(
             FrozenList((
                 replace(
                     first,
-                    invocation=Invocation(arguments=arguments)
-                    if (arguments := grain.arguments.get(name))
+                    invocation=Invocation(
+                        arguments=first.invocation.arguments + arguments
+                    )
+                    if isinstance(first.invocation, Invocation)
+                    and (arguments := grain.arguments.get(name))
                     else first.invocation,
                     rule=RuleGroup(rules=FrozenList((rule, *adapters)))
                     if adapters
@@ -902,6 +918,7 @@ class Growing:
     root: Path
     otherwise: Callable[[Checking], Wanted]
     by: By
+    enforced: FrozenOrderedSet[RunnerProfile] = FrozenOrderedSet()
 
 
 def reach_of(
@@ -1079,6 +1096,7 @@ def keyed_of[V](
     *,
     check: str,
     keys: OrderedMapping[Unit, V],
+    eligible: OrderedMapping[Unit, Key] = NO_ELIGIBLE,
 ) -> Keyed | str:
     found = FrozenOrderedDict(
         (unit, keys.get(unit)) for unit in units_of((each,))
@@ -1092,7 +1110,15 @@ def keyed_of[V](
     complete = all(isinstance(key, str) for key in found.values())
     return Keyed(
         scope=each.scope,
+        units=FrozenList(found),
         keys=FrozenOrderedDict(
+            (unit, accepted)
+            for unit in found
+            if complete and (accepted := eligible.get(unit)) is not None
+        )
+        if all(unit in eligible for unit in found)
+        else FrozenOrderedDict(),
+        fingerprints=FrozenOrderedDict(
             (unit, Key(key))
             for unit, key in found.items()
             if complete and isinstance(key, str)
@@ -1100,7 +1126,7 @@ def keyed_of[V](
     )
 
 
-def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
+def projected_fingerprint(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
     snapshot = keys.session
     match unit_reads(unit, reach=declared_reads.Reach(snapshot)):
         case FrozenList() as found:
@@ -1135,7 +1161,7 @@ def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
     )
 
 
-def command_keys(
+def command_fingerprints(
     grown: Grown,
     *,
     inputs: Union | ProjectedPart,
@@ -1149,7 +1175,9 @@ def command_keys(
             return FrozenOrderedDict(
                 (unit, key)
                 for unit in units_of((grown,))
-                if (key := projected_key(unit, digest=digest, keys=keys))
+                if (
+                    key := projected_fingerprint(unit, digest=digest, keys=keys)
+                )
                 is not None
             )
         case _:
@@ -1199,12 +1227,13 @@ def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
     )
 
 
-def covered_key(
+def covered_fingerprint(
     unit: Unit,
     *,
     tests: OrderedSet[Unit] | None,
     keys: OrderedMapping[Unit, UnitKey],
     key_for: UnitKeyer,
+    analyzers: AnalyzerInputs,
 ) -> UnitKey | None:
     if not tests:
         return keys.get(unit)
@@ -1216,11 +1245,13 @@ def covered_key(
             case refusal:
                 return refusal
     return key_for(
-        unit, reads=FrozenList(read for read in reads if isinstance(read, str))
+        unit,
+        reads=FrozenList(read for read in reads if isinstance(read, str)),
+        analyzers=analyzers,
     )
 
 
-def library_keys(
+def library_fingerprints(
     planned: OrderedSequence[Grown],
     *,
     keys: Keys,
@@ -1233,22 +1264,112 @@ def library_keys(
     )
     planned_units = units_of(each for each in planned if each.inputs is None)
     if not covered:
-        return keys.unit_keys(planned_units)
+        return keys.analysis.static_unit_keys(planned_units)
     wanted = FrozenOrderedSet(planned_units)
     tests = FrozenOrderedSet(
         test for group in covered.values() for test in group
     )
-    found = keys.unit_keys((*wanted, *tests))
-    key_for = unit_keyer(keys.session.pins)
+    found = keys.analysis.static_unit_keys((*wanted, *tests))
+    pins = keys.session.pins
+    key_for = unit_keyer(pins)
+    analyzers = AnalyzerInputs(index=pins.index, indexers=pins.indexers)
     return FrozenOrderedDict(
         (unit, key)
         for unit in wanted
         if (
-            key := covered_key(
-                unit, tests=covered.get(unit), keys=found, key_for=key_for
+            key := covered_fingerprint(
+                unit,
+                tests=covered.get(unit),
+                keys=found,
+                key_for=key_for,
+                analyzers=analyzers,
             )
         )
         is not None
+    )
+
+
+def projected_unit(
+    unit: Unit,
+    *,
+    fingerprint: UnitKey | None,
+    tree: FileTree,
+) -> Unit | None:
+    check = unit.check
+    match check.invocation, fingerprint, check.execution:
+        case Invocation(arguments=arguments), str() as digest, RunnerProfile(
+            recipe=path
+        ):
+            file = tracked(tree, path=path)
+        case _:
+            return None
+    if file is None:
+        return None
+    call = Invocation(
+        arguments=FrozenList((*arguments, "input-digest", digest))
+    )
+    return Unit(
+        check=replace(check, invocation=call), subject=InFile(file=file)
+    )
+
+
+def can_certify(each: Grown, *, part: Part) -> bool:
+    match each.subject:
+        case Mutant():
+            return False
+        case TestCase(case=None):
+            return not part.path.parts and all(
+                check.tool.name == "pytest" for check in each.checks
+            )
+        case TestCase() | NamedTest():
+            return False
+        case _:
+            return True
+
+
+def eligible_keys(
+    planned: OrderedSequence[Grown],
+    *,
+    growing: Growing,
+    fingerprints: OrderedMapping[Unit, UnitKey],
+) -> OrderedMapping[Unit, Key]:
+    if not growing.enforced:
+        return NO_ELIGIBLE
+    candidates = FrozenOrderedDict(
+        (unit, each)
+        for each in planned
+        if can_certify(each, part=growing.part)
+        for unit in units_of((each,))
+    )
+    approved = growing.keys.unit_keys(candidates, enforced=growing.enforced)
+    permitted = FrozenOrderedDict(
+        (unit, each)
+        for unit, each in candidates.items()
+        if isinstance(approved.get(unit), str)
+    )
+    requests = FrozenOrderedDict(
+        (unit, request)
+        for unit, each in permitted.items()
+        if each.inputs is not None
+        and (
+            request := projected_unit(
+                unit, fingerprint=fingerprints.get(unit), tree=growing.keys.tree
+            )
+        )
+        is not None
+    )
+    projected = growing.keys.unit_keys(
+        requests.values(), enforced=growing.enforced
+    )
+    ordinary = FrozenOrderedDict(
+        (unit, Key(key))
+        for unit, each in candidates.items()
+        if each.inputs is None and isinstance(key := approved.get(unit), str)
+    )
+    return ordinary | FrozenOrderedDict(
+        (unit, Key(key))
+        for unit, request in requests.items()
+        if isinstance(key := projected.get(request), str)
     )
 
 
@@ -1264,21 +1385,23 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
         if not isinstance(each, Unknown | Unnamed)
     )
     units = FrozenList(each for group in known.values() for each in group)
-    keys = library_keys(units, keys=growing.keys)
+    keys = library_fingerprints(units, keys=growing.keys)
     declared = FrozenOrderedDict(
         (unit, key)
         for each in units
         if each.inputs is not None
-        for unit, key in command_keys(
+        for unit, key in command_fingerprints(
             each, inputs=each.inputs, keys=growing.keys
         ).items()
     )
     combined = declared | keys
+    eligible = eligible_keys(units, growing=growing, fingerprints=combined)
     planned = FrozenOrderedDict(
         (
             check,
             FrozenList(
-                keyed_of(each, check=check, keys=combined) for each in grew
+                keyed_of(each, check=check, keys=combined, eligible=eligible)
+                for each in grew
             ),
         )
         for check, grew in known.items()
@@ -1331,9 +1454,21 @@ def standings(
     *,
     keys: Keys,
 ) -> Iterator[Standing]:
-    noted = keys.outcomes(
-        FrozenOrderedSet(key for each in keyed for key in each.keys.values()),
+    ordinary = FrozenOrderedSet(
+        key
+        for each in keyed
+        for unit, key in each.keys.items()
+        if not isinstance(unit.subject, TestCase)
     )
+    audited = FrozenOrderedSet(
+        key
+        for each in keyed
+        for unit, key in each.keys.items()
+        if isinstance(unit.subject, TestCase)
+    )
+    noted = FrozenOrderedDict.of(
+        keys.outcomes(ordinary)
+    ) | FrozenOrderedDict.of(keys.pytest.audited_outcomes(audited))
     yield from (
         Standing(keyed=each, outcome=agreed(each, noted=noted))
         for each in keyed
@@ -1375,7 +1510,7 @@ def recalled(finding: Finding, *, part: Part) -> values.Finding:
 
 
 def place_of(keyed: Keyed) -> str:
-    match next(iter(keyed.keys), None):
+    match next(iter(keyed.units), None):
         case Unit(subject=TestCase(test=test) | Mutant(symbol=test)):
             return str(test.id)
         case _:
@@ -1544,14 +1679,16 @@ def settled(
     part: Part,
     found: OrderedMapping[str, FrozenList[values.Finding]],
 ) -> Iterator[tuple[Keyed, Outcome | None]]:
-    before = FrozenOrderedDict((each.scope, each.keys) for each in ran.ran)
+    before = FrozenOrderedDict(
+        (each.scope, each.fingerprints) for each in ran.ran
+    )
     own = FrozenOrderedSet(place_of(each) for each in ran.ran)
     recorded = isinstance(ran.grain, PerCase | PerTest)
     for each in ran.after:
         place = place_of(each)
-        unchanged = recorded or before.get(each.scope) == each.keys
+        unchanged = recorded or before.get(each.scope) == each.fingerprints
         ran_here = place in own and each.scope not in ran.verdict.unrun
-        if each.keys and ran_here and unchanged:
+        if ran_here and unchanged:
             yield (
                 each,
                 Passed()
@@ -1595,7 +1732,8 @@ def observe(
     told = FrozenList(
         (key, Observed(outcome=outcome, commit=Commit(commit)))
         for each, outcome in outcomes.items()
-        for key in each.keys.values()
+        for unit, key in each.keys.items()
+        if not isinstance(unit.subject, TestCase)
     )
     observations = FrozenOrderedDict(told)
     if local is None:
@@ -1624,7 +1762,7 @@ def test_id(subject: Subject, *, part: Part) -> str | None:
 
 def subjects_in(keyed: Iterable[Keyed]) -> Iterator[Subject]:
     for each in keyed:
-        if unit := next(iter(each.keys), None):
+        if unit := next(iter(each.units), None):
             yield unit.subject
 
 
