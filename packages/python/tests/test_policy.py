@@ -142,7 +142,8 @@ def test_paths_name_the_definitions_of_excepted_rule_rules() -> None:
         standards=STD,
         files=posix_paths(("src/a.py",)),
     )
-    found = paths(policy, exceptions=load(texts.get("exceptions.toml")))
+    exceptions = load(texts.get("exceptions.toml"))
+    found = paths(policy, exceptions=exceptions)
     assert found[-4:] == (
         PurePosixPath(HOME) / "config/rules/rules/for-range-len.yml",
         PurePosixPath(HOME) / "config/rules-core/rules/for-range-len.yml",
@@ -291,15 +292,16 @@ def test_policy_rejects_a_rule_definition_without_the_excepted_id(
         "src/a.py": "x = 1\n",
         f"{HOME}/config/rules/rules/for-range-len.yml": definition,
     })
-    assert lines(
-        policy_run(
-            Policy(
-                configuration=PYTHON,
-                standards=STD,
-                files=posix_paths(("src/a.py",)),
-            ),
-            texts,
+    rejected = policy_run(
+        Policy(
+            configuration=PYTHON,
+            standards=STD,
+            files=posix_paths(("src/a.py",)),
         ),
+        texts,
+    )
+    assert lines(
+        rejected,
     ) == (
         f"exceptions.toml (src/a.py, for-range-len): {UNKNOWN_PYTHON}",
         "Found 1 issues",
@@ -314,15 +316,16 @@ def test_policy_rejects_malformed_reserved_python_keys() -> None:
         + entry("src/a.py", rule="simplify-boolean-expression"),
         "src/a.py": "x = 1\n",
     })
-    assert lines(
-        policy_run(
-            Policy(
-                configuration=PYTHON,
-                standards=STD,
-                files=posix_paths(("src/a.py",)),
-            ),
-            notes,
+    accepted = policy_run(
+        Policy(
+            configuration=PYTHON,
+            standards=STD,
+            files=posix_paths(("src/a.py",)),
         ),
+        notes,
+    )
+    assert lines(
+        accepted,
     ) == (
         f"exceptions.toml (src/a.py, STR001:): {UNKNOWN_PYTHON}",
         f"exceptions.toml (src/a.py, bogus.rule): {UNKNOWN_PYTHON}",
@@ -366,15 +369,16 @@ def drift_excepted(
         **texts,
     })
     files = FrozenList(path for path in texts if path != "exceptions.toml")
-    return lines(
-        policy_run(
-            Policy(
-                configuration=PYTHON,
-                standards=STD,
-                files=posix_paths(files),
-            ),
-            excepted,
+    outcome = policy_run(
+        Policy(
+            configuration=PYTHON,
+            standards=STD,
+            files=posix_paths(files),
         ),
+        excepted,
+    )
+    return lines(
+        outcome,
     )
 
 

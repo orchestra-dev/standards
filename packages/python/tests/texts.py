@@ -22,7 +22,8 @@ def pyproject(text: str | None) -> Result[Pyproject, Malformed] | None:
 
 
 def loaded(text: str | None) -> Pyproject:
-    return ok(load_pyproject(pyproject(text)))
+    parsed = pyproject(text)
+    return ok(load_pyproject(parsed))
 
 
 def purity_run(
@@ -31,11 +32,12 @@ def purity_run(
     exceptions: Exceptions,
     trusted: Iterable[str] = (),
 ) -> Outcome:
+    modules = FrozenList(map(module_name, trusted))
     return purity.run(
         loaded(text),
         sources=sources,
         exceptions=exceptions,
-        trusted=FrozenList(map(module_name, trusted)),
+        trusted=modules,
     )
 
 
@@ -43,9 +45,8 @@ def dependency_roots(
     text: str | None,
     members: OrderedMapping[str, PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
-    return FrozenList(
-        dependencies.dependency_roots(loaded(text), members=members)
-    )
+    project = loaded(text)
+    return FrozenList(dependencies.dependency_roots(project, members=members))
 
 
 def inherited_sources(
@@ -66,11 +67,13 @@ def workspace_sourced(text: str | None) -> bool:
 
 
 def path_sources(text: str | None) -> FrozenList[tuple[str, PurePosixPath]]:
-    return FrozenList(dependencies.path_sources(loaded(text)))
+    project = loaded(text)
+    return FrozenList(dependencies.path_sources(project))
 
 
 def workspace_names(text: str | None) -> FrozenList[str]:
-    return FrozenList(dependencies.workspace_names(loaded(text)))
+    project = loaded(text)
+    return FrozenList(dependencies.workspace_names(project))
 
 
 def use_of(text: str | None, name: str) -> dependencies.Use | None:
@@ -78,36 +81,42 @@ def use_of(text: str | None, name: str) -> dependencies.Use | None:
 
 
 def entry_points(text: str | None) -> FrozenList[tuple[str, str]]:
-    return FrozenList(dependencies.entry_points(loaded(text)))
+    project = loaded(text)
+    return FrozenList(dependencies.entry_points(project))
 
 
 def core_modules(text: str | None) -> FrozenList[str]:
-    return FrozenList(map(str, purity.core_modules(loaded(text))))
+    modules = purity.core_modules(loaded(text))
+    return FrozenList(map(str, modules))
 
 
 def trusted_modules(text: str | None) -> FrozenList[str]:
-    return FrozenList(map(str, purity.trusted_modules(loaded(text))))
+    modules = purity.trusted_modules(loaded(text))
+    return FrozenList(map(str, modules))
 
 
 def core_paths(
     text: str | None,
     paths: Iterable[PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
-    return FrozenList(purity.core_paths(loaded(text), paths=paths))
+    project = loaded(text)
+    return FrozenList(purity.core_paths(project, paths=paths))
 
 
 def shell_paths(
     text: str | None,
     paths: Iterable[PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
-    return FrozenList(purity.shell_paths(loaded(text), paths=paths))
+    project = loaded(text)
+    return FrozenList(purity.shell_paths(project, paths=paths))
 
 
 def effect_paths(
     text: str | None,
     paths: Iterable[PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
-    return FrozenList(purity.effect_paths(loaded(text), paths=paths))
+    project = loaded(text)
+    return FrozenList(purity.effect_paths(project, paths=paths))
 
 
 def basedpyright_config(

@@ -36,12 +36,11 @@ def reported(
             "use.py": consumer,
         }),
     )
-    outcome = ok(
-        symbol_rules_judged(
-            context(root),
-            files=(PurePosixPath("words.py"), PurePosixPath("use.py")),
-        )
+    judged = symbol_rules_judged(
+        context(root),
+        files=(PurePosixPath("words.py"), PurePosixPath("use.py")),
     )
+    outcome = ok(judged)
     return FrozenList(
         finding
         for finding in outcome.findings

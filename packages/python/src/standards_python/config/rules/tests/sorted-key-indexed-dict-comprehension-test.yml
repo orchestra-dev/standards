@@ -5,9 +5,11 @@ valid:
 
 
     def ordered(values: OrderedMapping[str, int]) -> OrderedMapping[str, int]:
-        return FrozenOrderedDict(sorted(values.items()))
+        pairs = sorted(values.items())
+        return FrozenOrderedDict(pairs)
   - |
-    d2 = dict(sorted(d.items()))
+    pairs = sorted(d.items())
+    d2 = dict(pairs)
 invalid:
   - |
     d2 = {k: d[k] for k in sorted(d.keys())}

@@ -252,9 +252,8 @@ def root(tmp_path: Path) -> Path:
 
 
 def faked(project: Path, fake: Fake) -> Context:
-    return with_tree(
-        context(project, tools=shells.faked(partial(fake.run, project)))
-    )
+    tools = shells.faked(partial(fake.run, project))
+    return with_tree(context(project, tools=tools))
 
 
 def with_tree(given: Context) -> Context:
@@ -314,7 +313,8 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
             "pyproject.toml": "[tool.importlinter]\n",
         }),
     )
-    declared = completed(checks(context(root)))
+    given = context(root)
+    declared = completed(checks(given))
     assert FrozenList(found.name for found in declared) == STATIC
     sides = FrozenOrderedDict.of({
         found.name: found.side for found in declared if found.side
@@ -399,7 +399,8 @@ def test_a_project_with_only_tests_declares_only_unused_tests(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"tests/test_a.py": ""}))
-    names = FrozenList(found.name for found in completed(checks(context(root))))
+    given = context(root)
+    names = FrozenList(found.name for found in completed(checks(given)))
     assert "unused" not in names
     assert "unused-tests" in names
 
@@ -416,7 +417,8 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
     chain = LANGUAGE.toolchain(context(root))
     assert LANGUAGE.toolchain(faked(root, Fake(missing=MISSING))) == chain
     assert chain == (f"UV={PINS.UV} PYTHON={PINS.PYTHON}")
-    assert FrozenList(LANGUAGE.packages(context(root))) == ()
+    given = context(root)
+    assert FrozenList(LANGUAGE.packages(given)) == ()
 
 
 def test_discovery_runs_once_when_the_declaration_is_requested(
@@ -460,9 +462,11 @@ def test_a_project_outside_any_workspace_needs_its_own_lock(root: Path) -> None:
             "pyproject.toml": '[project]\nname = "a"\nversion = "0"\n',
         }),
     )
-    assert not completed(locked(context(root)))
+    unlocked = context(root)
+    assert not completed(locked(unlocked))
     write(root, files=FrozenOrderedDict.of({"uv.lock": "version = 1\n"}))
-    assert completed(locked(context(root)))
+    saved = context(root)
+    assert completed(locked(saved))
 
 
 def test_format_checks_with_the_standard_config_and_the_exceptions(
@@ -920,7 +924,8 @@ def test_types_skips_without_uv_and_fails_when_its_environment_does(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": "", "uv.lock": ""}))
-    failing = context(root, tools=shells.faked(shells.printed(status=1)))
+    tools = shells.faked(shells.printed(status=1))
+    failing = context(root, tools=tools)
     assert ran(failing, "types") == Verdict(status=Failed())
     fake = Fake(missing=FrozenList(("uv",)))
     assert ran(faked(root, fake), "types") == NO_UV
@@ -946,7 +951,8 @@ def test_the_python_rules_run_in_process_and_report_findings(
 
 
 @pytest.mark.parametrize(
-    "path", FrozenList(map(PurePosixPath, ("src/a.py", "exceptions.toml")))
+    "path",
+    FrozenList((PurePosixPath("src/a.py"), PurePosixPath("exceptions.toml"))),
 )
 def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
     root: Path,
@@ -1051,7 +1057,8 @@ def test_purity_trusts_the_core_a_git_dependency_declares(root: Path) -> None:
             "src/app/core.py": "from lib.core import x\nimport lib.shell\n",
         }),
     )
-    given = context(root, tools=shells.faked(uv_cache(cache)))
+    tools = shells.faked(uv_cache(cache))
+    given = context(root, tools=tools)
     verdict = ran(given, "purity")
     assert [(found.rule, found.line) for found in verdict.findings] == [
         ("PUR001:lib.shell", 2),
@@ -1578,11 +1585,13 @@ def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(
     )
     temp = root.parent / "temp"
     temp.mkdir()
+    tools = shells.faked(partial(Fake().run, root))
+    environment = FrozenOrderedDict.of({"TMPDIR": str(temp)})
     given = with_tree(
         context(
             root,
-            tools=shells.faked(partial(Fake().run, root)),
-            environment=FrozenOrderedDict.of({"TMPDIR": str(temp)}),
+            tools=tools,
+            environment=environment,
         )
     )
     assert ran(given, "test") == Verdict(status=Passed())
@@ -1805,9 +1814,8 @@ def test_mutation_reports_an_unreadable_generation_marker(root: Path) -> None:
     given = faked(root, Fake())
     (given.logs / "mutants").mkdir()
     _ = (given.logs / "mutants/checks-run").write_bytes(b"# \xff\n")
-    result = mutation_ran(
-        given, definition(PurePosixPath("src/app/core.py"), "f")
-    )
+    target = definition(PurePosixPath("src/app/core.py"), "f")
+    result = mutation_ran(given, target)
 
     assert isinstance(result.status, Failed)
     diagnostic = log(given, check="mutation")
@@ -1867,9 +1875,8 @@ def meta[Code: int | None](codes: OrderedMapping[str, Code]) -> str:
 def test_mutation_without_mutable_functions_runs_nothing(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"uv.lock": "", "src/a.py": ""}))
     given = faked(root, Fake())
-    assert mutation_ran(
-        given, definition(PurePosixPath("src/a.py"), "A.B.c")
-    ) == Verdict(
+    target = definition(PurePosixPath("src/a.py"), "A.B.c")
+    assert mutation_ran(given, target) == Verdict(
         status=Passed(),
     )
     assert mutation_ran(given) == Verdict(status=Passed())
@@ -1925,9 +1932,10 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     )
     codes = meta(FrozenOrderedDict.of({"app.core.model.x_f__mutmut_1": 0}))
     fake = Fake(meta=("src/app/core/model.py", codes))
+    target = definition(PurePosixPath("src/app/core/model.py"), "f")
     verdict = mutation_ran(
         faked(root, fake),
-        definition(PurePosixPath("src/app/core/model.py"), "f"),
+        target,
     )
     assert isinstance(verdict.status, Passed)
     _, run = calls(root, "tree-python")
@@ -1941,7 +1949,8 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
         root,
         files=FrozenOrderedDict.of({"pyproject.toml": "[tool.importlinter\n"}),
     )
-    assert isinstance(named(context(root), "mutation").run, Verdict)
+    check = named(context(root), "mutation")
+    assert isinstance(check.run, Verdict)
 
 
 def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
@@ -1990,11 +1999,12 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         )
     )
     assert (given.logs / "mutants/kept").exists()
+    tools = shells.faked(partial(Fake().run, root))
     later = with_tree(
         context(
             root,
             logs=tmp_path / "later",
-            tools=shells.faked(partial(Fake().run, root)),
+            tools=tools,
         )
     )
     (tmp_path / "later").mkdir()
@@ -2154,7 +2164,8 @@ def test_test_names_in_a_source_fail_unused_under_a_test_checkout(
             "src/ordered/able.py": ABLE,
         }),
     )
-    assert len(found(swept(checkout))) == 2
+    verdict = swept(checkout)
+    assert len(found(verdict)) == 2
 
 
 def test_a_test_function_pytest_never_collects_fails_unused_tests(
@@ -2179,7 +2190,8 @@ def test_test_names_pytest_never_collects_fail_unused_tests(root: Path) -> None:
             "tests/test_mod.py": UNCOLLECTED_TESTS,
         }),
     )
-    assert len(found(swept(root, "unused-tests"))) == 4
+    verdict = swept(root, "unused-tests")
+    assert len(found(verdict)) == 4
 
 
 def test_a_noqa_inside_a_string_hides_nothing_from_unused(root: Path) -> None:
@@ -2190,7 +2202,8 @@ def test_a_noqa_inside_a_string_hides_nothing_from_unused(root: Path) -> None:
             "src/pkg/extra.py": NOQA_IN_STRINGS,
         }),
     )
-    assert len(found(swept(root))) == 2
+    verdict = swept(root)
+    assert len(found(verdict)) == 2
 
 
 def test_a_dead_private_variable_fails_unused(root: Path) -> None:

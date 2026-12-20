@@ -43,16 +43,19 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
     )
     tracked = (PurePosixPath("src/a.py"), PurePosixPath("src/skipped.py"))
     ran = ruff_run("/work/src/a.py\n", found, Path("/work"))
-    outcome = ok(ruff_stale(ran, tracked=tracked, exceptions=excepted(texts)))
+    reported = ruff_stale(ran, tracked=tracked, exceptions=excepted(texts))
+    outcome = ok(reported)
     assert outcome.status == 1
     (stale, summary) = outcome.lines
     assert "exceptions.toml (src/a.py, E501)" in stale
     assert summary == "Found 1 issues"
+    empty = ruff_run("/work/src/a.py\n", "[]", Path())
+    exceptions = load(None)
     clean = ok(
         ruff_stale(
-            ruff_run("/work/src/a.py\n", "[]", Path()),
+            empty,
             tracked=tracked,
-            exceptions=load(None),
+            exceptions=exceptions,
         ),
     )
     assert clean == Outcome()

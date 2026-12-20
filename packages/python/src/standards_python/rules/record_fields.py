@@ -274,12 +274,13 @@ class RecordDefinitions:
                 pass
             case _:
                 return False
-        return any(
-            self.inherits_value_base(
-                self.kinds.resolve(unsubscripted(base), module=fact.module),
-                seen=seen | FrozenOrderedSet((fact,)),
-            )
+        bases = (
+            self.kinds.resolve(unsubscripted(base), module=fact.module)
             for base in record.bases
+        )
+        visited = seen | FrozenOrderedSet((fact,))
+        return any(
+            self.inherits_value_base(base, seen=visited) for base in bases
         )
 
     def assignment_target(

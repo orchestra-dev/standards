@@ -205,11 +205,12 @@ def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
 def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
     root: Path,
 ) -> None:
+    edits = edited(
+        PurePosixPath("rules/one.yml"), old="print($A)", new="exec($A)"
+    )
     found = changed(
         root,
-        edits=edited(
-            PurePosixPath("rules/one.yml"), old="print($A)", new="exec($A)"
-        ),
+        edits=edits,
     )
     assert found == ("rules one project/app.py", "rules one project/lib.py")
 
@@ -217,11 +218,12 @@ def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
 def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
     root: Path,
 ) -> None:
+    edits = edited(
+        PurePosixPath("project/pyproject.toml"), old="= 80", new="= 88"
+    )
     found = changed(
         root,
-        edits=edited(
-            PurePosixPath("project/pyproject.toml"), old="= 80", new="= 88"
-        ),
+        edits=edits,
     )
     assert found == ("lint project",)
 
@@ -282,11 +284,12 @@ def test_adding_and_removing_a_ruff_config_only_rekeys_format_and_lint(
 def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
     root: Path,
 ) -> None:
+    edits = edited(
+        PurePosixPath("project/app.py"), old="return 1", new="return 10"
+    )
     found = changed(
         root,
-        edits=edited(
-            PurePosixPath("project/app.py"), old="return 1", new="return 10"
-        ),
+        edits=edits,
     )
     assert found == (
         "lint project",
@@ -300,11 +303,12 @@ def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
 def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
     root: Path,
 ) -> None:
+    edits = edited(
+        PurePosixPath("project/app.py"), old="def f():", new="def f(x=1):"
+    )
     found = changed(
         root,
-        edits=edited(
-            PurePosixPath("project/app.py"), old="def f():", new="def f(x=1):"
-        ),
+        edits=edits,
     )
     assert found == (
         "lint project",
@@ -317,11 +321,12 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
 
 
 def test_a_test_edit_reruns_lint_and_its_mutants(root: Path) -> None:
+    edits = edited(
+        PurePosixPath("project/tests/test_b.py"), old="== 2", new=">= 2"
+    )
     found = changed(
         root,
-        edits=edited(
-            PurePosixPath("project/tests/test_b.py"), old="== 2", new=">= 2"
-        ),
+        edits=edits,
     )
     assert found == (
         "lint project",

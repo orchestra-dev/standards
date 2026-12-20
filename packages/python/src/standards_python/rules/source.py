@@ -25,6 +25,7 @@ lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided
 lazy from checks.base.items import FindingItem
 lazy from checks.base.modules import ModuleName
+lazy from std.collections import OrderedSet
 
 from standards_python.rules.catalog import PYTHON_RULES
 
@@ -180,6 +181,17 @@ def concluded(
     )
 
 
+def for_rules(
+    exceptions: Exceptions,
+    *,
+    rules: OrderedSet[RuleId],
+) -> Exceptions:
+    entries = FrozenList(
+        entry for entry in exceptions.entries if entry.rule in rules
+    )
+    return replace(exceptions, entries=entries)
+
+
 def completed(
     family: str,
     *,
@@ -195,6 +207,12 @@ def completed(
         for path, findings in found.items()
         for finding in findings
     )
+    stale = stale_found(
+        family,
+        paths=FrozenList(found),
+        exceptions=exceptions,
+        found=evidence,
+    )
     return concluded(
         family,
         found=FrozenList(
@@ -202,12 +220,7 @@ def completed(
             for path, findings in found.items()
             for finding in kept(path, findings=findings, exceptions=exceptions)
         ),
-        stale=stale_found(
-            family,
-            paths=FrozenList(found),
-            exceptions=exceptions,
-            found=evidence,
-        ),
+        stale=stale,
     )
 
 

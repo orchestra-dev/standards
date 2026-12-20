@@ -188,14 +188,13 @@ def test_the_runtime_keeps_unrelated_rebinding(
 
 
 def test_a_fold_permission_applies_to_only_its_own_site_and_rules() -> None:
-    assert FrozenList(
-        judged(
-            PENDING,
-            statement="pending :=",
-            candidates=FrozenList((REBOUND, "another-rule")),
-            role="runtime",
-        )
-    ) == ("another-rule",)
+    found = judged(
+        PENDING,
+        statement="pending :=",
+        candidates=FrozenList((REBOUND, "another-rule")),
+        role="runtime",
+    )
+    assert FrozenList(found) == ("another-rule",)
     assert (
         FrozenList(
             judged(

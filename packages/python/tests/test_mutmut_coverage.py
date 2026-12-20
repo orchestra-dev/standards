@@ -20,14 +20,15 @@ def test_dynamic_candidates_keep_indirect_callers_and_prioritize_direct_tests() 
     incidental = "tests/test_demo.py::test_calls_via_callback"
     direct = "tests/test_demo.py::test_calls_function[a::b]"
     recorded = "tests/test_demo.py::test_covers_function"
+    ordered = ordered_tests(
+        (incidental, recorded, direct),
+        ranking=FrozenOrderedDict.of({
+            "tests/test_demo.py::test_calls_function": 0,
+            recorded: 1,
+        }),
+    )
     assert FrozenList(
-        ordered_tests(
-            (incidental, recorded, direct),
-            ranking=FrozenOrderedDict.of({
-                "tests/test_demo.py::test_calls_function": 0,
-                recorded: 1,
-            }),
-        ),
+        ordered,
     ) == FrozenList((direct, recorded, incidental))
 
 

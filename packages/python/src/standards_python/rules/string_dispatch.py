@@ -200,7 +200,8 @@ def arm_of(
                     else ArmEffect.DISCARD
                 ),
                 arguments=FrozenList(
-                    map(dump, chain(call.args, call.keywords))
+                    dump(argument)
+                    for argument in chain(call.args, call.keywords)
                 ),
             )
         case _:

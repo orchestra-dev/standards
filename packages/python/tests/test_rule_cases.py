@@ -80,14 +80,16 @@ def scanned(case: Case, project: Project) -> Outcome:
         for name in SCANS
         if (found := case.recorded.get(name)) is not None
     )
+    records = schemas.known(python.DECODERS, wanted=ast_grep.wanted(report))
     named = ast_grep.named(
         report,
         items="",
-        records=schemas.known(python.DECODERS, wanted=ast_grep.wanted(report)),
+        records=records,
     )
+    sources = among(project, files(project))
     return banned.run(
         ok(named),
-        sources=among(project, files(project)),
+        sources=sources,
         exceptions=excepted(project),
         standard=python.STANDARD_MODULES,
     )
@@ -106,9 +108,10 @@ def linted(
         places=FrozenOrderedDict.of({PROJECT: given.project.as_posix()}),
     )
     write(given.logs, files=FrozenOrderedDict.of({"ruff.json": report}))
+    configs = ok(python.lint_configs(given, sources=paths))
     judged = python.lint_judged(
         given,
-        configs=ok(python.lint_configs(given, sources=paths)),
+        configs=configs,
         sources=paths,
         status=ruff.status,
     )
@@ -165,13 +168,14 @@ def executable(_: Case, project: Project) -> Outcome:
 
 
 def covered(_: Case, project: Project) -> Outcome:
+    declared = project.get(CHECKS_TOML.as_posix())
     return declared_coverage(
         FrozenOrderedDict(
             (path, language)
             for path in posix_paths(project)
             if (language := language_of(path, languages=LANGUAGES))
         ),
-        declared=project.get(CHECKS_TOML.as_posix()),
+        declared=declared,
         excepted=excepted(project),
         languages=FrozenList(LANGUAGES),
     )
@@ -196,15 +200,17 @@ def actionlinted(case: Case, project: Project) -> Outcome:
         for path in matching(posix_paths(project), globs=STEP_FILES)
         if (text := project.get(path.as_posix())) is not None
     )
+    records = schemas.known(
+        schemas.DECODERS,
+        wanted=workflows.wanted(report, files=steps),
+    )
+    exceptions = excepted(project)
     return ok(
         workflows.run(
             report,
             files=steps,
-            exceptions=excepted(project),
-            records=schemas.known(
-                schemas.DECODERS,
-                wanted=workflows.wanted(report, files=steps),
-            ),
+            exceptions=exceptions,
+            records=records,
         ),
     )
 
@@ -248,7 +254,8 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
         return linted(case, given=given, paths=paths)
     rule = python.rules(given).get(case.check)
     assert rule is not None
-    return ok(run(rule.judge(given, files=paths), core_limit=1))
+    decision = rule.judge(given, files=paths)
+    return ok(run(decision, core_limit=1))
 
 
 @pytest.mark.parametrize(
@@ -260,9 +267,10 @@ def test_the_rule_finds_what_the_case_expects(
     case: Case,
     tmp_path: Path,
 ) -> None:
+    project = overlaid(EXAMPLE, files=case.sources(), removed=case.removed)
     found = ran(
         case,
-        project=overlaid(EXAMPLE, files=case.sources(), removed=case.removed),
+        project=project,
         judge=partial(judged, root=tmp_path),
     )
     assert found == case.expected

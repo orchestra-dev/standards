@@ -55,12 +55,13 @@ def checked(
     paths: Iterable[PurePosixPath],
     texts: OrderedMapping[str, str],
 ) -> Outcome:
+    exceptions = load(texts.get("exceptions.toml"))
     return purity_run(
         texts.get("pyproject.toml"),
         FrozenOrderedDict(
             (path, texts.get(path.as_posix(), "")) for path in paths
         ),
-        load(texts.get("exceptions.toml")),
+        exceptions,
     )
 
 

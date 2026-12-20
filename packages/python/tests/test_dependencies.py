@@ -179,30 +179,29 @@ def test_inside_gives_the_path_below_a_folder() -> None:
 
 def test_python_entries_take_one_side_of_a_folder() -> None:
     taken = snapshot("")
-    assert paths(
-        python_entries(taken, folder=PurePosixPath("lib"), side="sources")
-    ) == ("lib/core.py",)
-    assert paths(
-        python_entries(taken, folder=PurePosixPath("lib"), side="tests")
-    ) == ("lib/tests/test_core.py",)
-    assert paths(
-        python_entries(taken, folder=PurePosixPath(), side="sources")
-    ) == (
+    library = PurePosixPath("lib")
+    assert paths(python_entries(taken, folder=library, side="sources")) == (
+        "lib/core.py",
+    )
+    assert paths(python_entries(taken, folder=library, side="tests")) == (
+        "lib/tests/test_core.py",
+    )
+    root = PurePosixPath()
+    assert paths(python_entries(taken, folder=root, side="sources")) == (
         "app/main.py",
         "lib/core.py",
     )
 
 
 def test_manifest_folders_leave_out_the_project_itself() -> None:
-    assert FrozenList(
-        manifest_folders(snapshot(""), folder=PurePosixPath("app"))
-    ) == (
+    taken = snapshot("")
+    app = PurePosixPath("app")
+    assert FrozenList(manifest_folders(taken, folder=app)) == (
         PurePosixPath("lib"),
         PurePosixPath(),
     )
-    assert FrozenList(
-        manifest_folders(snapshot(""), folder=PurePosixPath())
-    ) == (
+    root = PurePosixPath()
+    assert FrozenList(manifest_folders(taken, folder=root)) == (
         PurePosixPath("app"),
         PurePosixPath("lib"),
     )
@@ -284,10 +283,9 @@ def test_a_dev_use_is_called_from_the_tests() -> None:
 
 
 def test_the_project_calls_its_tests_from_its_sources() -> None:
-    assert FrozenList(own_callers(snapshot("app/"), side="sources")) == ()
-    assert paths(own_callers(snapshot("app/"), side="tests")) == (
-        "app/main.py",
-    )
+    taken = snapshot("app/")
+    assert FrozenList(own_callers(taken, side="sources")) == ()
+    assert paths(own_callers(taken, side="tests")) == ("app/main.py",)
 
 
 def test_a_locked_git_source_pins_its_commit_and_subdirectory() -> None:

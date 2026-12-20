@@ -98,15 +98,14 @@ def test_copy_policy_keeps_other_lint(
         if path.stem == "shell"
         else FrozenOrderedSet()
     )
-    found = FrozenList(
-        policy_findings(
-            original,
-            policy=ApiPolicy(role=role, shell=shell),
-            root=tmp_path,
-            sources=FrozenOrderedDict.of({path: SOURCE}),
-            probe=Probe.ACTIVE,
-        )
+    reported = policy_findings(
+        original,
+        policy=ApiPolicy(role=role, shell=shell),
+        root=tmp_path,
+        sources=FrozenOrderedDict.of({path: SOURCE}),
+        probe=Probe.ACTIVE,
     )
+    found = FrozenList(reported)
     shell_omissions = (("TID251", 6, 20),) if shell else ()
     runtime_omissions = (
         (
@@ -140,18 +139,14 @@ def test_security_does_not_depend_on_an_excepted_api_finding(
     found = FrozenList(
         item for item in diagnostics(path) if item.code != "TID251"
     )
-    assert (
-        FrozenList(
-            policy_findings(
-                found,
-                policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
-                root=tmp_path,
-                sources=FrozenOrderedDict.of({path: SOURCE}),
-                probe=Probe.ACTIVE,
-            )
-        )
-        == found
+    reported = policy_findings(
+        found,
+        policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
+        root=tmp_path,
+        sources=FrozenOrderedDict.of({path: SOURCE}),
+        probe=Probe.ACTIVE,
     )
+    assert FrozenList(reported) == found
 
 
 def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
@@ -173,15 +168,11 @@ def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
         "lazy from pickle import loads\nimport shelve\n"
         'one = (loads)(b"x")\ntwo = shelve.open\n'
     )
-    assert (
-        FrozenList(
-            policy_findings(
-                found,
-                policy=ApiPolicy(role="runtime", shell=FrozenOrderedSet()),
-                root=tmp_path,
-                sources=FrozenOrderedDict.of({path: source}),
-                probe=Probe.ACTIVE,
-            )
-        )
-        == ()
+    reported = policy_findings(
+        found,
+        policy=ApiPolicy(role="runtime", shell=FrozenOrderedSet()),
+        root=tmp_path,
+        sources=FrozenOrderedDict.of({path: source}),
+        probe=Probe.ACTIVE,
     )
+    assert FrozenList(reported) == ()

@@ -215,8 +215,9 @@ def ruff_lint(table: RuffLintTable) -> RuffLint:
 
 
 def ruff(table: RuffTable) -> Ruff:
+    lint = table.get("lint", RuffLintTable())
     return Ruff(
-        lint=ruff_lint(table.get("lint", RuffLintTable())),
+        lint=ruff_lint(lint),
         exclude=FrozenList(table.get("exclude", ())),
         extend_exclude=FrozenList(table.get("extend-exclude", ())),
         preview=RuffRules.PREVIEW if table.get("preview") else RuffRules.STABLE,
@@ -266,10 +267,10 @@ def import_contract(table: ImportContractTable) -> ImportContract:
     return ImportContract(
         name=table.get("name", ""),
         source_modules=FrozenOrderedSet(
-            map(module_name, table.get("source_modules", ()))
+            module_name(name) for name in table.get("source_modules", ())
         ),
         forbidden_modules=FrozenOrderedSet(
-            map(module_name, table.get("forbidden_modules", ()))
+            module_name(name) for name in table.get("forbidden_modules", ())
         ),
         options=ImportOptions(
             indirect=IndirectImports.ALLOW
@@ -283,10 +284,14 @@ def import_contract(table: ImportContractTable) -> ImportContract:
                 IgnoreAlert.ERROR,
             ),
         ),
-        modules=FrozenOrderedSet(map(module_name, table.get("modules", ()))),
+        modules=FrozenOrderedSet(
+            module_name(name) for name in table.get("modules", ())
+        ),
         ignore_imports=FrozenOrderedSet(table.get("ignore_imports", ())),
         kind=table.get("type"),
-        containers=FrozenList(map(module_name, table.get("containers", ()))),
+        containers=FrozenList(
+            module_name(name) for name in table.get("containers", ())
+        ),
         layer_settings=LayerSettings(
             coverage=LayerCoverage.EXHAUSTIVE
             if table.get("exhaustive")
@@ -302,9 +307,11 @@ def import_linter(table: ImportLinterTable) -> ImportLinter:
             module_name(root) if (root := table.get("root_package")) else None
         ),
         root_packages=FrozenList(
-            map(module_name, table.get("root_packages", ())),
+            (module_name(name) for name in table.get("root_packages", ())),
         ),
-        contracts=FrozenList(map(import_contract, table.get("contracts", ()))),
+        contracts=FrozenList(
+            import_contract(contract) for contract in table.get("contracts", ())
+        ),
     )
 
 
@@ -336,12 +343,15 @@ def python_tools(tables: ToolTables) -> PythonTools:
     found_ruff = tables.get("ruff")
     found_basedpyright = tables.get("basedpyright")
     standards = tables.get("standards", StandardsTable())
+    sources = uv_sources(tables.get("uv", UvTable()))
     return PythonTools(
         test_tools=FrozenOrderedSet(standards.get("test_tools", ())),
         interfaces=FrozenList(
-            map(module_name, standards.get("interfaces", ())),
+            (module_name(name) for name in standards.get("interfaces", ())),
         ),
-        pure=FrozenList(map(module_name, standards.get("pure", ()))),
+        pure=FrozenList(
+            module_name(name) for name in standards.get("pure", ())
+        ),
         role=standards.get("role"),
         record_decorators=FrozenOrderedSet(
             standards.get("record_decorators", ())
@@ -358,7 +368,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
             tables.get("importlinter", ImportLinterTable()),
         ),
         vulture=VultureConfiguration() if "vulture" in tables else None,
-        uv_sources=FrozenList(uv_sources(tables.get("uv", UvTable()))),
+        uv_sources=FrozenList(sources),
     )
 
 

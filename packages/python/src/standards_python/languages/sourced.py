@@ -149,10 +149,9 @@ def judge_sources[**P](
         *args: P.args,
         **kwargs: P.kwargs,
     ) -> Effect[Outcome, Malformed | MissingTypeStubsError]:
+        inspect_source = partial(judge, *args, **kwargs)
         return offload(
-            std.result.catching(MissingTypeStubsError)(
-                partial(judge, *args, **kwargs)
-            )
+            std.result.catching(MissingTypeStubsError)(inspect_source)
         )
 
     return pending

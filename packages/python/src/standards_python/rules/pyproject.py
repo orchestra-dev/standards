@@ -250,7 +250,8 @@ def load_pyproject(
         case None:
             return Ok(Pyproject())
         case Err(error):
-            return Err(error.at(path.as_posix()))
+            error_at_path = error.at(path.as_posix())
+            return Err(error_at_path)
         case _:
             return document
 

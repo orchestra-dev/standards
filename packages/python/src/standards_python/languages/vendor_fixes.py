@@ -140,12 +140,13 @@ def fix_displays(
 ) -> std.effect.Steps[None, Verdict | Malformed]:
     if not protected:
         return None
+    restricted = replace(scan, files=FrozenOrderedSet(protected))
     report = yield from offload(
         partial(
             scan_report,
             context,
             report_suffix="vendor-fix",
-            scan=replace(scan, files=FrozenOrderedSet(protected)),
+            scan=restricted,
             selected=("--filter", f"^{IMMUTABLE_LITERALS}$"),
         )
     )
@@ -174,15 +175,16 @@ def fixed(
     _ = yield from fix_displays(
         context, scan=general, protected=protected, texts=texts
     )
+    excluded = FrozenOrderedDict[str, FrozenOrderedSet[PurePosixPath]]((
+        (IMMUTABLE_LITERALS, FrozenOrderedSet(protected)),
+    ))
     verdict = yield from offload(
         partial(
             rules_fixed,
             context,
             scans=scans,
             exceptions=exceptions,
-            excluded=FrozenOrderedDict((
-                (IMMUTABLE_LITERALS, FrozenOrderedSet(protected)),
-            )),
+            excluded=excluded,
         )
     )
     return verdict

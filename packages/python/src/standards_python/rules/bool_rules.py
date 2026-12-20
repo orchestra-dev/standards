@@ -46,6 +46,7 @@ from standards_python.rules.source import (
     Finding,
     completed,
     dotted,
+    for_rules,
     guided_finding,
     parameters,
     unquoted,
@@ -357,10 +358,9 @@ def file_findings(
     tree = python_syntax(text)
     if tree is None:
         return
+    kinds = index(tree, path)
     found = FrozenList(
-        findings(
-            tree, kinds=index(tree, path), file=root / path, excluded=excluded
-        )
+        findings(tree, kinds=kinds, file=root / path, excluded=excluded)
     )
     if not found:
         return
@@ -400,12 +400,5 @@ def run(
             )
             for path, text in sources.items()
         ),
-        exceptions=replace(
-            exceptions,
-            entries=FrozenList(
-                entry
-                for entry in exceptions.entries
-                if entry.rule in BOOLEAN_RULE_IDS
-            ),
-        ),
+        exceptions=for_rules(exceptions, rules=BOOLEAN_RULE_IDS),
     )

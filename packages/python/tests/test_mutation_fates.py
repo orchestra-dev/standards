@@ -162,8 +162,11 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         )
     )
     assert work.selected == (stale,)
+    recorded = ok(
+        module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))
+    )
     found = reused(
-        ok(module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))),
+        recorded,
         work=work,
     )
     loaded = found.get(PurePosixPath("mutants/src/app.py.meta"))
@@ -260,16 +263,12 @@ def test_an_overrun_cannot_leave_reusable_mutant_observations(
     expected: OrderedSequence[Definition],
 ) -> None:
     target = definition()
-    assert (
-        FrozenList(
-            within_budget(
-                (target,),
-                durations=FrozenOrderedDict(((target.scope, seconds),)),
-                limit=120,
-            )
-        )
-        == expected
+    eligible = within_budget(
+        (target,),
+        durations=FrozenOrderedDict(((target.scope, seconds),)),
+        limit=120,
     )
+    assert FrozenList(eligible) == expected
 
 
 def test_recorded_membership_never_proves_unseen_functions() -> None:
@@ -338,12 +337,14 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         path=PurePosixPath("mutants/src/app.py"),
         line=5,
     )
-    assert ok(run(scanned_sources(tmp_path), core_limit=1)) == (
+    scanned = scanned_sources(tmp_path)
+    assert ok(run(scanned, core_limit=1)) == (
         PurePosixPath("mutants/src/app.py"),
     )
-    assert ok(
-        run(filtered_sources(tmp_path, findings=(rejection,)), core_limit=1)
-    ) == MutantFilterCounts(killed_by_types=1, same_bytecode=1, remaining=1)
+    filtered = filtered_sources(tmp_path, findings=(rejection,))
+    assert ok(run(filtered, core_limit=1)) == MutantFilterCounts(
+        killed_by_types=1, same_bytecode=1, remaining=1
+    )
     stored = meta.read_text(encoding="utf-8")
     assert "hash_by_function_name" in stored
     assert rejected in stored
@@ -368,12 +369,11 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
     metadata = ok(
         module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))
     )
-    scores = ok(
-        judge_mutmut(
-            MutmutRun(metadata=FrozenOrderedDict.of(metadata)),
-            definitions=(definition(),),
-        )
+    judged = judge_mutmut(
+        MutmutRun(metadata=FrozenOrderedDict.of(metadata)),
+        definitions=(definition(),),
     )
+    scores = ok(judged)
     assert FrozenList(
         (score.tally, score.killed_by_types) for score in scores
     ) == ((Tally(killed=1), 1),)

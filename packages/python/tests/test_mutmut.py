@@ -128,12 +128,13 @@ def test_an_untested_mutant_leaves_its_function_passing() -> None:
         "app.core.x_f__mutmut_3": 33,
     })
     found = definition(path, "f")
+    run = mutmut_run(
+        FrozenOrderedDict.of({
+            PurePosixPath(f"mutants/{path}.meta"): meta(codes)
+        })
+    )
     judged = judged_mutmut(
-        mutmut_run(
-            FrozenOrderedDict.of({
-                PurePosixPath(f"mutants/{path}.meta"): meta(codes)
-            })
-        ),
+        run,
         definitions=(found,),
     )
     (score,) = judged
@@ -208,10 +209,11 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
         "app.core.x_g__mutmut_1": 1,
         "app.core.x_f_more__mutmut_1": 1,
     })
+    defined = definition(PurePosixPath("src/app/core.py"), "f")
     assert FrozenList(
         function_results(
             codes,
-            definition=definition(PurePosixPath("src/app/core.py"), "f"),
+            definition=defined,
         )
     ) == (MutmutResult(key=KEY, status="survived"),)
 

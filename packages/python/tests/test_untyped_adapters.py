@@ -85,7 +85,8 @@ def test_every_call_is_checked_after_one_that_decodes_nothing() -> None:
     source = (
         f"{IMPORTS}print(1)\nfactory()(dict)\nadapter = TypeAdapter(dict)\n"
     )
-    assert next(iter(checked(source))).startswith(f"{PATH}:8: ")
+    findings = checked(source)
+    assert next(iter(findings)).startswith(f"{PATH}:8: ")
 
 
 def test_a_record_format_exception_covers_an_untyped_decoder() -> None:

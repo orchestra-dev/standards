@@ -117,12 +117,10 @@ def summary(groups):
 out.write(summary(runs))
 """
     assert FrozenList(reports(source)) == ("no-report-tables",)
-    assert not FrozenList(
-        reports(source.replace("len(item.errors)", "item.price"))
-    )
-    assert not FrozenList(
-        reports(source.replace("for n in line", "for n in fixed"))
-    )
+    prices = source.replace("len(item.errors)", "item.price")
+    assert not FrozenList(reports(prices))
+    fixed = source.replace("for n in line", "for n in fixed")
+    assert not FrozenList(reports(fixed))
 
 
 def test_exception_only_applies_to_the_named_output(tmp_path: Path) -> None:

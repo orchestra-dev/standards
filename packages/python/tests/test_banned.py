@@ -18,6 +18,8 @@ from standards_python.languages.python import DECODERS, STANDARD_MODULES
 from standards_python.rules import banned
 from standards_python.rules.items import sources_items
 
+FIRST: Final = PurePosixPath("src/a.py")
+SECOND: Final = PurePosixPath("src/b.py")
 SENTINEL: Final = "defensive-none-return-heavy"
 GUARD: Final = "isinstance-guard-raise"
 MESSAGE: Final = "swallows every error and returns a sentinel"
@@ -62,10 +64,12 @@ def banned_run(
     source: str = "",
 ) -> Outcome:
     sources = FrozenOrderedDict((path, source) for path in files)
+    records = schemas.known(DECODERS, wanted=ast_grep.wanted(report))
+    items = FrozenList(sources_items(sources))
     named = ast_grep.located(
         report,
-        items=FrozenList(sources_items(sources)),
-        records=schemas.known(DECODERS, wanted=ast_grep.wanted(report)),
+        items=items,
+        records=records,
     )
     return banned.run(
         ok(named),
@@ -105,7 +109,7 @@ def test_collections_imports_name_their_replacements(
     source: str,
     replacement: str,
 ) -> None:
-    outcome = banned_run("", (PurePosixPath("src/a.py"),), load(None), source)
+    outcome = banned_run("", (FIRST,), load(None), source)
     issue, summary = outcome.lines
     assert "no-collections-module" in issue
     assert replacement in issue
@@ -117,7 +121,7 @@ def test_each_restricted_name_in_a_grouped_import_gets_its_own_finding() -> (
 ):
     outcome = banned_run(
         "",
-        (PurePosixPath("src/a.py"),),
+        (FIRST,),
         load(None),
         "lazy from collections.abc import (\n    Iterator,\n    Mapping,\n    Set,\n)",
     )
@@ -132,7 +136,7 @@ def test_each_restricted_name_in_a_grouped_import_gets_its_own_finding() -> (
 def test_collections_protocols_and_unrelated_modules_pass() -> None:
     outcome = banned_run(
         "",
-        (PurePosixPath("src/a.py"),),
+        (FIRST,),
         load(None),
         (
             "from collections.abc import Callable, Generator, Iterable, Iterator\n"
@@ -145,15 +149,15 @@ def test_collections_protocols_and_unrelated_modules_pass() -> None:
 
 
 def test_a_rule_below_its_file_count_passes() -> None:
-    outcome = scanned(finding(PurePosixPath("src/a.py"), 2))
+    outcome = scanned(finding(FIRST, 2))
     assert outcome.lines == ("All checks passed",)
     assert outcome.status == 0
 
 
 def test_a_rule_at_its_file_count_reports_each_finding() -> None:
     outcome = scanned(
-        finding(PurePosixPath("src/a.py"), 2),
-        finding(PurePosixPath("src/a.py"), 9),
+        finding(FIRST, 2),
+        finding(FIRST, 9),
     )
     assert outcome.lines == (
         f"src/a.py:3:5: {SENTINEL} {MESSAGE}",
@@ -165,17 +169,17 @@ def test_a_rule_at_its_file_count_reports_each_finding() -> None:
 
 def test_the_file_count_is_per_file_and_per_rule() -> None:
     outcome = scanned(
-        finding(PurePosixPath("src/a.py"), 2),
-        finding(PurePosixPath("src/b.py"), 2),
-        finding(PurePosixPath("src/b.py"), 5, "return-none-guard-ladder"),
+        finding(FIRST, 2),
+        finding(SECOND, 2),
+        finding(SECOND, 5, "return-none-guard-ladder"),
     )
     assert outcome.lines == ("All checks passed",)
 
 
 def test_a_rule_fails_its_check_whatever_its_severity() -> None:
     outcome = scanned(
-        finding(PurePosixPath("src/a.py"), 2, GUARD, severity="info"),
-        finding(PurePosixPath("src/a.py"), 9, GUARD, severity="info"),
+        finding(FIRST, 2, GUARD, severity="info"),
+        finding(FIRST, 9, GUARD, severity="info"),
     )
     assert outcome.lines == (
         f"src/a.py:3:5: {GUARD} {MESSAGE}",
@@ -186,9 +190,7 @@ def test_a_rule_fails_its_check_whatever_its_severity() -> None:
 
 
 def test_a_rule_without_a_file_count_reports_its_first_finding() -> None:
-    outcome = scanned(
-        finding(PurePosixPath("src/a.py"), 0, "for-range-len", EMPTY_MAPPING)
-    )
+    outcome = scanned(finding(FIRST, 0, "for-range-len", EMPTY_MAPPING))
     assert outcome.lines == (
         f"src/a.py:1:5: for-range-len {MESSAGE}",
         "Found 1 issues",
@@ -198,12 +200,13 @@ def test_a_rule_without_a_file_count_reports_its_first_finding() -> None:
 def test_a_rule_with_metadata_but_no_file_count_reports_its_first_finding() -> (
     None
 ):
+    category = FrozenOrderedDict.of({"category": "banned"})
     outcome = scanned(
         finding(
-            PurePosixPath("src/a.py"),
+            FIRST,
             0,
             "for-range-len",
-            FrozenOrderedDict.of({"category": "banned"}),
+            category,
         ),
     )
     assert outcome.lines == (
@@ -214,8 +217,8 @@ def test_a_rule_with_metadata_but_no_file_count_reports_its_first_finding() -> (
 
 def test_an_exception_drops_the_findings_of_its_rule_in_its_paths() -> None:
     outcome = scanned(
-        finding(PurePosixPath("src/a.py"), 2),
-        finding(PurePosixPath("src/a.py"), 9),
+        finding(FIRST, 2),
+        finding(FIRST, 9),
         exceptions=entry("src/*.py", rule=f"{SENTINEL}"),
     )
     assert outcome.lines == ("All checks passed",)
@@ -223,8 +226,8 @@ def test_an_exception_drops_the_findings_of_its_rule_in_its_paths() -> None:
 
 def test_an_exception_of_another_rule_drops_nothing() -> None:
     outcome = scanned(
-        finding(PurePosixPath("src/a.py"), 2),
-        finding(PurePosixPath("src/a.py"), 9),
+        finding(FIRST, 2),
+        finding(FIRST, 9),
         exceptions=entry("src/*.py", rule="for-range-len"),
     )
     *_, summary = outcome.lines
@@ -232,7 +235,7 @@ def test_an_exception_of_another_rule_drops_nothing() -> None:
 
 
 def test_a_rule_exception_needs_a_finding_at_the_file_threshold() -> None:
-    path = PurePosixPath("src/a.py")
+    path = FIRST
     rule = f"{SENTINEL}"
     exceptions = load(
         entry("src/*.py", rule=rule) + entry(path.as_posix(), rule=rule)
@@ -273,9 +276,7 @@ def test_a_named_exception_excuses_only_the_python_items_it_names() -> None:
         f"{finding(PurePosixPath('src/a.py'), line, GUARD)}\n"
         for line in (2, 3, 6)
     )
-    outcome = banned_run(
-        report, (PurePosixPath("src/a.py"),), load(excepted), STORE
-    )
+    outcome = banned_run(report, (FIRST,), load(excepted), STORE)
     assert outcome.lines == (
         f"src/a.py:7:5: {GUARD} {MESSAGE}",
         "Found 1 issues",
@@ -290,9 +291,7 @@ def test_a_named_python_item_without_a_finding_is_stale() -> None:
         f"{finding(PurePosixPath('src/a.py'), line, GUARD)}\n"
         for line in (2, 3)
     )
-    outcome = banned_run(
-        report, (PurePosixPath("src/a.py"),), load(excepted), STORE
-    )
+    outcome = banned_run(report, (FIRST,), load(excepted), STORE)
     assert outcome.lines == (
         (
             f"exceptions.toml (src/a.py, {GUARD}): names `Store.drop`, which"

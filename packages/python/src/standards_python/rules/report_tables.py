@@ -257,9 +257,10 @@ class Rendering:
             )
             and len(call.args) >= MIN_COLUMNS
         ) or any(map(separator, call.args[1:-1])):
-            return any(map(self.measured, self.values(call.args)))
+            return any(self.measured(value) for value in self.values(call.args))
         return any(
-            columns(node) and any(map(self.measured, self.values((node,))))
+            columns(node)
+            and any(self.measured(value) for value in self.values((node,)))
             for node in self.values(call.args)
         )
 

@@ -20,6 +20,7 @@ GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 CLI_MAIN: Final = RuleId("cli-main")
 DIRECT_IO: Final = RuleId("direct-io")
 MCP_RUNTIME_ENTRY: Final = RuleId("mcp-runtime-entry")
+NESTED_CALLS: Final = RuleId("nested-calls")
 NESTED_EFFECT_RUN: Final = RuleId("nested-effect-run")
 THREAD_DISPATCH: Final = RuleId("asyncio-to-thread")
 ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
@@ -73,6 +74,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     ENUM_MEMBER_SET,
     IGNORED_COMPREHENSION,
     NESTED_FROZEN_CONVERSION,
+    NESTED_CALLS,
     HOST_FILESYSTEM_PATH,
     NO_REPORT_TABLES,
     IDENTICAL_RECORD_BRANCHES,

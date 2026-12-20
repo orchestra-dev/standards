@@ -199,12 +199,13 @@ def test_shell_typed_dicts_keep_external_boolean_fields(tmp_path: Path) -> None:
     file = tmp_path / "shell.py"
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
+    excluded = FrozenOrderedSet[RecordForm]((RecordForm.TYPED_DICT,))
     found = FrozenList(
         findings(
             tree,
             kinds=kinds,
             file=file,
-            excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,)),
+            excluded=excluded,
         )
     )
 

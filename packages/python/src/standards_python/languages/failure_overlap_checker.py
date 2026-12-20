@@ -150,7 +150,8 @@ def positioned(
     paths: OrderedMapping[Path, Path],
 ) -> Iterator[LocatedDiagnostic]:
     for item in diagnostics:
-        match paths.get(Path(item.get("file"))), item.get("range"):
+        file = Path(item.get("file"))
+        match paths.get(file), item.get("range"):
             case Path() as path, {"start": {"line": int() as line}}:
                 yield LocatedDiagnostic(
                     path=path,
@@ -171,8 +172,9 @@ def reported(
     paths: OrderedMapping[Path, Path],
 ) -> std.result.Steps[ProbeResults, Malformed]:
     def probes(decoded: TypeReport) -> ProbeResults:
+        diagnostics = positioned(decoded.get("generalDiagnostics"), paths=paths)
         indexed = grouped(
-            positioned(decoded.get("generalDiagnostics"), paths=paths),
+            diagnostics,
             by=location,
         )
         return FrozenOrderedDict(
@@ -286,7 +288,8 @@ def analyze_overlays(
     overlays: OrderedMapping[Path, str],
 ) -> Effect[ProbeResults, Malformed, Scope]:
     if not overlays:
-        return settled(Ok(FrozenOrderedDict()))
+        empty: ProbeResults = FrozenOrderedDict()
+        return settled(Ok(empty))
     match project_overlay(context, config=config, overlays=overlays):
         case Err(error):
             return settled(Err(error))

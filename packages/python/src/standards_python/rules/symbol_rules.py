@@ -30,6 +30,7 @@ from standards_python.rules import (
     enum_rules,
     host_paths,
     module_sentinels,
+    nested_calls,
     record_fields,
     record_variants,
     report_tables,
@@ -43,7 +44,7 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
-from standards_python.rules.source import Finding, completed
+from standards_python.rules.source import Finding, completed, for_rules
 lazy from standards_python.rules.type_applications import IndexSymbols
 
 
@@ -95,9 +96,10 @@ def read_enum_keys(
     root: PurePath,
     prepared: Prepare,
 ) -> string_dispatch.EnumKeys:
-    if file.is_relative_to(root) and (
-        source := prepared(PurePosixPath(file.relative_to(root)))
-    ):
+    if not file.is_relative_to(root):
+        return FrozenOrderedDict()
+    path = PurePosixPath(file.relative_to(root))
+    if source := prepared(path):
         return string_dispatch.enum_keys_in(source.tree, kinds=source.kinds)
     return FrozenOrderedDict()
 
@@ -131,6 +133,7 @@ def file_findings(
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),
         *module_sentinels.findings(tree, kinds=kinds),
+        *nested_calls.findings(tree, kinds=kinds, decorators=decorators),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *record_variants.findings(tree, kinds=kinds, files=declarations.files),
         *report_tables.findings(tree, kinds=kinds, path=source.file),
@@ -179,29 +182,21 @@ def run(
         ),
     )
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
+
+    def findings_at(path: PurePosixPath) -> FrozenList[Finding]:
+        source = prepared(path)
+        return FrozenList(
+            file_findings(
+                path,
+                source=source,
+                enum_keys=enum_keys,
+                declarations=declarations,
+                decorators=decorators,
+            )
+        )
+
     return completed(
         RULES,
-        found=FrozenOrderedDict(
-            (
-                path,
-                FrozenList(
-                    file_findings(
-                        path,
-                        source=prepared(path),
-                        enum_keys=enum_keys,
-                        declarations=declarations,
-                        decorators=decorators,
-                    )
-                ),
-            )
-            for path in sources
-        ),
-        exceptions=replace(
-            exceptions,
-            entries=FrozenList(
-                entry
-                for entry in exceptions.entries
-                if entry.rule in SYMBOL_RULE_IDS
-            ),
-        ),
+        found=FrozenOrderedDict((path, findings_at(path)) for path in sources),
+        exceptions=for_rules(exceptions, rules=SYMBOL_RULE_IDS),
     )

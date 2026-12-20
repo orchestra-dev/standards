@@ -45,16 +45,18 @@ def generated(tmp_path: Path) -> str:
             "app/pyproject.toml": PYPROJECT,
         }),
     )
+    exceptions = ok(exceptions_at(tmp_path))
     found = skills.taught(
         tmp_path,
         standards=str(tmp_path),
         loaders=FrozenOrderedDict.of({
             "python": partial(loaded, replace(LANGUAGE, formatter=None)),
         }),
-        exceptions=ok(exceptions_at(tmp_path)),
+        exceptions=exceptions,
         paths=FrozenList(),
     )
-    wanted = ok(skills.wanted(found, context=context(tmp_path)))
+    given = context(tmp_path)
+    wanted = ok(skills.wanted(found, context=given))
     return wanted.get(PurePosixPath(SKILL_MD), "")
 
 

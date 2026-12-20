@@ -219,23 +219,27 @@ def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
         if (module := parsed(path, text=text)) is not None
     )
     indexes = FrozenList(
-        (module, SymbolKinds(module, read=modules.get))
+        (
+            PurePosixPath(module.file),
+            module,
+            SymbolKinds(module, read=modules.get),
+        )
         for module in modules.values()
     )
     targets = FrozenOrderedDict(
         entry
-        for module, kinds in indexes
+        for _, module, kinds in indexes
         for entry in forwarders(module.tree, kinds=kinds)
     )
     return (
         FrozenList(
-            describe(PurePosixPath(module.file), finding=finding)
-            for module, kinds in indexes
+            describe(path, finding=finding)
+            for path, module, kinds in indexes
             for finding in scan(
                 module.tree,
                 scope=Scope(
                     bindings=BUILTINS,
-                    names=source(PurePosixPath(module.file)).module.parts,
+                    names=source(path).module.parts,
                     judge=partial(judge, kinds=kinds, targets=targets),
                 ),
             )

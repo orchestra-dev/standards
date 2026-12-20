@@ -29,12 +29,13 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
         message="",
         item=UNNAMED,
     )
+    matches = from_own_package(
+        FrozenList((match,)),
+        sources=FrozenOrderedDict.of({PATH: text}),
+    )
     return (
         next(
-            from_own_package(
-                FrozenList((match,)),
-                sources=FrozenOrderedDict.of({PATH: text}),
-            ),
+            matches,
             None,
         )
         is not None
@@ -240,12 +241,14 @@ def test_a_local_or_unverified_hook_keeps_both_rules(
 
 
 def test_a_cached_file_can_shadow_a_framework_package() -> None:
-    assert FrozenList(
-        widget_findings(
-            "from PySide6.QtWidgets import QWidget",
-            unchecked=FrozenList((PurePosixPath("src/PySide6/QtWidgets.py"),)),
-        )
-    ) == ("structural-inheritance", "too-few-public-methods")
+    found = widget_findings(
+        "from PySide6.QtWidgets import QWidget",
+        unchecked=FrozenList((PurePosixPath("src/PySide6/QtWidgets.py"),)),
+    )
+    assert FrozenList(found) == (
+        "structural-inheritance",
+        "too-few-public-methods",
+    )
 
 
 def widget_findings(

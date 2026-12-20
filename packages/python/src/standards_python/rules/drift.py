@@ -318,16 +318,20 @@ def unused_drift(
 def python_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     path = "pyproject.toml"
     standard_path = PYTHON_STANDARD
+    standard_document = recorded(
+        snapshot,
+        schema=PYPROJECT,
+        source=snapshot.standards.get(standard_path),
+    )
     standard = yield from load_pyproject(
-        recorded(
-            snapshot,
-            schema=PYPROJECT,
-            source=snapshot.standards.get(standard_path),
-        ),
+        standard_document,
         path=PurePosixPath(standard_path),
     )
+    project_document = recorded(
+        snapshot, schema=PYPROJECT, source=snapshot.project.get(path)
+    )
     project = yield from load_pyproject(
-        recorded(snapshot, schema=PYPROJECT, source=snapshot.project.get(path)),
+        project_document,
     )
     return FrozenList(
         pyproject_drift(
@@ -404,10 +408,13 @@ def packaged_contract(
         )
 
     def with_module_root(module: ModuleName) -> ModuleName:
-        return module_name(with_root(str(module)))
+        adjusted = with_root(str(module))
+        return module_name(adjusted)
 
     def with_arrow(imports: str) -> str:
-        return " -> ".join(map(with_root, imports.split(" -> ")))
+        return " -> ".join(
+            with_root(module) for module in imports.split(" -> ")
+        )
 
     return ImportContract(
         kind=contract.kind,

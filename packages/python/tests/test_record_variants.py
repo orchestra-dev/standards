@@ -76,12 +76,11 @@ def reported(root: Path, *, records: str, consumer: str) -> FrozenList[Finding]:
     _ = (root / "pyproject.toml").write_text("")
     _ = (root / "records.py").write_text(records)
     _ = (root / "selection.py").write_text(consumer)
-    result = ok(
-        symbol_rules_judged(
-            context(root),
-            files=(PurePosixPath("records.py"), PurePosixPath("selection.py")),
-        )
+    judged = symbol_rules_judged(
+        context(root),
+        files=(PurePosixPath("records.py"), PurePosixPath("selection.py")),
     )
+    result = ok(judged)
     return FrozenList(result.findings)
 
 

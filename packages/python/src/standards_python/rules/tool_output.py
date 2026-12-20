@@ -71,12 +71,17 @@ def junit_cases(element: XmlElement) -> FrozenList[XmlElement]:
     ))
 
 
+def reported_path(file: str, *, root: PurePath) -> PurePosixPath:
+    path = relative(file, cwd=root.as_posix())
+    return PurePosixPath(path)
+
+
 def case_scope(case: XmlElement, *, root: PurePath) -> ScopeName | None:
     file = case.attribute("file")
     name, _, _ = case.attribute("name").partition("[")
     if not file or not name:
         return None
-    path = PurePosixPath(relative(file, cwd=root.as_posix()))
+    path = reported_path(file, root=root)
     module = ".".join(path.with_suffix("").parts)
     owner = case.attribute("classname")
     if owner and owner != module and not owner.startswith(f"{module}."):
@@ -126,7 +131,7 @@ def failed_case(
     return Finding(
         rule=f"pytest:{outcome.tag}",
         message=f"{test}: {outcome.attributes.get('message', '')}",
-        path=PurePosixPath(relative(file, cwd=root.as_posix()))
+        path=reported_path(file, root=root)
         if (file := found.get("file"))
         else None,
         line=int(line) + 1 if line and line.isdigit() else None,

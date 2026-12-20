@@ -26,7 +26,7 @@ from ast import (
     iter_child_nodes,
 )
 from enum import Enum, auto
-from itertools import chain, islice
+from itertools import islice
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
@@ -107,7 +107,7 @@ def initialized(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
 
 def scoped(node: AST, *, outer: Bindings) -> Bindings:
     nodes = FrozenList(lexical_nodes(node))
-    counts = tally(chain.from_iterable(map(unbound_names, nodes)))
+    counts = tally(name for current in nodes for name in unbound_names(current))
     shadowed = FrozenOrderedDict((name, "") for name in counts)
     imported = declarations_in(node)
     bindings = (
@@ -141,7 +141,11 @@ def statements(node: AST) -> OrderedSequence[AST]:
 
 
 def declarations_in(node: AST) -> Iterator[tuple[str, str]]:
-    return chain.from_iterable(map(declarations, statements(node)))
+    return (
+        entry
+        for statement in statements(node)
+        for entry in declarations(statement)
+    )
 
 
 def resolved_nodes(

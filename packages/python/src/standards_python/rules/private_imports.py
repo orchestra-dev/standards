@@ -74,11 +74,12 @@ def module_packages(
     *,
     manifests: OrderedSet[PurePosixPath],
 ) -> OrderedMapping[str, FrozenOrderedSet[Package]]:
+    def owned_name(path: PurePosixPath, *, package: Package) -> str:
+        relative = path.relative_to(package.directory.parent)
+        return str(source(relative).module)
+
     sources = FrozenList(
-        (
-            str(source(path.relative_to(package.directory.parent)).module),
-            package,
-        )
+        (owned_name(path, package=package), package)
         for path in files
         if PYTHON_CODE.side(path) == "sources"
         if (
@@ -154,9 +155,10 @@ def allowed_import(
     owners = modules.get(ruff_target(finding) or "")
     if owners is None or len(owners) != 1:
         return False
+    owner = next(iter(owners))
     return test_owns(
         finding.path,
-        owner=next(iter(owners)),
+        owner=owner,
         packages=packages,
         manifests=manifests,
     )
@@ -219,12 +221,14 @@ def missed_imports(
     reported = FrozenOrderedSet(
         (item.path, item.line, ruff_target(item)) for item in found
     )
+
+    def within_project(path: PurePosixPath) -> PurePosixPath:
+        return path.relative_to(project_of(path, manifests=manifests))
+
     seen = FrozenOrderedSet(
         (path, line, target)
         for path, text in sources.items()
-        for line, target in import_targets(
-            path.relative_to(project_of(path, manifests=manifests)), text=text
-        )
+        for line, target in import_targets(within_project(path), text=text)
         if (path, line, target) not in reported
         if crossed(
             path,

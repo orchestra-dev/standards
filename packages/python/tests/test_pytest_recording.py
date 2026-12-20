@@ -22,6 +22,7 @@ from standards_testkit.shells import context, declared
 from standards_testkit.verdicts import ran
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.runtime import run
+lazy from checks.plan.declaration import Context
 
 from standards_python.languages.mutmut_recording import recorded_coverage
 
@@ -113,12 +114,31 @@ def tracked_lease(repository: pygit2.Repository) -> TreeRun:
     )
     for folder in scratch.folders():
         Path(folder).mkdir(parents=True)
+    venv = PurePosixPath(Path(executable).parent.parent)
     return tree_run(
         PurePosixPath(tracked.root),
-        venv=PurePosixPath(Path(executable).parent.parent),
+        venv=venv,
         scratch=scratch,
         plugins=None,
     )
+
+
+def assert_requested_tests(begun: Context) -> None:
+    selected = (
+        "tests/nested/test_nested.py::test_nested",
+        "tests/test_demo.py::test_other",
+        "tests/test_demo.py::test_value",
+    )
+    missing = "tests/test_demo.py::missing"
+    verdict = ran(
+        declared("python", check="test", given=begun),
+        given=begun,
+        selected=(*selected, missing),
+    )
+    assert verdict.status == Passed()
+    assert verdict.unrun == FrozenOrderedDict((
+        (missing, Reason(text=f"pytest collects no test {missing}")),
+    ))
 
 
 def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
@@ -138,21 +158,7 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
         ),
         open_tree=partial(nullcontext, lease),
     )
-    selected = (
-        "tests/nested/test_nested.py::test_nested",
-        "tests/test_demo.py::test_other",
-        "tests/test_demo.py::test_value",
-    )
-    missing = "tests/test_demo.py::missing"
-    verdict = ran(
-        declared("python", check="test", given=begun),
-        given=begun,
-        selected=(*selected, missing),
-    )
-    assert verdict.status == Passed()
-    assert verdict.unrun == FrozenOrderedDict((
-        (missing, Reason(text=f"pytest collects no test {missing}")),
-    ))
+    assert_requested_tests(begun)
     candidates = (
         Candidate(
             key="value_1",
@@ -161,7 +167,8 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
             replacement="43",
         ),
     )
-    found = ok(run(recorded_coverage(begun, candidates), core_limit=1))
+    coverage = recorded_coverage(begun, candidates)
+    found = ok(run(coverage, core_limit=1))
     assert found is not None
     assert found.profile == "standards-full"
     assert found.collected == FrozenOrderedSet((
@@ -174,17 +181,10 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
     )
 
     write(project / "demo.py", text="def value():\n    return 43\n")
-    assert (
-        ok(
-            run(
-                recorded_coverage(
-                    context(project, environment=environment), candidates
-                ),
-                core_limit=1,
-            )
-        )
-        is None
+    after_edit = recorded_coverage(
+        context(project, environment=environment), candidates
     )
+    assert ok(run(after_edit, core_limit=1)) is None
 
 
 def write_nested_property(project: Path) -> None:

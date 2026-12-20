@@ -53,15 +53,14 @@ def excepted(name: str) -> FrozenOrderedDict[str, str]:
 
 
 def found(root: Path, *, files: OrderedMapping[str, str]) -> FrozenList[str]:
-    return FrozenList(
-        reported_findings(
-            "python",
-            root=root,
-            files=files,
-            rules=FrozenOrderedSet(("no-print",)),
-            tools=SUBPROCESSES,
-        )
+    reported = reported_findings(
+        "python",
+        root=root,
+        files=files,
+        rules=FrozenOrderedSet(("no-print",)),
+        tools=SUBPROCESSES,
     )
+    return FrozenList(reported)
 
 
 def test_a_project_rule_reports_its_findings(tmp_path: Path) -> None:

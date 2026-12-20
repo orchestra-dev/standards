@@ -84,10 +84,11 @@ def member_manifests(
     ) -> Steps[tuple[Path, Pyproject], Malformed]:
         place = yield from canonical(path)
         declared = yield from offload(partial(pyproject_loaded, path))
+        relative = PurePosixPath(top.relative_to(place, walk_up=True))
         return place, inherited(
             declared,
             root=shared,
-            folder=PurePosixPath(top.relative_to(place, walk_up=True)),
+            folder=relative,
         )
 
     loaded = yield from collected(
@@ -161,9 +162,8 @@ def git_pins(
     if not names:
         return FrozenList()
     lock = yield from lock_of(context)
-    text = yield from offload(
-        partial(readable, lock.parent, path=Path(lock.name))
-    )
+    filename = Path(lock.name)
+    text = yield from offload(partial(readable, lock.parent, path=filename))
 
     def at_lock(error: Malformed) -> Malformed:
         return error.at(str(lock))
@@ -213,7 +213,8 @@ def git_pyproject(
                 ),
             ),
         )
-    return load_pyproject(decode_pyproject(text.decode()), path=path)
+    document = decode_pyproject(text.decode())
+    return load_pyproject(document, path=path)
 
 
 @do
@@ -224,11 +225,13 @@ def trusted_cores(
     found = yield from dependencies(context, own=own)
     pins = yield from git_pins(context, own=own)
     cache = (yield from offload(partial(uv_cache, context))) if pins else ""
-    databases = (
-        (yield from sorted_paths(partial(Path(cache).glob, GIT_DATABASES)))
-        if cache
-        else FrozenList()
-    )
+    if cache:
+        directory = Path(cache)
+        databases = yield from sorted_paths(
+            partial(directory.glob, GIT_DATABASES)
+        )
+    else:
+        databases = FrozenList[Path]()
     loaded = yield from collected((
         *(
             offload(partial(pyproject_loaded, dependency))

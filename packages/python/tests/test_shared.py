@@ -41,10 +41,11 @@ def exceptions(given: Context) -> Check:
         defer(policed),
         standard=python.STANDARD_POLICY,
     )
+    scan = partial(defer(python.scanned), files=())
     first, *_ = repository_checks(
         given,
         policy=policy,
-        scan=partial(defer(python.scanned), files=()),
+        scan=scan,
     )
     return first
 
@@ -73,7 +74,8 @@ def test_exceptions_reads_the_sources_and_the_exceptions_of_the_project(
     )
     track(root / "exceptions.toml")
     given = context(root)
-    assert isinstance(ran(exceptions(given), given=given).status, Failed)
+    verdict = ran(exceptions(given), given=given)
+    assert isinstance(verdict.status, Failed)
     found = log(given, check="exceptions")
     assert "app.py:1: " in found
     assert "exceptions.toml (gone.py, comment)" in found
@@ -82,7 +84,8 @@ def test_exceptions_reads_the_sources_and_the_exceptions_of_the_project(
 def test_exceptions_reports_a_file_it_cannot_decode(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"pyproject.toml": "[tool\n"}))
     given = context(root)
-    assert isinstance(ran(exceptions(given), given=given).status, Failed)
+    verdict = ran(exceptions(given), given=given)
+    assert isinstance(verdict.status, Failed)
     (line,) = log(given, check="exceptions").splitlines()
     assert line.startswith("exceptions: ")
     assert "pyproject.toml" in line
@@ -92,7 +95,8 @@ def test_exceptions_reports_a_file_it_cannot_decode(root: Path) -> None:
 def test_exceptions_reports_a_source_that_is_not_utf8(root: Path) -> None:
     _ = (root / "app.py").write_bytes(b'VALUE = "\xe9"\n')
     given = context(root)
-    assert isinstance(ran(exceptions(given), given=given).status, Failed)
+    verdict = ran(exceptions(given), given=given)
+    assert isinstance(verdict.status, Failed)
     diagnostic = log(given, check="exceptions")
     assert "app.py is not UTF-8:" in diagnostic
     assert "at byte 9" in diagnostic

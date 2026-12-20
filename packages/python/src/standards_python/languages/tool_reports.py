@@ -3,12 +3,12 @@ from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
 import std.result
-from checks.base.values import Finding, relative
+from checks.base.values import Finding
 from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.schema import Malformed
 
-from standards_python.rules.tool_output import RuffViolation
+from standards_python.rules.tool_output import RuffViolation, reported_path
 
 REPORTED: Final = FrozenOrderedSet(("error", "warning"))
 
@@ -49,9 +49,7 @@ class TypeReport(TypedDict, extra_items=JsonValue):
 def ruff_violation(root: Path, *, found: RuffFinding) -> RuffViolation:
     location = found.get("location")
     return RuffViolation(
-        path=PurePosixPath(
-            relative(found.get("filename"), cwd=root.as_posix())
-        ),
+        path=reported_path(found.get("filename"), root=root),
         line=location.get("row") if location else None,
         column=location.get("column") if location else None,
         code=found.get("code"),
@@ -76,10 +74,7 @@ def ruff_violations(
 
 
 def ruff_scanned(listing: str, *, root: Path) -> Iterator[PurePosixPath]:
-    return (
-        PurePosixPath(relative(path, cwd=root.as_posix()))
-        for path in listing.splitlines()
-    )
+    return (reported_path(path, root=root) for path in listing.splitlines())
 
 
 def line_of(span: Span | None) -> int | None:
@@ -93,7 +88,7 @@ def diagnosed(root: Path, *, found: Diagnostic) -> Finding:
     return Finding(
         rule=found.get("rule") or "types",
         message=found.get("message"),
-        path=PurePosixPath(relative(found.get("file"), cwd=root.as_posix())),
+        path=reported_path(found.get("file"), root=root),
         line=line_of(found.get("range")),
     )
 

@@ -270,14 +270,16 @@ def run(
     exceptions: Exceptions,
     standard: OrderedSequence[str],
 ) -> Outcome:
-    shell = FrozenOrderedSet(shell_paths(pyproject, paths=FrozenList(sources)))
+    paths = FrozenList(sources)
+    shell = FrozenOrderedSet(shell_paths(pyproject, paths=paths))
+    found = check(
+        FrozenOrderedDict(
+            (path, text) for path, text in sources.items() if path in shell
+        ),
+        known=FrozenOrderedSet((*standard, *own_packages(pyproject))),
+    )
     return completed(
         GUARDED_VENDOR_CALLS,
-        found=check(
-            FrozenOrderedDict(
-                (path, text) for path, text in sources.items() if path in shell
-            ),
-            known=FrozenOrderedSet((*standard, *own_packages(pyproject))),
-        ),
+        found=found,
         exceptions=exceptions,
     )

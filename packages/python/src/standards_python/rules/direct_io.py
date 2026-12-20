@@ -314,12 +314,13 @@ def advice(api: str) -> str:
 
 
 def diagnostic(node: Call, *, api: str, names: OrderedSequence[str]) -> Finding:
+    guidance = replace(EFFECT, note=advice(api))
     return replace(
         guided_finding(
             node,
             rule=DIRECT_IO,
             message=f"`{api}` does I/O outside an async body",
-            guide=replace(EFFECT, note=advice(api)),
+            guide=guidance,
         ),
         item=item_at(names),
     )
@@ -398,11 +399,12 @@ def scan_function(
     ):
         if value is not None:
             yield from scan(value, scope=header)
+    bindings = scoped_bindings(
+        node, outer=scope.lexical_parent(), annotations=scope.bindings
+    )
     body = replace(
         scope,
-        bindings=scoped_bindings(
-            node, outer=scope.lexical_parent(), annotations=scope.bindings
-        ),
+        bindings=bindings,
         names=names,
         execution=execution(node, bindings=scope.bindings),
         outside_class=None,
@@ -422,11 +424,12 @@ def scan_lambda(node: Lambda, *, scope: Scope) -> Iterator[Finding]:
     for value in (*node.args.defaults, *node.args.kw_defaults):
         if value is not None:
             yield from scan(value, scope=scope)
+    bindings = scoped_bindings(node, outer=scope.lexical_parent())
     yield from scan(
         node.body,
         scope=replace(
             scope,
-            bindings=scoped_bindings(node, outer=scope.lexical_parent()),
+            bindings=bindings,
             execution=Execution.SYNC,
             outside_class=None,
         ),
@@ -451,10 +454,11 @@ def scan_class(node: ClassDef, *, scope: Scope) -> Iterator[Finding]:
     header = replace(scope, names=FrozenList((*scope.names, node.name)))
     for value in (*node.decorator_list, *node.bases, *node.keywords):
         yield from scan(value, scope=header)
+    parent = scope.lexical_parent()
     body = replace(
         header,
-        bindings=scoped_bindings(node, outer=scope.lexical_parent()),
-        outside_class=scope.lexical_parent(),
+        bindings=scoped_bindings(node, outer=parent),
+        outside_class=parent,
     )
     for statement in node.body:
         yield from scan(statement, scope=body)
@@ -467,9 +471,10 @@ def scan_comprehension(
 ) -> Iterator[Finding]:
     first, *_ = node.generators
     yield from scan(first.iter, scope=scope)
+    bindings = scoped_bindings(node, outer=scope.lexical_parent())
     scoped = replace(
         scope,
-        bindings=scoped_bindings(node, outer=scope.lexical_parent()),
+        bindings=bindings,
         outside_class=None,
     )
     for child in iter_child_nodes(node):
@@ -836,12 +841,13 @@ def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
         note = CLEANUP.get(api, ACQUIRE)
     else:
         return
+    guidance = replace(LIFETIME, note=note)
     yield replace(
         guided_finding(
             node,
             rule=ACQUIRE_IN_WITH,
             message=message,
-            guide=replace(LIFETIME, note=note),
+            guide=guidance,
         ),
         item=item_at(scope.names),
     )

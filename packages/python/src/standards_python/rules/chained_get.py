@@ -217,8 +217,9 @@ def declared_chain(
     kinds: SymbolKinds,
     decorators: OrderedSet[str],
 ) -> bool:
+    keys = (next(iter(access.args)) for access in calls)
     if not all(map(has_mapping_arguments, calls)) or all(
-        isinstance(next(iter(access.args)), Constant) for access in calls
+        isinstance(key, Constant) for key in keys
     ):
         return False
     (_, *inner) = calls
@@ -265,9 +266,10 @@ def findings(
     calls = FrozenList(head_gets(tree))
     continued = FrozenOrderedSet(get_receiver(call) for call in calls)
     for call in calls:
-        if call not in continued and not typed_index(
-            FrozenList(accesses(call)), kinds=kinds, decorators=decorators
-        ):
+        if call in continued:
+            continue
+        chain = FrozenList(accesses(call))
+        if not typed_index(chain, kinds=kinds, decorators=decorators):
             yield guided_finding(
                 call,
                 rule=CHAINED_DICT_GET,

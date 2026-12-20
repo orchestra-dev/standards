@@ -175,20 +175,21 @@ def process_calls(path: RepoPath, *, text: str) -> Iterator[Match]:
     file = PurePosixPath(str(path))
     match parsed_module(text, filename=str(path)):
         case Ok(tree):
+            judge = partial(
+                judge_process,
+                pytester=FrozenOrderedSet(
+                    call
+                    for node in walk(tree)
+                    if isinstance(node, FunctionDef | AsyncFunctionDef)
+                    for call in pytester_calls(node)
+                ),
+            )
             found = scan(
                 tree,
                 scope=Scope(
                     bindings=FrozenOrderedDict(),
-                    names=FrozenList(source(file).module.parts),
-                    judge=partial(
-                        judge_process,
-                        pytester=FrozenOrderedSet(
-                            call
-                            for node in walk(tree)
-                            if isinstance(node, FunctionDef | AsyncFunctionDef)
-                            for call in pytester_calls(node)
-                        ),
-                    ),
+                    names=source(file).module.parts,
+                    judge=judge,
                 ),
             )
             yield from (
@@ -321,9 +322,8 @@ def module_imports(
     layout: ModuleLayout,
     included: OrderedSet[RepoPath],
 ) -> Iterator[tuple[SymbolId, SymbolId]]:
-    roots = FrozenOrderedSet(
-        map(PurePosixPath, search_roots(str(module.path), layout=layout))
-    )
+    directories = search_roots(str(module.path), layout=layout)
+    roots = FrozenOrderedSet(map(PurePosixPath, directories))
     for imported in module.imports:
         owners = (
             imported.users.symbols
@@ -472,7 +472,7 @@ def expand_routes(
 ) -> Routes:
     following = FrozenOrderedDict(
         (target, FrozenList((*route, target)))
-        for node, route in reversed(FrozenList(frontier.items()))
+        for node, route in reversed(frontier.items())
         for target in graph.edges.get(node, ())
         if target not in seen
     )
@@ -536,10 +536,12 @@ def evaluate(
     shell: OrderedSet[PurePosixPath],
     suites: OrderedSet[PurePosixPath] = NO_SUITES,
 ) -> FrozenList[tuple[PurePosixPath, Finding]]:
-    indexed = FrozenOrderedDict(
-        (path, text)
+    paths = (
+        (parse_path(file.as_posix()), text)
         for file, text in sorted(sources.items())
-        if isinstance(path := parse_path(file.as_posix()), RepoPath)
+    )
+    indexed = FrozenOrderedDict(
+        (path, text) for path, text in paths if isinstance(path, RepoPath)
     )
     modules = FrozenOrderedDict(
         (path, module)

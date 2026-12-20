@@ -56,8 +56,9 @@ class RecordedTree:
         )
 
     def code(self, code: Code) -> LocatedCode:
+        file = self.path(Path(code.co_filename))
         return LocatedCode(
-            co_filename=str(self.path(Path(code.co_filename))),
+            co_filename=str(file),
             co_name=code.co_name,
             co_firstlineno=code.co_firstlineno,
         )
@@ -66,8 +67,8 @@ class RecordedTree:
         return replace(
             entry,
             path=self.path(entry.path),
-            codes=FrozenList(map(self.code, entry.codes)),
-            opened=FrozenOrderedSet(map(self.path, entry.opened)),
+            codes=FrozenList(self.code(code) for code in entry.codes),
+            opened=FrozenOrderedSet(self.path(path) for path in entry.opened),
         )
 
 
@@ -155,15 +156,16 @@ def pytest_configure(config: pytest.Config) -> None:
     librarian = Librarian.at(tree.checkout, environment=environ)
     if librarian is None:
         return
+    save_recording = partial(
+        save,
+        tree=tree,
+        librarian=librarian,
+        config=config,
+        output=Path(output),
+    )
     start_recording(
         config,
-        save=partial(
-            save,
-            tree=tree,
-            librarian=librarian,
-            config=config,
-            output=Path(output),
-        ),
+        save=save_recording,
     )
 
 

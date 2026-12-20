@@ -42,4 +42,5 @@ def test_a_source_iterator_stops_after_the_requested_path() -> None:
         yield CORE
         raise AssertionError
 
-    assert next(sided(paths(), side="sources")) == CORE
+    sources = sided(paths(), side="sources")
+    assert next(sources) == CORE
