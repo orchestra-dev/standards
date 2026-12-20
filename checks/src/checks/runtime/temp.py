@@ -1,13 +1,15 @@
 from contextlib import contextmanager, suppress
 from os import getpid, kill
 from pathlib import Path
-from tempfile import gettempdir, mkdtemp
+from tempfile import gettempdir
 from time import time
 from typing import Final, final
 lazy from collections.abc import Generator
 
+from std.files import allocate_directory
 from std.record import record
-from std.result import Err, catching
+from std.result import Err, catching, raised
+from std.runtime import run
 lazy from std.collections import OrderedMapping
 
 from checks.runtime.process import removed
@@ -63,8 +65,14 @@ def base_of(environment: OrderedMapping[str, str]) -> Path:
     return Path(environment.get(TMPDIR) or gettempdir())
 
 
+def retained_logs(*, base: Path | None, prefix: str) -> Path:
+    return raised(
+        run(allocate_directory(prefix=prefix, inside=base), core_limit=1)
+    )
+
+
 def made(base: Path) -> RunRoot:
-    folder = Path(mkdtemp(prefix=f"{PREFIX}{getpid()}-", dir=base))
+    folder = retained_logs(prefix=f"{PREFIX}{getpid()}-", base=base)
     root = RunRoot(folder=folder, temp=folder / TEMP)
     root.temp.mkdir()
     return root
@@ -88,5 +96,5 @@ def owned(base: Path) -> Generator[RunRoot]:
 
 def logs_in(root: RunRoot | None, *, name: str) -> Path:
     if root is None:
-        return Path(mkdtemp())
-    return Path(mkdtemp(prefix=f"{name}.", dir=root.folder))
+        return retained_logs(prefix="tmp", base=None)
+    return retained_logs(prefix=f"{name}.", base=root.folder)

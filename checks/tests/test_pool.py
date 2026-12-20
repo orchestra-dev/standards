@@ -47,6 +47,20 @@ def test_a_run_takes_the_free_slots_it_wants_and_waits_for_one(
         assert again == 3
 
 
+def test_a_later_open_failure_releases_the_slots_already_taken(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "1").mkdir()
+    with pytest.raises(IsADirectoryError), granted(tmp_path, size=2):
+        pass
+
+    def unavailable(_: float) -> None:
+        pytest.fail("the first slot stayed locked")
+
+    with granted(tmp_path, size=1, pause=unavailable) as jobs:
+        assert jobs == 1
+
+
 def test_the_pool_is_one_slot_per_core(tmp_path: Path) -> None:
     with granted(tmp_path) as jobs:
         assert jobs == cores() >= 1

@@ -7,7 +7,7 @@ from json import dumps
 from operator import contains
 from pathlib import Path, PurePath, PurePosixPath
 from sys import executable
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory
 from typing import (
     Final,
     Never,
@@ -88,7 +88,7 @@ from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.package import Formatter, Package, Readers, Teaching
-from checks.runtime.process import appended, captured, invoked, kept, removed
+from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.units import Interface
 from std.codec import as_type, json
@@ -764,9 +764,11 @@ def installed_tools(context: Context, *, log: Path) -> Path | Verdict:
     if npm is None:
         return NO_NPM
     folder.parent.mkdir(parents=True, exist_ok=True)
-    fresh = Path(mkdtemp(prefix=f"{folder.name}.", dir=folder.parent))
     source = HOME / TOOLS
-    try:
+    with TemporaryDirectory(
+        prefix=f"{folder.name}.", dir=folder.parent
+    ) as directory:
+        fresh = Path(directory)
         carried(source, target=fresh, name=MANIFEST)
         carried(source, target=fresh, name=LOCK)
         install = (npm, "ci", "--prefix", str(fresh), "--no-audit", "--no-fund")
@@ -780,8 +782,6 @@ def installed_tools(context: Context, *, log: Path) -> Path | Verdict:
                 status=Failed(reason=Reason(text=f"npm ci of {TOOLS} failed")),
             )
         renamed(fresh, folder=folder)
-    finally:
-        removed(fresh)
     return folder
 
 

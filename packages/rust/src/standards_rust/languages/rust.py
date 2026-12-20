@@ -6,10 +6,11 @@ from importlib import resources
 from os import fdopen
 from pathlib import Path, PurePosixPath
 from secrets import randbits
-from tempfile import mkdtemp, mkstemp
-from typing import Final, NotRequired, Protocol, TypedDict, final
+from tempfile import mkstemp
+from typing import Final, Never, NotRequired, Protocol, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.effect
 from checks.base.exceptions import FLAKY
 from checks.base.git_index import listed
 from checks.base.pins import PinName
@@ -66,6 +67,8 @@ from std.collections import (
     OrderedSequence,
     grouped,
 )
+from std.effect import threaded
+from std.files import allocate_directory
 from std.record import record
 from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
@@ -1505,9 +1508,9 @@ def mutants_run(
     context: Context,
     *,
     options: Iterable[str],
+    output: Path,
 ) -> Verdict:
     log = log_of(context, name="mutation")
-    output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
     environ = environment(context, extra=PROPTEST_GATE)
     status = appended(
         context,
@@ -1535,7 +1538,11 @@ def mutants_run(
     )
 
 
-def mutated(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
+def selected_mutants(
+    context: Context,
+    *,
+    selected: OrderedSequence[str],
+) -> FrozenList[str] | Verdict:
     absent = installed(context, MUTANTS, TESTER)
     if absent is not None:
         return absent
@@ -1543,10 +1550,36 @@ def mutated(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
         case Err(error):
             return undecoded(context, check="mutation", error=error)
         case configured:
-            return mutants_run(
-                context,
-                options=mutants_flags(configured.value, selected=selected),
+            return mutants_flags(configured.value, selected=selected)
+
+
+@std.effect.do
+def mutated(
+    context: Context,
+    *,
+    selected: OrderedSequence[str],
+) -> std.effect.Steps[Verdict, Never]:
+    match (
+        yield from threaded(
+            partial(selected_mutants, context, selected=selected)
+        )
+    ):
+        case Verdict() as verdict:
+            return verdict
+        case options:
+            pass
+    match (
+        yield from allocate_directory(
+            prefix="mutation.", inside=context.logs
+        ).merged()
+    ):
+        case OSError() as error:
+            return Verdict(status=Failed(reason=Reason(text=str(error))))
+        case output:
+            measured = yield from threaded(
+                partial(mutants_run, context, options=options, output=output)
             )
+            return measured
 
 
 def unused_dependencies(context: Context) -> Verdict:
@@ -1933,7 +1966,7 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="mutation",
-            run=defer(mutated),
+            run=mutated,
             checkers=checkers_of(mutated),
             units=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),

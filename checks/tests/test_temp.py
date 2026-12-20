@@ -5,7 +5,7 @@ from typing import Final
 import pytest
 from std.collections import FrozenList
 
-from checks.runtime.temp import DAY, owned, owner_of, swept
+from checks.runtime.temp import DAY, logs_in, owned, owner_of, swept
 
 GONE: Final = 2**22 + 1
 
@@ -47,10 +47,11 @@ def test_a_run_with_no_logs_leaves_nothing(tmp_path: Path) -> None:
 def test_a_run_keeps_its_logs_and_removes_its_temp(tmp_path: Path) -> None:
     with owned(tmp_path) as root:
         _ = (root.temp / "pytest-0").mkdir()
-        _ = (root.folder / "a.1").mkdir()
+        folder = logs_in(root, name="a")
     (kept,) = tmp_path.iterdir()
     assert kept.name.startswith(f"checks-run-{getpid()}-")
-    assert [found.name for found in kept.iterdir()] == ["a.1"]
+    assert folder.name.startswith("a.")
+    assert FrozenList(kept.iterdir()) == (folder,)
 
 
 def interrupted(base: Path) -> None:
