@@ -31,6 +31,7 @@ from standards_python.rules import (
     module_sentinels,
     record_fields,
     record_variants,
+    report_tables,
     single_argument,
     specialise,
     string_dispatch,
@@ -121,6 +122,7 @@ def file_findings(
         *module_sentinels.findings(tree, kinds=kinds),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *record_variants.findings(tree, kinds=kinds, files=declarations.files),
+        *report_tables.findings(tree, kinds=kinds, path=source.file),
         *single_argument.findings(
             tree, kinds=kinds, parameters=declarations.single_parameters
         ),
