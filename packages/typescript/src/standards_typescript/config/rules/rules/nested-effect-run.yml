@@ -35,9 +35,9 @@ utils:
       - kind: function_expression
       - kind: arrow_function
   runner:
-    regex: '^run(Callback|Fork|Promise(Exit)?|Sync(Exit)?)(With)?$'
+    regex: "^run(Callback|Fork|Promise(Exit)?|Sync(Exit)?)(With)?$"
   constructor:
-    regex: '^(gen|fn|fnUntraced|sync|suspend|promise|tryPromise|flatMap|map|tap|forEach|catch|catchTag|andThen)$'
+    regex: "^(gen|fn|fnUntraced|sync|suspend|promise|tryPromise|flatMap|map|tap|forEach|catch|catchTag|andThen)$"
   namespace:
     kind: member_expression
     all:
@@ -96,11 +96,12 @@ utils:
                   - has: { field: parameters, has: { has: { field: pattern, pattern: $BUILD } } }
                   - has: { field: parameter, pattern: $BUILD }
                   - kind: statement_block
-                    has: { has: { kind: variable_declarator, has: { field: name, pattern: $BUILD } } }
+                    has:
+                      { has: { kind: variable_declarator, has: { field: name, pattern: $BUILD } } }
   curried:
     any:
       - kind: member_expression
-        has: { field: property, regex: 'With$' }
+        has: { field: property, regex: "With$" }
       - kind: identifier
         pattern: $RUN
         inside:
@@ -111,7 +112,7 @@ utils:
             has:
               stopBy: end
               matches: imported-runner
-              has: { field: name, regex: 'With$' }
+              has: { field: name, regex: "With$" }
   run:
     any:
       - matches: namespace
