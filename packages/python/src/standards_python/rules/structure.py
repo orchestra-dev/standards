@@ -114,7 +114,8 @@ def names_imported(
 ) -> Iterator[tuple[str, str]]:
     resolved = resolve(statement, origin=origin)
     for alias in statement.names:
-        name = str(resolved.child(module_name(alias.name)))
+        imported_name = resolved.child(module_name(alias.name))
+        name = str(imported_name)
         yield alias.asname or alias.name, name
 
 
@@ -362,7 +363,7 @@ def cognitive(node: AST, *, nesting: int) -> int:
             return (
                 score
                 if score is not None
-                else scored(FrozenList(iter_child_nodes(node)), nesting=nesting)
+                else scored(iter_child_nodes(node), nesting=nesting)
             )
 
 

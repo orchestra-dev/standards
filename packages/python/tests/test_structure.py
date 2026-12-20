@@ -23,11 +23,12 @@ def checked(
     paths: Iterable[PurePosixPath],
     texts: OrderedMapping[str, str],
 ) -> Outcome:
+    exceptions = load(texts.get("exceptions.toml"))
     return run(
         FrozenOrderedDict(
             (path, texts.get(path.as_posix(), "")) for path in paths
         ),
-        exceptions=load(texts.get("exceptions.toml")),
+        exceptions=exceptions,
     )
 
 

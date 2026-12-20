@@ -73,7 +73,8 @@ def teaching(
     guided: OrderedMapping[RuleId, Guided],
 ) -> Teaching:
     path = home / profile
-    source = raised(readable(home, path=PurePosixPath(profile)))
+    loaded = readable(home, path=PurePosixPath(profile))
+    source = raised(loaded)
     if source is None:
         raise FileNotFoundError(path)
     return Teaching(

@@ -33,7 +33,8 @@ async def canonical(path: Path) -> Ok[Path]:
 
 
 def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
-    return FrozenList(sorted(scan()))
+    paths = scan()
+    return FrozenList(sorted(paths))
 
 
 def sorted_paths(

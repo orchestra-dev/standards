@@ -123,7 +123,6 @@ NAMED_COLLECTIONS: Final = FrozenOrderedDict.of({
     "MappingProxyType": "FrozenOrderedDict[K, V]",
     "frozendict": "FrozenOrderedDict[K, V]",
 })
-ITEM_AND_ELLIPSIS: Final = 2
 SET_CONSTRUCTORS: Final = FrozenOrderedSet(("set", "frozenset"))
 SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]((
     (Set, "a set literal"),
@@ -194,16 +193,10 @@ def annotation_node(
 
 def is_homogeneous_tuple(node: expr) -> bool:
     match node:
-        case Subscript(slice=Tuple(elts=elements)):
-            pass
+        case Subscript(value=kind, slice=Tuple(elts=[_, Constant(value=last)])):
+            return name_of(kind) == "tuple" and last is Ellipsis
         case _:
             return False
-    return (
-        name_of(node.value) == "tuple"
-        and len(elements) == ITEM_AND_ELLIPSIS
-        and isinstance(last := next(reversed(elements)), Constant)
-        and last.value is Ellipsis
-    )
 
 
 def membership_sets(tree: Module) -> OrderedSet[expr]:
@@ -323,6 +316,7 @@ def raw_element_accesses(
         for lookup in own_lookups(owner)
     )
     checked = FrozenOrderedSet(checked_reads(tree, kinds=kinds))
+    annotations = FrozenList(every_annotation(tree))
     yield from (
         Finding(
             item=UNNAMED,
@@ -333,7 +327,7 @@ def raw_element_accesses(
         )
         for node in subscriptions(
             tree,
-            annotations=FrozenList(every_annotation(tree)),
+            annotations=annotations,
             kinds=kinds,
         )
         if node not in own and node not in checked

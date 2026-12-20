@@ -177,10 +177,11 @@ def function_candidates(
     item = item_at_position(
         path,
         start=position,
-        items=FrozenList(module_items(path, tree=tree)),
+        items=module_items(path, tree=tree),
     )
     types = FrozenOrderedSet(
-        map(unparse, members(annotation, owner=owner, kinds=kinds))
+        unparse(member)
+        for member in members(annotation, owner=owner, kinds=kinds)
     )
     for spelling, failure in failure_decorators(function, kinds=kinds):
         yield from (
@@ -215,7 +216,8 @@ def file_candidates(
     if not (functions := FrozenList(decorated(tree))):
         return
     kinds = index(tree, path)
-    lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
+    source_lines = text.splitlines()
+    lines = FrozenOrderedDict(enumerate(source_lines, start=1))
     for function in functions:
         yield from function_candidates(
             function, path=path, tree=tree, kinds=kinds, lines=lines
@@ -265,7 +267,9 @@ def outcome(
         found=FrozenOrderedDict(
             (
                 path,
-                FrozenList(map(finding, groups.get(path, ()))),
+                FrozenList(
+                    finding(candidate) for candidate in groups.get(path, ())
+                ),
             )
             for path in paths
         ),

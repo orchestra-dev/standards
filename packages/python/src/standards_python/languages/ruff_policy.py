@@ -301,11 +301,12 @@ def excluded_findings(
 ) -> Iterator[RuffViolation]:
     if not (tree := python_syntax(text)):
         return
+    lines = text.splitlines()
     source = RuffSource(
         root=root,
         path=path,
         tree=tree,
-        lines=FrozenOrderedDict(enumerate(text.splitlines(), start=1)),
+        lines=FrozenOrderedDict(enumerate(lines, start=1)),
     )
     yield from excluded_security(findings, role=policy.role, source=source)
     yield from excluded_booleans(findings, source=source)
@@ -411,11 +412,12 @@ def policy_findings(
         ),
         by=finding_path,
     )
+    empty = FrozenList[RuffViolation]()
     allowed = FrozenOrderedSet(
         item
         for path, text in sources.items()
         for item in excluded_findings(
-            files.get(path, FrozenList()),
+            files.get(path, empty),
             path=path,
             root=root,
             policy=policy,

@@ -60,17 +60,17 @@ def ruff(reports: Iterable[Recorded], rule: str) -> Recorded:
     )
 
 
+def actionlint_rule(line: str) -> str:
+    payload = decode_json(line, schema=ActionlintPayload)
+    return workflows.rule_of(actionlint_error(payload))
+
+
 def actionlint(reports: Iterable[Recorded], rule: str) -> Recorded:
     (report,) = reports
     lines = FrozenList(workflows.reported_lines(report.text))
     checked_status(report, expected=1 if lines else 0)
     selected = "".join(
-        f"{line}\n"
-        for line in lines
-        if workflows.rule_of(
-            actionlint_error(decode_json(line, schema=ActionlintPayload))
-        )
-        == rule
+        f"{line}\n" for line in lines if actionlint_rule(line) == rule
     )
     return Recorded(text=selected, status=1 if selected else 0)
 

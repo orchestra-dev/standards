@@ -50,9 +50,8 @@ def recorded_membership(
     *,
     unmutated: Iterable[str],
 ) -> Iterator[tuple[str, FrozenList[str]]] | None:
-    return coverage_members(
-        recorded_cache_path(cache_path(context, unmutated=unmutated))
-    )
+    cache = cache_path(context, unmutated=unmutated)
+    return coverage_members(recorded_cache_path(cache))
 
 
 def coverage_members(
@@ -151,11 +150,12 @@ def coverage_discovery(
     path: Path,
     unmutated: Iterable[str],
 ) -> Effect[str, OSError]:
+    cache = cache_path(context, unmutated=unmutated)
     return write_request(
         Coverage(
             version=VERSION,
             tests=FrozenOrderedDict[str, FrozenList[tuple[str, int]]](),
-            native_cache=str(cache_path(context, unmutated=unmutated)),
+            native_cache=str(cache),
             recorded=None,
             discover=True,
         ),

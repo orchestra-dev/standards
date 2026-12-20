@@ -1,0 +1,170 @@
+from ast import (
+    Attribute,
+    Await,
+    Call,
+    ClassDef,
+    FunctionDef,
+    NamedExpr,
+    Starred,
+    Subscript,
+    YieldFrom,
+    walk,
+)
+from typing import Final
+lazy from ast import Module, expr
+lazy from collections.abc import Callable, Iterator
+
+from checks.base.guidance import Guided, Topic
+from librarian.core.python_bindings import Defined
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from librarian.core.symbol_kinds import SymbolKinds
+lazy from std.collections import OrderedSequence, OrderedSet
+
+from standards_python.rules.catalog import NESTED_CALLS
+from standards_python.rules.record_fields import (
+    DATACLASS_DECORATORS,
+    NO_DECORATORS,
+    RECORD_DECORATORS,
+    RecordDefinitions,
+    typing_form,
+    unsubscripted,
+)
+from standards_python.rules.source import (
+    Finding,
+    dotted,
+    guided_finding,
+    name_of,
+)
+
+LIMIT: Final = 3
+GUIDE: Final = Guided(
+    note=(
+        "compose a pipeline in execution order, such as `read_input(path) >> parse >> validate`"
+        " for an effect. For a stream use `rows >> step ^ collect()`."
+        " Run it once at the boundary. In synchronous code, pass a generator"
+        " to its consumer or name the intermediate values."
+        " Plain record construction can stay together"
+    ),
+    topic=Topic.FUNCTIONS,
+)
+GUIDANCE: Final = FrozenOrderedDict.of({NESTED_CALLS: GUIDE})
+
+
+def argument(node: expr) -> Call | None:
+    match node:
+        case Call():
+            return node
+        case (
+            Attribute(value=child)
+            | Subscript(value=child)
+            | Await(value=child)
+            | YieldFrom(value=child)
+            | NamedExpr(value=child)
+            | Starred(value=child)
+        ):
+            return argument(child)
+        case _:
+            return None
+
+
+def inputs(call: Call) -> Iterator[Call]:
+    return (
+        nested
+        for value in (*call.args, *(item.value for item in call.keywords))
+        if (nested := argument(value)) is not None
+    )
+
+
+def construction(call: Call, *, definitions: RecordDefinitions) -> bool:
+    kinds = definitions.kinds
+    target = unsubscripted(call.func)
+    if (fact := kinds.resolve(target)) is None:
+        return False
+    match kinds.definition(fact):
+        case Defined(node=ClassDef() as record):
+            if any(
+                isinstance(member, FunctionDef)
+                and member.name in {"__init__", "__new__", "__post_init__"}
+                for member in record.body
+            ):
+                return False
+            bases = (unsubscripted(base) for base in record.bases)
+            return definitions.decorated(record, owner=fact) or any(
+                typing_form(kinds.resolve(base, module=fact.module))
+                in {"NamedTuple", "TypedDict"}
+                for base in bases
+            )
+        case Defined(value=Call(func=maker)):
+            return (
+                typing_form(kinds.resolve(maker, module=fact.module))
+                == "NewType"
+            )
+        case _:
+            return False
+
+
+def operation_name(call: Call) -> str:
+    target = unsubscripted(call.func)
+    return dotted(target) or name_of(target) or "call"
+
+
+type Operation = Callable[[Call], bool]
+
+
+def chains(call: Call, *, operation: Operation) -> Iterator[FrozenList[Call]]:
+    paths = FrozenList(
+        path
+        for child in inputs(call)
+        for path in chains(child, operation=operation)
+    )
+    if not operation(call):
+        yield from paths
+        return
+    if not paths:
+        yield FrozenList((call,))
+        return
+    yield from (FrozenList((*path, call)) for path in paths)
+
+
+def order(path: OrderedSequence[Call]) -> str:
+    names = " → ".join(operation_name(step) for step in path)
+    return f"`{names}`"
+
+
+def findings(
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    decorators: OrderedSet[str] = NO_DECORATORS,
+) -> Iterator[Finding]:
+    definitions = RecordDefinitions(
+        kinds=kinds,
+        decorators=RECORD_DECORATORS | DATACLASS_DECORATORS | decorators,
+    )
+    calls = FrozenList(node for node in walk(tree) if isinstance(node, Call))
+    nested = FrozenOrderedSet(child for call in calls for child in inputs(call))
+
+    def operation(call: Call) -> bool:
+        return not construction(call, definitions=definitions)
+
+    for call in calls:
+        if call in nested or not any(
+            grandchild for child in inputs(call) for grandchild in inputs(child)
+        ):
+            continue
+        paths = FrozenList(
+            path
+            for path in chains(call, operation=operation)
+            if len(path) >= LIMIT
+        )
+        if not paths:
+            continue
+        first, *_ = paths
+        outer = next(reversed(first))
+        names = ", ".join(map(order, paths))
+        yield guided_finding(
+            outer,
+            rule=NESTED_CALLS,
+            message=f"nested operations run from the inside out ({names})",
+            guide=GUIDE,
+        )

@@ -37,11 +37,12 @@ def test_the_python_language_reads_no_typescript_lock_pin(
         tmp_path / "project",
         environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"}),
     )
+    pins = ok(read_pins(home))
     found = checked(
         Part(language="python", path=PurePosixPath()),
         selection=Selection(mode="verify"),
         shell=replace(shell, home=home),
-        pins=ok(read_pins(home)),
+        pins=pins,
     )
     assert found == 2
     assert "KNIP" not in capsys.readouterr().err

@@ -210,12 +210,13 @@ def confirmed(
     *,
     reported: OrderedMapping[PurePosixPath, OrderedSequence[ProbeDiagnostic]],
 ) -> Result[FrozenList[Candidate], Malformed]:
+    empty = FrozenList[ProbeDiagnostic]()
     return collected(
         result
         for path, expanded in prepared.items()
         for result in file_results(
             path,
             expanded=expanded,
-            diagnostics=reported.get(path, FrozenList()),
+            diagnostics=reported.get(path, empty),
         )
     )

@@ -101,9 +101,9 @@ class Ranking(Protocol):
 
 def ranked(node: str, *, ranking: Ranking) -> tuple[int, str]:
     path, _, _ = node.partition("::")
-    return ranking.get(
-        node, ranking.get(selector(node), ranking.get(path, 2))
-    ), node
+    test = selector(node)
+    priority = ranking.get(test, ranking.get(path, 2))
+    return ranking.get(node, priority), node
 
 
 def ordered_tests(tests: Iterable[str], *, ranking: Ranking) -> Iterator[str]:
@@ -132,7 +132,8 @@ def compatible_pytest_args(arguments: Iterable[str]) -> bool:
 
 
 def read_json(path: Path) -> JsonValue:
-    return cast("JsonValue", loads(path.read_text(encoding="utf-8")))
+    text = path.read_text(encoding="utf-8")
+    return cast("JsonValue", loads(text))
 
 
 def sequence_of(

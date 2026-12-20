@@ -246,4 +246,8 @@ def singleton_slice(node: AST) -> Subscript | None:
 
 
 def singleton_unpacks(tree: Module) -> Iterator[Subscript]:
-    return filter(None, map(singleton_slice, walk(tree)))
+    return (
+        read
+        for node in walk(tree)
+        if (read := singleton_slice(node)) is not None
+    )

@@ -47,7 +47,8 @@ def statement(text: str) -> stmt:
 
 
 def bound(text: str) -> FrozenList[tuple[str, str]]:
-    return FrozenList(assignments(statement(text), bindings=MODULES))
+    node = statement(text)
+    return FrozenList(assignments(node, bindings=MODULES))
 
 
 @pytest.mark.parametrize(
@@ -128,9 +129,8 @@ def test_bound_targets(
     text: str,
     expected: OrderedSequence[tuple[str, str]],
 ) -> None:
-    assert (
-        FrozenList(bound_targets(expression(text), value="value")) == expected
-    )
+    target = expression(text)
+    assert FrozenList(bound_targets(target, value="value")) == expected
 
 
 @pytest.mark.parametrize(

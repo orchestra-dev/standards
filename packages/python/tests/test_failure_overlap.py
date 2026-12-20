@@ -34,9 +34,10 @@ async def no_failure_kind() -> object: ...
 
 
 def test_the_rule_reads_aliased_decorators_and_quoted_union_members() -> None:
+    index = partial(indexed, root=Path.cwd())
     found = candidates(
         FrozenOrderedDict.of({PurePosixPath("app.py"): IMPORTED}),
-        index=partial(indexed, root=Path.cwd()),
+        index=index,
     )
     assert FrozenList(
         (row.decorator, row.failure, row.member) for row in found
@@ -47,8 +48,9 @@ def test_the_rule_reads_aliased_decorators_and_quoted_union_members() -> None:
 
 
 def test_the_rule_only_probes_the_std_decorators_that_split_failures() -> None:
+    index = partial(indexed, root=Path.cwd())
     found = candidates(
         FrozenOrderedDict.of({PurePosixPath("app.py"): UNRELATED}),
-        index=partial(indexed, root=Path.cwd()),
+        index=index,
     )
     assert next(found, None) is None

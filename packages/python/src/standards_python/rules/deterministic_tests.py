@@ -19,7 +19,6 @@ from checks.base.guidance import Guided, Topic
 from checks.base.imports import parsed_module, source
 from checks.base.items import item_at
 from std.collections import (
-    FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
@@ -241,7 +240,7 @@ def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
         tree,
         scope=Scope(
             bindings=FrozenOrderedDict(),
-            names=FrozenList(source(path).module.parts),
+            names=source(path).module.parts,
             judge=partial(judge, decorators=decorators),
         ),
     )

@@ -3327,7 +3327,8 @@ from std.collections import FrozenOrderedDict, OrderedMapping
 
 
 def ordered(values: OrderedMapping[str, int]) -> OrderedMapping[str, int]:
-    return FrozenOrderedDict(sorted(values.items()))
+    pairs = sorted(values.items())
+    return FrozenOrderedDict(pairs)
 ```
 
 ## `sorted-list-comprehension-wrap`

@@ -93,7 +93,8 @@ def test_only_a_concrete_vendor_argument_accepts_a_display(
     *,
     reported: int,
 ) -> None:
-    line = next(iter(reversed(source.splitlines())))
+    lines = source.splitlines()
+    line = next(reversed(lines))
     match = Match(
         path=PATH,
         line=len(source.splitlines()),

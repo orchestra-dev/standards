@@ -5,7 +5,12 @@ import pytest
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.result import Err
 lazy from checks.base.exceptions import Issue
 lazy from checks.rules.repository.drift import Snapshot
@@ -52,6 +57,11 @@ PYTHON_STANDARDS: Final = FrozenOrderedDict.of({
 })
 
 
+def configured(text: str, *, standards: OrderedMapping[str, str]) -> Snapshot:
+    project = FrozenOrderedDict.of({"pyproject.toml": text})
+    return snapshot(project, standards)
+
+
 def drifted(taken: Snapshot) -> FrozenList[Issue]:
     return ok(python_drift(taken))
 
@@ -65,9 +75,7 @@ def test_python_project_matching_the_standard_has_no_drift() -> None:
 
 def test_python_project_without_sections_reports_what_it_needs() -> None:
     found = drifted(
-        snapshot(
-            FrozenOrderedDict.of({"pyproject.toml": ""}), PYTHON_STANDARDS
-        ),
+        configured("", standards=PYTHON_STANDARDS),
     )
     assert found == issues(
         Drift(
@@ -305,12 +313,7 @@ def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
     standards = FrozenOrderedDict.of({
         PYTHON_STANDARD: "",
     })
-    assert (
-        drifted(
-            snapshot(FrozenOrderedDict.of({"pyproject.toml": ""}), standards)
-        )
-        == ()
-    )
+    assert drifted(configured("", standards=standards)) == ()
 
 
 @pytest.mark.parametrize(
@@ -337,7 +340,7 @@ def test_ruff_settings_either_side_leaves_out_are_empty(
         PYTHON_STANDARD: "[tool.ruff]\nline-length = 88\n",
     })
     found = python_drift(
-        snapshot(FrozenOrderedDict.of({"pyproject.toml": project}), standards),
+        configured(project, standards=standards),
     )
     assert ok(found) == issues(*expected)
 
@@ -347,7 +350,7 @@ def test_a_malformed_python_standard_is_named() -> None:
         PYTHON_STANDARD: "[tool.ruff]\npreview = 1\n",
     })
     found = python_drift(
-        snapshot(FrozenOrderedDict.of({"pyproject.toml": ""}), standards),
+        configured("", standards=standards),
     )
     assert isinstance(found, Err)
     assert "config/pyproject.toml" in found.error.message
@@ -403,12 +406,9 @@ def test_a_redundant_alias_in_a_package_s_init_is_drift() -> None:
 
 
 def test_a_redundant_alias_of_a_module_is_drift() -> None:
-    found = alias_drift(
-        PurePosixPath("src/ordered/extra.py"), "import json as json\n"
-    )
-    assert found == refused(
-        alias_issue(PurePosixPath("src/ordered/extra.py"), "json", "json")
-    )
+    path = PurePosixPath("src/ordered/extra.py")
+    found = alias_drift(path, "import json as json\n")
+    assert found == refused(alias_issue(path, "json", "json"))
 
 
 def test_a_renaming_alias_in_a_package_s_init_is_refused() -> None:
@@ -418,12 +418,9 @@ def test_a_renaming_alias_in_a_package_s_init_is_refused() -> None:
 
 
 def test_a_renaming_alias_of_a_module_in_a_package_s_init_is_refused() -> None:
-    found = alias_drift(
-        PurePosixPath("__init__.py"), "import json as encoding\n"
-    )
-    assert found == refused(
-        alias_issue(PurePosixPath("__init__.py"), "json", "encoding")
-    )
+    path = PurePosixPath("__init__.py")
+    found = alias_drift(path, "import json as encoding\n")
+    assert found == refused(alias_issue(path, "json", "encoding"))
 
 
 def test_a_renaming_alias_a_package_s_init_reads_is_not_drift() -> None:
@@ -491,29 +488,13 @@ def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -
     weak = matching.replace(
         "allow_indirect_imports = true", "allow_indirect_imports = false"
     )
-    assert (
-        drifted(
-            snapshot(
-                FrozenOrderedDict.of({"pyproject.toml": matching}), standard
-            )
-        )
-        == ()
-    )
+    assert drifted(configured(matching, standards=standard)) == ()
     string_flags = matching.replace(
         'allow_indirect_imports = true\nas_packages = false\nunmatched_ignore_imports_alerting = "warn"',
         'allow_indirect_imports = "TRUE"\nas_packages = "False"\nunmatched_ignore_imports_alerting = " warn "',
     )
-    assert (
-        drifted(
-            snapshot(
-                FrozenOrderedDict.of({"pyproject.toml": string_flags}), standard
-            )
-        )
-        == ()
-    )
-    found = drifted(
-        snapshot(FrozenOrderedDict.of({"pyproject.toml": weak}), standard)
-    )
+    assert drifted(configured(string_flags, standards=standard)) == ()
+    found = drifted(configured(weak, standards=standard))
     assert any(
         "interfaces reach infrastructure only through the application"
         in issue.message
@@ -542,30 +523,14 @@ def test_contract_drift_names_only_the_missing_shell_container() -> None:
         + shared
         + boundary.replace("app.shell", "app.first.shell")
     )
-    (missing,) = drifted(
-        snapshot(FrozenOrderedDict.of({"pyproject.toml": project}), standard)
-    )
+    (missing,) = drifted(configured(project, standards=standard))
     assert "app.second" in missing.message
     assert "app.second" in missing.rule
     complete = project + boundary.replace("app.shell", "app.second.shell")
-    assert (
-        drifted(
-            snapshot(
-                FrozenOrderedDict.of({"pyproject.toml": complete}), standard
-            )
-        )
-        == ()
-    )
+    assert drifted(configured(complete, standards=standard)) == ()
 
 
 def test_a_different_exhaustive_profile_keeps_its_own_layout() -> None:
     standard = FrozenOrderedDict.of({PYTHON_STANDARD: STANDARD_PYPROJECT})
     alternative = STANDARD_PYPROJECT + 'layers = ["cli", "runtime", "rules"]\n'
-    assert (
-        drifted(
-            snapshot(
-                FrozenOrderedDict.of({"pyproject.toml": alternative}), standard
-            )
-        )
-        == ()
-    )
+    assert drifted(configured(alternative, standards=standard)) == ()

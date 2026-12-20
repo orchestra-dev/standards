@@ -213,12 +213,15 @@ def failure(comment: Comment) -> str:
     return reshaped(comment, documentation="docstring")
 
 
+def suppression_comments(source: Source) -> FrozenList[Comment]:
+    return FrozenList(filter(is_suppression, source.comments))
+
+
 def suppressed(
     parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
-        (file, FrozenList(filter(is_suppression, source.comments)))
-        for file, source in parsed.items()
+        (file, suppression_comments(source)) for file, source in parsed.items()
     )
 
 
@@ -231,7 +234,7 @@ def findings(
         yield from file_issues(
             file,
             source=source,
-            kept=FrozenList(filter(is_suppression, source.comments)),
+            kept=suppression_comments(source),
             failures=FrozenOrderedDict(
                 (comment, failure(comment)) for comment in source.comments
             ),
@@ -242,7 +245,7 @@ def findings(
             for file, source in parsed.items()
         ),
     )
-    yield from untyped_adapters.issues(FrozenOrderedDict(parsed.items()))
+    yield from untyped_adapters.issues(parsed)
 
 
 def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:

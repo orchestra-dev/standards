@@ -220,15 +220,8 @@ def with_plugin_dependencies(
     folder = yield from temp_directory(
         prefix="librarian-plugin.", inside=Path(temp)
     )
-    yield from offload(
-        std.result.catching(OSError)(
-            partial(
-                (folder / "std").symlink_to,
-                str(files("std")),
-                target_is_directory=True,
-            )
-        )
-    )
+    package = str(files("std"))
+    yield from link_directory(folder / "std", source=Path(package))
     return replace(tree, dependencies=FrozenList((folder,)))
 
 
@@ -281,22 +274,16 @@ def link_programs(
                     )
                 )
             )
-        yield from offload(
-            std.result.catching(OSError)(
-                partial((folder / name).symlink_to, target)
-            )
-        )
+        link = partial((folder / name).symlink_to, target)
+        yield from offload(std.result.catching(OSError)(link))
     return None
 
 
 @do
 def link_directory(target: Path, *, source: Path) -> Steps[None, OSError]:
     yield from target.parent >> std.files.ensured_directory
-    yield from offload(
-        std.result.catching(OSError)(
-            partial(target.symlink_to, source, target_is_directory=True)
-        )
-    )
+    link = partial(target.symlink_to, source, target_is_directory=True)
+    yield from offload(std.result.catching(OSError)(link))
 
 
 @do
@@ -430,14 +417,10 @@ def opened(context: Context) -> Steps[PythonTree | Verdict, OSError, Scope]:
             pass
         case _:
             return refused()
-    lease = yield from settled(Ok(ExitStack())).released(by=released)
-    match borrowed := (
-        yield from offload(
-            std.result.catching(OSError)(
-                partial(lease.enter_context, open_tree())
-            )
-        )
-    ):
+    stack = Ok(ExitStack())
+    lease = yield from settled(stack).released(by=released)
+    enter = partial(lease.enter_context, open_tree())
+    match borrowed := (yield from offload(std.result.catching(OSError)(enter))):
         case EnvironmentFailed():
             return refused(borrowed)
         case tree:

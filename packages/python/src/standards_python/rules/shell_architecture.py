@@ -231,13 +231,20 @@ def container_findings(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Finding]:
+    def shell_module(path: PurePosixPath, *, text: str) -> Module | None:
+        name = str(imports.source(path).module)
+        if not inside(name, shell):
+            return None
+        match parsed_module(text, filename=path.as_posix()):
+            case Ok(tree):
+                return tree
+            case _:
+                return None
+
     trees = FrozenOrderedDict(
-        (path, parsed.value)
+        (path, tree)
         for path, text in sources.items()
-        if inside(str(imports.source(path).module), shell)
-        and isinstance(
-            (parsed := parsed_module(text, filename=path.as_posix())), Ok
-        )
+        if (tree := shell_module(path, text=text)) is not None
     )
     yield from io_findings(trees, shell=shell)
     yield from shared_findings(trees, infrastructure=f"{shell}.infrastructure")

@@ -12,9 +12,9 @@ from checks.runtime.git import worktree
 from librarian.core.grouping import group
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.effect import Effect, Scope, Steps, do, effect
+from std.effect import Effect, Scope, Steps, do
 from std.record import stateful
-from std.result import Ok, Result, value
+from std.result import Ok
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
 
@@ -43,9 +43,8 @@ def witness_of(context: Context, *, stamp: str) -> Path:
 
 
 def stamp_now(context: Context) -> str | None:
-    return coverage_context_stamp(
-        replace(context, snapshot=worktree(context.project))
-    )
+    snapshot = worktree(context.project)
+    return coverage_context_stamp(replace(context, snapshot=snapshot))
 
 
 @final
@@ -70,26 +69,27 @@ class RecordingRun:
         ).status
 
 
-@effect
-async def run_recording(
+@do
+def run_recording(
     staged: Path | None,
     *,
     request: RecordingRun,
     destination: Path,
     stamp: str,
-) -> Result[int, Never]:
+) -> Steps[int, Never]:
     if staged is None:
-        return await offload(request.called)
+        status = yield from offload(request.called)
+        return status
     output = staged / "recording.json"
-    status = value(await offload(partial(request.called, output=output)))
+    recorded = yield from offload(partial(request.called, output=output))
     if (
-        status == 0
-        and value(await regular(output))
-        and value(await offload(partial(stamp_now, request.tree.context)))
+        recorded == 0
+        and (yield from regular(output))
+        and (yield from offload(partial(stamp_now, request.tree.context)))
         == stamp
     ):
-        _ = await std.files.renamed(output, to=destination)
-    return Ok(status)
+        _ = yield from std.files.renamed(output, to=destination).merged()
+    return recorded
 
 
 @do

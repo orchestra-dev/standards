@@ -219,12 +219,8 @@ def layer_contracts(pyproject: Pyproject) -> Iterator[ImportContract]:
 
 
 def contract_cores(contract: ImportContract) -> Iterator[ModuleName]:
-    layers = FrozenList(
-        found.group()
-        for found in LAYER.finditer(
-            next(reversed(contract.layer_settings.layers), "")
-        )
-    )
+    lowest = next(reversed(contract.layer_settings.layers), "")
+    layers = FrozenList(found.group() for found in LAYER.finditer(lowest))
     return (
         container.child(module_name(layer))
         for container in contract.containers
@@ -616,7 +612,7 @@ def core_ports(
             value
             for path, tree in trees.items()
             for value in module_ports(
-                tree, bindings=bindings.get(path, FrozenOrderedDict())
+                tree, bindings=bindings.get(path, NO_BINDINGS)
             )
             if value
         ),
@@ -867,7 +863,7 @@ def check(
                     *api_findings(
                         tree,
                         ports=declared_ports,
-                        bindings=bindings.get(path, FrozenOrderedDict()),
+                        bindings=bindings.get(path, NO_BINDINGS),
                     ),
                 )),
             )
@@ -902,7 +898,7 @@ def run(
     trusted: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> Outcome:
     cores = core_modules(pyproject)
-    core = FrozenOrderedSet(core_paths(pyproject, paths=FrozenList(sources)))
+    core = FrozenOrderedSet(core_paths(pyproject, paths=sources))
     trees = FrozenOrderedDict(
         (path, parse(text, filename=path.as_posix()))
         for path, text in sources.items()

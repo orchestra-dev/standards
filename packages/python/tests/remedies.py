@@ -298,6 +298,43 @@ def total(units: int) -> Steps[float, ValueError | OverflowError]:
 COMPOSED_PRICE: Final = (
     PRICE_STEPS + "total: Final = price_items >> apply_discounts\n"
 )
+NESTED_ABSENCE: Final = """\
+from asyncio import to_thread
+
+from std.effect import effect
+from std.result import Ok
+
+
+@effect
+async def absent(paths):
+    return Ok(await to_thread(all, map(missing, paths)))
+"""
+ABSENCE_PIPELINE: Final = """\
+from operator import not_
+from pathlib import Path
+lazy from os import stat_result
+lazy from typing import TypeIs
+
+from std.collections import OrderedSequence
+from std.consumers import NoMatch, find_where
+from std.effect import Effect
+from std.files import file_stat
+from std.result import Ok
+from std.stream import streamed
+
+
+def observe(path: Path) -> Effect[stat_result | OSError]:
+    return file_stat(path, follow_symlinks=False).merged()
+
+
+def missing(observation: stat_result | OSError) -> TypeIs[FileNotFoundError]:
+    return isinstance(observation, FileNotFoundError)
+
+
+def paths_absent(paths: OrderedSequence[Path]) -> Effect[bool]:
+    checks = streamed(paths) >> observe >> missing
+    return (checks ^ find_where(not_)).on(NoMatch) | Ok(True)
+"""
 POLLING: Final = """\
 from asyncio import sleep
 
@@ -338,11 +375,13 @@ def at_least_three(total: int) -> Steps[int, BelowTarget]:
     return total
 
 
+TOTAL: Final = Json(int)
+read_total: Final = read(TOTAL)
 ready: Final = retry(on=BelowTarget)[Spaced(seconds=1) >> take(2)](
-    locked[shared(wait=False)](read(Json(int))) >> at_least_three
+    locked[shared(wait=False)](read_total) >> at_least_three
 )
-published_total: Final = published[ready >> write(Json(int), mode="replace")](
-    read(Json(int))
+published_total: Final = published[ready >> write(TOTAL, mode="replace")](
+    read_total
 )
 """
 FILE_STEPS: Final = """\
@@ -359,9 +398,10 @@ class Config:
     name: str
 
 
-source: Final = locked[exclusive()](read(Json(Config)))
-export: Final = source >> write(Json(Config), mode="replace")
-checked: Final = encode(Json(Config)) >> decode(Json(Config))
+CONFIG: Final = Json(Config)
+source: Final = locked[exclusive()](read(CONFIG))
+export: Final = source >> write(CONFIG, mode="replace")
+checked: Final = encode(CONFIG) >> decode(CONFIG)
 """
 MANAGED: Final = """\
 from typing import Final, final

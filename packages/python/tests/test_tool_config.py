@@ -56,8 +56,9 @@ def ruff_ignores(
     line = ruff_config(
         excepted(texts or FrozenOrderedDict()).entries, shell=shell_paths
     )
+    table = ok(Toml(RuffTable).parse(line))
     return ruff(
-        ok(Toml(RuffTable).parse(line)),
+        table,
     ).lint.extend_per_file_ignores
 
 
@@ -86,7 +87,8 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
         (),
         skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
     )
-    ignores = ruff(ok(Toml(RuffTable).parse(line))).lint
+    table = ok(Toml(RuffTable).parse(line))
+    ignores = ruff(table).lint
     assert ignores.extend_per_file_ignores == FrozenOrderedDict.of({
         **ruff_ignores(),
         "**": ("FURB180",),

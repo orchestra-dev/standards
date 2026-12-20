@@ -50,6 +50,5 @@ def test_lint_rejects_invalid_runtime_role(
             file: document,
         }),
     )
-    assert isinstance(
-        lint_configs(context(root / "component"), sources=()), Err
-    )
+    found = lint_configs(context(root / "component"), sources=())
+    assert isinstance(found, Err)

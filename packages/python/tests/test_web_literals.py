@@ -25,6 +25,10 @@ def assembled_examples() -> str:
     selector, body = fixture("stylesheet.css").split("{", 1)
     keyword, module = fixture("side-effect-import.ts").strip().split(" ", 1)
     template = Template(fixture("assembly.py.txt"))
+    raw = (FIXTURES / "byte-markup.html").read_bytes()
+    page = fixture("formatted-page.html").strip()
+    component = fixture("component-template.tsx").strip()
+    closing = fixture("closing-tag.html").strip()
     return template.substitute(
         angle=repr(opening[:1]),
         opening=repr(opening[1:]),
@@ -33,11 +37,11 @@ def assembled_examples() -> str:
         import_prefix=repr(keyword[:2]),
         import_rest=repr(f"{keyword[2:]} "),
         module=repr(module),
-        raw=repr((FIXTURES / "byte-markup.html").read_bytes()),
-        html=repr(fixture("formatted-page.html").strip()),
-        jsx=repr(fixture("component-template.tsx").strip()),
+        raw=repr(raw),
+        html=repr(page),
+        jsx=repr(component),
         section_start=repr(opening),
-        section_end=repr(fixture("closing-tag.html").strip()),
+        section_end=repr(closing),
     )
 
 
@@ -90,4 +94,5 @@ def test_web_source_is_reported(asset: str, *, target: str) -> None:
 
 def test_ordinary_data_is_valid() -> None:
     text = fixture("data.py.txt")
-    assert not FrozenList(findings(parse(text)))
+    tree = parse(text)
+    assert not FrozenList(findings(tree))

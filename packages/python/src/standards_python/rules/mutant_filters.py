@@ -20,6 +20,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.record import record
 
@@ -117,7 +118,8 @@ def canonical(value: object) -> Compiled:
                 co_consts=FrozenList(map(canonical, value.co_consts)),
             )
         case frozenset():
-            return f"frozenset:{'|'.join(sorted(map(repr, value)))}"
+            items = sorted(map(repr, value))
+            return f"frozenset:{'|'.join(items)}"
         case _:
             return f"{type(value).__qualname__}:{value!r}"
 
@@ -178,12 +180,16 @@ def killed_by_types(
         if found.line is not None
         if (name := enclosing(found.line, spans=spans)) is not None
     )
+    counts = tally(complaints)
+
+    def surplus(complaint: Complaint, *, count: int) -> bool:
+        original = replace(complaint, function=original_of(complaint.function))
+        return count > counts.get(original, 0)
+
     return FrozenOrderedSet(
         each.function
-        for each in complaints
-        if not each.function.endswith(ORIGINAL)
-        and complaints.count(each)
-        > complaints.count(replace(each, function=original_of(each.function)))
+        for each, count in counts.items()
+        if not each.function.endswith(ORIGINAL) and surplus(each, count=count)
     )
 
 

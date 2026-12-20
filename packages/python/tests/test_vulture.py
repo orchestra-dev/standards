@@ -44,9 +44,8 @@ def swept(
         paths=FrozenList(paths),
         report=report,
     )
-    return filter_vulture(
-        ran, texts=texts, exceptions=load(texts.get(EXCEPTIONS))
-    )
+    exceptions = load(texts.get(EXCEPTIONS))
+    return filter_vulture(ran, texts=texts, exceptions=exceptions)
 
 
 def test_filter_vulture_drops_findings_in_files_excepted_from_unused() -> None:
@@ -100,8 +99,11 @@ def filtered_tests(path: PurePosixPath) -> FrozenList[str]:
         f"{path}:{finding} (60% confidence)\n"
         for finding in (*RUN_BY_PYTEST, HELPER)
     )
+    outcome = swept(
+        FrozenOrderedDict.of({path: TEST_MODULE}), stdin, "tests", path
+    )
     return lines(
-        swept(FrozenOrderedDict.of({path: TEST_MODULE}), stdin, "tests", path),
+        outcome,
     )
 
 
@@ -147,11 +149,12 @@ def test_filter_vulture_keeps_test_names_pytest_never_collects_in_a_test_module(
         f"{path}:{finding} (60% confidence)" for finding in UNCOLLECTED_FINDINGS
     )
     stdin = "".join(f"{finding}\n" for finding in found)
+    outcome = swept(
+        FrozenOrderedDict.of({path: UNCOLLECTED}), stdin, "tests", path
+    )
     assert (
         lines(
-            swept(
-                FrozenOrderedDict.of({path: UNCOLLECTED}), stdin, "tests", path
-            ),
+            outcome,
         )
         == found
     )
@@ -174,14 +177,15 @@ def test_filter_vulture_drops_a_test_class_pytest_collects_in_a_test_class() -> 
         f"{path}:2: unused class 'TestInner' (60% confidence)\n"
         f"{path}:3: unused method 'test_runs' (60% confidence)\n"
     )
+    outcome = swept(
+        FrozenOrderedDict.of({path: NESTED_TEST_CLASS}),
+        stdin,
+        "tests",
+        path,
+    )
     assert (
         lines(
-            swept(
-                FrozenOrderedDict.of({path: NESTED_TEST_CLASS}),
-                stdin,
-                "tests",
-                path,
-            ),
+            outcome,
         )
         == ()
     )
@@ -224,8 +228,11 @@ def test_filter_vulture_drops_a_pytest_hook_in_a_plugin_pytest_never_collects(
         f"{path}:4: unused function 'pytest_configure' (60% confidence)\n"
         f"{path}:8: unused function 'helper' (60% confidence)\n"
     )
+    outcome = swept(
+        FrozenOrderedDict.of({path: PLUGIN}), stdin, "sources", path
+    )
     assert lines(
-        swept(FrozenOrderedDict.of({path: PLUGIN}), stdin, "sources", path),
+        outcome,
     ) == (f"{path}:8: unused function 'helper' (60% confidence)",)
 
 
@@ -257,13 +264,14 @@ def test_filter_vulture_drops_a_pytest_hook_method_on_a_plugin_class(
     )
     argument = f"{path}:5: unused variable 'report' (100% confidence)"
     helper = f"{path}:8: unused method 'helper' (60% confidence)"
+    outcome = swept(
+        FrozenOrderedDict.of({path: PLUGIN_CLASS}),
+        f"{hook}\n{argument}\n{helper}\n",
+        "sources",
+        path,
+    )
     assert lines(
-        swept(
-            FrozenOrderedDict.of({path: PLUGIN_CLASS}),
-            f"{hook}\n{argument}\n{helper}\n",
-            "sources",
-            path,
-        ),
+        outcome,
     ) == (argument, helper)
 
 
@@ -295,13 +303,14 @@ def outer():
 def test_filter_vulture_keeps_a_hook_name_nested_in_a_function() -> None:
     path = PurePosixPath("tools/plugin.py")
     found = f"{path}:2: unused function 'pytest_configure' (60% confidence)"
+    outcome = swept(
+        FrozenOrderedDict.of({path: NESTED_HOOK}),
+        f"{found}\n",
+        "sources",
+        path,
+    )
     assert lines(
-        swept(
-            FrozenOrderedDict.of({path: NESTED_HOOK}),
-            f"{found}\n",
-            "sources",
-            path,
-        ),
+        outcome,
     ) == (found,)
 
 
@@ -354,8 +363,9 @@ def test_filter_vulture_reads_the_files_a_named_exception_covers() -> None:
         PurePosixPath("src/a.py"): "",
         PurePosixPath("tests/b.py"): "",
     })
+    exceptions = load(texts.get(EXCEPTIONS))
     assert vulture_texts(
-        sources, exceptions=load(texts.get(EXCEPTIONS))
+        sources, exceptions=exceptions
     ) == FrozenOrderedDict.of({PurePosixPath("src/a.py"): ""})
 
 
@@ -694,16 +704,12 @@ def test_a_finding_on_the_other_side_keeps_a_broad_exception_live() -> None:
         report="",
         other=FrozenList((found,)),
     )
-    assert (
-        filter_vulture(
-            ran, texts=texts, exceptions=load(texts.get(EXCEPTIONS))
-        ).lines
-        == ()
-    )
+    exceptions = load(texts.get(EXCEPTIONS))
+    assert filter_vulture(ran, texts=texts, exceptions=exceptions).lines == ()
     alone = Swept(side="sources", paths=paths, report="", other=FrozenList())
     first, *_ = filter_vulture(
         alone,
         texts=texts,
-        exceptions=load(texts.get(EXCEPTIONS)),
+        exceptions=exceptions,
     ).lines
     assert "exceptions.toml (**/*.py, unused)" in first

@@ -190,13 +190,11 @@ def run(
         sources=sources,
         bases=hook_bases.approved((*files, *scope.unchecked), role=scope.role),
     )
+    local = hook_bases.from_own_package(FrozenList(hooks), sources=sources)
     found = FrozenList((
         *(
             (match.path, finding(match))
-            for match in vendor_literals.reported(
-                hook_bases.from_own_package(FrozenList(hooks), sources=sources),
-                sources=sources,
-            )
+            for match in vendor_literals.reported(local, sources=sources)
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
         *boundary_findings(sources, scope=scope, standard=standard),
@@ -205,6 +203,22 @@ def run(
         stale.Finding(path=path, rule=judged.key(), item=judged.item)
         for path, judged in found
     )
+    entries = FrozenList(
+        entry
+        for entry in exceptions.entries
+        if entry.rule not in SYMBOL_RULE_IDS
+        and (
+            scope.role != "runtime"
+            or entry.rule
+            not in {
+                DIRECT_IO,
+                NO_COLLECTIONS_MODULE,
+                NO_TRY_EXCEPT,
+                THREAD_DISPATCH,
+            }
+        )
+    )
+    owned = replace(exceptions, entries=entries)
     return concluded(
         RULES,
         found=FrozenList(
@@ -215,24 +229,7 @@ def run(
         stale=stale_found(
             RULES,
             paths=files,
-            exceptions=replace(
-                exceptions,
-                entries=FrozenList(
-                    entry
-                    for entry in exceptions.entries
-                    if entry.rule not in SYMBOL_RULE_IDS
-                    and (
-                        scope.role != "runtime"
-                        or entry.rule
-                        not in {
-                            DIRECT_IO,
-                            NO_COLLECTIONS_MODULE,
-                            NO_TRY_EXCEPT,
-                            THREAD_DISPATCH,
-                        }
-                    )
-                ),
-            ),
+            exceptions=owned,
             found=evidence,
             unchecked=scope.unchecked,
         ),

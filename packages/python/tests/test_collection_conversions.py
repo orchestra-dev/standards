@@ -93,4 +93,4 @@ reason = "SequenceMatcher indexes the first-seen unique paths."
     )
     assert FrozenList(
         (finding.rule, finding.line) for finding in outcome.findings
-    ) == ((CONVERSION, 7),)
+    ) == (("nested-calls", 5), (CONVERSION, 7))

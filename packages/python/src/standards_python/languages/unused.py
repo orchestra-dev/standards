@@ -232,9 +232,10 @@ def unused_code(
         for variable in private_variables(path, text=text)
         if variable.name not in scan.used_names
     )
+    unique = FrozenOrderedSet((*scanned, *hidden))
     return FrozenList(
         sorted(
-            FrozenOrderedSet((*scanned, *hidden)),
+            unique,
             key=location,
         ),
     )
@@ -249,7 +250,8 @@ def sided(
 
 
 def normalized_path(path: PurePosixPath) -> PurePosixPath:
-    return PurePosixPath(normalized(path.as_posix()))
+    name = normalized(path.as_posix())
+    return PurePosixPath(name)
 
 
 def read_from(
@@ -287,11 +289,11 @@ def findings(
         for item in unused_code(scan, sources=scanned)
         if kept(item, reported=reported, entered=entered, fields=fields)
     )
-    tests = (
-        scanned_all(read_from(sources, paths=sided(paths, side="tests")))
-        if side == "sources" and items
-        else None
-    )
+    if side == "sources" and items:
+        test_sources = read_from(sources, paths=sided(paths, side="tests"))
+        tests = scanned_all(test_sources)
+    else:
+        tests = None
     return (
         report(item)
         + (TESTS_ONLY if tests and item.name in tests.used_names else "")
@@ -336,6 +338,7 @@ def swept(
         else None
     )
     report = "".join(f"{line}\n" for line in found)
+    texts = vulture_texts(read_from(sources, paths=paths), exceptions=excepted)
     return swept_outcome(
         Swept(
             side=side,
@@ -343,9 +346,7 @@ def swept(
             report=report,
             other=FrozenList(other) if other is not None else None,
         ),
-        texts=vulture_texts(
-            read_from(sources, paths=paths), exceptions=excepted
-        ),
+        texts=texts,
         exceptions=excepted,
         pairing=SweepPairing.REQUIRED
         if reach.tests is not None

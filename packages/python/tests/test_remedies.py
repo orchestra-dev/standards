@@ -37,12 +37,14 @@ from standards_python.rules.catalog import (
     COMPOSE_FORWARDED_STEPS,
     ENUM_MEMBER_SET,
     HOST_FILESYSTEM_PATH,
+    NESTED_CALLS,
     NESTED_EFFECT_RUN,
     RETRY_WITH_SCHEDULE,
     SPECIALISE_THE_CALL,
 )
 from tests.cases import CASES
 from tests.remedies import (
+    ABSENCE_PIPELINE,
     CHECKED_POSITION,
     CHECKS,
     COLLECTED_PAYLOADS,
@@ -53,6 +55,7 @@ from tests.remedies import (
     FORWARDED_PRICE,
     LANGUAGE_TRAITS,
     MANAGED,
+    NESTED_ABSENCE,
     POLLING,
     PROJECT,
     QUEUE,
@@ -74,11 +77,14 @@ def shipped_rules() -> Iterator[Path]:
     ))
 
 
+def has_fix(path: Path) -> bool:
+    definition = decode_definition(text_of(path))
+    return "fix" in ok(definition)
+
+
 def fix_rules() -> OrderedSet[str]:
     return FrozenOrderedSet(
-        path.stem
-        for path in shipped_rules()
-        if "fix" in ok(decode_definition(text_of(path)))
+        path.stem for path in shipped_rules() if has_fix(path)
     )
 
 
@@ -113,6 +119,10 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
 def passing_examples() -> OrderedMapping[str, Example]:
     examples = FrozenList((
         *catalog_examples(),
+        (
+            rule_path(NESTED_CALLS),
+            Example(rule=NESTED_CALLS, code=ABSENCE_PIPELINE),
+        ),
         (
             rule_path(COLLECTION_PIPELINE),
             Example(rule=COLLECTION_PIPELINE, code=DECODED_PAYLOADS),
@@ -192,11 +202,12 @@ def assert_typed(
     *,
     producers: OrderedMapping[str, str],
 ) -> None:
+    files = FrozenList(map(PurePosixPath, producers))
     status = python.type_checked(
         given,
         check="types",
         prefix="",
-        files=FrozenList(map(PurePosixPath, producers)),
+        files=files,
         interpreter=executable,
     )
     assert isinstance(status, int), status
@@ -263,6 +274,7 @@ def make_project(root: Path, *, examples: OrderedMapping[str, Example]) -> Path:
             "src/remedies/__init__.py": "",
             rule_path(SPECIALISE_THE_CALL): QUEUE,
             rule_path(RETRY_WITH_SCHEDULE): POLLING,
+            rule_path(NESTED_CALLS): NESTED_ABSENCE,
             rule_path(COLLECTION_PIPELINE): COLLECTED_PAYLOADS,
             rule_path(COMPOSE_FORWARDED_STEPS): FORWARDED_PRICE,
             **FrozenOrderedDict(
@@ -316,6 +328,7 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     expected = FrozenOrderedSet((
         (rule_path(SPECIALISE_THE_CALL), SPECIALISE_THE_CALL),
         (rule_path(RETRY_WITH_SCHEDULE), RETRY_WITH_SCHEDULE),
+        (rule_path(NESTED_CALLS), NESTED_CALLS),
         (rule_path(COLLECTION_PIPELINE), COLLECTION_PIPELINE),
         (rule_path(COMPOSE_FORWARDED_STEPS), COMPOSE_FORWARDED_STEPS),
     ))

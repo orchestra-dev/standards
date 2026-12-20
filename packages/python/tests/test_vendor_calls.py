@@ -248,9 +248,10 @@ def test_a_vendor_call_in_test_support_is_left_to_the_tests() -> None:
 
 
 def test_a_reviewed_boundary_is_excepted_by_its_path() -> None:
+    exception = entry(SHELL.as_posix(), rule="guarded-vendor-calls")
     assert not reported(
         guarded("return vendor.read()"),
-        exceptions=entry(SHELL.as_posix(), rule="guarded-vendor-calls"),
+        exceptions=exception,
     )
 
 

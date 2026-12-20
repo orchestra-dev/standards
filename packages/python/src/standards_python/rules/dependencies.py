@@ -232,10 +232,13 @@ def reaches(
     folder: PurePosixPath,
     name: str,
 ) -> bool:
+    def target(path: PurePosixPath) -> PurePosixPath:
+        joined = (dependent / path).as_posix()
+        return PurePosixPath(normalized(joined))
+
     wanted = distribution(name)
     return wanted in workspace_names(declared) or any(
-        found == wanted
-        and PurePosixPath(normalized((dependent / path).as_posix())) == folder
+        found == wanted and target(path) == folder
         for found, path in path_sources(declared)
     )
 

@@ -114,7 +114,8 @@ def finding_of(
     number, _, message = rest.partition(":")
     before, _, quoted = message.partition("'")
     name, _, _ = quoted.partition("'")
-    kind = next(reversed(before.split()), "")
+    words = before.split()
+    kind = next(reversed(words), "")
     path = PurePosixPath(posix(file))
     text = texts.get(path)
     if not number.isdigit():
@@ -134,12 +135,13 @@ def finding_of(
             number=int(number),
             message=message.strip(),
         )
+    items = FrozenList(python_items(path, text=text))
     return Finding(
         line=line,
         file=path,
         kind=kind,
         item=qualified(
-            FrozenList(python_items(path, text=text)),
+            items,
             line=int(number),
             name=name,
         ),
@@ -309,9 +311,8 @@ def filter_vulture(
     exceptions: Exceptions,
 ) -> Outcome:
     entries = exceptions.entries
-    findings = FrozenList(
-        vulture_findings(swept.report.splitlines(), texts=texts)
-    )
+    lines = swept.report.splitlines()
+    findings = FrozenList(vulture_findings(lines, texts=texts))
     complete = (*findings, *vulture_findings(swept.other or (), texts=texts))
     kept = FrozenList(
         finding
