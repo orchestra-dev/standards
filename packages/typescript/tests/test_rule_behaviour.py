@@ -53,7 +53,8 @@ def outcome(name: str, check: str = "") -> Outcome:
         return judged(case, laid(case))
     judge = JUDGES.get(check)
     assert judge is not None
-    return ok(judge(case, laid(case)))
+    result = judge(case, laid(case))
+    return ok(result)
 
 
 def finding_line(finding: Finding) -> str:
@@ -79,7 +80,8 @@ def passes(found: Outcome) -> bool:
 
 
 def lines_naming(found: Outcome, path: PurePosixPath) -> Iterator[str]:
-    return (line for line in found.lines if f"{path}:" in line)
+    prefix = f"{path}:"
+    return (line for line in found.lines if prefix in line)
 
 
 def names(found: Outcome, path: PurePosixPath, name: str) -> bool:
@@ -464,9 +466,8 @@ def test_each_ban_fails_lint_in_every_layer_with_one_finding() -> None:
     lines = "\n".join(found.lines)
     assert not passes(found)
     for path, (rule, _) in BANNED.items():
-        assert len(FrozenList(lines_naming(found, PurePosixPath(path)))) == 1, (
-            path
-        )
+        matches = lines_naming(found, PurePosixPath(path))
+        assert len(FrozenList(matches)) == 1, path
         assert rule in lines, rule
 
 
@@ -523,7 +524,8 @@ def test_a_local_import_respects_the_targets_nearest_package() -> None:
     found = outcome("local-imports")
     assert not passes(found)
     assert "allowed.ts:" not in "\n".join(found.lines)
-    assert FrozenList(sorted(restrictions(found))) == (
+    reported = sorted(restrictions(found))
+    assert FrozenList(reported) == (
         "crossing.ts:1:1: './packages/shell/src/boundary.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         "parent.ts:1:1: './packages/core/../shell/src/boundary.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         "redundant.ts:1:1: '././packages/shell/src/boundary.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
@@ -565,8 +567,8 @@ def test_a_core_file_that_runs_an_effect_fails_lint() -> None:
     found = outcome("core-runs-effects")
     assert not passes(found)
     called = FrozenList(
-        FrozenList(lines_naming(found, PurePosixPath(path)))
-        for path in RUN_CALLS
+        FrozenList(lines_naming(found, path))
+        for path in map(PurePosixPath, RUN_CALLS)
     )
     assert called == (
         (

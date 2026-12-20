@@ -467,7 +467,7 @@ def cargo_check_versions(
                     checkers=FrozenList(),
                     version="1",
                     shipped=Shipped(
-                        paths=FrozenList(map(Path, check.shipped)),
+                        paths=FrozenList(Path(path) for path in check.shipped),
                         home=project,
                         root=root,
                     ),
@@ -997,10 +997,8 @@ def test_sccache_startup_does_not_inherit_the_run_temp(cargo: Cargo) -> None:
             )
         return cargo.run(invocation)
 
-    assert (
-        ran(replace(given, tools=faked(launch, *cargo.missing)), "lint").status
-        == Passed()
-    )
+    configured = replace(given, tools=faked(launch, *cargo.missing))
+    assert ran(configured, "lint").status == Passed()
     assert startup.read_text(encoding="utf-8") != given.environment.get(
         "TMPDIR"
     )
@@ -1031,10 +1029,8 @@ def test_sccache_starts_with_a_short_socket_path_from_a_deep_cache(
             assert len(fsencode(startup_socket)) < 104
         return cargo.run(invocation)
 
-    assert (
-        ran(replace(given, tools=faked(launch, *cargo.missing)), "lint").status
-        == Passed()
-    )
+    configured = replace(given, tools=faked(launch, *cargo.missing))
+    assert ran(configured, "lint").status == Passed()
     assert "--start-server" in FrozenList(cargo.called("sccache"))
 
 
@@ -1221,7 +1217,8 @@ def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
         }),
     )
     undocumented = replace(cargo, undocumented="base")
-    assert libraries_of(layers(undocumented.context())) == ("core", "base")
+    found = layers(undocumented.context())
+    assert libraries_of(found) == ("core", "base")
     assert undocumented.ran("api", ("core", "base")) == Verdict(
         status=Failed(),
         passed=FrozenOrderedSet(("core",)),
@@ -1570,9 +1567,10 @@ def outcomes(summary: str) -> str:
 
 
 def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
+    mutants = dumps(FrozenList((missed(),)), default=dict)
     caught = replace(
         release,
-        mutants=dumps(FrozenList((missed(),)), default=dict),
+        mutants=mutants,
         outcomes=outcomes("CaughtMutant"),
     )
     assert caught.ran("mutation") == Verdict(
@@ -1600,24 +1598,26 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         "package": "app",
         "function": FrozenOrderedDict.of({"function_name": "slow"}),
     })
+    pair = dumps(FrozenList((missed(), slow)), default=dict)
+    report = dumps(
+        FrozenOrderedDict.of({
+            "outcomes": FrozenList((
+                FrozenOrderedDict.of({
+                    "scenario": FrozenOrderedDict.of({"Mutant": missed()}),
+                    "summary": "MissedMutant",
+                }),
+                FrozenOrderedDict.of({
+                    "scenario": FrozenOrderedDict.of({"Mutant": slow}),
+                    "summary": "Timeout",
+                }),
+            )),
+        }),
+        default=dict,
+    )
     timed_out = replace(
         missed_run,
-        mutants=dumps(FrozenList((missed(), slow)), default=dict),
-        outcomes=dumps(
-            FrozenOrderedDict.of({
-                "outcomes": FrozenList((
-                    FrozenOrderedDict.of({
-                        "scenario": FrozenOrderedDict.of({"Mutant": missed()}),
-                        "summary": "MissedMutant",
-                    }),
-                    FrozenOrderedDict.of({
-                        "scenario": FrozenOrderedDict.of({"Mutant": slow}),
-                        "summary": "Timeout",
-                    }),
-                )),
-            }),
-            default=dict,
-        ),
+        mutants=pair,
+        outcomes=report,
         mutation=3,
     )
     assert timed_out.ran("mutation", ("app",)) == Verdict(
@@ -1935,9 +1935,10 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
 def test_mutation_mutates_the_selected_packages_and_passes_with_survivors(
     release: Cargo,
 ) -> None:
+    mutants = dumps(FrozenList((missed(),)), default=dict)
     mutated = replace(
         release,
-        mutants=dumps(FrozenList((missed(),)), default=dict),
+        mutants=mutants,
         outcomes=outcomes("MissedMutant"),
         mutation=2,
     )

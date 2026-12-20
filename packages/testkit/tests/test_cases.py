@@ -67,42 +67,36 @@ def test_a_catalogs_own_entries_leave_out_the_cores() -> None:
 
 
 def test_an_entry_with_both_cases_is_covered() -> None:
-    assert (
-        FrozenList(
-            uncovered(
-                RULES, entries=(SHELL,), cases=FrozenList((FAILING, PASSING))
-            )
-        )
-        == ()
-    )
+    cases = FrozenList((FAILING, PASSING))
+    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=cases)) == ()
 
 
 def test_an_entry_is_named_for_each_case_it_lacks() -> None:
+    failing = FrozenList((FAILING,))
     assert FrozenList(
-        uncovered(
-            RULES, entries=(SHELL, STRUCTURE), cases=FrozenList((FAILING,))
-        )
+        uncovered(RULES, entries=(SHELL, STRUCTURE), cases=failing)
     ) == (
         "`shell` has no passing case",
         "`structure` has no failing case",
         "`structure` has no passing case",
     )
-    assert FrozenList(
-        uncovered(RULES, entries=(SHELL,), cases=FrozenList((PASSING,)))
-    ) == ("`shell` has no failing case",)
+    passing = FrozenList((PASSING,))
+    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=passing)) == (
+        "`shell` has no failing case",
+    )
 
 
 def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
-    cases = (
+    cases = FrozenList((
         Case(
             rule="STR1",
             check="structure",
             findings=FrozenList((Found(rule="STR1"),)),
         ),
         Case(rule="STR1", check="structure"),
-    )
+    ))
     assert FrozenList(
-        uncovered(RULES, entries=(STRUCTURE, OTHER), cases=FrozenList(cases))
+        uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases)
     ) == (
         "`ruff` has no failing case",
         "`ruff` has no passing case",
@@ -131,9 +125,8 @@ def test_the_gaps_are_the_uncovered_entries_then_the_misnamed_cases() -> None:
         check="shell",
         findings=FrozenList((Found(rule="F401"),)),
     )
-    assert FrozenList(
-        gaps(RULES, entries=(SHELL,), cases=FrozenList((other,)))
-    ) == (
+    cases = FrozenList((other,))
+    assert FrozenList(gaps(RULES, entries=(SHELL,), cases=cases)) == (
         "`shell` has no passing case",
         "`shell-fails` expects no finding of `shell`",
     )
@@ -246,12 +239,11 @@ def test_a_case_whose_judge_passes_has_passed() -> None:
 
 
 def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
+    sources = FrozenOrderedDict.of({"b.py": "B = 2\n"})
     case = Case(
         rule="shell",
         check="shell",
-        files=FrozenOrderedDict(
-            fixture_files(FrozenOrderedDict.of({"b.py": "B = 2\n"}))
-        ),
+        files=FrozenOrderedDict(fixture_files(sources)),
         removed=FrozenList(("a.py",)),
     )
 

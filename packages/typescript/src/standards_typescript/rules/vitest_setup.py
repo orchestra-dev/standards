@@ -152,7 +152,8 @@ def path_at(base: PurePosixPath, *, text: str) -> PurePosixPath | None:
         or any(mark in text for mark in PATH_MARKERS)
     ):
         return None
-    path = PurePosixPath(normalized((base / text).as_posix()))
+    resolved = normalized((base / text).as_posix())
+    path = PurePosixPath(resolved)
     return None if path.parts[:1] == ("..",) else path
 
 
@@ -275,7 +276,10 @@ def rooted(
     *,
     root: SyntaxNode | None,
 ) -> PurePosixPath | None:
-    return path_at(base, text=literal(bare(root))) if base and root else base
+    if not base or not root:
+        return base
+    text = literal(bare(root))
+    return path_at(base, text=text)
 
 
 def setups_in(

@@ -249,7 +249,8 @@ def descriptor(match: Match[str]) -> Descriptor:
 
 
 def descriptors(text: str) -> FrozenList[Descriptor]:
-    return FrozenList(map(descriptor, DESCRIPTOR.finditer(text)))
+    matches = DESCRIPTOR.finditer(text)
+    return FrozenList(map(descriptor, matches))
 
 
 @final

@@ -33,13 +33,14 @@ from tests.web_fixtures import web_fixture
 
 
 def oxlint(texts: OrderedMapping[str, str], setup: OxlintSetup) -> Outcome:
+    result = oxlint_config(
+        setup,
+        read=oxlint_read(texts),
+        templates=oxlint_templates(),
+        exceptions=excepted(texts),
+    )
     return ok(
-        oxlint_config(
-            setup,
-            read=oxlint_read(texts),
-            templates=oxlint_templates(),
-            exceptions=excepted(texts),
-        ),
+        result,
     )
 
 
@@ -147,20 +148,18 @@ def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
 
 
 def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
+    layers = layer_maps(FrozenOrderedDict.of({"layers.json": "[]"}))
     setup = StrykerSetup(
         config=PurePosixPath("stryker.json"),
         vitest="v.ts",
         cwd="/w",
-        layer_maps=FrozenOrderedDict.of(
-            layer_maps(FrozenOrderedDict.of({"layers.json": "[]"}))
-        ),
+        layer_maps=FrozenOrderedDict.of(layers),
         mutate=FrozenList(("packages/b/x.ts:2-5",)),
     )
-    outcome = ok(
-        stryker_config(
-            setup, report="logs/stryker.json", templates=stryker_templates()
-        )
+    result = stryker_config(
+        setup, report="logs/stryker.json", templates=stryker_templates()
     )
+    outcome = ok(result)
     written = "node_modules/.cache/standards/stryker.config.mjs"
     assert lines(outcome) == (written,)
     assert outcome.writes == FrozenOrderedDict.of({
@@ -190,11 +189,10 @@ def test_stryker_wraps_a_kept_vitest_config_to_apply_the_property_profile() -> (
         profiled_vitest="vitest.config.mts",
         cwd="/w",
     )
-    outcome = ok(
-        stryker_config(
-            setup, report="logs/stryker.json", templates=stryker_templates()
-        )
+    result = stryker_config(
+        setup, report="logs/stryker.json", templates=stryker_templates()
     )
+    outcome = ok(result)
     (wrapper,) = outcome.writes.values()
     assert (
         'configFile: "node_modules/.cache/standards/vitest.fast-check.config.ts"'
@@ -252,7 +250,8 @@ OUTER: Final = (
 def test_mutation_skips_the_shell_and_ui() -> None:
     layers = FrozenOrderedDict.of({"layers.json": LAYER_MAP})
     assert ok(mutation_exclusions(layers)) == OUTER
-    assert ok(mutation_exclusions(FrozenOrderedDict())) == ()
+    found = mutation_exclusions(FrozenOrderedDict())
+    assert ok(found) == ()
 
 
 def test_mutation_rejects_an_invalid_layer_map() -> None:
@@ -334,14 +333,15 @@ LAYER_RULES_OFF: Final = (
 
 def layer_overrides(*, purpose: ConfigPurpose) -> FrozenList[str]:
     read = oxlint_read(UI_TEXTS)
+    result = oxlint_config(
+        UI_SETUP,
+        read=read,
+        templates=oxlint_templates(),
+        exceptions=excepted(UI_TEXTS),
+        purpose=purpose,
+    )
     outcome = ok(
-        oxlint_config(
-            UI_SETUP,
-            read=read,
-            templates=oxlint_templates(),
-            exceptions=excepted(UI_TEXTS),
-            purpose=purpose,
-        ),
+        result,
     )
     written = (
         OXLINT_AUDIT_IMPORTS

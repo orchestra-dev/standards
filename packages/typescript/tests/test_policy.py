@@ -1,6 +1,7 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -9,6 +10,7 @@ from checks.rules.repository.policy import Policy, paths
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedMapping
 
 from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
@@ -126,21 +128,23 @@ def test_policy_ignores_attributes_outside_rust() -> None:
 KNIP_FILES: Final = ("src/a.ts", "src/cli.ts", "packages/core/src/main.ts")
 
 
+def policy_lines(
+    texts: OrderedMapping[str, str],
+    *,
+    files: Iterable[str],
+) -> FrozenList[str]:
+    policy = Policy(
+        configuration=TYPESCRIPT, standards=STD, files=posix_paths(files)
+    )
+    return lines(policy_run(policy, texts))
+
+
 def knip_findings(config: object, exceptions: str = "") -> FrozenList[str]:
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(config, default=dict),
         "exceptions.toml": exceptions,
     })
-    return lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(KNIP_FILES),
-            ),
-            texts,
-        ),
-    )
+    return policy_lines(texts, files=KNIP_FILES)
 
 
 def test_a_knip_negation_fails_exceptions_naming_its_key_and_pattern() -> None:
@@ -257,16 +261,7 @@ def test_a_knip_entry_naming_no_listed_file_fails_exceptions_naming_it() -> (
 def test_a_pnpm_workspace_fails_exceptions_naming_it() -> None:
     texts = FrozenOrderedDict.of({"knip.json": "{}", "exceptions.toml": ""})
     files = (*KNIP_FILES, "pnpm-workspace.yaml")
-    found = lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(files),
-            ),
-            texts,
-        ),
-    )
+    found = policy_lines(texts, files=files)
     first, _ = found
     assert first.startswith("pnpm-workspace.yaml: declares pnpm workspaces")
 
@@ -338,16 +333,7 @@ def test_a_named_unused_exception_on_a_typescript_path_fails_exceptions() -> (
     texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/*", rule="unused") + 'names = ["kept"]\n',
     })
-    found = lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(KNIP_FILES),
-            ),
-            texts,
-        ),
-    )
+    found = policy_lines(texts, files=KNIP_FILES)
     first, *_ = found
     assert first.startswith("exceptions.toml (src/*, unused): names items")
     assert "src/a.ts" in first
@@ -361,16 +347,7 @@ def listed_findings(pattern: str, binaries: str) -> FrozenList[str]:
         "exceptions.toml": entry(pattern, rule="unused")
         + f"binaries = {binaries}\n",
     })
-    return lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(MANIFESTS),
-            ),
-            texts,
-        ),
-    )
+    return policy_lines(texts, files=MANIFESTS)
 
 
 def test_binaries_on_one_package_json_pass_exceptions() -> None:
@@ -403,16 +380,7 @@ def test_names_on_a_package_json_fail_exceptions() -> None:
         "exceptions.toml": entry("package.json", rule="unused")
         + 'names = ["cargo"]\n',
     })
-    first, *_ = lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(MANIFESTS),
-            ),
-            texts,
-        ),
-    )
+    first, *_ = policy_lines(texts, files=MANIFESTS)
     assert first.startswith(
         "exceptions.toml (package.json, unused): names items",
     )
@@ -466,16 +434,7 @@ def test_a_drift_exception_no_longer_allows_a_pnpm_workspace() -> None:
         "exceptions.toml": entry("**", rule="drift:pnpm-workspace.yaml"),
     })
     files = (*KNIP_FILES, "pnpm-workspace.yaml")
-    found = lines(
-        policy_run(
-            Policy(
-                configuration=TYPESCRIPT,
-                standards=STD,
-                files=posix_paths(files),
-            ),
-            texts,
-        ),
-    )
+    found = policy_lines(texts, files=files)
     first, second, _ = found
     assert first == (
         f"exceptions.toml (**, drift:pnpm-workspace.yaml): {STALE}"

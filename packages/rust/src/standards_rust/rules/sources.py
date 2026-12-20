@@ -136,7 +136,8 @@ def requires_test(predicate: OrderedSequence[Node]) -> bool:
             and node_text(identifier) == "all"
             and tree.type == "token_tree"
         ):
-            return any(map(requires_test, predicates(tree)))
+            terms = predicates(tree)
+            return any(map(requires_test, terms))
         case _:
             return False
 
@@ -144,7 +145,8 @@ def requires_test(predicate: OrderedSequence[Node]) -> bool:
 def is_test_only(node: Node) -> bool:
     match attribute_of(node).named_children:
         case [path, tree] if node_text(path) == "cfg":
-            return any(map(requires_test, predicates(tree)))
+            terms = predicates(tree)
+            return any(map(requires_test, terms))
         case _:
             return False
 

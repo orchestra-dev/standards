@@ -73,7 +73,8 @@ PROJECT: Final = STANDARDS.as_posix()
 def pins_checked(language: Language, project: str = PROJECT) -> Iterator[str]:
     loaded = languages().get(language)
     assert loaded is not None
-    declared = ok(ok(loaded()).tools(STANDARDS.as_posix(), project=project))
+    profile = ok(loaded())
+    declared = ok(profile.tools(PROJECT, project=project))
     return (tool.pin for tool in (*RUNTIME, *declared))
 
 

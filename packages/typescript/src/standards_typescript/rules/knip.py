@@ -156,12 +156,11 @@ def wanted(
     *,
     records: Records,
 ) -> FrozenList[Wanted]:
-    return config_wanted(texts, records=records) + FrozenList(
-        sought(
-            PACKAGE_MANIFEST,
-            texts.get(MANIFEST_PATH),
-        )
+    manifest = sought(
+        PACKAGE_MANIFEST,
+        texts.get(MANIFEST_PATH),
     )
+    return config_wanted(texts, records=records) + FrozenList(manifest)
 
 
 def configured_text(
@@ -184,9 +183,10 @@ def config_of(
 ) -> Result[Config, Malformed]:
     match configured_text(texts):
         case None:
+            default = next(iter(CONFIGS))
             return Ok(
                 Config(
-                    path=next(iter(CONFIGS)),
+                    path=default,
                     table=FrozenOrderedDict(),
                     fields=KnipFields(),
                 ),
@@ -341,15 +341,11 @@ def excepted(exceptions: Exceptions) -> Iterator[str]:
     )
 
 
-def workspace_of(path: PurePosixPath) -> PurePosixPath:
-    return path.parent
-
-
 def manifests(
     exceptions: Exceptions,
 ) -> OrderedMapping[PurePosixPath, PurePosixPath]:
     return FrozenOrderedDict(
-        (workspace_of(path), path)
+        (path.parent, path)
         for entry in unused_by_name(exceptions.entries)
         if (path := PurePosixPath(str(entry.path))).name == MANIFEST
     )
@@ -373,8 +369,7 @@ def named_items(
                     FrozenOrderedSet(
                         name
                         for entry in unused_by_name(exceptions.entries)
-                        if workspace_of(PurePosixPath(str(entry.path)))
-                        == workspace
+                        if PurePosixPath(str(entry.path)).parent == workspace
                         for name in ignored_names(entry, key=key)
                     ),
                 )
@@ -452,11 +447,12 @@ def tests_config(
     if not items:
         return Ok(config)
     if WORKSPACES in config:
+        workspaces = json_table(config.get(WORKSPACES))
         return Ok(
             FrozenOrderedDict.of({
                 **config,
                 WORKSPACES: with_names(
-                    json_table(config.get(WORKSPACES)),
+                    workspaces,
                     items=items,
                 ),
             }),
@@ -519,12 +515,13 @@ def production_config(
         case Err(error):
             return Err(error)
         case _:
+            document = recorded(
+                records,
+                schema=PACKAGE_MANIFEST,
+                source=texts.get(MANIFEST_PATH),
+            )
             manifest = load_package_json(
-                recorded(
-                    records,
-                    schema=PACKAGE_MANIFEST,
-                    source=texts.get(MANIFEST_PATH),
-                ),
+                document,
             )
     match manifest:
         case Err(error):
@@ -701,7 +698,6 @@ def stale(
             entry=located.as_posix(),
         )
 
-    issues = FrozenList(
-        map(issue, FrozenOrderedSet(ignored_hints(hints.value)))
-    )
+    ignored = FrozenOrderedSet(ignored_hints(hints.value))
+    issues = FrozenList(map(issue, ignored))
     return Ok(reported((), stale=issues) if issues else Outcome())

@@ -255,17 +255,18 @@ def mutants_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
         schema=MUTANTS_CONFIG,
         source=text(snapshot.project, path=MUTANTS),
     )
+    hidden = hidden_settings(
+        PurePosixPath(MUTANTS),
+        prefix="mutants",
+        settings=FrozenList((
+            ("exclude_globs", mutants.exclude_globs),
+            ("exclude_re", mutants.exclude_re),
+            ("examine_globs", mutants.examine_globs),
+            ("examine_re", mutants.examine_re),
+        )),
+    )
     return FrozenList(
-        hidden_settings(
-            PurePosixPath(MUTANTS),
-            prefix="mutants",
-            settings=FrozenList((
-                ("exclude_globs", mutants.exclude_globs),
-                ("exclude_re", mutants.exclude_re),
-                ("examine_globs", mutants.examine_globs),
-                ("examine_re", mutants.examine_re),
-            )),
-        ),
+        hidden,
     )
 
 

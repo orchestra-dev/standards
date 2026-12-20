@@ -102,7 +102,8 @@ def pin_files() -> OrderedMapping[str, str]:
 
 
 PINS: Final = ok(read_pins(STANDARDS))
-LANGUAGES: Final = FrozenOrderedDict(files_of(languages()))
+LOADERS: Final = languages()
+LANGUAGES: Final = FrozenOrderedDict(files_of(LOADERS))
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
@@ -131,7 +132,8 @@ def manifests(texts: OrderedMapping[str, str]) -> Manifests:
 
 
 def excepted(texts: OrderedMapping[str, str]) -> Exceptions:
-    return load(texts.get(EXCEPTIONS.as_posix()))
+    text = texts.get(EXCEPTIONS.as_posix())
+    return load(text)
 
 
 def lines(outcome: Outcome) -> FrozenList[str]:

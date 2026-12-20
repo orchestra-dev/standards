@@ -197,7 +197,8 @@ lazy from standards_rust.rules.cargo import (
 lazy from standards_rust.rules.layering import Layers
 
 SCCACHE_SOCKET_PARENT: Final = Path("/") / "tmp"
-HOME: Final = Path(str(resources.files("standards_rust")))
+PACKAGE: Final = resources.files("standards_rust")
+HOME: Final = Path(str(PACKAGE))
 CONFIG: Final = HOME / drift.CONFIG
 CARGO_FRAGMENT: Final = (HOME / drift.CARGO_FRAGMENT).as_posix()
 CLIPPY_STANDARD: Final = (HOME / drift.CLIPPY_STANDARD).as_posix()
@@ -270,7 +271,8 @@ def tools(
     *,
     project: str,
 ) -> Result[FrozenList[Tool], Malformed]:
-    return Ok(rust_tools(Path(project)))
+    root = Path(project)
+    return Ok(rust_tools(root))
 
 
 def existing(context: Context, *, names: Iterable[str]) -> str | None:
@@ -621,13 +623,8 @@ def lint_outcome(
     if metadata is None:
         return NO_CARGO
     packages = workspace(metadata)
-    batches = yield from clippy_batches(
-        replace(context, project=Path(metadata.root)),
-        scope=ClippyScope.LINT,
-        packages=packages,
-    )
     reports = yield from clippy_reports(
-        context, scope=ClippyScope.LINT, batches=batches
+        context, scope=ClippyScope.LINT, packages=packages, root=metadata.root
     )
     if any(report.status == NOT_STARTED for report in reports):
         return NO_CARGO
@@ -839,8 +836,13 @@ def clippy_reports(
     context: Context,
     *,
     scope: ClippyScope,
-    batches: OrderedSequence[ClippyBatch],
+    packages: OrderedSequence[standards_rust.rules.cargo.Package],
+    root: PurePosixPath,
 ) -> Steps[FrozenList[ClippyReport], Malformed]:
+    workspace_context = replace(context, project=Path(root))
+    batches = yield from clippy_batches(
+        workspace_context, scope=scope, packages=packages
+    )
     env = environment(context)
     reports = yield from collected(
         run_clippy(
@@ -1049,13 +1051,8 @@ def cored_outcome(
     packages = FrozenList(
         package for package in workspace(metadata) if package.name in libraries
     )
-    batches = yield from clippy_batches(
-        replace(context, project=Path(metadata.root)),
-        scope=ClippyScope.CORE,
-        packages=packages,
-    )
     reports = yield from clippy_reports(
-        context, scope=ClippyScope.CORE, batches=batches
+        context, scope=ClippyScope.CORE, packages=packages, root=metadata.root
     )
     if any(report.status == NOT_STARTED for report in reports):
         return NO_CARGO
@@ -1064,6 +1061,7 @@ def cored_outcome(
         return untargeted
     completed = RunCompletion.INCOMPLETE if stopped else RunCompletion.COMPLETE
     diagnostics = "\n".join(report.text for report in reports)
+    tracked = listed(context.snapshot, globs=("*",))
     checked = ruled(
         context,
         check="core",
@@ -1071,7 +1069,7 @@ def cored_outcome(
             core_outcome,
             context,
             diagnostics=diagnostics,
-            tracked=listed(context.snapshot, globs=("*",)),
+            tracked=tracked,
             completed=completed,
         ),
     )
@@ -1166,10 +1164,11 @@ def api_of(
     found = yield from readable_texts(root, paths=documents)
     sources = FrozenList(found.get(document) for document in documents)
     exceptions = yield from exceptions_at(root)
+    records = staged(partial(api.wanted, sources))
     outcome = yield from api.run(
         sources,
         exceptions=exceptions,
-        records=staged(partial(api.wanted, sources)),
+        records=records,
         completed=completed,
     )
     return outcome
@@ -1384,7 +1383,8 @@ def nextested(
             return undecoded(context, check=check, error=error)
         case loaded:
             excepted = loaded.value
-    globs = FrozenOrderedSet(map(str, excepted.paths(FLAKY)))
+    flaky = excepted.paths(FLAKY)
+    globs = FrozenOrderedSet(map(str, flaky))
     config = nextest_settings(context, junit=junit, exceptions=excepted)
     status = appended(
         context,
@@ -1657,10 +1657,12 @@ def public_of(
     completed: RunCompletion,
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    documents = FrozenOrderedDict[str, PurePosixPath | None](
-        (name, next(iter(api.documents(metadata, packages=(name,))), None))
-        for name in built
-    )
+
+    def document_for(name: str) -> PurePosixPath | None:
+        paths = api.documents(metadata, packages=(name,))
+        return next(iter(paths), None)
+
+    documents = FrozenOrderedDict((name, document_for(name)) for name in built)
     found = yield from readable_texts(
         root,
         paths=(document for document in documents.values() if document),
@@ -1669,7 +1671,8 @@ def public_of(
         (name, found.get(document) if document else None)
         for name, document in documents.items()
     )
-    records = staged(partial(public_wanted, FrozenList(sources.values())))
+    documents_text = FrozenList(sources.values())
+    records = staged(partial(public_wanted, documents_text))
     index = yield from scip_index(context)
     publics = FrozenOrderedDict(
         (name, read_public(source, records=records))
@@ -1762,16 +1765,17 @@ def rule_check(
     standards: Path,
 ) -> Check:
     libraries = libraries_of(layered)
+    match library_verdicts(layered).get(check):
+        case None:
+            judge = defer(row.judge)
+            action = Whole(
+                run=partial(judge, libraries=libraries, selected=libraries)
+            )
+        case verdict:
+            action = verdict
     return Check(
         name=check,
-        run=library_verdicts(layered).get(
-            check,
-            Whole(
-                run=partial(
-                    defer(row.judge), libraries=libraries, selected=libraries
-                ),
-            ),
-        ),
+        run=action,
         checkers=checkers_of(row.judge),
         units=row.units,
         shipped=FrozenList(
@@ -1832,7 +1836,8 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
         )
     if check.name != "rules":
         return check
-    shared = Path(str(resources.files("checks")))
+    shared_package = resources.files("checks")
+    shared = Path(str(shared_package))
     utilities = CONFIG / "rules/utils"
     keyed = replace(
         check,
@@ -1888,20 +1893,22 @@ def cargo_configs(context: Context) -> Iterator[str]:
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
     configured_cargo = FrozenList(cargo_configs(context))
+    policy = partial(
+        defer(policies.policed),
+        standard=STANDARD_POLICY,
+    )
+    scan = partial(
+        defer(scanning.scanned),
+        scans=rule_scans,
+        policy=scanning.ScanPolicy(allowed=allowed_macro),
+    )
     declared = (
         *(
             keyed_rules(check, context=context)
             for check in repository_checks(
                 context,
-                policy=partial(
-                    defer(policies.policed),
-                    standard=STANDARD_POLICY,
-                ),
-                scan=partial(
-                    defer(scanning.scanned),
-                    scans=rule_scans,
-                    policy=scanning.ScanPolicy(allowed=allowed_macro),
-                ),
+                policy=policy,
+                scan=scan,
                 rule_config=FrozenList((nearest(MANIFEST.as_posix()),)),
                 shipped=policies.shipped_standards(
                     STANDARD_POLICY.configuration,

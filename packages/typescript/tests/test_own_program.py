@@ -28,12 +28,13 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
             ),
         }),
     )
+    given = shells.context(
+        project,
+        tools=SUBPROCESSES,
+        environment=FrozenOrderedDict.of(os.environ),
+    )
     return scanned(
-        shells.context(
-            project,
-            tools=SUBPROCESSES,
-            environment=FrozenOrderedDict.of(os.environ),
-        ),
+        given,
         scans=rule_scans,
         selected=FrozenList(),
     )

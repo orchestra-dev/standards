@@ -85,7 +85,8 @@ BOOL_CONTAINERS: Final = FrozenOrderedSet((
 
 def carries_bool(node: SyntaxNode) -> bool:
     if node.type in BOOL_CONTAINERS:
-        return any(map(carries_bool, children(node)))
+        parameters = children(node)
+        return any(map(carries_bool, parameters))
     return (
         node.type
         in {
@@ -129,9 +130,8 @@ def transparent(item: SyntaxNode) -> bool:
         return False
     match children(attribute_of(item)):
         case (serde, arguments) if node_text(serde) == "serde":
-            return FrozenList(map(node_text, children(arguments))) == (
-                "transparent",
-            )
+            options = children(arguments)
+            return FrozenList(map(node_text, options)) == ("transparent",)
         case _:
             return False
 
@@ -142,7 +142,8 @@ def transparent_bool(node: SyntaxNode) -> bool:
         return False
     match children(body):
         case (field,) if carries_bool(field):
-            return any(map(transparent, outer_attributes(node)))
+            attributes = outer_attributes(node)
+            return any(map(transparent, attributes))
         case _:
             return False
 

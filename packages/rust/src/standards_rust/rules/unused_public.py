@@ -539,13 +539,14 @@ def findings(
     def sort_key(found: Finding) -> FindingOrder:
         return FindingOrder(path=found.path, line=found.line, rule=found.rule)
 
+    reported = FrozenOrderedSet(
+        finding
+        for library in libraries
+        for finding in library_findings(space, library=library)
+    )
     return FrozenList(
         sorted(
-            FrozenOrderedSet(
-                finding
-                for library in libraries
-                for finding in library_findings(space, library=library)
-            ),
+            reported,
             key=sort_key,
         ),
     )

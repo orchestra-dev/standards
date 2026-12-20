@@ -154,7 +154,8 @@ def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
 def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
     kind = yield from file_kind(path)
     if kind is FileKind.OTHER:
-        yield from Err(OSError(str(path)))
+        error = OSError(str(path))
+        yield from Err(error)
     return kind is FileKind.DIRECTORY
 
 
@@ -162,7 +163,8 @@ def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
 def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
     metadata = yield from file_stat(item, follow_symlinks=False)
     if S_ISLNK(metadata.st_mode):
-        yield from Err(OSError(str(item)))
+        error = OSError(str(item))
+        yield from Err(error)
     if (yield from package_directory(item)):
         files = yield from package_files(item)
         return files

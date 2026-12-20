@@ -61,7 +61,8 @@ def printed(text: str = "", *, status: int = 0) -> Faked:
     return run
 
 
-AT_PINS: Final = faked(printed(" ".join(PINS.versions().values())))
+VERSION_LINE: Final = " ".join(PINS.versions().values())
+AT_PINS: Final = faked(printed(VERSION_LINE))
 
 
 def context(

@@ -2,7 +2,7 @@ from enum import StrEnum, auto
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.comments import ParseStatus, Source
 from std.collections import FrozenList, FrozenOrderedSet
@@ -113,10 +113,11 @@ def test_attribute(node: SyntaxNode) -> bool:
 
 
 def production_item(item: SyntaxNode) -> bool:
+    decorations = attributes(item)
     return (
         item.type not in (ATTRIBUTES | RUST_COMMENTS)
         and not is_inline_test_module(item)
-        and not any(map(test_attribute, attributes(item)))
+        and not any(map(test_attribute, decorations))
     )
 
 
@@ -124,7 +125,7 @@ def items(body: SyntaxNode) -> Iterator[SyntaxNode]:
     return filter(production_item, body.named_children)
 
 
-def coverage(nodes: OrderedSequence[SyntaxNode]) -> Coverage:
+def coverage(nodes: Iterable[SyntaxNode]) -> Coverage:
     names = FrozenOrderedSet(
         attribute.name
         for node in nodes
@@ -140,7 +141,7 @@ def coverage(nodes: OrderedSequence[SyntaxNode]) -> Coverage:
 
 def module_coverage(module: Module) -> Coverage:
     return (
-        coverage(FrozenList(inner_attributes(module.body)))
+        coverage(inner_attributes(module.body))
         if module.coverage is Coverage.COMPLETE
         else module.coverage
     )
@@ -154,7 +155,7 @@ def interface_coverage(module: Module) -> Coverage:
         for item in items(module.body)
     ):
         return Coverage.GENERATED
-    return coverage(FrozenList(inner_attributes(module.body)))
+    return coverage(inner_attributes(module.body))
 
 
 def absolute_scope(node: SyntaxNode) -> bool:
@@ -239,7 +240,8 @@ def descendants(
     *,
     sources: OrderedMapping[PurePosixPath, Source],
 ) -> Iterator[Module]:
-    if any(map(is_test_only, inner_attributes(module.body))):
+    inner = inner_attributes(module.body)
+    if any(map(is_test_only, inner)):
         return
     yield module
     for item in items(module.body):

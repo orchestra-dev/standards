@@ -23,9 +23,8 @@ lazy from standards_rust.rules.cargo import MetadataPayload
 def manifest_at(folder: Path) -> Steps[CargoManifest, Malformed]:
     path = folder / MANIFEST
     source = yield from decoded_text(path.read_bytes(), path=path)
-    manifest = yield from decode_manifest(source).failing_as(
-        partial(Malformed.at, origin=path.as_posix())
-    )
+    at_manifest = partial(Malformed.at, origin=path.as_posix())
+    manifest = yield from decode_manifest(source).failing_as(at_manifest)
     return manifest
 
 

@@ -183,12 +183,11 @@ def lint(
     diagnostics, unchecked = main.value
     found = FrozenList(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
+        stale = FrozenList(
+            stale_exceptions(entries, found=found, unchecked=unchecked)
+        )
         return Ok(
-            result(
-                FrozenList(
-                    stale_exceptions(entries, found=found, unchecked=unchecked)
-                )
-            ),
+            result(stale),
         )
     match imports := lint_report(audit.imports, files=files):
         case Err(error):
@@ -265,13 +264,6 @@ def knip(
                 for row in report
                 if row.issues
             )
-    return Ok(
-        result(
-            FrozenList(
-                stale_exceptions(
-                    FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
-                    found=found,
-                )
-            ),
-        ),
-    )
+    entries = audited_entries(UNUSED, exceptions=exceptions)
+    stale = FrozenList(stale_exceptions(entries, found=found))
+    return Ok(result(stale))

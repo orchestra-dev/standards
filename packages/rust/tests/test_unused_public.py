@@ -267,14 +267,13 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
     assert "unused-public:only_tests" not in rules
     assert rules.count("stale-exception") == 1
     assert LIBRARY in FrozenList(str(found.path) for found in outcome.findings)
-    assert_findings_name_the_fix(
-        run(
-            space,
-            libraries=libraries,
-            exceptions=load(None),
-            completed=RunCompletion.COMPLETE,
-        ),
+    unexcepted = run(
+        space,
+        libraries=libraries,
+        exceptions=load(None),
+        completed=RunCompletion.COMPLETE,
     )
+    assert_findings_name_the_fix(unexcepted)
     unfinished = run(
         space,
         libraries=libraries,
@@ -473,14 +472,13 @@ RUSTDOC: Final = FrozenOrderedDict.of({
 
 
 def test_public_items_lists_each_public_item_and_its_owner() -> None:
+    payload = dumps(
+        FrozenOrderedDict.of({"index": FrozenOrderedDict.of({**RUSTDOC})}),
+        default=dict,
+    )
     document = ok(
         decode_public(
-            dumps(
-                FrozenOrderedDict.of({
-                    "index": FrozenOrderedDict.of({**RUSTDOC})
-                }),
-                default=dict,
-            ),
+            payload,
         ),
     )
     found = FrozenOrderedSet(

@@ -112,11 +112,12 @@ def knip_run(
     found = FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
+    records = schemas.staged(DECODERS, want=partial(wanted, found))
     return run(
         setup,
         texts=found,
         exceptions=exceptions,
-        records=schemas.staged(DECODERS, want=partial(wanted, found)),
+        records=records,
     )
 
 
@@ -131,8 +132,9 @@ def stale_knip(
     reports: Iterable[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
+    decoded = FrozenList(map(typescript.decoded_knip, reports))
     return staleness.knip(
-        FrozenList(map(typescript.decoded_knip, reports)),
+        decoded,
         exceptions=exceptions,
     )
 

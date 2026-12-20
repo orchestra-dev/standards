@@ -40,7 +40,8 @@ def test_only_flags_delimiters_at_file_io(
     text: str,
     expected: OrderedSequence[int],
 ) -> None:
-    assert FrozenList(record_lines(parse(file, text=text))) == expected
+    source = parse(file, text=text)
+    assert FrozenList(record_lines(source)) == expected
 
 
 @pytest.mark.parametrize(
@@ -138,7 +139,8 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     *,
     flagged: FindingExpected,
 ) -> None:
-    found = FrozenList(record_lines(parse(file, text=text)))
+    source = parse(file, text=text)
+    found = FrozenList(record_lines(source))
     assert found == (
         FrozenList((text.count("\n"),))
         if flagged is FindingExpected.REPORTED

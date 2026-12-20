@@ -39,13 +39,15 @@ NEXTEST: Final = (
 
 @defer
 def nextest(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+    tests = ok(decode_xml(NEXTEST))
+    metadata = read_metadata(METADATA)
     credited = ok(
         passed(
             "test",
             status="1",
-            evidence=Evidence(tests=ok(decode_xml(NEXTEST))),
+            evidence=Evidence(tests=tests),
             selected=selected,
-            metadata=read_metadata(METADATA),
+            metadata=metadata,
         ),
     )
     finding = Finding(rule="test", message="client::wire tests::encodes failed")

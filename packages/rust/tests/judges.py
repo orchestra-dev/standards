@@ -62,25 +62,26 @@ def cored(case: Case, project: Project) -> Outcome:
     sources = FrozenOrderedDict(
         (PurePosixPath(path), source) for path, source in project.items()
     )
-    return ok(
-        core_crates.run(
-            core_run(
-                metadata,
-                text(case, DIAGNOSTICS),
-                completed=RunCompletion.COMPLETE,
-            ),
-            found=core_crates.libraries(metadata),
-            files=FrozenList(sources),
-            sources=sources,
-            exceptions=excepted(project),
-        ),
+    ran = core_run(
+        metadata,
+        text(case, DIAGNOSTICS),
+        completed=RunCompletion.COMPLETE,
     )
+    result = core_crates.run(
+        ran,
+        found=core_crates.libraries(metadata),
+        files=FrozenList(sources),
+        sources=sources,
+        exceptions=excepted(project),
+    )
+    return ok(result)
 
 
 def linted(case: Case, _: Project) -> Outcome:
+    messages = compiler_messages(text(case, LINT))
     findings = clippy_findings(
         PurePosixPath(ROOT),
-        messages=compiler_messages(text(case, LINT)),
+        messages=messages,
     )
     return Outcome(status=int(bool(findings)), findings=FrozenList(findings))
 
@@ -99,23 +100,24 @@ def tested(case: Case, _: Project) -> Outcome:
 
 
 def unused(case: Case, project: Project) -> Outcome:
-    roots = package_roots(read_metadata(text(case, METADATA_JSON)))
+    metadata = read_metadata(text(case, METADATA_JSON))
+    roots = package_roots(metadata)
     source = text(case, RUSTDOC)
+    records = staged(partial(public_wanted, (source,)))
     items = read_public(
         source,
-        records=staged(partial(public_wanted, (source,))),
+        records=records,
     )
-    documents = ok(scip.index(bytes.fromhex(text(case, INDEX))))
+    encoded = bytes.fromhex(text(case, INDEX))
+    documents = ok(scip.index(encoded))
     texts = FrozenOrderedDict(
         (PurePosixPath(path), source) for path, source in project.items()
     )
+    entries = FrozenList((("core", ok(items)),))
+    rooted = unused_public.rooted_libraries(entries, roots=roots)
     return unused_public.run(
         unused_public.workspace(documents, roots=roots, texts=texts),
-        libraries=ok(
-            unused_public.rooted_libraries(
-                FrozenList((("core", ok(items)),)), roots=roots
-            ),
-        ),
+        libraries=ok(rooted),
         exceptions=excepted(project),
         completed=RunCompletion.COMPLETE,
     )
@@ -123,23 +125,22 @@ def unused(case: Case, project: Project) -> Outcome:
 
 def scanned(case: Case, project: Project) -> Outcome:
     report = text(case, SCAN)
-    return ok(
-        ast_grep.run(
-            ast_grep.Scanned(
-                report=report,
-                files=FrozenList(
-                    path
-                    for path in posix_paths(project)
-                    if RUST_CODE.side(path)
-                ),
-            ),
-            exceptions=excepted(project),
-            records=schemas.known(
-                schemas.DECODERS,
-                wanted=ast_grep.wanted(report),
-            ),
-        ),
+    files = FrozenList(
+        path for path in posix_paths(project) if RUST_CODE.side(path)
     )
+    records = schemas.known(
+        schemas.DECODERS,
+        wanted=ast_grep.wanted(report),
+    )
+    result = ast_grep.run(
+        ast_grep.Scanned(
+            report=report,
+            files=files,
+        ),
+        exceptions=excepted(project),
+        records=records,
+    )
+    return ok(result)
 
 
 JUDGES: Final = FrozenOrderedDict[str, Judge]((

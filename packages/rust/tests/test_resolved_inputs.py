@@ -27,11 +27,11 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
         MANIFEST.replace("example", "dependency")
     )
     given = real(project, tools=SUBPROCESSES)
-    derived = value(runtime.run(digest(given)))
+    derived = value(digest(given) > runtime.run)
     assert derived is not None
-    assert value(runtime.run(digest(given))) == derived
+    assert value(digest(given) > runtime.run) == derived
     _ = (provider / "src/lib.rs").write_text("pub fn value() -> u8 { 2 }")
-    changed = value(runtime.run(digest(given)))
+    changed = value(digest(given) > runtime.run)
     assert changed is not None
     assert changed != derived
     assert not (project / "Cargo.lock").exists()
@@ -68,7 +68,6 @@ def test_an_incomplete_cargo_description_cannot_key_a_pass(
             return unavailable
         return SUBPROCESSES.run(request)
 
-    assert (
-        value(runtime.run(digest(real(project, tools=faked(missing))))) is None
-    )
+    given = real(project, tools=faked(missing))
+    assert value(digest(given) > runtime.run) is None
     assert not (project / "Cargo.lock").exists()

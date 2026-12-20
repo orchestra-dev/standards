@@ -113,7 +113,8 @@ def test_core_libraries_need_a_library_when_there_are_binaries() -> None:
 
 
 def test_layers_name_the_core_libraries() -> None:
-    found = layered(metadata(package("core", ("lib",), "core")))
+    library = package("core", ("lib",), "core")
+    found = layered(metadata(library))
     assert found == Layers(libraries=FrozenList(("core",)))
     assert found.problem is None
 
@@ -133,10 +134,12 @@ def test_layers_carry_the_problem_of_metadata_they_cannot_read() -> None:
 
 
 def test_layers_carry_the_layer_issues() -> None:
-    found = layered(metadata(package("app", ("bin",))))
+    app = package("app", ("bin",))
+    found = layered(metadata(app))
     assert found == Layers(problem=f"app/Cargo.toml: {CORELESS}")
+    tool = package("tool", ("bin",))
     both = layered(
-        metadata(package("app", ("bin",)), package("tool", ("bin",))),
+        metadata(app, tool),
     )
     assert both.problem == "\n".join(
         f"{name}/Cargo.toml: {CORELESS}" for name in ("app", "tool")

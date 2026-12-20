@@ -151,7 +151,8 @@ def test_knip_symbols_are_named_with_their_namespace() -> None:
     assert spaced.named() == "ns.a"
     assert blank.named() == "a"
     pair = (symbol('{"name": "a"}'), symbol('{"name": "b", "line": 2}'))
-    assert len(FrozenList(knip_group(pair))) == 2
+    group = FrozenList(knip_group(pair))
+    assert len(group) == 2
 
 
 def test_knip_findings_name_each_kind_of_a_row() -> None:

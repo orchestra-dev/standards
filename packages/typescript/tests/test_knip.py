@@ -40,12 +40,14 @@ def written(
     path: PurePosixPath,
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, JsonValue]:
+    result = knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts))
     outcome = ok(
-        knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts)),
+        result,
     )
     assert outcome.lines == (path.as_posix(),)
+    contents = outcome.writes.get(path.as_posix(), "")
     return decode_json(
-        outcome.writes.get(path.as_posix(), ""),
+        contents,
         schema=FrozenOrderedDict[str, JsonValue],
     )
 
@@ -57,8 +59,9 @@ def production(
 
 
 def production_refusal(texts: OrderedMapping[str, str]) -> str:
+    result = knip_run(knip.KnipSetup(mode="production"), texts, excepted(texts))
     return refusal(
-        knip_run(knip.KnipSetup(mode="production"), texts, excepted(texts)),
+        result,
     )
 
 
@@ -292,7 +295,8 @@ def test_a_name_knip_finds_no_use_for_is_stale_in_its_list() -> None:
         )
         + listed(PurePosixPath("package.json"), binaries='["pnpm"]'),
     })
-    outcome = ok(knip.stale(Ok(HINTS), exceptions=excepted(texts)))
+    checked = knip.stale(Ok(HINTS), exceptions=excepted(texts))
+    outcome = ok(checked)
     assert outcome.lines == (
         (
             "exceptions.toml (packages/web/package.json): unused name `cargo`"
@@ -327,17 +331,17 @@ def test_a_name_knip_finds_no_use_for_is_stale_in_its_list() -> None:
         ),
         path=PurePosixPath("exceptions.toml"),
     )
-    assert (
-        ok(knip.stale(Ok(HINTS[:1]), exceptions=excepted(texts))) == Outcome()
-    )
+    remaining = knip.stale(Ok(HINTS[:1]), exceptions=excepted(texts))
+    assert ok(remaining) == Outcome()
 
 
 def test_knip_reports_the_invalid_field_from_its_config() -> None:
+    message = production_refusal(
+        FrozenOrderedDict.of({"knip.json": '{"entry":false}'})
+    )
     assert search(
         r"knip.json: Invalid JSON.*entry",
-        production_refusal(
-            FrozenOrderedDict.of({"knip.json": '{"entry":false}'})
-        ),
+        message,
     )
 
 
@@ -381,9 +385,8 @@ def test_the_config_s_fields_are_wanted_only_once_its_table_is_read() -> None:
 
 
 def test_a_project_without_a_knip_config_has_an_empty_knip_json() -> None:
-    config = ok(
-        knip.config_of(FrozenOrderedDict(), records=FrozenOrderedDict())
-    )
+    read = knip.config_of(FrozenOrderedDict(), records=FrozenOrderedDict())
+    config = ok(read)
     assert config == knip.Config(
         path=PurePosixPath("knip.json"),
         table=FrozenOrderedDict(),
@@ -490,9 +493,11 @@ def test_the_fallback_stryker_config_is_set_where_knip_reads_it() -> None:
             default=dict,
         ),
     })
-    outcome = ok(knip_run(setup, texts, excepted(texts)))
+    result = knip_run(setup, texts, excepted(texts))
+    outcome = ok(result)
+    contents = outcome.writes.get(WRITTEN_TESTS.as_posix(), "")
     assert decode_json(
-        outcome.writes.get(WRITTEN_TESTS.as_posix(), ""),
+        contents,
         schema=dict[str, JsonValue],
     ) == FrozenOrderedDict.of({
         "entry": ["a.ts!"],
@@ -511,16 +516,18 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
         + listed(PurePosixPath("package.json"), binaries='["pnpm"]'),
     })
     path = PurePosixPath("node_modules/.cache/standards/knip-tests-audit.json")
+    result = knip_run(
+        knip.KnipSetup(mode="tests", purpose=ConfigPurpose.AUDIT),
+        texts,
+        excepted(texts),
+    )
     outcome = ok(
-        knip_run(
-            knip.KnipSetup(mode="tests", purpose=ConfigPurpose.AUDIT),
-            texts,
-            excepted(texts),
-        ),
+        result,
     )
     assert outcome.lines == (path.as_posix(),)
+    contents = outcome.writes.get(path.as_posix(), "")
     assert decode_json(
-        outcome.writes.get(path.as_posix(), ""),
+        contents,
         schema=dict[str, JsonValue],
     ) == FrozenOrderedDict.of({"ignore": ["dist/**"]})
 
@@ -529,9 +536,9 @@ def test_a_name_knip_ignores_outside_the_exceptions_names_its_workspace() -> (
     None
 ):
     hints = FrozenList(hint("pnpm", "apps/site", key) for key in knip.IGNORED)
-    outcome = ok(
-        knip.stale(Ok(hints), exceptions=excepted(FrozenOrderedDict()))
-    )
+    exceptions = excepted(FrozenOrderedDict())
+    reported = Ok(hints)
+    outcome = ok(knip.stale(reported, exceptions=exceptions))
     assert outcome.lines == (
         (
             "exceptions.toml (apps/site): unused name `pnpm` matches no"

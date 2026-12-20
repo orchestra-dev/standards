@@ -52,12 +52,13 @@ def piped(manifest: str) -> FrozenOrderedDict[str, str]:
     )
     keys = FrozenList(fields)
     at = min(keys.index(key) for key in DEPENDENCIES if key in fields)
+    entries = FrozenList(fields.items())
     piping = FrozenOrderedDict.of({
-        **FrozenOrderedDict(FrozenList(fields.items())[:at]),
+        **FrozenOrderedDict(entries[:at]),
         "scripts": FrozenOrderedDict.of({
             "pipe": "wasm-pack build ../crates/web"
         }),
-        **FrozenOrderedDict(FrozenList(fields.items())[at:]),
+        **FrozenOrderedDict(entries[at:]),
     })
     return FrozenOrderedDict.of({
         manifest: f"{dumps(piping, indent=2, default=dict)}\n",

@@ -21,7 +21,8 @@ from tests.texts import proptest_cases
 
 
 def lints(text: str) -> CargoLints:
-    return cargo_lints(ok(decode_manifest(text)))
+    manifest = ok(decode_manifest(text))
+    return cargo_lints(manifest)
 
 
 def test_package_lints_win_unless_they_defer_to_the_workspace() -> None:
@@ -62,9 +63,8 @@ def test_nextest_retries_anywhere_in_the_config(
     *,
     expected: RetryDeclaration,
 ) -> None:
-    assert nextest_retries(ok(decode_nextest_config(text))) is (
-        expected is RetryDeclaration.PRESENT
-    )
+    config = ok(decode_nextest_config(text))
+    assert nextest_retries(config) is (expected is RetryDeclaration.PRESENT)
 
 
 @pytest.mark.parametrize(

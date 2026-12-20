@@ -43,13 +43,13 @@ def audited(
     *,
     reports: Literal["main", "main-and-imports"],
 ) -> LintAudit:
-    return lint_audit(
-        audit(texts.get(MAIN, ""), texts.get(MAIN_FILES, "")),
-        imports=audit(texts.get(IMPORTS, ""), texts.get(IMPORT_FILES, ""))
+    main = audit(texts.get(MAIN, ""), texts.get(MAIN_FILES, ""))
+    imports = (
+        audit(texts.get(IMPORTS, ""), texts.get(IMPORT_FILES, ""))
         if reports == "main-and-imports"
-        else None,
-        rules=texts.get("rules.json"),
+        else None
     )
+    return lint_audit(main, imports=imports, rules=texts.get("rules.json"))
 
 
 def lint_result(
@@ -58,9 +58,10 @@ def lint_result(
     reports: Literal["main", "main-and-imports"] = "main",
 ) -> Result[Outcome, Malformed]:
     audit = audited(texts, reports=reports)
+    paths = FrozenList(map(PurePosixPath, files))
     return staleness.lint(
         audit,
-        files=FrozenList(map(PurePosixPath, files)),
+        files=paths,
         exceptions=excepted(texts),
     )
 
