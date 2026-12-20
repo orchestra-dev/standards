@@ -1,14 +1,14 @@
-from asyncio import run, to_thread
 from functools import partial
 from importlib.metadata import distributions
 from os import getenv
 from shutil import rmtree
-from tempfile import mkdtemp
 from typing import Final, Protocol, runtime_checkable
 
 import pytest
+lazy from checks.runtime.runner import completed
 lazy from hypothesis import settings
 lazy from hypothesis.configuration import set_hypothesis_home_dir
+lazy from std.files import allocate_directory
 
 OPTION: Final = "--standards-hypothesis-profile"
 STORAGE: Final = "HYPOTHESIS_STORAGE_DIRECTORY"
@@ -53,16 +53,17 @@ def register_profiles(profile_namespace: str) -> None:
 
 
 def isolate_storage(config: pytest.Config, *, profile: str | None) -> None:
-    if profile == "explore" and (directory := getenv(STORAGE)):
+    source = STORAGE if profile == "explore" else "STANDARDS_HYPOTHESIS_HOME"
+    if directory := getenv(source):
         set_hypothesis_home_dir(directory)
     else:
-
-        async def scratch_directory() -> str:
-            return await to_thread(mkdtemp, prefix="standards-hypothesis-")
-
-        scratch = run(scratch_directory())
-        config.add_cleanup(partial(rmtree, scratch, ignore_errors=True))
-        set_hypothesis_home_dir(scratch)
+        allocation = allocate_directory(prefix="standards-hypothesis-")
+        match completed(allocation.merged()):
+            case OSError() as error:
+                raise error
+            case scratch:
+                config.add_cleanup(partial(rmtree, scratch, ignore_errors=True))
+                set_hypothesis_home_dir(scratch)
     config.add_cleanup(reset_storage)
 
 

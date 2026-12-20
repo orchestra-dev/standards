@@ -1,4 +1,4 @@
-from asyncio import to_thread
+import asyncio
 from typing import Never
 lazy from collections.abc import Callable
 
@@ -10,4 +10,4 @@ from std.result import Result, outcome
 async def offload[T, E = Never](
     operation: Callable[[], T | Result[T, E]],
 ) -> Result[T, E]:
-    return outcome(await to_thread(operation))
+    return outcome(await asyncio.to_thread(operation))

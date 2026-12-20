@@ -1,8 +1,8 @@
-from asyncio import to_thread
 from functools import partial
 from os import listdir
 from os.path import relpath
 from pathlib import Path
+from stat import S_ISLNK
 from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
@@ -17,7 +17,7 @@ from librarian.core.keys import Key
 from std import result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, Scope, settled
-from std.files import FileKind, file_kind, temp_directory
+from std.files import FileKind, file_kind, file_stat, temp_directory
 from std.result import Err, FailureError, Ok, raised
 from std.schema import Malformed
 from std.stream import each
@@ -131,9 +131,12 @@ def external_dependencies(
     ))
 
 
-@std.effect.catching(OSError)
-async def directory_entries(folder: Path) -> OrderedSequence[Path]:
-    names = await to_thread(listdir, folder)
+@std.effect.do
+def directory_entries(
+    folder: Path,
+) -> std.effect.Steps[OrderedSequence[Path], OSError]:
+    entries = partial(listdir, folder)
+    names = yield from offload(std.result.catching(OSError)(entries))
     return FrozenList(
         folder / name for name in sorted(names) if name not in FOLDERS
     )
@@ -157,7 +160,8 @@ def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
 
 @std.effect.do
 def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    if (yield from offload(std.result.catching(OSError)(item.is_symlink))):
+    metadata = yield from file_stat(item, follow_symlinks=False)
+    if S_ISLNK(metadata.st_mode):
         yield from Err(OSError(str(item)))
     if (yield from package_directory(item)):
         files = yield from package_files(item)

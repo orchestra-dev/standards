@@ -19,8 +19,15 @@ valid:
             task = group.create_task(job())
         return task.result()
   - |
-    async def fetch_report(out: Path) -> str:
-        return await asyncio.to_thread(out.read_text, encoding="utf-8")
+    from pathlib import Path
+
+    from std.effect import Effect
+    from std.files import read
+    from std.schema import Malformed
+
+
+    def fetch_report(out: Path) -> Effect[str, OSError | Malformed]:
+        return out >> read(str)
 invalid:
   - |
     async def launch(job):

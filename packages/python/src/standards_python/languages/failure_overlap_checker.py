@@ -1,4 +1,3 @@
-from asyncio import to_thread
 from functools import partial
 from os.path import normpath
 from pathlib import Path
@@ -7,6 +6,7 @@ lazy from collections.abc import Iterator
 
 import std.result
 from checks.plan.declaration import Context
+from checks.runtime.adapters import offload
 from checks.runtime.process import invoked
 from std.codec import Json, JsonValue
 from std.collections import (
@@ -17,8 +17,8 @@ from std.collections import (
     OrderedSequence,
     grouped,
 )
-from std.effect import Effect, Scope, catching, effect, settled
-from std.files import temp_directory
+from std.effect import Effect, Scope, Steps, do, settled
+from std.files import ensured_directory, temp_directory, write
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -82,19 +82,25 @@ def input_paths(overlay: Overlay) -> FrozenOrderedSet[Path]:
     )
 
 
-async def staged(scratch: Path, *, overlay: Overlay) -> None:
+@do
+def staged(
+    scratch: Path,
+    *,
+    overlay: Overlay,
+) -> Steps[None, OSError | Malformed]:
     links = input_paths(overlay) - FrozenOrderedSet(overlay.sources)
     for parent in FrozenOrderedSet(
         (scratch / path.relative_to(overlay.repo)).parent
         for path in (*links, *overlay.sources)
     ):
-        await to_thread(parent.mkdir, parents=True, exist_ok=True)
+        yield from parent >> ensured_directory
     for path, text in overlay.sources.items():
         target = scratch / path.relative_to(overlay.repo)
-        with target.open("x", encoding="utf-8") as written:
-            _ = written.write(text)
+        yield from text >> write(str, mode="exclusive") >> target
     for linked in links:
-        (scratch / linked.relative_to(overlay.repo)).symlink_to(linked)
+        destination = scratch / linked.relative_to(overlay.repo)
+        link = partial(destination.symlink_to, linked)
+        yield from offload(std.result.catching(OSError)(link))
 
 
 def settings(
@@ -181,46 +187,24 @@ def reported(
     return probes(report)
 
 
-@catching(OSError)
-async def analyzed(
+@do
+def analyzed(
     scratch: Path,
     *,
     overlay: Overlay,
     pythonpath: str,
-) -> Result[ProbeResults, Malformed]:
+) -> Steps[ProbeResults, Malformed | OSError]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = project / ".standards-failure-overlap.json"
-    rendered = Json.render(settings(scratch, overlay=overlay))
-    return await (
-        settled(rendered)
-        >> partial(
-            overlay_report,
-            config=config,
-            scratch=scratch,
-            overlay=overlay,
-            pythonpath=pythonpath,
-        )
-    )
-
-
-@effect
-async def overlay_report(
-    rendered: str,
-    *,
-    config: Path,
-    scratch: Path,
-    overlay: Overlay,
-    pythonpath: str,
-) -> Result[ProbeResults, Malformed]:
-    project = config.parent
-    await staged(scratch, overlay=overlay)
-    with config.open("x", encoding="utf-8") as written:
-        _ = written.write(rendered)
+    document = settings(scratch, overlay=overlay)
+    rendered = yield from Json.render(document)
+    yield from staged(scratch, overlay=overlay)
+    yield from rendered >> write(str, mode="exclusive") >> config
     paths = FrozenOrderedDict(
         (mapped(path, repo=overlay.repo, scratch=scratch), path)
         for path in overlay.sources
     )
-    finished = await to_thread(
+    invoke = partial(
         invoked,
         overlay.context,
         argv=(
@@ -236,8 +220,9 @@ async def overlay_report(
         ),
         cwd=str(project),
     )
+    finished = yield from offload(std.result.catching(OSError)(invoke))
     if finished.status not in {0, 1}:
-        return Err(
+        yield from Err(
             Malformed(
                 message=(
                     f"basedpyright overlay exited {finished.status}:"
@@ -245,7 +230,9 @@ async def overlay_report(
                 )
             )
         )
-    return reported(finished.stdout.decode(errors="replace"), paths=paths)
+    output = finished.stdout.decode(errors="replace")
+    diagnostics = yield from reported(output, paths=paths)
+    return diagnostics
 
 
 def malformed(error: Malformed | OSError) -> Malformed:
