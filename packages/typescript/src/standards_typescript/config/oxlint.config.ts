@@ -77,8 +77,8 @@ const tuned = {
     reason: "Match Rust's nesting limit.",
   },
   "max-lines-per-function": {
-    options: { IIFEs: true, max: 100, skipBlankLines: true, skipComments: true },
-    reason: "Match the 100 lines of code allowed by Clippy's too_many_lines.",
+    options: { IIFEs: true, max: 40, skipBlankLines: true, skipComments: true },
+    reason: "Match the 40-line Rust function limit.",
   },
   "max-params": {
     options: { max: 4 },
@@ -179,6 +179,8 @@ const tuned = {
   },
 } as const satisfies Record<string, { readonly options: unknown; readonly reason: string }>;
 const restrictedGlobals = [
+  { message: "Use declared fields and decode incoming values with a Schema.", name: "Reflect" },
+  { message: "Use a declared API with named methods.", name: "Proxy" },
   { message: ambient, name: "process" },
   { message: boundary, name: "fetch" },
   { message: boundary, name: "setTimeout" },

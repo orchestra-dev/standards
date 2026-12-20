@@ -406,6 +406,18 @@ def test_undeclared_hook_files_are_refused_regardless_of_name(
     assert f"{passing}:2:" not in result.findings
 
 
+def function_limits(*, lines: int, statements: int) -> str:
+    template = web_fixture("test_typescript_fixtures/parity-limits.ts")
+    entry, call = (
+        line
+        for line in template.splitlines(keepends=True)
+        if line.startswith("  ")
+    )
+    return template.replace(entry, entry * (lines - 2)).replace(
+        call, call * statements
+    )
+
+
 def test_the_lint_profile_enforces_typescript_parity(
     fixtures: Fixtures,
 ) -> None:
@@ -440,10 +452,26 @@ def test_the_lint_profile_enforces_typescript_parity(
     )
     path = "packages/core/src/parity.ts"
     lint = FrozenList(("lint",))
-    good = fixtures.check(lint, FrozenOrderedDict.of({path: passing}))
+    limits = "packages/core/src/limits.ts"
+    fields = "packages/core/src/fields.ts"
+    good = fixtures.check(
+        lint,
+        FrozenOrderedDict.of({
+            path: passing,
+            limits: function_limits(lines=40, statements=20),
+            fields: web_fixture("test_typescript_fixtures/parity-declared.ts"),
+        }),
+    )
     assert good.status == 0, good.failing()
 
-    bad = fixtures.check(lint, FrozenOrderedDict.of({path: refused}))
+    bad = fixtures.check(
+        lint,
+        FrozenOrderedDict.of({
+            path: refused,
+            limits: function_limits(lines=41, statements=21),
+            fields: web_fixture("test_typescript_fixtures/parity-dynamic.ts"),
+        }),
+    )
     verdict = bad.checks.get("lint")
     assert verdict is not None
     assert verdict.outcome == "FAIL", verdict
@@ -454,6 +482,16 @@ def test_the_lint_profile_enforces_typescript_parity(
         "consistent-type-assertions",
         "no-non-null-assertion",
         "max-depth",
+        "max-lines-per-function",
+        "max-statements",
+        "no-explicit-any",
+        "no-else-return",
+        "no-shadow",
+        "no-eval",
+        "dot-notation",
+        "Unexpected use of 'Reflect'",
+        "Unexpected use of 'Proxy'",
+        "no-restricted-properties",
     ):
         assert rule in verdict.findings, verdict.findings
 
