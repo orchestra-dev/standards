@@ -33,7 +33,6 @@ from std.effect import catching, effect, settled, threaded
 from std.files import read_bytes, write_bytes
 from std.record import record, stateful
 from std.result import Ok, Result, Steps, collected, do, raised, value
-from std.runtime import run
 from std.stream import streamed
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
@@ -184,10 +183,6 @@ def module_changes(
         starmap(decoded_changes, changes.items())
     ).failing_as(decode_failed)
     return FrozenOrderedDict((each.path, each.by_key) for each in loaded)
-
-
-def mutations_prepared(project: Path) -> bool:
-    return run(regular(project / MUTMUT_VERSION), core_limit=1).value
 
 
 class MutmutMetadataPayload(TypedDict, extra_items=json.Value):
@@ -552,10 +547,6 @@ async def scanned_sources(project: Path) -> OrderedSequence[PurePosixPath]:
     )
 
 
-def generated_sources(project: Path) -> OrderedSequence[PurePosixPath]:
-    return raised(run(scanned_sources(project), core_limit=1))
-
-
 def source_filtered(text: str, *, findings: Iterable[Finding]) -> Filtered:
     functions = mutant_functions(text)
     return filtered(
@@ -638,11 +629,3 @@ async def filtered_sources(
         filtered_source, project=project, findings=diagnostics
     )
     return await (counts ^ fold(MutantFilterCounts, step=add))
-
-
-def filter_generated(
-    project: Path,
-    *,
-    findings: Iterable[Finding],
-) -> Result[MutantFilterCounts, Malformed]:
-    return run(filtered_sources(project, findings=findings), core_limit=1)

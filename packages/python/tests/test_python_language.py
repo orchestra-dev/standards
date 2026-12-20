@@ -1,4 +1,4 @@
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import field, replace
 from enum import Enum, auto
 from functools import partial
@@ -6,7 +6,7 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Generator, Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -50,7 +50,7 @@ from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import profiles, units
+from standards_python.languages import profiles, python, units
 from standards_python.languages.hermetic import failed_start
 from standards_python.languages.mutation_fates import MUTATION_WORKSPACE
 from standards_python.languages.python import (
@@ -1588,6 +1588,44 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
     assert calls(root, "tree-python") == ()
 
 
+@pytest.mark.parametrize(
+    "failure",
+    FrozenList((None, EnvironmentFailed(command=FrozenList(("uv", "sync"))))),
+)
+def test_a_tree_lease_belongs_to_one_run(
+    root: Path,
+    failure: EnvironmentFailed | None,
+) -> None:
+    given = faked(root, Fake())
+    acquired = root.parent / "acquired"
+    released = root.parent / "released"
+
+    @contextmanager
+    def lease() -> Generator[TreeRun | EnvironmentFailed]:
+        acquired.touch(exist_ok=False)
+        try:
+            yield (
+                failure
+                if failure is not None
+                else TreeRun(
+                    root=PurePosixPath(root),
+                    command=FrozenList(("tree-python", "-m", "pytest")),
+                    environment=given.environment,
+                )
+            )
+        finally:
+            released.touch(exist_ok=False)
+
+    request = python.tested(replace(given, open_tree=lease), selected=())
+    assert not acquired.exists()
+    assert not released.exists()
+    result = completed(request)
+    assert acquired.exists()
+    assert released.exists()
+    expected = Failed if failure is not None else Passed
+    assert isinstance(result.status, expected)
+
+
 def test_test_reports_librarian_s_environment_failure(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
@@ -1896,17 +1934,21 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         }),
     )
     given = faked(root, Fake())
-    _ = mutated(
-        given,
-        shell=(),
-        definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+    _ = completed(
+        mutated(
+            given,
+            shell=(),
+            definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+        )
     )
     assert (root / "mutants/old").exists()
     write(given.logs, files=FrozenOrderedDict.of({"mutants/kept": ""}))
-    _ = mutated(
-        given,
-        shell=(),
-        definitions=(definition(PurePosixPath("src/b.py"), "g"),),
+    _ = completed(
+        mutated(
+            given,
+            shell=(),
+            definitions=(definition(PurePosixPath("src/b.py"), "g"),),
+        )
     )
     assert (given.logs / "mutants/kept").exists()
     later = with_tree(
@@ -1917,10 +1959,12 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         )
     )
     (tmp_path / "later").mkdir()
-    _ = mutated(
-        later,
-        shell=(),
-        definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+    _ = completed(
+        mutated(
+            later,
+            shell=(),
+            definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+        )
     )
     assert not (root / "mutants/kept").exists()
 

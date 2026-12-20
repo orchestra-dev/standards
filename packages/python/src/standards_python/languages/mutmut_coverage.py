@@ -5,9 +5,8 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.runtime.cache import cache_root
 from std.collections import FrozenList, FrozenOrderedDict
+from std.effect import Effect, Steps, do
 from std.files import write_bytes
-from std.result import raised
-from std.runtime import run
 lazy from checks.base.mutation import RecordedCoverage
 lazy from checks.plan.declaration import Context
 
@@ -69,13 +68,14 @@ def coverage_members(
             )
 
 
+@do
 def mutation_coverage(
     work: MutationWork,
     *,
     path: Path,
     context: Context,
     unmutated: Iterable[str],
-) -> str | None:
+) -> Steps[str | None, OSError]:
     if work.coverage_provider is CoverageProvider.MUTMUT:
         return None
     cache = cache_path(context, unmutated=unmutated)
@@ -95,7 +95,8 @@ def mutation_coverage(
         recorded=recorded_manifest(recorded),
         discover=False,
     )
-    return write_request(document, path=path)
+    request = yield from write_request(document, path=path)
+    return request
 
 
 def complete_recording(work: MutationWork) -> RecordedCoverage | None:
@@ -107,14 +108,9 @@ def complete_recording(work: MutationWork) -> RecordedCoverage | None:
     return None
 
 
-def write_request(document: Coverage, *, path: Path) -> str:
+def write_request(document: Coverage, *, path: Path) -> Effect[str, OSError]:
     payload = dumps(document, default=dict).encode("utf-8")
-    return raised(
-        run(
-            write_bytes(path, payload) >> canonical(path) >> str,
-            core_limit=1,
-        )
-    )
+    return write_bytes(path, payload) >> canonical(path) >> str
 
 
 def recorded_manifest(
@@ -151,7 +147,7 @@ def coverage_discovery(
     *,
     path: Path,
     unmutated: Iterable[str],
-) -> str:
+) -> Effect[str, OSError]:
     return write_request(
         Coverage(
             version=VERSION,

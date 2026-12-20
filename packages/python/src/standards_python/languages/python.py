@@ -80,8 +80,7 @@ from std.files import (
     write_bytes,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, Steps, do, raised
-from std.runtime import run
+from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import Entry, Snapshot
@@ -129,14 +128,13 @@ from standards_python.languages.mutation_fates import (
     MutationDecodeFailure,
     MutationWork,
     execution_stamp,
-    filter_generated,
-    generated_sources,
+    filtered_sources,
     measured_scopes,
     module_metadata,
     mutation_observations,
     mutation_work,
-    mutations_prepared,
     reused,
+    scanned_sources,
 )
 from standards_python.languages.mutmut_coverage import (
     coverage_discovery,
@@ -993,13 +991,17 @@ def types(
     )
 
 
-def mapped_report(tree: PythonTree, report: Path) -> bytes | None:
-    contents = raised(run(read_regular(report), core_limit=1))
+@std.effect.do
+def mapped_report(
+    tree: PythonTree,
+    report: Path,
+) -> std.effect.Steps[bytes | None, OSError]:
+    contents = yield from read_regular(report)
     if contents is None:
         return None
     mapped = tree.reported(contents)
     if mapped != contents:
-        _ = raised(run(write_bytes(report, mapped), core_limit=1))
+        yield from write_bytes(report, mapped)
     return mapped
 
 
@@ -1025,16 +1027,18 @@ def recorder(tree: PythonTree) -> int:
     return tree.called((tree.python, "-c", FINDS_RECORDER)).status
 
 
-def basetemp(tree: PythonTree, *, check: str) -> FrozenList[str]:
+@std.effect.do
+def basetemp(
+    tree: PythonTree,
+    *,
+    check: str,
+) -> std.effect.Steps[FrozenList[str], OSError]:
     match tree.run.environment.get(TMPDIR):
         case None:
             return FrozenList()
         case temp:
-            folder = raised(
-                run(
-                    allocate_directory(prefix=f"{check}.", inside=temp),
-                    core_limit=1,
-                )
+            folder = yield from allocate_directory(
+                prefix=f"{check}.", inside=temp
             )
             return FrozenList((f"--basetemp={folder}",))
 
@@ -1045,41 +1049,43 @@ class Unfound:
     failed: Verdict
 
 
+@std.effect.do
 def pytested(
     tree: PythonTree,
     *,
     check: str,
     arguments: Iterable[str],
-) -> Verdict | Unfound | None:
+) -> std.effect.Steps[Verdict | Unfound, OSError, Scope]:
     context = tree.context
     report = context.logs / f"{check}.xml"
-    _ = run(
-        threaded(partial(report.unlink, missing_ok=True)), core_limit=1
-    ).value
+    yield from threaded(
+        partial(report.unlink, missing_ok=True), catching=OSError
+    )
+    scratch = yield from basetemp(tree, check=check)
     flags = (
         *arguments,
-        *basetemp(tree, check=check),
+        *scratch,
         f"--junitxml={report.as_posix()}",
         "-o",
         "junit_family=xunit1",
     )
-    status = (
-        recording_run(tree, arguments=flags, log=log_of(context, name=check))
-        if recorder(tree) == 0
-        else tree.pytest(flags, log=log_of(context, name=check)).status
-    )
-    contents = mapped_report(tree, report)
+    log = log_of(context, name=check)
+    if (yield from threaded(partial(recorder, tree))) == 0:
+        status = yield from recording_run(tree, arguments=flags, log=log)
+    else:
+        done = yield from threaded(partial(tree.pytest, flags, log=log))
+        status = done.status
+    contents = yield from mapped_report(tree, report)
     match status:
         case 0:
-            return None
+            return Verdict(status=Passed())
         case status if status == NOT_STARTED:
             return failed_start()
-        case status if status == USAGE_ERROR:
-            return Unfound(
-                failed=failed_tests(context, check=check, contents=contents)
-            )
         case _:
-            return failed_tests(context, check=check, contents=contents)
+            failed = yield from threaded(
+                partial(failed_tests, context, check=check, contents=contents)
+            )
+            return Unfound(failed=failed) if status == USAGE_ERROR else failed
 
 
 def uncollected(
@@ -1103,13 +1109,12 @@ def pytest_verdict(
     tree: PythonTree,
     *,
     selected: OrderedSequence[str],
-) -> Verdict | Unfound:
-    failed = pytested(
+) -> Effect[Verdict | Unfound, OSError, Scope]:
+    return pytested(
         tree,
         check="test",
         arguments=(*RELEASE, *selected),
     )
-    return failed if failed is not None else Verdict(status=Passed())
 
 
 def unrun_of(ran: Verdict, *, missing: OrderedSequence[str]) -> Verdict:
@@ -1135,13 +1140,14 @@ def judged(ran: Verdict | Unfound) -> Verdict:
             assert_never(ran)
 
 
+@std.effect.do
 def collected_run(
     tree: PythonTree,
     *,
     selected: OrderedSequence[str],
     failed: Verdict,
-) -> Verdict:
-    match uncollected(tree, selected=selected):
+) -> std.effect.Steps[Verdict, OSError, Scope]:
+    match (yield from threaded(partial(uncollected, tree, selected=selected))):
         case Verdict() as verdict:
             return verdict
         case lost:
@@ -1150,29 +1156,46 @@ def collected_run(
         return failed
     kept = FrozenList(test for test in selected if test not in lost)
     ran = (
-        judged(pytest_verdict(tree, selected=kept))
+        judged((yield from pytest_verdict(tree, selected=kept)))
         if kept
         else Verdict(status=Passed())
     )
     return unrun_of(ran, missing=lost)
 
 
-def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
-    with opened(context) as found:
-        match found:
-            case Verdict() as verdict:
-                return verdict
-            case tree:
-                return tested_in(tree, selected=selected)
+def test_problem(error: OSError) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
 
 
-def tested_in(tree: PythonTree, *, selected: Iterable[str]) -> Verdict:
+@std.effect.do
+def tested(
+    context: Context,
+    *,
+    selected: Iterable[str],
+) -> std.effect.Steps[Verdict, Never, Scope]:
+    match (yield from opened(context).merged()):
+        case OSError() as error:
+            return test_problem(error)
+        case Verdict() as verdict:
+            return verdict
+        case tree:
+            outcome = yield from (
+                tested_in(tree, selected=selected) | test_problem
+            )
+            return outcome
+
+
+@std.effect.do
+def tested_in(
+    tree: PythonTree,
+    *,
+    selected: Iterable[str],
+) -> std.effect.Steps[Verdict, OSError, Scope]:
     tests = FrozenList(selected)
     files = FrozenOrderedSet(test_file(test) for test in tests)
-    regular_files = run(
-        collected(regular(tree.project / file) for file in files),
-        core_limit=1,
-    ).value
+    regular_files = yield from collected(
+        regular(tree.project / file) for file in files
+    )
     present = FrozenOrderedSet(compress(files, regular_files))
     missing = FrozenList(
         test for test in tests if test_file(test) not in present
@@ -1180,16 +1203,22 @@ def tested_in(tree: PythonTree, *, selected: Iterable[str]) -> Verdict:
     runnable = FrozenList(test for test in tests if test not in missing)
     if missing and not runnable:
         return unrun_of(Verdict(status=Passed()), missing=missing)
-    return unrun_of(
-        judged_run(tree, selected=runnable),
-        missing=missing,
-    )
+    outcome = yield from judged_run(tree, selected=runnable)
+    return unrun_of(outcome, missing=missing)
 
 
-def judged_run(tree: PythonTree, *, selected: OrderedSequence[str]) -> Verdict:
-    match first := pytest_verdict(tree, selected=selected):
+@std.effect.do
+def judged_run(
+    tree: PythonTree,
+    *,
+    selected: OrderedSequence[str],
+) -> std.effect.Steps[Verdict, OSError, Scope]:
+    match first := (yield from pytest_verdict(tree, selected=selected)):
         case Unfound(failed=failed):
-            return collected_run(tree, selected=selected, failed=failed)
+            retried = yield from collected_run(
+                tree, selected=selected, failed=failed
+            )
+            return retried
         case Verdict():
             return first
         case _:
@@ -1208,7 +1237,7 @@ def tests(
     return FrozenList((
         Check(
             name="test",
-            run=defer(tested),
+            run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
             tools=tool_pins(context.project),
@@ -1252,28 +1281,42 @@ def shell_only(
     )
 
 
+@std.effect.do
 def mutated(
     context: Context,
     *,
     shell: Iterable[PurePosixPath],
     definitions: Iterable[Definition],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never, Scope]:
     selected = FrozenList(definitions)
     patterns = mutant_patterns(selected)
     if not patterns:
         return Verdict(status=Passed())
     unmutated = FrozenList(escape(path.as_posix()) for path in shell)
-    with opened(context) as found:
-        match found:
-            case Verdict() as verdict:
-                return verdict
-            case tree:
-                return mutated_in(
-                    tree,
-                    definitions=selected,
-                    patterns=patterns,
-                    unmutated=unmutated,
-                )
+    match (yield from opened(context).merged()):
+        case OSError() as error:
+            return test_problem(error)
+        case Verdict() as verdict:
+            return verdict
+        case tree:
+            pass
+    match (
+        yield from mutated_in(
+            tree,
+            definitions=selected,
+            patterns=patterns,
+            unmutated=unmutated,
+        ).merged()
+    ):
+        case Malformed() as error:
+            failed = yield from threaded(
+                partial(undecoded, context, check="mutation", error=error)
+            )
+            return failed
+        case OSError() as error:
+            return test_problem(error)
+        case verdict:
+            return verdict
 
 
 def mutation_command(
@@ -1300,45 +1343,51 @@ def mutation_prefix(tree: PythonTree) -> FrozenList[str]:
     return FrozenList((tree.python, str(tree.source(Path(MUTMUT_RUNNER)))))
 
 
+@std.effect.do
 def mutated_in(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     patterns: OrderedSequence[str],
     unmutated: OrderedSequence[str],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    probe = mutation_command(
-        tree, (tree.python, "-c", FORK), log=log_of(context, name="mutation")
+    probe = yield from threaded(
+        partial(
+            mutation_command,
+            tree,
+            (tree.python, "-c", FORK),
+            log=log_of(context, name="mutation"),
+        )
     )
     stop = stopped(probe, missing=failed_start(), failure=NO_FORK)
     if stop is not None:
         return stop
-
-    def prepared(_: None) -> Result[MutationWork | Verdict | None, Malformed]:
-        return prepare_mutations(
+    yield from run_mutants(tree)
+    match (
+        yield from prepare_mutations(
             tree, definitions=definitions, unmutated=unmutated
         )
-
-    match run_mutants(tree) >> prepared:
-        case Ok(preparation):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
-    match preparation:
+    ):
         case Verdict() as verdict:
             return verdict
         case work:
             pass
     if work is not None and not work.selected:
-        return score_mutants(tree, definitions=definitions, work=work)
-    trial = tried_mutants(
+        scored = yield from score_mutants(
+            tree, definitions=definitions, work=work
+        )
+        return scored
+    trial = yield from tried_mutants(
         tree,
         patterns=patterns,
         work=work,
         unmutated=unmutated,
     )
-    return mutants_judged(tree, definitions=definitions, trial=trial)
+    result = yield from mutants_judged(
+        tree, definitions=definitions, trial=trial
+    )
+    return result
 
 
 @final
@@ -1350,56 +1399,57 @@ class MutationTrial:
     unmutated: FrozenList[str]
 
 
+@std.effect.do
 def tried_mutants(
     tree: PythonTree,
     *,
     patterns: OrderedSequence[str],
     work: MutationWork | None,
     unmutated: OrderedSequence[str],
-) -> MutationTrial:
+) -> std.effect.Steps[MutationTrial, OSError]:
     context = tree.context
     run_log = context.logs / "mutmut-run"
-    cleared = threaded(partial(run_log.unlink, missing_ok=True))
-    killers = (
-        raised(
-            run(
-                cleared
-                >> allocate_directory(
-                    prefix="mutmut-killers.", inside=context.logs
-                )
-                >> canonical,
-                core_limit=1,
-            )
+    yield from threaded(
+        partial(run_log.unlink, missing_ok=True), catching=OSError
+    )
+    if work is not None:
+        killers = yield from (
+            allocate_directory(prefix="mutmut-killers.", inside=context.logs)
+            >> canonical
         )
-        if work is not None
-        else run(cleared, core_limit=1).value
-    )
-    status = mutation_command(
-        tree,
-        (
-            *mutation_prefix(tree),
-            *mutmut_run(
-                unmutated,
-                patterns=work.selected if work is not None else patterns,
-                jobs=context.jobs,
-                plugin=str(tree.source(Path(KILLERS)))
-                if killers is not None
-                else None,
-                coverage=mutation_coverage(
-                    work,
-                    path=killers / "coverage.json",
-                    context=context,
-                    unmutated=unmutated,
-                )
-                if work is not None and killers is not None
-                else None,
-            ),
+        coverage = yield from mutation_coverage(
+            work,
+            path=killers / "coverage.json",
+            context=context,
+            unmutated=unmutated,
+        )
+    else:
+        killers = None
+        coverage = None
+    argv = (
+        *mutation_prefix(tree),
+        *mutmut_run(
+            unmutated,
+            patterns=work.selected if work is not None else patterns,
+            jobs=context.jobs,
+            plugin=str(tree.source(Path(KILLERS)))
+            if killers is not None
+            else None,
+            coverage=coverage,
         ),
-        log=run_log,
-        env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
-        if killers is not None
-        else FrozenOrderedDict(),
     )
+    status = yield from threaded(
+        partial(
+            mutation_command,
+            tree,
+            argv,
+            log=run_log,
+            env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
+            if killers is not None
+            else FrozenOrderedDict(),
+        )
+    )
+
     return MutationTrial(
         status=status,
         work=work,
@@ -1408,67 +1458,79 @@ def tried_mutants(
     )
 
 
-@do
+@std.effect.do
+def generated_mutants(
+    tree: PythonTree,
+    *,
+    unmutated: OrderedSequence[str],
+) -> std.effect.Steps[Verdict | None, Malformed | OSError]:
+    context = tree.context
+    version = context.logs / MUTMUT_VERSION
+    if (yield from regular(version)):
+        return None
+    argv = (
+        tree.python,
+        str(tree.source(Path(PREPARE))),
+        str(context.jobs),
+        *unmutated,
+    )
+    log = log_of(context, name="mutation")
+    if (yield from threaded(partial(mutation_command, tree, argv, log=log))):
+        return FAILED
+    match (yield from types_filtered(tree).merged()):
+        case None:
+            return None
+        case rejected:
+            yield from threaded(
+                partial(version.unlink, missing_ok=True), catching=OSError
+            )
+            match rejected:
+                case Verdict():
+                    return rejected
+                case failure:
+                    yield from Err(failure)
+    return None
+
+
+@std.effect.do
 def prepare_mutations(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     unmutated: OrderedSequence[str],
-) -> Steps[MutationWork | Verdict | None, Malformed]:
+) -> std.effect.Steps[MutationWork | Verdict | None, Malformed | OSError]:
     context = tree.context
     plan_mutations = context.plan_mutations
     if plan_mutations is None:
         return None
-    if not mutations_prepared(context.logs):
-        status = mutation_command(
-            tree,
-            (
-                tree.python,
-                str(tree.source(Path(PREPARE))),
-                str(context.jobs),
-                *unmutated,
-            ),
-            log=log_of(context, name="mutation"),
-        )
-        if status:
-            return FAILED
-        rejected = types_filtered(tree)
-        if rejected is not None:
-            version = context.logs / MUTMUT_VERSION
-            _ = run(
-                threaded(partial(version.unlink, missing_ok=True)), core_limit=1
-            ).value
-            return rejected
-
-    def prepared() -> Result[MutationWork | Verdict, Malformed]:
-        return ready_mutations(
-            tree,
-            definitions=definitions,
-            plan_mutations=plan_mutations,
-            unmutated=unmutated,
-        )
-
+    if rejected := (yield from generated_mutants(tree, unmutated=unmutated)):
+        return rejected
+    prepared = partial(
+        ready_mutations,
+        tree,
+        definitions=definitions,
+        plan_mutations=plan_mutations,
+        unmutated=unmutated,
+    )
     work = yield from prepared()
     if not needs_coverage_discovery(work):
         return work
-    status = mutation_command(
-        tree,
-        (
-            *mutation_prefix(tree),
-            *mutmut_run(
-                unmutated,
-                patterns=(),
-                jobs=context.jobs,
-                coverage=coverage_discovery(
-                    context,
-                    path=context.logs / "coverage-discovery.json",
-                    unmutated=unmutated,
-                ),
-            ),
-        ),
-        log=log_of(context, name="mutation"),
+    coverage = yield from coverage_discovery(
+        context,
+        path=context.logs / "coverage-discovery.json",
+        unmutated=unmutated,
     )
-    if status:
+    argv = (
+        *mutation_prefix(tree),
+        *mutmut_run(
+            unmutated,
+            patterns=(),
+            jobs=context.jobs,
+            coverage=coverage,
+        ),
+    )
+    log = log_of(context, name="mutation")
+    if (yield from threaded(partial(mutation_command, tree, argv, log=log))):
         return FAILED
     discovered = yield from prepared()
     return (
@@ -1479,39 +1541,43 @@ def prepare_mutations(
     )
 
 
-def types_filtered(tree: PythonTree) -> Verdict | None:
+@std.effect.do
+def types_filtered(
+    tree: PythonTree,
+) -> std.effect.Steps[Verdict | None, OSError | Malformed]:
     context = tree.context
-    sources = generated_sources(context.logs)
+    sources = yield from scanned_sources(context.logs)
     if not sources:
         return None
-    match type_checked(
-        replace(context, project=tree.project),
-        check="mutation",
-        prefix="mutants-",
-        files=FrozenList(
-            PurePosixPath(context.logs / source) for source in sources
-        ),
-        interpreter=tree.python,
+    match (
+        yield from threaded(
+            partial(
+                type_checked,
+                replace(context, project=tree.project),
+                check="mutation",
+                prefix="mutants-",
+                files=FrozenList(
+                    PurePosixPath(context.logs / source) for source in sources
+                ),
+                interpreter=tree.python,
+            )
+        )
     ):
         case Verdict() as verdict:
             return verdict
         case _:
             pass
-    match tool_output(context, name="mutants-basedpyright.json") >> partial(
-        type_findings, root=context.logs
-    ):
-        case Ok(findings):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
-    match filter_generated(context.logs, findings=findings):
-        case Ok(count):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
-    kept(
-        log_of(context, name="mutation"),
-        text=f"{count.text()}\n".encode(),
+    report = yield from threaded(
+        partial(tool_output, context, name="mutants-basedpyright.json")
+    )
+    findings = yield from type_findings(report, root=context.logs)
+    count = yield from filtered_sources(context.logs, findings=findings)
+    yield from threaded(
+        partial(
+            kept,
+            log_of(context, name="mutation"),
+            text=f"{count.text()}\n".encode(),
+        )
     )
     return None
 
@@ -1526,8 +1592,41 @@ def needs_coverage_discovery(work: MutationWork | Verdict) -> bool:
     )
 
 
-@do
+@std.effect.do
 def ready_mutations(
+    tree: PythonTree,
+    *,
+    definitions: OrderedSequence[Definition],
+    plan_mutations: PlanMutations,
+    unmutated: OrderedSequence[str],
+) -> std.effect.Steps[MutationWork | Verdict, Malformed | OSError]:
+    match (
+        yield from threaded(
+            partial(
+                planned_mutations,
+                tree,
+                definitions=definitions,
+                plan_mutations=plan_mutations,
+                unmutated=unmutated,
+            )
+        )
+    ):
+        case (
+            MutationWork(
+                coverage_provider=CoverageProvider.EXTERNAL,
+                membership=MembershipStatus.PENDING,
+            ) as work
+        ):
+            witness = yield from recorded_coverage(
+                tree.context, work.candidates
+            )
+            return replace(work, plan=replace(work.plan, recorded=witness))
+        case outcome:
+            return outcome
+
+
+@do
+def planned_mutations(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
@@ -1554,48 +1653,36 @@ def ready_mutations(
             case _:
                 return Err(failure)
 
-    match (
-        yield from (
-            mutation_work(
-                context.logs,
-                definitions=definitions,
-                plan_mutations=plan_mutations,
-                coverage=CoverageMembership(
-                    native=FrozenOrderedDict(effective)
-                    if effective is not None
-                    else None,
-                    recorded=FrozenOrderedDict(recorded)
-                    if recorded is not None
-                    else None,
-                ),
-                execution=execution,
-            )
-            | rejected
+    work = yield from (
+        mutation_work(
+            context.logs,
+            definitions=definitions,
+            plan_mutations=plan_mutations,
+            coverage=CoverageMembership(
+                native=FrozenOrderedDict(effective)
+                if effective is not None
+                else None,
+                recorded=FrozenOrderedDict(recorded)
+                if recorded is not None
+                else None,
+            ),
+            execution=execution,
         )
-    ):
-        case Verdict() as verdict:
-            return verdict
-        case work:
-            pass
-    if (
-        work.coverage_provider is CoverageProvider.EXTERNAL
-        and work.membership is MembershipStatus.PENDING
-    ):
-        witness = recorded_coverage(context, work.candidates)
-        return replace(work, plan=replace(work.plan, recorded=witness))
+        | rejected
+    )
     return work
 
 
-def mutant_inputs(context: Context) -> str | None:
-    if context.plan_mutations is None or not (
-        snapshot := coverage_context_stamp(context)
-    ):
+@std.effect.do
+def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
+    if context.plan_mutations is None:
+        return None
+    snapshot = yield from threaded(partial(coverage_context_stamp, context))
+    if not snapshot:
         return None
     digest = sha256(snapshot.encode())
     scripts = (PREPARE, MUTMUT_RUNNER, *FILTERS, __file__)
-    contents = raised(
-        run(collected(read_bytes(script) for script in scripts), core_limit=1)
-    )
+    contents = yield from collected(read_bytes(script) for script in scripts)
     for content in contents:
         digest.update(sha256(content).digest())
     return digest.hexdigest()
@@ -1631,51 +1718,57 @@ def reset_mutants(
     )
 
 
-@do
-def run_mutants(tree: PythonTree) -> Steps[None, Malformed]:
+@std.effect.do
+def run_mutants(
+    tree: PythonTree,
+) -> std.effect.Steps[None, Malformed | OSError]:
     context = tree.context
     project = context.logs
-    inputs = mutant_inputs(context)
-    previous = yield from readable(project, path=MUTANTS_RUN)
+    inputs = yield from mutant_inputs(context)
+    previous = yield from threaded(partial(readable, project, path=MUTANTS_RUN))
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
     marker = write_bytes(project / MUTANTS_RUN, run_stamp.encode())
-    reusable = yield from reusable_generation(project, inputs=inputs)
-    work = (
-        marker if reusable else reset_mutants(project, inputs=inputs) >> marker
+    reusable = yield from threaded(
+        partial(reusable_generation, project, inputs=inputs)
     )
-    _ = raised(run(work, core_limit=1))
+    if not reusable:
+        yield from reset_mutants(project, inputs=inputs)
+    yield from marker
     return None
 
 
+@std.effect.do
 def mutants_judged(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    told_run = raised(
-        run(read_bytes(context.logs / "mutmut-run"), core_limit=1)
+    told_run = yield from read_bytes(context.logs / "mutmut-run")
+    yield from threaded(
+        partial(kept, log_of(context, name="mutation"), text=told_run)
     )
-    kept(log_of(context, name="mutation"), text=told_run)
     if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
     if trial.status:
         return FAILED
-    return score_mutants(
+    outcome = yield from score_mutants(
         tree, definitions=definitions, work=trial.work, trial=trial
     )
+    return outcome
 
 
-@do
+@std.effect.do
 def observed_work(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
-) -> Steps[MutationWork | None, Malformed]:
+) -> std.effect.Steps[MutationWork | None, Malformed | OSError]:
+
     work = trial.work
     plan_mutations = tree.context.plan_mutations
     if (
@@ -1699,42 +1792,42 @@ def observed_work(
             return work
 
 
+@std.effect.do
 def score_mutants(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     work: MutationWork | None,
     trial: MutationTrial | None = None,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
     modules = FrozenOrderedSet(each.path for each in definitions)
-    match module_metadata(context.logs, modules=modules):
-        case Ok(found):
-            metadata = reused(found, work=work)
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
+    found = yield from threaded(
+        partial(module_metadata, context.logs, modules=modules)
+    )
+    metadata = reused(found, work=work)
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
-    match judge_mutmut(ran, definitions=definitions):
-        case Ok(scores):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
+    scores = yield from judge_mutmut(ran, definitions=definitions)
     if trial is not None and work is not None and trial.killers is not None:
-        match observed_work(tree, definitions=definitions, trial=trial):
-            case Ok(observed):
-                if observed is not None:
-                    observed.plan.observe(
-                        mutation_observations(
-                            ran,
-                            definitions=definitions,
-                            selected=FrozenOrderedSet(work.selected),
-                            killers=trial.killers,
-                        )
-                    )
-            case failure:
-                return undecoded(context, check="mutation", error=failure.error)
+        observed = yield from observed_work(
+            tree, definitions=definitions, trial=trial
+        )
+        if observed is not None:
+            observations = yield from threaded(
+                partial(
+                    mutation_observations,
+                    ran,
+                    definitions=definitions,
+                    selected=FrozenOrderedSet(work.selected),
+                    killers=trial.killers,
+                )
+            )
+            yield from threaded(partial(observed.plan.observe, observations))
+    verdict = yield from threaded(
+        partial(mutation_verdict, context, scores=scores)
+    )
     return replace(
-        mutation_verdict(context, scores=scores),
+        verdict,
         duration_by_scope=FrozenOrderedDict(
             measured_scopes(scores, run=ran, work=work)
         ),
@@ -1774,7 +1867,7 @@ def mutation(
         Check(
             name="mutation",
             run=PerDefinition(
-                run=partial(defer(mutated), shell=shell),
+                run=partial(mutated, shell=shell),
                 mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
