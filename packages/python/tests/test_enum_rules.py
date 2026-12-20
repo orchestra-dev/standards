@@ -1,17 +1,23 @@
 from ast import parse
-from pathlib import Path
+from functools import partial
+from pathlib import Path, PurePosixPath
+from typing import Final
 
 import pytest
 from checks.base.catalog import supported_kind
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
+    ENUM_MEMBER_SET,
     PYTHON_RULES,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
 )
 from standards_python.rules.enum_rules import findings
+from standards_python.rules.symbol_rules import run
 
 
 @pytest.mark.parametrize(
@@ -142,7 +148,162 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
 
 @pytest.mark.parametrize(
     "rule",
-    FrozenList((DISPATCH_ON_A_KIND_FIELD, RECORD_TAGGED_UNION_DISCRIMINATOR)),
+    FrozenList((
+        DISPATCH_ON_A_KIND_FIELD,
+        ENUM_MEMBER_SET,
+        RECORD_TAGGED_UNION_DISCRIMINATOR,
+    )),
 )
 def test_the_enum_rule_ids_accept_exceptions(rule: str) -> None:
     assert supported_kind(PYTHON_RULES, rule=rule, defined=()) == "rules"
+
+
+LANGUAGES: Final = """\
+from enum import StrEnum, auto
+
+class Language(StrEnum):
+    TYPESCRIPT = auto()
+    JAVASCRIPT = auto()
+    PYTHON = auto()
+"""
+IMPORTS: Final = """\
+from typing import Final
+from std.collections import FrozenOrderedSet
+from tree import Language
+"""
+
+
+def test_the_enum_owns_the_script_classification(tmp_path: Path) -> None:
+    _ = (tmp_path / "tree.py").write_text(LANGUAGES)
+    source = (
+        IMPORTS
+        + """\
+SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
+    Language.TYPESCRIPT,
+    Language.JAVASCRIPT,
+))
+"""
+    )
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({
+            PurePosixPath("tree.py"): LANGUAGES,
+            PurePosixPath("capabilities.py"): source,
+        }),
+        exceptions=load(None),
+        index=partial(indexed, root=tmp_path),
+    )
+    (finding,) = outcome.findings
+    assert finding.path == PurePosixPath("capabilities.py")
+    assert finding.rule == "enum-member-set"
+    assert finding.line == 4
+    assert "SCRIPT_LANGUAGES" in finding.message
+    assert "Language" in finding.message
+    assert "mapping" in finding.message
+    assert "each member" in finding.message
+
+
+@pytest.mark.parametrize(
+    ("statement", "matches"),
+    FrozenList((
+        ("group = {L.TYPESCRIPT, Language.JAVASCRIPT}", 1),
+        ("group = Unique[L]([L.TYPESCRIPT, L.JAVASCRIPT])", 1),
+        ("group = frozen({L.TYPESCRIPT, L.JAVASCRIPT})", 1),
+        ("group = set((L.TYPESCRIPT, L.JAVASCRIPT))", 1),
+        ("group = {L.TYPESCRIPT, L.JAVASCRIPT, L.PYTHON}", 1),
+        ("group = {L.TYPESCRIPT}", 0),
+        ("group = {L.TYPESCRIPT, Language.TYPESCRIPT}", 0),
+        ("group = {L.TYPESCRIPT, Role.DATA}", 0),
+        ("group = {L.TYPESCRIPT, L.MISSING}", 0),
+        ("group = {L.TYPESCRIPT, dynamic}", 0),
+        ("group = {L.TYPESCRIPT, L.JAVASCRIPT, *more}", 0),
+        ("group = {Labels.LEFT, Labels.RIGHT}", 0),
+        ("group = {L.TYPESCRIPT: L.JAVASCRIPT}", 0),
+        ("group = Unique(L)", 0),
+        ("group = Unique(item for item in L if allowed(item))", 0),
+        ("group = L.TYPESCRIPT, L.JAVASCRIPT", 0),
+        ("group = [L.TYPESCRIPT, L.JAVASCRIPT]", 0),
+        ("group = consume((L.TYPESCRIPT, L.JAVASCRIPT))", 0),
+        ("def f():\n    group = {L.TYPESCRIPT, L.JAVASCRIPT}", 0),
+        ("class set: pass\ngroup = set((L.TYPESCRIPT, L.JAVASCRIPT))", 0),
+        ("class Unique: pass\ngroup = Unique([L.TYPESCRIPT, L.JAVASCRIPT])", 0),
+    )),
+)
+def test_only_explicit_sets_of_one_project_enum_are_reported(
+    tmp_path: Path,
+    statement: str,
+    *,
+    matches: int,
+) -> None:
+    _ = (tmp_path / "tree.py").write_text(LANGUAGES)
+    _ = (tmp_path / "names.py").write_text("from tree import Language as L\n")
+    source = (
+        IMPORTS
+        + """\
+from names import L
+from enum import Enum
+from builtins import frozenset as frozen
+from std.collections import FrozenOrderedSet as Unique
+class Role(Enum):
+    DATA = 1
+class Labels:
+    LEFT = 1
+    RIGHT = 2
+"""
+        + statement
+    )
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({
+            PurePosixPath("tree.py"): LANGUAGES,
+            PurePosixPath("queries.pyw"): source,
+        }),
+        exceptions=load(None),
+        index=partial(indexed, root=tmp_path),
+    )
+    assert (
+        FrozenList(item.rule for item in outcome.findings)
+        == ("enum-member-set",) * matches
+    )
+
+
+def test_test_inputs_and_foreign_enums_do_not_need_domain_metadata(
+    tmp_path: Path,
+) -> None:
+    _ = (tmp_path / "vendor.py").write_text(LANGUAGES)
+    source = "selected = {Language.TYPESCRIPT, Language.JAVASCRIPT}\n"
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({
+            PurePosixPath("test_selection.py"): LANGUAGES + source,
+            PurePosixPath("app.py"): "from vendor import Language\n" + source,
+        }),
+        exceptions=load(None),
+        index=partial(indexed, root=tmp_path),
+    )
+    assert not outcome.findings
+
+
+def test_a_named_exception_applies_to_one_enum_set(tmp_path: Path) -> None:
+    source = (
+        LANGUAGES
+        + """\
+REQUEST = {Language.TYPESCRIPT, Language.PYTHON}
+SCRIPTS = {Language.TYPESCRIPT, Language.JAVASCRIPT}
+"""
+    )
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({PurePosixPath("app.py"): source}),
+        exceptions=load("""\
+[[exception]]
+path = "app.py"
+rule = "enum-member-set"
+names = ["REQUEST"]
+reason = "The external API asks for these two languages together."
+"""),
+        index=partial(indexed, root=tmp_path),
+    )
+    (finding,) = outcome.findings
+    assert finding.rule == "enum-member-set"
+    assert "SCRIPTS" in finding.message

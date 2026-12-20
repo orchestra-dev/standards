@@ -1,10 +1,10 @@
 import re
 from dataclasses import asdict
-from enum import StrEnum, auto
+from enum import Enum, StrEnum, auto, unique
 from functools import partial
 from json import dumps
 from pathlib import PurePath, PurePosixPath
-from typing import Final, Literal, assert_never, final
+from typing import Final, Self, final, override
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
@@ -22,7 +22,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import Malformed
+from std.schema import Malformed, TextForm
 lazy from checks.base.exceptions import Exceptions
 
 from standards_typescript.rules.catalog import (
@@ -36,16 +36,59 @@ from standards_typescript.rules.policy import (
 )
 
 
-class Layer(StrEnum):
-    CORE = auto()
-    SHELL = auto()
-    UI = auto()
+class Boundary(Enum):
+    INNER = auto()
+    OUTER = auto()
 
 
+@final
+@record
+class ImportPolicy:
+    boundary: Boundary
+    message: str
+
+
+@unique
+class Layer(Enum):
+    CORE = ImportPolicy(
+        boundary=Boundary.INNER,
+        message=(
+            "the core imports only core packages, Effect's modules that hold data or"
+            " describe effects, and HTTP API and RPC definitions; another module takes"
+            " a purity:<module> exception"
+        ),
+    )
+    SHELL = ImportPolicy(
+        boundary=Boundary.OUTER,
+        message="the shell meets the UI only through contracts in core",
+    )
+    UI = ImportPolicy(
+        boundary=Boundary.OUTER,
+        message="the UI meets the shell only through contracts in core",
+    )
+
+    def rejects(self, target: Layer) -> bool:
+        return target is not self and target.value.boundary is Boundary.OUTER
+
+    @classmethod
+    def from_text(cls, text: str, /) -> Result[Self, str]:
+        for layer in cls:
+            if layer.to_text() == text:
+                return Ok(layer)
+        return Err(USE)
+
+    def to_text(self) -> str:
+        return self.name.lower()
+
+    @override
+    def __str__(self) -> str:
+        return self.to_text()
+
+
+CORE: Final = Layer.CORE.value.message
 UNDECLARED: Final = Layer.CORE
 LAYER: Final = "standards.layer"
 USE: Final = f'use "{Layer.CORE}", "{Layer.SHELL}" or "{Layer.UI}"'
-OUTER_LAYERS: Final = FrozenOrderedSet[Layer]((Layer.SHELL, Layer.UI))
 
 PURE: Final = FrozenList((
     "Array",
@@ -122,11 +165,6 @@ LINT_EXCLUSIONS: Final = FrozenList((
     "**/test/**",
     *TOOLING,
 ))
-CORE: Final = (
-    "the core imports only core packages, Effect's modules that hold data or"
-    " describe effects, and HTTP API and RPC definitions; another module takes"
-    " a purity:<module> exception"
-)
 RUNS: Final = "runs an effect: return the effect and run it in the shell"
 UNORDERED: Final = "iterates in hash order: use a ReadonlyMap or a ReadonlySet"
 EFFECT_HOOKS: Final = FrozenList(("useEffect", "useLayoutEffect"))
@@ -137,22 +175,6 @@ EMPTY_PATHS: Final[FrozenList[str]] = FrozenList()
 BROWSER: Final = FrozenList(("window", "document", "localStorage"))
 MOUNT: Final = "src/main.tsx"
 IN_BROWSER: Final = "a browser global in a component: reach it in an atom over @effect/platform-browser"
-
-
-def apart(layer: Literal[Layer.SHELL, Layer.UI]) -> tuple[Layer, str]:
-    match layer:
-        case Layer.SHELL:
-            return (
-                Layer.UI,
-                "the shell meets the UI only through contracts in core",
-            )
-        case Layer.UI:
-            return (
-                Layer.SHELL,
-                "the UI meets the shell only through contracts in core",
-            )
-        case _:
-            assert_never(layer)
 
 
 @final
@@ -187,13 +209,17 @@ class Placed:
 @final
 @record
 class Mapped:
-    layer: Layer
+    layer: TextForm[Layer]
     folder: str
     path: PurePosixPath
 
 
 def named_layer(value: object) -> Layer | None:
-    return Layer(value) if value in Layer else None
+    match value:
+        case str() if isinstance(found := Layer.from_text(value), Ok):
+            return found.value
+        case _:
+            return None
 
 
 def manifest(folder: PurePosixPath) -> PurePosixPath:
@@ -366,7 +392,7 @@ def outer_files(
                 FrozenList(
                     item.path.as_posix()
                     for item in layer_map.value
-                    if item.layer in OUTER_LAYERS
+                    if item.layer.value.boundary is Boundary.OUTER
                 ),
             )
 
@@ -649,17 +675,18 @@ def layer_rule(
     allowed: OrderedSequence[str] = EMPTY_PATHS,
     relative: Iterable[str] = EMPTY_PATHS,
 ) -> object:
-    if package.layer == Layer.CORE:
+    if package.layer.value.boundary is Boundary.INNER:
         return core_rule(
             names_in(packages, layer=Layer.CORE),
             allowed=allowed,
             relative=relative,
         )
-    other, message = apart(package.layer)
+    message = package.layer.value.message
     group = FrozenList(
         glob
-        for name in names_in(packages, layer=other)
-        for glob in (name, f"{name}/**")
+        for other in packages
+        if other.name and package.layer.rejects(other.layer)
+        for glob in (other.name, f"{other.name}/**")
     )
     paths = (
         FrozenList((
@@ -689,13 +716,6 @@ def layer_rule(
         if value
     })
     return rule or None
-
-
-def denied_layers(layer: Layer) -> FrozenOrderedSet[Layer]:
-    if layer == Layer.CORE:
-        return OUTER_LAYERS
-    opposite, _ = apart(layer)
-    return FrozenOrderedSet((opposite,))
 
 
 def local_paths(
@@ -755,7 +775,6 @@ def relative_imports(
     source: str | None,
 ) -> Iterator[str]:
     directory = placement.file.parent
-    denied = denied_layers(placement.package.layer)
     return (
         name
         for name in local_specifiers(
@@ -763,7 +782,9 @@ def relative_imports(
             source=source,
         )
         if not escapes(target := normalized(f"{directory}/{name}"))
-        and target_layer(target, packages=packages) in denied
+        and placement.package.layer.rejects(
+            target_layer(target, packages=packages)
+        )
     )
 
 
@@ -772,7 +793,7 @@ def allowed_imports(
     *,
     exceptions: Exceptions,
 ) -> Iterator[str]:
-    if placement.package.layer != Layer.CORE:
+    if placement.package.layer.value.boundary is Boundary.OUTER:
         return iter(())
     return (
         found.group(1)
@@ -841,7 +862,7 @@ def import_overrides(
             (folder_glob(package.folder),),
             excluded=nested_in(package, packages=packages),
             rules=core_bans(rule)
-            if package.layer == Layer.CORE
+            if package.layer.value.boundary is Boundary.INNER
             else imports(rule),
         )
         for package in packages

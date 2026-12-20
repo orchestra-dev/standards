@@ -978,3 +978,11 @@ def test_the_same_restrictions_in_different_orders_share_one_override() -> None:
     assert FrozenList(
         name for name in allowed(relative) if name.startswith(".")
     ) == (first, second)
+
+
+def test_each_layer_accepts_itself_and_core_only() -> None:
+    for source in layering.Layer:
+        for target in layering.Layer:
+            assert source.rejects(target) == (
+                target is not source and target is not layering.Layer.CORE
+            )

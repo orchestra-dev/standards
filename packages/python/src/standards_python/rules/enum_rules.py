@@ -26,24 +26,30 @@ from ast import (
     Tuple,
     walk,
 )
+from dataclasses import replace
 from typing import Final
 lazy from ast import expr, pattern
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
+from checks.base.items import item_at
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
 )
+lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
+lazy from std.collections import OrderedSet
 
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
+    ENUM_MEMBER_SET,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
 )
+from standards_python.rules.collection_calls import called
 from standards_python.rules.source import (
     Finding,
     dotted,
@@ -76,7 +82,22 @@ DISCRIMINATOR_GUIDANCE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
+MEMBER_SET_GUIDANCE: Final = Guided(
+    note=(
+        "use a mapping for a lookup. When callers need the enum type,"
+        " give each member a frozen record value with the classification,"
+        " such as `language.value.family`. Use `@unique` to catch equal values."
+        " For all members, iterate the enum"
+    ),
+    topic=Topic.TYPES,
+)
+SET_FACTORIES: Final = FrozenOrderedSet((
+    ("builtins", "set"),
+    ("builtins", "frozenset"),
+    ("std.collections", "FrozenOrderedSet"),
+))
 GUIDANCE: Final = FrozenOrderedDict.of({
+    ENUM_MEMBER_SET: MEMBER_SET_GUIDANCE,
     DISPATCH_ON_A_KIND_FIELD: DISPATCH_GUIDANCE,
     RECORD_TAGGED_UNION_DISCRIMINATOR: DISCRIMINATOR_GUIDANCE,
 })
@@ -106,17 +127,64 @@ def enum_type(node: expr, *, kinds: SymbolKinds) -> bool:
     return fact is not None and fact.enum_members is not None
 
 
-def enum_member(node: expr, *, kinds: SymbolKinds) -> bool:
+def member_owner(node: expr, *, kinds: SymbolKinds) -> SymbolFact | None:
     match node:
         case Attribute(value=base, attr=member):
             fact = kinds.resolve(base)
-            return (
+            if (
                 fact is not None
                 and fact.enum_members is not None
                 and member in fact.enum_members
-            )
+            ):
+                return fact
         case _:
-            return False
+            pass
+    return None
+
+
+def set_owner(value: expr, *, kinds: SymbolKinds) -> SymbolFact | None:
+    match value:
+        case Set(elts=elements):
+            pass
+        case Call(
+            args=[
+                Tuple(elts=elements) | List(elts=elements) | Set(elts=elements)
+            ],
+            keywords=[],
+        ) if called(value, kinds=kinds) in SET_FACTORIES:
+            pass
+        case _:
+            return None
+    match elements:
+        case [Attribute(attr=name) as first, *others] if (
+            (owner := member_owner(first, kinds=kinds)) is not None
+            and any(name_of(other) != name for other in others)
+            and all(
+                member_owner(other, kinds=kinds) == owner for other in others
+            )
+        ):
+            return owner
+        case _:
+            return None
+
+
+def member_sets(
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    files: OrderedSet[PurePath],
+) -> Iterator[Finding]:
+    for target, value in named_assignments(tree):
+        owner = set_owner(value, kinds=kinds)
+        if owner is None or owner.file not in files:
+            continue
+        finding = guided_finding(
+            target,
+            rule=ENUM_MEMBER_SET,
+            message=f"`{target.id}` lists members of `{owner.name}` separately from the enum",
+            guide=MEMBER_SET_GUIDANCE,
+        )
+        yield replace(finding, item=item_at((target.id,)))
 
 
 def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
@@ -134,7 +202,8 @@ def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
             )
         ):
             return any(
-                enum_member(element, kinds=kinds) for element in elements
+                member_owner(element, kinds=kinds) is not None
+                for element in elements
             )
         case _:
             return False
@@ -174,7 +243,10 @@ def compare_dispatch(
             ops=[Eq() | NotEq() | Is() | IsNot(), *_],
             comparators=[right, *_],
         ):
-            return kind_field(left) and enum_member(right, kinds=kinds)
+            return (
+                kind_field(left)
+                and member_owner(right, kinds=kinds) is not None
+            )
         case Compare(
             left=left,
             ops=[In() | NotIn(), *_],
@@ -190,7 +262,7 @@ def compare_dispatch(
 def enum_pattern(node: pattern, *, kinds: SymbolKinds) -> bool:
     match node:
         case MatchValue(value=value):
-            return enum_member(value, kinds=kinds)
+            return member_owner(value, kinds=kinds) is not None
         case MatchOr(patterns=patterns):
             return any(enum_pattern(each, kinds=kinds) for each in patterns)
         case MatchAs(pattern=pattern() as inner):
@@ -268,12 +340,19 @@ def discriminator(node: ClassDef, *, kinds: SymbolKinds) -> bool:
     )
 
 
-def module_assignments(tree: Module) -> Assignments:
-    return FrozenOrderedDict(
-        ((target.lineno, target.col_offset), value)
+def named_assignments(tree: Module) -> Iterator[tuple[Name, expr]]:
+    return (
+        (target, value)
         for node in tree.body
         for target, value in assigned_value(node)
         if isinstance(target, Name)
+    )
+
+
+def module_assignments(tree: Module) -> Assignments:
+    return FrozenOrderedDict(
+        ((target.lineno, target.col_offset), value)
+        for target, value in named_assignments(tree)
     )
 
 

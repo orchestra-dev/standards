@@ -162,3 +162,52 @@ def selected(rows: OrderedSequence[int]) -> OrderedSequence[int]:
         after="FrozenList(",
     ),
 ))
+
+
+LANGUAGE_TRAITS: Final = """\
+from collections.abc import Iterable
+from enum import Enum, auto, unique
+from typing import Final, final
+
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+
+
+class Family(Enum):
+    SCRIPT = auto()
+    DOCUMENT = auto()
+
+
+@final
+@record
+class LanguageInfo:
+    family: Family
+    suffixes: FrozenList[str]
+
+
+@unique
+class Language(Enum):
+    TYPESCRIPT = LanguageInfo(
+        family=Family.SCRIPT,
+        suffixes=FrozenList((".ts", ".tsx", ".mts", ".cts")),
+    )
+    JAVASCRIPT = LanguageInfo(
+        family=Family.SCRIPT,
+        suffixes=FrozenList((".js", ".jsx", ".mjs", ".cjs")),
+    )
+    MARKDOWN = LanguageInfo(
+        family=Family.DOCUMENT,
+        suffixes=FrozenList((".md",)),
+    )
+
+
+BY_SUFFIX: Final = FrozenOrderedDict(
+    (suffix, language)
+    for language in Language
+    for suffix in language.value.suffixes
+)
+
+
+def needs_script_config(languages: Iterable[Language]) -> bool:
+    return any(language.value.family is Family.SCRIPT for language in languages)
+"""

@@ -37,7 +37,7 @@ from standards_python.rules import (
     string_dispatch,
     web_literals,
 )
-from standards_python.rules.catalog import SYMBOL_RULE_IDS
+from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
 from standards_python.rules.source import Finding, completed
 lazy from standards_python.rules.type_applications import IndexSymbols
@@ -116,6 +116,10 @@ def file_findings(
     if source is None:
         return
     tree, kinds = source.tree, source.kinds
+    if PYTHON_CODE.side(path) == "sources":
+        yield from enum_rules.member_sets(
+            tree, kinds=kinds, files=declarations.files
+        )
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),
