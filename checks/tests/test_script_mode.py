@@ -50,7 +50,8 @@ def test_a_mode_exception_for_an_executable_script_is_stale() -> None:
             PurePosixPath("run"): "#!/usr/bin/python3"
         }),
     )
-    found = checked(modes, exceptions=load(entry("run", rule="mode")))
+    exceptions = load(entry("run", rule="mode"))
+    found = checked(modes, exceptions=exceptions)
     assert found.lines == (
         "exceptions.toml (run, mode): matches no finding; fix: remove the entry",
         "Found 1 issues",

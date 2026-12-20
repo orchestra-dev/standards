@@ -84,7 +84,10 @@ def test_normalized_is_idempotent_and_drops_dots(
     assert "." not in once.split("/")
 
 
-@given(strategies.sampled_from(FrozenList(ascii_letters)), IDENTIFIER)
+DRIVE: Final = strategies.sampled_from(FrozenList(ascii_letters))
+
+
+@given(DRIVE, IDENTIFIER)
 @example("C", "a")
 def test_normalized_keeps_the_drive_when_a_parent_reaches_its_root(
     drive: str,

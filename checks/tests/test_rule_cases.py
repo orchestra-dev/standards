@@ -65,7 +65,8 @@ def test_rule_cases_test_the_selected_rules_of_each_config(
     assert cased(given, selected=FrozenList(chosen[:2])) == Verdict(
         status=Passed()
     )
-    missing = context(root, tools=faked(printed(status=NOT_STARTED)))
+    unavailable = faked(printed(status=NOT_STARTED))
+    missing = context(root, tools=unavailable)
     assert cased(missing, selected=FrozenList(chosen)) == Verdict(
         status=Skipped(
             reason=Reason(text="uvx not installed", fix="install uvx"),
@@ -101,7 +102,8 @@ def test_rule_cases_fail_each_rule_without_a_note_or_a_known_topic(
         }),
     )
     tracked(root)
-    given = context(root, tools=faked(printed()))
+    silent = faked(printed())
+    given = context(root, tools=silent)
     selected = (
         "a/rules/kept.yml",
         "a/rules/bare.yml",

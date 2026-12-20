@@ -47,23 +47,33 @@ def first(text: str) -> ImportFrom:
 def test_a_relative_import_resolves_against_its_module() -> None:
     module = ModuleSource(module=module_name("app.core.part"))
     package = PackageSource(module=module_name("app.core"))
-    assert str(resolve(first("from os import path"), origin=module)) == "os"
-    assert str(resolve(first("from . import x"), origin=module)) == "app.core"
-    assert (
-        str(resolve(first("from .near import x"), origin=module))
-        == "app.core.near"
+    assert resolve(first("from os import path"), origin=module) == module_name(
+        "os"
     )
-    assert str(resolve(first("from .. import x"), origin=module)) == "app"
-    assert (
-        str(resolve(first("from ..far import x"), origin=module)) == "app.far"
+    assert resolve(first("from . import x"), origin=module) == module_name(
+        "app.core"
     )
-    assert str(resolve(first("from . import x"), origin=package)) == "app.core"
-    assert (
-        str(resolve(first("from .inner import x"), origin=package))
-        == "app.core.inner"
+    assert resolve(first("from .near import x"), origin=module) == module_name(
+        "app.core.near"
     )
-    assert str(resolve(first("from .. import x"), origin=package)) == "app"
-    assert str(resolve(first("from ...top import x"), origin=module)) == "top"
+    assert resolve(first("from .. import x"), origin=module) == module_name(
+        "app"
+    )
+    assert resolve(first("from ..far import x"), origin=module) == module_name(
+        "app.far"
+    )
+    assert resolve(first("from . import x"), origin=package) == module_name(
+        "app.core"
+    )
+    assert resolve(
+        first("from .inner import x"), origin=package
+    ) == module_name("app.core.inner")
+    assert resolve(first("from .. import x"), origin=package) == module_name(
+        "app"
+    )
+    assert resolve(first("from ...top import x"), origin=module) == module_name(
+        "top"
+    )
 
 
 def test_every_import_yields_its_statement_module_and_members() -> None:
@@ -71,8 +81,9 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
     plain, nested = tree.body
     assert isinstance(nested, If)
     (inner,) = nested.body
+    origin = ModuleSource(module=module_name("app.core"))
     assert FrozenList(
-        imported(tree, origin=ModuleSource(module=module_name("app.core"))),
+        imported(tree, origin=origin),
     ) == (
         ImportStatement(
             statement=plain,

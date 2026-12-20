@@ -38,6 +38,7 @@ from checks.rules.repository.suppressions import used_attributes
 lazy from checks.base import git_index
 lazy from checks.base.comments import Source
 
+EXCEPTIONS_PATH: Final = EXCEPTIONS.as_posix()
 DEBUG_TAG: Final = re.compile(r"\[DEBUG-[^\s\[\]]{4}\]")
 
 
@@ -244,13 +245,18 @@ def debug_tags(source: str) -> Iterator[tuple[int, Match[str]]]:
     )
 
 
-def parsed_whole(source: Source | None) -> bool:
+def parsed_whole(
+    sources: OrderedMapping[str, Source],
+    *,
+    path: PurePosixPath,
+) -> bool:
+    source = sources.get(path.as_posix())
     return source is not None and source.parse_status is ParseStatus.COMPLETE
 
 
-def source_path(issue: Issue) -> str:
+def source_path(issue: Issue) -> PurePosixPath:
     path, _, _ = issue.location.rpartition(":")
-    return path
+    return PurePosixPath(path)
 
 
 def found_in(issue: Issue) -> values.Finding:
@@ -274,13 +280,10 @@ def exceptions_of(
     *,
     records: Records,
 ) -> Exceptions:
-    return load(
-        recorded(
-            records,
-            schema=EXCEPTION_DOCUMENT,
-            source=texts.get(EXCEPTIONS.as_posix()),
-        ),
+    document = recorded(
+        records, schema=EXCEPTION_DOCUMENT, source=texts.get(EXCEPTIONS_PATH)
     )
+    return load(document)
 
 
 def wanted(
@@ -290,19 +293,14 @@ def wanted(
     records: Records,
     configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
-    document = FrozenList(
-        sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS.as_posix()))
-    )
+    source = texts.get(EXCEPTIONS_PATH)
+    document = FrozenList(sought(EXCEPTION_DOCUMENT, source))
     asked = document + FrozenList(configured)
     if not all(item in records for item in document):
         return asked
     exceptions = exceptions_of(texts, records=records)
-    return asked + FrozenList(
-        rule_wanted(
-            definition_files(policy, exceptions=exceptions),
-            texts=texts,
-        )
-    )
+    definitions = definition_files(policy, exceptions=exceptions)
+    return asked + FrozenList(rule_wanted(definitions, texts=texts))
 
 
 @final
@@ -342,11 +340,11 @@ def run(
         path
         for path in policy.files
         if is_source(policy.configuration, file=path)
-        and not parsed_whole(sources.get(path.as_posix()))
+        and not parsed_whole(sources, path=path)
     )
     raw = FrozenList(
         Finding(
-            path=PurePosixPath(source_path(issue)),
+            path=source_path(issue),
             rule=issue.rule,
             item=UNNAMED,
         )
@@ -369,7 +367,7 @@ def run(
             if not issue.rule
             or not exceptions.covers(
                 issue.rule,
-                path=PurePosixPath(source_path(issue)),
+                path=source_path(issue),
                 item=UNNAMED,
             )
         ),
@@ -388,7 +386,8 @@ def run(
         *drifted,
         *ignored(policy),
     )
+    lines = FrozenList(map(issue_line, issues))
     return replace(
-        summarized(FrozenList(map(issue_line, issues))),
+        summarized(lines),
         findings=FrozenList(found_in(issue) for issue in issues if issue.rule),
     )

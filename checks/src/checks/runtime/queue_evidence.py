@@ -49,8 +49,9 @@ def expected(path: Path) -> Path:
 
 
 def write_expected(path: Path, *, executions: Iterable[str]) -> None:
-    text = raised(Json(FrozenList[str]).render(FrozenList(sorted(executions))))
-    receipts.saved(expected(path), text=text)
+    receipts.write_executions(
+        expected(path), executions=sorted(executions), mode="replace"
+    )
 
 
 def artifact_name(tree: str, *, attempt: int) -> str:
@@ -58,16 +59,11 @@ def artifact_name(tree: str, *, attempt: int) -> str:
 
 
 def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
-    plan = OutcomePlan(
-        commit=commit, keys=FrozenList(sorted(FrozenOrderedSet(keys)))
-    )
-    raised(
-        run(
-            plan_json(plan).encode()
-            >> std.files.write(bytes, mode="exclusive")
-            >> path
-        )
-    )
+    unique = FrozenOrderedSet(keys)
+    ordered = FrozenList(sorted(unique))
+    plan = OutcomePlan(commit=commit, keys=ordered)
+    data = plan_json(plan).encode()
+    raised(data >> std.files.write(bytes, mode="exclusive") >> path > run)
 
 
 def part_file(folder: Path, *, project: Path) -> Path:
@@ -147,9 +143,10 @@ def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
             shell.root.temp, projects=parts, stages=FrozenList(("all",))
         ),
     )
-    data = rendered(Evidence(receipt=receipt, keys=FrozenList(sorted(passed))))
+    keys = FrozenList(sorted(passed))
+    data = rendered(Evidence(receipt=receipt, keys=keys))
     path = folder / artifact_name(tree, attempt=attempt)
-    raised(run(data >> std.files.write(str, mode="exclusive") >> path))
+    raised(data >> std.files.write(str, mode="exclusive") >> path > run)
 
 
 def concluded(shell: Shell, *, status: int, projects: Iterable[Path]) -> int:

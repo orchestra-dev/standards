@@ -85,7 +85,9 @@ def parse_glob(text: str) -> Glob | InvalidGlob:
 
 
 def declared_glob(text: str) -> Glob:
-    return Glob(parts=FrozenList(map(glob_part, text.split(SEPARATOR))))
+    return Glob(
+        parts=FrozenList(glob_part(part) for part in text.split(SEPARATOR))
+    )
 
 
 def declared_globs(patterns: Iterable[str]) -> FrozenList[Glob]:

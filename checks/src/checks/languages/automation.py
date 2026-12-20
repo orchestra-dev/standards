@@ -140,14 +140,12 @@ def actionlint(context: Context) -> Verdict:
             paths=listed(context.snapshot, globs=STEP_FILES),
         )
         exceptions = yield from exceptions_at(context.project)
+        required = workflows.wanted(found, files=files)
         outcome = yield from workflows.run(
             found,
             files=files,
             exceptions=exceptions,
-            records=known(
-                DECODERS,
-                wanted=workflows.wanted(found, files=files),
-            ),
+            records=known(DECODERS, wanted=required),
         )
         return outcome
 

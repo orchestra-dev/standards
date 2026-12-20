@@ -400,7 +400,7 @@ def ratchet(shell: Shell) -> int:
             after=after.entries,
         )
     )
-    complain(FrozenList(map(issue_line, issues)))
+    complain(map(issue_line, issues))
     return 1 if issues else 0
 
 
@@ -493,7 +493,7 @@ def stage_checked(
         done
         for group in (others, roots)
         for done in concurrently(
-            FrozenList(tasks_of(mode, stage=stage, pins=pins, parts=group)),
+            tasks_of(mode, stage=stage, pins=pins, parts=group),
             shell=shell,
         ).items()
     )

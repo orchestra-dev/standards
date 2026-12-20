@@ -58,6 +58,7 @@ def checked(
     exceptions: Exceptions,
 ) -> Outcome:
     found = uncovered(paths, parts=parts)
+    missing = FrozenOrderedSet(found)
     return reported(
         FrozenList(
             Finding(
@@ -68,5 +69,5 @@ def checked(
             for path, language in found.items()
             if not exceptions.covers(PARTS, path=path, item=UNNAMED)
         ),
-        stale=stale(exceptions, rule=PARTS, paths=FrozenOrderedSet(found)),
+        stale=stale(exceptions, rule=PARTS, paths=missing),
     )

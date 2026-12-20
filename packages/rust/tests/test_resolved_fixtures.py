@@ -2,8 +2,8 @@ from pathlib import Path
 
 from checks.base.values import Failed, Passed, Verdict
 from checks.plan.declaration import Finished, Invocation
+from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import completed
 from standards_testkit import shells
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository

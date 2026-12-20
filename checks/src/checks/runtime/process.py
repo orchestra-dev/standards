@@ -11,7 +11,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.command import CommandFailed, command_logged, executed
 from std.effect import Scope, Steps, do
 from std.files import temp_directory
-from std.result import raised, value
+from std.result import raised
 lazy from librarian.shell.process_environment import ProcessEnvironment
 
 from checks.plan.declaration import (
@@ -24,6 +24,7 @@ from checks.plan.declaration import (
     Tools,
 )
 from checks.plan.verdicts import NOT_STARTED
+from checks.runtime.adapters import completed
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
 type ProcessResult = CompletedProcess[str]
@@ -35,17 +36,13 @@ def run(
     stdin: str | None = None,
     env: ProcessEnvironment | None = None,
 ) -> ProcessResult:
-    done = raised(
-        runtime.run(
-            executed(
-                arguments,
-                stdin=stdin,
-                cwd=Path(cwd) if cwd is not None else None,
-                env=FrozenOrderedDict(env.items()) if env is not None else None,
-            ),
-            core_limit=1,
-        )
+    process = executed(
+        arguments,
+        stdin=stdin,
+        cwd=Path(cwd) if cwd is not None else None,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
     )
+    done = raised(runtime.run(process, core_limit=1))
     return CompletedProcess(
         arguments,
         done.status,
@@ -125,7 +122,7 @@ def spawned(invocation: Invocation) -> Steps[Finished, OSError, Scope]:
 
 def started(invocation: Invocation) -> Finished:
     work = spawned(invocation) | partial(denied, streams=invocation.streams)
-    return value(runtime.run(work, core_limit=1))
+    return completed(work)
 
 
 def located(lookup: ProgramLookup) -> str | None:

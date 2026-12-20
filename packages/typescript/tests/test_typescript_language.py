@@ -29,11 +29,11 @@ from checks.plan.declaration import (
     Tools,
 )
 from checks.plan.selection import Selection
+from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.package import Run, languages
 from checks.runtime.runner import (
     aggregate_mutations,
-    completed,
     initial,
     prepared,
 )

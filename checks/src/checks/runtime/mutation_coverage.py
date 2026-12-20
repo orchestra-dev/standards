@@ -38,7 +38,8 @@ def test_path(subject: NamedTest | TestCase) -> RepoPath:
 def current_recording(path: RepoPath, *, keys: Keys) -> Recording | None:
     match keys.application:
         case Librarian(graph=graph):
-            recording = next(iter(graph.shared_of(path)), None)
+            shared = graph.shared_of(path)
+            recording = next(iter(shared), None)
             return (
                 recording
                 if recording is not None
@@ -72,20 +73,20 @@ def priority(
     recording: Recording | None,
 ) -> int:
     match subject:
-        case TestCase() if any(
-            edge.dst == symbol
-            for edge in of_kinds(
-                FrozenList(keys.session.graph.uses.get(subject.test.id, ())),
-                kinds=FrozenList((EdgeKind.CALL,)),
+        case TestCase():
+            uses = keys.session.graph.uses.get(subject.test.id, ())
+            calls = of_kinds(
+                FrozenList(uses), kinds=FrozenList((EdgeKind.CALL,))
             )
-        ):
-            return 0
+            if any(edge.dst == symbol for edge in calls):
+                return 0
+        case NamedTest():
+            pass
         case _:
-            return (
-                1
-                if recorded_hit(symbol, subject=subject, recording=recording)
-                else 2
-            )
+            assert_never(subject)
+    return (
+        1 if recorded_hit(symbol, subject=subject, recording=recording) else 2
+    )
 
 
 def candidate_coverage(
@@ -151,25 +152,14 @@ def effective_ranking(
     *,
     priorities: OrderedMapping[str, FrozenList[TestPriority]],
 ) -> Iterator[tuple[str, FrozenList[TestPriority]]]:
-    return (
-        (
+    for name, nodes in effective.items():
+        ranking = FrozenOrderedDict(priorities.get(name, ()))
+        yield (
             name,
             FrozenList(
-                ranked_tests(
-                    nodes, ranking=FrozenOrderedDict(priorities.get(name, ()))
-                )
+                (node, test_rank(node, ranking=ranking)) for node in nodes
             ),
         )
-        for name, nodes in effective.items()
-    )
-
-
-def ranked_tests(
-    nodes: Iterable[str],
-    *,
-    ranking: OrderedMapping[str, int],
-) -> Iterator[TestPriority]:
-    yield from ((node, test_rank(node, ranking=ranking)) for node in nodes)
 
 
 def in_part(path: RepoPath, *, part: Part) -> bool:

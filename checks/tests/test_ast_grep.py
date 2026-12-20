@@ -57,9 +57,10 @@ def without(key: str) -> str:
 
 def parsed_result(*lines: str) -> Result[FrozenList[ast_grep.Match], Malformed]:
     report = "".join(f"{line}\n" for line in lines)
+    required = ast_grep.wanted(report)
     return ast_grep.parsed(
         report,
-        records=known(DECODERS, wanted=ast_grep.wanted(report)),
+        records=known(DECODERS, wanted=required),
     )
 
 
@@ -86,6 +87,7 @@ def judged_result(
 ) -> Result[Outcome, Malformed]:
     report = "".join(f"{line}\n" for line in lines)
     listed = "".join(f"{line}\n" for line in items)
+    required = ast_grep.wanted(report, items=listed)
     return ast_grep.run(
         ast_grep.Scanned(
             report=report,
@@ -94,7 +96,7 @@ def judged_result(
             items=listed,
         ),
         exceptions=load(exceptions),
-        records=known(DECODERS, wanted=ast_grep.wanted(report, items=listed)),
+        records=known(DECODERS, wanted=required),
     )
 
 
@@ -173,10 +175,11 @@ def test_a_match_without_a_note_keeps_its_message() -> None:
 
 
 def test_a_match_reads_its_place_rule_and_file_count() -> None:
+    metadata = FrozenOrderedDict.of({"min_file_count": 2})
     found = parsed(
         record(
             file="src\\a.rs",
-            metadata=FrozenOrderedDict.of({"min_file_count": 2}),
+            metadata=metadata,
         ),
         without("metadata"),
     )

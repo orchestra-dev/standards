@@ -104,4 +104,4 @@ def statements(
 
 
 def imported(tree: Module, *, origin: Source) -> Iterator[ImportStatement]:
-    return statements(FrozenList(walk(tree)), origin=origin)
+    return statements(walk(tree), origin=origin)

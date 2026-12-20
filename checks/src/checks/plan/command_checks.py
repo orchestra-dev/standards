@@ -450,7 +450,7 @@ def expanded(
                 f"{path}: case manifest unavailable; fix: name a tracked file in the part"
             )
     cases = checked_entries(
-        FrozenList(map(case_fields, rows)),
+        FrozenList(case_fields(row) for row in rows),
         source=path,
         language="case",
         packages=None,

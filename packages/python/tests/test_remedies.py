@@ -11,9 +11,9 @@ from checks.base.values import Passed, Verdict
 from checks.cli import host
 from checks.languages import rule_files, skills
 from checks.languages.judging import text_of
+from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import completed
 from checks.runtime.schemas import decode_definition
 from standards_testkit import shells
 from standards_testkit.helpers import STANDARDS, ok

@@ -202,12 +202,14 @@ class ChecksDocument(TypedDict, total=False, extra_items=TomlValue):
 
 
 def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
+    reads = fields.get("reads", FrozenList[str]())
+    paths = fields.get("paths", FrozenList[str]())
     return CommandCheckTable(
         name=fields.get("name"),
         command=optional(fields.get("command")),
         tools=optional(fields.get("tools", ())),
-        reads=optional(places(fields.get("reads", FrozenList[str]()))),
-        paths=optional(places(fields.get("paths", FrozenList[str]()))),
+        reads=optional(places(reads)),
+        paths=optional(places(paths)),
         packages=optional(fields.get("packages", ())),
         cases=(
             place(fields.get("cases") or "")
@@ -328,7 +330,8 @@ def position_of(payload: PositionPayload) -> Position:
     return Position(line=payload.get("line"), column=payload.get("column"))
 
 
-def span_of(payload: SpanPayload) -> Span:
+def span_of(record: AstGrepRecord | ItemRecord) -> Span:
+    payload = record.get("range")
     return Span(
         start=position_of(payload.get("start")),
         end=position_of(payload.get("end")),
@@ -362,11 +365,12 @@ def file_count(record: AstGrepRecord) -> int:
 
 
 def ast_grep_match(record: AstGrepRecord) -> Match:
+    message = fixed(record.get("message"), note=record.get("note"))
     match = parse_match(
         file=record.get("file"),
-        span=span_of(record.get("range")),
+        span=span_of(record),
         rule=record.get("ruleId"),
-        message=fixed(record.get("message"), note=record.get("note")),
+        message=message,
         min_file_count=file_count(record),
     )
     match record.get("metaVariables"):
@@ -383,10 +387,11 @@ def captured_name(variables: ItemVariables) -> str:
 
 
 def ast_grep_item(record: ItemRecord) -> Item:
+    name = captured_name(record.get("metaVariables"))
     return parse_item(
         file=record.get("file"),
-        span=span_of(record.get("range")),
-        name=captured_name(record.get("metaVariables")),
+        span=span_of(record),
+        name=name,
     )
 
 
@@ -470,7 +475,7 @@ def workflow_job(job: Job) -> WorkflowJob:
         name=job.get("name"),
         condition=workflow_condition(job),
         shell=default_shell(job.get("defaults")),
-        steps=FrozenList(map(workflow_step, job.get("steps", ()))),
+        steps=FrozenList(workflow_step(step) for step in job.get("steps", ())),
     )
 
 
@@ -480,7 +485,7 @@ def workflow(file: StepFile) -> Workflow:
         events=trigger_events(file.get("on", ())),
         shell=default_shell(file.get("defaults")),
         using=runs.get("using"),
-        steps=FrozenList(map(workflow_step, runs.get("steps", ()))),
+        steps=FrozenList(workflow_step(step) for step in runs.get("steps", ())),
         jobs=FrozenOrderedDict(
             (name, workflow_job(job))
             for name, job in file.get(

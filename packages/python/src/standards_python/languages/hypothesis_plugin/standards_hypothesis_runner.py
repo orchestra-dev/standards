@@ -5,7 +5,7 @@ from shutil import rmtree
 from typing import Final, Protocol, runtime_checkable
 
 import pytest
-lazy from checks.runtime.runner import completed
+lazy from checks.runtime.adapters import completed
 lazy from hypothesis import settings
 lazy from hypothesis.configuration import set_hypothesis_home_dir
 lazy from std.files import allocate_directory

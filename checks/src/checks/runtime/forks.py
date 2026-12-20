@@ -37,18 +37,13 @@ def flushed(forked: Forked, *, status: int) -> int:
 
 def ended(task: Task, *, shell: Shell, forked: Forked) -> Never:
     try:
-        _exit(
-            flushed(
-                forked,
-                status=task(
-                    replace(
-                        shell,
-                        write=forked.output.write,
-                        tell=forked.errors.write,
-                    ),
-                ),
-            ),
+        redirected = replace(
+            shell,
+            write=forked.output.write,
+            tell=forked.errors.write,
         )
+        status = task(redirected)
+        _exit(flushed(forked, status=status))
     finally:
         if error := exception():
             print_exception(error, file=forked.errors)

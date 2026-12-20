@@ -172,7 +172,9 @@ def declarations(text: str | None) -> FrozenOrderedSet[Declaration]:
     decoded = parsed(
         Toml(BaselineDocument).parse(text), source=str(CHECKS_TOML)
     )
-    entries = FrozenList(map(declaration, decoded.get("baseline", ())))
+    entries = FrozenList(
+        declaration(row) for row in decoded.get("baseline", ())
+    )
     selectors = FrozenOrderedSet(
         (entry.path, entry.select) for entry in entries
     )
@@ -268,9 +270,8 @@ def values(tree: Tree | None, *, trees: Trees, entry: Declaration) -> Values:
     if text is None:
         return FrozenOrderedDict()
     document = parsed(Toml.parse(text), source=str(path))
-    return parsed(
-        at(document, declaration=entry, key=FrozenList()), source=str(path)
-    )
+    selected = at(document, declaration=entry, key=FrozenList())
+    return parsed(selected, source=str(path))
 
 
 def baseline_entries(exceptions: Exceptions) -> Iterator[ExceptionEntry]:
@@ -459,11 +460,11 @@ def checked(shell: Shell) -> FrozenList[str]:
         case _:
             repo = opened.value
     head = repo.head.peel(Commit)
-    prefix = PurePosixPath(prefix_of(top(repo), directory=shell.folder))
+    root = top(repo)
+    prefix = PurePosixPath(prefix_of(root, directory=shell.folder))
     base = base_tree(repo, sha=accepted_sha(shell, head=head, repo=repo))
-    return FrozenList(
-        compared(Trees(head.tree, base=base, prefix=prefix), root=top(repo))
-    )
+    trees = Trees(head.tree, base=base, prefix=prefix)
+    return FrozenList(compared(trees, root=root))
 
 
 def problems(shell: Shell) -> FrozenList[str]:

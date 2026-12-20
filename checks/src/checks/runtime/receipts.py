@@ -19,6 +19,7 @@ lazy from checks.plan.selection import Stage
 lazy from checks.plan.units import Keyed
 lazy from checks.runtime.shell import Shell
 
+EXECUTIONS: Final = Json(FrozenList[str])
 CURRENT: Final = "standards-run"
 RECEIPT: Final = "standards-receipt.json"
 IMPORTED: Final = "STANDARDS_VERIFIED_RECEIPT"
@@ -117,12 +118,18 @@ def recorded(
     executions: Iterable[str],
 ) -> None:
     path = journal(folder, project=project, stage=stage)
-    data = raised(Json(FrozenList[str]).render(FrozenList(executions)))
-    raised(
-        runtime.run(
-            data >> std.files.write(str, mode="exclusive") >> path, core_limit=1
-        )
-    )
+    write_executions(path, executions=executions, mode="exclusive")
+
+
+def write_executions(
+    path: Path,
+    *,
+    executions: Iterable[str],
+    mode: std.files.WriteMode,
+) -> None:
+    stamps = FrozenList(executions)
+    publish = Ok(stamps) >> std.files.write(EXECUTIONS, mode=mode) >> path
+    raised(runtime.run(publish, core_limit=1))
 
 
 def collected(
@@ -138,9 +145,7 @@ def collected(
     )
     return FrozenList(
         sorted(
-            stamp
-            for text in groups
-            for stamp in raised(Json(FrozenList[str]).parse(text))
+            stamp for text in groups for stamp in raised(EXECUTIONS.parse(text))
         )
     )
 

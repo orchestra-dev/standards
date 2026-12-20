@@ -318,9 +318,10 @@ def test_python_version_without_python_stops_the_run(
         '[[part]]\nlanguage = "rust"\npath = "."\n',
         encoding="utf-8",
     )
+    given = replace(shell(tmp_path, known=KNOWN), home=home)
     assert (
         every(
-            replace(shell(tmp_path, known=KNOWN), home=home),
+            given,
             mode="run",
             given=FrozenList(),
         )

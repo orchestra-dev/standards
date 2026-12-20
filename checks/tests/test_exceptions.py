@@ -116,9 +116,8 @@ def parse_entry(
     index: int,
     fields: TomlValue,
 ) -> Result[ExceptionEntry, Issue]:
-    text = ok(
-        Toml.render(FrozenOrderedDict.of({"exception": FrozenList((fields,))}))
-    )
+    document = FrozenOrderedDict.of({"exception": FrozenList((fields,))})
+    text = ok(Toml.render(document))
     (table,) = ok(decode_exceptions(text)).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
 
@@ -770,16 +769,17 @@ def ratchet_messages(
 @pytest.mark.parametrize("later", FrozenList((3, 2)))
 def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
     before = counted_rows(("a/**", 3))
-    assert not FrozenList(
-        ratchet_messages(before, after=counted_rows(("a/**", later)))
-    )
+    after = counted_rows(("a/**", later))
+    assert not FrozenList(ratchet_messages(before, after=after))
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
+    before = counted_rows(("a/**", 3))
+    after = counted_rows(("a/**", 4))
     issues = FrozenList(
         ratcheted(
-            counted_rows(("a/**", 3)).entries,
-            after=counted_rows(("a/**", 4)).entries,
+            before.entries,
+            after=after.entries,
         )
     )
     assert issues == (
@@ -808,9 +808,8 @@ def test_an_added_counted_row_fails_the_ratchet() -> None:
 
 def test_counting_an_uncounted_row_passes_the_ratchet() -> None:
     before = load(entry("a/**", rule="tidy"))
-    assert not FrozenList(
-        ratchet_messages(before, after=counted_rows(("a/**", 3)))
-    )
+    after = counted_rows(("a/**", 3))
+    assert not FrozenList(ratchet_messages(before, after=after))
 
 
 def test_counted_rows_may_share_a_rule() -> None:

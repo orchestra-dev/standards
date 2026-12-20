@@ -141,9 +141,8 @@ def deliver(
         blocks=FrozenList((Block(prose=Prose(text=brief.text)),)),
     )
     encoded = yield from Json(Canvas, preserve_type=False).render(data)
-    yield from run(
-        placed(output, content=brief.markdown.encode()), core_limit=1
-    )
+    publish = placed(output, content=brief.markdown.encode())
+    yield from run(publish, core_limit=1)
     _ = yield from home(
         shell,
         words=("canvas", "put", ticket.project, ticket.issue, brief.name),

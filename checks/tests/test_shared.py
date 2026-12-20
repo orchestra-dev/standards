@@ -60,14 +60,17 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
+def repository_verdict(name: str, *, given: Context) -> Verdict:
+    return ran(repository_check(name, given), given=given)
+
+
 def unscanned(
     _context: Context,
     *,
     selected: OrderedSequence[str],
 ) -> CheckWork:
-    return settled(
-        Ok(Verdict(status=Passed(), passed=FrozenOrderedSet(selected)))
-    )
+    passed = FrozenOrderedSet(selected)
+    return settled(Ok(Verdict(status=Passed(), passed=passed)))
 
 
 def test_the_core_lists_the_repository_checks_after_the_policy(
@@ -159,7 +162,7 @@ def test_the_markdown_check_judges_a_part_by_its_own_paths(root: Path) -> None:
     )
     given = context(root / "part")
     assert isinstance(
-        ran(repository_check("markdown", given), given=given).status,
+        repository_verdict("markdown", given=given).status,
         Failed,
     )
     assert log(given, check="markdown").splitlines() == [
@@ -188,7 +191,7 @@ def test_the_markdown_check_passes_the_specs_folder_checks_toml_names(
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("markdown", given), given=given).status,
+        repository_verdict("markdown", given=given).status,
         Failed,
     )
     (found, _) = log(given, check="markdown").splitlines()
@@ -211,7 +214,7 @@ def test_markdown_passes_in_declared_fixture_folders(root: Path) -> None:
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("markdown", given), given=given).status,
+        repository_verdict("markdown", given=given).status,
         Failed,
     )
     stray, found, summary = log(given, check="markdown").splitlines()
@@ -236,7 +239,7 @@ def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
         'README.md:1: "pipeline"; fix: use "Run"',
         "Found 1 issues",
     ]
-    assert ran(repository_check("doc-links", given), given=given) == Verdict(
+    assert repository_verdict("doc-links", given=given) == Verdict(
         status=Passed(),
     )
     assert log(given, check="doc-links") == PASSED
@@ -316,7 +319,7 @@ def test_mode_passes_rust_inner_attributes_and_executable_scripts(
     (root / "run.py").chmod(0o755)
     tracked(root)
     given = context(root)
-    assert ran(repository_check("mode", given), given=given) == Verdict(
+    assert repository_verdict("mode", given=given) == Verdict(
         status=Passed(),
     )
     assert log(given, check="mode") == PASSED
@@ -348,7 +351,7 @@ def test_mode_reports_a_shebang_only_the_worktree_holds(root: Path) -> None:
     )
     given = context(root)
     assert isinstance(
-        ran(repository_check("mode", given), given=given).status,
+        repository_verdict("mode", given=given).status,
         Failed,
     )
     finding, summary = log(given, check="mode").splitlines()
@@ -403,7 +406,8 @@ def test_mode_passes_a_script_the_repository_excepts(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"exceptions.toml": "[[exception]]\n"})
     )
-    assert isinstance(ran(check, given=context(root / "part")).status, Failed)
+    part = context(root / "part")
+    assert isinstance(ran(check, given=part).status, Failed)
     *_, finding, summary = log(given, check="mode").splitlines()
     assert finding.startswith("run.py: starts with `#!/`")
     assert summary == "Found 1 issues"
@@ -416,7 +420,7 @@ def test_mode_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     _ = (root / "exceptions.toml").write_bytes(b"# \xe9\n")
     tracked(root)
     given = context(root / "part")
-    result = ran(repository_check("mode", given), given=given)
+    result = repository_verdict("mode", given=given)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None
     assert result.status.reason.text.startswith(
@@ -446,7 +450,7 @@ def test_mode_reports_a_shell_script_by_its_suffix_or_its_shebang(
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("mode", given), given=given).status,
+        repository_verdict("mode", given=given).status,
         Failed,
     )
     *findings, summary = log(given, check="mode").splitlines()
@@ -468,14 +472,14 @@ def test_mode_passes_a_shell_script_the_repository_excepts(root: Path) -> None:
     )
     tracked(root)
     given = context(root)
-    assert ran(repository_check("mode", given), given=given) == Verdict(
+    assert repository_verdict("mode", given=given) == Verdict(
         status=Passed(),
     )
     (root / "tools/build.sh").unlink()
     tracked(root)
     stale = context(root)
     assert isinstance(
-        ran(repository_check("mode", stale), given=stale).status,
+        repository_verdict("mode", given=stale).status,
         Failed,
     )
     assert "matches no finding" in log(stale, check="mode")
@@ -499,7 +503,7 @@ def test_mode_reports_yaml_outside_the_places_its_tool_reads_only_yaml(
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("mode", given), given=given).status,
+        repository_verdict("mode", given=given).status,
         Failed,
     )
     *findings, summary = log(given, check="mode").splitlines()
@@ -521,14 +525,14 @@ def test_mode_passes_yaml_the_repository_excepts(root: Path) -> None:
     )
     tracked(root)
     given = context(root)
-    assert ran(repository_check("mode", given), given=given) == Verdict(
+    assert repository_verdict("mode", given=given) == Verdict(
         status=Passed(),
     )
     (root / "compose.yaml").unlink()
     tracked(root)
     stale = context(root)
     assert isinstance(
-        ran(repository_check("mode", stale), given=stale).status,
+        repository_verdict("mode", given=stale).status,
         Failed,
     )
     assert "matches no finding" in log(stale, check="mode")
@@ -608,7 +612,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     )
     tracked(root)
     given = parts_context(root)
-    result = ran(repository_check("parts", given), given=given)
+    result = repository_verdict("parts", given=given)
     indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
     assert result == Verdict(status=Passed()), (
         log(given, check="parts"),
@@ -624,7 +628,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     (root.parent / "stale").mkdir()
     stale = parts_context(root, logs=root.parent / "stale")
     assert isinstance(
-        ran(repository_check("parts", stale), given=stale).status,
+        repository_verdict("parts", given=stale).status,
         Failed,
     )
     finding, _ = log(stale, check="parts").splitlines()
@@ -637,7 +641,7 @@ def test_parts_passes_a_project_that_declares_no_parts(root: Path) -> None:
     write(root, files=SOURCES)
     tracked(root)
     given = parts_context(root)
-    assert ran(repository_check("parts", given), given=given) == Verdict(
+    assert repository_verdict("parts", given=given) == Verdict(
         status=Passed(),
     )
     assert log(given, check="parts") == "No parts declared\n"
@@ -652,7 +656,7 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     )
     tracked(root)
     given = parts_context(root)
-    assert ran(repository_check("parts", given), given=given) == Verdict(
+    assert repository_verdict("parts", given=given) == Verdict(
         status=Failed(),
     )
     problem, _ = log(given, check="parts").splitlines()
@@ -661,7 +665,7 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     tracked(root)
     (root.parent / "unfit").mkdir()
     unfit = parts_context(root, logs=root.parent / "unfit")
-    _ = ran(repository_check("parts", unfit), given=unfit)
+    _ = repository_verdict("parts", given=unfit)
     (first, *_) = log(unfit, check="parts").splitlines()
     assert first == UNFIT_SPECS
 
@@ -671,7 +675,7 @@ def test_parts_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     _ = (root / "exceptions.toml").write_bytes(b"\xff")
     tracked(root)
     broken = parts_context(root)
-    result = ran(repository_check("parts", broken), given=broken)
+    result = repository_verdict("parts", given=broken)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None
     assert result.status.reason.text.startswith(

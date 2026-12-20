@@ -2,8 +2,8 @@ from pathlib import Path
 from sys import executable
 
 import pytest
+from checks.runtime.adapters import completed
 from checks.runtime.process import run
-from checks.runtime.runner import completed
 from standards_testkit import verdicts
 from standards_testkit.shells import context
 from standards_testkit.worktrees import tracked_project, write

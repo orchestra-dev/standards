@@ -93,10 +93,11 @@ def findings(
     parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
+        kept = FrozenList(filter(is_suppression, source.comments))
         yield from file_issues(
             file,
             source=source,
-            kept=FrozenList(filter(is_suppression, source.comments)),
+            kept=kept,
             failures=FrozenOrderedDict(
                 (comment, reshaped(comment, documentation="doc"))
                 for comment in source.comments
@@ -182,13 +183,14 @@ def checked(
     files: OrderedSequence[str] | None = None,
 ) -> FrozenList[str]:
     listed = FrozenList(path for path in texts if path != "exceptions.toml")
+    policy = Policy(
+        configuration=FAKE,
+        standards=STD,
+        files=posix_paths(files or listed),
+    )
     return lines(
         run(
-            Policy(
-                configuration=FAKE,
-                standards=STD,
-                files=posix_paths(files or listed),
-            ),
+            policy,
             texts,
         ),
     )
@@ -225,9 +227,10 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
         "/logs/lint.json",
         f"{STD}/rules/tidy.yml",
     ))
+    configuration = replace(FAKE, home="/home", rule_folders=FrozenList())
     at_home = replace(
         policy,
-        configuration=replace(FAKE, home="/home", rule_folders=FrozenList()),
+        configuration=configuration,
     )
     assert paths(at_home, exceptions=excepted)[3:] == posix_paths((
         "/home/tool.cfg",
@@ -462,7 +465,7 @@ def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
 
 def test_a_finding_s_line_is_split_from_the_last_colon() -> None:
     issue = Issue(location="c:d/a.src:3", message="bad", rule="rule")
-    assert source_path(issue) == "c:d/a.src"
+    assert source_path(issue) == PurePosixPath("c:d/a.src")
     assert found_in(issue) == Finding(
         rule="rule",
         message="bad",

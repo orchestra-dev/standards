@@ -86,7 +86,8 @@ def scopes() -> FrozenOrderedSet[int]:
     refs = remote(
         "ls-remote", "--refs", "origin", "refs/notes/librarian-outcomes-pr/*"
     )
-    return FrozenOrderedSet(map(pull_number, refs.splitlines()))
+    listed = refs.splitlines()
+    return FrozenOrderedSet(map(pull_number, listed))
 
 
 def closed_pull(number: int, *, repository: str) -> ClosedPull | None:

@@ -6,8 +6,8 @@ lazy from collections.abc import Iterable
 from checks.base.values import Outcome, Passed, Verdict
 from checks.languages.judging import undecoded
 from checks.plan.declaration import Context
+from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import completed
 from standards_testkit.shells import real
 from std import runtime
 from std.codec import Json

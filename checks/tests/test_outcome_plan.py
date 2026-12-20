@@ -102,7 +102,8 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     repo = repository(project)
     assert isinstance(repo, Ok)
     assert plan_is_attested(repo.value, actual)
-    assert not plan_is_attested(repo.value, replace(actual, keys=FrozenList()))
+    empty = replace(actual, keys=FrozenList())
+    assert not plan_is_attested(repo.value, empty)
 
 
 @pytest.mark.parametrize(
@@ -340,10 +341,11 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
             "removed.py": "REMOVED = 2\n",
         }),
     )
+    trim = replace(TRIM, units=Units(grain=PerFile()))
     given = shell(
         project,
         profile=controlled("checks.toml"),
-        known=fixture_checks(replace(TRIM, units=Units(grain=PerFile()))),
+        known=fixture_checks(trim),
         environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("outcome-plan", before)) == 0
@@ -388,13 +390,14 @@ tools = ["RUFF"]
     home = tmp_path / "standards"
     files = pin_files()
     write(home, files=files)
+    initial = shell(
+        project,
+        known=LANGUAGES,
+        environment=GIT,
+        profile=controlled("checks.toml"),
+    )
     given = replace(
-        shell(
-            project,
-            known=LANGUAGES,
-            environment=GIT,
-            profile=controlled("checks.toml"),
-        ),
+        initial,
         home=home,
     )
     assert commanded(given, given=("verify",)) == 1

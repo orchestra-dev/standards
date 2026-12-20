@@ -34,7 +34,8 @@ def exercised(
         test_file_variables=FrozenList(("ROM",)),
         test_trees=FrozenList(("CACHE",)),
     )
-    return told(work, status=run(selected, host=host(work)))
+    status = run(selected, host=host(work))
+    return told(work, status=status)
 
 
 @final

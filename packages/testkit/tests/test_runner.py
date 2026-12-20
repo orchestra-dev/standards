@@ -14,8 +14,9 @@ from checks.plan.declaration import (
     ProgramLookup,
 )
 from checks.plan.selection import Selection
+from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
-from checks.runtime.runner import completed, defer
+from checks.runtime.runner import defer
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed

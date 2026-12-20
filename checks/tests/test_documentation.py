@@ -32,20 +32,20 @@ def test_rewriting_and_checking_a_diagram_share_the_same_source(
     )
     readme = root / "README.md"
     scope = scope_of((PurePosixPath("README.md"),), prefix=PurePosixPath())
-    assert ok(runtime.run(generate(root, name="architecture"))) == (
+    assert ok(generate(root, name="architecture") > runtime.run) == (
         "README.md",
     )
     first = readme.read_bytes()
-    assert ok(runtime.run(generate(root, name="architecture"))) == ()
+    assert ok(generate(root, name="architecture") > runtime.run) == ()
     assert readme.read_bytes() == first
-    assert ok(runtime.run(budgeted(root, scope=scope))).status == 0
-    current = ok(runtime.run(markdown_digest(root, scope=scope)))
+    assert ok(budgeted(root, scope=scope) > runtime.run).status == 0
+    current = ok(markdown_digest(root, scope=scope) > runtime.run)
 
     _ = (root / module).write_text("")
-    assert ok(runtime.run(markdown_digest(root, scope=scope))) != current
+    assert ok(markdown_digest(root, scope=scope) > runtime.run) != current
     assert any(
         "checks generate architecture" in finding.message
-        for finding in ok(runtime.run(budgeted(root, scope=scope))).findings
+        for finding in ok(budgeted(root, scope=scope) > runtime.run).findings
     )
     assert readme.read_bytes() == first
 
@@ -71,5 +71,5 @@ def test_generating_a_diagram_is_deferred_until_the_command_runs(
     before = readme.read_bytes()
     pending = generate(root, name="architecture")
     assert readme.read_bytes() == before
-    assert ok(runtime.run(pending)) == ("README.md",)
+    assert ok(pending > runtime.run) == ("README.md",)
     assert b"old" not in readme.read_bytes()

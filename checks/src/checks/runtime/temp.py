@@ -66,9 +66,8 @@ def base_of(environment: OrderedMapping[str, str]) -> Path:
 
 
 def retained_logs(*, base: Path | None, prefix: str) -> Path:
-    return raised(
-        run(allocate_directory(prefix=prefix, inside=base), core_limit=1)
-    )
+    allocate = allocate_directory(prefix=prefix, inside=base)
+    return raised(run(allocate, core_limit=1))
 
 
 def made(base: Path) -> RunRoot:

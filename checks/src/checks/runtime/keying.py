@@ -7,11 +7,10 @@ import std.result
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
 from pygit2 import Blob, GitError
-from std import runtime
 from std.codec import Toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
-from std.result import Err, Ok, Result, catching, collected, value
+from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
@@ -19,12 +18,12 @@ from checks.base.git_index import project, tracked
 from checks.plan.command_checks import CHECKS_TOML, CaseManifest, load, nameable
 from checks.plan.declaration import Context
 from checks.plan.selection import Project
-from checks.runtime.git import repository, untracked, worktree
+from checks.runtime.adapters import completed
+from checks.runtime.git import Repository, repository, untracked, worktree
 from checks.runtime.schemas import decode_checks
 lazy from checks.base.git_index import GitFailure, Snapshot
 lazy from checks.plan.command_checks import ChecksFile, Manifests
 lazy from checks.plan.declaration import Check
-lazy from checks.runtime.git import Repository
 lazy from checks.runtime.package import Run
 
 
@@ -63,7 +62,7 @@ def context_of(run: Run) -> Context:
 def declared(run: Run, *, context: Context) -> Declared:
     return Declared(
         toolchain=run.package.toolchain(context),
-        checks=value(runtime.run(run.package.checks(context), core_limit=1)),
+        checks=completed(run.package.checks(context)),
     )
 
 

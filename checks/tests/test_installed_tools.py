@@ -39,7 +39,8 @@ def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:
         return Finished(status=0, stdout=f"{link}\n".encode())
 
     pins = PINS
-    found = interpreter(shell(tmp_path, tools=faked(finding)), pins=pins)
+    given = shell(tmp_path, tools=faked(finding))
+    found = interpreter(given, pins=pins)
     assert found == str(Path(executable).resolve().parent)
     assert seen.seen() == (
         ("uv", "python", "find", "--no-project", pins.PYTHON),
@@ -66,10 +67,12 @@ def test_the_standards_are_the_folder_holding_python_version() -> None:
 
 
 def test_a_probe_gives_the_first_line_the_tool_prints(tmp_path: Path) -> None:
-    tool = shell(tmp_path, tools=faked(printed("tool 1.2.3\nbuilt today\n")))
+    version = faked(printed("tool 1.2.3\nbuilt today\n"))
+    tool = shell(tmp_path, tools=version)
     assert installed(tool, argv=("tool",)) == "tool 1.2.3"
+    silent = faked(printed())
     assert not installed(
-        shell(tmp_path, tools=faked(printed())),
+        shell(tmp_path, tools=silent),
         argv=("tool",),
     )
 

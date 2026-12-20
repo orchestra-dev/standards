@@ -63,14 +63,14 @@ def command_check(name: str) -> CommandCheck:
 
 
 def project(
-    *command_checks: CommandCheck,
+    *command_checks: str,
     problems: Iterable[str] = (),
 ) -> Project:
     return Project(
         language="rust",
         members=FrozenList(("proto", "client")),
         command_checks=CommandChecks(
-            entries=FrozenList(command_checks),
+            entries=FrozenList(map(command_check, command_checks)),
             problems=FrozenList(problems),
         ),
         context=CONTEXT,
@@ -202,21 +202,23 @@ def result(
 def test_checks_selects_the_named_checks_in_the_declared_order() -> None:
     checks = (check("format"), check("lint"), check("types"))
     arguments = replace(COMMIT, checks=FrozenList(("types", "format")))
+    evidence = passes(unit("rust format", "k1"), unit("rust types", "k2"))
     found = planned(
         arguments,
         checks,
-        passes(unit("rust format", "k1"), unit("rust types", "k2")),
+        evidence,
     )
     assert FrozenList(ran(found)) == (("format", (".",)), ("types", (".",)))
 
 
 def test_an_empty_checks_selection_plans_no_check_and_is_no_error() -> None:
     arguments = replace(COMMIT, checks=FrozenList())
+    evidence = passes(unit("rust command e", "k1"))
     found = planned(
         arguments,
         (check("lint"),),
-        passes(unit("rust command e", "k1")),
-        project(command_check("e")),
+        evidence,
+        project("e"),
     )
     assert found.errors == ()
     assert found.checks == ()
@@ -228,7 +230,7 @@ def test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs() -> (
 ):
     checks = (check("format"), check("mutation"))
     arguments = replace(COMMIT, checks=FrozenList(("format", "nope", "typo")))
-    found = planned(arguments, checks, passes(), project(command_check("e")))
+    found = planned(arguments, checks, passes(), project("e"))
     assert not found.checks
     assert not found.command_checks
     assert found.errors == (
@@ -245,7 +247,7 @@ def test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs() -> (
 
 def test_a_problem_of_checks_toml_is_an_error_before_any_check_runs() -> None:
     problem = "checks.toml: check 1 has no command; fix: set `command`"
-    within = project(command_check("a"), problems=(problem,))
+    within = project("a", problems=(problem,))
     found = planned(COMMIT, (check("lint"),), passes(), within)
     assert not found.checks
     assert not found.command_checks
@@ -253,15 +255,16 @@ def test_a_problem_of_checks_toml_is_an_error_before_any_check_runs() -> None:
 
 
 def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
+    evidence = passes(
+        unit("rust lint", "k1"),
+        unit("rust lint", "k2", scope=CRATE),
+        unit("rust types", "k3"),
+        recorded=("k1", "k3"),
+    )
     found = planned(
         COMMIT,
         (check("lint"), check("types")),
-        passes(
-            unit("rust lint", "k1"),
-            unit("rust lint", "k2", scope=CRATE),
-            unit("rust types", "k3"),
-            recorded=("k1", "k3"),
-        ),
+        evidence,
     )
     assert FrozenList(actions(found)) == (
         ("lint", ".", "k1", "recorded"),
@@ -277,7 +280,7 @@ def test_a_check_with_no_unit_has_nothing_to_run_or_prove() -> None:
 
 
 def test_without_librarian_every_check_runs_once_without_a_key() -> None:
-    found = planned(COMMIT, (check("lint"),), None, project(command_check("a")))
+    found = planned(COMMIT, (check("lint"),), None, project("a"))
     assert FrozenList(actions(found)) == (
         ("lint", ".", None, "run"),
         ("a", ".", None, "run"),
@@ -287,17 +290,18 @@ def test_without_librarian_every_check_runs_once_without_a_key() -> None:
 def test_verifying_reports_each_unit_without_a_recorded_pass_as_unproven() -> (
     None
 ):
+    evidence = passes(
+        unit("rust lint", "k1"),
+        unit("rust types", "k2"),
+        unit("rust command a", "k3"),
+        unit("rust command b", "k4"),
+        recorded=("k2", "k4"),
+    )
     found = planned(
         VERIFY,
         (check("lint"), check("types")),
-        passes(
-            unit("rust lint", "k1"),
-            unit("rust types", "k2"),
-            unit("rust command a", "k3"),
-            unit("rust command b", "k4"),
-            recorded=("k2", "k4"),
-        ),
-        project(command_check("a"), command_check("b")),
+        evidence,
+        project("a", "b"),
     )
     assert FrozenList(ran(found)) == ()
     assert FrozenList(results(found)) == (
@@ -309,15 +313,16 @@ def test_verifying_reports_each_unit_without_a_recorded_pass_as_unproven() -> (
 
 
 def test_the_unproven_units_of_a_check_are_told_once_with_the_first() -> None:
+    evidence = passes(
+        unit("rust lint", "k1", scope=CRATE),
+        unit("rust lint", "k2"),
+        unit("rust types", "k3"),
+        recorded=("k3",),
+    )
     found = planned(
         VERIFY,
         (check("lint"), check("types")),
-        passes(
-            unit("rust lint", "k1", scope=CRATE),
-            unit("rust lint", "k2"),
-            unit("rust types", "k3"),
-            recorded=("k3",),
-        ),
+        evidence,
     )
     lint, types = found.checks
     lines = (*unproven("rust", planned=lint), *unproven("rust", planned=types))
@@ -415,7 +420,7 @@ def stage_running(stage: Stage, *, mode: Mode = "run") -> Iterator[str]:
         Selection(mode=mode, stage=stage),
         checks,
         None,
-        project(command_check("cases")),
+        project("cases"),
     )
     return (name for name, _ in ran(found))
 

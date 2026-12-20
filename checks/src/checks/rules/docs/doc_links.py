@@ -72,7 +72,7 @@ class Scope:
         return (
             (source, link)
             for source in self.sources
-            for destination in destinations(parse(text(texts, path=source)))
+            for destination in destinations(tokens_at(texts, path=source))
             if (link := relative_link(source, destination=destination))
             is not None
         )
@@ -136,6 +136,14 @@ def markdown() -> MarkdownIt:
 
 def parse(source: str) -> FrozenList[Token]:
     return FrozenList(markdown().parse(source))
+
+
+def tokens_at(
+    texts: OrderedMapping[PurePosixPath, str],
+    *,
+    path: PurePosixPath,
+) -> FrozenList[Token]:
+    return parse(text(texts, path=path))
 
 
 def destinations(tokens: Iterable[Token]) -> Iterator[str]:
@@ -286,11 +294,15 @@ def span_target(
 ) -> PurePosixPath | None:
     if depth(path) == 1:
         return names.get(path.name)
+    candidates = (
+        normalized((base / path).as_posix())
+        for base in (source.parent, *source.parent.parents)
+    )
     return next(
         (
-            found
-            for base in (source.parent, *source.parent.parents)
-            if (found := PurePosixPath(normalized(str(base / path)))) in paths
+            candidate
+            for candidate in map(PurePosixPath, candidates)
+            if candidate in paths
         ),
         None,
     )
@@ -330,7 +342,7 @@ def span_findings(
     return (
         f"{source.relative_to(scope.prefix)}:{span.line}: `{span.content}`; {SPAN_FIX}"
         for source in scope.sources
-        for span in path_spans(parse(text(texts, path=source)))
+        for span in path_spans(tokens_at(texts, path=source))
         if span_target(source, path=span.path, paths=paths, names=names) is None
     )
 
