@@ -35,6 +35,7 @@ PURE: Final = nearest(PYPROJECT, "tool", "standards", "pure")
 INTERFACES: Final = nearest(PYPROJECT, "tool", "standards", "interfaces")
 ROLE: Final = at_root(PYPROJECT, "tool", "standards", "role")
 PART_ROLE: Final = nearest(PYPROJECT, "tool", "standards", "role")
+POLICY: Final = (EXCEPTED, NAMED, ROLE, PART_ROLE)
 CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
 RUFF: Final = nearest(PYPROJECT, "tool", "ruff")
 RUFF_FILES: Final = (".ruff.toml", "ruff.toml")
@@ -55,13 +56,10 @@ FORMAT: Final = Units(
 LINT: Final = Units(
     config=FrozenList((
         *RUFF_SETTINGS,
-        EXCEPTED,
-        NAMED,
+        *POLICY,
         PURE,
         INTERFACES,
         CONTRACTS,
-        ROLE,
-        PART_ROLE,
     )),
     tool="ruff check",
     configs=RUFF_CONFIGS,
@@ -87,8 +85,7 @@ UNUSED: Final = Units(
 SYMBOL_RULES: Final = Units(
     grain=PerPart(scope=PartScope.WHOLE),
     config=FrozenList((
-        EXCEPTED,
-        NAMED,
+        *POLICY,
         LOCK,
         at_root(PYPROJECT, "tool", "standards", "record_decorators"),
     )),
@@ -101,7 +98,7 @@ BOOLEAN_RULES: Final = Units(
 
 FAILURE_OVERLAP: Final = Units(
     grain=SYMBOL_RULES.grain,
-    config=FrozenList((EXCEPTED, NAMED, *TYPES.config)),
+    config=FrozenList((*POLICY, *TYPES.config)),
     tool=TYPES.tool,
     configs=TYPES.configs,
 )
@@ -118,15 +115,14 @@ CLI_MAIN: Final = Units(
 )
 
 
-SOURCED: Final = Units(grain=PerFile(), config=FrozenList((EXCEPTED, NAMED)))
+SOURCED: Final = Units(grain=PerFile(), config=FrozenList(POLICY))
 
 
 def guarded(context: Context) -> Units:
     return Units(
         grain=PerFile(),
         config=FrozenList((
-            EXCEPTED,
-            NAMED,
+            *POLICY,
             CONTRACTS,
             nearest(PYPROJECT, "tool", "uv", "sources"),
         )),
@@ -137,7 +133,7 @@ def guarded(context: Context) -> Units:
 def purity(context: Context) -> Units:
     return Units(
         grain=PerPart(scope=PartScope.PART),
-        config=FrozenList((EXCEPTED, NAMED, PURE, CONTRACTS)),
+        config=FrozenList((*POLICY, PURE, CONTRACTS)),
         found=partial(workspace.trusted_sources, context),
     )
 

@@ -146,7 +146,6 @@ from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.ruff_policy import (
     ApiPolicy,
     Probe,
-    project_role,
     scoped_findings,
 )
 from standards_python.languages.sourced import (
@@ -156,6 +155,7 @@ from standards_python.languages.sourced import (
     cli_main_judged,
     declared_exceptions,
     indexed,
+    project_role,
     pyproject_at,
     pyproject_loaded,
     sourced,
@@ -194,6 +194,7 @@ from standards_python.rules import (
     pyproject,
     record_fields,
     record_variants,
+    runtime_mechanisms,
     shell_architecture,
     single_argument,
     specialise,
@@ -214,6 +215,8 @@ from standards_python.rules.catalog import (
     EFFECTS_ARE_COLLABORATORS,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
+    IMPORT_THE_NAME,
+    NO_COLLECTIONS_MODULE,
     PYTHON_CODE,
 )
 from standards_python.rules.collection_returns import (
@@ -255,7 +258,7 @@ from standards_python.rules.mutmut import (
     mutmut_outcome,
     passing_functions,
 )
-from standards_python.rules.pyproject import Pyproject, skipped_rules
+from standards_python.rules.pyproject import Pyproject
 from standards_python.rules.tool_config import (
     RUFF_EXCLUDED,
     RuffRun,
@@ -391,7 +394,7 @@ def config_line(
         )
         return ruff_config(entries, shell=shell, skipped=declared.skipped)
 
-    return declared_exceptions(context.project) >> configured_line
+    return declared_exceptions(context) >> configured_line
 
 
 def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
@@ -778,7 +781,15 @@ def relinted(
             context,
             command="check",
             config=configs.excepted,
-            flags=("--fix", "--output-format=json"),
+            flags=(
+                "--fix",
+                *(
+                    ("--unfixable", runtime_mechanisms.CLASS_CONFIG)
+                    if configs.policy.role == "runtime"
+                    else ()
+                ),
+                "--output-format=json",
+            ),
         ),
     )
     if status != 1:
@@ -1772,7 +1783,7 @@ def guarded_calls(
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from declared_exceptions(root)
+    exceptions = yield from declared_exceptions(context)
     sources = yield from readable_texts(root, paths=files)
     return vendor_calls.run(
         manifest,
@@ -1866,7 +1877,7 @@ def rules_rewritten(
             pass
         case failure:
             return undecoded(context, check="rules", error=failure.error)
-    match declared_exceptions(context.project):
+    match declared_exceptions(context):
         case Ok(rule_exceptions):
             pass
         case failure:
@@ -1887,6 +1898,9 @@ def python_rule_paths(
         EFFECTS_ARE_COLLABORATORS: PurePosixPath(HOME) / "rules/direct_io.py",
         STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/suite_boundaries.py",
         DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
+        IMPORT_THE_NAME: PurePosixPath(HOME) / "rules/module_reach.py",
+        NO_COLLECTIONS_MODULE: PurePosixPath(HOME)
+        / "rules/collections_imports.py",
         **FrozenOrderedDict(
             (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
             for rule in DETERMINISTIC_TEST_RULE_IDS
@@ -1923,7 +1937,7 @@ def banned_judged(
     owned: Iterable[str],
     policy: banned.RuleScope,
 ) -> Steps[Outcome, Malformed]:
-    rule_exceptions = yield from declared_exceptions(context.project)
+    rule_exceptions = yield from declared_exceptions(context)
     sources = yield from readable_texts(context.project, paths=files)
     named = FrozenOrderedSet(
         ast_grep.named_files(files, exceptions=rule_exceptions)
@@ -1982,7 +1996,7 @@ def symbol_rules_judged(
     return symbol_rules.run(
         root.absolute(),
         sources=sources,
-        exceptions=replace(exceptions, skipped=skipped_rules(manifest)),
+        exceptions=exceptions,
         index=partial(indexed, root=root),
         decorators=manifest.tools.record_decorators,
     )
@@ -2048,7 +2062,7 @@ def failure_overlap_judged(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
-    excepted = yield from declared_exceptions(context.project)
+    excepted = yield from declared_exceptions(context)
     root = context.project.absolute()
     sources = yield from readable_texts(root, paths=files)
     candidates = FrozenList(
@@ -2076,7 +2090,7 @@ def bool_rules_judged(
 ) -> Steps[Outcome, Malformed]:
     root = context.project.absolute()
     manifest = yield from pyproject_loaded(context.project)
-    exceptions = yield from declared_exceptions(context.project)
+    exceptions = yield from declared_exceptions(context)
     sources = yield from readable_texts(context.project, paths=files)
     return bool_rules.run(
         root,

@@ -44,6 +44,7 @@ def test_a_python_rule_is_known_by_its_code_or_its_rule_rule(
         ("STR003", ""),
         ("bare-except", "rules"),
         ("no-collections-module", "rules"),
+        ("import-the-name", "rules"),
         ("print-call", ""),
         ("IMM005", "immutability"),
         ("PUR003:os.environ", "purity"),

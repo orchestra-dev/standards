@@ -20,15 +20,16 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Result, Steps, catching, do, value
+from std.result import Err, Ok, Result, Steps, catching, do, value
+from std.schema import Malformed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from librarian.core.symbol_kinds import SymbolKinds
-lazy from std.schema import Malformed
 
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.rules import cli_main
 from standards_python.rules.pyproject import (
+    ProjectRole,
     Pyproject,
     load_pyproject,
     skipped_rules,
@@ -70,11 +71,35 @@ def pyproject_loaded(root: Path) -> Result[Pyproject, Malformed]:
     return pyproject_at(root) >> load_pyproject
 
 
+def project_role(
+    context: Context,
+    *,
+    part: Pyproject,
+) -> Result[ProjectRole | None, Malformed]:
+    match context.snapshot:
+        case Ok(snapshot) if snapshot.root != context.project:
+            root = snapshot.root
+        case _:
+            return Ok(part.tools.role)
+    if part.tools.role is not None:
+        return Err(
+            Malformed(
+                message=f"{context.project}/{PYPROJECT}: declare tool.standards.role in the project root"
+            )
+        )
+
+    def role(declared: Pyproject) -> ProjectRole | None:
+        return declared.tools.role
+
+    return pyproject_loaded(root) >> role
+
+
 @do
-def declared_exceptions(root: Path) -> Steps[Exceptions, Malformed]:
-    declared = yield from pyproject_loaded(root)
-    exceptions = yield from exceptions_at(root)
-    return replace(exceptions, skipped=skipped_rules(declared))
+def declared_exceptions(context: Context) -> Steps[Exceptions, Malformed]:
+    declared = yield from pyproject_loaded(context.project)
+    role = yield from project_role(context, part=declared)
+    exceptions = yield from exceptions_at(context.project)
+    return replace(exceptions, skipped=skipped_rules(role))
 
 
 @do
@@ -98,7 +123,7 @@ def sourced(
     judge: SourcesJudge,
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    declared = yield from declared_exceptions(root)
+    declared = yield from declared_exceptions(context)
     sources = yield from readable_texts(root, paths=files)
     return judge(sources, exceptions=declared)
 

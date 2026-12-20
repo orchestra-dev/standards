@@ -416,3 +416,43 @@ def test_other_subscripts_near_getitem_are_raw_element_access(
 def test_completed_immutability_reports_stale_exceptions() -> None:
     found = findings("value = ()\n", entry("*.py", rule="IMM004"))
     assert any("exceptions.toml (*.py, IMM004)" in line for line in found)
+
+
+@pytest.mark.parametrize(
+    ("use", "count"),
+    FrozenList((
+        ("def run(port: Bound[Account]): return port[work]", 0),
+        ("def run(port: Capability[Account, Account]): return port[work]", 0),
+        ("bound = Bound(service)\nresult = bound[work]", 0),
+        (
+            "def held() -> Bound[Account]: ...\nbound = held()\nresult = bound[work]",
+            0,
+        ),
+        ("result = account.provides(value)[work]", 0),
+        (
+            "wrapper = account.managed(opened, closed)\nresult = wrapper(key)[work]",
+            0,
+        ),
+        ("result = account[value >> work]", 0),
+        ("result = account(acquire)[work]", 0),
+        ("result = account(acquire)[work][0]", 1),
+        ("def run(account): return account[work]", 1),
+        ("def run(Bound): return Bound(value)[work]", 1),
+        ("result = other.provides(value)[work]", 1),
+        ("def held(): ...\nresult = held()[work]", 1),
+        ("bound = Bound(service)\nbound = other\nresult = bound[work]", 1),
+        ("result = account.other()[work]", 1),
+        ("from third_party import Provider\nresult = Provider(value)[work]", 1),
+        ("result = Bound(service)[data[key]]", 1),
+    )),
+)
+def test_provider_application_keeps_ordinary_subscripts_visible(
+    use: str,
+    count: int,
+) -> None:
+    source = (
+        "from std.capabilities import Capability, Provider as Bound, capability as offered\n"
+        "account = offered(Account)\n"
+        f"{use}\n"
+    )
+    assert sum("IMM007" in line for line in findings(source)) == count
