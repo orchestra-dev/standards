@@ -8,7 +8,7 @@ from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.rules.drift import PYTHON
-from tests.texts import policy_run
+from tests.policies import policy_run
 
 PATH: Final = "src/settings.py"
 IMPORTS: Final = """\

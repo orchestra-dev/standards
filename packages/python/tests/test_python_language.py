@@ -1,6 +1,5 @@
 from contextlib import contextmanager, nullcontext
 from dataclasses import field, replace
-from enum import Enum, auto
 from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
@@ -26,7 +25,7 @@ from checks.plan.declaration import (
     Finished,
     Invocation,
 )
-from checks.plan.units import Matching, PerMutant, PerRule
+from checks.plan.units import Matching, PerMutant, PerRule, nearest
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
@@ -50,9 +49,7 @@ from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import profiles, python, units
-from standards_python.languages.hermetic import failed_start
-from standards_python.languages.mutation_fates import MUTATION_WORKSPACE
+from standards_python.languages import python
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -71,6 +68,11 @@ from standards_python.languages.python import (
 from standards_python.rules.drift import PYTHON_STANDARD
 from standards_python.rules.tool_config import RUFF_EXCLUDED
 
+MISSING_TREE_PYTHON: Final = Verdict(
+    status=Failed(
+        reason=Reason(text="could not start Python in librarian's test tree")
+    )
+)
 JUNIT_AT: Final = "--junitxml="
 CONTRACT: Final = (
     '[[tool.importlinter.contracts]]\ntype = "layers"\n'
@@ -177,7 +179,7 @@ class Fake:
             return self.uvx(given)
         if "--collect-only" in given:
             return Finished(status=0, stdout=self.listed.encode())
-        artifacts = invocation.env.get(MUTATION_WORKSPACE)
+        artifacts = invocation.env.get("CHECKS_MUTMUT_WORKSPACE")
         cwd = (
             Path(artifacts).parent
             if artifacts is not None
@@ -348,7 +350,10 @@ def test_test_and_mutation_key_only_the_declared_fixture_tools(
     for name in ("test", "mutation"):
         check = named(given, name)
         assert check.tools == ("UV", "NODE", "RUST")
-        assert units.FIXTURE_TOOLS in check.units.config
+        assert (
+            nearest("pyproject.toml", "tool", "standards", "test_tools")
+            in check.units.config
+        )
 
 
 def test_a_project_without_a_lock_tests_or_contracts_declares_less(
@@ -1589,7 +1594,7 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     unreported = faked(root, replace(fake, report=None))
     assert ran(unreported, "test") == Verdict(status=Failed())
     missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
-    assert ran(missing, "test") == failed_start()
+    assert ran(missing, "test") == MISSING_TREE_PYTHON
 
 
 def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
@@ -1726,31 +1731,6 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     assert (
         f" -m  --standards-hypothesis-profile=full {' '.join(kept)} --junitxml="
         in rerun
-    )
-
-
-class PytestDiscovery(Enum):
-    COLLECTED = auto()
-    SKIPPED = auto()
-
-
-@pytest.mark.parametrize(
-    ("path", "discovery"),
-    FrozenList((
-        (PurePosixPath("tests/test_a.py"), PytestDiscovery.COLLECTED),
-        (PurePosixPath("test_a.py"), PytestDiscovery.COLLECTED),
-        (PurePosixPath("tests/conftest.py"), PytestDiscovery.SKIPPED),
-        (PurePosixPath("tests/helpers.py"), PytestDiscovery.SKIPPED),
-        (PurePosixPath("tests/data/test_a.py"), PytestDiscovery.SKIPPED),
-    )),
-)
-def test_the_test_units_are_the_test_files_pytest_collects(
-    path: PurePosixPath,
-    *,
-    discovery: PytestDiscovery,
-) -> None:
-    assert units.collected_test(path) is (
-        discovery is PytestDiscovery.COLLECTED
     )
 
 
@@ -1935,7 +1915,7 @@ def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     nothing = replace(failing, says=NOTHING_MATCHES.decode())
     assert mutation_ran(faked(root, nothing), given) == Verdict(status=Passed())
     missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
-    assert mutation_ran(missing, given) == failed_start()
+    assert mutation_ran(missing, given) == MISSING_TREE_PYTHON
 
 
 def test_mutation_runs_in_the_mutants_of_its_run(
@@ -2296,17 +2276,3 @@ def test_rewrite_uses_the_manifest_at_execution(root: Path) -> None:
     assert isinstance(verdict.status, Failed)
     assert not calls(root)
     assert (root / "a.py").read_text() == "numbers = [1]\n"
-
-
-def test_the_installed_profile_is_required_and_part_settings_are_optional(
-    root: Path,
-) -> None:
-    assert profiles.core_settings(root, part=PurePosixPath("missing")) is None
-    with pytest.raises(FileNotFoundError):
-        _ = profiles.teaching(
-            root,
-            configs=(),
-            core_configs=(),
-            profile="missing.toml",
-            guided=FrozenOrderedDict(),
-        )

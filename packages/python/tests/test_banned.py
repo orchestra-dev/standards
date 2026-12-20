@@ -1,16 +1,22 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
+from checks.base import ast_grep
 from checks.base.exceptions import RULES
 from checks.base.schema import EMPTY_MAPPING
-from standards_testkit.helpers import entry, load
+from checks.runtime import schemas
+from standards_testkit.helpers import entry, load, ok
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 lazy from std.collections import OrderedMapping
 
-from tests.texts import banned_run
+from standards_python.languages.python import DECODERS, STANDARD_MODULES
+from standards_python.rules import banned
+from standards_python.rules.items import sources_items
 
 SENTINEL: Final = "defensive-none-return-heavy"
 GUARD: Final = "isinstance-guard-raise"
@@ -47,6 +53,26 @@ def finding[Metadata](
     severity: str = "warning",
 ) -> str:
     return dumps(fields(path, line, rule, metadata, severity), default=dict)
+
+
+def banned_run(
+    report: str,
+    files: Iterable[PurePosixPath],
+    exceptions: Exceptions,
+    source: str = "",
+) -> Outcome:
+    sources = FrozenOrderedDict((path, source) for path in files)
+    named = ast_grep.located(
+        report,
+        items=FrozenList(sources_items(sources)),
+        records=schemas.known(DECODERS, wanted=ast_grep.wanted(report)),
+    )
+    return banned.run(
+        ok(named),
+        sources=sources,
+        exceptions=exceptions,
+        standard=STANDARD_MODULES,
+    )
 
 
 def scanned(*findings: str, exceptions: str | None = None) -> Outcome:

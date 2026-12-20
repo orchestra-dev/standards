@@ -13,8 +13,7 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.effect import Effect
 
 from checks.plan.command_checks import CommandCheckScope, WholeProject
-lazy from checks.base.comments import Source
-lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
+lazy from checks.base.exceptions import RuleId
 lazy from checks.base.guidance import Guided
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files
@@ -22,25 +21,6 @@ lazy from checks.plan.declaration import Check, Command, Context, Tools
 lazy from checks.plan.selection import Selection
 lazy from checks.plan.skills import CoreSettings, Profile
 lazy from checks.plan.tools import Tool
-lazy from checks.rules.repository.drift import Snapshot
-
-
-class Parse(Protocol):
-    @staticmethod
-    def __call__(file: str, /, *, text: str) -> Source: ...
-
-
-class Findings(Protocol):
-    @staticmethod
-    def __call__(
-        snapshot: Snapshot,
-        /,
-        *,
-        parsed: OrderedMapping[str, Source],
-    ) -> Iterable[Issue]: ...
-
-
-type Suppressions = Callable[[ExceptedSources], Iterable[Issue]]
 
 
 class Project(TypedDict, closed=True):
@@ -146,14 +126,6 @@ class Formatter:
     @override
     def __hash__(self) -> int:
         return hash(self._bindings())
-
-
-@final
-@stateful
-class Readers:
-    parse: Parse
-    findings: Findings
-    suppressions: Suppressions
 
 
 def no_packages(_context: Context) -> FrozenList[str]:

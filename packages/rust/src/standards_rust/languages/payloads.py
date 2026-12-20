@@ -12,6 +12,7 @@ from std.codec import as_type, json, toml
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result, Steps, collected, do
 from std.schema import Malformed
+lazy from checks.base.schema import Records
 lazy from checks.runtime.schemas import Decode, Decoders
 
 from standards_rust.rules.cargo import (
@@ -1230,3 +1231,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     ),
     schemas.declared(RUSTDOC_DOCUMENT, decode=decode_rustdoc),
 ))
+
+
+def staged(want: schemas.Want) -> Records:
+    return schemas.staged(DECODERS, want=want)

@@ -21,7 +21,6 @@ lazy from checks.plan.declaration import Check, Context
 
 from standards_python.languages import python
 from tests.cases import EXAMPLE
-from tests.texts import DECODERS
 
 PASSED: Final = "All checks passed\n"
 
@@ -41,7 +40,6 @@ def exceptions(given: Context) -> Check:
     policy = partial(
         defer(policed),
         standard=python.STANDARD_POLICY,
-        decoders=DECODERS,
     )
     first, *_ = repository_checks(
         given,

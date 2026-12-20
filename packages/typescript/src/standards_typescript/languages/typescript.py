@@ -87,7 +87,7 @@ from checks.plan.units import (
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
-from checks.runtime.package import Formatter, Package, Readers, Teaching
+from checks.runtime.package import Formatter, Package, Teaching
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.units import Interface
@@ -105,6 +105,7 @@ from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected, failing
 from std.schema import Malformed
+lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
@@ -324,11 +325,10 @@ STANDARD_POLICY: Final = policies.Standard(
     configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
     drift=typescript_drift,
     wanted=typescript_wanted,
-    readers=Readers(
-        parse=parse,
-        findings=policy.findings,
-        suppressions=policy.suppressions,
-    ),
+    parse=parse,
+    findings=policy.findings,
+    suppressions=policy.suppressions,
+    decoders=DECODERS,
 )
 
 
@@ -1230,6 +1230,16 @@ def written_out(writes: OrderedMapping[str, str]) -> None:
         _ = Path(path).write_bytes(text.encode())
 
 
+def inspection_outcome(
+    text: str,
+    *,
+    exceptions: Exceptions,
+) -> Result[Outcome, Malformed]:
+    return oxlint_validate(
+        payloads.decode_inspection(text), exceptions=exceptions
+    )
+
+
 def rejected(context: Context, *, inspection: Path) -> Verdict:
     if not inspection.is_file():
         return FAILED
@@ -1240,9 +1250,7 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     ]:
         text = yield from read_or_empty(context.project, path=inspection)
         exceptions = yield from exceptions_at(context.project)
-        outcome = yield from oxlint_validate(
-            payloads.decode_inspection(text), exceptions=exceptions
-        )
+        outcome = yield from inspection_outcome(text, exceptions=exceptions)
         return outcome
 
     validated = ruled(
@@ -1324,7 +1332,6 @@ def resolved(
     return policies.checked_policy(
         context,
         standard=STANDARD_POLICY,
-        decoders=DECODERS,
         paths=paths,
         resolved=FrozenOrderedDict.of({
             OXLINT: project_config.as_posix(),
@@ -1378,7 +1385,6 @@ def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
                 policies.checked_policy,
                 context,
                 standard=STANDARD_POLICY,
-                decoders=DECODERS,
                 paths=paths,
             )
         )
@@ -1713,6 +1719,21 @@ def audit_of(
     )
 
 
+def lint_audit(
+    main: Audit,
+    *,
+    imports: Audit | None,
+    rules: str | None,
+) -> LintAudit:
+    return LintAudit(
+        main=main,
+        imports=imports,
+        untyped_rules=payloads.decode_lint_rules(rules) >> FrozenList[LintRule]
+        if rules is not None
+        else None,
+    )
+
+
 @std.result.do
 def stale_lint(
     context: Context,
@@ -1730,13 +1751,7 @@ def stale_lint(
         if paths.imports
         else None
     )
-    audit = LintAudit(
-        main=main,
-        imports=imports,
-        untyped_rules=payloads.decode_lint_rules(rules) >> FrozenList[LintRule]
-        if rules is not None
-        else None,
-    )
+    audit = lint_audit(main, imports=imports, rules=rules)
     exceptions = yield from exceptions_at(root)
     outcome = yield from staleness.lint(
         audit, files=scripts, exceptions=exceptions

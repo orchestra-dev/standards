@@ -3,9 +3,9 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
-from checks.languages.policies import standard_run, standard_wanted
 from checks.runtime import schemas
-from standards_testkit.helpers import manifests, ok
+from standards_testkit.helpers import manifests
+from standards_testkit.snapshots import PolicyCases
 from std.codec import as_type, json
 from std.collections import (
     FrozenList,
@@ -16,10 +16,9 @@ from std.collections import (
 from std.result import Err, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Finding, Outcome, Verdict
-lazy from checks.rules.repository.policy import Policy
 lazy from std.schema import Malformed
 
-from standards_typescript.languages import payloads, typescript
+from standards_typescript.languages import typescript
 from standards_typescript.rules import (
     layering,
     staleness,
@@ -28,8 +27,8 @@ from standards_typescript.rules import (
 )
 from standards_typescript.rules.knip import KnipSetup, run, wanted
 from standards_typescript.rules.layering import Mapped
-from standards_typescript.rules.staleness import Audit, LintAudit, LintRule
-from standards_typescript.rules.tool_config import OxlintRead, StrykerConfig
+from standards_typescript.rules.staleness import Audit
+from standards_typescript.rules.tool_config import OxlintRead
 
 DECODERS: Final = typescript.DECODERS
 
@@ -45,17 +44,6 @@ def layer_maps(
     return FrozenOrderedDict(
         (PurePosixPath(path), json.decode(text) >> as_type[FrozenList[Mapped]])
         for path, text in texts.items()
-    )
-
-
-def stryker_config_of(
-    text: str | None,
-    *,
-    path: PurePosixPath = tool_config.STRYKER_SETTINGS,
-) -> Result[StrykerConfig, Malformed]:
-    return tool_config.stryker_config_of(
-        payloads.decode_stryker(text) if text is not None else None,
-        path=path,
     )
 
 
@@ -139,20 +127,6 @@ def audit(report: str, scope: str) -> Audit:
     )
 
 
-def lint_audit(
-    main: Audit,
-    imports: Audit | None,
-    rules: str | None,
-) -> LintAudit:
-    return LintAudit(
-        main=main,
-        imports=imports,
-        untyped_rules=payloads.decode_lint_rules(rules) >> FrozenList[LintRule]
-        if rules is not None
-        else None,
-    )
-
-
 def stale_knip(
     reports: Iterable[str],
     exceptions: Exceptions,
@@ -163,10 +137,4 @@ def stale_knip(
     )
 
 
-def policy_run(asked: Policy, texts: OrderedMapping[str, str]) -> Outcome:
-    standard = typescript.STANDARD_POLICY
-    held = schemas.staged(
-        DECODERS,
-        want=partial(standard_wanted, asked, standard=standard, found=texts),
-    )
-    return ok(standard_run(asked, standard=standard, found=texts, held=held))
+policy_run: Final = PolicyCases(standard=typescript.STANDARD_POLICY)

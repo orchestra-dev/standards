@@ -18,7 +18,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
-lazy from checks.plan.declaration import Invocation, ProgramLookup
+lazy from checks.plan.declaration import Check, Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
 
 from standards_testkit.contexts import LogsLocation, logs_of
@@ -145,13 +145,17 @@ def real(project: Path, *, tools: Tools) -> Context:
     )
 
 
-def checked(language: str, *, check: str, given: Context) -> Verdict:
+def declared(language: str, *, check: str, given: Context) -> Check:
     (load,) = (found for name, found in languages().items() if name == language)
     package = ok(load())
     (found,) = (
         step for step in completed(package.checks(given)) if step.name == check
     )
-    return ran(found, given=given)
+    return found
+
+
+def checked(language: str, *, check: str, given: Context) -> Verdict:
+    return ran(declared(language, check=check, given=given), given=given)
 
 
 def reported_findings(

@@ -1,6 +1,6 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import final
+from typing import Protocol, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
@@ -13,7 +13,7 @@ from checks.base.git_index import listed
 from checks.base.values import Outcome, Verdict
 from checks.languages.judging import exceptions_at, readable_texts, ruled
 from checks.rules.repository import policy
-from checks.runtime.schemas import staged
+from checks.runtime.schemas import DECODERS, staged
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import Issue
 lazy from checks.base.schema import Records, Wanted
@@ -21,8 +21,22 @@ lazy from checks.plan.declaration import Context
 lazy from checks.rules.repository import drift
 lazy from checks.rules.repository.drift import Configuration
 lazy from checks.rules.repository.policy import Policy
-lazy from checks.runtime.package import Readers
 lazy from checks.runtime.schemas import Decoders
+
+
+class Parse(Protocol):
+    @staticmethod
+    def __call__(file: str, /, *, text: str) -> Source: ...
+
+
+class Findings(Protocol):
+    @staticmethod
+    def __call__(
+        snapshot: drift.Snapshot,
+        /,
+        *,
+        parsed: OrderedMapping[str, Source],
+    ) -> Iterable[Issue]: ...
 
 
 @final
@@ -31,7 +45,10 @@ class Standard:
     configuration: Configuration
     drift: Callable[[drift.Snapshot], Result[FrozenList[Issue], Malformed]]
     wanted: Callable[[drift.Snapshot], Iterator[Wanted]]
-    readers: Readers
+    parse: Parse
+    findings: Findings
+    suppressions: Callable[[ExceptedSources], Iterable[Issue]]
+    decoders: Decoders = DECODERS
 
 
 def sources_of(
@@ -40,7 +57,7 @@ def sources_of(
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, Source]:
     return FrozenOrderedDict(
-        (file, standard.readers.parse(file, text=text))
+        (file, standard.parse(file, text=text))
         for file, text in texts.items()
         if policy.is_source(standard.configuration, file=PurePosixPath(file))
     )
@@ -72,15 +89,14 @@ def standard_run(
 ) -> Steps[Outcome, Malformed]:
     snapshot = policy.snapshot_of(asked, texts=found, records=held)
     drifted = yield from standard.drift(snapshot)
-    readers = standard.readers
     parsed = sources_of(standard, texts=snapshot.project)
     exceptions = policy.exceptions_of(found, records=held)
     judged = policy.Judged(
         drifted=drifted,
         parsed=parsed,
-        sourced=FrozenList(readers.findings(snapshot, parsed=parsed)),
+        sourced=FrozenList(standard.findings(snapshot, parsed=parsed)),
         suppressed=FrozenList(
-            readers.suppressions(
+            standard.suppressions(
                 ExceptedSources(parsed=parsed, exceptions=exceptions),
             ),
         ),
@@ -92,11 +108,10 @@ def policy_judged(
     asked: Policy,
     *,
     standard: Standard,
-    decoders: Decoders,
     found: OrderedMapping[str, str],
 ) -> Result[Outcome, Malformed]:
     held = staged(
-        decoders,
+        standard.decoders,
         want=partial(standard_wanted, asked, standard=standard, found=found),
     )
     return standard_run(asked, standard=standard, found=found, held=held)
@@ -108,7 +123,6 @@ def policy_outcome(
     *,
     asked: Policy,
     standard: Standard,
-    decoders: Decoders,
 ) -> Steps[Outcome, Malformed]:
     exceptions = yield from exceptions_at(root)
     found = yield from readable_texts(
@@ -118,7 +132,6 @@ def policy_outcome(
     outcome = yield from policy_judged(
         asked,
         standard=standard,
-        decoders=decoders,
         found=FrozenOrderedDict(
             (path.as_posix(), text) for path, text in found.items()
         ),
@@ -130,7 +143,6 @@ def checked_policy(
     context: Context,
     *,
     standard: Standard,
-    decoders: Decoders,
     paths: Iterable[PurePosixPath],
     resolved: OrderedMapping[str, str] | None = None,
 ) -> Verdict:
@@ -149,7 +161,6 @@ def checked_policy(
             context.project,
             asked=asked,
             standard=standard,
-            decoders=decoders,
         ),
     )
 
@@ -158,13 +169,11 @@ def policed(
     context: Context,
     *,
     standard: Standard,
-    decoders: Decoders,
 ) -> Verdict:
     paths = listed(context.snapshot, globs=("*",))
     return checked_policy(
         context,
         standard=standard,
-        decoders=decoders,
         paths=paths,
     )
 

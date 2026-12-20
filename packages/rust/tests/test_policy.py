@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.drift import RUST
 from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
-from tests.texts import policy_run
+from tests.policies import policy_run
 
 STD: Final = "C:/standards"
 NEEDS: Final = (
@@ -195,3 +195,43 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
         f"exceptions.toml (a.rs, {rule}): matches no finding; fix: remove the entry",
         "Found 1 issues",
     )
+
+
+def test_required_external_value_has_a_file_scoped_exception() -> None:
+    source = "fn packet() { let _ = serde_json::Value::Null; }"
+    result = policy_run(
+        Policy(
+            configuration=RUST,
+            standards="/std",
+            files=posix_paths(("vendor.rs", "internal.rs")),
+        ),
+        FrozenOrderedDict.of({
+            "vendor.rs": source,
+            "internal.rs": source,
+            "exceptions.toml": entry("vendor.rs", rule="record-format"),
+            "/std/config/clippy.toml": 'disallowed-types = [{ path = "serde_json::Value" }]',
+        }),
+    )
+    assert result.status == 1
+    diagnostic, summary = result.lines
+    assert diagnostic.startswith("internal.rs:1:")
+    assert summary == "Found 1 issues"
+
+
+def test_the_policy_reports_an_assert_over_an_inequality() -> None:
+    result = policy_run(
+        Policy(
+            configuration=RUST,
+            standards="/std",
+            files=posix_paths(("src/lib.rs",)),
+        ),
+        FrozenOrderedDict.of({
+            "src/lib.rs": "fn f() { assert!(left != right); }",
+            "/std/config/clippy.toml": "",
+        }),
+    )
+    assert result.status == 1
+    diagnostic, summary = result.lines
+    assert diagnostic.startswith("src/lib.rs:1:")
+    assert "[assert-comparison]" in diagnostic
+    assert summary == "Found 1 issues"

@@ -1,3 +1,4 @@
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
 from sys import executable
@@ -9,7 +10,6 @@ from checks.base.values import Failed, Finding, Verdict
 from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
-from checks.runtime.runner import completed
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
@@ -22,7 +22,7 @@ from checks.runtime.units import (
 )
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
-from standards_testkit.shells import committed, context
+from standards_testkit.shells import committed, context, declared
 from standards_testkit.worktrees import tracked, write
 from std.collections import (
     FrozenList,
@@ -33,7 +33,6 @@ from std.collections import (
 )
 
 from standards_python.languages import units
-from standards_python.languages.python import RECORDER, checks
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
@@ -133,7 +132,7 @@ def recorded(root: Path, *, selected: str = "tests") -> None:
         "pytest",
         "-q",
         "-p",
-        RECORDER,
+        "librarian.shell.interfaces.recorder",
         selected,
         cwd=str(root / "project"),
     )
@@ -522,11 +521,7 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
     project = root / "project"
     library = opened(project, root=root)
     assert isinstance(library, Opened)
-    rules = next(
-        item.units
-        for item in completed(checks(context(project)))
-        if item.name == "rules"
-    )
+    rules = declared("python", check="rules", given=context(project)).units
     found = keyed(
         (checking("rules", given=rules),),
         growing=growing(library, root=root),
@@ -561,3 +556,28 @@ def test_a_local_framework_package_rekeys_the_hook_checks(
     (tmp_path / shadow).unlink()
     tracked(tmp_path)
     assert view_keys(tmp_path) == before
+
+
+class PytestDiscovery(Enum):
+    COLLECTED = auto()
+    SKIPPED = auto()
+
+
+@pytest.mark.parametrize(
+    ("path", "discovery"),
+    FrozenList((
+        (PurePosixPath("tests/test_a.py"), PytestDiscovery.COLLECTED),
+        (PurePosixPath("test_a.py"), PytestDiscovery.COLLECTED),
+        (PurePosixPath("tests/conftest.py"), PytestDiscovery.SKIPPED),
+        (PurePosixPath("tests/helpers.py"), PytestDiscovery.SKIPPED),
+        (PurePosixPath("tests/data/test_a.py"), PytestDiscovery.SKIPPED),
+    )),
+)
+def test_the_test_units_are_the_test_files_pytest_collects(
+    path: PurePosixPath,
+    *,
+    discovery: PytestDiscovery,
+) -> None:
+    assert units.collected_test(path) is (
+        discovery is PytestDiscovery.COLLECTED
+    )

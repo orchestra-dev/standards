@@ -61,7 +61,7 @@ from checks.plan.units import PerRule, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
-from checks.runtime.package import Formatter, Package, Readers, Teaching
+from checks.runtime.package import Formatter, Package, Teaching
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
@@ -292,11 +292,10 @@ STANDARD_POLICY: Final = policies.Standard(
     configuration=replace(PYTHON, home=HOME.as_posix()),
     drift=python_drift,
     wanted=python_wanted,
-    readers=Readers(
-        parse=policy.parse,
-        findings=policy.findings,
-        suppressions=policy.suppressions,
-    ),
+    parse=policy.parse,
+    findings=policy.findings,
+    suppressions=policy.suppressions,
+    decoders=DECODERS,
 )
 
 
@@ -2554,7 +2553,6 @@ def declared_checks(
                 policy=partial(
                     defer(policies.policed),
                     standard=STANDARD_POLICY,
-                    decoders=DECODERS,
                 ),
                 scan=partial(defer(scanned), files=found.files()),
                 rule_config=FrozenList((

@@ -10,12 +10,12 @@ from std.result import Err
 lazy from checks.base.exceptions import Issue
 lazy from checks.rules.repository.drift import Snapshot
 
+from standards_python.languages.python import DECODERS
 from standards_python.rules.drift import (
     PYTHON_STANDARD,
     python_drift,
     python_wanted,
 )
-from tests.texts import DECODERS
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=python_wanted)
 

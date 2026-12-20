@@ -9,16 +9,15 @@ from checks.base.mutation import Candidate
 from checks.base.values import Passed, Reason, ScopeName
 from checks.runtime.git import git
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import completed
 from librarian.core.hermetic import Scratch, TreeRun, tree_run
 from librarian.shell.infrastructure.trees import TrackedTree
 from standards_testkit.helpers import GIT, ok
 from standards_testkit.runner import write
-from standards_testkit.shells import context
+from standards_testkit.shells import context, declared
+from standards_testkit.verdicts import ran
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.runtime import run
 
-from standards_python.languages import python
 from standards_python.languages.mutmut_recording import recorded_coverage
 
 
@@ -28,6 +27,7 @@ def recording_project(project: Path) -> pygit2.Repository:
     write(
         project / "pyproject.toml", text='[tool.pytest]\npythonpath = ["."]\n'
     )
+    write(project / "uv.lock", text="")
     write(project / "demo.py", text="def value():\n    return 42\n")
     write(
         project / "tests/conftest.py",
@@ -126,7 +126,11 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
         "tests/test_demo.py::test_value",
     )
     missing = "tests/test_demo.py::missing"
-    verdict = completed(python.tested(begun, selected=(*selected, missing)))
+    verdict = ran(
+        declared("python", check="test", given=begun),
+        given=begun,
+        selected=(*selected, missing),
+    )
     assert verdict.status == Passed()
     assert verdict.unrun == FrozenOrderedDict((
         (missing, Reason(text=f"pytest collects no test {missing}")),

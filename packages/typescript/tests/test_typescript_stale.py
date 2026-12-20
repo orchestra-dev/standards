@@ -18,6 +18,7 @@ from std.result import Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 
+from standards_typescript.languages.typescript import lint_audit
 from standards_typescript.rules import layering, mutation, staleness
 from standards_typescript.rules.reports import (
     Line,
@@ -25,7 +26,7 @@ from standards_typescript.rules.reports import (
     StrykerLocation,
     StrykerMutant,
 )
-from tests.texts import audit, lint_audit, refusal, stale_knip
+from tests.texts import audit, refusal, stale_knip
 lazy from standards_typescript.rules.staleness import LintAudit
 
 PATH: Final = "src/a.ts"
@@ -44,10 +45,10 @@ def audited(
 ) -> LintAudit:
     return lint_audit(
         audit(texts.get(MAIN, ""), texts.get(MAIN_FILES, "")),
-        audit(texts.get(IMPORTS, ""), texts.get(IMPORT_FILES, ""))
+        imports=audit(texts.get(IMPORTS, ""), texts.get(IMPORT_FILES, ""))
         if reports == "main-and-imports"
         else None,
-        texts.get("rules.json"),
+        rules=texts.get("rules.json"),
     )
 
 

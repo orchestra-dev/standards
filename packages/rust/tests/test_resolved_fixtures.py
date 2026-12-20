@@ -1,34 +1,17 @@
 from pathlib import Path
-from typing import Final
 
-import pytest
-from checks.base.values import Failed, Passed, Reason, Verdict
+from checks.base.values import Failed, Passed, Verdict
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import completed
 from standards_testkit import shells
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
-from std import runtime
 from std.collections import FrozenList, OrderedSequence
-from std.result import value
 
 from standards_rust.languages.resolved import checked
-from standards_rust.languages.resolved_inputs import digest
-from standards_rust.languages.resolved_rules import incomplete
-from tests.judges import host_capabilities
-
-MANIFEST: Final = (
-    '[package]\nname = "example"\nversion = "0.1.0"\nedition = "2024"\n'
-)
-
-
-def crate(path: Path, *, source: str) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-    _ = (path / "Cargo.toml").write_text(MANIFEST)
-    folder = path / "src"
-    folder.mkdir(exist_ok=True)
-    _ = (folder / "lib.rs").write_text(source)
+from tests.compiler import host_capabilities
+from tests.crates import MANIFEST, crate
 
 
 def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
@@ -262,45 +245,6 @@ def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     )
 
 
-def test_both_tools_keep_their_failure_and_remedy() -> None:
-    syntax = Reason(text="scan failed", fix="repair the scan")
-    compiler = Reason(text="compiler missing", fix="install the compiler")
-    verdict = incomplete(
-        Verdict(status=Failed(reason=syntax)),
-        evidence=Verdict(status=Failed(reason=compiler)),
-    )
-    assert verdict.status == Failed(
-        reason=Reason(
-            text="compiler missing\nscan failed",
-            fix="install the compiler\nrepair the scan",
-        )
-    )
-
-
-def test_the_evidence_key_changes_if_a_path_dependency_changes(
-    tmp_path: Path,
-) -> None:
-    project = repository(tmp_path)
-    provider = tmp_path / "provider"
-    crate(project, source="pub fn pass() -> u8 { dependency::value() }")
-    _ = (project / "Cargo.toml").write_text(
-        MANIFEST + '\n[dependencies]\ndependency = { path = "../provider" }\n'
-    )
-    crate(provider, source="pub fn value() -> u8 { 1 }")
-    _ = (provider / "Cargo.toml").write_text(
-        MANIFEST.replace("example", "dependency")
-    )
-    given = real(project, tools=SUBPROCESSES)
-    derived = value(runtime.run(digest(given)))
-    assert derived is not None
-    assert value(runtime.run(digest(given))) == derived
-    _ = (provider / "src/lib.rs").write_text("pub fn value() -> u8 { 2 }")
-    changed = value(runtime.run(digest(given)))
-    assert changed is not None
-    assert changed != derived
-    assert not (project / "Cargo.lock").exists()
-
-
 def test_missing_compiler_coverage_is_not_a_pass(tmp_path: Path) -> None:
     crate(tmp_path, source="pub fn count() -> u8 { 5 }")
 
@@ -516,43 +460,6 @@ pub fn predicate<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Err
     ) == [4, 8, 11, 14, 18]
     drift = shells.checked("rust", check="exceptions", given=given)
     assert all(rule != "serde-bool-codec" for rule, _ in sites(drift))
-
-
-@pytest.mark.parametrize(
-    ("flag", "unavailable"),
-    FrozenList((
-        ("--no-deps", Finished(status=1)),
-        (
-            "--no-deps",
-            Finished(
-                status=0,
-                stdout=b'{"packages":[],"workspace_root":"/","workspace_members":[]}',
-            ),
-        ),
-        ("--no-deps", Finished(status=0, stdout=b"\xff")),
-        ("--all-features", Finished(status=0, stdout=b"{}")),
-        ("--all-features", Finished(status=1)),
-        ("-vV", Finished(status=1)),
-        ("--installed", Finished(status=0, stdout=b"")),
-    )),
-)
-def test_an_incomplete_cargo_description_cannot_key_a_pass(
-    tmp_path: Path,
-    flag: str,
-    unavailable: Finished,
-) -> None:
-    project = repository(tmp_path)
-    crate(project, source="pub fn count() -> u8 { 5 }")
-
-    def missing(request: Invocation) -> Finished:
-        if flag in request.argv:
-            return unavailable
-        return SUBPROCESSES.run(request)
-
-    assert (
-        value(runtime.run(digest(real(project, tools=faked(missing))))) is None
-    )
-    assert not (project / "Cargo.lock").exists()
 
 
 def test_compiler_work_starts_at_the_runner(tmp_path: Path) -> None:

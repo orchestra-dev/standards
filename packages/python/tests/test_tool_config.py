@@ -1,13 +1,11 @@
-from json import dumps
 from pathlib import Path, PurePosixPath
 lazy from collections.abc import Iterable
 
-from checks.base.values import Outcome, matches
+from checks.base.values import matches
 from standards_testkit.helpers import (
     decode_json,
     entry,
     excepted,
-    load,
     ok,
 )
 from std.codec import as_type, json, toml
@@ -23,8 +21,8 @@ lazy from std.collections import OrderedMapping
 
 from standards_python.languages.payloads import RuffTable, ruff
 from standards_python.rules import tool_config
-from standards_python.rules.tool_config import ruff_config, ruff_stale
-from tests.texts import basedpyright_config, ruff_run
+from standards_python.rules.tool_config import ruff_config
+from tests.texts import basedpyright_config
 
 
 def test_basedpyright_preserves_settings_and_resolves_local_imports() -> None:
@@ -110,44 +108,6 @@ def test_ruff_config_gives_test_files_the_test_ignores() -> None:
     assert ignored_in(PurePosixPath("src/testing.py")) == ()
 
 
-def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
-    texts = FrozenOrderedDict.of({
-        "exceptions.toml": (
-            entry("src/**", rule="F")
-            + entry("src/a.py", rule="unused-import")
-            + entry("src/a.py", rule="E501")
-            + entry("src/skipped.py", rule="unused-import")
-        ),
-    })
-    found = dumps(
-        FrozenList((
-            FrozenOrderedDict.of({
-                "code": "F401",
-                "name": "unused-import",
-                "message": "unused",
-                "filename": "/work/src/a.py",
-                "location": None,
-            }),
-        )),
-        default=dict,
-    )
-    tracked = (PurePosixPath("src/a.py"), PurePosixPath("src/skipped.py"))
-    ran = ruff_run("/work/src/a.py\n", found, Path("/work"))
-    outcome = ok(ruff_stale(ran, tracked=tracked, exceptions=excepted(texts)))
-    assert outcome.status == 1
-    (stale, summary) = outcome.lines
-    assert "exceptions.toml (src/a.py, E501)" in stale
-    assert summary == "Found 1 issues"
-    clean = ok(
-        ruff_stale(
-            ruff_run("/work/src/a.py\n", "[]", Path()),
-            tracked=tracked,
-            exceptions=load(None),
-        ),
-    )
-    assert clean == Outcome()
-
-
 def test_basedpyright_names_the_standard_it_cannot_read() -> None:
     assert tool_config.basedpyright_config(
         PurePosixPath("std.toml"),
@@ -159,36 +119,3 @@ def test_basedpyright_names_the_standard_it_cannot_read() -> None:
     ) == Err(
         Malformed(message="std.toml: missing tool.basedpyright"),
     )
-
-
-def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
-    texts = FrozenOrderedDict.of({
-        "exceptions.toml": entry("src/**", rule="E501")
-        + entry("src/a.py", rule="ALL"),
-    })
-    found = dumps(
-        FrozenList((
-            FrozenOrderedDict.of({
-                "code": "F401",
-                "name": "unused-import",
-                "message": "unused",
-                "filename": "/work/src/a.py",
-                "location": None,
-            }),
-            FrozenOrderedDict.of({
-                "code": "invalid-syntax",
-                "name": None,
-                "message": "bad",
-                "filename": "/work/src/b.py",
-                "location": None,
-            }),
-        )),
-        default=dict,
-    )
-    ran = ruff_run("/work/src/a.py\n/work/src/b.py\n", found, Path("/work"))
-    outcome = ruff_stale(
-        ran,
-        tracked=(PurePosixPath("src/a.py"), PurePosixPath("src/b.py")),
-        exceptions=excepted(texts),
-    )
-    assert outcome == Ok(Outcome())

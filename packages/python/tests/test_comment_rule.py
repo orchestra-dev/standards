@@ -6,7 +6,7 @@ from standards_testkit.helpers import entry, lines, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from standards_python.rules.drift import PYTHON
-from tests.texts import policy_run
+from tests.policies import policy_run
 
 STD: Final = "C:/standards"
 RESHAPE: Final = (

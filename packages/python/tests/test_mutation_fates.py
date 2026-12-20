@@ -36,7 +36,6 @@ from standards_python.languages.mutation_fates import (
     verified_membership,
     within_budget,
 )
-from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutmut import (
     MutmutMetadata,
     MutmutRun,
@@ -226,7 +225,7 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
                 }),
                 default=dict,
             ),
-            f"killers/{killer_filename(killed)}": node,
+            "killers/ee06f9640cd7a6a4b07543308441474f3405c27e4f4519f38bbafdcddd7e5006": node,
         }),
     )
     metadata = ok(

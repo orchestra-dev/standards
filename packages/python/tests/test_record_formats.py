@@ -5,7 +5,7 @@ from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse, record_lines
-from tests.texts import policy_run
+from tests.policies import policy_run
 
 
 @pytest.mark.parametrize(

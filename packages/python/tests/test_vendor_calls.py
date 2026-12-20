@@ -10,7 +10,6 @@ from std.collections import (
     OrderedSequence,
 )
 
-from standards_python.languages.python import STANDARD_MODULES
 from standards_python.rules.vendor_calls import own_packages, run
 from tests.texts import loaded
 
@@ -40,7 +39,7 @@ def reported(
         loaded(PYPROJECT),
         sources=FrozenOrderedDict.of({path: code}),
         exceptions=load(exceptions),
-        standard=STANDARD_MODULES,
+        standard=FrozenList(("json",)),
     )
     return FrozenList(finding.line for finding in outcome.findings)
 
