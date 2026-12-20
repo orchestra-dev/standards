@@ -738,6 +738,9 @@ def ruled(
             FrozenList((
                 replace(
                     first,
+                    invocation=Invocation(arguments=arguments)
+                    if (arguments := grain.arguments.get(name))
+                    else first.invocation,
                     rule=RuleGroup(rules=FrozenList((rule, *adapters)))
                     if adapters
                     else rule,

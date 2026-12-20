@@ -22,7 +22,7 @@ from std.result import Ok
 lazy from checks.base.ast_grep import Match
 lazy from std.collections import OrderedMapping, OrderedSequence
 
-from standards_python.rules import hook_bases, runtime_folds
+from standards_python.rules import runtime_folds
 from standards_python.rules.vendor_literals import source_position
 
 type Point = tuple[int, int]
@@ -132,10 +132,9 @@ def reported(
         if path in paths
         for rule, point in locations(text)
     )
-    hooks = hook_bases.runtime_findings(matched, sources=sources)
     return (
         match
-        for match in runtime_folds.reported(hooks, sources=sources)
+        for match in runtime_folds.reported(matched, sources=sources)
         if match.rule != SCHEDULING
         and (match.path, match.rule, (match.line, match.column)) not in allowed
     )

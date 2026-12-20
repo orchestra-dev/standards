@@ -2,7 +2,7 @@ id: structural-inheritance
 language: python
 severity: error
 message: a class inherits behaviour or state from a base that isn't a protocol, a record shape, an enum, an exception or a framework's hooks
-note: "hold the other object in a field and call it, or name the shared shape as a `Protocol` the class satisfies; to fill a framework's hooks, make the class `@final` and give it only `@override` methods, with no `__init__` and no state"
+note: "hold the other object in a field or share its `Protocol`. For a framework, use a `@final` class with `@override` methods. State in `__init__` requires a recognized framework base and documented hooks"
 metadata:
   topic: types
 rule:

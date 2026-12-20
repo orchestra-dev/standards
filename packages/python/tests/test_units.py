@@ -21,7 +21,7 @@ from checks.runtime.units import (
 )
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
-from standards_testkit.shells import committed
+from standards_testkit.shells import committed, context
 from standards_testkit.worktrees import tracked, write
 from std.collections import (
     FrozenList,
@@ -32,7 +32,7 @@ from std.collections import (
 )
 
 from standards_python.languages import units
-from standards_python.languages.python import RECORDER
+from standards_python.languages.python import RECORDER, checks
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
@@ -515,3 +515,46 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         )
         == expected
     )
+
+
+def view_keys(root: Path) -> OrderedMapping[str, str]:
+    project = root / "project"
+    library = opened(project, root=root)
+    assert isinstance(library, Opened)
+    rules = next(
+        item.units for item in checks(context(project)) if item.name == "rules"
+    )
+    found = keyed(
+        (checking("rules", given=rules),),
+        growing=growing(library, root=root),
+    )
+    assert not found.unknown
+    return FrozenOrderedDict(
+        (str(each.scope), " ".join(each.keys.values()))
+        for batch in found.keyed.values()
+        for each in batch
+        if each.scope.endswith(" project/app.py")
+    )
+
+
+def test_a_local_framework_package_rekeys_the_hook_checks(
+    tmp_path: Path,
+) -> None:
+    assert committed(tmp_path, files=SOURCES)
+    before = view_keys(tmp_path)
+    shadow = "project/src/PySide6/QtWidgets.py"
+    write(
+        tmp_path, files=FrozenOrderedDict.of({shadow: "class QWidget: pass\n"})
+    )
+    tracked(tmp_path)
+    after = view_keys(tmp_path)
+    assert before.keys() == after.keys()
+    assert FrozenOrderedSet(
+        name for name, key in before.items() if after.get(name) != key
+    ) == FrozenOrderedSet((
+        "structural-inheritance project/app.py",
+        "too-few-public-methods project/app.py",
+    ))
+    (tmp_path / shadow).unlink()
+    tracked(tmp_path)
+    assert view_keys(tmp_path) == before

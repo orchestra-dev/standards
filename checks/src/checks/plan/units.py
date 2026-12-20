@@ -170,6 +170,9 @@ class FoundConfig(Protocol):
 @stateful
 class PerRule:
     rules: RuleFiles
+    arguments: FrozenOrderedDict[str, FrozenList[str]] = field(
+        default_factory=FrozenOrderedDict
+    )
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
