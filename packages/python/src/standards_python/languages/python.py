@@ -204,6 +204,7 @@ from standards_python.rules import (
     record_variants,
     report_tables,
     retry_loops,
+    runtime_entry,
     runtime_mechanisms,
     shell_architecture,
     single_argument,
@@ -2629,6 +2630,7 @@ def declared_checks(
 GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
     **direct_io.GUIDANCE,
+    **runtime_entry.GUIDANCE,
     **deterministic_tests.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,

@@ -163,7 +163,7 @@ def judge(
     targets: OrderedMapping[SymbolFact, Callback],
 ) -> Iterator[Finding]:
     match node:
-        case Call() if scope.execution is not Execution.ASYNC:
+        case Call() if Execution.ASYNC not in scope.execution:
             pass
         case _:
             return
