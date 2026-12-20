@@ -39,7 +39,14 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed, unused_pins
-from checks.runtime import baselines, exploration, notes, queue_proof, runner
+from checks.runtime import (
+    baselines,
+    exploration,
+    notes,
+    queue_evidence,
+    queue_proof,
+    runner,
+)
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
@@ -715,9 +722,20 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
             _ = shell.tell("checks verify: could not read the queue proof\n")
             return 2
         case Ok(value=True):
-            return verified_ratchets(shell)
+            status = verified_ratchets(shell)
+            if mode is ProofMode.QUEUE:
+                return queue_evidence.concluded(
+                    shell, status=status, projects=()
+                )
+            return status
         case _ if mode is ProofMode.QUEUE:
-            return queue_verified(shell, parts=parts)
+            return queue_evidence.concluded(
+                shell,
+                status=queue_verified(shell, parts=parts),
+                projects=(
+                    (shell.folder / part.path).resolve() for part in parts
+                ),
+            )
         case _:
             return ratcheted_checks(shell, mode="verify", parts=parts)
 
@@ -871,7 +889,7 @@ def keys_for(
     shell: Shell,
     pins: Pins,
     host: Host,
-) -> Result[FrozenList[str], FrozenList[str]]:
+) -> Result[runner.PlanKeys, FrozenList[str]]:
     found = package_at(part, shell=shell)
     if found is None:
         return Err(FrozenList())
@@ -938,6 +956,7 @@ def plan_for(
     *,
     commit: str,
     run_notes: RunNotes = RunNotes.FETCH,
+    verification: Path | None = None,
 ) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
         complain((
@@ -973,13 +992,26 @@ def plan_for(
             return None
         case returned:
             planned = returned.value
-    keys = FrozenOrderedSet(key for batch in planned for key in batch)
+    checked = FrozenOrderedSet(
+        key for batch in planned for key in batch.verification
+    )
+    keys = checked | FrozenOrderedSet(
+        key for batch in planned for key in batch.mutations
+    )
     plan = OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
-    return attested(shell, plan=plan)
+    trusted = attested(shell, plan=plan)
+    if trusted is not None and verification is not None:
+        queue_evidence.write_keys(verification, commit=commit, keys=checked)
+    return trusted
 
 
-def outcome_plan(shell: Shell, *, commit: str) -> int:
-    found = plan_for(shell, commit=commit)
+def outcome_plan(
+    shell: Shell,
+    *,
+    commit: str,
+    verification: Path | None,
+) -> int:
+    found = plan_for(shell, commit=commit, verification=verification)
     if found is None:
         return 2
     _ = shell.write(plan_json(found))
@@ -1104,6 +1136,12 @@ def parser() -> ArgumentParser:
         help="emit the complete verification keys at a clean checkout's commit",
     )
     _ = planning.add_argument("commit", help="the full object ID of HEAD")
+    _ = planning.add_argument(
+        "--verification-keys",
+        type=Path,
+        metavar="FILE",
+        help="also write the keys checked by verify without aggregate mutation keys",
+    )
     mutating = commands.add_parser(
         "mutate",
         help="measure mutation survivors",
@@ -1152,6 +1190,7 @@ class Commanded:
     run_scope: RunScope = "full"
     parts: Iterable[str] | None = None
     commit: str = ""
+    verification_keys: Path | None = None
     proof_mode: ProofMode | None = None
     part: str = ""
     targets: Iterable[str] = ()
@@ -1196,7 +1235,12 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
             )
         case "outcome-plan":
             return owning(
-                shell, work=partial(outcome_plan, commit=command.commit)
+                shell,
+                work=partial(
+                    outcome_plan,
+                    commit=command.commit,
+                    verification=command.verification_keys,
+                ),
             )
         case "explore":
             return owning(

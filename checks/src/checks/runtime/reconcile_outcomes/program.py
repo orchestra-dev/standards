@@ -1,4 +1,5 @@
 from functools import cache
+from os import environ
 from pathlib import Path
 from re import fullmatch
 from sys import executable, stderr
@@ -22,6 +23,7 @@ from checks.runtime.merge_group_outcomes.program import (
 )
 from checks.runtime.notes import redacted
 from checks.runtime.process import run
+from checks.runtime.reconcile_outcomes import queue
 
 PR_REF: Final = r"refs/notes/librarian-outcomes-pr/([1-9][0-9]*)"
 UV: Final = (
@@ -121,8 +123,15 @@ def complete_history() -> None:
 
 
 def plan_main(path: Path, *, revision: str) -> None:
-    text = command(executable, "-I", "-m", "checks", "outcome-plan", revision)
+    verified = path.parent / "verification.json"
+    importing = environ.get("STANDARDS_IMPORT_QUEUE") == "enabled"
+    arguments = ("--verification-keys", str(verified)) if importing else ()
+    text = command(
+        executable, "-I", "-m", "checks", "outcome-plan", revision, *arguments
+    )
     _ = path.write_text(text, encoding="utf-8")
+    if importing:
+        queue.import_passes(path, verified=verified, revision=revision)
 
 
 def historical_project(worktree: Path, *, project: Path, source: Path) -> Path:

@@ -107,7 +107,14 @@ from checks.plan.selection import (
 )
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest, Standing
 from checks.plan.verdicts import explained, verdict_of
-from checks.runtime import durations, measurements, notes, pool, process
+from checks.runtime import (
+    durations,
+    measurements,
+    notes,
+    pool,
+    process,
+    queue_evidence,
+)
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
@@ -814,9 +821,7 @@ def remembered(
         keys=fresh.keys,
         commit=resolved(top(repo), revision="HEAD") or "",
         local=(
-            Outcomes(
-                repository=repo, local="refs/worktree/standards/queue-outcomes"
-            )
+            Outcomes(repository=repo, local=queue_evidence.LOCAL)
             if session.run.selection.mode == "queue"
             else None
         ),
@@ -1400,7 +1405,19 @@ def unread(unfetched: Failure | None, *, run: Run) -> FrozenList[str]:
 
 
 def finished(session: Session, *, state: State) -> int:
-    status = run_status(state.statuses, errors=state.errors)
+    status = state_status(state)
+    if (
+        status == "passed"
+        and session.run.selection.mode == "queue"
+        and session.run.environment.get(queue_evidence.DIRECTORY)
+    ):
+        queue_evidence.write_keys(
+            queue_evidence.part_file(
+                session.run.logs.parent, project=session.run.project
+            ),
+            commit=session.run.environment.get("GITHUB_SHA", ""),
+            keys=state.written,
+        )
     emit(
         session.host.write,
         record=RunResult(
@@ -1590,11 +1607,26 @@ def aggregate_mutations(
     )
 
 
+@final
+@record
+class PlanKeys:
+    verification: FrozenOrderedSet[str]
+    mutations: FrozenOrderedSet[str]
+
+
+def addresses(groups: Iterable[Iterable[Keyed]]) -> Iterator[str]:
+    return (
+        key
+        for unit in chain.from_iterable(groups)
+        for key in unit.keys.values()
+    )
+
+
 def plan_keys(
     started: Run,
     *,
     host: Host,
-) -> Result[FrozenList[str], FrozenList[str]]:
+) -> Result[PlanKeys, FrozenList[str]]:
     found = prepared(started, host=host)
     session, project = found.session, found.project
     snapshot = project.context.snapshot
@@ -1617,11 +1649,12 @@ def plan_keys(
     )
     if mutations.unknown:
         return Err(mutations.unknown)
-    units = chain.from_iterable((
-        *state.units.values(),
-        *mutations.keyed.values(),
-    ))
-    return Ok(FrozenList(key for unit in units for key in unit.keys.values()))
+    return Ok(
+        PlanKeys(
+            verification=FrozenOrderedSet(addresses(state.units.values())),
+            mutations=FrozenOrderedSet(addresses(mutations.keyed.values())),
+        )
+    )
 
 
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:

@@ -37,4 +37,4 @@ _Avoid_: gate, tier
 
 **Fix**: `checks fix [PART...]` runs the fix of each check of the parts that declares one, such as `format`, with the tools and config the check runs, and records nothing.
 
-**Verify** looks up each unit's key with `checks verify` and fails if any pass is missing. In a GitHub merge group, `checks verify --reuse-proof` accepts an exact tree proof or runs the units missing passes on the merged tree.
+**Verify** looks up each unit's key with `checks verify` and fails if any pass is missing. In a GitHub merge group, `checks verify --reuse-proof` accepts an exact tree proof or runs the units missing passes on the merged tree. The queue exports only new passes. Trusted retention validates them against the landed tree before main verification.
