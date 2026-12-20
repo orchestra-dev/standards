@@ -2,8 +2,10 @@ from os import kill
 from sys import executable
 
 import pytest
+from standards_testkit.helpers import PINS
 from std.collections import FrozenList, FrozenOrderedDict
 
+from checks.base.values import ScopeName
 from checks.plan.budget import (
     CEILING,
     FLOOR,
@@ -13,14 +15,83 @@ from checks.plan.budget import (
     budget_of,
     durations_of,
     durations_text,
+    measured_seconds,
     over_budget,
+    overrun,
     place_of,
     scaled_budget,
     span,
     took,
+    total_time,
+    unit_limit,
 )
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.process import run
+lazy from checks.plan.results import Kind
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "seconds", "limit"),
+    FrozenList((
+        ("mutation", "check", 649, 120),
+        ("typescript-fixtures", "command", 444, 300),
+        ("test", "check", 301, 300),
+        ("lint", "check", 181, 180),
+    )),
+)
+def test_a_slow_unit_names_its_duration_limit_log_and_repair(
+    name: str,
+    kind: Kind,
+    seconds: int,
+    limit: int,
+) -> None:
+    assert unit_limit(name, kind=kind, budgets=PINS.budgets) == limit
+    problem = overrun(
+        name,
+        scope=ScopeName("measure"),
+        elapsed=seconds,
+        limit=limit,
+        log="/logs/suite.log",
+    )
+    assert problem is not None
+    assert f"{name} [measure]" in problem.text
+    assert f"{seconds}s" in problem.text
+    assert f"{limit}s" in problem.text
+    assert "/logs/suite.log" in problem.text
+    assert (
+        problem.fix
+        == "run the check in process, narrow its inputs or split the unit"
+    )
+
+
+def test_a_batch_time_is_never_charged_to_each_unit() -> None:
+    first, second = ScopeName("a"), ScopeName("b")
+    measured = FrozenOrderedDict[ScopeName, int](((first, 15),))
+    assert (
+        measured_seconds(first, reported=measured, elapsed=402.0, units=2) == 15
+    )
+    assert (
+        measured_seconds(second, reported=measured, elapsed=402.0, units=2)
+        is None
+    )
+    assert measured_seconds(
+        second, reported=measured, elapsed=402.0, units=1
+    ) == pytest.approx(402.0)
+
+
+def test_wall_time_is_reported_against_an_advisory_target() -> None:
+    assert (
+        total_time(180, target=300)
+        == "180.00s elapsed, within the 300s target (report only)"
+    )
+    assert (
+        total_time(300, target=300)
+        == "300.00s elapsed, within the 300s target (report only)"
+    )
+    assert (
+        total_time(360, target=300)
+        == "360.00s elapsed, above the 300s target (report only)"
+    )
 
 
 def test_a_budget_is_four_times_the_last_run_within_its_bounds() -> None:

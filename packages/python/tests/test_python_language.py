@@ -144,7 +144,7 @@ class Fake:
     probe_status: int | None = None
     shown: str = ""
     found: str = ""
-    report: str | None = ""
+    report: str | None = "<testsuites/>"
     test_status: int = 0
     recorder_status: int = 1
     fork_status: int = 0
@@ -1540,6 +1540,17 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     )
     passing = faked(root, replace(fake, test_status=0))
     assert ran(passing, "test") == Verdict(status=Passed())
+
+
+def test_the_python_check_returns_individual_test_times(root: Path) -> None:
+    write(
+        root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
+    )
+    report = JUNIT.replace('line="0"', 'line="0" time="301.2"')
+    given = faked(root, Fake(report=report, test_status=0))
+    assert ran(given, "test").duration_by_scope == FrozenOrderedDict((
+        (ScopeName("tests/test_a.py::test_passes"), 302),
+    ))
 
 
 def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(

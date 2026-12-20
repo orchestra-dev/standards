@@ -412,6 +412,17 @@ def observations_of(
     )
 
 
+def within_budget(
+    definitions: Iterable[Definition],
+    *,
+    durations: OrderedMapping[ScopeName, int],
+    limit: int,
+) -> Iterator[Definition]:
+    return (
+        each for each in definitions if durations.get(each.scope, 0) <= limit
+    )
+
+
 def mutation_observations(
     run: MutmutRun,
     *,
@@ -472,16 +483,20 @@ def measured_scope(
             pass
         case _:
             return None
+    kept = (
+        FrozenOrderedSet(work.plan.kept)
+        if work is not None
+        else FrozenOrderedSet[str]()
+    )
     keys = FrozenList(
         key
         for key in relevant_mutants(score.definition, data=data)
         if data.exit_code_by_key.get(key) != KILLED_BY_TYPES
+        if key not in kept
     )
-    if not keys or any(
-        key not in data.durations_by_key
-        or (work is not None and key in work.plan.kept)
-        for key in keys
-    ):
+    if not keys:
+        return 0 if work is not None else None
+    if any(key not in data.durations_by_key for key in keys):
         return None
     return ceil(sum(data.durations_by_key.get(key, 0.0) for key in keys))
 

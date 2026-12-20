@@ -1,6 +1,7 @@
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
+from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
@@ -1425,6 +1426,45 @@ def test_a_check_ended_before_it_logs_names_a_log_holding_its_reason(
     assert read(work / "logs/slow.log") == f"{result.reason.text}\n"
 
 
+@pytest.mark.parametrize("seconds", FrozenList((119, 120, 121)))
+def test_only_a_mutation_within_policy_leaves_a_reusable_pass(
+    work: Path,
+    seconds: int,
+) -> None:
+    ticks = count(step=seconds)
+
+    def clock() -> float:
+        return float(next(ticks))
+
+    begun = started(
+        work,
+        fake=FakeLanguage(declared=FrozenList((check("mutation"),))),
+        selection=MUTATE,
+    )
+    found = told(
+        work, status=synced_run(begun, kept=replace(host(work), clock=clock))
+    )
+    (result,) = found.of("mutation")
+    assert result.logged == Logged(
+        log=str(work / "logs/mutation.log"), seconds=seconds
+    )
+    if seconds <= 120:
+        assert result.status == "passed"
+        assert recorded(work) == ("passed",)
+    else:
+        assert result.status == "failed"
+        assert result.reason is not None
+        assert result.reason.text == (
+            f"mutation [.] over budget, took 121s with a 120s limit. Log {work / 'logs/mutation.log'}"
+        )
+        assert result.reason.fix
+        assert recorded(work) == ()
+    repeated = told(work, status=synced_run(begun, kept=host(work)))
+    (again,) = repeated.of("mutation")
+    assert again.status == ("recorded" if seconds <= 120 else "passed")
+    assert repeated.status == 0
+
+
 def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
     mutation = Check(
         name="mutation",
@@ -1882,6 +1922,50 @@ def is_lib_py(path: PurePosixPath) -> bool:
     return path == PurePosixPath("lib.py")
 
 
+def test_a_measured_slow_function_leaves_its_siblings_pass_intact(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "lib.py", text=LIB)
+    write(project / "tests/test_a.py", text=TESTED.format(function="f"))
+    recorded_tests(project)
+
+    @defer
+    def measure(
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
+    ) -> Verdict:
+        return Verdict(
+            status=Passed(),
+            duration_by_scope=FrozenOrderedDict(
+                (item.scope, 121 if item.scope == "lib.py::f" else 120)
+                for item in definitions
+            ),
+        )
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=measure),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
+        ),
+    )
+    first = run_fake(work, fake=(mutation,), selection=MUTATE)
+    assert FrozenList(first.statuses()) == (
+        ("mutation", "lib.py::f", "failed"),
+        ("mutation", "lib.py::g", "passed"),
+    )
+    assert first.status == 1
+    assert recorded(work) == ("passed",)
+    second = run_fake(work, fake=(mutation,), selection=MUTATE)
+    assert FrozenList(second.statuses()) == (
+        ("mutation", "lib.py::g", "recorded"),
+        ("mutation", "lib.py::f", "failed"),
+    )
+
+
 def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     work: Path,
 ) -> None:
@@ -1901,7 +1985,7 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict.of({
-                ScopeName("lib.py::f"): 601
+                ScopeName("lib.py::f"): 120
             })
             if len(seen.seen()) == 1
             else FrozenOrderedDict(),
@@ -1919,7 +2003,9 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     )
     for _ in range(3):
         assert FrozenList(
-            run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+            run_fake(
+                work, fake=(mutation,), selection=MUTATE, ceiling=720
+            ).statuses()
         ) == (
             ("mutation", "lib.py::f", "passed"),
             ("mutation", "lib.py::g", "passed"),
@@ -2078,7 +2164,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict.of({
-                ScopeName("lib.py::f"): 601
+                ScopeName("lib.py::f"): 120
             }),
         )
 
@@ -2573,6 +2659,58 @@ def split_on_timeout(
             raise OverBudgetError(ended=FrozenList())
         case _:
             return Verdict(status=Passed())
+
+
+def test_a_long_scoped_batch_without_timings_measures_each_unit(
+    work: Path,
+) -> None:
+    write_tested(work / "project")
+    recorded_tests(work / "project")
+    elapsed = Spy[int]()
+
+    def clock() -> float:
+        return float(sum(elapsed.seen()))
+
+    @defer
+    def mutated(
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
+    ) -> Verdict:
+        match definitions:
+            case [one]:
+                elapsed.record(119 if one.scope == "lib.py::f" else 121)
+            case _:
+                elapsed.record(240)
+        return Verdict(status=Passed())
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=mutated),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
+        ),
+    )
+    begun = started(
+        work,
+        fake=FakeLanguage(declared=FrozenList((mutation,))),
+        selection=MUTATE,
+    )
+    kept = replace(host(work), clock=clock)
+    found = told(work, status=synced_run(begun, kept=kept))
+    assert elapsed.seen() == (240, 119, 121)
+    assert FrozenList(found.statuses()) == (
+        ("mutation", "lib.py::f", "passed"),
+        ("mutation", "lib.py::g", "failed"),
+    )
+    assert recorded(work) == ("passed",)
+    again = told(work, status=synced_run(begun, kept=kept))
+    assert FrozenList(again.statuses()) == (
+        ("mutation", "lib.py::f", "recorded"),
+        ("mutation", "lib.py::g", "failed"),
+    )
+    assert elapsed.seen() == (240, 119, 121, 121)
 
 
 def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:

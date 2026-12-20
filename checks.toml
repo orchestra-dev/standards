@@ -96,6 +96,12 @@ path = "packages/typescript/tests/test_typescript_fixtures.py"
 [[e2e]]
 path = "checks/tests/test_installed_wheels.py"
 
+[budgets]
+fast = 180
+slow = 300
+mutation = 120
+gate = 300
+
 [tools]
 RUST = { version = "nightly-2026-11-25", install = "rustup toolchain install {} --component clippy,rustfmt,rust-analyzer,rustc-dev,llvm-tools-preview --target wasm32v1-none" }
 NEXTEST = { version = "0.9.152", install = "cargo install --locked cargo-nextest@{}" }
