@@ -42,7 +42,7 @@ root_packages = ["standards_rust", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_rust"]
-layers = ["__main__", "languages", "rules"]
+layers = ["__main__", "cli", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

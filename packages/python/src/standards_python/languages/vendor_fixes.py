@@ -1,11 +1,11 @@
 from dataclasses import field, replace
-from functools import reduce
+from functools import partial, reduce
 from pathlib import PurePosixPath
 from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Iterator
 
+import std.effect
 from checks.base.values import Verdict
-from checks.languages.judging import undecoded
 from checks.languages.scanning import Scan, rules_fixed, scan_report, unexcepted
 from checks.runtime.decoder import decode_data
 from std import result
@@ -19,9 +19,9 @@ from std.collections import (
     OrderedSet,
     grouped,
 )
+from std.effect import threaded
 from std.record import record
-from std.result import Err, Steps, do
-from std.runtime import run
+from std.result import Steps, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.declaration import Context
@@ -130,71 +130,63 @@ def kept_displays(
     )
 
 
+def write_problem(error: OSError) -> Malformed:
+    return Malformed(message=str(error))
+
+
+@std.effect.do
 def fix_displays(
     context: Context,
     *,
     scan: Scan,
     protected: OrderedMapping[PurePosixPath, OrderedSet[tuple[int, int]]],
     texts: OrderedMapping[PurePosixPath, bytes],
-) -> Verdict | None:
+) -> std.effect.Steps[None, Verdict | Malformed]:
     if not protected:
         return None
-    match scan_report(
-        context,
-        report_suffix="vendor-fix",
-        scan=replace(scan, files=FrozenOrderedSet(protected)),
-        selected=("--filter", f"^{IMMUTABLE_LITERALS}$"),
-    ):
-        case Err(error):
-            return error
-        case report:
-            pass
-
-    match changes(report.value, texts=texts, protected=protected):
-        case Err(error):
-            return undecoded(context, check="rules", error=error)
-        case changed:
-            pass
-    match run(
-        write_changes(context.project, originals=texts, changes=changed.value),
-        core_limit=1,
-    ):
-        case Err(error):
-            return undecoded(
-                context, check="rules", error=Malformed(message=str(error))
-            )
-        case _:
-            return None
+    report = yield from threaded(
+        partial(
+            scan_report,
+            context,
+            report_suffix="vendor-fix",
+            scan=replace(scan, files=FrozenOrderedSet(protected)),
+            selected=("--filter", f"^{IMMUTABLE_LITERALS}$"),
+        )
+    )
+    changed = yield from changes(report, texts=texts, protected=protected)
+    _ = yield from write_changes(
+        context.project, originals=texts, changes=changed
+    ).failing_as(write_problem)
+    return None
 
 
+@std.effect.do
 def fixed(
     context: Context,
     *,
     scans: OrderedSequence[Scan],
     exceptions: Exceptions,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Verdict | Malformed]:
     general = next(iter(scans))
     files = FrozenList(
         unexcepted(
             IMMUTABLE_LITERALS, files=general.files, exceptions=exceptions
         )
     )
-    match run(read_sources(context.project, files=files), core_limit=1):
-        case Err(error):
-            return undecoded(context, check="rules", error=error)
-        case read:
-            pass
-    protected = FrozenOrderedDict(kept_displays(read.value))
-    failure = fix_displays(
-        context, scan=general, protected=protected, texts=read.value
+    texts = yield from read_sources(context.project, files=files)
+    protected = FrozenOrderedDict(kept_displays(texts))
+    _ = yield from fix_displays(
+        context, scan=general, protected=protected, texts=texts
     )
-    if failure is not None:
-        return failure
-    return rules_fixed(
-        context,
-        scans=scans,
-        exceptions=exceptions,
-        excluded=FrozenOrderedDict((
-            (IMMUTABLE_LITERALS, FrozenOrderedSet(protected)),
-        )),
+    verdict = yield from threaded(
+        partial(
+            rules_fixed,
+            context,
+            scans=scans,
+            exceptions=exceptions,
+            excluded=FrozenOrderedDict((
+                (IMMUTABLE_LITERALS, FrozenOrderedSet(protected)),
+            )),
+        )
     )
+    return verdict

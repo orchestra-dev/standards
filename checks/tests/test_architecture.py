@@ -4,6 +4,7 @@ import pytest
 from standards_testkit.helpers import ok
 from standards_testkit.shells import shell
 from standards_testkit.worktrees import tracked_project
+from std import runtime
 from std.collections import FrozenOrderedDict
 from std.result import Err, Ok
 from std.schema import Malformed
@@ -36,9 +37,9 @@ def test_architecture_draws_importer_to_imported_and_collapses_core(
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example_app"\n',
     )
-    first = diagram(tmp_path)
+    first = runtime.run(diagram(tmp_path))
     assert isinstance(first, Ok)
-    assert first == diagram(tmp_path)
+    assert first == runtime.run(diagram(tmp_path))
     assert "subgraph interfaces" in first.value
     assert "subgraph application" in first.value
     assert (
@@ -74,18 +75,20 @@ def test_rewriting_and_checking_a_diagram_share_the_same_source(
     )
     readme = root / "README.md"
     scope = scope_of((PurePosixPath("README.md"),), prefix=PurePosixPath())
-    assert ok(generate(root, name="architecture")) == ("README.md",)
+    assert ok(runtime.run(generate(root, name="architecture"))) == (
+        "README.md",
+    )
     first = readme.read_bytes()
-    assert ok(generate(root, name="architecture")) == ()
+    assert ok(runtime.run(generate(root, name="architecture"))) == ()
     assert readme.read_bytes() == first
-    assert ok(budgeted(root, scope=scope)).status == 0
-    current = ok(markdown_digest(root, scope=scope))
+    assert ok(runtime.run(budgeted(root, scope=scope))).status == 0
+    current = ok(runtime.run(markdown_digest(root, scope=scope)))
 
     _ = (root / module).write_text("")
-    assert ok(markdown_digest(root, scope=scope)) != current
+    assert ok(runtime.run(markdown_digest(root, scope=scope))) != current
     assert any(
         "checks generate architecture" in finding.message
-        for finding in ok(budgeted(root, scope=scope)).findings
+        for finding in ok(runtime.run(budgeted(root, scope=scope))).findings
     )
     assert readme.read_bytes() == first
 
@@ -121,7 +124,7 @@ def test_architecture_requires_a_valid_root_package(tmp_path: Path) -> None:
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example.invalid"\n'
     )
-    assert diagram(tmp_path) == Err(
+    assert runtime.run(diagram(tmp_path)) == Err(
         Malformed(
             message="architecture requires [tool.importlinter] root_package"
         )
@@ -135,7 +138,7 @@ def test_architecture_reports_a_sources_syntax_error(tmp_path: Path) -> None:
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example_app"\n'
     )
-    match diagram(tmp_path):
+    match runtime.run(diagram(tmp_path)):
         case Err(Malformed(message=message)):
             assert message.startswith(
                 "architecture could not scan example_app:"
@@ -143,3 +146,48 @@ def test_architecture_reports_a_sources_syntax_error(tmp_path: Path) -> None:
             assert "Syntax error" in message
         case _:
             pytest.fail("expected the invalid package to fail")
+
+
+def test_generating_a_diagram_is_deferred_until_the_command_runs(
+    tmp_path: Path,
+) -> None:
+    root = tracked_project(
+        tmp_path / "project",
+        files=FrozenOrderedDict.of({
+            "README.md": web_fixture(
+                "test_architecture/rewriting-and-checking-a-diagram-share-the-same-source-root.html"
+            )
+            + "old\n"
+            + web_fixture(
+                "test_architecture/rewriting-and-checking-a-diagram-share-the-same-source-root-3.html"
+            ),
+            "pyproject.toml": '[tool.importlinter]\nroot_package = "example"\n',
+            "example/__init__.py": "",
+        }),
+    )
+    readme = root / "README.md"
+    before = readme.read_bytes()
+    pending = generate(root, name="architecture")
+    assert readme.read_bytes() == before
+    assert ok(runtime.run(pending)) == ("README.md",)
+    assert b"old" not in readme.read_bytes()
+
+
+def test_a_broken_source_link_is_reported_before_trying_another_root(
+    tmp_path: Path,
+) -> None:
+    package = tmp_path / "src" / "example"
+    package.mkdir(parents=True)
+    marker = package / "__init__.py"
+    marker.symlink_to(marker.name)
+    flat = tmp_path / "example"
+    flat.mkdir()
+    _ = (flat / "__init__.py").write_text("")
+    _ = (tmp_path / "pyproject.toml").write_text(
+        '[tool.importlinter]\nroot_package = "example"\n'
+    )
+    match runtime.run(diagram(tmp_path)):
+        case Err(Malformed(message=message)):
+            assert str(marker) in message
+        case _:
+            pytest.fail("the input error must stop discovery")

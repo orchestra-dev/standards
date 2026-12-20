@@ -5,6 +5,7 @@ import pytest
 from checks.base.values import Failed, Finding, Reason, Verdict
 from checks.plan.selection import Selection
 from checks.runtime.markup import decode_xml
+from checks.runtime.runner import defer
 from standards_testkit.helpers import ok
 from standards_testkit.runner import (
     FakeLanguage,
@@ -36,6 +37,7 @@ NEXTEST: Final = (
 )
 
 
+@defer
 def nextest(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
     credited = ok(
         passed(

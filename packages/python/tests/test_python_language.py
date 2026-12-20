@@ -31,6 +31,7 @@ from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.runner import completed
 from librarian.core.hermetic import EnvironmentFailed, TreeRun
 from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
@@ -49,7 +50,7 @@ from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import units
+from standards_python.languages import profiles, units
 from standards_python.languages.hermetic import failed_start
 from standards_python.languages.mutation_fates import MUTATION_WORKSPACE
 from standards_python.languages.python import (
@@ -65,6 +66,7 @@ from standards_python.languages.python import (
     formatted_text,
     locked,
     mutated,
+    rules_rewritten,
 )
 from standards_python.rules.drift import PYTHON_STANDARD
 from standards_python.rules.tool_config import RUFF_EXCLUDED
@@ -1596,7 +1598,7 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     junit = (given.logs / "test.xml").as_posix()
     assert tested == (
         f"{RELEASE_COMMAND} --rootdir={root} "
-        "-p standards_python.languages.pytest_recording "
+        "-p standards_python.pytest_recording "
         "-m "
         " --standards-hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
@@ -2186,3 +2188,35 @@ def test_the_runtime_fixer_keeps_assignments_that_install_a_schema(
     *_, command = calls(root)
     assert "--unfixable B010" in command
     assert "--fix" in command
+
+
+def test_rewrite_uses_the_manifest_at_execution(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": "numbers = [1]\n",
+            "pyproject.toml": "",
+        }),
+    )
+    given = faked(root, Fake())
+    work = rules_rewritten(given, files=FrozenList((PurePosixPath("a.py"),)))
+    assert not calls(root)
+    _ = (root / "pyproject.toml").write_text("[invalid")
+    verdict = completed(work)
+    assert isinstance(verdict.status, Failed)
+    assert not calls(root)
+    assert (root / "a.py").read_text() == "numbers = [1]\n"
+
+
+def test_the_installed_profile_is_required_and_part_settings_are_optional(
+    root: Path,
+) -> None:
+    assert profiles.core_settings(root, part=PurePosixPath("missing")) is None
+    with pytest.raises(FileNotFoundError):
+        _ = profiles.teaching(
+            root,
+            configs=(),
+            core_configs=(),
+            profile="missing.toml",
+            guided=FrozenOrderedDict(),
+        )

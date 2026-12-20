@@ -56,7 +56,7 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
 from checks.runtime.pool import granted
 from checks.runtime.process import appended, captured, invoked, kept
-from checks.runtime.runner import log_of
+from checks.runtime.runner import defer, log_of
 from librarian.core.digests import content_digest
 from std.codec import json
 from std.collections import (
@@ -1733,7 +1733,9 @@ def rule_check(
         run=library_verdicts(layered).get(
             check,
             Whole(
-                run=partial(row.judge, libraries=libraries, selected=libraries),
+                run=partial(
+                    defer(row.judge), libraries=libraries, selected=libraries
+                ),
             ),
         ),
         checkers=checkers_of(row.judge),
@@ -1823,6 +1825,8 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
             )
         ),
     )
+    if existing(context, names=(MANIFEST.as_posix(),)) is None:
+        return keyed
     return resolved_rules.with_analysis(
         keyed, context=context, scans=rule_scans
     )
@@ -1856,12 +1860,12 @@ def checks(context: Context) -> FrozenList[Check]:
             for check in repository_checks(
                 context,
                 policy=partial(
-                    policies.policed,
+                    defer(policies.policed),
                     standard=STANDARD_POLICY,
                     decoders=DECODERS,
                 ),
                 scan=partial(
-                    scanning.scanned,
+                    defer(scanning.scanned),
                     scans=rule_scans,
                     policy=scanning.ScanPolicy(allowed=allowed_macro),
                 ),
@@ -1887,7 +1891,7 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="lint",
-            run=linted,
+            run=defer(linted),
             checkers=checkers_of(linted),
             units=LINT,
             options=CheckOptions(toolchain=Toolchain.PINNED),
@@ -1904,7 +1908,7 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="test",
-            run=partial(nextested, check="test"),
+            run=partial(defer(nextested), check="test"),
             checkers=checkers_of(nextested),
             units=CRATES,
             tools=FrozenList(("NEXTEST",)),
@@ -1916,7 +1920,7 @@ def checks(context: Context) -> FrozenList[Check]:
             (
                 Check(
                     name="doctest",
-                    run=Whole(run=doctested),
+                    run=Whole(run=defer(doctested)),
                     checkers=checkers_of(doctested),
                     units=CRATES,
                     options=CheckOptions(
@@ -1929,7 +1933,7 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="mutation",
-            run=mutated,
+            run=defer(mutated),
             checkers=checkers_of(mutated),
             units=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),
@@ -1946,13 +1950,13 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="unused-dependencies",
-            run=Whole(run=unused_dependencies),
+            run=Whole(run=defer(unused_dependencies)),
             checkers=checkers_of(unused_dependencies),
             tools=FrozenList(("CARGO_MACHETE",)),
         ),
         Check(
             name=UNUSED_PUBLIC,
-            run=Whole(run=unused_public_items),
+            run=Whole(run=defer(unused_public_items)),
             checkers=checkers_of(unused_public_items),
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),

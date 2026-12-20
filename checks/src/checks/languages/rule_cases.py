@@ -26,7 +26,7 @@ from checks.plan.skills import Unguided, unguided_line
 from checks.plan.units import WHOLE, config_names
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.process import appended
-from checks.runtime.runner import log_of
+from checks.runtime.runner import defer, log_of
 lazy from checks.plan.declaration import Context
 
 RULE_CASES: Final = "rule-cases"
@@ -146,7 +146,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
     return FrozenList((
         Check(
             name=RULE_CASES,
-            run=Whole(run=partial(cased, selected=rules)),
+            run=Whole(run=partial(defer(cased), selected=rules)),
             checkers=checkers_of(cased),
             tools=FrozenList(("AST_GREP",)),
             units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),

@@ -1,6 +1,6 @@
 from dataclasses import field
 from enum import Enum, auto
-from typing import Final, Protocol, assert_never, final, override
+from typing import Final, Never, Protocol, assert_never, final, override
 lazy from collections.abc import Callable, Iterable
 lazy from pathlib import PurePosixPath
 
@@ -28,6 +28,7 @@ lazy from librarian.core.probes import Scan
 lazy from librarian.core.tree import RepoPath
 lazy from librarian.core.units import Subject, Unit
 lazy from std.collections import OrderedMapping
+lazy from std.effect import Effect, Scope
 
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import ScopeName
@@ -140,7 +141,7 @@ class PartScope(Enum):
 
 
 class ProjectDigest(Protocol):
-    def __call__(self) -> Key | None: ...
+    def __call__(self) -> Effect[Key | None, Never, Scope]: ...
 
 
 @final

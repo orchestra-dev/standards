@@ -1,4 +1,4 @@
-from standards_typescript.languages.tsgolint import main
+from standards_typescript.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

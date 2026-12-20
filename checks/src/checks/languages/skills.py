@@ -45,6 +45,7 @@ from checks.plan.skills import (
 )
 from checks.plan.units import WHOLE
 from checks.rules.repository.guidance import GUIDED
+from checks.runtime.runner import defer
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.pins import PinName
@@ -495,7 +496,7 @@ def skills_check(
         name=SKILLS_CHECK,
         run=worktree_step(
             context,
-            step=partial(skills_drifted, loaders=loaders),
+            step=partial(defer(skills_drifted), loaders=loaders),
         ),
         checkers=checkers_of(skills_drifted),
         units=WHOLE,

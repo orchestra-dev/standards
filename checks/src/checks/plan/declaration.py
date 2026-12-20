@@ -62,7 +62,7 @@ class Timing(Enum):
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
-type CheckWork = Verdict | Effect[Verdict, Never, Scope]
+type CheckWork = Effect[Verdict, Never, Scope]
 type WholeStep = Callable[[Context], CheckWork]
 type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]
 

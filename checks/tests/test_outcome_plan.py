@@ -22,6 +22,7 @@ from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Context, Whole
 from checks.plan.units import PerFile, Units
 from checks.runtime.git import git, repository, resolved
+from checks.runtime.runner import defer
 from checks.runtime.stream import CheckLine
 lazy from checks.runtime.package import Loader
 
@@ -264,6 +265,7 @@ def fixture_checks(*checks: Check) -> OrderedMapping[str, Loader]:
     })
 
 
+@defer
 def run_mutation(_: Context) -> Verdict:
     return Verdict(status=Passed())
 

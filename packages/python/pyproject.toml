@@ -44,7 +44,7 @@ root_packages = ["standards_python", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_python"]
-layers = ["(__main__)", "languages", "rules"]
+layers = ["(__main__) | pytest_recording", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

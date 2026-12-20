@@ -1,9 +1,10 @@
 from functools import cache, partial
 from json import dumps
 from pathlib import Path, PurePosixPath
-from typing import Protocol, final
+from typing import Never, Protocol, final
 lazy from collections.abc import Iterable
 
+import std.effect
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from librarian.core.python_bindings import ModuleName, ModuleSource
@@ -13,6 +14,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.effect import Effect, threaded
 from std.files import write_bytes
 from std.record import error, record
 from std.result import (
@@ -24,9 +26,7 @@ from std.result import (
     collected,
     do,
     raised,
-    value,
 )
-from std.runtime import run
 from std.schema import Malformed
 
 from checks.base.imports import parsed_module
@@ -35,9 +35,9 @@ from checks.languages import architecture
 from checks.languages.checkout import scoped, unworked, worktree_step
 from checks.languages.judging import (
     checkers_of,
+    judged,
     readable,
     readable_texts,
-    ruled,
 )
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Check
@@ -154,21 +154,21 @@ def link_texts(
     return Links(texts=sources | targets, references=references)
 
 
-@do
-def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
-    links = yield from link_texts(root, scope=scope)
+@std.effect.do
+def linked(root: Path, *, scope: Scope) -> std.effect.Steps[Outcome, Malformed]:
+    links = yield from threaded(partial(link_texts, root, scope=scope))
     return summarized(
         doc_links.findings(scope, texts=links.texts)
         + FrozenList(symbols.findings(links.references)),
     )
 
 
-@do
+@std.effect.do
 def generated_bodies(
     folder: Path,
     *,
     texts: Iterable[str],
-) -> Steps[FrozenOrderedDict[str, str], Malformed]:
+) -> std.effect.Steps[FrozenOrderedDict[str, str], Malformed]:
     if not any(
         generated.uses(text, name=generated.ARCHITECTURE) for text in texts
     ):
@@ -186,9 +186,13 @@ class Documents:
     generated: FrozenOrderedDict[str, str]
 
 
-@do
-def documents(root: Path, *, scope: Scope) -> Steps[Documents, Malformed]:
-    allowed = yield from markdown_paths_at(root)
+@std.effect.do
+def documents(
+    root: Path,
+    *,
+    scope: Scope,
+) -> std.effect.Steps[Documents, Malformed]:
+    allowed = yield from threaded(partial(markdown_paths_at, root))
     specs = allowed.specs if isinstance(allowed.specs, Specs) else None
     fixtures = allowed.fixtures or FrozenList()
     paths = (
@@ -196,7 +200,7 @@ def documents(root: Path, *, scope: Scope) -> Steps[Documents, Malformed]:
         for path in scope.sources
         if markdown.judged(path, specs=specs, fixtures=fixtures)
     )
-    texts = yield from readable_texts(root, paths=paths)
+    texts = yield from threaded(partial(readable_texts, root, paths=paths))
     bodies = yield from generated_bodies(
         root / scope.prefix, texts=texts.values()
     )
@@ -205,8 +209,12 @@ def documents(root: Path, *, scope: Scope) -> Steps[Documents, Malformed]:
     )
 
 
-@do
-def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+@std.effect.do
+def budgeted(
+    root: Path,
+    *,
+    scope: Scope,
+) -> std.effect.Steps[Outcome, Malformed]:
     source = yield from documents(root, scope=scope)
     return markdown.budgeted(
         source.texts,
@@ -237,9 +245,15 @@ def unreadable_repository(failure: GitFailure) -> Malformed:
     return Malformed(message=failure.message)
 
 
-@do
-def generate(folder: Path, *, name: str) -> Steps[FrozenList[str], Malformed]:
-    taken = yield from worktree(folder).failing_as(unreadable_repository)
+@std.effect.do
+def generate(
+    folder: Path,
+    *,
+    name: str,
+) -> std.effect.Steps[FrozenList[str], Malformed]:
+    taken = yield from threaded(partial(worktree, folder)).failing_as(
+        unreadable_repository
+    )
     scope = scope_of(
         (
             entry.path
@@ -261,72 +275,72 @@ def generate(folder: Path, *, name: str) -> Steps[FrozenList[str], Malformed]:
     return written
 
 
-@do
+@std.effect.do
 def write_generated(
     folder: Path,
     *,
     files: OrderedMapping[PurePosixPath, str],
-) -> Steps[FrozenList[str], Malformed]:
+) -> std.effect.Steps[FrozenList[str], Malformed]:
     for path, text in files.items():
-        match run(
-            write_bytes(folder / path, text.encode(), mode="replace"),
-            core_limit=1,
+        match (
+            yield from write_bytes(
+                folder / path, text.encode(), mode="replace"
+            ).merged()
         ):
-            case Err(error):
+            case OSError() as error:
                 yield from Err(Malformed(message=f"{path}: {error}"))
             case _:
                 pass
     return FrozenList(str(path) for path in files)
 
 
-@do
-def defined(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+@std.effect.do
+def defined(
+    root: Path,
+    *,
+    scope: Scope,
+) -> std.effect.Steps[Outcome, Malformed]:
     return glossary.run(
         scope,
         texts=(
-            yield from readable_texts(root, paths=glossary.documents(scope))
+            yield from threaded(
+                partial(readable_texts, root, paths=glossary.documents(scope))
+            )
         ),
     )
 
 
-class ScopeJudge(Protocol):
+class DocumentStep[T](Protocol):
     @staticmethod
-    def __call__(
-        root: Path,
-        /,
-        *,
-        scope: Scope,
-    ) -> Result[Outcome, Malformed]: ...
+    def __call__(root: Path, /, *, scope: Scope) -> Effect[T, Malformed]: ...
 
 
-@do
-def scope_judged(
-    judge: ScopeJudge,
+@std.effect.do
+def scope_judged[T](
+    judge: DocumentStep[T],
     *,
     context: Context,
     taken: Snapshot,
-) -> Steps[Outcome, Malformed]:
-    scope = yield from scoped(context, taken=taken)
-    outcome = yield from judge(taken.root, scope=scope)
-    return outcome
+) -> std.effect.Steps[T, Malformed]:
+    scope = yield from threaded(partial(scoped, context, taken=taken))
+    result = yield from judge(taken.root, scope=scope)
+    return result
 
 
-def documented(context: Context, *, check: str, judge: ScopeJudge) -> Verdict:
+@std.effect.effect
+async def documented(
+    context: Context,
+    *,
+    check: str,
+    judge: DocumentStep[Outcome],
+) -> Result[Verdict, Never]:
     match context.snapshot:
         case Err(error):
-            return unworked(error)
+            return Ok(unworked(error))
         case returned:
             taken = returned.value
-    return ruled(
-        context,
-        check=check,
-        judge=partial(
-            scope_judged,
-            judge,
-            context=context,
-            taken=taken,
-        ),
-    )
+    result = await scope_judged(judge, context=context, taken=taken)
+    return await threaded(partial(judged, context, check=check, result=result))
 
 
 def documents_digest(
@@ -351,9 +365,13 @@ def documents_digest(
     )
 
 
-@do
-def linked_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
-    links = yield from link_texts(root, scope=scope)
+@std.effect.do
+def linked_digest(
+    root: Path,
+    *,
+    scope: Scope,
+) -> std.effect.Steps[Key, Malformed]:
+    links = yield from threaded(partial(link_texts, root, scope=scope))
     found = links.texts
     reached = FrozenOrderedSet(
         target.path
@@ -377,16 +395,26 @@ def linked_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
     )
 
 
-@do
-def glossary_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
+@std.effect.do
+def glossary_digest(
+    root: Path,
+    *,
+    scope: Scope,
+) -> std.effect.Steps[Key, Malformed]:
     paths = glossary.documents(scope)
     return documents_digest(
-        scope, paths=paths, found=(yield from readable_texts(root, paths=paths))
+        scope,
+        paths=paths,
+        found=(yield from threaded(partial(readable_texts, root, paths=paths))),
     )
 
 
-@do
-def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
+@std.effect.do
+def markdown_digest(
+    root: Path,
+    *,
+    scope: Scope,
+) -> std.effect.Steps[Key, Malformed]:
     source = yield from documents(root, scope=scope)
     return documents_digest(
         scope,
@@ -406,33 +434,21 @@ def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
     )
 
 
-class DocumentDigest(Protocol):
-    @staticmethod
-    def __call__(root: Path, /, *, scope: Scope) -> Result[Key, Malformed]: ...
-
-
 def documentation_digest(
     context: Context,
     *,
     taken: Snapshot,
-    digest: DocumentDigest,
-) -> Key | None:
-
-    @do
-    def projected() -> Steps[Key, Malformed]:
-        scope = yield from scoped(context, taken=taken)
-        key = yield from digest(taken.root, scope=scope)
-        return key
-
-    return value(projected() | Ok(None))
+    digest: DocumentStep[Key],
+) -> Effect[Key | None]:
+    return scope_judged(digest, context=context, taken=taken) | Ok(None)
 
 
 def documentation_check(
     context: Context,
     *,
     name: str,
-    judge: ScopeJudge,
-    digest: DocumentDigest,
+    judge: DocumentStep[Outcome],
+    digest: DocumentStep[Key],
 ) -> Check:
     step = partial(documented, check=name, judge=judge)
     taken = context.snapshot

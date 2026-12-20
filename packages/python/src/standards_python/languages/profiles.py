@@ -1,6 +1,7 @@
 from pathlib import Path, PurePosixPath
 lazy from collections.abc import Iterable, Iterator
 
+from checks.languages.judging import readable
 from checks.plan.skills import CoreSettings, Linter, Profile
 from checks.runtime.package import Teaching
 from std.collections import (
@@ -9,13 +10,10 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.files import read_bytes
 from std.result import Ok, raised
-from std.runtime import run
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.guidance import Guided
 
-from standards_python.languages.files import read_regular
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.rules.purity import PYPROJECT, core_modules
 lazy from standards_python.rules.pyproject import Basedpyright, Ruff
@@ -75,26 +73,26 @@ def teaching(
     guided: OrderedMapping[RuleId, Guided],
 ) -> Teaching:
     path = home / profile
+    source = raised(readable(home, path=PurePosixPath(profile)))
+    if source is None:
+        raise FileNotFoundError(path)
     return Teaching(
         configs=FrozenList((home / config).as_posix() for config in configs),
         core_configs=FrozenList(
             (home / config).as_posix() for config in core_configs
         ),
         guided=FrozenOrderedDict(guided.items()),
-        profiles=FrozenList(
-            profiles(raised(run(read_bytes(path), core_limit=1)).decode())
-        ),
+        profiles=FrozenList(profiles(source)),
         sources=FrozenList((path.as_posix(),)),
     )
 
 
 def core_settings(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
     source = part / PYPROJECT
-    path = root / source
-    contents = raised(run(read_regular(path), core_limit=1))
+    contents = raised(readable(root, path=source))
     if contents is None:
         return None
-    match decode_pyproject(contents.decode()):
+    match decode_pyproject(contents):
         case Ok(found) if modules := core_modules(found):
             return CoreSettings(
                 part=part,

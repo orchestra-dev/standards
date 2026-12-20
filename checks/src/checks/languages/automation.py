@@ -22,7 +22,7 @@ from checks.plan.units import WHOLE, config_names
 from checks.plan.verdicts import FAILED, NOT_STARTED
 from checks.rules.repository import workflows
 from checks.runtime.process import captured
-from checks.runtime.runner import log_of
+from checks.runtime.runner import defer, log_of
 from checks.runtime.schemas import DECODERS, known
 lazy from checks.plan.declaration import Context
 
@@ -158,7 +158,7 @@ def workflow(context: Context) -> Check:
     steps = listed(context.snapshot, globs=STEP_FILES)
     return Check(
         name="workflows",
-        run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
+        run=Whole(run=defer(actionlint)) if steps else NO_WORKFLOWS,
         checkers=checkers_of(actionlint),
         tools=FrozenList(FETCHED.values()),
         units=replace(

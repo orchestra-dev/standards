@@ -36,6 +36,7 @@ from checks.plan.units import WHOLE
 from checks.rules.repository import script_mode
 from checks.rules.repository.script_mode import Modes
 from checks.runtime.git import scripts, shebangs, tracks_modes
+from checks.runtime.runner import defer
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import Entry, GitFailure, Snapshot
@@ -144,8 +145,8 @@ def covered(context: Context) -> Verdict:
 
 def checks(context: Context) -> Iterator[Check]:
     worktree_checks = FrozenOrderedDict[str, WholeStep]((
-        ("mode", executable),
-        ("parts", covered),
+        ("mode", defer(executable)),
+        ("parts", defer(covered)),
     ))
     return (
         Check(

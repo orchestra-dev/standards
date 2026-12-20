@@ -10,8 +10,9 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
-from typing import Final, Unpack, assert_never, final
+from typing import Final, Never, Unpack, assert_never, final
 
+import std.effect
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
 from checks.base.values import (
@@ -57,7 +58,7 @@ from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, kept, removed
-from checks.runtime.runner import log_of
+from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
 from std import result
 from std.collections import (
@@ -91,6 +92,7 @@ lazy from checks.runtime.schemas import Decoders
 from standards_python.languages import profiles, units, unused, vendor_fixes
 from standards_python.languages.coverage_context import (
     HYPOTHESIS_PLUGIN,
+    TEST_PLUGINS,
     coverage_context_stamp,
 )
 from standards_python.languages.failure_overlap_checker import analyze_overlays
@@ -968,7 +970,7 @@ def typed(
 def types(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Check:
     return Check(
         name="types",
-        run=Whole(run=partial(typed, files=files))
+        run=Whole(run=partial(defer(typed), files=files))
         if locked(context)
         else NO_LOCK,
         checkers=checkers_of(typed),
@@ -1190,11 +1192,11 @@ def tests(context: Context) -> FrozenList[Check]:
     return FrozenList((
         Check(
             name="test",
-            run=tested,
+            run=defer(tested),
             checkers=checkers_of(tested),
             units=units.TESTS,
             tools=tool_pins(context.project),
-            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
+            shipped=TEST_PLUGINS,
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
     ))
@@ -1756,11 +1758,11 @@ def mutation(
         Check(
             name="mutation",
             run=PerDefinition(
-                run=partial(mutated, shell=shell),
+                run=partial(defer(mutated), shell=shell),
                 mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
-            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
+            shipped=TEST_PLUGINS,
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
@@ -1869,26 +1871,36 @@ def scanned(
     )
 
 
+@std.effect.do
+def rewrite_sources(
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
+) -> std.effect.Steps[Verdict, Verdict | Malformed]:
+    project = yield from threaded(partial(pyproject_loaded, context.project))
+    exceptions = yield from threaded(partial(declared_exceptions, context))
+    verdict = yield from vendor_fixes.fixed(
+        context,
+        scans=rule_scans(files, declared=project),
+        exceptions=exceptions,
+    )
+    return verdict
+
+
+@std.effect.do
 def rules_rewritten(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Verdict:
-    match pyproject_loaded(context.project):
-        case Ok(project):
-            pass
-        case failure:
-            return undecoded(context, check="rules", error=failure.error)
-    match declared_exceptions(context):
-        case Ok(rule_exceptions):
-            pass
-        case failure:
-            return undecoded(context, check="rules", error=failure.error)
-    return vendor_fixes.fixed(
-        context,
-        scans=rule_scans(files, declared=project),
-        exceptions=rule_exceptions,
-    )
+) -> std.effect.Steps[Verdict, Never]:
+    match (yield from rewrite_sources(context, files=files).merged()):
+        case Malformed() as error:
+            failure = yield from threaded(
+                partial(undecoded, context, check="rules", error=error)
+            )
+            return failure
+        case verdict:
+            return verdict
 
 
 def python_rule_paths(
@@ -2339,7 +2351,9 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
 
 
 def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
-    judged = partial(checked, check=check, judge=row.judge, files=found.files())
+    judged = partial(
+        defer(checked), check=check, judge=row.judge, files=found.files()
+    )
     return Check(
         name=check,
         run=Whole(run=judged),
@@ -2398,7 +2412,7 @@ def imports(context: Context) -> FrozenList[Check]:
         isinstance(parsed, Ok)
         and shell_architecture.shell_root(parsed.value) is not None
     )
-    step = partial(imports_checked, argv=argv)
+    step = partial(defer(imports_checked), argv=argv)
     return FrozenList((
         Check(
             name="imports",
@@ -2434,11 +2448,11 @@ def checks(context: Context) -> FrozenList[Check]:
             for check in repository_checks(
                 context,
                 policy=partial(
-                    policies.policed,
+                    defer(policies.policed),
                     standard=STANDARD_POLICY,
                     decoders=DECODERS,
                 ),
-                scan=partial(scanned, files=found.files()),
+                scan=partial(defer(scanned), files=found.files()),
                 rule_config=FrozenList((
                     nearest(PYPROJECT.as_posix()),
                     units.ROLE,
@@ -2452,21 +2466,21 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="format",
-            run=Whole(run=partial(formatted, mode=Formatting.CHECK)),
+            run=Whole(run=partial(defer(formatted), mode=Formatting.CHECK)),
             checkers=checkers_of(formatted),
             units=units.FORMAT,
             tools=FrozenList(("RUFF",)),
             shipped=ruff_shipped(context),
-            fix=Whole(run=partial(formatted, mode=Formatting.FIX)),
+            fix=Whole(run=partial(defer(formatted), mode=Formatting.FIX)),
         ),
         Check(
             name="lint",
-            run=Whole(run=partial(linted, sources=found.files())),
+            run=Whole(run=partial(defer(linted), sources=found.files())),
             checkers=checkers_of(linted),
             units=units.LINT,
             tools=FrozenList(("RUFF",)),
             shipped=ruff_shipped(context),
-            fix=Whole(run=partial(relinted, sources=found.files())),
+            fix=Whole(run=partial(defer(relinted), sources=found.files())),
         ),
         types(context, files=found.files()),
         *tests(context),

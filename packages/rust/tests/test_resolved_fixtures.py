@@ -5,10 +5,13 @@ import pytest
 from checks.base.values import Failed, Passed, Reason, Verdict
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.runner import completed
 from standards_testkit import shells
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
+from std import runtime
 from std.collections import FrozenList, OrderedSequence
+from std.result import value
 
 from standards_rust.languages.resolved import checked
 from standards_rust.languages.resolved_inputs import digest
@@ -46,7 +49,7 @@ def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
             "pub fn checked(input: Input) -> Input { Ok(input?) }\n"
         ),
     )
-    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
     assert FrozenList(
         (finding.rule, finding.line) for finding in verdict.findings
     ) == FrozenList((
@@ -109,8 +112,8 @@ def test_workspace_dependency_change_rechecks_unchanged_macro_and_types(
     )
 
     given = real(tmp_path, tools=SUBPROCESSES)
-    assert checked(given).status == Passed()
-    assert checked(given).status == Passed()
+    assert completed(checked(given)).status == Passed()
+    assert completed(checked(given)).status == Passed()
 
     _ = (provider / "src/lib.rs").write_text(
         """\
@@ -118,10 +121,10 @@ pub type Saved = Option<bool>;
 #[macro_export] macro_rules! matches { ($($value:tt)*) => { false } }
 """
     )
-    verdict = checked(given)
+    verdict = completed(checked(given))
     assert isinstance(verdict.status, Failed)
     assert sites(verdict) == (("bool-storage", 2), ("construct-macro", 3))
-    assert checked(given) == verdict
+    assert completed(checked(given)) == verdict
 
 
 def sites(verdict: Verdict) -> OrderedSequence[tuple[str, int | None]]:
@@ -145,7 +148,7 @@ def test_feature_and_test_targets_provide_separate_evidence(
     _ = (tmp_path / "Cargo.toml").write_text(
         MANIFEST + "\n[features]\noptional = []\n"
     )
-    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
     assert isinstance(verdict.status, Failed)
     assert sites(verdict) == (
         ("discarded-result-error", 2),
@@ -175,7 +178,7 @@ def test_numeric_choices_report_writes_with_the_resolved_field_name(
             "}\n"
         ),
     )
-    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
     assert sites(verdict) == (
         ("numeric-choice", 7),
         ("numeric-choice", 8),
@@ -204,7 +207,7 @@ def test_trait_advice_uses_resolved_implementations(tmp_path: Path) -> None:
             "pub fn first(readings: &dyn Readings) -> u8 { readings.first() }\n"
         ),
     )
-    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
     assert sites(verdict) == (
         ("impl-trait", 3),
         ("impl-trait", 8),
@@ -288,11 +291,11 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
         MANIFEST.replace("example", "dependency")
     )
     given = real(project, tools=SUBPROCESSES)
-    derived = digest(given)
+    derived = value(runtime.run(digest(given)))
     assert derived is not None
-    assert digest(given) == derived
+    assert value(runtime.run(digest(given))) == derived
     _ = (provider / "src/lib.rs").write_text("pub fn value() -> u8 { 2 }")
-    changed = digest(given)
+    changed = value(runtime.run(digest(given)))
     assert changed is not None
     assert changed != derived
     assert not (project / "Cargo.lock").exists()
@@ -309,7 +312,7 @@ def test_missing_compiler_coverage_is_not_a_pass(tmp_path: Path) -> None:
         return SUBPROCESSES.run(request)
 
     given = real(tmp_path, tools=faked(opaque_cargo))
-    verdict = checked(given)
+    verdict = completed(checked(given))
     assert isinstance(verdict.status, Failed)
     assert verdict.status.reason is not None
     assert verdict.status.reason.text.startswith(
@@ -360,7 +363,7 @@ pub fn discarded(flag: bool) -> Unrelated {
 }
 """,
     )
-    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
     assert sites(verdict) == (("numeric-choice", 9),)
     assert any("`bytes`" in finding.message for finding in verdict.findings)
 
@@ -393,7 +396,7 @@ pub fn project(out: &mut Vec<Reading>, enabled: bool, events: &[u8]) {
 }
 """,
     )
-    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    verdict = completed(checked(real(tmp_path, tools=SUBPROCESSES)))
     assert sites(verdict) == (("numeric-choice", 14), ("numeric-choice", 16))
     audio, stored = verdict.findings
     assert "`mix.echo_enabled`" in audio.message
@@ -451,7 +454,7 @@ pub fn ignored(flag: bool) -> Unrelated { Unrelated::quantity(i64::from(flag)) }
         MANIFEST
         + '\n[dependencies]\nreadings = { path = "../measurements", package = "measurements" }\n'
     )
-    verdict = checked(real(project, tools=SUBPROCESSES))
+    verdict = completed(checked(real(project, tools=SUBPROCESSES)))
     assert sites(verdict) == (
         ("numeric-choice", 4),
         ("numeric-choice", 8),
@@ -546,5 +549,23 @@ def test_an_incomplete_cargo_description_cannot_key_a_pass(
             return unavailable
         return SUBPROCESSES.run(request)
 
-    assert digest(real(project, tools=faked(missing))) is None
+    assert (
+        value(runtime.run(digest(real(project, tools=faked(missing))))) is None
+    )
     assert not (project / "Cargo.lock").exists()
+
+
+def test_compiler_work_starts_at_the_runner(tmp_path: Path) -> None:
+    crate(tmp_path, source="pub fn count() -> u8 { 5 }")
+    marker = tmp_path / "invoked"
+
+    def unavailable(request: Invocation) -> Finished:
+        _ = marker.write_text(" ".join(request.argv))
+        return Finished(status=1)
+
+    given = real(tmp_path, tools=faked(unavailable))
+    work = checked(given)
+    assert not marker.exists()
+    result = completed(work)
+    assert isinstance(result.status, Failed)
+    assert "rustc -vV" in marker.read_text()

@@ -9,6 +9,7 @@ from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -38,6 +39,7 @@ from checks.plan.parts import UNFIT_SPECS
 from checks.plan.units import PART, ProjectedPart
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
+from checks.runtime.runner import defer
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"
@@ -72,6 +74,7 @@ def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
     assert ok(result) == FrozenOrderedDict.of({guide: "hello\n"})
 
 
+@defer
 def unpoliced(_context: Context) -> Verdict:
     return Verdict(status=Passed())
 
@@ -84,6 +87,7 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
+@defer
 def unscanned(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(status=Passed(), passed=FrozenOrderedSet(selected))
 
@@ -447,7 +451,7 @@ def test_unreadable_document_has_no_digest_and_fails_the_check(
     check = repository_check("doc-links", given)
     grain = check.units.grain
     assert isinstance(grain, ProjectedPart)
-    assert grain.digest() is None
+    assert runtime.run(grain.digest()) == Ok(None)
     result = ran(check, given=given)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None

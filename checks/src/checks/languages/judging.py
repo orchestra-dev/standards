@@ -139,8 +139,13 @@ def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
     return replace(verdict, status=Failed(reason=Reason(text=error.message)))
 
 
-def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:
-    match judge():
+def applied(
+    context: Context,
+    *,
+    check: str,
+    result: Result[Outcome, Malformed],
+) -> Outcome | Verdict:
+    match result:
         case Err(error):
             return undecoded(context, check=check, error=error)
         case found:
@@ -153,7 +158,16 @@ def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:
 
 
 def ruled(context: Context, *, check: str, judge: Judge) -> Verdict:
-    match applied(context, check=check, judge=judge):
+    return judged(context, check=check, result=judge())
+
+
+def judged(
+    context: Context,
+    *,
+    check: str,
+    result: Result[Outcome, Malformed],
+) -> Verdict:
+    match applied(context, check=check, result=result):
         case Verdict() as verdict:
             return verdict
         case outcome:
@@ -186,7 +200,7 @@ def accepted(
     check: str,
     judge: Judge,
 ) -> Outcome | Verdict:
-    match applied(context, check=check, judge=judge):
+    match applied(context, check=check, result=judge()):
         case Outcome() as outcome if outcome.status:
             return told(context, check=check, outcome=outcome)
         case returned:

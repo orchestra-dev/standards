@@ -77,6 +77,7 @@ from librarian.core.units import (
 )
 from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from librarian.shell.interfaces.library import Keys
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -86,6 +87,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record, stateful
+from std.result import value
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.selection import Selection
@@ -1058,7 +1060,7 @@ def command_keys(
 ) -> OrderedMapping[Unit, Key]:
     match inputs:
         case ProjectedPart():
-            digest = inputs.digest()
+            digest = value(runtime.run(inputs.digest(), core_limit=1))
             if digest is None:
                 return FrozenOrderedDict()
             return FrozenOrderedDict(

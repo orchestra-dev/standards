@@ -45,7 +45,7 @@ root_packages = ["standards_typescript", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_typescript"]
-layers = ["__main__", "languages", "rules"]
+layers = ["__main__", "cli", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

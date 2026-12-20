@@ -1,22 +1,16 @@
-import sys
 from asyncio import to_thread
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterator
 
 from checks.base.git_index import project, tracked
 from checks.languages.judging import readable_texts
 from checks.runtime.git import worktree
-from standards_cli.arguments import build
-from standards_cli.schema import Positional
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import effect
-from std.record import record
 from std.result import Err, Ok, Result, catching
-from std.runtime import run
 lazy from checks.base.comments import Source
 lazy from checks.base.git_index import Snapshot
-lazy from std.collections import OrderedSequence
 
 from standards_rust.languages.manifests import read_payload
 from standards_rust.rules.module_analysis import Restricted, analyze_modules
@@ -29,7 +23,6 @@ lazy from standards_rust.rules.module_analysis import (
     ModuleReport,
 )
 
-MIN_CHILDREN: Final = 2
 EXCLUDED_FOLDERS: Final = FrozenOrderedSet(("tests", "prototype", "prototypes"))
 
 
@@ -141,31 +134,6 @@ def report_text(report: ModuleReport, *, min_children: int) -> str:
         *(f"{file}: module path unverified" for file in report.unmapped_files),
     ))
     return "\n".join(lines)
-
-
-@final
-@record
-class Options:
-    project: Annotated[Path, Positional()]
-    min_children: int = MIN_CHILDREN
-
-
-def main(arguments: OrderedSequence[str]) -> int:
-    parser = build(Options, program="python -m standards_rust modules")
-    options = parser.parse(arguments)
-    if options.min_children < MIN_CHILDREN:
-        parser.program.error("--min-children must be at least 2")
-    match outcome := run(project_report(options.project), core_limit=1):
-        case Err(error):
-            _ = sys.stderr.write(f"{error}\n")
-            return 2
-        case Ok(report):
-            _ = sys.stdout.write(
-                f"{report_text(report, min_children=options.min_children)}\n"
-            )
-            return 0
-        case _:
-            assert_never(outcome)
 
 
 @effect
