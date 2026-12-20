@@ -2,7 +2,7 @@ id: too-few-public-methods
 language: python
 severity: error
 message: a class holds an `__init__` and one other method, so it is a function with extra steps
-note: "write a function that takes the constructor's arguments with the method's"
+note: "write a function that takes the constructor's arguments with the method's. A `@final` class that overrides a recognized framework hook already has the base's public interface"
 metadata:
   topic: functions
 utils:

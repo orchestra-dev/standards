@@ -10,7 +10,7 @@ from ast import (
 )
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
     FrozenList,
@@ -34,6 +34,9 @@ from standards_python.rules.vendor_literals import (
     resolved_nodes,
     source_position,
 )
+lazy from standards_python.rules.pyproject import ProjectRole
+
+type Hooks = OrderedMapping[str, OrderedSet[str]]
 
 OWN_HOOK_BASE: Final = "own-hook-base"
 STRUCTURAL_INHERITANCE: Final = "structural-inheritance"
@@ -42,14 +45,55 @@ FRAMEWORK_RULES: Final = FrozenOrderedSet((
     STRUCTURAL_INHERITANCE,
     TOO_FEW_PUBLIC_METHODS,
 ))
-FRAMEWORK_HOOKS: Final = FrozenOrderedDict.of({
-    "selectors.DefaultSelector": FrozenOrderedSet(("select",)),
-    "asyncio.SelectorEventLoop": FrozenOrderedSet((
+WIDGET_HOOKS: Final = FrozenOrderedDict.of({
+    "PySide6.QtWidgets.QWidget": FrozenOrderedSet[str]((
+        "closeEvent",
+        "mouseMoveEvent",
+        "mousePressEvent",
+        "mouseReleaseEvent",
+        "paintEvent",
+    )),
+    "PySide6.QtWidgets.QStyledItemDelegate": FrozenOrderedSet[str]((
+        "paint",
+        "sizeHint",
+    )),
+})
+RUNTIME_HOOKS: Final = WIDGET_HOOKS | FrozenOrderedDict.of({
+    "selectors.DefaultSelector": FrozenOrderedSet[str](("select",)),
+    "asyncio.SelectorEventLoop": FrozenOrderedSet[str]((
         "time",
         "shutdown_default_executor",
     )),
-    "concurrent.futures.ThreadPoolExecutor": FrozenOrderedSet(("submit",)),
+    "concurrent.futures.ThreadPoolExecutor": FrozenOrderedSet[str](("submit",)),
 })
+
+
+HOOK_PACKAGES: Final = FrozenOrderedSet((
+    "typing",
+    "typing_extensions",
+    *map(top_of, RUNTIME_HOOKS),
+))
+
+
+def shadowed(files: Iterable[PurePosixPath]) -> Iterator[str]:
+    owned = FrozenOrderedSet(map(package_of, files))
+    return (name for name in HOOK_PACKAGES if name in owned)
+
+
+def approved(
+    files: Iterable[PurePosixPath],
+    *,
+    role: ProjectRole | None,
+) -> Hooks:
+    local = FrozenOrderedSet(shadowed(files))
+    if "typing" in local or "typing_extensions" in local:
+        return FrozenOrderedDict()
+    known = RUNTIME_HOOKS if role == "runtime" else WIDGET_HOOKS
+    return FrozenOrderedDict[str, OrderedSet[str]](
+        (name, methods)
+        for name, methods in known.items()
+        if top_of(name) not in local
+    )
 
 
 def own_names(node: AST, *, package: str) -> Iterator[str]:
@@ -113,44 +157,45 @@ def has_override(
     *,
     bindings: Bindings,
 ) -> bool:
-    return any(
-        reference(decorator, bindings=bindings)
-        in {"typing.override", "typing_extensions.override"}
-        for decorator in node.decorator_list
-    )
+    match node.decorator_list:
+        case [marker]:
+            return reference(marker, bindings=bindings) in {
+                "typing.override",
+                "typing_extensions.override",
+            }
+        case _:
+            return False
 
 
-def fills_hooks(node: ClassDef, *, bindings: Bindings) -> bool:
-    if (
-        len(node.bases) != 1
-        or node.keywords
-        or not any(
-            reference(decorator, bindings=bindings) == "typing.final"
-            for decorator in node.decorator_list
-        )
-    ):
-        return False
-    hooks = FRAMEWORK_HOOKS.get(
-        reference(next(iter(node.bases)), bindings=bindings), ()
-    )
+def fills_hooks(node: ClassDef, *, bindings: Bindings, bases: Hooks) -> bool:
+    match node:
+        case ClassDef(bases=[base], keywords=[], decorator_list=[marker]):
+            if reference(marker, bindings=bindings) != "typing.final":
+                return False
+        case _:
+            return False
+    origin = reference(base, bindings=bindings)
+    hooks = bases.get(origin, ())
     methods = FrozenList(
         member
         for member in node.body
         if isinstance(member, FunctionDef | AsyncFunctionDef)
     )
-    overrides = FrozenOrderedSet(
-        method.name
-        for method in methods
-        if method.name in hooks and has_override(method, bindings=bindings)
-    )
     return (
-        bool(overrides)
-        and len(methods) == len(node.body)
+        len(methods) == len(node.body)
+        and any(method.name in hooks for method in methods)
         and all(
-            method.name in overrides
-            or method.name == "__init__"
+            method.name == "__init__"
             or (
                 method.name.startswith("_") and not method.name.startswith("__")
+            )
+            or (
+                method.name in hooks
+                and has_override(method, bindings=bindings)
+                and (
+                    origin not in WIDGET_HOOKS
+                    or isinstance(method, FunctionDef)
+                )
             )
             for method in methods
         )
@@ -161,12 +206,15 @@ def framework_headers(
     path: PurePosixPath,
     *,
     text: str,
+    bases: Hooks,
 ) -> Iterator[tuple[tuple[int, int], tuple[int, int]]]:
     tree = parse(text, filename=path.as_posix())
     lines = FrozenList(text.encode().splitlines())
     for node, bindings in resolved_nodes(tree, bindings=FrozenOrderedDict()):
         match node:
-            case ClassDef(bases=[base]) if fills_hooks(node, bindings=bindings):
+            case ClassDef(bases=[base]) if fills_hooks(
+                node, bindings=bindings, bases=bases
+            ):
                 yield (
                     source_position(node.lineno, node.col_offset, lines=lines),
                     source_position(base.lineno, base.col_offset, lines=lines),
@@ -175,16 +223,17 @@ def framework_headers(
                 pass
 
 
-def runtime_findings(
+def reported(
     matched: OrderedSequence[ast_grep.Match],
     *,
     sources: OrderedMapping[PurePosixPath, str],
+    bases: Hooks,
 ) -> Iterator[ast_grep.Match]:
     paths = FrozenOrderedSet(
         match.path for match in matched if match.rule in FRAMEWORK_RULES
     )
     headers = FrozenOrderedDict(
-        (path, FrozenList(framework_headers(path, text=text)))
+        (path, FrozenList(framework_headers(path, text=text, bases=bases)))
         for path, text in sources.items()
         if path in paths
     )

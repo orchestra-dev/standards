@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.base.ast_grep import Match
@@ -11,6 +12,7 @@ lazy from std.collections import OrderedSequence
 from standards_python.rules.banned import RuleScope, run
 from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
 from standards_python.rules.pyproject import ProjectRole
+from standards_python.rules.source import NO_PATHS
 
 PATH: Final = PurePosixPath("src/app/shell/exporters.py")
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"
@@ -161,3 +163,135 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
         scope=RuleScope(role=runtime),
     )
     assert FrozenList(finding.rule for finding in outcome.findings) == findings
+
+
+@pytest.mark.parametrize(
+    ("imports", "base", "method"),
+    FrozenList((
+        (
+            "lazy from PySide6 import QtWidgets",
+            "QtWidgets.QWidget",
+            "paintEvent",
+        ),
+        (
+            "from PySide6.QtWidgets import QWidget as Base",
+            "Base",
+            "mousePressEvent",
+        ),
+        (
+            "import PySide6.QtWidgets as widgets",
+            "widgets.QStyledItemDelegate",
+            "sizeHint",
+        ),
+        (
+            "from PySide6.QtWidgets import QStyledItemDelegate",
+            "QStyledItemDelegate",
+            "paint",
+        ),
+    )),
+)
+def test_a_stateful_widget_fills_a_documented_hook(
+    imports: str,
+    base: str,
+    method: str,
+) -> None:
+    assert not any(widget_findings(imports, base=base, method=method))
+
+
+@pytest.mark.parametrize(
+    ("imports", "method", "extra"),
+    FrozenList((
+        ("from app import QWidget", "paintEvent", ""),
+        ("from other_package import QWidget", "paintEvent", ""),
+        ("class QWidget: pass", "paintEvent", ""),
+        (
+            "from PySide6.QtWidgets import QWidget\nQWidget = local",
+            "paintEvent",
+            "",
+        ),
+        ("from PySide6.QtWidgets import QWidget", "render", ""),
+        ("from PySide6.QtWidgets import QWidget", "paint", ""),
+        (
+            "from PySide6.QtWidgets import QWidget",
+            "paintEvent",
+            "    def open(self): pass\n",
+        ),
+        (
+            "from PySide6.QtWidgets import QWidget",
+            "paintEvent",
+            "    mode = 2\n",
+        ),
+        (
+            "from PySide6.QtWidgets import QWidget",
+            "paintEvent",
+            "    def paintEvent(self): pass\n",
+        ),
+    )),
+)
+def test_a_local_or_unverified_hook_keeps_both_rules(
+    imports: str,
+    method: str,
+    extra: str,
+) -> None:
+    assert FrozenList(widget_findings(imports, method=method, extra=extra)) == (
+        "structural-inheritance",
+        "too-few-public-methods",
+    )
+
+
+def test_a_cached_file_can_shadow_a_framework_package() -> None:
+    assert FrozenList(
+        widget_findings(
+            "from PySide6.QtWidgets import QWidget",
+            unchecked=FrozenList((PurePosixPath("src/PySide6/QtWidgets.py"),)),
+        )
+    ) == ("structural-inheritance", "too-few-public-methods")
+
+
+def widget_findings(
+    imports: str,
+    *,
+    base: str = "QWidget",
+    method: str = "paintEvent",
+    extra: str = "",
+    unchecked: OrderedSequence[PurePosixPath] = NO_PATHS,
+) -> Iterator[str]:
+    source = (
+        f"{imports}\n"
+        "from typing import final as sealed, override as overrides\n"
+        "@sealed\n"
+        f"class View({base}):\n"
+        "    def __init__(self, model):\n"
+        "        super().__init__()\n"
+        "        self.model = model\n"
+        "    @overrides\n"
+        f"    def {method}(self, event):\n"
+        "        self.model.draw(event)\n"
+        f"{extra}"
+    )
+    candidates = FrozenList(
+        Match(
+            path=PATH,
+            line=imports.count("\n") + 4,
+            column=column,
+            rule=rule,
+            message="",
+            item=UNNAMED,
+        )
+        for column, rule in (
+            (10, "structural-inheritance"),
+            (0, "too-few-public-methods"),
+        )
+    )
+    outcome = run(
+        candidates,
+        sources=FrozenOrderedDict.of({PATH: source}),
+        exceptions=load(None),
+        standard=(),
+        scope=RuleScope(unchecked=FrozenList(unchecked)),
+    )
+    return (
+        item.rule
+        for item in outcome.findings
+        if item.rule in {"structural-inheritance", "too-few-public-methods"}
+    )

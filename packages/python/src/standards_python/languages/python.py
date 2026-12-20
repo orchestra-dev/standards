@@ -184,6 +184,7 @@ from standards_python.rules import (
     enum_rules,
     failure_overlap,
     failure_probes,
+    hook_bases,
     host_paths,
     immutability,
     module_sentinels,
@@ -1916,12 +1917,16 @@ def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
             pass
         case _:
             return check
+    shadowed = FrozenList(hook_bases.shadowed(files))
     return replace(
         check,
         units=replace(
             check.units,
             grain=replace(
                 rule_grain,
+                arguments=FrozenOrderedDict(
+                    (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
+                ),
                 rules=partial(python_rule_paths, shipped=rule_grain.rules),
             ),
         ),

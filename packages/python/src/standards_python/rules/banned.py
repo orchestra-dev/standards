@@ -126,13 +126,16 @@ def run(
         if scope.role == "runtime"
         else matched
     )
+    hooks = hook_bases.reported(
+        FrozenList(reported),
+        sources=sources,
+        bases=hook_bases.approved((*files, *scope.unchecked), role=scope.role),
+    )
     found = FrozenList((
         *(
             (match.path, finding(match))
             for match in vendor_literals.reported(
-                hook_bases.from_own_package(
-                    FrozenList(reported), sources=sources
-                ),
+                hook_bases.from_own_package(FrozenList(hooks), sources=sources),
                 sources=sources,
             )
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
