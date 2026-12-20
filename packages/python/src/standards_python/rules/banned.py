@@ -93,7 +93,9 @@ def io_findings(
                 judge=resource_judge(
                     layer=ResourceLayer.SHELL
                     if path in scope.shell
-                    else ResourceLayer.CORE
+                    else ResourceLayer.CORE,
+                    path=path,
+                    role=scope.role,
                 ),
             )
         )
@@ -104,10 +106,20 @@ class ResourceLayer(Enum):
     CORE = auto()
 
 
-def resource_judge(*, layer: ResourceLayer) -> Judge:
+def resource_judge(
+    *,
+    layer: ResourceLayer,
+    path: PurePosixPath,
+    role: ProjectRole | None,
+) -> Judge:
+    implementation = role == "runtime" and path == PurePosixPath(
+        "src/std/runtime.py"
+    )
+
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from judge_acquisition(node, scope)
-        yield from judge_runtime(node, scope)
+        if not implementation:
+            yield from judge_runtime(node, scope)
         if layer is ResourceLayer.SHELL:
             yield from judge_collaborator(node, scope)
 

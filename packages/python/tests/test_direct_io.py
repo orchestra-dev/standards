@@ -616,3 +616,127 @@ def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
     ):
         (violation,) = checked(unsafe, path=path, scope=runtime).findings
         assert violation.rule == "acquire-in-with"
+
+
+@pytest.mark.parametrize(
+    ("header", "operation"),
+    FrozenList((
+        ("@fx.effect\nasync def handle():", "await enter(work)"),
+        (
+            "@fx.catching(OSError)\nasync def handle():",
+            "await (work > rt.run_async)",
+        ),
+        ("@fx.effect\nasync def handle():", "await (enter < work)"),
+        ("@fx.do\ndef handle():", "rt.run_async(work)"),
+    )),
+)
+def test_std_work_already_has_a_runtime(header: str, operation: str) -> None:
+    text = (
+        "from std import effect as fx, runtime as rt\n"
+        "from std.runtime import run_async as enter\n"
+        f"{header}\n    return {operation}\n"
+    )
+    (found,) = checked(text).findings
+    assert found.rule == "nested-effect-run"
+    assert "run_async" in found.message
+    assert "await work" in found.message
+
+
+def test_external_hosts_and_shadowed_runners_do_not_prove_nested_entry() -> (
+    None
+):
+    text = """\
+from std.runtime import run_async as enter
+from std.effect import effect as wrap
+from std.result import catching
+async def callback():
+    await enter(work)
+    await (work > enter)
+    await (enter < work)
+@catching(OSError)
+async def unrelated():
+    return await enter(work)
+@wrap
+async def handle(enter):
+    await enter(work)
+    return await work
+@wrap
+async def outer():
+    async def callback():
+        return await enter(work)
+    return callback
+def shadow(wrap):
+    @wrap
+    async def f():
+        return await enter(work)
+"""
+    assert not checked(text).findings
+
+
+@pytest.mark.parametrize(
+    ("header", "worker"),
+    FrozenList((
+        (
+            "def serve():\n    with Pool(max_workers=1) as worker:\n",
+            "        worker",
+        ),
+        ("def serve(worker: Pool):\n", "    worker"),
+        ("def serve():\n    worker = Pool()\n", "    worker"),
+        ("def serve():\n", "    Pool()"),
+    )),
+)
+def test_waiting_for_a_thread_to_run_std_restarts_the_runtime(
+    header: str,
+    worker: str,
+) -> None:
+    text = (
+        "from concurrent.futures import ThreadPoolExecutor as Pool\n"
+        "from std import runtime as rt\n"
+        f"{header}{worker}.submit(rt.run, work, core_limit=1).result()\n"
+    )
+    (found,) = checked(text).findings
+    assert found.rule == "nested-effect-run"
+    assert "thread" in found.message
+    assert "startup" in found.message
+    assert not checked(
+        text, path=PurePosixPath("tests/test_runtime.py")
+    ).findings
+
+
+def test_a_blocking_handoff_requires_both_a_thread_executor_and_std_run() -> (
+    None
+):
+    text = """\
+from concurrent.futures import ThreadPoolExecutor
+from std.runtime import run
+def unrelated(worker):
+    return worker.submit(run, work).result()
+def shadowed(run):
+    with ThreadPoolExecutor() as worker:
+        return worker.submit(run, work).result()
+def local(ThreadPoolExecutor):
+    with ThreadPoolExecutor() as worker:
+        return worker.submit(run, work).result()
+def other():
+    with ThreadPoolExecutor() as worker:
+        worker.submit(service.run, work).result()
+        worker.submit(run, work)
+        worker = custom
+        worker.submit(run, work).result()
+"""
+    assert not checked(text).findings
+
+
+def test_the_runtime_implementation_still_needs_resource_ownership() -> None:
+    text = (
+        "from std.runtime import run\n"
+        "async def launch():\n"
+        "    open(path)\n"
+        "    return run(work)\n"
+    )
+    path = PurePosixPath("src/std/runtime.py")
+    scope = RuleScope(role="runtime")
+    (found,) = checked(text, path=path, scope=scope).findings
+    assert found.rule == "acquire-in-with"
+    assert len(checked(text, scope=scope).findings) == 2
+    assert len(checked(text, path=path).findings) == 2

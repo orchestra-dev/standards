@@ -69,6 +69,9 @@ def test_the_python_skill_carries_the_in_process_rules_under_their_topics(
     general, core = text.split("## In core modules")
     assert "(`guarded-vendor-calls`)" in general
     assert "(`direct-io`)" in general
+    assert "serve(server) > run" in general
+    assert "await server.run_stdio_async()" in general
+    assert "await run_async(work)" in general
     assert "(`IMM004`)" in general
     assert "(`failure-overlap`)" in general
     assert "(`record-field-value-type`)" in general

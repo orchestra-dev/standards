@@ -19,6 +19,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 CLI_MAIN: Final = RuleId("cli-main")
 DIRECT_IO: Final = RuleId("direct-io")
+MCP_RUNTIME_ENTRY: Final = RuleId("mcp-runtime-entry")
 NESTED_EFFECT_RUN: Final = RuleId("nested-effect-run")
 ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
 EFFECTS_ARE_COLLABORATORS: Final = RuleId("effects-are-collaborators")
@@ -60,6 +61,7 @@ COLLECTION_PIPELINE: Final = RuleId("collection-pipeline")
 COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
 RETRY_WITH_SCHEDULE: Final = RuleId("retry-with-schedule")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
+    MCP_RUNTIME_ENTRY,
     CHAINED_DICT_GET,
     COLLECTION_PIPELINE,
     COMPOSE_FORWARDED_STEPS,

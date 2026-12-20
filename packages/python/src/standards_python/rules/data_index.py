@@ -38,6 +38,7 @@ from ast import (
     expr,
     iter_child_nodes,
     walk,
+    withitem,
 )
 from functools import reduce
 from itertools import chain
@@ -68,6 +69,11 @@ REGEX_RESULTS: Final = FrozenOrderedDict[str, str]((
         for owner in ("re", "pattern")
         for method in ("fullmatch", "match", "search")
     ),
+))
+THREAD_POOL: Final = "instance:concurrent.futures.ThreadPoolExecutor"
+THREAD_EXECUTORS: Final = FrozenOrderedSet((
+    "concurrent.futures.ThreadPoolExecutor",
+    "concurrent.futures.thread.ThreadPoolExecutor",
 ))
 PATH_TYPE: Final = "pathlib.Path"
 PATH_TYPES: Final = FrozenOrderedSet((
@@ -179,11 +185,32 @@ def selector(node: expr | None, *, bindings: Bindings) -> str:
             return name if name in SELECTORS else ""
 
 
+def thread_pool_type(node: expr | None, *, bindings: Bindings) -> str:
+    return (
+        THREAD_POOL
+        if reference(node, bindings=bindings) in THREAD_EXECUTORS
+        else ""
+    )
+
+
+def pool_value(node: expr | None, *, bindings: Bindings) -> str:
+    match node:
+        case Call(func=constructor):
+            return thread_pool_type(constructor, bindings=bindings)
+        case _:
+            return (
+                THREAD_POOL
+                if reference(node, bindings=bindings) == THREAD_POOL
+                else ""
+            )
+
+
 def typed_binding(node: expr | None, *, bindings: Bindings) -> str:
     return (
         PATH_TYPE
         if path_type(node, bindings=bindings)
         else capability_type(node, bindings=bindings)
+        or thread_pool_type(node, bindings=bindings)
         or regex_annotation(node, bindings=bindings)
     )
 
@@ -207,6 +234,7 @@ def value_binding(node: expr | None, *, bindings: Bindings) -> str:
         PATH_TYPE
         if path_value(node, bindings=bindings)
         else selector(node, bindings=bindings)
+        or pool_value(node, bindings=bindings)
         or regex_value(node, bindings=bindings)
     )
 
@@ -264,6 +292,10 @@ def assignments(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
             value = value_binding(expression, bindings=bindings)
             yield from chain.from_iterable(
                 bound_targets(target, value=value) for target in targets
+            )
+        case withitem(context_expr=manager, optional_vars=expr() as target):
+            yield from bound_targets(
+                target, value=pool_value(manager, bindings=bindings)
             )
         case NamedExpr(target=target, value=expression):
             yield from bound_targets(

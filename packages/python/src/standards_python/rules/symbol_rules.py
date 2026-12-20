@@ -34,6 +34,7 @@ from standards_python.rules import (
     record_variants,
     report_tables,
     retry_loops,
+    runtime_entry,
     single_argument,
     specialise,
     step_composition,
@@ -119,11 +120,14 @@ def file_findings(
     if source is None:
         return
     tree, kinds = source.tree, source.kinds
-    if PYTHON_CODE.side(path) == "sources":
+    production = PYTHON_CODE.side(path) == "sources"
+    if production:
         yield from enum_rules.member_sets(
             tree, kinds=kinds, files=declarations.files
         )
+    startup = runtime_entry.findings(tree, kinds=kinds) if production else ()
     found = FrozenList((
+        *startup,
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),
         *module_sentinels.findings(tree, kinds=kinds),

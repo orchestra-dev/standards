@@ -35,7 +35,7 @@ from ast import (
     keyword,
 )
 from dataclasses import replace
-from enum import Enum, auto
+from enum import Flag, auto
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -64,6 +64,7 @@ from standards_python.rules.data_index import (
     PATH_TYPE,
     lexical_nodes,
     path_value,
+    pool_value,
     reference,
     scoped_bindings,
 )
@@ -80,9 +81,11 @@ EFFECT: Final = Guided(
 )
 COMPOSE: Final = Guided(
     note=(
-        "use `yield from work` in `@std.effect.do` or `await work` for its"
-        " Result inside an async effect. Call `std.runtime.run` at the"
-        " program entry point"
+        "use `yield from work` in `@std.effect.do` or `await work` inside an async"
+        " effect. Return the effect from synchronous helpers. Start the runtime"
+        " once at application startup with `work > run`. When an external host"
+        " owns the loop and your std version provides it, enter with"
+        " `await run_async(work)` in its callback"
     ),
     topic=Topic.FUNCTIONS,
 )
@@ -325,10 +328,21 @@ def diagnostic(node: Call, *, api: str, names: OrderedSequence[str]) -> Finding:
 type Judge = Callable[[AST, Scope], Iterator[Finding]]
 
 
-class Execution(Enum):
-    SYNC = auto()
+class Execution(Flag):
+    SYNC = 0
     ASYNC = auto()
-    STEPS = auto()
+    STD = auto()
+
+
+def std_effect(node: expr, *, bindings: Bindings) -> bool:
+    match node:
+        case Call(func=decorator):
+            return reference(decorator, bindings=bindings) in {
+                "std.effect.catching",
+                "std.effect.effect",
+            }
+        case _:
+            return reference(node, bindings=bindings) == "std.effect.effect"
 
 
 def execution(
@@ -338,12 +352,17 @@ def execution(
 ) -> Execution:
     match node:
         case AsyncFunctionDef():
+            if any(
+                std_effect(decorator, bindings=bindings)
+                for decorator in node.decorator_list
+            ):
+                return Execution.STD | Execution.ASYNC
             return Execution.ASYNC
         case FunctionDef() if any(
             reference(decorator, bindings=bindings) == "std.effect.do"
             for decorator in node.decorator_list
         ):
-            return Execution.STEPS
+            return Execution.STD
         case _:
             return Execution.SYNC
 
@@ -461,31 +480,53 @@ def scan_comprehension(
             yield from scan(child, scope=scoped)
 
 
-def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
-    if scope.execution is Execution.SYNC:
-        return
+def nested_entry(node: Call | Compare, *, scope: Scope) -> str:
     match node:
+        case Call(
+            func=Attribute(
+                value=Call(
+                    func=Attribute(value=pool, attr="submit"), args=[target, *_]
+                ),
+                attr="result",
+            )
+        ) if (
+            pool_value(pool, bindings=scope.bindings)
+            and reference(target, bindings=scope.bindings) == "std.runtime.run"
+        ):
+            return "waiting for a thread to call `std.runtime.run` starts a second runtime"
         case (
             Call(func=runner)
             | Compare(ops=[Gt()], comparators=[runner])
             | Compare(left=runner, ops=[Lt()])
         ):
-            if reference(runner, bindings=scope.bindings) == "std.runtime.run":
-                yield replace(
-                    guided_finding(
-                        node,
-                        rule=NESTED_EFFECT_RUN,
-                        message="`std.runtime.run` starts a runtime inside running work",
-                        guide=COMPOSE,
-                    ),
-                    item=item_at(scope.names),
-                )
+            name = reference(runner, bindings=scope.bindings)
+        case _:
+            return ""
+    if (name == "std.runtime.run" and scope.execution) or (
+        name == "std.runtime.run_async" and Execution.STD in scope.execution
+    ):
+        return f"`{name}` starts a runtime inside running work"
+    return ""
+
+
+def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
+    match node:
+        case Call() | Compare() if message := nested_entry(node, scope=scope):
+            yield replace(
+                guided_finding(
+                    node,
+                    rule=NESTED_EFFECT_RUN,
+                    message=message,
+                    guide=COMPOSE,
+                ),
+                item=item_at(scope.names),
+            )
         case _:
             pass
 
 
 def judge_io(node: AST, scope: Scope) -> Iterator[Finding]:
-    if scope.execution is Execution.ASYNC:
+    if Execution.ASYNC in scope.execution:
         return
     match node:
         case Call(func=callee):
