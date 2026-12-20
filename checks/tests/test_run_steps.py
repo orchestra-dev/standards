@@ -5,25 +5,27 @@ import pytest
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load, ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
 
+from checks.base.schema import Wanted, decoded
 from checks.rules.repository import run_steps
-from checks.runtime.decoder import decode_yaml
-from checks.runtime.payloads import (
-    Defaults,
-    Job,
-    Runs,
-    Step,
-    StepFile,
-    workflow,
+from checks.rules.repository.run_steps import (
+    STEP_FILE,
+    Workflow,
+    WorkflowJob,
+    WorkflowStep,
 )
-from tests.texts import workflows_run
+from tests.texts import known, workflows_run
 
 PATH: Final = PurePosixPath(".github/workflows/ci.yml")
 
 
-def findings(path: PurePosixPath, *, file: StepFile) -> FrozenList[str]:
-    return FrozenList(run_steps.findings(path, file=workflow(file)))
+def from_yaml(source: str) -> Workflow:
+    records = known(FrozenList((Wanted(schema=STEP_FILE, text=source),)))
+    return ok(decoded(records, schema=STEP_FILE, source=source))
+
+
+def findings(path: PurePosixPath, *, file: Workflow) -> FrozenList[str]:
+    return FrozenList(run_steps.findings(path, file=file))
 
 
 def named(line: str, end: str) -> str:
@@ -32,12 +34,12 @@ def named(line: str, end: str) -> str:
 
 
 def faults(script: str, shell: str | None = None) -> str:
-    step = Step(run=script, shell=shell) if shell else Step(run=script)
+    step = WorkflowStep(run=script, shell=shell)
     found = findings(
         PATH,
-        file=StepFile(
+        file=Workflow(
             jobs=FrozenOrderedDict.of({
-                "build": Job(steps=FrozenList((step,)))
+                "build": WorkflowJob(steps=FrozenList((step,)))
             }),
         ),
     )
@@ -122,15 +124,23 @@ def test_a_step_runs_under_bash_alone(shell: str) -> None:
 
 
 def test_every_place_a_shell_is_set_is_checked() -> None:
-    python = ok(decode_yaml("run:\n  shell: python\n", Defaults))
-    scripted = ok(decode_yaml("run: a | b\nshell: bash\n", Step))
-    file = StepFile(
-        defaults=python,
-        jobs=FrozenOrderedDict.of({
-            "build": Job(defaults=python, steps=FrozenList((Step(),))),
-        }),
-        runs=Runs(using="composite", steps=FrozenList((scripted,))),
-    )
+    file = from_yaml("""\
+defaults:
+  run:
+    shell: python
+jobs:
+  build:
+    defaults:
+      run:
+        shell: python
+    steps:
+      - uses: action
+runs:
+  using: composite
+  steps:
+    - run: a | b
+      shell: bash
+""")
     assert FrozenList(
         named(line, " [")
         for line in findings(PurePosixPath("action.yml"), file=file)
@@ -142,8 +152,9 @@ def test_every_place_a_shell_is_set_is_checked() -> None:
 
 
 def test_a_job_or_action_without_steps_checks_only_its_defaults() -> None:
-    python = ok(decode_yaml("run:\n  shell: python\n", Defaults))
-    file = StepFile(jobs=FrozenOrderedDict.of({"build": Job(defaults=python)}))
+    file = from_yaml(
+        "jobs:\n  build:\n    defaults:\n      run:\n        shell: python\n"
+    )
     assert FrozenList(
         named(line, " [")
         for line in findings(PurePosixPath("a.yml"), file=file)
@@ -153,25 +164,20 @@ def test_a_job_or_action_without_steps_checks_only_its_defaults() -> None:
 
 
 def test_a_composite_action_without_steps_keeps_its_runner() -> None:
-    action = decode_yaml("runs:\n  using: composite\n", StepFile)
-    assert action == Ok(StepFile(runs=Runs(using="composite")))
-    assert not findings(
-        PurePosixPath("action.yml"),
-        file=StepFile(runs=Runs(using="composite")),
-    )
+    action = from_yaml("runs:\n  using: composite\n")
+    assert action == Workflow(using="composite")
+    assert not findings(PurePosixPath("action.yml"), file=action)
 
 
 def test_only_a_composite_action_runs_its_steps() -> None:
-    steps = FrozenList((Step(run="a | b"),))
-    assert not findings(
-        PurePosixPath("action.yml"), file=StepFile(runs=Runs(steps=steps))
-    )
-    node = Runs(using="node24", steps=steps)
-    assert not findings(PurePosixPath("action.yml"), file=StepFile(runs=node))
+    steps = FrozenList((WorkflowStep(run="a | b"),))
+    path = PurePosixPath("action.yml")
+    assert not findings(path, file=Workflow(steps=steps))
+    assert not findings(path, file=Workflow(using="node24", steps=steps))
 
 
 def test_a_file_that_is_no_workflow_has_no_steps() -> None:
-    assert not findings(PATH, file=StepFile())
+    assert not findings(PATH, file=Workflow())
 
 
 WORKFLOW: Final = """\

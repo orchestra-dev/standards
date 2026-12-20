@@ -115,6 +115,7 @@ from checks.plan.selection import (
     selection_errors,
     unproven,
 )
+from checks.plan.stream import Indexing, RunResult, check_line
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest, Standing
 from checks.plan.verdicts import explained
 from checks.runtime import (
@@ -136,7 +137,7 @@ from checks.runtime.keying import (
 )
 from checks.runtime.mutation import plan_mutations
 from checks.runtime.standards_source import installed_identity
-from checks.runtime.stream import Indexing, RunResult, check_line, emit
+from checks.runtime.stream import emit
 from checks.runtime.units import (
     Batch,
     Checking,

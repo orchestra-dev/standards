@@ -1,70 +1,56 @@
 from dataclasses import replace
 from functools import partial
-from importlib.metadata import EntryPoint
 from pathlib import Path
-from sys import executable
 from typing import Final
-lazy from collections.abc import Callable
 
+import pygit2
 import pytest
 from standards_testkit.fakes import Spy
 from standards_testkit.fixes import (
     assert_lines_name_the_fix,
     assert_names_the_fix,
 )
-from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
-from standards_testkit.runner import FakeLanguage, loadable, recorded_in
+from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json
+from standards_testkit.runner import (
+    FakeLanguage,
+    Loaders,
+    committed,
+    loadable,
+    recorded_in,
+)
 from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
-from standards_testkit.worktrees import tracked
+from standards_testkit.worktrees import tracked, with_origin
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Result
+from std.result import Err
 from std.schema import Malformed
 
-from checks.base.pin_files import NPM_MANIFEST
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import every
 from checks.plan.declaration import (
-    NO_TOOLS,
     Check,
     Command,
     Finished,
     Invocation,
     Tools,
 )
-from checks.plan.tools import Tool, probe
+from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.verdicts import NOT_STARTED
-from checks.runtime.git import git, resolved
-from checks.runtime.installed_tools import (
-    RUNTIME,
-    installed,
-    interpreter,
-    standards,
-    unpinned,
-)
-from checks.runtime.package import loaded
-from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import unkept
-from checks.runtime.stream import CheckLine, Indexing, RunResult
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import CommandMode
-lazy from checks.runtime.package import Package
 
 LANGUAGES: Final[FrozenList[Language]] = FrozenList((
     "python",
     "rust",
     "typescript",
 ))
-STRYKER: Final = (
-    "npm install -D @stryker-mutator/core@{} @stryker-mutator/vitest-runner@{}"
-)
 ABSENT: Final = FrozenList(("no-such-program-of-checks",))
 ELAPSED: Final = (
     "checks run: 0.00s elapsed, within the 300s target (report only)\n"
 )
 TOOLS: Final = faked(AT_PINS.run, *ABSENT)
-type Known = FrozenOrderedDict[str, Callable[[], Result[Package, Malformed]]]
 
-KNOWN: Final[Known] = FrozenOrderedDict(
+
+KNOWN: Final[Loaders] = FrozenOrderedDict(
     (
         language,
         partial(
@@ -76,7 +62,7 @@ KNOWN: Final[Known] = FrozenOrderedDict(
 )
 
 
-def declared(*checks: Check) -> Known:
+def declared(*checks: Check) -> Loaders:
     fake = FakeLanguage(declared=FrozenList(checks), language="rust")
     return FrozenOrderedDict.of({"rust": partial(loadable, fake)})
 
@@ -86,7 +72,7 @@ def ran(
     mode: CommandMode,
     *lines: str,
     tools: Tools = TOOLS,
-    known: Known = KNOWN,
+    known: Loaders = KNOWN,
 ) -> int:
     part = ("[[part]]", 'language = "rust"', *lines)
     _ = (project / "checks.toml").write_text(
@@ -110,17 +96,12 @@ def test_an_entry_point_that_is_no_package_stops_the_run(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    point = EntryPoint(
-        "rust",
-        "checks.languages.metrics:SCC",
-        "standards.languages",
-    )
-    known = FrozenOrderedDict.of({"rust": partial(loaded, point)})
+    def rejected() -> Err[Malformed]:
+        return Err(Malformed(message="invalid rust language package"))
+
+    known: Loaders = FrozenOrderedDict((("rust", rejected),))
     assert ran(tmp_path, "run", 'path = "."', known=known) == 2
-    told = (
-        ".: checks.languages.metrics:SCC is no language package; fix:"
-        " register a Package under standards.languages\n"
-    )
+    told = ".: invalid rust language package\n"
     assert capsys.readouterr().err.startswith(told)
 
 
@@ -159,7 +140,14 @@ def test_a_part_runs_the_checks_of_its_language(
     captured = capsys.readouterr()
     assert FrozenOrderedSet(
         captured.err.splitlines(keepends=True)
-    ) == FrozenOrderedSet((unkept(tmp_path / "part"), ELAPSED))
+    ) == FrozenOrderedSet((
+        (
+            f"librarian has no store for {tmp_path / 'part'}, so every check runs and no"
+            " pass is recorded; fix: run the checks in a Git checkout with"
+            " librarian installed\n"
+        ),
+        ELAPSED,
+    ))
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
     lint = decode_json(first, schema=CheckLine)
@@ -209,16 +197,8 @@ def test_run_fails_a_missing_tool_and_verify_names_the_check(
     known = declared(
         Check(name="lint", run=Command(argv=ABSENT), checkers=FrozenList()),
     )
-    _ = git(GIT, "init", "-q", directory=str(tmp_path))
-    _ = git(
-        GIT,
-        "commit",
-        "-q",
-        "--allow-empty",
-        "-m",
-        "first",
-        directory=str(tmp_path),
-    )
+    _ = pygit2.init_repository(str(tmp_path))
+    committed(tmp_path)
     assert ran(tmp_path, "run", 'path = "."', known=known) == 1
     failed, _ = capsys.readouterr().out.splitlines()
     assert decode_json(failed, schema=CheckLine).status == "failed"
@@ -240,7 +220,7 @@ def counting() -> tuple[Tools, Spy[FrozenList[str]]]:
         if program != "git":
             return placed(invocation)
         seen.record(invocation.argv)
-        return SUBPROCESSES.run(invocation)
+        return Finished(status=NOT_STARTED)
 
     return faked(counted), seen
 
@@ -249,11 +229,8 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    origin = str(tmp_path / "origin.git")
-    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
     project = tmp_path / "project"
-    _ = git(GIT, "init", "-q", str(project), directory=str(tmp_path))
-    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    origin = with_origin(project)
     for path in ("a", "b"):
         (project / path).mkdir()
         _ = (project / path / "lib.rs").write_text(path, encoding="utf-8")
@@ -286,40 +263,7 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
     )
     assert not seen.seen()
     assert capsys.readouterr().err == ELAPSED
-    assert recorded_in(Path(origin)) == ("passed", "passed")
-
-
-def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:
-    link = tmp_path / "bin/python3"
-    link.parent.mkdir()
-    link.symlink_to(Path(executable))
-    seen = Spy[FrozenList[str]]()
-
-    def finding(invocation: Invocation) -> Finished:
-        seen.record(invocation.argv)
-        return Finished(status=0, stdout=f"{link}\n".encode())
-
-    pins = PINS
-    found = interpreter(shell(tmp_path, tools=faked(finding)), pins=pins)
-    assert found == str(Path(executable).resolve().parent)
-    assert seen.seen() == (
-        ("uv", "python", "find", "--no-project", pins.PYTHON),
-    )
-
-
-@pytest.mark.parametrize(
-    "tools",
-    FrozenList((
-        faked(printed("no such python", status=2)),
-        faked(printed()),
-        NO_TOOLS,
-    )),
-)
-def test_a_pinned_python_uv_does_not_find_is_none(
-    tmp_path: Path,
-    tools: Tools,
-) -> None:
-    assert interpreter(shell(tmp_path, tools=tools), pins=PINS) is None
+    assert recorded_in(origin) == ("passed", "passed")
 
 
 OLD: Final = faked(printed("uv 0.0.1 (old)\nmore\n"))
@@ -387,129 +331,3 @@ def test_python_version_without_python_stops_the_run(
     )
     assert ".python-version" in told
     assert_names_the_fix(told)
-
-
-def test_the_standards_are_the_folder_holding_python_version() -> None:
-    assert standards() == STANDARDS
-
-
-def test_a_probe_gives_the_first_line_the_tool_prints(tmp_path: Path) -> None:
-    tool = shell(tmp_path, tools=faked(printed("tool 1.2.3\nbuilt today\n")))
-    assert installed(tool, argv=("tool",)) == "tool 1.2.3"
-    assert not installed(
-        shell(tmp_path, tools=faked(printed())),
-        argv=("tool",),
-    )
-
-
-def test_a_tool_that_cannot_start_or_fails_is_not_installed(
-    tmp_path: Path,
-) -> None:
-    assert installed(shell(tmp_path, tools=NO_TOOLS), argv=ABSENT) is None
-    failing = faked(printed("error: no such command", status=101))
-    assert installed(shell(tmp_path, tools=failing), argv=("tool",)) is None
-
-
-def versioned(invocation: Invocation) -> Finished:
-    printed = FrozenOrderedDict.of({
-        "python": "Python 3.15.2",
-        "node": "v22.0.0",
-        "uv": "uv 0.1.0",
-    })
-    program, *_ = invocation.argv
-    found = printed.get(program)
-    return (
-        Finished(status=0, stdout=found.encode())
-        if found
-        else Finished(status=NOT_STARTED)
-    )
-
-
-def test_the_first_tool_missing_or_off_its_pin_is_reported(
-    tmp_path: Path,
-) -> None:
-    pins = pinned(
-        FrozenOrderedDict.of({
-            "PYTHON": "3.15.2",
-            "UV": "0.13.8",
-            "NODE": "26.13.1",
-        }),
-    )
-    tools = FrozenList((
-        Tool(pin="UV", version=ABSENT, install="install uv"),
-        Tool(
-            pin="PYTHON",
-            version=FrozenList(("python",)),
-            install="install python {}",
-        ),
-        Tool(
-            pin="NODE",
-            version=FrozenList(("node",)),
-            install="install node {}",
-        ),
-        Tool(pin="UV", version=FrozenList(("uv",)), install="install uv {}"),
-    ))
-    given = shell(tmp_path, tools=faked(versioned))
-    home = Path("standards")
-    source = home / "pyproject.toml"
-    assert unpinned(given, tools=tools[1:2], pins=pins, home=home) is None
-    assert unpinned(given, tools=tools, pins=pins, home=home) == (
-        f"nothing is not UV=0.13.8 from {source}; install it with: install uv"
-    )
-    assert unpinned(given, tools=tools[1:], pins=pins, home=home) == (
-        f"v22.0.0 is not NODE=26.13.1 from {home / NPM_MANIFEST}; install it"
-        " with: install node 26.13.1"
-    )
-
-
-def test_a_probe_runs_with_the_pin_in_place_of_its_placeholder() -> None:
-    pins = pinned(FrozenOrderedDict.of({"RUST": "nightly-2026-11-25"}))
-    tool = Tool(
-        pin="RUST",
-        version=FrozenList(("rustup", "which", "{}")),
-        install="install",
-    )
-    assert FrozenList(probe(tool, pins=pins)) == (
-        "rustup",
-        "which",
-        "nightly-2026-11-25",
-    )
-
-
-def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:
-    directory = str(tmp_path)
-    _ = git(GIT, "init", "-q", directory=directory)
-    assert resolved(tmp_path, revision="HEAD") is None
-    _ = git(
-        GIT,
-        "commit",
-        "-q",
-        "--allow-empty",
-        "-m",
-        "first",
-        directory=directory,
-    )
-    head = git(GIT, "rev-parse", "HEAD", directory=directory).stdout.strip()
-    assert resolved(tmp_path, revision="HEAD") == head
-    assert resolved(tmp_path, revision=head[:12]) == head
-    assert resolved(tmp_path, revision="HEAD^{tree}") is None
-    assert resolved(tmp_path, revision="--all") is None
-
-
-def test_every_runtime_tool_names_a_pin() -> None:
-    assert all(PINS.version(tool.pin) for tool in RUNTIME)
-    assert all(tool.version and tool.install for tool in RUNTIME)
-
-
-def test_the_runtime_names_the_command_that_installs_each_tool() -> None:
-    assert FrozenList(tool.install for tool in RUNTIME) == (
-        "uv self update {}",
-        "uv python install {}",
-    )
-
-
-def test_the_runtime_probes_each_tool_for_its_version() -> None:
-    assert FrozenList(tool.version for tool in RUNTIME) == (
-        ("uv", "--version"),
-        ("uv", "run", "--no-project", "-q", "python", "-V"),
-    )

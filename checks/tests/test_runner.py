@@ -83,6 +83,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.results import Logged
 from checks.plan.selection import Selection
+from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.units import (
     Matching,
     PerCase,
@@ -108,7 +109,6 @@ from checks.runtime.runner import (
     unkept,
     unverifiable,
 )
-from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
 from tests.web_fixtures import web_fixture
 lazy from checks.plan.declaration import Context

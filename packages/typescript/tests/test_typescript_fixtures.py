@@ -26,7 +26,7 @@ from std.collections import (
 )
 from std.record import record
 lazy from checks.plan.results import Status
-lazy from checks.runtime.stream import CheckLine
+lazy from checks.plan.stream import CheckLine
 
 from tests.web_fixtures import web_fixture
 

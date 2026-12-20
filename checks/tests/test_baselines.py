@@ -3,14 +3,13 @@ from typing import Final
 
 import pygit2
 import pytest
-from standards_testkit.helpers import GIT, ok
+from standards_testkit.helpers import ok
 from standards_testkit.shells import shell
-from standards_testkit.worktrees import repository, tracked, write
+from standards_testkit.worktrees import commit_index, repository, tracked, write
 from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from checks.cli import commanded
-from checks.runtime.git import git
 
 DECLARED: Final = """\
 [[baseline]]
@@ -25,18 +24,7 @@ PASSAGE: Final = '["production/passage.rs"]\ndecisions = {}\n'
 def commit(folder: Path, *, files: OrderedMapping[str, str]) -> str:
     write(folder, files=files)
     tracked(folder)
-    repo = pygit2.Repository(folder)
-    signer = pygit2.Signature("fixture", "fixture@localhost")
-    return str(
-        repo.create_commit(
-            "HEAD",
-            signer,
-            signer,
-            "fixture",
-            repo.index.write_tree(),
-            [] if repo.head_is_unborn else [repo.head.target],
-        )
-    )
+    return commit_index(folder)
 
 
 def test_verify_rejects_a_relaxed_declared_baseline(
@@ -358,18 +346,12 @@ def test_verify_does_not_treat_a_shallow_candidate_as_a_root_commit(
             BOUNDARY: PASSAGE.format(36),
         }),
     )
-    _ = commit(root, files=FrozenOrderedDict.of({BOUNDARY: PASSAGE.format(37)}))
-    shallow = tmp_path / "shallow"
-    cloned = git(
-        GIT,
-        "clone",
-        "--depth=1",
-        root.as_uri(),
-        shallow.as_posix(),
-        directory=tmp_path.as_posix(),
+    candidate = commit(
+        root, files=FrozenOrderedDict.of({BOUNDARY: PASSAGE.format(37)})
     )
-    assert cloned.returncode == 0, cloned.stderr
-    assert commanded(shell(shallow), given=("verify",)) == 1
+    _ = (root / ".git/shallow").write_text(f"{candidate}\n", encoding="ascii")
+    assert pygit2.Repository(root).is_shallow
+    assert commanded(shell(root), given=("verify",)) == 1
     assert (
         "parent is unavailable in the shallow checkout"
         in capsys.readouterr().err

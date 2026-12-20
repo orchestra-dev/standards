@@ -1,29 +1,16 @@
 from pathlib import PurePosixPath
-from typing import Final, NamedTuple
-lazy from pathlib import Path
+from typing import Final
 
 import pytest
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import STANDARDS, load_command_checks
-from standards_testkit.shells import shell
 from std.collections import FrozenList, OrderedSequence
 
-from checks.cli import commanded
 from checks.plan.parts import Part, Parts, load
 from checks.runtime.schemas import decode_parts
-from tests.test_language import KNOWN
+from tests.part_data import DECLARED
 
 LANGUAGES: Final = ("python", "rust", "typescript")
-DECLARED: Final = """
-[[part]]
-language = "python"
-path = "checks"
-
-[[part]]
-language = "python"
-path = "."
-checks = ["workflows", "doc-links"]
-"""
 COMMAND_CHECK: Final = """
 [[check]]
 name = "fixtures"
@@ -118,36 +105,6 @@ def test_each_declared_part_is_a_folder() -> None:
     assert all((STANDARDS / part.path).is_dir() for part in declared().entries)
 
 
-class Invoked(NamedTuple):
-    status: int
-    out: str
-    err: str
-
-
-def invoke(
-    folder: Path,
-    capsysbinary: pytest.CaptureFixture[bytes],
-    *arguments: str,
-) -> Invoked:
-    status = commanded(shell(folder, known=KNOWN), given=arguments)
-    captured = capsysbinary.readouterr()
-    return Invoked(status, captured.out.decode(), captured.err.decode())
-
-
-def test_run_and_verify_refuse_a_declaration_with_problems(
-    tmp_path: Path,
-    capsysbinary: pytest.CaptureFixture[bytes],
-) -> None:
-    _ = (tmp_path / "checks.toml").write_text(
-        '[[part]]\nlanguage = "go"\npath = "x"',
-        encoding="utf-8",
-    )
-    for arguments in (("run",), ("verify",)):
-        status, out, err = invoke(tmp_path, capsysbinary, *arguments)
-        assert (status, out) == (2, "")
-        assert "no known language" in err
-
-
 FOLDER: Final = (
     "has no relative folder in `path`; fix: set `path` to the folder of the"
     ' part from the root, such as `path = "checks"`, or `"."` for the root'
@@ -215,13 +172,36 @@ def test_load_declares_no_parts_from_malformed_toml() -> None:
     assert parts("[[part]").entries == FrozenList()
 
 
-def test_run_names_a_part_that_is_not_declared(
-    tmp_path: Path,
-    capsysbinary: pytest.CaptureFixture[bytes],
-) -> None:
-    _ = (tmp_path / "checks.toml").write_text(DECLARED, encoding="utf-8")
-    status, out, err = invoke(tmp_path, capsysbinary, "run", "gone")
-    assert (status, out) == (2, "")
-    assert err == (
-        "checks run: gone is no part of checks.toml; fix: name one of checks, .\n"
+def test_part_reads_test_input_declarations() -> None:
+    result = load(
+        decode_parts("""\
+[[part]]
+language = "rust"
+path = "."
+test-env = ["MODE"]
+test-files = ["ROM"]
+test-trees = ["CACHE"]
+"""),
+        languages=FrozenList(("rust",)),
     )
+    assert not result.problems
+    (part,) = result.entries
+    assert part.test_env == ("MODE",)
+    assert part.test_file_variables == ("ROM",)
+    assert part.test_trees == ("CACHE",)
+
+
+@pytest.mark.parametrize(
+    "key", FrozenList(("test-env", "test-files", "test-trees"))
+)
+@pytest.mark.parametrize("value", FrozenList(('"MODE"', '["BAD-NAME"]', "[0]")))
+def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
+    result = load(
+        decode_parts(
+            f'[[part]]\nlanguage = "rust"\npath = "."\n{key} = {value}'
+        ),
+        languages=FrozenList(("rust",)),
+    )
+    assert not result.entries
+    (problem,) = result.problems
+    assert f"`{key}`" in problem

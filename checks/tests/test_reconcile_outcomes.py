@@ -1,11 +1,10 @@
 from pathlib import Path
 
+import pygit2
 import pytest
-from standards_testkit.helpers import GIT
 from standards_testkit.shells import committed
 from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.runtime.git import git
 from checks.runtime.reconcile_outcomes.program import historical_project
 
 
@@ -29,16 +28,11 @@ def test_historical_outcome_plans_use_the_standards_checkout_for_the_revision(
         assert committed(
             source, files=FrozenOrderedDict.of({"checks/pyproject.toml": ""})
         )
-    added = git(
-        GIT,
-        "worktree",
-        "add",
-        "--detach",
-        str(historical),
-        revision,
-        directory=str(project),
-    )
-    assert added.returncode == 0, added.stderr
+    repo = pygit2.Repository(project)
+    _ = repo.add_worktree("historical", str(historical))
+    linked = pygit2.Repository(historical)
+    linked.set_head(pygit2.Oid(hex=revision))
+    assert linked.head_is_detached
     selected = historical_project(historical, project=project, source=source)
     expected = historical / "standards" if layout == "in-tree" else source
     assert selected == expected / "checks"

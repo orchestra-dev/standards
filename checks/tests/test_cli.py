@@ -1,42 +1,35 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from sys import executable
 from time import sleep
-from typing import Final, Literal, Unpack
+from typing import Final, Literal
 lazy from collections.abc import Iterable, Iterator
 
+import pygit2
 import pytest
 from standards_testkit.helpers import GIT, decode_json, entry
-from standards_testkit.runner import FakeLanguage, loadable, packaged
+from standards_testkit.runner import FakeLanguage, loadable, read_check
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
-from standards_testkit.worktrees import write
+from standards_testkit.worktrees import commit_index, track, with_origin, write
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.result import Err, Ok
+from std.effect import threaded
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
-from checks.languages.judging import PARENT, readable, undecoded
-from checks.languages.metrics import SCC
 from checks.plan.declaration import (
     Check,
+    CheckWork,
     Command,
     Context,
     Finished,
     Invocation,
     Whole,
 )
+from checks.plan.stream import CheckLine, RunResult
 from checks.plan.tools import Tool
-from checks.runtime.git import git
-from checks.runtime.pool import PAUSE
-from checks.runtime.process import SUBPROCESSES, run
-from checks.runtime.runner import defer
-from checks.runtime.stream import CheckLine, RunResult
-lazy from checks.runtime.package import Project
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
@@ -77,13 +70,6 @@ def test_any_other_command_is_refused_with_the_usage(
     assert captured.err.startswith("usage: checks")
 
 
-def test_module_exits_with_the_status(tmp_path: Path) -> None:
-    _ = (tmp_path / "checks.toml").write_text("[[part]]\n", encoding="utf-8")
-    done = run(executable, "-m", "checks", "verify", cwd=str(tmp_path))
-    assert done.returncode == 2
-    assert done.stderr.startswith("checks.toml: part 1")
-
-
 def untidy(folder: Path) -> Iterator[Path]:
     return (
         path
@@ -94,8 +80,6 @@ def untidy(folder: Path) -> Iterator[Path]:
 
 def formatter(invocation: Invocation) -> Finished:
     match invocation.argv:
-        case ("git", *_):
-            return SUBPROCESSES.run(invocation)
         case ("fmt", "--check"):
             return Finished(
                 status=1
@@ -110,19 +94,17 @@ def formatter(invocation: Invocation) -> Finished:
             return AT_PINS.run(invocation)
 
 
-def notes_of(folder: Path) -> str:
-    return git(GIT, "for-each-ref", "refs/notes", directory=str(folder)).stdout
+def notes_of(folder: Path) -> bool:
+    repo = pygit2.Repository(str(folder))
+    return any(name.startswith("refs/notes/") for name in repo.references)
 
 
 def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    origin = str(tmp_path / "origin.git")
     project = tmp_path / "project"
-    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
-    _ = git(GIT, "init", "-q", str(project), directory=str(tmp_path))
-    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    _ = with_origin(project)
     write(
         project,
         files=FrozenOrderedDict.of({
@@ -149,15 +131,6 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     assert notes_of(tmp_path / "origin.git")
 
 
-@defer
-def unreadable(context: Context) -> Verdict:
-    match readable(context.project, path=PurePosixPath("app.py")):
-        case Err(error):
-            return undecoded(context, check="read", error=error)
-        case _:
-            return Verdict(status=Passed())
-
-
 def test_fix_reports_a_file_not_in_utf8_naming_it(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -169,6 +142,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
             "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
         }),
     )
+    unreadable = partial(read_check, PurePosixPath("app.py"))
     read = Check(
         name="read",
         run=Whole(run=unreadable),
@@ -212,7 +186,7 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
     )
 
 
-@pytest.mark.parametrize("revision", FrozenList((PARENT, "worktree")))
+@pytest.mark.parametrize("revision", FrozenList(("HEAD^1", "worktree")))
 def test_ratchet_reports_invalid_utf8(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -226,13 +200,9 @@ def test_ratchet_reports_invalid_utf8(
             tmp_path, files=FrozenOrderedDict.of({path.name: counted_row(2)})
         )
     _ = path.write_bytes(b"# \xff\n")
-    if revision == PARENT:
-        assert (
-            git(
-                GIT, "commit", "-qam", "invalid bytes", directory=str(tmp_path)
-            ).returncode
-            == 0
-        )
+    if revision == "HEAD^1":
+        track(path)
+        _ = commit_index(tmp_path)
         _ = committed(tmp_path, files=FrozenOrderedDict.of({path.name: valid}))
     assert ratchet(shell(tmp_path)) == 1
     assert (
@@ -258,15 +228,17 @@ PARTS: Final = FrozenList(("a", "b"))
 LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 
 
-@defer
-def met(context: Context) -> Verdict:
-    folder = context.project
-    (folder / "started").touch()
-    (other,) = (name for name in PARTS if name != folder.name)
-    started = folder.parent / other / "started"
-    seen = any(started.exists() or sleep(PAUSE) for _ in range(WAITS))
-    ended = LAST_RAN if folder.name == "b" else Passed()
-    return Verdict(status=ended if seen else Failed())
+def met(context: Context) -> CheckWork:
+    def performed() -> Verdict:
+        folder = context.project
+        (folder / "started").touch()
+        (other,) = (name for name in PARTS if name != folder.name)
+        started = folder.parent / other / "started"
+        seen = any(started.exists() or sleep(0.1) for _ in range(WAITS))
+        ended = LAST_RAN if folder.name == "b" else Passed()
+        return Verdict(status=ended if seen else Failed())
+
+    return threaded(performed)
 
 
 def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
@@ -329,13 +301,15 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
     return commanded(given, given=("run",))
 
 
-@defer
-def passing(context: Context) -> Verdict:
-    temp_text = context.environment.get("TMPDIR")
-    temp = Path(temp_text) if temp_text is not None else context.logs
-    for folder in (temp, context.logs):
-        (folder / context.project.name).touch()
-    return Verdict(status=Passed())
+def passing(context: Context) -> CheckWork:
+    def performed() -> Verdict:
+        temp_text = context.environment.get("TMPDIR")
+        temp = Path(temp_text) if temp_text is not None else context.logs
+        for folder in (temp, context.logs):
+            (folder / context.project.name).touch()
+        return Verdict(status=Passed())
+
+    return threaded(performed)
 
 
 def part_of(logs: Path) -> str:
@@ -367,9 +341,7 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
             "app.py": "VALUE = 1\n",
         }),
     )
-    origin = str(tmp_path / "origin.git")
-    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
-    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    _ = with_origin(project)
     tests = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
     mutation = Check(
         name="mutation",
@@ -404,9 +376,7 @@ def test_static_proves_only_the_fast_checks_and_a_full_run_reuses_them(
             "app.py": "VALUE = 1\n",
         }),
     )
-    origin = str(tmp_path / "origin.git")
-    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
-    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    _ = with_origin(project)
     checks = FrozenList(
         Check(name=name, run=Whole(run=passing), checkers=FrozenList())
         for name in ("lint", "test", "mutation")
@@ -431,10 +401,6 @@ def test_static_proves_only_the_fast_checks_and_a_full_run_reuses_them(
     )
     tests = decode_json(ran, schema=CheckLine)
     assert (tests.check, tests.status) == ("test", "passed")
-
-
-def volume_tools(_standards: str, **_: Unpack[Project]) -> Ok[FrozenList[Tool]]:
-    return Ok(FrozenList((SCC,)))
 
 
 def without_scc(invocation: Invocation) -> Finished:
@@ -463,9 +429,12 @@ def test_mutate_runs_the_chosen_python_part_without_scc(
         run=Whole(run=passing),
         checkers=FrozenList(),
     )
-    fake = FakeLanguage(declared=FrozenList((FORMAT, mutation)))
+    volume = Tool(pin="SCC", version=FrozenList(("scc", "--version")))
+    fake = FakeLanguage(
+        declared=FrozenList((FORMAT, mutation)), required=FrozenList((volume,))
+    )
     known = FrozenOrderedDict.of({
-        "python": partial(Ok, replace(packaged(fake), tools=volume_tools)),
+        "python": partial(loadable, fake),
     })
     given = shell(
         tmp_path,

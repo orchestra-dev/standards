@@ -23,9 +23,9 @@ lazy from std.result import Result
 
 from checks.base.values import status_name
 from checks.plan.selection import declared_status
+from checks.plan.stream import rendered_key
 from checks.runtime.git import origin_of, top
 from checks.runtime.publication import published
-from checks.runtime.stream import rendered_key
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.values import Verdict
 lazy from checks.plan.results import RunStatus

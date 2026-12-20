@@ -8,7 +8,7 @@ lazy from collections.abc import Callable, Iterator
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Verdict
 from checks.plan.declaration import NO_TOOLS, Context, Finished, Locate, Tools
-from checks.runtime.git import git, resolved, worktree
+from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.runner import completed
 from checks.runtime.shell import Shell
@@ -23,7 +23,6 @@ lazy from checks.runtime.package import Loader
 
 from standards_testkit.contexts import LogsLocation, logs_of
 from standards_testkit.helpers import (
-    GIT,
     LANGUAGES,
     NO_ENVIRONMENT,
     PINS,
@@ -32,7 +31,7 @@ from standards_testkit.helpers import (
     ok,
 )
 from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import held, tracked_project
+from standards_testkit.worktrees import commit_index, held, tracked_project
 
 CALLS: Final = "calls"
 
@@ -177,5 +176,4 @@ def reported_findings(
 
 def committed(folder: Path, *, files: OrderedMapping[str, str]) -> str:
     _ = tracked_project(folder, files=files)
-    _ = git(GIT, "commit", "-q", "-m", "fixture", directory=str(folder))
-    return resolved(folder, revision="HEAD") or ""
+    return commit_index(folder)

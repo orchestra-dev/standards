@@ -7,7 +7,7 @@ from checks.plan.selection import Selection
 from std.collections import FrozenList
 from std.record import record
 lazy from checks.plan.declaration import ProgramLookup
-lazy from checks.runtime.stream import CheckLine, RunResult
+lazy from checks.plan.stream import CheckLine, RunResult
 
 ABSENT: Final = "no-such-program-of-checks"
 UNPROVEN: Final = " subjects unproven, first "
