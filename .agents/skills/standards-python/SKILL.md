@@ -191,6 +191,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 - build a set as `FrozenOrderedSet` from `std.collections`, which keeps insertion order; a set literal stays fine as the right side of `in` (`IMM004`)
 - reach a value through a named field, a mapping lookup, iteration or unpacking. For a position in a frozen sequence, use local names and check `position < 0 or position >= len(items)`. Return the invalid-position error in the guard, then read `items[position]` in the next statement (`IMM007`)
+- compose `std.stream.each(step, at_once=1)` after a step that returns a collection. Use `Ok(items)` to start from a whole collection. Set a limit for concurrent work. Keep formerly unbounded work explicit with `at_once=None` when upgrading to a serial default. Preserve spacing, sorting and failure order. Serial failure can leave the rest of an iterator unread. Keep `stream >> step ^ collect()` for streams (`collection-pipeline`)
 - return a generator such as `(value for line in rows if (value := parse(line)) is not None)`. Use `FrozenList` when callers need a reusable sequence (`comprehension-past-a-guard`)
 - collect it once with `FrozenList($NAME)` where it is built, and traverse the collection (`consume-iterator-once`)
 - read with `d.get(key)` and test for `None`, so an empty value stays apart from a missing key: `if (value := d.get(key)) is not None:` (`dict-get-empty-string-default`)

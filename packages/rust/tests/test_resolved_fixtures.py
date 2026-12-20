@@ -7,9 +7,12 @@ from checks.runtime.runner import completed
 from standards_testkit import shells
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
+from std import runtime
 from std.collections import FrozenList, OrderedSequence
+from std.result import Err, Ok
+from std.schema import Malformed
 
-from standards_rust.languages.resolved import checked
+from standards_rust.languages.resolved import checked, inventory_written
 from tests.compiler import host_capabilities
 from tests.crates import MANIFEST, crate
 
@@ -476,3 +479,26 @@ def test_compiler_work_starts_at_the_runner(tmp_path: Path) -> None:
     result = completed(work)
     assert isinstance(result.status, Failed)
     assert "rustc -vV" in marker.read_text()
+
+
+def test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file(
+    tmp_path: Path,
+) -> None:
+    evidence = tmp_path / "build/evidence"
+    evidence.mkdir(parents=True)
+    _ = (evidence / "a.json").write_text('{"id":2}')
+    _ = (evidence / "b.json").write_text('{"id":1}')
+    given = shells.context(tmp_path, logs=tmp_path)
+    inventory = tmp_path / "inventory.json"
+    assert runtime.run(
+        inventory_written(given, scratch=tmp_path), core_limit=1
+    ) == Ok(None)
+    before = inventory.read_text()
+    assert before == '[{"id":1},{"id":2}]'
+    _ = (evidence / "c.json").write_text("{")
+    result = runtime.run(
+        inventory_written(given, scratch=tmp_path), core_limit=1
+    )
+    assert isinstance(result, Err)
+    assert isinstance(result.error, Malformed)
+    assert inventory.read_text() == before

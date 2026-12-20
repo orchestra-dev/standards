@@ -81,6 +81,7 @@ from std.files import allocate_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
+from std.stream import each
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.modules import ModuleName
@@ -183,6 +184,7 @@ from standards_python.rules import (
     chained_get,
     cli_main,
     collection_calls,
+    collection_pipeline,
     collection_returns,
     deterministic_tests,
     direct_io,
@@ -2276,8 +2278,9 @@ def dependency_folders(
     manifest: Pyproject,
 ) -> std.effect.Steps[FrozenList[PurePosixPath], Malformed]:
     root = yield from canonical(taken.root)
-    paths = yield from dependencies(context, own=manifest)
-    resolved = yield from collected(map(canonical, paths))
+    resolved = yield from (
+        dependencies(context, own=manifest) >> each(canonical, at_once=None)
+    )
     return FrozenList(
         PurePosixPath(place.relative_to(root))
         for place in resolved
@@ -2311,8 +2314,8 @@ def dependents(
             name=name,
         )
 
-    uses = yield from collected(
-        map(use_at, manifest_folders(taken, folder=folder))
+    uses = yield from (
+        Ok(manifest_folders(taken, folder=folder)) >> each(use_at, at_once=None)
     )
     return FrozenList(
         (dependent, use) for dependent, use in uses if use is not None
@@ -2644,6 +2647,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **single_argument.GUIDANCE,
     **retry_loops.GUIDANCE,
     **step_composition.GUIDANCE,
+    **collection_pipeline.GUIDANCE,
     **specialise.GUIDANCE,
     **string_dispatch.GUIDANCE,
     **structure.GUIDANCE,

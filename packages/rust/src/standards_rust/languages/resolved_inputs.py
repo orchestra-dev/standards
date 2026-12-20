@@ -20,6 +20,7 @@ from std.effect import Effect, Scope, settled
 from std.files import FileKind, file_kind, temp_directory
 from std.result import Err, FailureError, Ok, raised
 from std.schema import Malformed
+from std.stream import each
 lazy from checks.base.git_index import Snapshot
 lazy from checks.plan.declaration import Context
 
@@ -140,9 +141,8 @@ async def directory_entries(folder: Path) -> OrderedSequence[Path]:
 
 @std.effect.do
 def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    entries = yield from directory_entries(folder)
-    groups = yield from std.effect.collected(
-        map(package_entry, entries), at_once=1
+    groups = yield from (
+        directory_entries(folder) >> each(package_entry, at_once=1)
     )
     return FrozenList(path for group in groups for path in group)
 
@@ -266,8 +266,8 @@ def prepared(
         (external_files(path, root=taken.root) for path in dependencies),
         at_once=1,
     )
-    configs = yield from std.effect.collected(
-        map(config_folder, cargo_configuration(context)), at_once=1
+    configs = yield from (
+        Ok(cargo_configuration(context)) >> each(config_folder, at_once=1)
     )
     files = FrozenOrderedSet((
         *(path for group in external for path in group),

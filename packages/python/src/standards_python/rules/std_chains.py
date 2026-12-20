@@ -36,7 +36,6 @@ EFFECT_NAMES: Final = FrozenOrderedSet((
     "Effect",
     "awaited",
     "collected",
-    "each",
     "entered",
     "partitioned",
     "settled",
@@ -70,6 +69,7 @@ def chain_value(node: expr, *, kinds: SymbolKinds) -> bool:
     return (fact := kinds.resolve(node)) is not None and (
         (fact.module == "std.result" and fact.name in RESULT_NAMES)
         or (fact.module == "std.effect" and fact.name in EFFECT_NAMES)
+        or (fact.module == "std.stream" and fact.name == "each")
     )
 
 
