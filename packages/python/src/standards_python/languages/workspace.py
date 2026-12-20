@@ -1,9 +1,9 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
-from checks.languages.judging import readable_texts
+from checks.languages.judging import readable, readable_texts
 from checks.plan.units import At, Config, item_path, setting_path
 from checks.runtime.git import shown
 from checks.runtime.process import invoked
@@ -12,10 +12,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
-    OrderedSequence,
 )
-from std.result import Err, Ok, Result, Steps, collected, do, raised
-from std.runtime import run
+from std.effect import Effect, Steps, collected, do, threaded
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.values import Outcome
@@ -23,10 +22,8 @@ lazy from checks.plan.declaration import Context
 
 from standards_python.languages.files import (
     canonical,
-    read_regular,
     regular,
     sorted_paths,
-    source_text,
 )
 from standards_python.languages.payloads import decode_lock, decode_pyproject
 from standards_python.languages.sourced import (
@@ -59,35 +56,38 @@ def workspace(context: Context) -> Path:
     return Path(root) if found.status == 0 and root else context.project
 
 
-def lock_of(context: Context) -> Path:
+@do
+def lock_of(context: Context) -> Steps[Path, Never]:
     own = context.project / LOCK
-    if run(regular(own), core_limit=1).value:
+    if (yield from regular(own)):
         return own
-    return workspace(context) / LOCK
+    top = yield from threaded(partial(workspace, context))
+    return top / LOCK
 
 
 @do
 def member_manifests(
     context: Context,
 ) -> Steps[FrozenOrderedDict[Path, Pyproject], Malformed]:
-    found = invoked(context, argv=("uv", "workspace", "list", "--paths"))
+    found = yield from threaded(
+        partial(invoked, context, argv=("uv", "workspace", "list", "--paths"))
+    )
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
-    top = run(canonical(workspace(context)), core_limit=1).value
-    shared = yield from pyproject_loaded(top)
+    folder = yield from threaded(partial(workspace, context))
+    top = yield from canonical(folder)
+    shared = yield from threaded(partial(pyproject_loaded, top))
 
+    @do
     def inherited_member(
         path: Path,
-    ) -> Result[tuple[Path, Pyproject], Malformed]:
-        place = run(canonical(path), core_limit=1).value
-
-        def manifest(declared: Pyproject) -> tuple[Path, Pyproject]:
-            return place, inherited(
-                declared,
-                root=shared,
-                folder=PurePosixPath(top.relative_to(place, walk_up=True)),
-            )
-
-        return pyproject_loaded(path) >> manifest
+    ) -> Steps[tuple[Path, Pyproject], Malformed]:
+        place = yield from canonical(path)
+        declared = yield from threaded(partial(pyproject_loaded, path))
+        return place, inherited(
+            declared,
+            root=shared,
+            folder=PurePosixPath(top.relative_to(place, walk_up=True)),
+        )
 
     loaded = yield from collected(
         inherited_member(Path(line)) for line in listed if line
@@ -97,7 +97,7 @@ def member_manifests(
 
 def workspace_members(
     context: Context,
-) -> Result[FrozenOrderedDict[str, PurePosixPath], Malformed]:
+) -> Effect[FrozenOrderedDict[str, PurePosixPath], Malformed]:
     def named(
         loaded: OrderedMapping[Path, Pyproject],
     ) -> Iterator[tuple[str, PurePosixPath]]:
@@ -113,84 +113,73 @@ def workspace_members(
     )
 
 
-def shared_root(context: Context) -> Path | None:
-    top = run(canonical(workspace(context)), core_limit=1).value
-    return (
-        None
-        if top == run(canonical(context.project), core_limit=1).value
-        else top
-    )
-
-
-def sourced_pyproject(context: Context) -> Result[Pyproject, Malformed]:
-    own = pyproject_loaded(context.project)
-    top = shared_root(context)
-    if top is None:
-        return own
-
-    def merged(declared: Pyproject) -> Result[Pyproject, Malformed]:
-        def resolved(shared: Pyproject) -> Pyproject:
-            project = run(canonical(context.project), core_limit=1).value
-            folder = top.relative_to(project, walk_up=True)
-            return inherited(
-                declared, root=shared, folder=PurePosixPath(folder)
-            )
-
-        return pyproject_loaded(top) >> resolved
-
-    return own >> merged
+@do
+def shared_root(context: Context) -> Steps[Path | None, Never]:
+    folder = yield from threaded(partial(workspace, context))
+    top = yield from canonical(folder)
+    project = yield from canonical(context.project)
+    return None if top == project else top
 
 
 @do
-def dependencies(context: Context) -> Steps[FrozenList[Path], Malformed]:
-    root = context.project
-    own = yield from sourced_pyproject(context)
+def sourced_pyproject(context: Context) -> Steps[Pyproject, Malformed]:
+    own = yield from threaded(partial(pyproject_loaded, context.project))
+    top = yield from shared_root(context)
+    if top is None:
+        return own
+    shared = yield from threaded(partial(pyproject_loaded, top))
+    project = yield from canonical(context.project)
+    folder = top.relative_to(project, walk_up=True)
+    return inherited(own, root=shared, folder=PurePosixPath(folder))
+
+
+@do
+def dependencies(
+    context: Context,
+    *,
+    own: Pyproject,
+) -> Steps[FrozenList[Path], Malformed]:
     members = (
         (yield from workspace_members(context))
         if workspace_sourced(own)
         else FrozenOrderedDict[str, PurePosixPath]()
     )
     return FrozenList(
-        root / found for found in dependency_roots(own, members=members)
+        context.project / found
+        for found in dependency_roots(own, members=members)
     )
 
 
-def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
-    return sourced_pyproject(context) >> partial(git_pins_of, context=context)
-
-
-def git_pins_of(
-    own: Pyproject,
-    *,
+@do
+def git_pins(
     context: Context,
-) -> Result[FrozenList[GitPin], Malformed]:
+    *,
+    own: Pyproject,
+) -> Steps[FrozenList[GitPin], Malformed]:
     names = git_sourced(own)
     if not names:
-        return Ok(FrozenList[GitPin]())
-    lock = lock_of(context)
-    contents = raised(run(read_regular(lock), core_limit=1))
-    text = source_text(contents) if contents is not None else ""
+        return FrozenList()
+    lock = yield from lock_of(context)
+    text = yield from threaded(
+        partial(readable, lock.parent, path=Path(lock.name))
+    )
 
     def at_lock(error: Malformed) -> Malformed:
         return error.at(str(lock))
 
-    def selected(
-        pins: OrderedSequence[GitPin],
-    ) -> Result[FrozenList[GitPin], Malformed]:
-        found = FrozenOrderedDict((pin.name, pin) for pin in pins)
-        for name in names:
-            if name not in found:
-                return Err(
-                    Malformed(
-                        message=(
-                            f"git dependency `{name}` has no commit in {lock};"
-                            " fix: run `uv lock`"
-                        ),
-                    ),
+    pins = yield from decode_lock(text or "").failing_as(at_lock)
+    found = FrozenOrderedDict((pin.name, pin) for pin in pins)
+    for name in names:
+        if name not in found:
+            yield from Err(
+                Malformed(
+                    message=(
+                        f"git dependency `{name}` has no commit in {lock};"
+                        " fix: run `uv lock`"
+                    )
                 )
-        return Ok(FrozenList(pin for pin in pins if pin.name in names))
-
-    return decode_lock(text).failing_as(at_lock) >> selected
+            )
+    return FrozenList(pin for pin in pins if pin.name in names)
 
 
 def uv_cache(context: Context) -> str:
@@ -230,22 +219,27 @@ def git_pyproject(
 def trusted_cores(
     context: Context,
 ) -> Steps[FrozenList[ModuleName], Malformed]:
-    found = yield from dependencies(context)
-    pins = yield from git_pins(context)
-    cache = uv_cache(context) if pins else ""
-    local = FrozenList(pyproject_loaded(dependency) for dependency in found)
+    own = yield from sourced_pyproject(context)
+    found = yield from dependencies(context, own=own)
+    pins = yield from git_pins(context, own=own)
+    cache = (yield from threaded(partial(uv_cache, context))) if pins else ""
     databases = (
-        run(
-            sorted_paths(partial(Path(cache).glob, GIT_DATABASES)),
-            core_limit=1,
-        ).value
+        (yield from sorted_paths(partial(Path(cache).glob, GIT_DATABASES)))
         if cache
         else FrozenList()
     )
-    git = FrozenList(
-        git_pyproject(pin, cache=cache, databases=databases) for pin in pins
-    )
-    loaded = yield from collected(local + git)
+    loaded = yield from collected((
+        *(
+            threaded(partial(pyproject_loaded, dependency))
+            for dependency in found
+        ),
+        *(
+            threaded(
+                partial(git_pyproject, pin, cache=cache, databases=databases)
+            )
+            for pin in pins
+        ),
+    ))
     return FrozenList(
         module
         for declared in loaded
@@ -260,10 +254,10 @@ def pure(
     files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    declared = yield from pyproject_loaded(root)
-    exceptions = yield from declared_exceptions(context)
+    declared = yield from threaded(partial(pyproject_loaded, root))
+    exceptions = yield from threaded(partial(declared_exceptions, context))
     trusted = yield from trusted_cores(context)
-    sources = yield from readable_texts(root, paths=files)
+    sources = yield from threaded(partial(readable_texts, root, paths=files))
     return purity.run(
         declared,
         sources=sources,
@@ -272,36 +266,46 @@ def pure(
     )
 
 
-def shared_sources(context: Context) -> Iterator[Config]:
-    snapshot = context.snapshot
-    top = shared_root(context)
-    match snapshot, top:
-        case Ok(found_snapshot), Path() as shared_top:
-            pass
-        case _:
-            return iter(())
-    root = run(canonical(found_snapshot.root), core_limit=1).value
-    shared = repo_path(shared_top / PYPROJECT, root=root)
-    return (
-        Config(file=At(path=found), under=UV_SOURCES)
-        for found in (shared,)
-        if found is not None
-    )
-
-
-def trusted_sources(context: Context) -> FrozenList[Config]:
-    snapshot = context.snapshot
-    own = sourced_pyproject(context)
-    found = dependencies(context)
-    match snapshot, own, found:
-        case Ok(found_snapshot), Ok(declared), Ok(local):
+@do
+def shared_sources(context: Context) -> Steps[FrozenList[Config], Never]:
+    match context.snapshot:
+        case Ok(snapshot):
             pass
         case _:
             return FrozenList()
-    root = run(canonical(found_snapshot.root), core_limit=1).value
-    lock = repo_path(lock_of(context), root=root)
+    top = yield from shared_root(context)
+    if top is None:
+        return FrozenList()
+    root = yield from canonical(snapshot.root)
+    shared = repo_path(top / PYPROJECT, root=root)
+    if shared is None:
+        return FrozenList()
+    return FrozenList((Config(file=At(path=shared), under=UV_SOURCES),))
+
+
+@do
+def trusted_sources(context: Context) -> Steps[FrozenList[Config], Never]:
+    match context.snapshot:
+        case Ok(snapshot):
+            pass
+        case _:
+            return FrozenList()
+    match (yield from sourced_pyproject(context).merged()):
+        case Malformed():
+            return FrozenList()
+        case declared:
+            pass
+    match (yield from dependencies(context, own=declared).merged()):
+        case Malformed():
+            return FrozenList()
+        case local:
+            pass
+    root = yield from canonical(snapshot.root)
+    locked = yield from lock_of(context)
+    lock = repo_path(locked, root=root)
+    shared = yield from shared_sources(context)
     return FrozenList((
-        *shared_sources(context),
+        *shared,
         *(
             Config(file=At(path=path), under=under)
             for dependency in local

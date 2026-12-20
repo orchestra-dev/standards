@@ -4,6 +4,7 @@ from typing import Final
 
 import pytest
 from checks.runtime.process import run
+from checks.runtime.runner import completed
 from standards_testkit import verdicts
 from standards_testkit.shells import context
 from standards_testkit.worktrees import tracked_project, write
@@ -15,7 +16,7 @@ from std.collections import (
     OrderedSequence,
 )
 
-from standards_python.languages.python import HOME, imports
+from standards_python.languages.python import HOME, checks
 from standards_python.rules.shell_architecture import inspect_shell
 from tests.texts import loaded
 
@@ -204,7 +205,9 @@ def test_imports_check_reports_path_scoped_io_and_shared_ownership(
     logs = tmp_path / "logs"
     logs.mkdir()
     given = context(root, logs=logs)
-    (check,) = imports(given)
+    (check,) = (
+        check for check in completed(checks(given)) if check.name == "imports"
+    )
     verdict = verdicts.ran(check, given=given)
     assert FrozenOrderedSet(
         found.rule for found in verdict.findings

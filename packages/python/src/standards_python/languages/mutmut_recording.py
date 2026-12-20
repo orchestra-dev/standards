@@ -13,10 +13,9 @@ from checks.runtime.git import worktree
 from librarian.core.grouping import group
 from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.effect import catching, effect, entered, threaded
+from std.effect import Scope, Steps, catching, do, effect, entered, threaded
 from std.record import stateful
-from std.result import Ok, Result, raised, value
-from std.runtime import run
+from std.result import Ok, Result, value
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
 
@@ -101,53 +100,52 @@ async def run_recording(
     return Ok(status)
 
 
+@do
 def recording_run(
     tree: PythonTree,
     *,
     arguments: Iterable[str],
     log: Path,
-) -> int:
+) -> Steps[int, Never, Scope]:
     request = RecordingRun(
         tree=tree,
         arguments=FrozenList(arguments),
         log=log,
     )
     context = tree.context
-    stamp = coverage_context_stamp(context)
-    if stamp is None or stamp_now(context) != stamp:
-        return request.called()
+    stamp = yield from threaded(partial(coverage_context_stamp, context))
+    if (
+        stamp is None
+        or (yield from threaded(partial(stamp_now, context))) != stamp
+    ):
+        status = yield from threaded(request.called)
+        return status
     destination = witness_of(context, stamp=stamp)
     parent = destination.parent
     temporary = entered(
         partial(TemporaryDirectory, dir=parent), catching=OSError
     )
     staged = (staging(parent) >> temporary >> Path) | Ok(None)
-    return raised(
-        run(
-            staged
-            >> partial(
-                run_recording,
-                request=request,
-                destination=destination,
-                stamp=stamp,
-            ),
-            core_limit=1,
-        )
+    folder = yield from staged
+    recorded = yield from run_recording(
+        folder,
+        request=request,
+        destination=destination,
+        stamp=stamp,
     )
+    return recorded
 
 
+@do
 def recorded_coverage(
     context: Context,
     candidates: Iterable[Candidate],
-) -> RecordedCoverage | None:
-    stamp = coverage_context_stamp(context)
-    payload = (
-        raised(
-            run(read_regular(witness_of(context, stamp=stamp)), core_limit=1)
-        )
-        if stamp is not None
-        else None
-    )
+) -> Steps[RecordedCoverage | None, OSError]:
+    stamp = yield from threaded(partial(coverage_context_stamp, context))
+    if stamp is None:
+        return None
+    payload = yield from read_regular(witness_of(context, stamp=stamp))
+
     if payload is None:
         return None
     decoded = json.decode(source_text(payload)) >> as_type[TestRecording]

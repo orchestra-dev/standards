@@ -5,7 +5,7 @@ from functools import partial
 from glob import escape
 from hashlib import sha256
 from importlib.resources import files
-from itertools import compress, starmap
+from itertools import compress
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
@@ -25,7 +25,11 @@ from checks.base.values import (
     Verdict,
     summarized,
 )
-from checks.languages import metrics, policies, scanning
+from checks.languages import (
+    metrics,
+    policies,
+    scanning,
+)
 from checks.languages.judging import (
     checkers_of,
     end_to_end_at,
@@ -33,11 +37,12 @@ from checks.languages.judging import (
     readable,
     readable_texts,
     ruled,
+    text_of,
     told,
     undecoded,
 )
 from checks.languages.repository import repository_checks
-from checks.languages.tools import NO_UVX, into, piped
+from checks.languages.tools import NO_UVX, into, logged_text, piped
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -60,7 +65,7 @@ from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
-from std import result
+from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -68,15 +73,14 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Effect, collected, threaded
+from std.effect import Effect, Scope, collected, threaded
 from std.files import (
     allocate_directory,
     read_bytes,
     write_bytes,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, Steps, do, raised
-from std.runtime import run
+from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import Entry, Snapshot
@@ -101,7 +105,6 @@ from standards_python.languages.files import (
     read_regular,
     read_sources,
     regular,
-    source_text,
     write_changes,
 )
 from standards_python.languages.hermetic import (
@@ -125,14 +128,13 @@ from standards_python.languages.mutation_fates import (
     MutationDecodeFailure,
     MutationWork,
     execution_stamp,
-    filter_generated,
-    generated_sources,
+    filtered_sources,
     measured_scopes,
     module_metadata,
     mutation_observations,
     mutation_work,
-    mutations_prepared,
     reused,
+    scanned_sources,
 )
 from standards_python.languages.mutmut_coverage import (
     coverage_discovery,
@@ -157,6 +159,7 @@ from standards_python.languages.sourced import (
     cli_main_judged,
     declared_exceptions,
     indexed,
+    judge_sources,
     project_role,
     pyproject_at,
     pyproject_loaded,
@@ -278,7 +281,7 @@ from standards_python.rules.tool_output import (
     test_file,
     uncollected_ids,
 )
-from standards_python.rules.vulture import SweepPairing, pairs_tests
+from standards_python.rules.vulture import pairs_tests
 lazy from standards_python.languages.failure_overlap_checker import ProbeResults
 lazy from standards_python.rules.dependencies import Use
 
@@ -353,25 +356,15 @@ def sides_of(context: Context) -> Sides:
     )
 
 
-def holds(context: Context, *, name: PurePosixPath, text: bytes) -> bool:
-    found = raised(run(read_regular(context.project / name), core_limit=1))
-    return found is not None and text in found
-
-
 def configured(context: Context, *, section: str) -> bool:
-    contents = raised(
-        run(read_regular(context.project / PYPROJECT), core_limit=1)
-    )
-    if contents is None:
-        return False
     return any(
         line.startswith(section)
-        for line in contents.decode(errors="replace").splitlines()
+        for line in logged_text(context.project / PYPROJECT).splitlines()
     )
 
 
-def locked(context: Context) -> bool:
-    return run(regular(lock_of(context)), core_limit=1).value
+def locked(context: Context) -> Effect[bool]:
+    return lock_of(context) >> regular
 
 
 STANDARD: Final = HOME / PYTHON_STANDARD
@@ -408,23 +401,22 @@ def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
 
 
 def ruff_standalone(context: Context) -> bool:
-    found = run(
-        collected(regular(context.project / name) for name in units.RUFF_FILES),
-        core_limit=1,
+    return any(
+        readable(context.project, path=PurePosixPath(name)) != Ok(None)
+        for name in units.RUFF_FILES
     )
-    return any(found.value)
 
 
 def ruff_shipped(context: Context) -> FrozenList[str]:
-    if configured(context, section="[tool.ruff") or ruff_standalone(context):
+    if ruff_standalone(context):
         return FrozenList()
-    return FrozenList((STANDARD.as_posix(),))
+    return standard_unless(context, section="[tool.ruff")
 
 
 def ruff_base(context: Context) -> FrozenList[str]:
     if ruff_standalone(context):
         return FrozenList(("--preview",))
-    shipped = ruff_shipped(context)
+    shipped = standard_unless(context, section="[tool.ruff")
     return FrozenList(("--config", *shipped)) if shipped else FrozenList()
 
 
@@ -465,24 +457,26 @@ def parameter_sources(context: Context) -> Iterator[PurePosixPath]:
     )
 
 
+@std.effect.do
 def parameter_edits(
     context: Context,
     *,
     mode: Formatting,
-) -> Verdict | None:
-    match run(
-        read_sources(context.project, files=parameter_sources(context)),
-        core_limit=1,
-    ):
-        case Err(error):
-            return undecoded(context, check="format", error=error)
-        case read:
-            texts = read.value
+) -> std.effect.Steps[Verdict | None, Malformed]:
+    texts = yield from read_sources(
+        context.project, files=parameter_sources(context)
+    )
     if mode is Formatting.CHECK:
         if found := FrozenList(parameters.findings(texts)):
-            return told(
-                context, check="format", outcome=reported(found, status=1)
+            reported_edits = yield from threaded(
+                partial(
+                    told,
+                    context,
+                    check="format",
+                    outcome=reported(found, status=1),
+                )
             )
+            return reported_edits
         return None
     changes = FrozenOrderedDict(
         (path, patched)
@@ -491,47 +485,66 @@ def parameter_edits(
     )
     if not changes:
         return None
-    match run(
-        write_changes(context.project, originals=texts, changes=changes),
-        core_limit=1,
-    ):
-        case Err(error):
-            return undecoded(
-                context, check="format", error=Malformed(message=str(error))
-            )
-        case _:
-            return Verdict(status=Passed())
+    _ = yield from write_changes(
+        context.project, originals=texts, changes=changes
+    )
+    return Verdict(status=Passed())
 
 
-def formatted(context: Context, *, mode: Formatting) -> Verdict:
-    match config_line(context):
-        case Ok(excepted):
-            pass
-        case failure:
-            return undecoded(context, check="format", error=failure.error)
-    argv = ruff(
+@do
+def format_arguments(
+    context: Context,
+    *,
+    mode: Formatting,
+) -> Steps[FrozenList[str], Malformed]:
+    excepted = yield from config_line(context)
+    return ruff(
         context,
         command="format",
         config=excepted,
         flags=("--check",) if mode is Formatting.CHECK else (),
     )
-    match parameter_edits(context, mode=mode):
+
+
+@std.effect.do
+def format_checked(
+    context: Context,
+    *,
+    mode: Formatting,
+) -> std.effect.Steps[Verdict, Malformed]:
+    argv = yield from threaded(partial(format_arguments, context, mode=mode))
+    match (yield from parameter_edits(context, mode=mode)):
         case None | Verdict(status=Passed()):
             pass
         case failure:
             return failure
-    status = executed(context, check="format", argv=argv)
+    invoke = partial(executed, context, check="format", argv=argv)
+    status = yield from threaded(invoke)
     if status or mode is Formatting.CHECK:
         return exited(status, missing=NO_UVX)
-    match parameter_edits(context, mode=mode):
+    match (yield from parameter_edits(context, mode=mode)):
         case None:
             return Verdict(status=Passed())
         case Verdict(status=Passed()):
-            return exited(
-                executed(context, check="format", argv=argv), missing=NO_UVX
-            )
+            return exited((yield from threaded(invoke)), missing=NO_UVX)
         case failure:
             return failure
+
+
+@std.effect.do
+def formatted(
+    context: Context,
+    *,
+    mode: Formatting,
+) -> std.effect.Steps[Verdict, Never]:
+    match (yield from format_checked(context, mode=mode).merged()):
+        case Malformed() as error:
+            failure = yield from threaded(
+                partial(undecoded, context, check="format", error=error)
+            )
+            return failure
+        case verdict:
+            return verdict
 
 
 def formatted_text(
@@ -557,8 +570,14 @@ def formatted_text(
     )
 
 
-def logged_text(context: Context, *, name: str) -> str:
-    return raised(run(read_bytes(context.logs / name), core_limit=1)).decode()
+def tool_output(context: Context, *, name: str) -> Result[str, Malformed]:
+    match readable(context.logs, path=PurePosixPath(name)):
+        case Err(error):
+            return Err(error)
+        case Ok(str() as text):
+            return Ok(text)
+        case _:
+            return Err(Malformed(message=f"missing tool output {name}"))
 
 
 def stale_ruff(
@@ -609,7 +628,7 @@ def stale_ruff_judged(
     policy: ApiPolicy,
 ) -> Steps[Outcome, Malformed]:
     report = yield from ruff_violations(
-        logged_text(context, name="ruff-findings.json"),
+        (yield from tool_output(context, name="ruff-findings.json")),
         root=context.project,
     )
     scoped = FrozenList(
@@ -623,7 +642,7 @@ def stale_ruff_judged(
         context, found=FrozenList(map(ruff_finding, scoped))
     )
     remaining = FrozenOrderedSet(owned)
-    listing = logged_text(context, name="ruff-files")
+    listing = yield from tool_output(context, name="ruff-files")
     ran = RuffRun(
         scanned=FrozenList(ruff_scanned(listing, root=context.project)),
         report=Ok(
@@ -717,9 +736,8 @@ def lint_report(
     status: int,
     policy: ApiPolicy,
 ) -> Outcome | Verdict:
-    match ruff_violations(
-        logged_text(context, name="ruff.json"),
-        root=context.project,
+    match tool_output(context, name="ruff.json") >> partial(
+        ruff_violations, root=context.project
     ):
         case Ok(found):
             pass
@@ -841,46 +859,27 @@ def linted(
             return told(context, check="lint", outcome=outcome)
 
 
-def types_config(context: Context) -> Path | None:
+@do
+def types_config(context: Context) -> Steps[Path, Malformed]:
     if configured(context, section="[tool.basedpyright]"):
         return Path(PYPROJECT)
     root = context.project
-    match basedpyright_config(
+    rendered = yield from basedpyright_config(
         STANDARD,
-        pyproject=decode_pyproject(
-            source_text(raised(run(read_bytes(STANDARD), core_limit=1)))
-        ),
+        pyproject=decode_pyproject(text_of(STANDARD)),
         extra_paths=(root / "src", root),
-    ):
-        case Ok(rendered):
-            pass
-        case failure:
-            _ = raised(
-                run(
-                    write_bytes(
-                        log_of(context, name="types"),
-                        f"types: {failure.error.message}\n".encode(),
-                    ),
-                    core_limit=1,
-                )
-            )
-            return None
-    _ = raised(
-        run(
-            write_bytes(
-                context.logs / "pyrightconfig.json",
-                f"{rendered}\n".encode(),
-            ),
-            core_limit=1,
-        )
+    )
+    kept(
+        context.logs / "pyrightconfig.json",
+        text=f"{rendered}\n".encode(),
+        mode="wb",
     )
     return context.logs
 
 
 def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
-    return type_findings(
-        logged_text(context, name="basedpyright.json"),
-        root=context.project,
+    return tool_output(context, name="basedpyright.json") >> partial(
+        type_findings, root=context.project
     )
 
 
@@ -892,9 +891,11 @@ def type_checked(
     files: OrderedSequence[PurePosixPath],
     interpreter: str | None = None,
 ) -> int | Verdict:
-    config = types_config(context)
-    if config is None:
-        return FAILED
+    match types_config(context):
+        case Ok(config):
+            pass
+        case failure:
+            return undecoded(context, check=check, error=failure.error)
     python = (
         interpreter
         if interpreter is not None
@@ -943,7 +944,11 @@ def type_interpreter(
         return NO_UV
     if probe:
         return FAILED
-    return logged_text(context, name=environment).strip()
+    match tool_output(context, name=environment):
+        case Ok(interpreter):
+            return interpreter.strip()
+        case failure:
+            return undecoded(context, check=check, error=failure.error)
 
 
 def typed(
@@ -967,11 +972,16 @@ def typed(
             return undecoded(context, check="types", error=failure.error)
 
 
-def types(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Check:
+def types(
+    context: Context,
+    *,
+    environment: ImportEnvironment,
+    files: OrderedSequence[PurePosixPath],
+) -> Check:
     return Check(
         name="types",
         run=Whole(run=partial(defer(typed), files=files))
-        if locked(context)
+        if environment is ImportEnvironment.LOCKED
         else NO_LOCK,
         checkers=checkers_of(typed),
         units=units.TYPES,
@@ -981,13 +991,17 @@ def types(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Check:
     )
 
 
-def mapped_report(tree: PythonTree, report: Path) -> bytes | None:
-    contents = raised(run(read_regular(report), core_limit=1))
+@std.effect.do
+def mapped_report(
+    tree: PythonTree,
+    report: Path,
+) -> std.effect.Steps[bytes | None, OSError]:
+    contents = yield from read_regular(report)
     if contents is None:
         return None
     mapped = tree.reported(contents)
     if mapped != contents:
-        _ = raised(run(write_bytes(report, mapped), core_limit=1))
+        yield from write_bytes(report, mapped)
     return mapped
 
 
@@ -1013,16 +1027,18 @@ def recorder(tree: PythonTree) -> int:
     return tree.called((tree.python, "-c", FINDS_RECORDER)).status
 
 
-def basetemp(tree: PythonTree, *, check: str) -> FrozenList[str]:
+@std.effect.do
+def basetemp(
+    tree: PythonTree,
+    *,
+    check: str,
+) -> std.effect.Steps[FrozenList[str], OSError]:
     match tree.run.environment.get(TMPDIR):
         case None:
             return FrozenList()
         case temp:
-            folder = raised(
-                run(
-                    allocate_directory(prefix=f"{check}.", inside=temp),
-                    core_limit=1,
-                )
+            folder = yield from allocate_directory(
+                prefix=f"{check}.", inside=temp
             )
             return FrozenList((f"--basetemp={folder}",))
 
@@ -1033,41 +1049,43 @@ class Unfound:
     failed: Verdict
 
 
+@std.effect.do
 def pytested(
     tree: PythonTree,
     *,
     check: str,
     arguments: Iterable[str],
-) -> Verdict | Unfound | None:
+) -> std.effect.Steps[Verdict | Unfound, OSError, Scope]:
     context = tree.context
     report = context.logs / f"{check}.xml"
-    _ = run(
-        threaded(partial(report.unlink, missing_ok=True)), core_limit=1
-    ).value
+    yield from threaded(
+        partial(report.unlink, missing_ok=True), catching=OSError
+    )
+    scratch = yield from basetemp(tree, check=check)
     flags = (
         *arguments,
-        *basetemp(tree, check=check),
+        *scratch,
         f"--junitxml={report.as_posix()}",
         "-o",
         "junit_family=xunit1",
     )
-    status = (
-        recording_run(tree, arguments=flags, log=log_of(context, name=check))
-        if recorder(tree) == 0
-        else tree.pytest(flags, log=log_of(context, name=check)).status
-    )
-    contents = mapped_report(tree, report)
+    log = log_of(context, name=check)
+    if (yield from threaded(partial(recorder, tree))) == 0:
+        status = yield from recording_run(tree, arguments=flags, log=log)
+    else:
+        done = yield from threaded(partial(tree.pytest, flags, log=log))
+        status = done.status
+    contents = yield from mapped_report(tree, report)
     match status:
         case 0:
-            return None
+            return Verdict(status=Passed())
         case status if status == NOT_STARTED:
             return failed_start()
-        case status if status == USAGE_ERROR:
-            return Unfound(
-                failed=failed_tests(context, check=check, contents=contents)
-            )
         case _:
-            return failed_tests(context, check=check, contents=contents)
+            failed = yield from threaded(
+                partial(failed_tests, context, check=check, contents=contents)
+            )
+            return Unfound(failed=failed) if status == USAGE_ERROR else failed
 
 
 def uncollected(
@@ -1091,13 +1109,12 @@ def pytest_verdict(
     tree: PythonTree,
     *,
     selected: OrderedSequence[str],
-) -> Verdict | Unfound:
-    failed = pytested(
+) -> Effect[Verdict | Unfound, OSError, Scope]:
+    return pytested(
         tree,
         check="test",
         arguments=(*RELEASE, *selected),
     )
-    return failed if failed is not None else Verdict(status=Passed())
 
 
 def unrun_of(ran: Verdict, *, missing: OrderedSequence[str]) -> Verdict:
@@ -1123,13 +1140,14 @@ def judged(ran: Verdict | Unfound) -> Verdict:
             assert_never(ran)
 
 
+@std.effect.do
 def collected_run(
     tree: PythonTree,
     *,
     selected: OrderedSequence[str],
     failed: Verdict,
-) -> Verdict:
-    match uncollected(tree, selected=selected):
+) -> std.effect.Steps[Verdict, OSError, Scope]:
+    match (yield from threaded(partial(uncollected, tree, selected=selected))):
         case Verdict() as verdict:
             return verdict
         case lost:
@@ -1138,29 +1156,46 @@ def collected_run(
         return failed
     kept = FrozenList(test for test in selected if test not in lost)
     ran = (
-        judged(pytest_verdict(tree, selected=kept))
+        judged((yield from pytest_verdict(tree, selected=kept)))
         if kept
         else Verdict(status=Passed())
     )
     return unrun_of(ran, missing=lost)
 
 
-def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
-    with opened(context) as found:
-        match found:
-            case Verdict() as verdict:
-                return verdict
-            case tree:
-                return tested_in(tree, selected=selected)
+def test_problem(error: OSError) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
 
 
-def tested_in(tree: PythonTree, *, selected: Iterable[str]) -> Verdict:
+@std.effect.do
+def tested(
+    context: Context,
+    *,
+    selected: Iterable[str],
+) -> std.effect.Steps[Verdict, Never, Scope]:
+    match (yield from opened(context).merged()):
+        case OSError() as error:
+            return test_problem(error)
+        case Verdict() as verdict:
+            return verdict
+        case tree:
+            outcome = yield from (
+                tested_in(tree, selected=selected) | test_problem
+            )
+            return outcome
+
+
+@std.effect.do
+def tested_in(
+    tree: PythonTree,
+    *,
+    selected: Iterable[str],
+) -> std.effect.Steps[Verdict, OSError, Scope]:
     tests = FrozenList(selected)
     files = FrozenOrderedSet(test_file(test) for test in tests)
-    regular_files = run(
-        collected(regular(tree.project / file) for file in files),
-        core_limit=1,
-    ).value
+    regular_files = yield from collected(
+        regular(tree.project / file) for file in files
+    )
     present = FrozenOrderedSet(compress(files, regular_files))
     missing = FrozenList(
         test for test in tests if test_file(test) not in present
@@ -1168,31 +1203,41 @@ def tested_in(tree: PythonTree, *, selected: Iterable[str]) -> Verdict:
     runnable = FrozenList(test for test in tests if test not in missing)
     if missing and not runnable:
         return unrun_of(Verdict(status=Passed()), missing=missing)
-    return unrun_of(
-        judged_run(tree, selected=runnable),
-        missing=missing,
-    )
+    outcome = yield from judged_run(tree, selected=runnable)
+    return unrun_of(outcome, missing=missing)
 
 
-def judged_run(tree: PythonTree, *, selected: OrderedSequence[str]) -> Verdict:
-    match first := pytest_verdict(tree, selected=selected):
+@std.effect.do
+def judged_run(
+    tree: PythonTree,
+    *,
+    selected: OrderedSequence[str],
+) -> std.effect.Steps[Verdict, OSError, Scope]:
+    match first := (yield from pytest_verdict(tree, selected=selected)):
         case Unfound(failed=failed):
-            return collected_run(tree, selected=selected, failed=failed)
+            retried = yield from collected_run(
+                tree, selected=selected, failed=failed
+            )
+            return retried
         case Verdict():
             return first
         case _:
             assert_never(first)
 
 
-def tests(context: Context) -> FrozenList[Check]:
-    if not locked(context):
+def tests(
+    context: Context,
+    *,
+    environment: ImportEnvironment,
+) -> FrozenList[Check]:
+    if environment is ImportEnvironment.ISOLATED:
         return FrozenList((
             Check(name="test", run=NO_LOCK, checkers=checkers_of(tested)),
         ))
     return FrozenList((
         Check(
             name="test",
-            run=defer(tested),
+            run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
             tools=tool_pins(context.project),
@@ -1236,28 +1281,42 @@ def shell_only(
     )
 
 
+@std.effect.do
 def mutated(
     context: Context,
     *,
     shell: Iterable[PurePosixPath],
     definitions: Iterable[Definition],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never, Scope]:
     selected = FrozenList(definitions)
     patterns = mutant_patterns(selected)
     if not patterns:
         return Verdict(status=Passed())
     unmutated = FrozenList(escape(path.as_posix()) for path in shell)
-    with opened(context) as found:
-        match found:
-            case Verdict() as verdict:
-                return verdict
-            case tree:
-                return mutated_in(
-                    tree,
-                    definitions=selected,
-                    patterns=patterns,
-                    unmutated=unmutated,
-                )
+    match (yield from opened(context).merged()):
+        case OSError() as error:
+            return test_problem(error)
+        case Verdict() as verdict:
+            return verdict
+        case tree:
+            pass
+    match (
+        yield from mutated_in(
+            tree,
+            definitions=selected,
+            patterns=patterns,
+            unmutated=unmutated,
+        ).merged()
+    ):
+        case Malformed() as error:
+            failed = yield from threaded(
+                partial(undecoded, context, check="mutation", error=error)
+            )
+            return failed
+        case OSError() as error:
+            return test_problem(error)
+        case verdict:
+            return verdict
 
 
 def mutation_command(
@@ -1284,45 +1343,51 @@ def mutation_prefix(tree: PythonTree) -> FrozenList[str]:
     return FrozenList((tree.python, str(tree.source(Path(MUTMUT_RUNNER)))))
 
 
+@std.effect.do
 def mutated_in(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     patterns: OrderedSequence[str],
     unmutated: OrderedSequence[str],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    probe = mutation_command(
-        tree, (tree.python, "-c", FORK), log=log_of(context, name="mutation")
+    probe = yield from threaded(
+        partial(
+            mutation_command,
+            tree,
+            (tree.python, "-c", FORK),
+            log=log_of(context, name="mutation"),
+        )
     )
     stop = stopped(probe, missing=failed_start(), failure=NO_FORK)
     if stop is not None:
         return stop
-
-    def prepared(_: None) -> Result[MutationWork | Verdict | None, Malformed]:
-        return prepare_mutations(
+    yield from run_mutants(tree)
+    match (
+        yield from prepare_mutations(
             tree, definitions=definitions, unmutated=unmutated
         )
-
-    match run_mutants(tree) >> prepared:
-        case Ok(preparation):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
-    match preparation:
+    ):
         case Verdict() as verdict:
             return verdict
         case work:
             pass
     if work is not None and not work.selected:
-        return score_mutants(tree, definitions=definitions, work=work)
-    trial = tried_mutants(
+        scored = yield from score_mutants(
+            tree, definitions=definitions, work=work
+        )
+        return scored
+    trial = yield from tried_mutants(
         tree,
         patterns=patterns,
         work=work,
         unmutated=unmutated,
     )
-    return mutants_judged(tree, definitions=definitions, trial=trial)
+    result = yield from mutants_judged(
+        tree, definitions=definitions, trial=trial
+    )
+    return result
 
 
 @final
@@ -1334,56 +1399,57 @@ class MutationTrial:
     unmutated: FrozenList[str]
 
 
+@std.effect.do
 def tried_mutants(
     tree: PythonTree,
     *,
     patterns: OrderedSequence[str],
     work: MutationWork | None,
     unmutated: OrderedSequence[str],
-) -> MutationTrial:
+) -> std.effect.Steps[MutationTrial, OSError]:
     context = tree.context
     run_log = context.logs / "mutmut-run"
-    cleared = threaded(partial(run_log.unlink, missing_ok=True))
-    killers = (
-        raised(
-            run(
-                cleared
-                >> allocate_directory(
-                    prefix="mutmut-killers.", inside=context.logs
-                )
-                >> canonical,
-                core_limit=1,
-            )
+    yield from threaded(
+        partial(run_log.unlink, missing_ok=True), catching=OSError
+    )
+    if work is not None:
+        killers = yield from (
+            allocate_directory(prefix="mutmut-killers.", inside=context.logs)
+            >> canonical
         )
-        if work is not None
-        else run(cleared, core_limit=1).value
-    )
-    status = mutation_command(
-        tree,
-        (
-            *mutation_prefix(tree),
-            *mutmut_run(
-                unmutated,
-                patterns=work.selected if work is not None else patterns,
-                jobs=context.jobs,
-                plugin=str(tree.source(Path(KILLERS)))
-                if killers is not None
-                else None,
-                coverage=mutation_coverage(
-                    work,
-                    path=killers / "coverage.json",
-                    context=context,
-                    unmutated=unmutated,
-                )
-                if work is not None and killers is not None
-                else None,
-            ),
+        coverage = yield from mutation_coverage(
+            work,
+            path=killers / "coverage.json",
+            context=context,
+            unmutated=unmutated,
+        )
+    else:
+        killers = None
+        coverage = None
+    argv = (
+        *mutation_prefix(tree),
+        *mutmut_run(
+            unmutated,
+            patterns=work.selected if work is not None else patterns,
+            jobs=context.jobs,
+            plugin=str(tree.source(Path(KILLERS)))
+            if killers is not None
+            else None,
+            coverage=coverage,
         ),
-        log=run_log,
-        env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
-        if killers is not None
-        else FrozenOrderedDict(),
     )
+    status = yield from threaded(
+        partial(
+            mutation_command,
+            tree,
+            argv,
+            log=run_log,
+            env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
+            if killers is not None
+            else FrozenOrderedDict(),
+        )
+    )
+
     return MutationTrial(
         status=status,
         work=work,
@@ -1392,67 +1458,79 @@ def tried_mutants(
     )
 
 
-@do
+@std.effect.do
+def generated_mutants(
+    tree: PythonTree,
+    *,
+    unmutated: OrderedSequence[str],
+) -> std.effect.Steps[Verdict | None, Malformed | OSError]:
+    context = tree.context
+    version = context.logs / MUTMUT_VERSION
+    if (yield from regular(version)):
+        return None
+    argv = (
+        tree.python,
+        str(tree.source(Path(PREPARE))),
+        str(context.jobs),
+        *unmutated,
+    )
+    log = log_of(context, name="mutation")
+    if (yield from threaded(partial(mutation_command, tree, argv, log=log))):
+        return FAILED
+    match (yield from types_filtered(tree).merged()):
+        case None:
+            return None
+        case rejected:
+            yield from threaded(
+                partial(version.unlink, missing_ok=True), catching=OSError
+            )
+            match rejected:
+                case Verdict():
+                    return rejected
+                case failure:
+                    yield from Err(failure)
+    return None
+
+
+@std.effect.do
 def prepare_mutations(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     unmutated: OrderedSequence[str],
-) -> Steps[MutationWork | Verdict | None, Malformed]:
+) -> std.effect.Steps[MutationWork | Verdict | None, Malformed | OSError]:
     context = tree.context
     plan_mutations = context.plan_mutations
     if plan_mutations is None:
         return None
-    if not mutations_prepared(context.logs):
-        status = mutation_command(
-            tree,
-            (
-                tree.python,
-                str(tree.source(Path(PREPARE))),
-                str(context.jobs),
-                *unmutated,
-            ),
-            log=log_of(context, name="mutation"),
-        )
-        if status:
-            return FAILED
-        rejected = types_filtered(tree)
-        if rejected is not None:
-            version = context.logs / MUTMUT_VERSION
-            _ = run(
-                threaded(partial(version.unlink, missing_ok=True)), core_limit=1
-            ).value
-            return rejected
-
-    def prepared() -> Result[MutationWork | Verdict, Malformed]:
-        return ready_mutations(
-            tree,
-            definitions=definitions,
-            plan_mutations=plan_mutations,
-            unmutated=unmutated,
-        )
-
+    if rejected := (yield from generated_mutants(tree, unmutated=unmutated)):
+        return rejected
+    prepared = partial(
+        ready_mutations,
+        tree,
+        definitions=definitions,
+        plan_mutations=plan_mutations,
+        unmutated=unmutated,
+    )
     work = yield from prepared()
     if not needs_coverage_discovery(work):
         return work
-    status = mutation_command(
-        tree,
-        (
-            *mutation_prefix(tree),
-            *mutmut_run(
-                unmutated,
-                patterns=(),
-                jobs=context.jobs,
-                coverage=coverage_discovery(
-                    context,
-                    path=context.logs / "coverage-discovery.json",
-                    unmutated=unmutated,
-                ),
-            ),
-        ),
-        log=log_of(context, name="mutation"),
+    coverage = yield from coverage_discovery(
+        context,
+        path=context.logs / "coverage-discovery.json",
+        unmutated=unmutated,
     )
-    if status:
+    argv = (
+        *mutation_prefix(tree),
+        *mutmut_run(
+            unmutated,
+            patterns=(),
+            jobs=context.jobs,
+            coverage=coverage,
+        ),
+    )
+    log = log_of(context, name="mutation")
+    if (yield from threaded(partial(mutation_command, tree, argv, log=log))):
         return FAILED
     discovered = yield from prepared()
     return (
@@ -1463,40 +1541,43 @@ def prepare_mutations(
     )
 
 
-def types_filtered(tree: PythonTree) -> Verdict | None:
+@std.effect.do
+def types_filtered(
+    tree: PythonTree,
+) -> std.effect.Steps[Verdict | None, OSError | Malformed]:
     context = tree.context
-    sources = generated_sources(context.logs)
+    sources = yield from scanned_sources(context.logs)
     if not sources:
         return None
-    match type_checked(
-        replace(context, project=tree.project),
-        check="mutation",
-        prefix="mutants-",
-        files=FrozenList(
-            PurePosixPath(context.logs / source) for source in sources
-        ),
-        interpreter=tree.python,
+    match (
+        yield from threaded(
+            partial(
+                type_checked,
+                replace(context, project=tree.project),
+                check="mutation",
+                prefix="mutants-",
+                files=FrozenList(
+                    PurePosixPath(context.logs / source) for source in sources
+                ),
+                interpreter=tree.python,
+            )
+        )
     ):
         case Verdict() as verdict:
             return verdict
         case _:
             pass
-    match type_findings(
-        logged_text(context, name="mutants-basedpyright.json"),
-        root=context.logs,
-    ):
-        case Ok(findings):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
-    match filter_generated(context.logs, findings=findings):
-        case Ok(count):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
-    kept(
-        log_of(context, name="mutation"),
-        text=f"{count.text()}\n".encode(),
+    report = yield from threaded(
+        partial(tool_output, context, name="mutants-basedpyright.json")
+    )
+    findings = yield from type_findings(report, root=context.logs)
+    count = yield from filtered_sources(context.logs, findings=findings)
+    yield from threaded(
+        partial(
+            kept,
+            log_of(context, name="mutation"),
+            text=f"{count.text()}\n".encode(),
+        )
     )
     return None
 
@@ -1511,8 +1592,41 @@ def needs_coverage_discovery(work: MutationWork | Verdict) -> bool:
     )
 
 
-@do
+@std.effect.do
 def ready_mutations(
+    tree: PythonTree,
+    *,
+    definitions: OrderedSequence[Definition],
+    plan_mutations: PlanMutations,
+    unmutated: OrderedSequence[str],
+) -> std.effect.Steps[MutationWork | Verdict, Malformed | OSError]:
+    match (
+        yield from threaded(
+            partial(
+                planned_mutations,
+                tree,
+                definitions=definitions,
+                plan_mutations=plan_mutations,
+                unmutated=unmutated,
+            )
+        )
+    ):
+        case (
+            MutationWork(
+                coverage_provider=CoverageProvider.EXTERNAL,
+                membership=MembershipStatus.PENDING,
+            ) as work
+        ):
+            witness = yield from recorded_coverage(
+                tree.context, work.candidates
+            )
+            return replace(work, plan=replace(work.plan, recorded=witness))
+        case outcome:
+            return outcome
+
+
+@do
+def planned_mutations(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
@@ -1539,48 +1653,36 @@ def ready_mutations(
             case _:
                 return Err(failure)
 
-    match (
-        yield from (
-            mutation_work(
-                context.logs,
-                definitions=definitions,
-                plan_mutations=plan_mutations,
-                coverage=CoverageMembership(
-                    native=FrozenOrderedDict(effective)
-                    if effective is not None
-                    else None,
-                    recorded=FrozenOrderedDict(recorded)
-                    if recorded is not None
-                    else None,
-                ),
-                execution=execution,
-            )
-            | rejected
+    work = yield from (
+        mutation_work(
+            context.logs,
+            definitions=definitions,
+            plan_mutations=plan_mutations,
+            coverage=CoverageMembership(
+                native=FrozenOrderedDict(effective)
+                if effective is not None
+                else None,
+                recorded=FrozenOrderedDict(recorded)
+                if recorded is not None
+                else None,
+            ),
+            execution=execution,
         )
-    ):
-        case Verdict() as verdict:
-            return verdict
-        case work:
-            pass
-    if (
-        work.coverage_provider is CoverageProvider.EXTERNAL
-        and work.membership is MembershipStatus.PENDING
-    ):
-        witness = recorded_coverage(context, work.candidates)
-        return replace(work, plan=replace(work.plan, recorded=witness))
+        | rejected
+    )
     return work
 
 
-def mutant_inputs(context: Context) -> str | None:
-    if context.plan_mutations is None or not (
-        snapshot := coverage_context_stamp(context)
-    ):
+@std.effect.do
+def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
+    if context.plan_mutations is None:
+        return None
+    snapshot = yield from threaded(partial(coverage_context_stamp, context))
+    if not snapshot:
         return None
     digest = sha256(snapshot.encode())
     scripts = (PREPARE, MUTMUT_RUNNER, *FILTERS, __file__)
-    contents = raised(
-        run(collected(read_bytes(script) for script in scripts), core_limit=1)
-    )
+    contents = yield from collected(read_bytes(script) for script in scripts)
     for content in contents:
         digest.update(sha256(content).digest())
     return digest.hexdigest()
@@ -1616,51 +1718,57 @@ def reset_mutants(
     )
 
 
-@do
-def run_mutants(tree: PythonTree) -> Steps[None, Malformed]:
+@std.effect.do
+def run_mutants(
+    tree: PythonTree,
+) -> std.effect.Steps[None, Malformed | OSError]:
     context = tree.context
     project = context.logs
-    inputs = mutant_inputs(context)
-    previous = yield from readable(project, path=MUTANTS_RUN)
+    inputs = yield from mutant_inputs(context)
+    previous = yield from threaded(partial(readable, project, path=MUTANTS_RUN))
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
     marker = write_bytes(project / MUTANTS_RUN, run_stamp.encode())
-    reusable = yield from reusable_generation(project, inputs=inputs)
-    work = (
-        marker if reusable else reset_mutants(project, inputs=inputs) >> marker
+    reusable = yield from threaded(
+        partial(reusable_generation, project, inputs=inputs)
     )
-    _ = raised(run(work, core_limit=1))
+    if not reusable:
+        yield from reset_mutants(project, inputs=inputs)
+    yield from marker
     return None
 
 
+@std.effect.do
 def mutants_judged(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    told_run = raised(
-        run(read_bytes(context.logs / "mutmut-run"), core_limit=1)
+    told_run = yield from read_bytes(context.logs / "mutmut-run")
+    yield from threaded(
+        partial(kept, log_of(context, name="mutation"), text=told_run)
     )
-    kept(log_of(context, name="mutation"), text=told_run)
     if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
     if trial.status:
         return FAILED
-    return score_mutants(
+    outcome = yield from score_mutants(
         tree, definitions=definitions, work=trial.work, trial=trial
     )
+    return outcome
 
 
-@do
+@std.effect.do
 def observed_work(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
-) -> Steps[MutationWork | None, Malformed]:
+) -> std.effect.Steps[MutationWork | None, Malformed | OSError]:
+
     work = trial.work
     plan_mutations = tree.context.plan_mutations
     if (
@@ -1684,42 +1792,42 @@ def observed_work(
             return work
 
 
+@std.effect.do
 def score_mutants(
     tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     work: MutationWork | None,
     trial: MutationTrial | None = None,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
     modules = FrozenOrderedSet(each.path for each in definitions)
-    match module_metadata(context.logs, modules=modules):
-        case Ok(found):
-            metadata = reused(found, work=work)
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
+    found = yield from threaded(
+        partial(module_metadata, context.logs, modules=modules)
+    )
+    metadata = reused(found, work=work)
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
-    match judge_mutmut(ran, definitions=definitions):
-        case Ok(scores):
-            pass
-        case failure:
-            return undecoded(context, check="mutation", error=failure.error)
+    scores = yield from judge_mutmut(ran, definitions=definitions)
     if trial is not None and work is not None and trial.killers is not None:
-        match observed_work(tree, definitions=definitions, trial=trial):
-            case Ok(observed):
-                if observed is not None:
-                    observed.plan.observe(
-                        mutation_observations(
-                            ran,
-                            definitions=definitions,
-                            selected=FrozenOrderedSet(work.selected),
-                            killers=trial.killers,
-                        )
-                    )
-            case failure:
-                return undecoded(context, check="mutation", error=failure.error)
+        observed = yield from observed_work(
+            tree, definitions=definitions, trial=trial
+        )
+        if observed is not None:
+            observations = yield from threaded(
+                partial(
+                    mutation_observations,
+                    ran,
+                    definitions=definitions,
+                    selected=FrozenOrderedSet(work.selected),
+                    killers=trial.killers,
+                )
+            )
+            yield from threaded(partial(observed.plan.observe, observations))
+    verdict = yield from threaded(
+        partial(mutation_verdict, context, scores=scores)
+    )
     return replace(
-        mutation_verdict(context, scores=scores),
+        verdict,
         duration_by_scope=FrozenOrderedDict(
             measured_scopes(scores, run=ran, work=work)
         ),
@@ -1734,11 +1842,12 @@ def score_mutants(
 def mutation(
     context: Context,
     *,
+    environment: ImportEnvironment,
     sources: OrderedSequence[PurePosixPath],
 ) -> FrozenList[Check]:
     if not sources:
         return FrozenList()
-    if not locked(context):
+    if environment is ImportEnvironment.ISOLATED:
         return FrozenList((
             Check(name="mutation", run=NO_LOCK, checkers=checkers_of(mutated)),
         ))
@@ -1758,7 +1867,7 @@ def mutation(
         Check(
             name="mutation",
             run=PerDefinition(
-                run=partial(defer(mutated), shell=shell),
+                run=partial(mutated, shell=shell),
                 mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
@@ -1779,16 +1888,16 @@ def mutation(
 STANDARD_MODULES: Final = FrozenList(sorted(stdlib_module_names))
 
 
-@do
+@std.effect.do
 def guarded_calls(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Steps[Outcome, Malformed]:
+) -> std.effect.Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from declared_exceptions(context)
-    sources = yield from readable_texts(root, paths=files)
+    exceptions = yield from threaded(partial(declared_exceptions, context))
+    sources = yield from threaded(partial(readable_texts, root, paths=files))
     return vendor_calls.run(
         manifest,
         sources=sources,
@@ -2020,32 +2129,30 @@ def symbol_rules_judged(
     )
 
 
+@std.effect.do
 def overlaps_checked(
     context: Context,
     *,
     prepared: OrderedMapping[PurePosixPath, failure_probes.Overlay],
-) -> Result[FrozenList[failure_overlap.Candidate], Malformed]:
-    config = types_config(context)
-    if config is None:
-        return Err(
-            Malformed(
-                message="could not configure basedpyright for failure overlap"
-            )
-        )
+) -> std.effect.Steps[FrozenList[failure_overlap.Candidate], Malformed, Scope]:
+    config = yield from threaded(partial(types_config, context))
     path = (
         context.project / config
         if config == Path(PYPROJECT)
         else config / "pyrightconfig.json"
     )
     name = "failure-overlap-environment"
-    status = into(
-        context,
-        check=FAILURE_OVERLAP,
-        name=name,
-        argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
+    status = yield from threaded(
+        partial(
+            into,
+            context,
+            check=FAILURE_OVERLAP,
+            name=name,
+            argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
+        )
     )
     if status:
-        return Err(
+        yield from Err(
             Malformed(
                 message="could not resolve the project interpreter for failure overlap"
             )
@@ -2063,36 +2170,43 @@ def overlaps_checked(
             ),
         )
 
-    reported = analyze_overlays(
+    interpreter = yield from threaded(partial(tool_output, context, name=name))
+    reported = yield from analyze_overlays(
         context,
-        pythonpath=logged_text(context, name=name).strip(),
+        pythonpath=interpreter.strip(),
         config=path.as_posix(),
         overlays=FrozenOrderedDict(
             (root / file, each.text) for file, each in prepared.items()
         ),
     )
-    return reported >> confirmed
+    findings = yield from confirmed(reported)
+    return findings
 
 
-@do
+@std.effect.do
 def failure_overlap_judged(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Steps[Outcome, Malformed]:
-    excepted = yield from declared_exceptions(context)
+) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError, Scope]:
+    excepted = yield from threaded(partial(declared_exceptions, context))
     root = context.project.absolute()
-    sources = yield from readable_texts(root, paths=files)
-    candidates = FrozenList(
-        failure_overlap.candidates(sources, index=partial(indexed, root=root))
-    )
-    prepared = failure_probes.overlays(sources=sources, candidates=candidates)
-    analysis: Result[FrozenList[failure_overlap.Candidate], Malformed] = (
-        overlaps_checked(context, prepared=prepared)
+    sources = yield from threaded(partial(readable_texts, root, paths=files))
+
+    def overlays() -> OrderedMapping[PurePosixPath, failure_probes.Overlay]:
+        candidates = FrozenList(
+            failure_overlap.candidates(
+                sources, index=partial(indexed, root=root)
+            )
+        )
+        return failure_probes.overlays(sources=sources, candidates=candidates)
+
+    prepared = yield from threaded(overlays, catching=MissingTypeStubsError)
+    confirmed = (
+        (yield from overlaps_checked(context, prepared=prepared))
         if prepared
-        else Ok(FrozenList[failure_overlap.Candidate]())
+        else FrozenList[failure_overlap.Candidate]()
     )
-    confirmed = yield from analysis
     return failure_overlap.outcome(
         confirmed,
         paths=FrozenList(sources),
@@ -2119,61 +2233,41 @@ def bool_rules_judged(
     )
 
 
+@std.effect.do
 def dependency_folders(
     context: Context,
     *,
     taken: Snapshot,
-) -> Result[FrozenList[PurePosixPath], Malformed]:
-    root = run(canonical(taken.root), core_limit=1).value
-    match dependencies(context):
-        case Ok(paths):
-            pass
-        case failure:
-            return Err(failure.error)
-    resolved = run(collected(map(canonical, paths)), core_limit=1).value
-    return Ok(
-        FrozenList(
-            PurePosixPath(place.relative_to(root))
-            for place in resolved
-            if place.is_relative_to(root)
-        ),
+    manifest: Pyproject,
+) -> std.effect.Steps[FrozenList[PurePosixPath], Malformed]:
+    root = yield from canonical(taken.root)
+    paths = yield from dependencies(context, own=manifest)
+    resolved = yield from collected(map(canonical, paths))
+    return FrozenList(
+        PurePosixPath(place.relative_to(root))
+        for place in resolved
+        if place.is_relative_to(root)
     )
 
 
-def named_dependent(
-    place: Path,
-    *,
-    folder: PurePosixPath,
-) -> tuple[PurePosixPath, Path]:
-    return folder, place
-
-
+@std.effect.do
 def dependents(
     taken: Snapshot,
     *,
     folder: PurePosixPath,
     name: str,
     members: OrderedMapping[Path, Pyproject],
-) -> Result[FrozenList[tuple[PurePosixPath, Use]], Malformed]:
-    places = run(
-        collected(
-            canonical(taken.root / dependent)
-            >> partial(named_dependent, folder=dependent)
-            for dependent in manifest_folders(taken, folder=folder)
-        ),
-        core_limit=1,
-    ).value
-
-    @do
+) -> std.effect.Steps[FrozenList[tuple[PurePosixPath, Use]], Malformed]:
+    @std.effect.do
     def use_at(
         dependent: PurePosixPath,
-        place: Path,
-    ) -> Steps[tuple[PurePosixPath, Use | None], Malformed]:
+    ) -> std.effect.Steps[tuple[PurePosixPath, Use | None], Malformed]:
+        place = yield from canonical(taken.root / dependent)
         member = members.get(place)
         declared = (
             Ok(member)
             if member is not None
-            else (yield from pyproject_at(place))
+            else (yield from threaded(partial(pyproject_at, place)))
         )
         return dependent, dependent_use(
             declared,
@@ -2182,32 +2276,30 @@ def dependents(
             name=name,
         )
 
-    def present(
-        uses: Iterable[tuple[PurePosixPath, Use | None]],
-    ) -> Iterator[tuple[PurePosixPath, Use]]:
-        return ((dependent, use) for dependent, use in uses if use is not None)
-
-    return (
-        result.collected(starmap(use_at, places))
-        >> present
-        >> FrozenList[tuple[PurePosixPath, Use]]
+    uses = yield from collected(
+        map(use_at, manifest_folders(taken, folder=folder))
+    )
+    return FrozenList(
+        (dependent, use) for dependent, use in uses if use is not None
     )
 
 
-@do
+@std.effect.do
 def caller_entries(
     context: Context,
     *,
     side: Side,
-) -> Steps[FrozenList[Entry], Malformed]:
+) -> std.effect.Steps[FrozenList[Entry], Malformed]:
     match context.snapshot:
         case Ok(taken):
             pass
         case _:
             return FrozenList()
     folder = folder_of(taken)
-    manifest = yield from pyproject_loaded(context.project)
-    dependency_paths = yield from dependency_folders(context, taken=taken)
+    manifest = yield from sourced_pyproject(context)
+    dependency_paths = yield from dependency_folders(
+        context, taken=taken, manifest=manifest
+    )
     manifests = yield from member_manifests(context)
     depending = yield from dependents(
         taken, folder=folder, name=manifest.name, members=manifests
@@ -2231,56 +2323,44 @@ def caller_entries(
     ))
 
 
+@std.effect.do
 def callers(
     context: Context,
     *,
     side: Side,
-) -> Result[FrozenList[PurePosixPath], Malformed]:
+) -> std.effect.Steps[FrozenList[PurePosixPath], Malformed]:
     match context.snapshot:
         case Ok(taken):
             pass
         case _:
-            return Ok(FrozenList())
+            return FrozenList()
 
-    def relative_paths(entries: Iterable[Entry]) -> Iterator[PurePosixPath]:
-        folder = folder_of(taken)
-        return (PurePosixPath(relpath(entry.path, folder)) for entry in entries)
-
-    return (
-        caller_entries(context, side=side)
-        >> relative_paths
-        >> FrozenList[PurePosixPath]
+    entries = yield from caller_entries(context, side=side)
+    folder = folder_of(taken)
+    return FrozenList(
+        PurePosixPath(relpath(entry.path, folder)) for entry in entries
     )
 
 
-def tested_callers(
-    context: Context,
-    *,
-    pairing: SweepPairing,
-) -> Result[FrozenList[PurePosixPath] | None, Malformed]:
-    if pairing is SweepPairing.INDEPENDENT:
-        return Ok(None)
-    return callers(context, side="tests")
-
-
-@do
+@std.effect.do
 def vultured(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
     side: Side,
-) -> Steps[Outcome, Malformed]:
+) -> std.effect.Steps[Outcome, Malformed]:
     cwd = context.project
-    excepted = yield from exceptions_at(cwd)
+    excepted = yield from threaded(partial(exceptions_at, cwd))
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     caller_paths = yield from callers(context, side=side)
-    test_paths = yield from tested_callers(
-        context,
-        pairing=SweepPairing.REQUIRED if paired else SweepPairing.INDEPENDENT,
-    )
-    manifest = yield from pyproject_loaded(cwd)
-    sources = yield from readable_texts(
-        cwd, paths=(*files, *caller_paths, *(test_paths or ()))
+    test_paths = (yield from callers(context, side="tests")) if paired else None
+    manifest = yield from threaded(partial(pyproject_loaded, cwd))
+    sources = yield from threaded(
+        partial(
+            readable_texts,
+            cwd,
+            paths=(*files, *caller_paths, *(test_paths or ())),
+        )
     )
     reach = unused.Reach(
         callers=caller_paths,
@@ -2304,7 +2384,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict.of({
         "immutability": Rule[SourceJudge](
             judge=partial(
-                sourced,
+                judge_sources(sourced),
                 judge=partial(
                     immutability.run,
                     index=partial(indexed, root=context.project),
@@ -2313,7 +2393,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             units=units.SYMBOL_RULES,
         ),
         "symbol-rules": Rule[SourceJudge](
-            judge=symbol_rules_judged, units=units.SYMBOL_RULES
+            judge=judge_sources(symbol_rules_judged), units=units.SYMBOL_RULES
         ),
         FAILURE_OVERLAP: Rule[SourceJudge](
             judge=failure_overlap_judged,
@@ -2321,11 +2401,11 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             tools=FrozenList(("BASEDPYRIGHT",)),
         ),
         "bool-rules": Rule[SourceJudge](
-            judge=bool_rules_judged, units=units.BOOLEAN_RULES
+            judge=judge_sources(bool_rules_judged), units=units.BOOLEAN_RULES
         ),
         "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
         "structure": Rule[SourceJudge](
-            judge=partial(sourced, judge=structure.run),
+            judge=partial(judge_sources(sourced), judge=structure.run),
             units=units.SOURCED,
         ),
         GUARDED_VENDOR_CALLS: Rule[SourceJudge](
@@ -2333,7 +2413,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             units=units.guarded(context),
         ),
         CLI_MAIN: Rule[SourceJudge](
-            judge=cli_main_judged, units=units.CLI_MAIN
+            judge=judge_sources(cli_main_judged), units=units.CLI_MAIN
         ),
         "unused": Rule[SourceJudge](
             judge=partial(vultured, side="sources"),
@@ -2351,9 +2431,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
 
 
 def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
-    judged = partial(
-        defer(checked), check=check, judge=row.judge, files=found.files()
-    )
+    judged = partial(checked, check=check, judge=row.judge, files=found.files())
     return Check(
         name=check,
         run=Whole(run=judged),
@@ -2395,17 +2473,15 @@ def imports_checked(context: Context, *, argv: OrderedSequence[str]) -> Verdict:
             return undecoded(context, check="imports", error=failure.error)
 
 
-def imports(context: Context) -> FrozenList[Check]:
-    if (
-        not holds(context, name=PYPROJECT, text=b"tool.importlinter")
-        and not run(regular(context.project / CONTRACTS), core_limit=1).value
-    ):
+def imports(
+    context: Context,
+    *,
+    environment: ImportEnvironment,
+) -> FrozenList[Check]:
+    if "tool.importlinter" not in logged_text(
+        context.project / PYPROJECT
+    ) and readable(context.project, path=PurePosixPath(CONTRACTS)) == Ok(None):
         return FrozenList()
-    environment = (
-        ImportEnvironment.LOCKED
-        if locked(context)
-        else ImportEnvironment.ISOLATED
-    )
     argv = import_linter(context.pins, environment=environment)
     parsed = pyproject_loaded(context.project)
     staged = (
@@ -2440,8 +2516,26 @@ def toolchain(context: Context) -> str:
     return " ".join((f"UV={context.pins.UV}", f"PYTHON={context.pins.PYTHON}"))
 
 
-def checks(context: Context) -> FrozenList[Check]:
+@std.effect.do
+def checks(context: Context) -> std.effect.Steps[FrozenList[Check], Never]:
+    environment = (
+        ImportEnvironment.LOCKED
+        if (yield from locked(context))
+        else ImportEnvironment.ISOLATED
+    )
+    declared = yield from threaded(
+        partial(declared_checks, context, environment=environment)
+    )
+    return declared
+
+
+def declared_checks(
+    context: Context,
+    *,
+    environment: ImportEnvironment,
+) -> FrozenList[Check]:
     found = sides_of(context)
+    shipped = ruff_shipped(context)
     return FrozenList((
         *(
             rewriting(check, files=found.files())
@@ -2466,12 +2560,12 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="format",
-            run=Whole(run=partial(defer(formatted), mode=Formatting.CHECK)),
+            run=Whole(run=partial(formatted, mode=Formatting.CHECK)),
             checkers=checkers_of(formatted),
             units=units.FORMAT,
             tools=FrozenList(("RUFF",)),
-            shipped=ruff_shipped(context),
-            fix=Whole(run=partial(defer(formatted), mode=Formatting.FIX)),
+            shipped=shipped,
+            fix=Whole(run=partial(formatted, mode=Formatting.FIX)),
         ),
         Check(
             name="lint",
@@ -2479,18 +2573,18 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=units.LINT,
             tools=FrozenList(("RUFF",)),
-            shipped=ruff_shipped(context),
+            shipped=shipped,
             fix=Whole(run=partial(defer(relinted), sources=found.files())),
         ),
-        types(context, files=found.files()),
-        *tests(context),
+        types(context, environment=environment, files=found.files()),
+        *tests(context, environment=environment),
         *(
             rule_check(check, row=row, found=found)
             for check, row in rules(context).items()
             if found.has(row.side)
         ),
-        *imports(context),
-        *mutation(context, sources=found.sources),
+        *imports(context, environment=environment),
+        *mutation(context, environment=environment, sources=found.sources),
         metrics.duplication(context, formats="python"),
         metrics.volume("py,pyw"),
     ))

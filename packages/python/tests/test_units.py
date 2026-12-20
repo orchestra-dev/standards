@@ -9,6 +9,7 @@ from checks.base.values import Failed, Finding, Verdict
 from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
+from checks.runtime.runner import completed
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
@@ -522,7 +523,9 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
     library = opened(project, root=root)
     assert isinstance(library, Opened)
     rules = next(
-        item.units for item in checks(context(project)) if item.name == "rules"
+        item.units
+        for item in completed(checks(context(project)))
+        if item.name == "rules"
     )
     found = keyed(
         (checking("rules", given=rules),),

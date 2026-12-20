@@ -13,7 +13,7 @@ from checks.base.sides import Files
 from checks.plan.declaration import Check, Finished, Invocation, Step, Tools
 from checks.runtime.package import Package, Run
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import Host, Remote, run, synced
+from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.stream import CheckLine, RunResult
 from checks.runtime.units import warmed
 from librarian.shell.infrastructure.notes import OBSERVED_WIRE
@@ -61,6 +61,7 @@ class FakeLanguage:
     def packages(self, _: Context, /) -> FrozenList[str]:
         return self.folders
 
+    @defer
     def checks(self, context: Context, /) -> FrozenList[Check]:
         return self.declared + FrozenList(make(context) for make in self.made)
 

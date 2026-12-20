@@ -17,6 +17,7 @@ from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
+from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.mutation import EffectiveCoverage
 
@@ -24,13 +25,13 @@ from standards_python.languages.mutation_fates import (
     MUTMUT_VERSION,
     CoverageMembership,
     MutantFilterCounts,
-    filter_generated,
-    generated_sources,
+    filtered_sources,
     measured_scopes,
     module_metadata,
     mutation_observations,
     mutation_work,
     reused,
+    scanned_sources,
     verified_membership,
 )
 from standards_python.languages.mutmut_killers import killer_filename
@@ -313,9 +314,11 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         path=PurePosixPath("mutants/src/app.py"),
         line=5,
     )
-    assert generated_sources(tmp_path) == (PurePosixPath("mutants/src/app.py"),)
+    assert ok(run(scanned_sources(tmp_path), core_limit=1)) == (
+        PurePosixPath("mutants/src/app.py"),
+    )
     assert ok(
-        filter_generated(tmp_path, findings=(rejection,))
+        run(filtered_sources(tmp_path, findings=(rejection,)), core_limit=1)
     ) == MutantFilterCounts(killed_by_types=1, same_bytecode=1, remaining=1)
     stored = meta.read_text(encoding="utf-8")
     assert "hash_by_function_name" in stored

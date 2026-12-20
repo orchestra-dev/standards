@@ -10,6 +10,7 @@ from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.effect import Effect
 
 from checks.plan.command_checks import CommandCheckScope, WholeProject
 lazy from checks.base.comments import Source
@@ -165,7 +166,7 @@ class Package:
     language: str
     files: Files
     tools: ToolsOf
-    checks: Callable[[Context], FrozenList[Check]]
+    checks: Callable[[Context], Effect[FrozenList[Check]]]
     toolchain: Callable[[Context], str]
     packages: Callable[[Context], Iterable[str]] = no_packages
     unready: Unready = always_ready

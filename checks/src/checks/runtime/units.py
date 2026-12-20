@@ -557,7 +557,11 @@ def checks_of(
     units = checking.units
     config = FrozenList((
         *units.config,
-        *(units.found() if units.found is not None else ()),
+        *(
+            value(runtime.run(units.found(), core_limit=1))
+            if units.found is not None
+            else ()
+        ),
     ))
     tool = Tool(
         name=ToolName(checking.check),

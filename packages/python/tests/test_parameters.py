@@ -7,6 +7,7 @@ from checks.base.values import Failed, Passed
 from checks.cli import host
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.runner import completed
 from standards_testkit import shells
 from standards_testkit.worktrees import repository, tracked, write
 from std.collections import FrozenList, FrozenOrderedDict
@@ -84,7 +85,9 @@ def test_the_pinned_formatter_expands_a_wrapped_header_once(
     write(root, files=FrozenOrderedDict.of({"subject.py": BEFORE}))
     tracked(root)
     given = shells.real(root, tools=SUBPROCESSES)
-    (check,) = (step for step in checks(given) if step.name == "format")
+    (check,) = (
+        step for step in completed(checks(given)) if step.name == "format"
+    )
     shell = shells.shell(root, tools=given.tools, environment=given.environment)
     runner = host(shell, pins=given.pins)
     verdict = shells.checked("python", check="format", given=given)
@@ -117,7 +120,9 @@ def test_the_formatter_wraps_an_overlong_single_line_and_finishes_in_one_fix(
     write(root, files=FrozenOrderedDict.of({"subject.py": original}))
     tracked(root)
     given = shells.real(root, tools=SUBPROCESSES)
-    (check,) = (step for step in checks(given) if step.name == "format")
+    (check,) = (
+        step for step in completed(checks(given)) if step.name == "format"
+    )
     shell = shells.shell(root, tools=given.tools, environment=given.environment)
     runner = host(shell, pins=given.pins)
     assert isinstance(

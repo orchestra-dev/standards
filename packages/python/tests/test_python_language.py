@@ -1,4 +1,4 @@
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import field, replace
 from enum import Enum, auto
 from functools import partial
@@ -6,7 +6,7 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Generator, Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -50,7 +50,7 @@ from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import profiles, units
+from standards_python.languages import profiles, python, units
 from standards_python.languages.hermetic import failed_start
 from standards_python.languages.mutation_fates import MUTATION_WORKSPACE
 from standards_python.languages.python import (
@@ -272,7 +272,9 @@ def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
 
 
 def named(given: Context, name: str) -> Check:
-    return next(found for found in checks(given) if found.name == name)
+    return next(
+        found for found in completed(checks(given)) if found.name == name
+    )
 
 
 def ran(given: Context, check: str, *, selected: Iterable[str] = ()) -> Verdict:
@@ -298,7 +300,7 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
             "pyproject.toml": "[tool.importlinter]\n",
         }),
     )
-    declared = checks(context(root))
+    declared = completed(checks(context(root)))
     assert FrozenList(found.name for found in declared) == STATIC
     sides = FrozenOrderedDict.of({
         found.name: found.side for found in declared if found.side
@@ -354,7 +356,7 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": "", ".importlinter": ""}))
     given = context(root)
-    names = FrozenList(found.name for found in checks(given))
+    names = FrozenList(found.name for found in completed(checks(given)))
     assert "unused" in names
     assert "unused-tests" not in names
     assert named(given, "types").run == NO_LOCK
@@ -371,14 +373,16 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
         "lint-imports",
     )
     (root / ".importlinter").unlink()
-    assert "imports" not in FrozenList(found.name for found in checks(given))
+    assert "imports" not in FrozenList(
+        found.name for found in completed(checks(given))
+    )
 
 
 def test_a_project_with_only_tests_declares_only_unused_tests(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"tests/test_a.py": ""}))
-    names = FrozenList(found.name for found in checks(context(root)))
+    names = FrozenList(found.name for found in completed(checks(context(root))))
     assert "unused" not in names
     assert "unused-tests" in names
 
@@ -398,6 +402,26 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
     assert FrozenList(LANGUAGE.packages(context(root))) == ()
 
 
+def test_discovery_runs_once_when_the_declaration_is_requested(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "src/app.py": "",
+            "pyproject.toml": "[tool.importlinter]\n",
+        }),
+    )
+    given = faked(root, Fake(workspace=f"{root}\n"))
+    planned = checks(given)
+    write(root, files=FrozenOrderedDict.of({"uv.lock": "version = 1\n"}))
+    declared = completed(planned)
+    assert all(check.run != NO_LOCK for check in declared)
+    (root / "uv.lock").unlink()
+    _ = completed(checks(given))
+    assert calls(root, program="uv") == ("workspace dir",)
+
+
 def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
     member = '[project]\nname = "a"\nversion = "0"\n'
     write(
@@ -409,7 +433,7 @@ def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
         }),
     )
     given = faked(root / "a", Fake(workspace=f"{root}\n"))
-    assert locked(given)
+    assert completed(locked(given))
 
 
 def test_a_project_outside_any_workspace_needs_its_own_lock(root: Path) -> None:
@@ -419,9 +443,9 @@ def test_a_project_outside_any_workspace_needs_its_own_lock(root: Path) -> None:
             "pyproject.toml": '[project]\nname = "a"\nversion = "0"\n',
         }),
     )
-    assert not locked(context(root))
+    assert not completed(locked(context(root)))
     write(root, files=FrozenOrderedDict.of({"uv.lock": "version = 1\n"}))
-    assert locked(context(root))
+    assert completed(locked(context(root)))
 
 
 def test_format_checks_with_the_standard_config_and_the_exceptions(
@@ -1157,7 +1181,9 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
     )
     given = faked(root, Fake())
     grain = next(
-        check.units.grain for check in checks(given) if check.name == "rules"
+        check.units.grain
+        for check in completed(checks(given))
+        if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
     assert (
@@ -1226,7 +1252,9 @@ def test_only_the_runtime_role_skips_runtime_mechanism_rules(
     given = faked(root, fake)
     verdict = ran(given, "rules")
     grain = next(
-        check.units.grain for check in checks(given) if check.name == "rules"
+        check.units.grain
+        for check in completed(checks(given))
+        if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
     configured = grain.rules()
@@ -1560,6 +1588,44 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
     assert calls(root, "tree-python") == ()
 
 
+@pytest.mark.parametrize(
+    "failure",
+    FrozenList((None, EnvironmentFailed(command=FrozenList(("uv", "sync"))))),
+)
+def test_a_tree_lease_belongs_to_one_run(
+    root: Path,
+    failure: EnvironmentFailed | None,
+) -> None:
+    given = faked(root, Fake())
+    acquired = root.parent / "acquired"
+    released = root.parent / "released"
+
+    @contextmanager
+    def lease() -> Generator[TreeRun | EnvironmentFailed]:
+        acquired.touch(exist_ok=False)
+        try:
+            yield (
+                failure
+                if failure is not None
+                else TreeRun(
+                    root=PurePosixPath(root),
+                    command=FrozenList(("tree-python", "-m", "pytest")),
+                    environment=given.environment,
+                )
+            )
+        finally:
+            released.touch(exist_ok=False)
+
+    request = python.tested(replace(given, open_tree=lease), selected=())
+    assert not acquired.exists()
+    assert not released.exists()
+    result = completed(request)
+    assert acquired.exists()
+    assert released.exists()
+    expected = Failed if failure is not None else Passed
+    assert isinstance(result.status, expected)
+
+
 def test_test_reports_librarian_s_environment_failure(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
@@ -1868,17 +1934,21 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         }),
     )
     given = faked(root, Fake())
-    _ = mutated(
-        given,
-        shell=(),
-        definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+    _ = completed(
+        mutated(
+            given,
+            shell=(),
+            definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+        )
     )
     assert (root / "mutants/old").exists()
     write(given.logs, files=FrozenOrderedDict.of({"mutants/kept": ""}))
-    _ = mutated(
-        given,
-        shell=(),
-        definitions=(definition(PurePosixPath("src/b.py"), "g"),),
+    _ = completed(
+        mutated(
+            given,
+            shell=(),
+            definitions=(definition(PurePosixPath("src/b.py"), "g"),),
+        )
     )
     assert (given.logs / "mutants/kept").exists()
     later = with_tree(
@@ -1889,10 +1959,12 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         )
     )
     (tmp_path / "later").mkdir()
-    _ = mutated(
-        later,
-        shell=(),
-        definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+    _ = completed(
+        mutated(
+            later,
+            shell=(),
+            definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+        )
     )
     assert not (root / "mutants/kept").exists()
 

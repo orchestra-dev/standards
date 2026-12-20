@@ -39,6 +39,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.result import Ok
+from std.runtime import run
 lazy from checks.plan.declaration import Invocation
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import OrderedMapping
@@ -319,7 +320,12 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
             tracked_project(root / "project", files=project),
             tools=shells.faked(checker),
         )
-        return ok(python.failure_overlap_judged(given, files=files(project)))
+        return ok(
+            run(
+                python.failure_overlap_judged(given, files=files(project)),
+                core_limit=1,
+            )
+        )
     judge = JUDGES.get(case.check)
     assert judge is not None
     return judge(case, project)

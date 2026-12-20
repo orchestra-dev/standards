@@ -164,7 +164,7 @@ class RuleFiles(Protocol):
 
 
 class FoundConfig(Protocol):
-    def __call__(self) -> Iterable[Config]: ...
+    def __call__(self) -> Effect[Iterable[Config]]: ...
 
 
 @final

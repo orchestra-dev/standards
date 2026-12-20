@@ -67,14 +67,18 @@ async def read_sources(
             )
 
 
+def write_problem(error: OSError) -> Malformed:
+    return Malformed(message=str(error))
+
+
 def write_changes(
     root: Path,
     *,
     originals: OrderedMapping[PurePosixPath, bytes],
     changes: OrderedMapping[PurePosixPath, bytes],
-) -> Effect[FrozenList[None], OSError]:
+) -> Effect[FrozenList[None], Malformed]:
     return collected(
         write_bytes(root / path, patched, mode="replace")
         for path, patched in changes.items()
         if originals.get(path) != patched
-    )
+    ).failing_as(write_problem)
