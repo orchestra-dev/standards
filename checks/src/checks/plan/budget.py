@@ -2,11 +2,11 @@ from dataclasses import replace
 from functools import partial
 from hashlib import sha256
 from itertools import accumulate, groupby
-from typing import Final, final
+from typing import Final, final, override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import error, record
 lazy from std.collections import OrderedMapping
 
 from checks.base.values import Reason
@@ -25,6 +25,16 @@ LINE_SECONDS: Final = 4
 MUTATION_BATCH_SECONDS: Final = 900
 OVER: Final = "over budget"
 UNMEASURED: Final = "not measured"
+
+
+@final
+@error
+class OverBudgetError(Exception):
+    ended: FrozenList[int]
+
+    @override
+    def __str__(self) -> str:
+        return f"over budget; ended {len(self.ended)} processes"
 
 
 def budget_of(last: int | None, *, ceiling: int) -> int:

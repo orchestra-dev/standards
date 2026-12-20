@@ -2330,3 +2330,88 @@ def test_rewrite_uses_the_manifest_at_execution(root: Path) -> None:
     assert isinstance(verdict.status, Failed)
     assert not calls(root)
     assert (root / "a.py").read_text() == "numbers = [1]\n"
+
+
+STORE_TEST: Final = "tests/test_store.py"
+
+
+def store_project(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": CONTRACT.format("app"),
+            "src/app/__init__.py": "",
+            "src/app/shell/__init__.py": "",
+            "src/app/shell/db.py": "VALUE = 1\n",
+            "src/app/shell/fs.py": "VALUE = 2\n",
+            "tests/helper.py": "from app.shell import db, fs\n",
+            "tests/conftest.py": (
+                "import pytest\n"
+                "import helper\n"
+                "@pytest.fixture\n"
+                "def store(): return helper.db.VALUE\n"
+            ),
+            STORE_TEST: "def test_store(store): pass\n",
+        }),
+    )
+
+
+def test_symbol_rules_enforce_shell_routes_and_exact_suite_approval(
+    root: Path,
+) -> None:
+    store_project(root)
+    (finding,) = ran(context(root), "symbol-rules").findings
+    assert finding.rule == "test-shell-boundary"
+    assert finding.path == PurePosixPath(STORE_TEST)
+    assert (
+        "tests/conftest.py::store -> tests/helper.py -> src/app/shell/fs.py"
+        in finding.message
+    )
+    assert "fix: fake the collaborator" in finding.message
+    approval = '[[e2e]]\npath = "tests/test_store.py"\n'
+    write(root, files=FrozenOrderedDict.of({"checks.toml": approval}))
+    assert ran(context(root), "symbol-rules").findings == (finding,)
+    track(root / "checks.toml")
+    assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
+    write(root, files=FrozenOrderedDict.of({"checks.toml": ""}))
+    assert ran(context(root), "symbol-rules").findings == (finding,)
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "tests/helper.py": "from app.shell import db\n"
+        }),
+    )
+    assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
+
+
+def test_symbol_rules_report_invalid_suite_approval(root: Path) -> None:
+    store_project(root)
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "checks.toml": '[[e2e]]\npath = "tests/missing.py"\n'
+        }),
+    )
+    track(root / "checks.toml")
+    given = context(root)
+    assert isinstance(ran(given, "symbol-rules").status, Failed)
+    assert "names no test file" in log(given, check="symbol-rules")
+
+
+def test_the_shell_boundary_owns_its_exception_until_the_helper_is_fixed(
+    root: Path,
+) -> None:
+    store_project(root)
+    waiver = entry(STORE_TEST, rule="test-shell-boundary")
+    write(root, files=FrozenOrderedDict.of({"exceptions.toml": waiver}))
+    track(root / "exceptions.toml")
+    assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "tests/helper.py": "from app.shell import db\n"
+        }),
+    )
+    given = context(root)
+    assert isinstance(ran(given, "symbol-rules").status, Failed)
+    assert "test-shell-boundary" in log(given, check="symbol-rules")

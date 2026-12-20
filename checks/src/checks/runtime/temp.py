@@ -3,28 +3,21 @@ from os import getpid, kill
 from pathlib import Path
 from tempfile import gettempdir
 from time import time
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Generator
 
 from std.files import allocate_directory
-from std.record import record
 from std.result import Err, catching, raised
 from std.runtime import run
 lazy from std.collections import OrderedMapping
 
+from checks.plan.host import RunRoot
 from checks.runtime.process import removed
 
 PREFIX: Final = "checks-run-"
 TMPDIR: Final = "TMPDIR"
 TEMP: Final = "temp"
 DAY: Final = 24 * 60 * 60
-
-
-@final
-@record
-class RunRoot:
-    folder: Path
-    temp: Path
 
 
 def owner_of(name: str) -> int | None:

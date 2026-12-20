@@ -24,8 +24,8 @@ from checks.plan.briefs import (
 )
 from checks.plan.declaration import Invocation, SeparateStreams
 from checks.runtime.adapters import offload
+lazy from checks.plan.host import Shell
 lazy from checks.runtime import options
-lazy from checks.runtime.shell import Shell
 
 
 @final

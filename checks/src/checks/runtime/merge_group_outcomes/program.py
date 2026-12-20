@@ -4,31 +4,18 @@ from os import environ
 from pathlib import Path
 from re import fullmatch
 from sys import stdout
-from typing import Final, final
+from typing import final
 
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedSet
 from std.command import executed
-from std.record import error, record
+from std.record import record
 from std.result import Err, Ok, Result, catching
 from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence, OrderedSet
 
-MAIN: Final = "refs/heads/main"
-SHA: Final = r"[0-9a-f]{40}"
-
-
-@final
-@error
-class ResolutionError(Exception):
-    message: str
-
-
-@final
-@error
-class CommandError(Exception):
-    command: str
+from checks.plan.queue import MAIN, SHA, CommandError, ResolutionError
 
 
 @final

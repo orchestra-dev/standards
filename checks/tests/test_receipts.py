@@ -5,17 +5,24 @@ from typing import Final
 
 import pygit2
 import pytest
-from standards_testkit.helpers import GIT
+from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable, recorded_in
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.cli import commanded
+from checks.plan import receipts
 from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.runtime import receipts
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell
 
 PART: Final = '[[part]]\nlanguage = "python"\npath = "."\ntest-env = ["MODE"]\n'
+
+
+def evidence(supplied: Shell) -> receipts.Receipt:
+    folder = Path(pygit2.Repository(supplied.folder).path)
+    return decode_json(
+        (folder / receipts.RECEIPT).read_text(), schema=receipts.Receipt
+    )
 
 
 def example(folder: Path) -> Shell:
@@ -75,16 +82,14 @@ def test_a_receipt_verifies_the_last_full_run_without_ever_skipping_execution(
     supplied = example(tmp_path)
     assert commanded(supplied, given=("verify",)) == 1
     assert commanded(supplied, given=("run",)) == 0
-    first = receipts.local(supplied)
-    assert first is not None
+    first = evidence(supplied)
     assert len(first.executions) == 2
     assert not recorded_in(supplied.folder)
     assert commanded(supplied, given=("verify",)) == 0
-    assert receipts.local(supplied) == first
+    assert evidence(supplied) == first
     assert (tmp_path / "executed").read_text() == "lint\ntest\n"
     assert commanded(supplied, given=("run",)) == 0
-    second = receipts.local(supplied)
-    assert second is not None
+    second = evidence(supplied)
     assert first.run != second.run
     assert (tmp_path / "executed").read_text() == "lint\ntest\nlint\ntest\n"
     assert commanded(supplied, given=("verify",)) == 0
@@ -99,8 +104,10 @@ def test_a_partial_rerun_retires_the_previous_receipt(
 ) -> None:
     supplied = example(tmp_path)
     assert commanded(supplied, given=("run",)) == 0
+    first = evidence(supplied)
     _ = commanded(supplied, given=later)
-    assert receipts.local(supplied) is None
+    folder = Path(pygit2.Repository(supplied.folder).path)
+    assert (folder / receipts.CURRENT).read_text() != first.run
     assert commanded(supplied, given=("verify",)) == 1
 
 
@@ -118,7 +125,8 @@ def test_a_changed_checkout_cannot_issue_a_receipt(tmp_path: Path) -> None:
     assert (
         commanded(subject(supplied.folder, mode="changed"), given=("run",)) == 2
     )
-    assert receipts.local(supplied) is None
+    folder = Path(pygit2.Repository(supplied.folder).path)
+    assert not (folder / receipts.RECEIPT).exists()
     assert commanded(supplied, given=("verify",)) == 1
 
 

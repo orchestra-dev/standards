@@ -36,8 +36,8 @@ lazy from checks.base.exceptions import (
     Exceptions,
 )
 lazy from checks.plan.baselines import Change, Values
+lazy from checks.plan.host import Shell
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.shell import Shell
 
 SHA: Final = r"[0-9a-f]{40}"
 EMPTY_COMMIT: Final = "0" * 40

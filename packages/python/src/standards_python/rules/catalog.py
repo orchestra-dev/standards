@@ -25,6 +25,7 @@ NESTED_EFFECT_RUN: Final = RuleId("nested-effect-run")
 THREAD_DISPATCH: Final = RuleId("asyncio-to-thread")
 ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
 EFFECTS_ARE_COLLABORATORS: Final = RuleId("effects-are-collaborators")
+SHELL_BOUNDARY: Final = RuleId("test-shell-boundary")
 DIRECT_TEST_ENTROPY: Final = RuleId("deterministic-test-input")
 HYPOTHESIS_PROFILE: Final = RuleId("hypothesis-profile-owned")
 HYPOTHESIS_SEED: Final = RuleId("hypothesis-explicit-seed")
@@ -64,6 +65,7 @@ COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
 RETRY_WITH_SCHEDULE: Final = RuleId("retry-with-schedule")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     MCP_RUNTIME_ENTRY,
+    SHELL_BOUNDARY,
     CHAINED_DICT_GET,
     COLLECTION_PIPELINE,
     COMPOSE_FORWARDED_STEPS,

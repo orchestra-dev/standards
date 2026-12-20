@@ -28,10 +28,11 @@ from checks.plan.declaration import (
     SeparateStreams,
     Tools,
 )
+from checks.plan.package import Run
 from checks.plan.selection import Selection
 from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
-from checks.runtime.package import Run, languages
+from checks.runtime.package import languages
 from checks.runtime.runner import (
     aggregate_mutations,
     initial,

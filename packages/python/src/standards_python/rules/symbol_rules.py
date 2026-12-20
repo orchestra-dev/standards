@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import cache, partial
 from pathlib import PurePosixPath
-from typing import final
+from typing import Final, final
 lazy from ast import Module
 lazy from collections.abc import Callable, Iterator
 lazy from pathlib import PurePath
@@ -9,6 +9,7 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from checks.base.imports import parsed_module
+from librarian.core.grouping import group
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -40,6 +41,7 @@ from standards_python.rules import (
     specialise,
     step_composition,
     string_dispatch,
+    suite_boundaries,
     web_literals,
 )
 from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
@@ -161,13 +163,24 @@ def file_findings(
         )
 
 
+@final
+@record
+class Policy:
+    decorators: FrozenOrderedSet[str] = record_fields.NO_DECORATORS
+    shell: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
+    suites: FrozenOrderedSet[PurePosixPath] = suite_boundaries.NO_SUITES
+
+
+DEFAULT: Final = Policy()
+
+
 def run(
     root: PurePath,
     *,
     sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     index: IndexSymbols,
-    decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
+    policy: Policy = DEFAULT,
 ) -> Outcome:
     prepared = cache(partial(prepare, root=root, sources=sources, index=index))
     declarations = Declarations(
@@ -183,17 +196,24 @@ def run(
     )
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
 
+    boundaries = group(
+        suite_boundaries.shell_violations(
+            sources, shell=policy.shell, suites=policy.suites
+        )
+    )
+
     def findings_at(path: PurePosixPath) -> FrozenList[Finding]:
         source = prepared(path)
-        return FrozenList(
-            file_findings(
+        return FrozenList((
+            *file_findings(
                 path,
                 source=source,
                 enum_keys=enum_keys,
                 declarations=declarations,
-                decorators=decorators,
-            )
-        )
+                decorators=policy.decorators,
+            ),
+            *boundaries.get(path, ()),
+        ))
 
     return completed(
         RULES,

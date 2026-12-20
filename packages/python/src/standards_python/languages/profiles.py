@@ -2,8 +2,7 @@ from pathlib import Path, PurePosixPath
 lazy from collections.abc import Iterable, Iterator
 
 from checks.languages.judging import readable
-from checks.plan.skills import CoreSettings, Linter, Profile
-from checks.runtime.package import Teaching
+from checks.plan.skills import CoreSettings, Linter, Profile, Teaching
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,

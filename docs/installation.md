@@ -47,7 +47,9 @@ A `[[check]]` table adds a command. Its `paths` are relative to the part and its
 
 For a runner with many individual cases, [declare a case manifest](command-cases.md) to reuse each case independently.
 
-Run `python -m standards_python boundaries PART` to audit a Python part before splitting tests. The report follows helpers and fixtures to the extra shell modules each test reaches. It exits with status 1 on findings. The process check runs automatically under `rules`.
+The Python `rules` check rejects external process calls in tests. Under `symbol-rules`, `test-shell-boundary` allows each test file to reach one shell module. It uses the project's import-linter layers and follows test helpers and statically selected pytest fixtures, including autouse and `usefixtures`. Dynamic fixture lookup and plugin discovery are outside the check. A tracked `[[e2e]]` table in the root `checks.toml` allows the named file to cross module boundaries and start the program up to eight times.
+
+Run `python -m standards_python boundaries PART` to see the routes to extra modules. It exits with status 1 on findings. Fake the collaborator or record its output and tool version. In this repository, refresh the Git snapshot fixtures in `checks/tests/data/` from `checks/` with `uv run --frozen --all-packages python -m tools.record_snapshots`.
 
 Python runs tests in a tracked copy with a fresh home. To run a tool from a test fixture, list its pin under `[tool.standards]` in the part's `pyproject.toml`. For example, `test_tools = ["UV", "NODE"]` makes uv, uvx, Node, npm and npx available. `RUST` selects the pinned rustup toolchain and `SCC` selects scc. The test and mutation keys include each selected version.
 

@@ -3,17 +3,19 @@ from pathlib import Path
 from sys import executable
 from typing import Final
 
+import pygit2
 import pytest
 from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from standards_testkit.worktrees import commit_index
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.runtime.git import git
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell
 
 SCOPE: Final = "LIBRARIAN_OUTCOME_SCOPE"
 MAIN: Final = "refs/notes/librarian-outcomes-main"
@@ -49,13 +51,16 @@ def fixture_at(folder: Path, *, starting: str) -> tuple[Path, str]:
             "extra/other.txt": "extra\n",
         }),
     )
-    origin = str(folder / "origin.git")
-    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    origin = folder / "origin.git"
+    repo = pygit2.Repository(project)
+    _ = repo.remotes.create("origin", str(origin))
     if starting != "offline":
-        _ = git(GIT, "init", "-q", "--bare", origin, directory=str(folder))
-        _ = git(
-            GIT, "push", "-q", "origin", f"HEAD:{MAIN}", directory=str(project)
-        )
+        bare = pygit2.init_repository(origin, bare=True)
+        source = bare.remotes.create("source", str(project))
+        _ = source.fetch()
+        _ = bare.references.create(MAIN, revision)
+        if starting == "main":
+            _ = bare.references.create("refs/heads/main", revision)
     if starting == "dirty":
         _ = (project / "source.txt").write_text("dirty\n", encoding="utf-8")
     return project, revision
@@ -84,15 +89,7 @@ def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
                 return Finished(status=0)
             case ("passing",):
                 if starting == "head changed":
-                    _ = git(
-                        GIT,
-                        "commit",
-                        "-q",
-                        "--allow-empty",
-                        "-m",
-                        "changed",
-                        directory=str(project),
-                    )
+                    _ = commit_index(project)
                 return Finished(status=0)
             case ("failing",):
                 if starting == "dirty":
@@ -143,14 +140,20 @@ def test_a_scoped_run_publishes_its_complete_revision_plan(
     assert (tmp_path / "destination").read_text(encoding="utf-8") == destination
 
 
-def staged_here(project: Path) -> str:
-    return git(
-        GIT,
-        "for-each-ref",
-        "--format=%(refname)",
-        "refs/worktree/librarian/outcomes",
-        directory=str(project),
-    ).stdout
+def staged_here(project: Path) -> OrderedSequence[str]:
+    return FrozenList(
+        name
+        for name in pygit2.Repository(project).references
+        if name.startswith("refs/worktree/librarian/outcomes/")
+    )
+
+
+def references(origin: Path) -> OrderedMapping[str, str]:
+    repo = pygit2.Repository(origin)
+    return FrozenOrderedDict(
+        (name, str(repo.lookup_reference(name).target))
+        for name in sorted(repo.references)
+    )
 
 
 @pytest.mark.parametrize(
@@ -164,9 +167,7 @@ def test_ineligible_runs_keep_observations_in_their_original_revision(
     given = checks_at(project, starting=starting, scope="pr/27")
     _ = commanded(given, given=("run", "."))
     assert not (tmp_path / "published.json").exists()
-    local = FrozenList(
-        ref for ref in staged_here(project).splitlines() if "/local/" in ref
-    )
+    local = FrozenList(ref for ref in staged_here(project) if "/local/" in ref)
     assert local == FrozenList((
         f"refs/worktree/librarian/outcomes/pr/27/local/{commit}",
     ))
@@ -179,7 +180,7 @@ def test_verify_does_not_stage_or_publish_scoped_outcomes(
     given = checks_at(project, starting="clean", scope="pr/27")
     _ = commanded(given, given=("verify",))
     assert not (tmp_path / "published.json").exists()
-    assert "/local/" not in staged_here(project)
+    assert all("/local/" not in name for name in staged_here(project))
 
 
 @pytest.mark.parametrize("origin_state", FrozenList(("main", "unmatched")))
@@ -188,26 +189,15 @@ def test_unscoped_verify_reads_bounded_main_without_the_legacy_ref(
     origin_state: str,
 ) -> None:
     project, _ = fixture_at(tmp_path, starting=origin_state)
-    if origin_state == "main":
-        pushed = git(
-            GIT,
-            "push",
-            "-q",
-            "origin",
-            "HEAD:refs/heads/main",
-            directory=str(project),
-        )
-        assert pushed.returncode == 0
-    origin = str(tmp_path / "origin.git")
-    before = git(GIT, "for-each-ref", directory=origin)
+    origin = tmp_path / "origin.git"
+    before = references(origin)
     given = checks_at(project, starting="passing checks", scope="")
     _ = commanded(given, given=("verify",))
-    assert FrozenList(staged_here(project).splitlines()) == FrozenList((
+    assert staged_here(project) == FrozenList((
         "refs/worktree/librarian/outcomes/main/source/0",
     ))
     assert not (tmp_path / "published.json").exists()
-    after = git(GIT, "for-each-ref", directory=origin)
-    assert before.stdout == after.stdout
+    assert before == references(origin)
 
 
 @pytest.mark.parametrize(
@@ -218,16 +208,6 @@ def test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin(
     origin_state: str,
 ) -> None:
     project, commit = fixture_at(tmp_path, starting=origin_state)
-    if origin_state == "main":
-        pushed = git(
-            GIT,
-            "push",
-            "-q",
-            "origin",
-            "HEAD:refs/heads/main",
-            directory=str(project),
-        )
-        assert pushed.returncode == 0
     given = checks_at(project, starting="passing checks", scope="")
     assert commanded(given, given=("run", ".")) == 0
     assert (tmp_path / "published.json").exists() == (origin_state == "main")
@@ -237,14 +217,9 @@ def test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin(
     )
     if origin_state == "offline":
         return
-    legacy = git(
-        GIT,
-        "for-each-ref",
-        "refs/notes/librarian-outcomes",
-        directory=str(tmp_path / "origin.git"),
+    assert "refs/notes/librarian-outcomes" not in references(
+        tmp_path / "origin.git"
     )
-    assert legacy.returncode == 0
-    assert not legacy.stdout
 
 
 def test_invalid_scope_is_reported_through_the_command(
@@ -256,7 +231,7 @@ def test_invalid_scope_is_reported_through_the_command(
     assert commanded(given, given=("run",)) == REFUSED
     assert f"checks run: {SCOPE} must be" in capsys.readouterr().err
     assert not (tmp_path / "published.json").exists()
-    assert "/local/" not in staged_here(project)
+    assert all("/local/" not in name for name in staged_here(project))
 
 
 def test_refused_publication_reports_failure_without_child_output(

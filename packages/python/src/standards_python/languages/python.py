@@ -10,7 +10,7 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
-from typing import Final, Never, Unpack, assert_never, final
+from typing import Final, Never, assert_never, final
 
 import std.effect
 import std.files
@@ -59,12 +59,13 @@ from checks.plan.declaration import (
     Whole,
 )
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
+from checks.plan.package import Package
+from checks.plan.skills import Formatter, Teaching
 from checks.plan.units import PerRule, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.adapters import offload
 from checks.runtime.markup import decode_xml
-from checks.runtime.package import Formatter, Package, Teaching
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
@@ -90,7 +91,6 @@ lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
 lazy from checks.plan.units import RuleFiles
-lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import profiles, units, unused, vendor_fixes
@@ -2153,12 +2153,20 @@ def symbol_rules_judged(
     root = context.project
     exceptions = yield from exceptions_at(context.project)
     sources = yield from readable_texts(context.project, paths=files)
+    suites = yield from end_to_end_at(context)
+    if suites.problems:
+        return summarized(suites.problems)
+    shell = FrozenOrderedSet(purity.shell_paths(manifest, paths=sources))
     return symbol_rules.run(
         root.absolute(),
         sources=sources,
         exceptions=exceptions,
         index=partial(indexed, root=root),
-        decorators=manifest.tools.record_decorators,
+        policy=symbol_rules.Policy(
+            decorators=manifest.tools.record_decorators,
+            shell=shell,
+            suites=FrozenOrderedSet(item.path for item in suites.suites),
+        ),
     )
 
 
@@ -2427,7 +2435,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
                 judge_sources(sourced),
                 judge=inspect_immutability,
             ),
-            units=units.SYMBOL_RULES,
+            units=units.RECORD_RULES,
         ),
         "symbol-rules": Rule[SourceJudge](
             judge=judge_sources(symbol_rules_judged), units=units.SYMBOL_RULES
@@ -2543,8 +2551,10 @@ def imports(
 
 def tools(
     _standards: str,
-    **_: Unpack[Project],
+    *,
+    project: str,
 ) -> Result[FrozenList[Tool], Malformed]:
+    _ = project
     return Ok(FrozenList((metrics.SCC,)))
 
 
@@ -2634,6 +2644,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **thread_dispatch.GUIDANCE,
     **runtime_entry.GUIDANCE,
     **deterministic_tests.GUIDANCE,
+    **suite_boundaries.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **failure_overlap.GUIDANCE,

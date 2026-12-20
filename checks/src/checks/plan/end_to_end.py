@@ -17,8 +17,10 @@ from checks.plan.command_checks import (
     unknown_keys,
     unknown_problem,
 )
+from checks.plan.units import at_root
 lazy from checks.base.ast_grep import Match
 
+SUITE_CONFIG: Final = at_root(CHECKS_TOML.as_posix(), "e2e")
 E2E_RUNS: Final = 8
 STARTS_OWN_PROGRAM: Final = "starts-own-program"
 E2E_KEYS: Final = FrozenOrderedSet[str](("path",))

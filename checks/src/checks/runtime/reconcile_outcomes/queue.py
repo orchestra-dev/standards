@@ -22,22 +22,22 @@ from std.record import record
 from std.result import Err, raised
 from std.runtime import run
 
+from checks.plan.queue import MAIN, SHA, ResolutionError
+from checks.plan.receipts import (
+    Checkout,
+    Evidence,
+    Receipt,
+    artifact_name,
+    evidence_text,
+    expected,
+    run_name,
+)
 from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.merge_group_outcomes.program import (
-    MAIN,
-    SHA,
-    ResolutionError,
     decode,
     output,
     workflow_value,
-)
-from checks.runtime.queue_evidence import (
-    Evidence,
-    artifact_name,
-    expected,
-    rendered,
-    run_name,
 )
 
 WORKFLOW: Final = PurePosixPath(".github/workflows/standards.yml")
@@ -197,14 +197,14 @@ def accepted(
     text: str,
     *,
     verification: OutcomePlan,
-    receipt: receipts.Receipt,
+    receipt: Receipt,
 ) -> Evidence:
     passes = decode(text, Evidence)
     keys = FrozenOrderedSet(passes.keys)
     if (
         passes.receipt != receipt
         or receipt.checkout.commit != verification.commit
-        or rendered(passes) != text
+        or raised(evidence_text(passes)) != text
         or passes.keys != FrozenList(sorted(keys))
         or not keys <= FrozenOrderedSet(verification.keys)
     ):
@@ -221,7 +221,7 @@ def stage(
     verified: Path,
     repository: str,
     fetch: Fetch,
-) -> receipts.Receipt:
+) -> Receipt:
     main = read_plan(plan)
     verification = read_plan(verified)
     head = repo.head.peel(pygit2.Commit)
@@ -243,9 +243,9 @@ def stage(
         limit=len(plan_json(verification).encode()) + len(fresh.encode()) + 512,
         fetch=fetch,
     )
-    receipt = receipts.Receipt(
+    receipt = Receipt(
         run=source.run,
-        checkout=receipts.Checkout(commit=main.commit, tree=tree, index=tree),
+        checkout=Checkout(commit=main.commit, tree=tree, index=tree),
         executions=decode(fresh, FrozenList[str]),
     )
     passes = accepted(source.text, verification=verification, receipt=receipt)

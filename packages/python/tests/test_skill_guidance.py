@@ -7,7 +7,7 @@ from checks.base.values import Passed
 from checks.cli import commanded
 from checks.languages import skills
 from checks.languages.judging import exceptions_at
-from checks.runtime.package import Package
+from checks.plan.package import Package
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.helpers import ok

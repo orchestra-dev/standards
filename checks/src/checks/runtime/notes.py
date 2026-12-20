@@ -1,7 +1,6 @@
 import re
-from typing import Final, final
+from typing import Final
 
-import std.record
 from librarian.core.observations import Refused
 from librarian.shell.infrastructure.notes import (
     KINDS,
@@ -15,6 +14,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 lazy from librarian.core.observations import Kind, Synced
 lazy from std.collections import OrderedMapping, OrderedSequence
 
+from checks.plan.host import NoteFailure
 from checks.runtime.git import has_remote
 lazy from checks.runtime.git import Repository
 
@@ -23,21 +23,14 @@ SYNC: Final = "librarian notes sync"
 USERINFO: Final = re.compile(r"(?<=://)[^/\s]+@")
 
 
-@final
-@std.record.record
-class Failure:
-    operation: str
-    diagnostic: str
-
-
 def redacted(diagnostic: str) -> str:
     return USERINFO.sub("***@", diagnostic).strip()
 
 
-def unrefused(found: Synced | Refused) -> Failure | None:
+def unrefused(found: Synced | Refused) -> NoteFailure | None:
     match found:
         case Refused(reason=reason):
-            return Failure(operation=SYNC, diagnostic=redacted(reason))
+            return NoteFailure(operation=SYNC, diagnostic=redacted(reason))
         case _:
             return None
 
@@ -47,7 +40,7 @@ def received(
     *,
     kinds: OrderedSequence[Kind],
     environment: OrderedMapping[str, str],
-) -> Failure | None:
+) -> NoteFailure | None:
     if not has_remote(repo, name=ORIGIN):
         return None
     found = fetched(repo, kinds=kinds, remote=ORIGIN, environment=environment)
@@ -58,7 +51,7 @@ def notes_fetched(
     repo: Repository,
     *,
     environment: OrderedMapping[str, str],
-) -> Failure | None:
+) -> NoteFailure | None:
     return received(repo, kinds=FrozenList(KINDS), environment=environment)
 
 
@@ -66,7 +59,7 @@ def runs_fetched(
     repo: Repository,
     *,
     environment: OrderedMapping[str, str],
-) -> Failure | None:
+) -> NoteFailure | None:
     unscoped = FrozenOrderedDict(
         (name, value)
         for name, value in environment.items()
@@ -79,7 +72,7 @@ def notes_shared(
     repo: Repository,
     *,
     environment: OrderedMapping[str, str],
-) -> Failure | None:
+) -> NoteFailure | None:
     if not has_remote(repo, name=ORIGIN):
         return None
     shared = sync(repo, kinds=KINDS, remote=ORIGIN, environment=environment)

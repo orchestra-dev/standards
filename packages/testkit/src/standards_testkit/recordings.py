@@ -12,12 +12,12 @@ import pygit2
 import std.record
 from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
+from checks.plan.host import Shell
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.plan.stream import RunResult
 from checks.runtime import package
 from checks.runtime.payloads import AstGrepRecord
-from checks.runtime.shell import Shell
 from std.codec import Json
 from std.collections import (
     FrozenList,

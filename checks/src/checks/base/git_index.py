@@ -72,6 +72,13 @@ def project(taken: Snapshot) -> Iterator[Entry]:
     )
 
 
+def hidden_from_status(listing: str) -> bool:
+    return any(
+        line[:1].islower() or line.startswith("S ")
+        for line in listing.splitlines()
+    )
+
+
 def tracked(taken: Snapshot) -> Snapshot:
     paths = FrozenOrderedSet(entry.path for entry in taken.index)
     return replace(

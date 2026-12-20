@@ -62,6 +62,7 @@ from checks.plan.budget import (
     LINE_SECONDS,
     MUTATION_BATCH_SECONDS,
     UNMEASURED,
+    OverBudgetError,
     batch_room,
     batched,
     budget_of,
@@ -130,7 +131,7 @@ from checks.runtime import (
     receipts,
 )
 from checks.runtime.adapters import completed, offload
-from checks.runtime.budget import OverBudgetError, bounded
+from checks.runtime.budget import bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
@@ -180,13 +181,13 @@ lazy from checks.plan.declaration import (
     Tools,
     WholeStep,
 )
+lazy from checks.plan.host import Clock, NoteFailure, Write
+lazy from checks.plan.package import Run
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
 lazy from checks.plan.units import Keyed, Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
-lazy from checks.runtime.notes import Failure
-lazy from checks.runtime.package import Run
 
 MUTATION_POLICY: Final = "mutation-outcomes-v2"
 UNSTORED: Final = "outcomes not shared"
@@ -241,9 +242,9 @@ def unopened(project: Path, *, failed: KeyingRefused) -> str:
 @stateful
 class Host:
     interpreter: str | None
-    clock: Callable[[], float]
-    write: Callable[[str], object]
-    tell: Callable[[str], object]
+    clock: Clock
+    write: Write
+    tell: Write
     ceiling: int = CEILING
     profile: RunnerProfile | None = None
     accepted: FrozenOrderedSet[str] = FrozenOrderedSet()
@@ -269,7 +270,7 @@ class Remote:
     mode: Mode
     environment: FrozenOrderedDict[str, str]
     tools: Tools
-    tell: Callable[[str], object]
+    tell: Write
 
 
 @final
@@ -1624,9 +1625,9 @@ def executed_checks(session: Session, *, state: State) -> State:
 
 
 def complained(
-    tell: Callable[[str], object],
+    tell: Write,
     *,
-    failed: Failure | None,
+    failed: NoteFailure | None,
     prefix: str = "",
 ) -> None:
     if failed is None:
@@ -1641,7 +1642,7 @@ def unshared(repo: Repository, *, remote: Remote) -> int:
 
 
 class Conclude(Protocol):
-    def __call__(self, *, unfetched: Failure | None) -> int: ...
+    def __call__(self, *, unfetched: NoteFailure | None) -> int: ...
 
 
 class Sharing(Enum):
@@ -1668,7 +1669,7 @@ def synced(
     return max(status, unshared(repo, remote=remote))
 
 
-def unread(unfetched: Failure | None, *, run: Run) -> FrozenList[str]:
+def unread(unfetched: NoteFailure | None, *, run: Run) -> FrozenList[str]:
     if run.selection.mode not in {"queue", "verify"} or unfetched is None:
         return FrozenList()
     return FrozenList((UNFETCHED,))
@@ -1985,11 +1986,16 @@ def plan_keys(
     return Ok(plan)
 
 
-def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
+def run(
+    started: Run,
+    *,
+    host: Host,
+    unfetched: NoteFailure | None = None,
+) -> int:
     return run_prepared(prepared(started, host=host), unfetched=unfetched)
 
 
-def run_prepared(found: Prepared, *, unfetched: Failure | None) -> int:
+def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
     session, project = found.session, found.project
     started = session.run
     unread_errors = unread(unfetched, run=started)

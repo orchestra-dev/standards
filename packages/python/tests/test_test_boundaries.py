@@ -16,8 +16,8 @@ from std.collections import (
 )
 
 from standards_python.languages.boundaries import evaluated
+from standards_python.rules.catalog import SHELL_BOUNDARY
 from standards_python.rules.suite_boundaries import (
-    SHELL_BOUNDARY,
     evaluate,
     process_matches,
 )
@@ -101,6 +101,8 @@ def test_existing_and_resolved_starts_share_one_budget() -> None:
     FrozenList((
         ("from app import db\nfrom app import core\n", (), 0),
         ("lazy from app import db, fs\n", (), 1),
+        ("from app import db, fs\n", (), 1),
+        ("from app import db\nimport app.db as second\n", (), 0),
         (
             "from helper import execute\n",
             (
@@ -284,3 +286,20 @@ def test_shell_evaluation_uses_tracked_imports_and_approved_suites(
         (finding,) = findings
         assert finding.path == TEST
         assert finding.rule == SHELL_BOUNDARY
+
+
+def test_a_colocated_suite_counts_imported_modules_once_and_omits_itself() -> (
+    None
+):
+    local = PurePosixPath("src/app/device_test.py")
+    paths = FrozenOrderedSet((*SHELL, local))
+    sources = PRODUCT | FrozenOrderedDict.of({
+        local: "from app import db\ndef test_store(): return db.open()\n",
+    })
+    assert not evaluate(sources, shell=paths)
+    both = sources | FrozenOrderedDict.of({
+        local: "from app import db, fs\ndef test_store(): return db.open(), fs.open()\n",
+    })
+    ((file, finding),) = evaluate(both, shell=paths)
+    assert file == local
+    assert "src/app/fs.py" in finding.message

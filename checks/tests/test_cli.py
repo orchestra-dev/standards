@@ -20,6 +20,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
+from std.effect import settled
+from std.result import Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
@@ -34,7 +36,6 @@ from checks.plan.declaration import (
 )
 from checks.plan.stream import CheckLine, RunResult
 from checks.plan.tools import Tool
-from checks.runtime.adapters import offload
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
@@ -233,16 +234,13 @@ LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 
 
 def met(context: Context) -> CheckWork:
-    def performed() -> Verdict:
-        folder = context.project
-        (folder / "started").touch()
-        (other,) = (name for name in PARTS if name != folder.name)
-        started = folder.parent / other / "started"
-        seen = any(started.exists() or sleep(0.1) for _ in range(WAITS))
-        ended = LAST_RAN if folder.name == "b" else Passed()
-        return Verdict(status=ended if seen else Failed())
-
-    return offload(performed)
+    folder = context.project
+    (folder / "started").touch()
+    (other,) = (name for name in PARTS if name != folder.name)
+    started = folder.parent / other / "started"
+    seen = any(started.exists() or sleep(0.1) for _ in range(WAITS))
+    ended = LAST_RAN if folder.name == "b" else Passed()
+    return settled(Ok(Verdict(status=ended if seen else Failed())))
 
 
 def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
@@ -306,14 +304,11 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
 
 
 def passing(context: Context) -> CheckWork:
-    def performed() -> Verdict:
-        temp_text = context.environment.get("TMPDIR")
-        temp = Path(temp_text) if temp_text is not None else context.logs
-        for folder in (temp, context.logs):
-            (folder / context.project.name).touch()
-        return Verdict(status=Passed())
-
-    return offload(performed)
+    temp_text = context.environment.get("TMPDIR")
+    temp = Path(temp_text) if temp_text is not None else context.logs
+    for folder in (temp, context.logs):
+        (folder / context.project.name).touch()
+    return settled(Ok(Verdict(status=Passed())))
 
 
 def part_of(logs: Path) -> str:

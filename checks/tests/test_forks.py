@@ -1,7 +1,8 @@
 from dataclasses import replace
 from functools import partial
-from os import getpid
+from os import getpid, process_cpu_count
 from time import monotonic, sleep
+from typing import Final
 lazy from pathlib import Path
 
 from standards_testkit.fakes import Spy
@@ -9,8 +10,10 @@ from standards_testkit.shells import cache_at, shell
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.runtime.forks import UNFINISHED, concurrently
-from checks.runtime.pool import PAUSE, cores
-lazy from checks.runtime.shell import Shell
+lazy from checks.plan.host import Shell
+
+AVAILABLE: Final = process_cpu_count() or 1
+WORK_SECONDS: Final = 0.1
 
 
 def telling(name: str, status: int, given: Shell) -> int:
@@ -71,7 +74,7 @@ def test_one_task_runs_in_this_process(tmp_path: Path) -> None:
 
 def spanned(path: Path, given: Shell) -> int:
     start = monotonic()
-    sleep(PAUSE)
+    sleep(WORK_SECONDS)
     _ = given.write(f"{path.name} ran\n")
     _ = path.write_text(f"{start} {monotonic()}", encoding="utf-8")
     return 0
@@ -80,7 +83,7 @@ def spanned(path: Path, given: Shell) -> int:
 def parts_run(pool: Path, given: Shell, *, run: str, spans: Path) -> int:
     tasks = FrozenList(
         (str(index), partial(spanned, spans / f"{run}{index}"))
-        for index in range(cores())
+        for index in range(AVAILABLE)
     )
     placed = replace(given, environment=cache_at(pool))
     return max(concurrently(tasks, shell=placed).values())
@@ -101,9 +104,9 @@ def test_two_runs_of_a_part_per_slot_run_no_more_parts_than_slots(
         FrozenList(float(time) for time in path.read_text().split())
         for path in spans.iterdir()
     )
-    assert len(found) == 2 * cores()
+    assert len(found) == 2 * AVAILABLE
     running = (
         sum(start <= moment < end for start, end in found)
         for moment, _ in found
     )
-    assert max(running) <= cores()
+    assert max(running) <= AVAILABLE

@@ -12,12 +12,10 @@ from std.record import record
 from std.result import Ok
 lazy from std.collections import OrderedSequence
 
+from checks.plan.queue import SHA, CommandError, ResolutionError
 from checks.runtime.git import repository, top
 from checks.runtime.installed_tools import standards
 from checks.runtime.merge_group_outcomes.program import (
-    SHA,
-    CommandError,
-    ResolutionError,
     decode,
     workflow_value,
 )
