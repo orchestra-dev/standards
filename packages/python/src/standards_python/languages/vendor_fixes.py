@@ -6,7 +6,7 @@ lazy from collections.abc import Iterator
 
 from checks.base.values import Verdict
 from checks.languages.judging import undecoded
-from checks.languages.shared import Scan, rules_fixed, scan_report, unexcepted
+from checks.languages.scanning import Scan, rules_fixed, scan_report, unexcepted
 from checks.runtime.decoder import decode_data
 from std import result
 from std.codec import json

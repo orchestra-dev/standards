@@ -18,7 +18,7 @@ from checks.base.values import (
     ScopeName,
     Verdict,
 )
-from checks.languages.shared import NO_UVX
+from checks.languages.tools import NO_UVX
 from checks.plan.declaration import (
     Command,
     Context,

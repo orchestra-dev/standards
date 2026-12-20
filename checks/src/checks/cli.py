@@ -32,8 +32,8 @@ from checks.base.git_index import project_entries
 from checks.base.stale import issue_line
 from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
+from checks.languages.documentation import generate
 from checks.languages.judging import exceptions_at, parent_exceptions_at
-from checks.languages.shared import generate
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.parts import failures

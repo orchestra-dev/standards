@@ -10,7 +10,7 @@ from std.schema import Malformed
 
 from checks.cli import commanded
 from checks.languages.architecture import diagram
-from checks.languages.shared import budgeted, generate, markdown_digest
+from checks.languages.documentation import budgeted, generate, markdown_digest
 from checks.rules.docs.doc_links import scope_of
 from tests.web_fixtures import web_fixture
 

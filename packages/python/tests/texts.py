@@ -5,7 +5,7 @@ lazy from pathlib import Path, PurePath, PurePosixPath
 
 from checks.base import ast_grep
 from checks.base.modules import module_name
-from checks.languages.shared import standard_run, standard_wanted
+from checks.languages.policies import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import ok
 from std.collections import (

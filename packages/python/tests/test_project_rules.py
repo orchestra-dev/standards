@@ -2,7 +2,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 from checks.base.values import Failed
-from checks.languages.shared import applying, with_project
+from checks.languages.scanning import applying, with_project
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import entry
 from standards_testkit.shells import checked, log, real, reported_findings

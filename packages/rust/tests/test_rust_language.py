@@ -19,7 +19,7 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
-from checks.languages.shared import scanned
+from checks.languages.scanning import scanned
 from checks.plan.declaration import (
     Command,
     Context,

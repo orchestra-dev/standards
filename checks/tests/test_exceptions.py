@@ -41,6 +41,7 @@ from checks.base.exceptions import (
 from checks.base.globs import declared_globs
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
+from checks.runtime.schemas import decode_definition, decode_rule
 from tests.texts import glob
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
@@ -697,6 +698,16 @@ def test_a_pattern_name_over_one_manifest_is_refused_with_the_fix() -> None:
                 " binary or dependency exactly"
             ),
         ),
+    )
+
+
+def test_guidance_alone_cannot_establish_a_rule_for_an_exception() -> None:
+    header = "id: tidy\nlanguage: python\nseverity: hint\n"
+    assert ok(decode_definition(header)).get("id") == RuleId("tidy")
+    assert isinstance(decode_rule(header), Err)
+    assert isinstance(decode_rule(header + "rule: scalar\n"), Err)
+    assert ok(decode_rule(header + "rule:\n  pattern: x\n")) == AstGrepRule(
+        id=RuleId("tidy")
     )
 
 

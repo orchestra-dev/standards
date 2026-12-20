@@ -78,6 +78,20 @@ type = "forbidden"
 source_modules = ["checks"]
 forbidden_modules = ["standards_python", "standards_rust", "standards_typescript"]
 
+[[tool.importlinter.contracts]]
+name = "repository checks run independently"
+type = "independence"
+modules = [
+    "checks.languages.automation",
+    "checks.languages.documentation",
+    "checks.languages.metrics",
+    "checks.languages.policies",
+    "checks.languages.rule_cases",
+    "checks.languages.scanning",
+    "checks.languages.skills",
+    "checks.languages.tracked_files",
+]
+
 [tool.pytest]
 strict = true
 testpaths = ["tests"]

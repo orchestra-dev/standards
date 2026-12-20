@@ -2,7 +2,7 @@ from functools import partial
 from typing import Final
 lazy from collections.abc import Iterable
 
-from checks.languages.shared import standard_run, standard_wanted
+from checks.languages.policies import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
 from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok

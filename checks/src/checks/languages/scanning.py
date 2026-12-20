@@ -1,0 +1,535 @@
+from dataclasses import replace
+from enum import Enum, auto
+from functools import partial
+from pathlib import Path, PurePosixPath
+from re import escape
+from typing import Final, final
+lazy from collections.abc import Callable, Iterable, Iterator
+
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import record, stateful
+from std.result import Err, Ok, Result, Steps, collected, do
+from std.schema import Malformed
+
+from checks.base import ast_grep
+from checks.base.exceptions import RULES, RuleId
+from checks.base.items import UNNAMED
+from checks.base.values import Outcome, Passed, Verdict, summarized
+from checks.languages.checkout import tracked_paths
+from checks.languages.judging import (
+    end_to_end_at,
+    exceptions_at,
+    readable,
+    ruled,
+    text_of,
+    told,
+    undecoded,
+)
+from checks.languages.rule_files import beside, head_of, rule_files, writes_in
+from checks.languages.tools import NO_UVX, ast_grep_cli, logged_text
+from checks.plan.command_checks import CHECKS_TOML
+from checks.plan.end_to_end import started
+from checks.plan.units import EXCEPTED, PerRule, Units, at_root, config_names
+from checks.plan.verdicts import FAILED, stopped
+from checks.runtime.process import appended, captured
+from checks.runtime.runner import log_of
+from checks.runtime.schemas import DECODERS, known
+lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.schema import Records
+lazy from checks.plan.declaration import Context
+lazy from checks.plan.end_to_end import EndToEndSuite
+lazy from checks.plan.units import Config
+
+
+@final
+@record
+class ProjectRule:
+    path: PurePosixPath
+    config: Path
+    id: RuleId
+
+
+def text_at(root: Path, *, path: PurePosixPath) -> str:
+    match readable(root, path=path):
+        case Ok(str() as found):
+            return found
+        case _:
+            return ""
+
+
+def rules_in(
+    context: Context,
+    *,
+    shipped: Iterable[str],
+) -> OrderedMapping[str, Path]:
+    found = FrozenList((
+        *(rule for folder in shipped for rule in rule_files(Path(folder))),
+        *(
+            context.project / rule
+            for rule in ast_grep.rules(tracked_paths(context)).configs
+        ),
+    ))
+    return FrozenOrderedDict(
+        (head.get("id"), rule)
+        for rule in found
+        if (head := head_of(text_of(rule))) is not None
+    )
+
+
+def rule_paths(
+    context: Context,
+    *,
+    shipped: Iterable[str],
+) -> OrderedMapping[str, PurePosixPath]:
+    return FrozenOrderedDict(
+        (rule, PurePosixPath(path))
+        for rule, path in rules_in(context, shipped=shipped).items()
+    )
+
+
+def rules_units(
+    context: Context,
+    *,
+    shipped: Iterable[str],
+    config: Iterable[Config],
+) -> Units:
+    return Units(
+        grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
+        config=FrozenList((
+            EXCEPTED,
+            at_root(CHECKS_TOML.as_posix(), "e2e"),
+            *config,
+        )),
+        tool="ast-grep",
+        configs=config_names(*ast_grep.CONFIGS),
+    )
+
+
+class ItemMatching(Enum):
+    NAMED = auto()
+    UNNAMED = auto()
+
+
+@final
+@record
+class Scan:
+    config: Path
+    files: FrozenOrderedSet[PurePosixPath]
+    item_matching: ItemMatching
+
+
+type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
+
+
+def scan_report(
+    context: Context,
+    *,
+    report_suffix: str,
+    scan: Scan,
+    selected: Iterable[str],
+) -> Result[str, Verdict]:
+    output = context.logs / f"ast-grep-{report_suffix}.jsonl"
+    status = captured(
+        context,
+        argv=(
+            *ast_grep_cli(context),
+            "scan",
+            "--config",
+            scan.config.as_posix(),
+            *selected,
+            "--json=stream",
+            "--include-metadata",
+            "--",
+            *map(str, scan.files),
+        ),
+        output=output,
+        log=log_of(context, name=RULES),
+    )
+    stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
+    if stop is not None:
+        return Err(stop)
+    return Ok(logged_text(output))
+
+
+def ast_grep_report(
+    context: Context,
+    *,
+    scans: Iterable[Scan],
+) -> str | Verdict:
+    reports = collected(
+        scan_report(
+            context,
+            report_suffix=str(number),
+            scan=scan,
+            selected=ast_grep.WITHOUT_ITEMS,
+        )
+        for number, scan in enumerate(scans)
+        if scan.files
+    )
+    return reports.error if isinstance(reports, Err) else "".join(reports.value)
+
+
+@do
+def item_report(
+    context: Context,
+    *,
+    scans: Iterable[Scan],
+) -> Steps[str, Verdict | Malformed]:
+    exceptions = yield from exceptions_at(context.project)
+    named = FrozenList(
+        replace(
+            scan,
+            files=FrozenOrderedSet(
+                ast_grep.named_files(scan.files, exceptions=exceptions)
+            ),
+        )
+        for scan in scans
+        if scan.item_matching is ItemMatching.NAMED
+    )
+    reports = collected(
+        scan_report(
+            context,
+            report_suffix=f"items-{number}",
+            scan=scan,
+            selected=ast_grep.ONLY_ITEMS,
+        )
+        for number, scan in enumerate(named)
+        if scan.files
+    )
+    return "".join((yield from reports))
+
+
+def unexcepted(
+    rule: str,
+    *,
+    files: Iterable[PurePosixPath],
+    exceptions: Exceptions,
+) -> Iterator[PurePosixPath]:
+    globs = FrozenList(exceptions.paths(rule))
+    return (
+        path
+        for path in files
+        if not exceptions.covers(rule, path=path, item=UNNAMED)
+        and not any(glob.matches(path) for glob in globs)
+    )
+
+
+NO_FIX_EXCLUSIONS: Final[
+    OrderedMapping[str, FrozenOrderedSet[PurePosixPath]]
+] = FrozenOrderedDict()
+
+
+def fix_runs(
+    scan: Scan,
+    *,
+    exceptions: Exceptions,
+    excluded: OrderedMapping[
+        str, FrozenOrderedSet[PurePosixPath]
+    ] = NO_FIX_EXCLUSIONS,
+) -> OrderedMapping[FrozenList[PurePosixPath], FrozenList[str]]:
+    kept = FrozenList(
+        (
+            rule.stem,
+            FrozenList(
+                path
+                for path in unexcepted(
+                    rule.stem, files=scan.files, exceptions=exceptions
+                )
+                if path not in excluded.get(rule.stem, ())
+            ),
+        )
+        for rule in beside(scan.config)
+    )
+    return FrozenOrderedDict(
+        (
+            files,
+            FrozenList(
+                rule for rule, kept_files in kept if kept_files == files
+            ),
+        )
+        for files in FrozenOrderedSet(files for _, files in kept if files)
+    )
+
+
+def rewritten(
+    context: Context,
+    *,
+    config: Path,
+    rules: Iterable[str],
+    files: OrderedSequence[PurePosixPath],
+) -> Verdict | None:
+    ids = "|".join(escape(rule) for rule in rules)
+    status = appended(
+        context,
+        argv=(
+            *ast_grep_cli(context),
+            "scan",
+            "--config",
+            config.as_posix(),
+            "--update-all",
+            "--filter",
+            f"^(?:{ids})$",
+            "--",
+            *map(str, files),
+        ),
+        log=log_of(context, name=RULES),
+    )
+    return stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
+
+
+def rules_fixed(
+    context: Context,
+    *,
+    scans: Iterable[Scan],
+    exceptions: Exceptions,
+    excluded: OrderedMapping[
+        str, FrozenOrderedSet[PurePosixPath]
+    ] = NO_FIX_EXCLUSIONS,
+) -> Verdict:
+    stops = (
+        rewritten(context, config=scan.config, rules=rules, files=files)
+        for scan in scans
+        for files, rules in fix_runs(
+            scan, exceptions=exceptions, excluded=excluded
+        ).items()
+    )
+    return next(filter(None, stops), Verdict(status=Passed()))
+
+
+def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
+    return FrozenOrderedDict(
+        (head.get("id"), rule.as_posix())
+        for scan in scans
+        for rule in beside(scan.config)
+        if (head := head_of(text_of(rule))) is not None
+    )
+
+
+def foreign_rules(
+    context: Context,
+    *,
+    scans: Iterable[Scan],
+) -> Iterator[tuple[PurePosixPath, Path]]:
+    own = FrozenOrderedSet(scan.config.resolve() for scan in scans)
+    for rule, config in ast_grep.rules(tracked_paths(context)).configs.items():
+        local: Path = context.project / config
+        if local.resolve() not in own:
+            yield rule, local
+
+
+def applying(
+    context: Context,
+    *,
+    scans: OrderedSequence[Scan],
+    files: Iterable[PurePosixPath],
+) -> OrderedSequence[ProjectRule]:
+    suffixes = FrozenOrderedSet(path.suffix for path in files)
+    return FrozenList(
+        ProjectRule(path=rule, config=config, id=head.get("id"))
+        for rule, config in foreign_rules(context, scans=scans)
+        if (head := head_of(text_at(context.project, path=rule))) is not None
+        and writes_in(head, suffixes=suffixes)
+    )
+
+
+def reused(
+    applied: Iterable[ProjectRule],
+    *,
+    taken: OrderedMapping[str, str],
+) -> Iterator[str]:
+    return (
+        (
+            f"{rule.path}: project rule `{rule.id}` reuses the id of the"
+            f" standards rule {standard}; fix: give the project rule its"
+            " own id"
+        )
+        for rule in applied
+        if (standard := taken.get(rule.id)) is not None
+    )
+
+
+def with_project(
+    context: Context,
+    *,
+    scans: OrderedSequence[Scan],
+) -> FrozenList[Scan] | Verdict:
+    files = FrozenOrderedSet(path for scan in scans for path in scan.files)
+    applied = applying(context, scans=scans, files=files)
+    if clashes := FrozenList(reused(applied, taken=standards_ids(scans))):
+        return told(context, check=RULES, outcome=summarized(clashes))
+    return FrozenList((
+        *scans,
+        *(
+            Scan(
+                config=config,
+                files=files,
+                item_matching=ItemMatching.UNNAMED,
+            )
+            for config in FrozenOrderedSet(rule.config for rule in applied)
+        ),
+    ))
+
+
+def picked(
+    files: Iterable[PurePosixPath],
+    *,
+    selected: Iterable[str],
+) -> Iterator[PurePosixPath]:
+    wanted = FrozenOrderedSet(map(PurePosixPath, selected))
+    if not wanted:
+        return iter(files)
+    return (path for path in files if path in wanted)
+
+
+def selected_scans(
+    context: Context,
+    *,
+    scans: Scans,
+    selected: OrderedSequence[str],
+) -> FrozenList[Scan] | Verdict:
+    standard = scans(context)
+    match standard:
+        case Verdict():
+            return standard
+        case _:
+            pass
+    return with_project(
+        context,
+        scans=FrozenList(
+            replace(
+                scan,
+                files=FrozenOrderedSet(picked(scan.files, selected=selected)),
+            )
+            for scan in standard
+        ),
+    )
+
+
+def as_scan_result[T](found: T | Verdict) -> Result[T, Verdict]:
+    match found:
+        case Verdict():
+            return Err(found)
+        case _:
+            return Ok(found)
+
+
+@do
+def scan_reports(
+    context: Context,
+    *,
+    scans: Scans,
+    selected: OrderedSequence[str],
+) -> Steps[ast_grep.Scanned, Verdict | Malformed]:
+    found = yield from as_scan_result(
+        selected_scans(context, scans=scans, selected=selected)
+    )
+    report = yield from as_scan_result(ast_grep_report(context, scans=found))
+    items = yield from item_report(context, scans=found)
+    return ast_grep.Scanned(
+        report=report,
+        files=FrozenList(path for scan in found for path in scan.files),
+        rules=FrozenOrderedSet(
+            rule.stem for scan in found for rule in beside(scan.config)
+        ),
+        items=items,
+    )
+
+
+def scan_failed(context: Context, *, error: Verdict | Malformed) -> Verdict:
+    match error:
+        case Verdict():
+            return error
+        case _:
+            return undecoded(context, check=RULES, error=error)
+
+
+type MatchAdjustment = Callable[
+    [OrderedSequence[ast_grep.Match]], OrderedSequence[ast_grep.Match]
+]
+
+
+@final
+@stateful
+class ScanPolicy:
+    allowed: Callable[[ast_grep.Match], bool] | None = None
+    adjust: MatchAdjustment | None = None
+    additional_rules: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
+
+    def adjusted(
+        self,
+        matched: OrderedSequence[ast_grep.Match],
+    ) -> OrderedSequence[ast_grep.Match]:
+        kept = (
+            FrozenList(match for match in matched if not allowed(match))
+            if (allowed := self.allowed) is not None
+            else matched
+        )
+        return self.adjust(kept) if self.adjust is not None else kept
+
+
+STANDARD_SCAN: Final = ScanPolicy()
+
+
+def scanned(
+    context: Context,
+    *,
+    scans: Scans,
+    selected: OrderedSequence[str],
+    policy: ScanPolicy = STANDARD_SCAN,
+) -> Verdict:
+    match end_to_end_at(context):
+        case Err(error):
+            return undecoded(context, check=RULES, error=error)
+        case loaded:
+            suites = loaded.value
+    if suites.problems:
+        return told(context, check=RULES, outcome=summarized(suites.problems))
+    match scan_reports(context, scans=scans, selected=selected):
+        case Err(error):
+            return scan_failed(context, error=error)
+        case loaded:
+            judged = loaded.value
+
+    @do
+    def scan_outcome() -> Steps[Outcome, Malformed]:
+        exceptions = yield from exceptions_at(context.project)
+        outcome = yield from rules_outcome(
+            judged,
+            exceptions=exceptions,
+            records=known(
+                DECODERS,
+                wanted=ast_grep.wanted(judged.report, items=judged.items),
+            ),
+            suites=suites.suites,
+            policy=policy,
+        )
+        return outcome
+
+    return ruled(context, check=RULES, judge=scan_outcome)
+
+
+@do
+def rules_outcome(
+    scanned: ast_grep.Scanned,
+    *,
+    exceptions: Exceptions,
+    records: Records,
+    suites: OrderedSequence[EndToEndSuite],
+    policy: ScanPolicy,
+) -> Steps[Outcome, Malformed]:
+    matched = yield from ast_grep.named(
+        scanned.report,
+        items=scanned.items,
+        records=records,
+    )
+    return ast_grep.judged(
+        started(policy.adjusted(matched), suites=suites),
+        scanned=replace(scanned, rules=scanned.rules | policy.additional_rules),
+        exceptions=exceptions,
+    )

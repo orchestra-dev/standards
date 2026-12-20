@@ -19,7 +19,7 @@ from checks.base.values import Failed, Passed
 from checks.cli import commanded
 from checks.languages import skills
 from checks.languages.judging import exceptions_at
-from checks.languages.shared import skills_drifted
+from checks.languages.skills import skills_drifted
 from checks.plan.declaration import Context
 from checks.plan.skills import CoreSettings, Linter, Profile
 from checks.runtime.package import Formatter, Package, Teaching

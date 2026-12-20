@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 lazy from pathlib import Path
 
 from checks.cli import checked
-from checks.languages.shared import SCC
+from checks.languages.metrics import SCC
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.runtime.installed_tools import read_pins

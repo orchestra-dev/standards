@@ -61,7 +61,7 @@ from checks.base.values import (
     Verdict,
 )
 from checks.languages.judging import readable, undecoded
-from checks.languages.shared import repository_checks
+from checks.languages.repository import repository_checks
 from checks.plan.declaration import (
     Check,
     Checker,

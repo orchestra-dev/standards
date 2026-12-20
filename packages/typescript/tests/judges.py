@@ -7,7 +7,7 @@ from checks.base.exceptions import UNUSED
 from checks.base.git_index import matching
 from checks.base.values import Outcome, normalized
 from checks.languages.judging import readable
-from checks.languages.shared import policy_judged
+from checks.languages.policies import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths

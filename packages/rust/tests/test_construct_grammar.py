@@ -1,9 +1,10 @@
 from typing import Final
 lazy from collections.abc import Iterator
+lazy from pathlib import Path
 
 import tree_sitter_rust
-from checks.runtime.decoder import decode_yaml
-from checks.runtime.payloads import RuleDefinition, RuleMatcher
+from checks.runtime.payloads import RuleMatcher
+from checks.runtime.schemas import decode_definition
 from standards_testkit.helpers import STANDARDS, ok
 from std.collections import FrozenList, FrozenOrderedSet
 from tree_sitter import Language
@@ -166,11 +167,16 @@ def grammar_kinds() -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(sorted(kind for kind in named if kind is not None))
 
 
-def matchers() -> OrderedSequence[RuleMatcher]:
-    return FrozenList(
-        ok(decode_yaml(path.read_text(), RuleDefinition)).get("rule")
-        for path in sorted(RULES.glob("*.yml"))
+def matcher_of(path: Path) -> RuleMatcher:
+    matcher = ok(decode_definition(path.read_text(encoding="utf-8"))).get(
+        "rule"
     )
+    assert matcher is not None, path
+    return matcher
+
+
+def matchers() -> OrderedSequence[RuleMatcher]:
+    return FrozenList(matcher_of(path) for path in sorted(RULES.glob("*.yml")))
 
 
 def named_kinds(matcher: RuleMatcher) -> Iterator[str]:

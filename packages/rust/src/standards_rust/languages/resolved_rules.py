@@ -7,8 +7,9 @@ lazy from collections.abc import Iterable
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Failed, Reason, Verdict, reason_of
+from checks.languages.checkout import written_in
 from checks.languages.judging import checkers_of, readable_texts, undecoded
-from checks.languages.shared import ScanPolicy, scanned, written_in
+from checks.languages.scanning import ScanPolicy, scanned
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -23,7 +24,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.result import Err, Ok
-lazy from checks.languages.shared import Scans
+lazy from checks.languages.scanning import Scans
 
 from standards_rust.languages import resolved, resolved_inputs
 from standards_rust.languages.units import CRATES

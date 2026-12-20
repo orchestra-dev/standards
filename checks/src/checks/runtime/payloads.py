@@ -18,7 +18,6 @@ from checks.base.ast_grep import (
 )
 from checks.base.exceptions import (
     ALLOWANCE,
-    AstGrepRule,
     BaselineAllowance,
     ExceptionsFile,
     ExceptionTable,
@@ -276,13 +275,18 @@ class RuleMatcher(TypedDict, total=False, extra_items=json.Value):
     all: FrozenList[RuleMatcher]
 
 
+class RuleMetadata(TypedDict, extra_items=json.Value):
+    topic: NotRequired[str]
+
+
 class RuleDefinition(TypedDict, extra_items=json.Value):
-    id: str
-    rule: RuleMatcher
-
-
-def ast_grep_rule(definition: RuleDefinition) -> AstGrepRule:
-    return AstGrepRule(id=RuleId(definition.get("id")))
+    id: RuleId
+    language: NotRequired[str]
+    severity: NotRequired[Recoverable[str]]
+    note: NotRequired[Recoverable[str]]
+    metadata: NotRequired[Recoverable[RuleMetadata]]
+    fix: NotRequired[json.Value]
+    rule: NotRequired[RuleMatcher]
 
 
 class Captured(TypedDict, extra_items=json.Value):

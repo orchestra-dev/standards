@@ -21,7 +21,7 @@ from std.result import Err, Ok
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
 from checks.languages.judging import PARENT, readable, undecoded
-from checks.languages.shared import SCC
+from checks.languages.metrics import SCC
 from checks.plan.declaration import (
     Check,
     Command,
