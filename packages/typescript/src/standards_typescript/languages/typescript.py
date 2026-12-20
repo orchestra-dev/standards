@@ -1804,8 +1804,8 @@ def audited(
         scripts=scripts,
         env=env,
     )
-    stale = partial(stale_lint, context, paths=paths, scripts=scripts)
-    return applied(context, check="lint", judge=stale)
+    stale = stale_lint(context, paths=paths, scripts=scripts)
+    return applied(context, check="lint", result=stale)
 
 
 @std.result.do
@@ -1951,7 +1951,7 @@ def knip_config(
     match found := applied(
         context,
         check=knip_run.check,
-        judge=partial(knip_written, setup, root=context.project),
+        result=knip_written(setup, root=context.project),
     ):
         case Verdict():
             return found
@@ -2080,7 +2080,7 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
     return applied(
         context,
         check=knip_run.check,
-        judge=audit_reports,
+        result=audit_reports(),
     )
 
 
@@ -2130,7 +2130,7 @@ def unused_tests(context: Context) -> Verdict:
             applied(
                 context,
                 check="unused-tests",
-                judge=stale_test_hints,
+                result=stale_test_hints(),
             ),
             knip_audited(run),
         )),

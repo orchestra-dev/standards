@@ -9,6 +9,7 @@ from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -447,7 +448,7 @@ def test_unreadable_document_has_no_digest_and_fails_the_check(
     check = repository_check("doc-links", given)
     grain = check.units.grain
     assert isinstance(grain, ProjectedPart)
-    assert grain.digest() is None
+    assert runtime.run(grain.digest()) == Ok(None)
     result = ran(check, given=given)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None

@@ -1,3 +1,4 @@
+from functools import partial
 from pathlib import Path, PurePosixPath
 from sys import executable, path, stderr, stdout
 from typing import Final, TypedDict, assert_never
@@ -5,15 +6,15 @@ lazy from collections.abc import Iterator
 
 from grimp import ImportGraph, build_graph
 from grimp.exceptions import GrimpException
-from std.codec import as_type, toml
+from std.codec import as_type, decode_text, toml
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.command import executed
+from std.effect import Steps, do, effect, threaded
 from std.files import FileKind, file_kind
-from std.result import Err, Ok, Result, Steps, catching, do
-from std.runtime import run
+from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
 
 from checks.languages.judging import readable
-from checks.runtime import process
 
 TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
 PROJECT: Final = PurePosixPath("pyproject.toml")
@@ -104,61 +105,77 @@ class Pyproject(TypedDict, total=False, extra_items=toml.Value):
     tool: Tools
 
 
-def project_root(project: Pyproject) -> str | None:
+def project_root(project: Pyproject) -> Result[str, Malformed]:
     match project:
         case {"tool": {"importlinter": {"root_package": package}}} if (
             package.isidentifier()
         ):
-            return package
+            return Ok(package)
         case _:
-            return None
+            return Err(
+                failure(
+                    "architecture requires [tool.importlinter] root_package"
+                )
+            )
 
 
-def source_root(folder: Path, *, package: str) -> Path | None:
-    return next(
-        (
-            candidate
-            for candidate in (folder / "src", folder)
-            if run(file_kind(candidate / package / "__init__.py"), core_limit=1)
-            == Ok(FileKind.REGULAR)
-        ),
-        None,
-    )
+@effect
+async def source_root(folder: Path, *, package: str) -> Result[Path, Malformed]:
+    for candidate in (folder / "src", folder):
+        marker = candidate / package / "__init__.py"
+        match await file_kind(marker):
+            case Ok(FileKind.REGULAR):
+                return Ok(candidate)
+            case Err(FileNotFoundError() | NotADirectoryError()):
+                pass
+            case Err(error):
+                return Err(failure(str(error)))
+            case _:
+                pass
+    return Err(failure(f"architecture cannot find source package {package}"))
 
 
 def failure(message: str) -> Malformed:
     return Malformed(message=message)
 
 
+def scanner_error(error: OSError) -> Malformed:
+    return failure(f"architecture could not launch scanner: {error}")
+
+
 @do
 def diagram(folder: Path) -> Steps[str, Malformed]:
-    text = yield from readable(folder, path=PROJECT)
+    text = yield from threaded(partial(readable, folder, path=PROJECT))
     project = yield from as_type[toml.Text[Pyproject]](text or "")
-    package = project_root(project)
-    rendered = yield from render(folder, package=package)
+    package = yield from project_root(project)
+    source = yield from source_root(folder, package=package)
+    rendered = yield from render(source, package=package)
     return rendered
 
 
-def render(folder: Path, *, package: str | None) -> Result[str, Malformed]:
-    if package is None:
-        return Err(
-            failure("architecture requires [tool.importlinter] root_package")
-        )
-    match source_root(folder, package=package):
-        case None:
-            return Err(
-                failure(f"architecture cannot find source package {package}")
-            )
-        case source:
-            pass
-    result = process.run(executable, "-I", "-c", SCAN, str(source), package)
-    if result.returncode:
-        return Err(
-            failure(
-                f"architecture could not scan {package}: {result.stderr.strip()}"
-            )
-        )
-    return Ok(result.stdout)
+@effect
+async def render(source: Path, *, package: str) -> Result[str, Malformed]:
+    command = (executable, "-I", "-c", SCAN, str(source), package)
+    match await executed(command):
+        case Err(error):
+            return Err(scanner_error(error))
+        case result:
+            finished = result.value
+    if finished.status:
+        match decode_text(finished.stderr):
+            case Err(error):
+                return Err(error)
+            case message:
+                return Err(
+                    failure(
+                        f"architecture could not scan {package}: {message.value.strip()}"
+                    )
+                )
+    return decode_text(finished.stdout) >> normalized
+
+
+def normalized(text: str) -> str:
+    return text.replace("\r\n", "\n")
 
 
 @catching(GrimpException)

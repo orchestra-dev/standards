@@ -15,6 +15,7 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     plan_json,
 )
 from pygit2 import GitError
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -1077,7 +1078,7 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
 
 
 def generated(shell: Shell, *, name: str) -> int:
-    match generate(shell.folder, name=name):
+    match runtime.run(generate(shell.folder, name=name), core_limit=1):
         case Err(error):
             _ = shell.tell(f"checks generate: {error.message}\n")
             return 1

@@ -8,7 +8,9 @@ from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
+from std import runtime
 from std.collections import FrozenList, OrderedSequence
+from std.result import value
 
 from standards_rust.languages.resolved import checked
 from standards_rust.languages.resolved_inputs import digest
@@ -288,11 +290,11 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
         MANIFEST.replace("example", "dependency")
     )
     given = real(project, tools=SUBPROCESSES)
-    derived = digest(given)
+    derived = value(runtime.run(digest(given)))
     assert derived is not None
-    assert digest(given) == derived
+    assert value(runtime.run(digest(given))) == derived
     _ = (provider / "src/lib.rs").write_text("pub fn value() -> u8 { 2 }")
-    changed = digest(given)
+    changed = value(runtime.run(digest(given)))
     assert changed is not None
     assert changed != derived
     assert not (project / "Cargo.lock").exists()
@@ -546,5 +548,7 @@ def test_an_incomplete_cargo_description_cannot_key_a_pass(
             return unavailable
         return SUBPROCESSES.run(request)
 
-    assert digest(real(project, tools=faked(missing))) is None
+    assert (
+        value(runtime.run(digest(real(project, tools=faked(missing))))) is None
+    )
     assert not (project / "Cargo.lock").exists()

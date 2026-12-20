@@ -3,7 +3,7 @@ from functools import partial
 from os import listdir
 from os.path import relpath
 from pathlib import Path
-from typing import Final
+from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
 from checks.languages.judging import utf8
@@ -13,7 +13,7 @@ from checks.runtime.process import invoked
 from librarian.core.keys import Key
 from std import effect, result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
-from std.effect import Effect, threaded
+from std.effect import Effect, Scope, settled, threaded
 from std.files import FileKind, file_kind, temp_directory
 from std.result import Err, FailureError, Ok, raised
 from std.runtime import run
@@ -247,20 +247,15 @@ def prepared(
     return threaded(partial(key_in, scratch, context=context, taken=taken))
 
 
-def digest(context: Context) -> Key | None:
+def digest(context: Context) -> Effect[Key | None, Never, Scope]:
     match context.snapshot:
         case Ok(taken):
             inner = partial(prepared, context=context, taken=taken)
-            match run(
-                temp_directory(prefix="standards-cargo-key-") >> inner,
-                core_limit=1,
-            ):
-                case Ok(key):
-                    return key
-                case _:
-                    return None
+            return (
+                temp_directory(prefix="standards-cargo-key-") >> inner
+            ) | Ok(None)
         case _:
-            return None
+            return settled(Ok(None))
 
 
 def workspace(context: Context) -> ProjectedPart:
