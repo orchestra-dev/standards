@@ -22,7 +22,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.ast_grep import Match
 from checks.base.exceptions import RULES, RuleId
-from checks.base.imports import source
+from checks.base.imports import parsed_module, source
 from checks.base.items import UNNAMED, item_at
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, EndToEndSuite, started
 from librarian.core.fixtures import (
@@ -70,7 +70,6 @@ from standards_python.rules.data_index import (
     reference,
 )
 from standards_python.rules.direct_io import Scope, scan
-from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding
 
 NO_SUITES: Final = FrozenOrderedSet[PurePosixPath]()

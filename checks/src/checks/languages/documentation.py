@@ -1,4 +1,4 @@
-from functools import partial
+from functools import cache, partial
 from json import dumps
 from pathlib import Path, PurePosixPath
 from typing import Protocol, final
@@ -6,6 +6,7 @@ lazy from collections.abc import Iterable
 
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
+from librarian.core.python_bindings import ModuleName, ModuleSource
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -13,11 +14,22 @@ from std.collections import (
     OrderedMapping,
 )
 from std.files import write_bytes
-from std.record import record
-from std.result import Err, Ok, Result, Steps, collected, do, value
+from std.record import error, record
+from std.result import (
+    Err,
+    Ok,
+    Result,
+    Steps,
+    catching,
+    collected,
+    do,
+    raised,
+    value,
+)
 from std.runtime import run
 from std.schema import Malformed
 
+from checks.base.imports import parsed_module
 from checks.base.values import Outcome, Verdict, summarized
 from checks.languages import architecture
 from checks.languages.checkout import scoped, unworked, worktree_step
@@ -31,7 +43,7 @@ from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Check
 from checks.plan.parts import PartsFile
 from checks.plan.units import WHOLE, PartScope, ProjectedPart, Units
-from checks.rules.docs import doc_links, glossary
+from checks.rules.docs import doc_links, glossary, symbols
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.repository import generated, markdown
 from checks.rules.repository.markdown import Specs
@@ -52,25 +64,102 @@ def markdown_paths_at(folder: Path) -> Steps[PartsFile, Malformed]:
             return PartsFile()
 
 
+@final
+@error
+class SymbolIndexError(Exception):
+    message: str
+
+
+@final
+@record
+class Links:
+    texts: FrozenOrderedDict[PurePosixPath, str]
+    references: FrozenList[symbols.Reference]
+
+
+def python_module(
+    root: Path,
+    *,
+    name: str,
+    path: PurePosixPath,
+) -> ModuleSource:
+    match readable(root, path=path):
+        case Err(problem):
+            raise SymbolIndexError(message=problem.message)
+        case Ok(str() as contents):
+            return ModuleSource(
+                module=ModuleName(name),
+                file=path,
+                tree=raised(parsed_module(contents, filename=path.as_posix())),
+            )
+        case _:
+            raise SymbolIndexError(message=f"{path} is missing")
+
+
+@catching(SymbolIndexError, SyntaxError, OSError)
+def referenced(
+    root: Path,
+    *,
+    scope: Scope,
+    sources: OrderedMapping[PurePosixPath, str],
+) -> FrozenList[symbols.Reference]:
+    paths = symbols.modules(scope)
+
+    @cache
+    def read(name: str) -> ModuleSource | None:
+        match paths.get(name):
+            case None:
+                return None
+            case [path]:
+                return python_module(root, name=name, path=path)
+            case choices:
+                paths_found = ", ".join(map(str, choices))
+                raise SymbolIndexError(
+                    message=f"ambiguous module {name} in {paths_found}"
+                )
+
+    return FrozenList(
+        symbols.references(
+            scope, texts=sources, roots=symbols.namespaces(paths), read=read
+        )
+    )
+
+
+def unavailable(problem: SymbolIndexError | SyntaxError | OSError) -> Malformed:
+    match problem:
+        case SymbolIndexError():
+            detail = problem.message
+        case SyntaxError():
+            detail = f"{problem.filename}:{problem.lineno}: {problem.msg}"
+        case _:
+            detail = str(problem)
+    return Malformed(
+        message=f"Python symbol index unavailable: {detail}; fix: restore the referenced module"
+    )
+
+
 @do
 def link_texts(
     root: Path,
     *,
     scope: Scope,
-) -> Steps[OrderedMapping[PurePosixPath, str], Malformed]:
+) -> Steps[Links, Malformed]:
     sources = yield from readable_texts(root, paths=scope.sources)
     targets = yield from readable_texts(
         root, paths=doc_links.targets(scope, sources=sources)
     )
-    return sources | targets
+    references = yield from referenced(
+        root, scope=scope, sources=sources
+    ).failing_as(unavailable)
+    return Links(texts=sources | targets, references=references)
 
 
 @do
 def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+    links = yield from link_texts(root, scope=scope)
     return summarized(
-        doc_links.findings(
-            scope, texts=(yield from link_texts(root, scope=scope))
-        ),
+        doc_links.findings(scope, texts=links.texts)
+        + FrozenList(symbols.findings(links.references)),
     )
 
 
@@ -264,7 +353,8 @@ def documents_digest(
 
 @do
 def linked_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
-    found = yield from link_texts(root, scope=scope)
+    links = yield from link_texts(root, scope=scope)
+    found = links.texts
     reached = FrozenOrderedSet(
         target.path
         for source in scope.sources
@@ -279,6 +369,10 @@ def linked_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
         details=FrozenList(
             f"{'file' if path in scope.files else 'folder'} {path.as_posix()}"
             for path in sorted(reached)
+        )
+        + FrozenList(
+            f"{reference.location} = {reference.definition}"
+            for reference in links.references
         ),
     )
 

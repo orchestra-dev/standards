@@ -20,6 +20,7 @@ lazy from collections.abc import Iterator
 from checks.base.ast_grep import Position, item_at_position
 from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Topic
+from checks.base.imports import parsed_module
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -36,7 +37,7 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from standards_python.rules.catalog import FAILURE_OVERLAP
-from standards_python.rules.items import module_items, parsed_module
+from standards_python.rules.items import module_items
 from standards_python.rules.source import Finding, completed, unquoted
 lazy from standards_python.rules.type_applications import IndexSymbols
 

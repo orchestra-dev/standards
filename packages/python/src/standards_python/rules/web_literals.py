@@ -27,6 +27,7 @@ import tree_sitter_html
 import tree_sitter_typescript
 from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Topic
+from checks.base.imports import parsed_module
 from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
@@ -34,7 +35,6 @@ from std.result import Ok
 from tree_sitter import Language, Node, Parser
 
 from standards_python.rules.catalog import WEB_LITERAL
-from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding
 
 GUIDANCE: Final = FrozenOrderedDict.of({

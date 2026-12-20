@@ -28,6 +28,7 @@ from checks.base.exceptions import (
     unused_by_name,
 )
 from checks.base.guidance import Guided, Topic
+from checks.base.imports import parsed_module
 from checks.base.items import FindingItem, ItemName, Unnamed, item_at, listed
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, any_match, listing, posix, text
@@ -44,7 +45,7 @@ lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
 
 from standards_python.rules.catalog import PYTEST_MODULES, PYTHON_CODE
-from standards_python.rules.items import first_line, parsed_module, python_items
+from standards_python.rules.items import first_line, python_items
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(

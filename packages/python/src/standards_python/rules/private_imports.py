@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
-from checks.base.imports import imported, source
+from checks.base.imports import imported, parsed_module, source
 from checks.base.modules import ModuleName
 from checks.base.values import Finding
 from std.collections import (
@@ -21,7 +21,6 @@ from std.result import Ok
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import MANIFEST
-from standards_python.rules.items import parsed_module
 
 PRIVATE_IMPORT: Final = "PLC2701"
 IMPORTED_NAME: Final = re.compile(

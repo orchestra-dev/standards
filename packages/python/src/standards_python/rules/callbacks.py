@@ -17,7 +17,7 @@ lazy from collections.abc import Iterator
 lazy from pathlib import PurePosixPath
 
 from checks.base.exceptions import RULES, RuleId
-from checks.base.imports import source
+from checks.base.imports import parsed_module, source
 from checks.base.items import item_at
 from librarian.core.python_bindings import ModuleName, ModuleSource
 from librarian.core.symbol_kinds import SymbolKinds
@@ -40,7 +40,6 @@ from standards_python.rules.direct_io import (
     resolved,
     scan,
 )
-from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding, describe
 lazy from standards_python.rules.data_index import Bindings
 

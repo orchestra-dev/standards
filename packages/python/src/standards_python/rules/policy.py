@@ -18,6 +18,7 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base.comments import Comment, ParseStatus, Source
+from checks.base.imports import parsed_module
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.record_formats import (
     DELIMITERS,
@@ -33,7 +34,6 @@ lazy from checks.rules.repository.drift import Snapshot
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from standards_python.rules import untyped_adapters
-from standards_python.rules.items import parsed_module
 
 MARKERS: Final = FrozenOrderedDict.of({
     r"noqa\b": "ruff",

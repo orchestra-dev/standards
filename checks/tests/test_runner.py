@@ -1026,6 +1026,52 @@ def docs_keys(run: Told) -> OrderedMapping[str, str | None]:
     return FrozenOrderedDict((line.check, line.key) for line in run.checks)
 
 
+def test_doc_links_recheck_a_renamed_python_definition(work: Path) -> None:
+    project = work / "project"
+    document = project / "README.md"
+    module = project / "src/demo.py"
+    write(document, text="# Demo\n\nUse `demo.parse`.\n")
+    write(module, text="def parse(): ...\n")
+    before = docs_run(work, project=project)
+    assert before.status == 0
+
+    write(module, text="def decode(): ...\n")
+    changed = docs_run(work, project=project)
+    (stale,) = changed.of("doc-links")
+    assert (changed.status, stale.status) == (1, "failed")
+    assert stale.key
+    assert stale.key != docs_keys(before).get("doc-links")
+    assert stale.logged is not None
+    assert "README.md:3: `demo.parse`" in read(Path(stale.logged.log))
+    assert docs_keys(changed).get("glossary") == docs_keys(before).get(
+        "glossary"
+    )
+    assert docs_keys(changed).get("markdown") == docs_keys(before).get(
+        "markdown"
+    )
+
+    write(document, text="# Demo\n\nUse `demo.decode`.\n")
+    assert docs_run(work, project=project).status == 0
+
+
+def test_doc_links_follow_reexports_to_the_part_that_defines_them(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    write(project / "README.md", text="Use `demo.Word.read()`.\n")
+    write(
+        project / "a/src/demo/__init__.py",
+        text="from .words import Entry as Word\n",
+    )
+    module = project / "a/src/demo/words.py"
+    write(module, text="class Entry:\n    def read(self): ...\n")
+    assert docs_run(work, project=project).status == 0
+
+    write(module, text="class Entry:\n    def fetch(self): ...\n")
+    (changed,) = docs_run(work, project=project).of("doc-links")
+    assert changed.status == "failed"
+
+
 def test_documentation_passes_survive_a_python_test_body_edit(
     work: Path,
 ) -> None:

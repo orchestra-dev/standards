@@ -31,6 +31,7 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base.imports import parsed_module
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -50,7 +51,6 @@ from standards_python.rules.data_index import (
     lexical_nodes,
     reference,
 )
-from standards_python.rules.items import parsed_module
 from standards_python.rules.module_reach import bound_names
 
 IMMUTABLE_LITERALS: Final = "immutable-literals"

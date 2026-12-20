@@ -16,7 +16,7 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
-from checks.base.imports import source
+from checks.base.imports import parsed_module, source
 from checks.base.items import UNNAMED
 from checks.base.modules import module_name, within
 from std.collections import (
@@ -33,7 +33,6 @@ lazy from std.collections import OrderedMapping
 
 from standards_python.rules import purity
 from standards_python.rules.catalog import CLI_MAIN
-from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding, completed
 lazy from standards_python.rules.pyproject import Pyproject
 

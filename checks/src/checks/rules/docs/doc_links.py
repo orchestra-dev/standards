@@ -250,17 +250,21 @@ def line_breaks(token: Token) -> int:
     return 1 if token.type in {"softbreak", "hardbreak", SOURCE_BREAK} else 0
 
 
-def inline_spans(inline: Token) -> Iterator[Span]:
+def inline_code(inline: Token) -> Iterator[tuple[int, str]]:
     first = next(iter(inline.map or (0,))) + 1
     children = inline.children or ()
     return (
-        Span(
-            line=first + sum(map(line_breaks, children[:index])),
-            content=token.content,
-            path=path,
-        )
+        (first + sum(map(line_breaks, children[:index])), token.content)
         for index, token in enumerate(children)
-        if token.type == "code_inline" and (path := span_path(token.content))
+        if token.type == "code_inline"
+    )
+
+
+def inline_spans(inline: Token) -> Iterator[Span]:
+    return (
+        Span(line=line, content=content, path=path)
+        for line, content in inline_code(inline)
+        if (path := span_path(content)) is not None
     )
 
 

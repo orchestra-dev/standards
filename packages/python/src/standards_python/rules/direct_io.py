@@ -31,7 +31,7 @@ lazy from ast import expr, stmt
 lazy from collections.abc import Callable, Iterator
 
 from checks.base.guidance import Guided, Topic
-from checks.base.imports import source
+from checks.base.imports import parsed_module, source
 from checks.base.items import item_at
 from std.collections import (
     FrozenList,
@@ -54,7 +54,6 @@ from standards_python.rules.data_index import (
     reference,
     scoped_bindings,
 )
-from standards_python.rules.items import parsed_module
 from standards_python.rules.source import (
     Finding,
     guided_finding,
