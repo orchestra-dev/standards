@@ -38,6 +38,7 @@ description: The standards' rules for TypeScript code. Use whenever you write or
 
 ## Functions
 
+- compose work with `yield* work` in a generator or return it from `Effect.flatMap`. Start the runtime at the program entry point (`nested-effect-run`)
 - run them as one, such as `Effect.forEach([validateName, validateSize], (validate) => validate(input))`, or fold them into one Schema (`repeated-validation-calls`)
 - call `pattern.test(value)` where it is needed, or decode with a Schema whose pattern filter names the format (`wrapper-isvalid-oneliner`)
 

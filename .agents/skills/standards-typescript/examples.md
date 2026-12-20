@@ -412,6 +412,28 @@ Passes:
 export const ready = (task: Task): boolean => task.ok || task.ready();
 ```
 
+## `nested-effect-run`
+
+Fails:
+
+```typescript
+import { Effect } from "effect";
+const message = Effect.succeed("Ada");
+export const greeting = Effect.gen(function* () {
+  return Effect.runSync(message);
+});
+```
+
+Passes:
+
+```typescript
+import { Effect } from "effect";
+const message = Effect.succeed("Ada");
+export const greeting = Effect.gen(function* () {
+  return yield* message;
+});
+```
+
 ## `repeated-validation-calls`
 
 Fails:

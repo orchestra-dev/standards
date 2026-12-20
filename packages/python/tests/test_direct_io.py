@@ -336,3 +336,93 @@ def test_a_named_exception_does_not_cover_a_second_module() -> None:
     )
     (finding,) = verdict.findings
     assert finding.path == other
+
+
+@pytest.mark.parametrize(
+    ("imports", "header", "operation"),
+    FrozenList((
+        (
+            "from std.runtime import run as execute\nfrom std.effect import do as steps",
+            "@steps\ndef process():",
+            "execute(work)",
+        ),
+        (
+            "from std import runtime as edge\nfrom std import effect as fx",
+            "@fx.do\ndef process():",
+            "work > edge.run",
+        ),
+        (
+            "import std.runtime",
+            "async def process():",
+            "std.runtime.run < work",
+        ),
+        (
+            "import std.runtime as entry\nfrom std.effect import catching",
+            "@catching(OSError)\nasync def process():",
+            "entry.run(work, core_limit=1)",
+        ),
+        (
+            "from std.runtime import run\nfrom std.effect import effect",
+            "@effect\nasync def process():",
+            "run(work)",
+        ),
+    )),
+)
+def test_an_effect_body_cannot_start_its_own_runtime(
+    imports: str,
+    header: str,
+    operation: str,
+) -> None:
+    text = f"{imports}\n{header}\n    return {operation}\n"
+    (finding,) = checked(text).findings
+    assert finding.rule == "nested-effect-run"
+    assert finding.line == text.count("\n")
+    assert "yield from" in finding.message
+    assert "await" in finding.message
+
+
+def test_nested_run_recognizes_only_the_std_runner_in_its_own_scope() -> None:
+    text = (
+        "from std.effect import do\n"
+        "from std.runtime import run\n"
+        "from std.result import do as collect\n"
+        "def main():\n"
+        "    return run(work)\n"
+        "@collect\n"
+        "def gather():\n"
+        "    return run(work)\n"
+        "@do\n"
+        "def steps(run):\n"
+        "    yield from run(work)\n"
+        "async def process(default=run(work)):\n"
+        "    def entry():\n"
+        "        return run(work)\n"
+        "    callback = lambda: run(work)\n"
+        "    return service.run(work)\n"
+        "async def shadowed():\n"
+        "    from .runtime import run\n"
+        "    return run(work)\n"
+    )
+    assert not checked(text).findings
+
+
+def test_effect_steps_still_need_an_async_body_for_direct_io() -> None:
+    text = (
+        "from std.effect import do\n"
+        "from std.runtime import run\n"
+        "@do\n"
+        "def steps():\n"
+        "    print('message')\n"
+        "    yield from work\n"
+        "    return run(other)\n"
+        "async def deliver():\n"
+        "    return run(work)\n"
+    )
+    exceptions = entry(SOURCE.as_posix(), rule="nested-effect-run") + (
+        'names = ["app.shell.example.steps"]\n'
+    )
+    assert FrozenList(
+        (finding.rule, finding.line)
+        for finding in checked(text, exceptions=exceptions).findings
+    ) == (("direct-io", 5), ("nested-effect-run", 9))
+    assert not checked(text, path=PurePosixPath("tests/test_data.py")).findings

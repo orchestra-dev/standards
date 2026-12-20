@@ -21,6 +21,12 @@ data = [
 ]
 
 [tool.librarian.reads]
+"checks/tests/test_imports.py::test_language_checks_leave_std_runtime_to_the_runner" = [
+    "checks/src/checks/languages",
+    "packages/python/src/standards_python/languages",
+    "packages/rust/src/standards_rust/languages",
+    "packages/typescript/src/standards_typescript/languages",
+]
 "packages/python/tests/test_remedies.py::test_every_shipped_python_rewrite_has_a_project_example" = [
     "packages/python/src/standards_python/config/rules",
     "packages/python/src/standards_python/config/rules-core",
