@@ -23,6 +23,7 @@ from standards_python.rules import (
     deterministic_tests,
     hook_bases,
     runtime_mechanisms,
+    std_api,
     thread_dispatch,
     vendor_literals,
 )
@@ -61,7 +62,15 @@ class RuleScope:
     shell: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
     unchecked: FrozenList[PurePosixPath] = FrozenList[PurePosixPath]()
     interfaces: FrozenList[ModuleName] = FrozenList[ModuleName]()
-    dispatch: Guided = thread_dispatch.ADAPTER
+    provided: FrozenOrderedSet[str] = std_api.MISSING
+
+    @property
+    def dispatch(self) -> Guided:
+        return (
+            thread_dispatch.SUPPORTED
+            if std_api.BLOCKING in self.provided
+            else thread_dispatch.ADAPTER
+        )
 
 
 FULL_PROJECT: Final = RuleScope()
@@ -88,7 +97,10 @@ def io_findings(
             continue
         if scope.role != "runtime":
             yield from (
-                (path, found) for found in file_findings(text, path=path)
+                (path, found)
+                for found in file_findings(
+                    text, path=path, provided=scope.provided
+                )
             )
         yield from (
             (path, found)
