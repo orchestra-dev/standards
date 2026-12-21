@@ -1,13 +1,9 @@
 from ast import (
-    AST,
     Assign,
-    AsyncFunctionDef,
     Attribute,
     Call,
-    ClassDef,
     Constant,
     Expr,
-    FunctionDef,
     Module,
     Name,
     Starred,
@@ -19,16 +15,16 @@ from ast import (
 from itertools import chain, pairwise
 from typing import Final, final
 lazy from ast import expr, keyword, stmt
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenOrderedDict, OrderedMapping
 from std.record import stateful
 
 from standards_python.rules.data_index import (
     PATH_TYPES,
-    blocks,
     path_value,
     reference,
+    suites,
 )
 lazy from standards_python.rules.data_index import Bindings
 
@@ -101,14 +97,6 @@ def single_write(line: stmt | None, *, following: stmt | None) -> Site | None:
             )
         case _:
             return None
-
-
-def suites(node: AST) -> Iterator[Iterable[stmt]]:
-    match node:
-        case Module() | ClassDef() | FunctionDef() | AsyncFunctionDef():
-            yield node.body
-        case _:
-            yield from blocks(node)
 
 
 def candidates(tree: Module) -> Iterator[Site]:

@@ -55,7 +55,7 @@ from std.record import stateful
 from std.result import Ok
 lazy from std.collections import OrderedSequence
 
-from standards_python.rules import file_writes
+from standards_python.rules import command_io, file_writes
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
     DIRECT_IO,
@@ -78,11 +78,6 @@ from standards_python.rules.source import (
 lazy from standards_python.rules.data_index import Bindings
 lazy from standards_python.rules.pyproject import ProjectRole
 
-COMMAND: Final = (
-    "use `std.command.command` for text on success, `std.command.executed`"
-    " for bytes and exit status, or `std.command.command_status` for status alone."
-    " Use `command_lines` to stream stdout or `command_logged` to append both streams to a log"
-)
 EFFECT: Final = Guided(
     note="move the call into an async `@effect` function",
     topic=Topic.FUNCTIONS,
@@ -109,8 +104,9 @@ HOST_ENTRY: Final = Guided(
 )
 SPAWN_GUIDANCE: Final = (
     "use `std.command.command` to wait for completion or `std.command.command_logged`"
-    " to wait with both streams in one file. For a PID, cancellation or exit status,"
-    " supervise the child and reap it with `os.waitpid(pid, 0)` in `finally`."
+    " to wait with both streams in one file. For status and bytes use `executed`."
+    f" {command_io.GROUP}. Keep a supervisor for PID access, graceful escalation"
+    " or external groups and reap its own child with `os.waitpid(pid, 0)`."
     " For a worker that must outlive its caller and append both streams to one log,"
     " use `std.command.detached(argv, log=path)` when your std pin provides it."
     " Success confirms launch only. The host must reap orphans."
@@ -137,7 +133,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ACQUIRE_IN_WITH: LIFETIME,
     DIRECT_IO: replace(
         EFFECT,
-        note=f"for processes, {COMMAND}. {file_writes.GUIDANCE} For other direct I/O, {EFFECT.note}",
+        note=f"for processes, {command_io.GUIDANCE} {file_writes.GUIDANCE} For other direct I/O, {EFFECT.note}",
     ),
     NESTED_EFFECT_RUN: COMPOSE,
     RUN_ASYNC_ARGUMENT: HOST_ENTRY,
@@ -334,7 +330,7 @@ def resolved(node: expr, *, bindings: Bindings) -> str:
 
 def advice(api: str) -> str:
     if api in COMMAND_APIS:
-        return COMMAND
+        return command_io.COMMAND
     if alternative := ALTERNATIVES.get(api):
         return f"use `{alternative}` or {EFFECT.note}"
     if api == f"{PATH_TYPE}.read_text":
@@ -599,15 +595,20 @@ def judge_io(
     scope: Scope,
     *,
     writes: file_writes.Sites,
+    commands: command_io.Sites,
 ) -> Iterator[Finding]:
     match node:
         case Call(func=callee):
             api = resolved(callee, bindings=scope.bindings)
         case _:
             return
-    if api not in COMMAND_APIS and (
-        Execution.ASYNC in scope.execution or api not in APIS
-    ):
+    if api in COMMAND_APIS:
+        note = command_io.recommendation(
+            node, api=api, bindings=scope.bindings, site=commands.get(node)
+        )
+        yield diagnostic(node, api=api, names=scope.names, note=note)
+        return
+    if Execution.ASYNC in scope.execution or api not in APIS:
         return
     if (site := writes.get(node)) and (
         note := file_writes.recommendation(
@@ -639,12 +640,13 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
 
 def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
     writes = file_writes.sites(tree)
+    commands = command_io.sites(tree)
     return scan(
         tree,
         scope=Scope(
             bindings=BUILTINS,
             names=source(path).module.parts,
-            judge=partial(judge_io, writes=writes),
+            judge=partial(judge_io, writes=writes, commands=commands),
         ),
     )
 
@@ -923,7 +925,7 @@ def judge_acquisition(
     elif api in CONTEXT_ACQUISITIONS or api in CLEANUP:
         message = f"`{api}` acquires a resource outside its cleanup scope"
         note = (
-            COMMAND
+            command_io.COMMAND
             if api in COMMAND_APIS and role != "runtime"
             else CLEANUP.get(api, ACQUIRE)
         )

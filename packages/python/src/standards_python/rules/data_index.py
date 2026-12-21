@@ -347,6 +347,14 @@ def blocks(node: AST) -> Iterator[Iterable[stmt]]:
             pass
 
 
+def suites(node: AST) -> Iterator[Iterable[stmt]]:
+    match node:
+        case Module() | ClassDef() | FunctionDef() | AsyncFunctionDef():
+            yield node.body
+        case _:
+            yield from blocks(node)
+
+
 def lexical_nodes(node: AST) -> Iterator[AST]:
     for child in iter_child_nodes(node):
         yield child
