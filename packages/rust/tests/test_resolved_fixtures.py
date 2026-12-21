@@ -1,20 +1,29 @@
 from pathlib import Path
+from typing import Final
 
+import pytest
 from checks.base.values import Failed, Passed, Verdict
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.fakes import installed
+from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
 from std import runtime
-from std.collections import FrozenList, OrderedSequence
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, settled
 from std.result import Err, Ok
 from std.schema import Malformed
 
-from standards_rust.languages.resolved import checked, inventory_written
+from standards_rust.languages.resolved import (
+    CargoPackageId,
+    WorkspaceFields,
+    checked,
+    checked_reports,
+    inventory_written,
+)
 from tests.compiler import host_capabilities
 from tests.crates import MANIFEST, crate
 
@@ -514,3 +523,67 @@ def test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file(
     assert isinstance(result, Err)
     assert isinstance(result.error, Malformed)
     assert inventory.read_text() == before
+
+
+ARTIFACT: Final = b'{"reason":"compiler-artifact","package_id":"sample","target":{"src_path":"src/lib.rs"},"manifest_path":"Cargo.toml","profile":{"test":false},"fresh":false,"features":["specific"]}'
+EVIDENCE: Final = '{"schema":2,"source":"src/lib.rs","manifest":"Cargo.toml","package":"sample","artifact":"library","profile":"build","target":"x86_64-unknown-linux-gnu","features":["specific"],"files":[],"findings":[],"allowed_macros":[]}'
+SELECTED: Final = FrozenOrderedSet[str](("numeric-choice",))
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    FrozenList((
+        (),
+        (EVIDENCE, EVIDENCE),
+        (EVIDENCE.replace("specific", "other"),),
+        (EVIDENCE.replace("build", "test"),),
+        (EVIDENCE.replace("src/lib.rs", "src/main.rs"),),
+    )),
+)
+def test_partial_or_duplicate_coverage_cannot_pass_a_selected_rule(
+    tmp_path: Path,
+    evidence: OrderedSequence[str],
+) -> None:
+    folder = tmp_path / "evidence"
+    folder.mkdir()
+    for index, text in enumerate(evidence):
+        _ = (folder / f"{index}.json").write_text(text)
+    check = checked_reports(
+        shells.context(tmp_path),
+        directory=tmp_path,
+        finished=Finished(status=0, stdout=ARTIFACT),
+        workspace=workspace(tmp_path),
+        selected=SELECTED,
+    )
+    verdict = ok(check > runtime.run)
+    assert isinstance(verdict, Verdict)
+    assert isinstance(verdict.status, Failed)
+    assert verdict.status.reason is not None
+    assert "target coverage" in verdict.status.reason.text
+
+
+def workspace(root: Path) -> WorkspaceFields:
+    return WorkspaceFields(
+        packages=FrozenList(),
+        workspace_root=root,
+        workspace_members=FrozenList((CargoPackageId("sample"),)),
+    )
+
+
+def test_malformed_unselected_diagnostic_still_refuses_the_report(
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "evidence"
+    folder.mkdir()
+    broken = EVIDENCE.replace(
+        '"findings":[]', '"findings":[{"rule":"drop-fn"}]'
+    )
+    _ = (folder / "answer.json").write_text(broken)
+    check = checked_reports(
+        shells.context(tmp_path),
+        directory=tmp_path,
+        finished=Finished(status=0, stdout=ARTIFACT),
+        workspace=workspace(tmp_path),
+        selected=SELECTED,
+    )
+    assert isinstance(check > runtime.run, Err)

@@ -16,6 +16,7 @@ mod enums;
 mod macros;
 mod numeric;
 mod operations;
+mod serialized;
 mod storage;
 mod traits;
 
@@ -36,11 +37,10 @@ struct Inspect {
 
 impl Inspect {
     fn write_report(&self, tcx: TyCtxt<'_>) -> io::Result<()> {
-        let local = numeric::exported(tcx, &self.directory)?;
+        let fields = numeric::destinations(tcx, &self.directory)?;
         if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() {
             return Ok(());
         }
-        let fields = numeric::imported(tcx, &self.directory, local)?;
         let report = analysis::inspect(tcx, self.mode, fields)?;
         let bytes = serde_json::to_vec(&report)?;
         let path = self.directory.join(format!("{}.json", std::process::id()));

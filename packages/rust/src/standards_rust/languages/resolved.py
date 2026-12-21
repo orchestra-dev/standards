@@ -37,10 +37,11 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
+    OrderedSet,
 )
-from std.effect import Effect, Scope
+from std.effect import Effect, Scope, Tracer, TracerPort
 from std.files import FileKind, file_kind
-from std.record import record
+from std.record import stateful
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 from std.stream import each
@@ -58,6 +59,7 @@ from standards_rust.rules.resolved import (
     uncovered,
 )
 
+ALL_RULES: Final = FrozenOrderedSet[str]()
 PACKAGE: Final = "standards_rust"
 SOURCES: Final = "config/resolved"
 NIGHTLY: Final = "nightly-2026-11-25"
@@ -349,12 +351,25 @@ def configured_features(
 
 
 @final
-@record
+@stateful
+class Inspection:
+    mode: AnalysisMode
+    selected: FrozenOrderedSet[str]
+    tracer: TracerPort | None
+
+    def measured[T, E](self, work: Effect[T, E], *, phase: str) -> Effect[T, E]:
+        if self.tracer is None:
+            return work
+        return Tracer.provides(self.tracer).provide(work.traced(phase))
+
+
+@final
+@stateful
 class Build:
     binary: Path
     cargo: FrozenList[str]
     lock_options: FrozenList[str]
-    mode: AnalysisMode
+    inspection: Inspection
 
 
 def create_directory(directory: Path) -> Effect[None, OSError]:
@@ -391,7 +406,7 @@ def cargo_check(
             build.binary,
             evidence=evidence,
             target=target,
-            mode=build.mode,
+            mode=build.inspection.mode,
         ),
     )
     yield from kept(log_of(context, name=CHECK), text=result.stderr)
@@ -459,20 +474,27 @@ def report(
     fields: ReportFields,
     *,
     project: Path,
+    selected: OrderedSet[str] = ALL_RULES,
 ) -> std.effect.Steps[Report, Malformed]:
     source = yield from absolute(fields.get("source"), project=project)
     manifest = yield from absolute(fields.get("manifest"), project=project)
+    inputs = FrozenList[Path]() if selected else fields.get("files")
+    macros = (
+        FrozenList[SiteFields]() if selected else fields.get("allowed_macros")
+    )
+    matches = FrozenList(
+        entry
+        for entry in fields.get("findings")
+        if not selected or entry.get("rule") in selected
+    )
     loaded_files = yield from (
-        Ok(fields.get("files"))
-        >> each(partial(absolute, project=project), at_once=1)
+        Ok(inputs) >> each(partial(absolute, project=project), at_once=1)
     )
     diagnostics = yield from (
-        Ok(fields.get("findings"))
-        >> each(partial(diagnostic, project=project), at_once=1)
+        Ok(matches) >> each(partial(diagnostic, project=project), at_once=1)
     )
     allowed = yield from (
-        Ok(fields.get("allowed_macros"))
-        >> each(partial(site, project=project), at_once=1)
+        Ok(macros) >> each(partial(site, project=project), at_once=1)
     )
     features = fields.get("features")
     return Report(
@@ -511,6 +533,7 @@ def decoded_reports(
     directory: Path,
     *,
     project: Path,
+    selected: OrderedSet[str],
 ) -> std.effect.Steps[FrozenList[Report], Malformed]:
     paths = yield from evidence_files(
         directory / "evidence", pattern="*.json"
@@ -519,7 +542,7 @@ def decoded_reports(
         (
             evidence_text(path)
             >> Json(ReportFields).parse
-            >> partial(report, project=project)
+            >> partial(report, project=project, selected=selected)
             for path in paths
         ),
         at_once=1,
@@ -590,17 +613,40 @@ def verified(
     yield from create_directory(directory / "evidence").failing_as(
         filesystem_error
     )
-    finished = yield from cargo_check(
-        context,
-        build=build,
-        directory=directory,
-        features=features,
+    inspection = build.inspection
+    cargo = cargo_check(
+        context, build=build, directory=directory, features=features
     )
-    emitted = yield from decoded_reports(directory, project=context.project)
+    finished = yield from inspection.measured(cargo, phase="resolved.build")
+    evidence = checked_reports(
+        context,
+        directory=directory,
+        finished=finished,
+        workspace=workspace,
+        selected=inspection.selected,
+    )
+    reports = yield from inspection.measured(
+        evidence, phase="resolved.evidence"
+    )
+    return reports
+
+
+@std.effect.do
+def checked_reports(
+    context: Context,
+    *,
+    directory: Path,
+    finished: Finished,
+    workspace: WorkspaceFields,
+    selected: OrderedSet[str],
+) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
     if finished.status:
         return failed(
             "Cargo could not complete resolved analysis; see resolved.log"
         )
+    emitted = yield from decoded_reports(
+        directory, project=context.project, selected=selected
+    )
     text = yield from utf8(finished.stdout).failing_as(invalid_utf8)
     expected = yield from expected_targets(
         text, workspace=workspace, project=context.project
@@ -621,7 +667,7 @@ def workspace_reports(
     binary: Path,
     cargo: OrderedSequence[str],
     scratch: Path,
-    mode: AnalysisMode,
+    inspection: Inspection,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
     command = metadata_command(cargo, options=("--no-deps",))
     viewed = yield from logged(context, argv=command)
@@ -633,7 +679,7 @@ def workspace_reports(
         binary=binary,
         cargo=FrozenList(cargo),
         lock_options=lock_options(lock, scratch=scratch),
-        mode=mode,
+        inspection=inspection,
     )
     reports = yield from std.effect.collected(
         (
@@ -690,6 +736,8 @@ def analysed(
     context: Context,
     *,
     mode: AnalysisMode = AnalysisMode.CHECK,
+    selected: OrderedSet[str] = ALL_RULES,
+    tracer: TracerPort | None = None,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
     scratch = yield from scratch_directory(
         context.environment, prefix="standards-rust-resolved-"
@@ -698,14 +746,25 @@ def analysed(
     cargo = yield from cargo_command(context).failing_as(filesystem_error)
     if failure := (yield from check_compiler(context, cargo=cargo)):
         return failure
-    if unavailable := (yield from compile_driver(context, binary=binary)):
+    inspection = Inspection(
+        mode=mode, selected=FrozenOrderedSet(selected), tracer=tracer
+    )
+    driver = compile_driver(context, binary=binary)
+    if unavailable := (
+        yield from inspection.measured(driver, phase="resolved.driver")
+    ):
         return unavailable
     result = yield from workspace_reports(
-        context, binary=binary, cargo=cargo, scratch=scratch, mode=mode
+        context,
+        binary=binary,
+        cargo=cargo,
+        scratch=scratch,
+        inspection=inspection,
     )
     match result:
         case FrozenList() if mode is AnalysisMode.INVENTORY:
-            _ = yield from inventory_written(context, scratch=scratch)
+            write = inventory_written(context, scratch=scratch)
+            _ = yield from inspection.measured(write, phase="resolved.write")
         case _:
             pass
     return result

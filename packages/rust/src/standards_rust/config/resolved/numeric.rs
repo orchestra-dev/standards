@@ -13,6 +13,7 @@ use rustc_span::{
 };
 
 use crate::analysis::{Body, Call};
+use crate::serialized::{self, Encoders, Flow};
 
 fn conversion(tcx: TyCtxt<'_>, def: DefId) -> bool {
     matches!(tcx.trait_of_assoc(def), Some(id)
@@ -59,21 +60,36 @@ fn two_cases<'tcx>(
     )
 }
 
-fn choice<'tcx>(body: &Body<'_, 'tcx>, operand: &'tcx Expr<'tcx>) -> bool {
+fn choice<'tcx>(
+    body: &Body<'_, 'tcx>,
+    operand: &'tcx Expr<'tcx>,
+) -> Option<Span> {
     let expr = body.initialized(operand);
+    if let ExprKind::AddrOf(_, _, borrowed) = expr.kind {
+        return choice(body, borrowed);
+    }
     if !body.ty(expr).is_integral() {
-        return false;
+        return None;
     }
     if let ExprKind::If(_, yes, Some(no)) = expr.kind {
-        return two_cases(body, yes, no);
+        return if two_cases(body, yes, no) {
+            Some(expr.span)
+        } else {
+            None
+        };
     }
     if let ExprKind::Match(_, arms, _) = expr.kind {
         let choices = arms.iter().map(|arm| small_literal(body, arm.body));
-        return choices.clone().all(|value| matches!(value, Some(0 | 1)))
+        let binary = choices.clone().all(|value| matches!(value, Some(0 | 1)))
             && choices.clone().any(|value| value == Some(0))
             && choices.clone().any(|value| value == Some(1));
+        return if binary { Some(expr.span) } else { None };
     }
-    matches!(converted(body, expr), Some(source) if body.ty(source).is_bool() || choice(body, source))
+    let source = converted(body, expr)?;
+    if body.ty(source).is_bool() {
+        return Some(expr.span);
+    }
+    choice(body, source)
 }
 
 fn write<'tcx>(
@@ -82,9 +98,11 @@ fn write<'tcx>(
     name: &str,
     span: Span,
 ) {
-    if choice(body, value) {
+    if let Some(source) = choice(body, value)
+        && let Some(origin) = body.analysis.site(source)
+    {
         body.record(span, "numeric-choice", format!(
-            "`{name}` stores a two-way choice as 0 or 1. Store an enum that names the two readings and encode that case when writing it out",
+            "`{name}` stores the two-way choice from line {}, column {} as 0 or 1. Store an enum that names the two readings and encode that case when writing it out", origin.line, origin.column,
         ));
     }
 }
@@ -139,7 +157,7 @@ fn destination<'tcx>(
     checked: &TypeckResults<'tcx>,
     operand: &'tcx Expr<'tcx>,
 ) -> Option<&'tcx Expr<'tcx>> {
-    let value = operand.peel_blocks();
+    let value = serialized::success(tcx, checked, operand);
     if matches!(value.kind, ExprKind::Struct(..)) {
         return Some(value);
     }
@@ -161,7 +179,7 @@ fn destination<'tcx>(
 
 pub(crate) type Destinations = BTreeMap<String, Vec<(usize, String)>>;
 
-fn destination_fields(tcx: TyCtxt<'_>) -> Destinations {
+fn destination_fields(tcx: TyCtxt<'_>, encoders: &Encoders) -> Destinations {
     let mut destinations = Destinations::new();
     for owner in tcx.hir_body_owners() {
         if !matches!(tcx.def_kind(owner), DefKind::Fn | DefKind::AssocFn)
@@ -177,7 +195,8 @@ fn destination_fields(tcx: TyCtxt<'_>) -> Destinations {
         let ExprKind::Struct(_, fields, _) = record.peel_blocks().kind else {
             continue;
         };
-        let writes = forwarded_fields(tcx, checked, callee.params, fields);
+        let flow = Flow::new(tcx, callee, encoders);
+        let writes = forwarded_fields(tcx, &flow, callee, fields);
         if !writes.is_empty() {
             let _ = destinations.insert(
                 tcx.def_path_hash(owner.to_def_id()).0.to_hex(),
@@ -190,11 +209,13 @@ fn destination_fields(tcx: TyCtxt<'_>) -> Destinations {
 
 fn forwarded_fields<'tcx>(
     tcx: TyCtxt<'tcx>,
-    checked: &TypeckResults<'tcx>,
-    params: &'tcx [rustc_hir::Param<'tcx>],
+    flow: &Flow<'_, 'tcx>,
+    callee: &'tcx rustc_hir::Body<'tcx>,
     fields: &'tcx [rustc_hir::ExprField<'tcx>],
 ) -> Vec<(usize, String)> {
-    params
+    let checked = tcx.typeck_body(callee.id());
+    callee
+        .params
         .iter()
         .enumerate()
         .filter_map(|(index, parameter)| {
@@ -207,40 +228,43 @@ fn forwarded_fields<'tcx>(
             }
             let field = fields.iter().find(|field| {
                 forwarded(tcx, checked, field.expr) == Some(binding)
+                    || flow.encoded(field.expr) == Some(binding)
             })?;
             Some((index, field.ident.name.to_string()))
         })
         .collect()
 }
 
-pub(crate) fn exported(
-    tcx: TyCtxt<'_>,
-    directory: &Path,
-) -> io::Result<Destinations> {
-    let destinations = destination_fields(tcx);
-    if !destinations.is_empty() {
-        let id = tcx.stable_crate_id(LOCAL_CRATE).as_u64();
-        let path = directory.join(format!("{id}.destinations"));
-        fs::write(path, serde_json::to_vec(&destinations)?)?;
-    }
-    Ok(destinations)
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct Exports {
+    encoders: Encoders,
+    fields: Destinations,
 }
 
-pub(crate) fn imported(
+pub(crate) fn destinations(
     tcx: TyCtxt<'_>,
     directory: &Path,
-    mut destinations: Destinations,
 ) -> io::Result<Destinations> {
+    let mut known = Exports::default();
     for &dependency in tcx.crates(()) {
         let id = tcx.stable_crate_id(dependency).as_u64();
         let path = directory.join(format!("{id}.destinations"));
         if path.try_exists()? {
-            let fields: Destinations =
-                serde_json::from_slice(&fs::read(path)?)?;
-            destinations.extend(fields);
+            let exports: Exports = serde_json::from_slice(&fs::read(path)?)?;
+            known.encoders.extend(exports.encoders);
+            known.fields.extend(exports.fields);
         }
     }
-    Ok(destinations)
+    let encoders = serialized::encoders(tcx, &mut known.encoders);
+    let fields = destination_fields(tcx, &known.encoders);
+    let exports = Exports { encoders, fields };
+    if !exports.fields.is_empty() || !exports.encoders.is_empty() {
+        let id = tcx.stable_crate_id(LOCAL_CRATE).as_u64();
+        let path = directory.join(format!("{id}.destinations"));
+        fs::write(path, serde_json::to_vec(&exports)?)?;
+    }
+    known.fields.extend(exports.fields);
+    Ok(known.fields)
 }
 
 pub(crate) fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {

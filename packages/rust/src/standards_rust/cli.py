@@ -1,4 +1,3 @@
-import os
 import sys
 from functools import partial
 from pathlib import Path
@@ -6,33 +5,30 @@ from typing import Annotated, Final, assert_never, final
 
 from checks.base.pins import Pins
 from checks.base.values import Failed, Reason, Verdict
-from checks.plan.declaration import Context
-from checks.runtime.git import worktree
 from checks.runtime.installed_tools import read_pins, standards
-from checks.runtime.process import SUBPROCESSES
 from standards_cli.arguments import build
-from standards_cli.schema import Positional
+from standards_cli.schema import Help, Positional
 from std import blocking
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.effect import Scope, Steps, do
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
+from std.effect import Scope, Steps, TracerPort, do
 from std.record import record
 from std.result import Err, Ok
-from std.runtime import run
+from std.runtime import reserved_cores, run
 from std.schema import Malformed
+from std.telemetry import printed
 
 from standards_rust.languages import modules
+from standards_rust.languages.inventory import Request, inspected, prepared
 from standards_rust.languages.resolved import (
-    AnalysisMode,
-    analysed,
     canonical,
     create_directory,
     filesystem_error,
 )
-from standards_rust.rules.resolved import Report
+from standards_rust.rules.resolved import RULES
 
 MIN_CHILDREN: Final = 2
 USAGE: Final = (
-    "python -m standards_rust inventory PROJECT OUTPUT\n"
+    "python -m standards_rust inventory PROJECT OUTPUT [--jobs N] [--check RULE ...]\n"
     "python -m standards_rust modules PROJECT [--min-children N]\n"
 )
 
@@ -62,62 +58,75 @@ def module_report(arguments: OrderedSequence[str]) -> int:
             assert_never(outcome)
 
 
-def configured_inventory(*, project: Path, output: Path) -> int:
-    home = standards()
-    match read_pins(home):
-        case Err(error):
-            _ = sys.stderr.write(f"{error.message}\n")
-            return 2
-        case pinned:
-            return run_inventory(
-                project=project, output=output, home=home, pins=pinned.value
-            )
+@final
+@record
+class Inventory:
+    project: Annotated[Path, Positional(text="Cargo workspace")]
+    output: Annotated[
+        Path, Positional(text="logs and full inventory directory")
+    ]
+    jobs: Annotated[
+        int | None, Help(text="limit shared Cargo jobs to this many")
+    ] = None
+    check: Annotated[
+        FrozenList[str],
+        Help(
+            text="repeat to check selected rules and print JSON instead of writing inventory.json",
+            metavar="RULE",
+        ),
+    ] = FrozenList[str]()
+
+
+def inventory_request(arguments: OrderedSequence[str]) -> Request:
+    parser = build(Inventory, program="python -m standards_rust inventory")
+    options = parser.parse(arguments)
+    if options.jobs is not None and options.jobs < 1:
+        parser.program.error("--jobs must be positive")
+    selected = FrozenOrderedSet(options.check)
+    if extra := selected - RULES:
+        choices = ", ".join(sorted(RULES))
+        parser.program.error(
+            f"unknown resolved rule {', '.join(extra)}. Choose from {choices}"
+        )
+    return Request(
+        project=options.project,
+        output=options.output,
+        jobs=options.jobs,
+        selected=selected,
+    )
 
 
 @do
 def inventory(
-    project: Path,
+    request: Request,
     *,
-    output: Path,
     home: Path,
     pins: Pins,
-) -> Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
-    root = yield from canonical(project).failing_as(filesystem_error)
-    logs = yield from canonical(output).failing_as(filesystem_error)
+    tracer: TracerPort,
+) -> Steps[int | Verdict, Malformed, Scope]:
+    root = yield from canonical(request.project).failing_as(filesystem_error)
+    logs = yield from canonical(request.output).failing_as(filesystem_error)
     _ = yield from create_directory(logs).failing_as(filesystem_error)
+    jobs = yield from reserved_cores(at_most=request.jobs, wait=True)
     context = yield from blocking.call(
-        partial(inventory_context, root, home=home, logs=logs, pins=pins)
+        partial(prepared, root, home=home, logs=logs, pins=pins, jobs=jobs)
     )
-    reports = yield from analysed(context, mode=AnalysisMode.INVENTORY)
-    return reports
-
-
-def inventory_context(
-    root: Path,
-    *,
-    home: Path,
-    logs: Path,
-    pins: Pins,
-) -> Context:
-    return Context(
-        project=root,
-        standards=home,
-        pins=pins,
-        snapshot=worktree(root),
-        logs=logs,
-        tools=SUBPROCESSES,
-        environment=FrozenOrderedDict.of(os.environ),
+    result = yield from inspected(
+        context, selected=request.selected, tracer=tracer
     )
+    return result
 
 
-def run_inventory(
-    *,
-    project: Path,
-    output: Path,
-    home: Path,
-    pins: Pins,
-) -> int:
-    work = inventory(project, output=output, home=home, pins=pins)
+def run_inventory(arguments: OrderedSequence[str]) -> int:
+    request = inventory_request(arguments)
+    home = standards()
+    match pinned := read_pins(home):
+        case Err(error):
+            _ = sys.stderr.write(f"{error.message}\n")
+            return 2
+        case _:
+            pins = pinned.value
+    work = inventory(request, home=home, pins=pins, tracer=printed())
     match run(work, core_limit=1):
         case Err(error):
             _ = sys.stderr.write(f"{error.message}\n")
@@ -127,16 +136,16 @@ def run_inventory(
             return 1
         case Ok(Verdict()):
             return 1
+        case Ok(int() as status):
+            return status
         case _:
-            return 0
+            return 1
 
 
 def main() -> int:
     match sys.argv:
-        case [_, "inventory", project, output]:
-            return configured_inventory(
-                project=Path(project), output=Path(output)
-            )
+        case [_, "inventory", *arguments]:
+            return run_inventory(FrozenList(arguments))
         case [_, "modules", *arguments]:
             return module_report(FrozenList(arguments))
         case [_, "--help"]:
