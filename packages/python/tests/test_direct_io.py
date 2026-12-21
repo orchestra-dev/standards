@@ -1079,3 +1079,92 @@ def test_read_text_guidance_preserves_the_callers_text_contract() -> None:
     assert "line endings" in finding.message
     assert "Malformed" in finding.message
     assert "OSError" in finding.message
+
+
+ENTERED: Final = """\
+from pathlib import Path
+from std.effect import entered as acquire
+
+def lines(source: Path):
+    def opened():
+        return source.open("rb")
+
+    file = acquire(opened, catching=OSError)
+    return streamed(file)
+"""
+
+
+@pytest.mark.parametrize(
+    "use",
+    FrozenList((
+        "file = acquire(opened, catching=OSError)",
+        "file = acquire(manager=opened, catching=OSError)",
+        "file = acquire(catching=OSError, manager=opened)",
+        "return acquire(opened, catching=OSError)",
+    )),
+)
+def test_a_file_factory_owned_exclusively_by_entered(
+    use: str,
+) -> None:
+    body = (
+        ENTERED.removesuffix("    return streamed(file)\n")
+        if use.startswith("return")
+        else ENTERED
+    )
+    text = body.replace("file = acquire(opened, catching=OSError)", use)
+    assert not checked(text, scope=RuleScope(role="runtime")).findings
+    (read,) = checked(text).findings
+    assert read.rule == "direct-io"
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    FrozenList((
+        ("acquire(opened,", "acquire(opened(),"),
+        ("acquire(opened,", "register(opened,"),
+        ("source: Path", "source: Path, acquire"),
+        ("std.effect", "other"),
+        ("def opened():", "def opened(arg):"),
+        ("def opened():", "@registered\n    def opened():"),
+        ("def opened():", "global opened\n    def opened():"),
+        ("return streamed(file)", "return opened"),
+        ("return streamed(file)", "return opened()"),
+        ("return streamed(file)", "return lambda: opened()"),
+        ("file = acquire", "cache.append(opened)\n    file = acquire"),
+        ("file = acquire", "opened = other\n    file = acquire"),
+        ("catching=OSError", "catching=borrow(opened)"),
+        ("catching=OSError", "**options"),
+        ("opened, catching=OSError", "other, catching=opened"),
+    )),
+)
+def test_entered_does_not_cover_an_escaped_or_unresolved_factory(
+    before: str,
+    after: str,
+) -> None:
+    changed = ENTERED.replace(before, after)
+    (finding,) = checked(changed, scope=RuleScope(role="runtime")).findings
+    assert finding.rule == "acquire-in-with"
+
+
+def test_entered_checks_the_returned_context_manager() -> None:
+    source = (
+        "from sqlite3 import connect\nfrom contextlib import closing\n"
+        + ENTERED
+    )
+    transaction = source.replace('source.open("rb")', "connect(source)")
+    runtime = RuleScope(role="runtime")
+    (finding,) = checked(transaction, scope=runtime).findings
+    assert finding.rule == "acquire-in-with"
+    assert not checked(
+        transaction.replace("connect(source)", "closing(connect(source))"),
+        scope=runtime,
+    ).findings
+
+
+def test_entered_owns_only_its_returned_resource() -> None:
+    source = ENTERED.replace(
+        'source.open("rb")', 'open(source.open("rb").read())'
+    )
+    (unmanaged,) = checked(source, scope=RuleScope(role="runtime")).findings
+    assert unmanaged.rule == "acquire-in-with"
+    assert "pathlib.Path.open" in unmanaged.message

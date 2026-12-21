@@ -16,6 +16,7 @@ from ast import (
     Expr,
     FunctionDef,
     GeneratorExp,
+    Global,
     Gt,
     If,
     Lambda,
@@ -23,6 +24,7 @@ from ast import (
     Lt,
     Module,
     Name,
+    Nonlocal,
     Return,
     SetComp,
     Starred,
@@ -33,6 +35,7 @@ from ast import (
     Yield,
     iter_child_nodes,
     keyword,
+    walk,
     withitem,
 )
 from dataclasses import replace
@@ -81,6 +84,7 @@ from standards_python.rules.data_index import (
 from standards_python.rules.source import (
     Finding,
     guided_finding,
+    parameters,
 )
 lazy from standards_python.rules.data_index import Bindings
 lazy from standards_python.rules.pyproject import ProjectRole
@@ -511,8 +515,11 @@ def scan_function(
     providers = closing_providers(
         node, header=scope, body=body, managed=managed
     )
+    entered = FrozenOrderedSet(entered_resources(node, bindings=bindings))
     scoped = replace(
-        body, owned=body.owned | managed, providers=FrozenOrderedSet(providers)
+        body,
+        owned=body.owned | managed | entered,
+        providers=FrozenOrderedSet(providers),
     )
     for statement in node.body:
         yield from scan(statement, scope=scoped)
@@ -838,6 +845,66 @@ def owned_call(node: expr, *, bindings: Bindings) -> Call | None:
             return node
         case _:
             return None
+
+
+def entered_factory(node: stmt, *, bindings: Bindings) -> Name | None:
+    match command_io.invocation(node):
+        case Call(func=entry, args=args, keywords=options) if (
+            reference(entry, bindings=bindings) == "std.effect.entered"
+        ):
+            named = FrozenOrderedDict(
+                (option.arg, option.value) for option in options
+            )
+        case _:
+            return None
+    match args, named:
+        case [Name() as manager], {"catching": _, **extra}:
+            return None if extra else manager
+        case [], {"manager": Name() as manager, "catching": _, **extra}:
+            return None if extra else manager
+        case _:
+            return None
+
+
+def exclusive_factory(
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    use: Name,
+) -> bool:
+    for child in walk(node):
+        match child:
+            case Name(id=name) if name == use.id and child is not use:
+                return False
+            case Global(names=names) | Nonlocal(names=names) if use.id in names:
+                return False
+            case _:
+                pass
+    return True
+
+
+def entered_resources(
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    bindings: Bindings,
+) -> Iterator[Call]:
+    for factory, step in pairwise(node.body):
+        match factory:
+            case FunctionDef(
+                name=name,
+                decorator_list=[],
+                body=[Return(value=Call() as result)],
+                args=inputs,
+            ) if not parameters(inputs):
+                pass
+            case _:
+                continue
+        if (
+            (owner := entered_factory(step, bindings=bindings))
+            and name == owner.id
+            and exclusive_factory(node, use=owner)
+            and (acquire := owned_call(result, bindings=bindings))
+        ):
+            yield acquire
 
 
 def scan_with(node: With, *, scope: Scope) -> Iterator[Finding]:
