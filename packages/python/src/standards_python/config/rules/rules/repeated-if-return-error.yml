@@ -1,7 +1,7 @@
 id: repeated-if-return-error
 language: python
 severity: error
-message: "Repeated `if: return error` checks - collect into one validator or raise"
+message: "Repeated error returns split one validation across several branches"
 note: "check the conditions in one validator that returns a `Result` from `std.result`, and return its `Err`"
 metadata:
   category: banned

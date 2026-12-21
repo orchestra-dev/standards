@@ -2,12 +2,13 @@ id: else-is-a-guard
 valid:
   - |
     from std.collections import OrderedSequence
+    from std.result import Err, Ok, Result
 
 
-    def mean(rows: OrderedSequence[int]) -> float:
+    def mean(rows: OrderedSequence[int]) -> Result[float, ValueError]:
         if not rows:
-            raise ValueError
-        return sum(rows) / len(rows)
+            return Err(ValueError())
+        return Ok(sum(rows) / len(rows))
   - |
     def written(rows, path):
         if rows:

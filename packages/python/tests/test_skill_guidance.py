@@ -206,3 +206,12 @@ def test_the_python_skill_preserves_environment_and_directory_ownership(
     assert "TMPDIR" in text
     assert "during(workspace >> check)" in text
     assert "caller owns cleanup" in text
+
+
+def test_guidance_routes_measurements_and_core_errors(tmp_path: Path) -> None:
+    general = generated(tmp_path)
+    assert "(`telemetry-over-logging`)" in general
+    assert "send aggregate counts as OpenTelemetry metrics" in general
+    assert "return Err(ValueError())" in general
+    assert "if not ok: return Err(problem)" in general
+    assert "Pass computed values into core" in general

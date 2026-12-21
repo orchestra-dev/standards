@@ -618,12 +618,13 @@ Passes:
 
 ```python
 from std.collections import OrderedSequence
+from std.result import Err, Ok, Result
 
 
-def mean(rows: OrderedSequence[int]) -> float:
+def mean(rows: OrderedSequence[int]) -> Result[float, ValueError]:
     if not rows:
-        raise ValueError
-    return sum(rows) / len(rows)
+        return Err(ValueError())
+    return Ok(sum(rows) / len(rows))
 ```
 
 ## `explicit-lifetime`
@@ -1236,11 +1237,11 @@ fail = lambda: (_ for _ in ()).throw(ValueError())
 Passes:
 
 ```python
-from typing import Never
+from std.result import Err
 
 
-def fail() -> Never:
-    raise ValueError
+def fail() -> Err[ValueError]:
+    return Err(ValueError())
 ```
 
 ## `len-arity-raise`
@@ -2600,10 +2601,13 @@ def f(x):
 Passes:
 
 ```python
-def require_text(value: str) -> str:
+from std.result import Err, Ok, Result
+
+
+def require_text(value: str) -> Result[str, ValueError]:
     if not value:
-        raise ValueError
-    return value
+        return Err(ValueError())
+    return Ok(value)
 ```
 
 ## `empty-exception-subclass`

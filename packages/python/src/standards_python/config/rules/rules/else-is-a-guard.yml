@@ -2,7 +2,7 @@ id: else-is-a-guard
 language: python
 severity: error
 message: "An `else` that only leaves holds the guard below the work it guards"
-note: "invert the test into a guard that leaves first, `if not ok: raise`, and write the work after it one indent shallower"
+note: "invert the test into a guard that returns first, such as `if not ok: return Err(problem)`. Write the work after the guard"
 metadata:
   category: banned
   topic: control-flow

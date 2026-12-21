@@ -2,7 +2,7 @@ id: closed-callables
 language: python
 severity: error
 message: "a `Callable` annotation leaves its parameters open, so a call through it is not checked"
-note: "spell the parameters, `Callable[[int], str]`, or carry them through a `ParamSpec`: `def decorate[**P, R](f: Callable[P, R]) -> Callable[P, R]`"
+note: "in the shell, spell the parameters with `Callable[[int], str]` or preserve them with `ParamSpec`. Pass computed values into core or name the required behaviour with a protocol"
 metadata:
   category: banned
   topic: types
