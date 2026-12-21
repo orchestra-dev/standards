@@ -1,0 +1,71 @@
+# Rust data guarantees
+
+Construction establishes the invariants the core needs. Functions use those
+invariants directly. Keep an independent observation when it can disagree with
+the core. A test that calculates its expectation with the code under test
+loses that independence.
+
+## Choices
+
+1. Pass an enum intact across a call. If the receiver needs fewer cases,
+   project once into one narrower type. Reject interfaces that split a choice
+   into arguments and then reconstruct the same choice. Passing two independent
+   observations to a renderer is fine.
+2. After loading related lists, check correspondence once and retain paired
+   records or a type guaranteeing that correspondence. Reject a missing partner
+   on either side. A length assertion followed by indexing or iterator zip
+   leaves the relationship outside the type. Equal array lengths prove equal
+   counts. A shared key or construction still has to establish the order.
+3. When each member of a fixed key set has one answer, use an exhaustive match
+   or a total keyed table. An absent answer can be a value in that table.
+   Reject duplicate or missing keys during admission. Preserve ordered search
+   for genuine priority and test the outcome when two entries qualify.
+
+## Data and tests
+
+4. A test promising a sequence must decode a nonempty sequence of paired
+   actions and expectations. Require at least one case in every group a test
+   promises to run. An expected result can itself be empty. Exercise empty
+   input, a missing expectation, a wrong expectation and a valid one-step case.
+5. Decode structured values directly into their types, including authored
+   test vectors. Use a variant with a checked count for a delayed action.
+   Reject text mini-languages, formatting an ID to parse it later, and wrappers
+   that merely postpone parsing. Keep free text as text. Decode independent
+   external formats at their respective boundaries.
+6. A quantity's range, permitted changes and behavior at the limits determine its
+   type. Split a timer that wraps from one that stops at zero. Share a type
+   where the permitted changes and constraints are the same. Test zero and both
+   sides of each bound.
+7. Represent mutually exclusive reports as an enum with case-specific payloads.
+   Include the result the caller needs in the corresponding case. Independent
+   effects can occur together and belong in separate fields. Test ordering
+   when more than one effect occurs.
+
+## Ownership
+
+8. When authors invent names, allow a typed name as the lookup key. The
+   owner alone constructs a distinct checked reference after resolving a
+   name. Validate saved names against the receiving owner on restore. Test
+   unknown names and references of the wrong kind. Use a closed enum for a
+   fixed vocabulary.
+9. Use From for lossless integer conversion and TryFrom for checked conversions.
+   When From is unavailable in constant evaluation, allow a lossless cast only
+   in a shared, explicitly typed const conversion function whose body is the
+   direct widening of its sole argument. The input type must fit on every
+   supported target. Keep other casts forbidden. Bounded types expose COUNT,
+   the inclusive range size, so callers need no byte assembly or offset math.
+10. Check an authored field fixed by other fields on admission, then derive
+    it in the admitted state from the determining fields. Reject contradictory
+    input. Keep independently variable fields, external evidence and observed
+    test expectations separate. Verify that changing a genuinely independent
+    field survives a round trip.
+
+## Checking a change
+
+Run the [compiler inventory](rust-inventory.md) over all targets. A review
+candidate identifies where to follow a caller to the owner, then to a test
+that distinguishes the cases above. A sequence comparison can be a test of
+two independent observations. A search can implement priority. Establish
+which behavior the API promises before classifying such findings. Add a
+negative test for each retained guarantee and keep one legal counterexample
+for every new diagnostic.

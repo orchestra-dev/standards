@@ -96,7 +96,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - enforce the variant's range in its payload type or validate a private representation on every construction path. Test construction and deserialization at the last accepted and first rejected values (`checked-variant`)
 - return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours (`choose-unit`)
 - derive only those traits, and write any other behaviour as a function of ours (`construct-derive`)
-- convert with `From`, or with `TryFrom` and match the `Result` (`construct-expr-cast`)
+- use `From` or `TryFrom`. Only a shared public const function may directly widen its single integer argument when the conversion is lossless on every target. Derive range sizes from the bounded type’s `COUNT` (`construct-expr-cast`)
 - call the item through its type or trait path, `Type::item` or `Trait::item` (`construct-expr-path-qualified`)
 - borrow with `&` or `&mut` (`construct-expr-raw-addr`)
 - copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern (`construct-expr-unary-deref`)

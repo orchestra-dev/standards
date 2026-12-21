@@ -14,6 +14,7 @@ mod analysis;
 mod capabilities;
 mod enums;
 mod macros;
+mod model;
 mod numeric;
 mod operations;
 mod ordinals;

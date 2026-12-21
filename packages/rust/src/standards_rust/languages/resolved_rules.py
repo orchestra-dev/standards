@@ -103,6 +103,13 @@ def kept_syntax(
     match match.rule:
         case "drop-fn" | "construct-expr-index" | "zip-pairs-by-position":
             return path not in compiled
+        case "construct-expr-cast":
+            return not any(
+                row.rule == "const-widening"
+                and row.site.path == path
+                and (row.site.line, row.site.byte_column) == point(match)
+                for row in diagnostics
+            )
         case "tuple-ours":
             return not any(
                 row.rule == "tuple-arguments"

@@ -34,3 +34,27 @@ the workspace declares any. The command checks each report against Cargo's
 target, manifest, profile and enabled features. It prints separate elapsed
 times to stderr for compiling the driver, building each configuration, checking
 its evidence and writing the report.
+
+## Data review
+
+See [Rust data guarantees](rust-models.md) for the decisions to make at
+each site. Select any of the following compiler findings with `--check`.
+
+| Inventory check | Evidence to inspect |
+| --- | --- |
+| `model-split-choice` | Different methods of one enum supply arguments to one call |
+| `model-parallel-sequences` | A record contains multiple growable lists |
+| `model-enum-search` | An iterator searches by equality on an enum |
+| `model-test-sequence` | A test record holds a potentially empty list of steps, frames, actions or cuts |
+| `model-encoded-field` | A string field is parsed after construction |
+| `model-quantity-limits` | One newtype uses both wrapping and saturating arithmetic |
+| `model-optional-cases` | A record carries several optional fields |
+| `model-text-identity` | A string wrapper has a public constructor field |
+| `construct-expr-cast` | A cast lacks proof of lossless widening in a public constant helper |
+| `model-derived-field` | An enum field is compared to a choice computed by a branch |
+
+The `model-` reports select candidates for review. Each needs a caller and a
+behavioral test to establish the relationship. The cast check uses compiler
+evidence at the exact expression. A cast in uncompiled code retains the
+source diagnostic. `zip-pairs-by-position` checks the types of both sequences
+and permits equal-length arrays and `Option::zip`.

@@ -1,8 +1,8 @@
 id: construct-expr-cast
 language: rust
 severity: error
-message: "an `as` cast, which truncates or wraps silently"
-note: "convert with `From`, or with `TryFrom` and match the `Result`"
+message: "an unchecked cast outside a verified constant widening helper"
+note: "use `From` or `TryFrom`. Only a shared public const function may directly widen its single integer argument when the conversion is lossless on every target. Derive range sizes from the bounded type’s `COUNT`"
 metadata:
   topic: types
 rule:
