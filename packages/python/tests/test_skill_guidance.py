@@ -281,3 +281,14 @@ def test_sdk_guidance_keeps_the_work_inside_the_callable(
     assert "catching=OSError" in general
     assert "Ok and Err" in general
     assert "cleanup" in general
+
+
+def test_sqlite_guidance_distinguishes_input_and_subscription_scope(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "db[acquire](summary)" in text
+    assert "db.built_by(acquire(path))" in text
+    assert "entered(partial(database, path), catching=Error)" in text
+    assert "@catching(Error)" in text
+    assert "opening thread" in text

@@ -403,6 +403,79 @@ source: Final = locked[exclusive()](read(CONFIG))
 export: Final = source >> write(CONFIG, mode="replace")
 checked: Final = encode(CONFIG) >> decode(CONFIG)
 """
+SCOPED_DATABASE: Final = """\
+from contextlib import closing, contextmanager
+from functools import partial
+from pathlib import Path
+from sqlite3 import Connection, DataError, Error, connect
+from typing import Final, final
+lazy from collections.abc import Generator
+
+from std.capabilities import capability
+from std.effect import Effect, Scope, entered
+from std.result import catching
+from std.stream import Stream, step, streamed
+lazy from std.collections import OrderedCollection
+
+
+@final
+class Database: ...
+
+
+db: Final = capability(Database, Connection)
+
+
+@contextmanager
+def database(path: Path) -> Generator[Connection]:
+    with closing(connect(path)) as connection:
+        yield connection
+
+
+def acquire(path: Path) -> Effect[Connection, Error, Scope]:
+    return entered(partial(database, path), catching=Error)
+
+
+@catching(Error)
+def count_rows(connection: Connection) -> int:
+    match connection.execute("SELECT count(*) FROM items").fetchall():
+        case [(int(count),)]:
+            return count
+        case _:
+            message = "expected a count"
+            raise DataError(message)
+
+
+@step
+def summary(_: Path) -> Effect[int, Error, Database]:
+    return db >> count_rows
+
+
+def publish(count: int) -> str:
+    return f"{count} items"
+
+
+read_summary: Final = db[acquire](summary)
+
+
+def report(path: Path) -> Effect[str, Error]:
+    return path >> read_summary >> publish
+
+
+@catching(Error)
+def contains(connection: Connection, *, item: int) -> bool:
+    query = "SELECT 1 FROM items WHERE id = ?"
+    return connection.execute(query, (item,)).fetchone() is not None
+
+
+@step
+def exists(item: int) -> Effect[bool, Error, Database]:
+    return db >> partial(contains, item=item)
+
+
+def rows(path: Path, *, ids: OrderedCollection[int]) -> Stream[bool, Error]:
+    during = db.built_by(acquire(path))
+    return during(streamed(ids) >> exists)
+"""
 MANAGED: Final = """\
 from typing import Final, final
 lazy from collections.abc import Callable
