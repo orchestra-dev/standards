@@ -9,6 +9,7 @@ from ast import (
     Name,
     Return,
     RShift,
+    TypeAlias,
     expr,
     walk,
 )
@@ -46,6 +47,26 @@ METRICS: Final = FrozenOrderedSet((
     "std.telemetry.counter",
 ))
 VALIDATED: Final = "std.codec.validated"
+PIPE: Final = "std.stream.pipe"
+PIPELINE: Final = "std.stream.Pipeline"
+STREAMED: Final = "std.stream.streamed"
+SINGLE_INPUT: Final = "std.stream._single_input"
+REUSABLE_INPUT: Final = FrozenOrderedSet((
+    STREAMED,
+    "std.stream._require_reusable",
+))
+RECORD_INPUT: Final = FrozenOrderedSet((STREAMED, SINGLE_INPUT))
+EXTERNAL: Final = "std.codec.json.External"
+EXTERNAL_RECORDS: Final = FrozenOrderedSet((
+    VALIDATED,
+    EXTERNAL,
+    "std.codec._model._external_schema",
+))
+RECORD_ORDER: Final = FrozenOrderedSet((
+    VALIDATED,
+    "std.codec._model._matched_record",
+    "std.codec._model._matches",
+))
 RECORD_DEFAULTS: Final = FrozenOrderedSet((
     VALIDATED,
     "std._decode._declared_default",
@@ -64,6 +85,10 @@ SYMBOL_APIS: Final = (
     | METRICS
     | TOML_TEXT
     | RECORD_DEFAULTS
+    | EXTERNAL_RECORDS
+    | RECORD_INPUT
+    | REUSABLE_INPUT
+    | RECORD_ORDER
     | METADATA
     | COMMAND_ROUTES
     | FrozenOrderedSet((RESERVATION, COMMAND_LOGGED))
@@ -103,7 +128,15 @@ def exported(api: str, *, root: PurePath, read: ReadModule) -> bool:
     if source is None or not source.file.is_relative_to(root):
         return False
     kinds = SymbolKinds(source, read=read)
+    return supported(api, name, kinds=kinds)
+
+
+def supported(api: str, name: str, *, kinds: SymbolKinds) -> bool:
     match api:
+        case _ if api == SINGLE_INPUT:
+            return checks_dataclass(function(name, kinds=kinds), kinds=kinds)
+        case _ if api == EXTERNAL:
+            return external_tag(name, kinds=kinds)
         case _ if api in FILE_STEPS:
             return path_step(name, kinds=kinds)
         case _ if api == FILE_STAT:
@@ -113,6 +146,24 @@ def exported(api: str, *, root: PurePath, read: ReadModule) -> bool:
             return blocking_adapter(function(name, kinds=kinds))
         case _:
             return declared(name, kinds=kinds)
+
+
+def checks_dataclass(node: FunctionDef | None, *, kinds: SymbolKinds) -> bool:
+    return node is not None and any(
+        isinstance(part, Call)
+        and qualified(kinds.resolve(part.func)) == "dataclasses.is_dataclass"
+        for part in walk(node)
+    )
+
+
+def external_tag(name: str, *, kinds: SymbolKinds) -> bool:
+    if fact := kinds.bound(name):
+        match kinds.definition(fact):
+            case Defined(node=TypeAlias(type_params=[_])):
+                return True
+            case _:
+                pass
+    return False
 
 
 def path_step(name: str, *, kinds: SymbolKinds) -> bool:
