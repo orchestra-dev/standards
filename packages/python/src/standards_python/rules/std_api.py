@@ -30,10 +30,13 @@ METRICS: Final = FrozenOrderedSet((
     "std.telemetry.gauge",
     "std.telemetry.counter",
 ))
+VALIDATED: Final = "std.codec.validated"
 YAML: Final = "std.codec.Yaml"
 PROTOBUF: Final = "std.codec.Protobuf"
 DECODERS: Final = FrozenOrderedSet[str]((YAML, PROTOBUF))
-SYMBOL_APIS: Final = DECODERS | METRICS | FrozenOrderedSet((RESERVATION,))
+SYMBOL_APIS: Final = (
+    DECODERS | METRICS | FrozenOrderedSet((RESERVATION, VALIDATED))
+)
 MISSING: Final = FrozenOrderedSet[str]()
 
 

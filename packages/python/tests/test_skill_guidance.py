@@ -240,3 +240,14 @@ def test_metrics_and_job_counts_preserve_scope(tmp_path: Path) -> None:
     assert 'counter("checks.runs", delta=1)' in text
     assert "including zeros" in text
     assert "shared timestamp" in text
+
+
+def test_validation_guidance_distinguishes_schema_and_wire(
+    tmp_path: Path,
+) -> None:
+    general = generated(tmp_path)
+    assert "(`validate-parsed-value`)" in general
+    assert "validated(value, Schema)" in general
+    assert "whole mapping or sequence" in general
+    assert "Invalid JSON into Invalid data" in general
+    assert "Keep `decode(Schema)` in a larger pipeline" in general

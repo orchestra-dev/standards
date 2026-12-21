@@ -71,6 +71,7 @@ SCRATCH_DIRECTORY: Final = RuleId("scratch-directory")
 DEPENDENT_COMMANDS: Final = RuleId("dependent-commands")
 SHARED_CPU_RESERVATION: Final = RuleId("shared-cpu-reservation")
 METRIC_EXPORT: Final = RuleId("metric-export")
+VALIDATE_PARSED_VALUE: Final = RuleId("validate-parsed-value")
 PROTOBUF_INPUT: Final = RuleId("protobuf-input")
 UTF8_JSON: Final = RuleId("utf8-json")
 COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
@@ -85,6 +86,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     SCRATCH_DIRECTORY,
     UTF8_JSON,
     PROTOBUF_INPUT,
+    VALIDATE_PARSED_VALUE,
     SHARED_CPU_RESERVATION,
     METRIC_EXPORT,
     COMPOSE_FORWARDED_STEPS,
