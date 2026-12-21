@@ -198,6 +198,7 @@ from standards_python.rules import (
     hook_bases,
     host_paths,
     immutability,
+    metric_exports,
     module_sentinels,
     nested_calls,
     parameters,
@@ -213,6 +214,7 @@ from standards_python.rules import (
     runtime_entry,
     runtime_inputs,
     runtime_mechanisms,
+    shared_cpus,
     shell_architecture,
     single_argument,
     specialise,
@@ -2195,7 +2197,9 @@ def symbol_rules_judged(
         exceptions=exceptions,
         index=project_index(root),
         policy=symbol_rules.Policy(
-            provided=available(context, role=role, requested=std_api.DECODERS),
+            provided=available(
+                context, role=role, requested=std_api.SYMBOL_APIS
+            ),
             decorators=manifest.tools.record_decorators,
             shell=shell,
             suites=FrozenOrderedSet(item.path for item in suites.suites),
@@ -2679,6 +2683,8 @@ GUIDED: Final = FrozenOrderedDict.of({
     **thread_dispatch.GUIDANCE,
     **runtime_entry.GUIDANCE,
     **runtime_inputs.GUIDANCE,
+    **metric_exports.GUIDANCE,
+    **shared_cpus.GUIDANCE,
     **deterministic_tests.GUIDANCE,
     **suite_boundaries.GUIDANCE,
     **purity.GUIDANCE,

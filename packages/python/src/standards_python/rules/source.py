@@ -1,5 +1,16 @@
 import ast
-from ast import AST, Attribute, Call, Expression, Name, arg, expr, parse, stmt
+from ast import (
+    AST,
+    Attribute,
+    Call,
+    Dict,
+    Expression,
+    Name,
+    arg,
+    expr,
+    parse,
+    stmt,
+)
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -244,6 +255,14 @@ def unquoted(text: str) -> Iterator[expr]:
             yield parsed.body
         case _:
             return
+
+
+def dictionary_items(node: Dict) -> Iterator[tuple[expr, expr]]:
+    fields = iter(node.values)
+    for key in node.keys:
+        value = next(fields)
+        if key is not None:
+            yield key, value
 
 
 def dotted(node: AST) -> str | None:
