@@ -24,6 +24,7 @@ from ast import (
     Set,
     Subscript,
     Tuple,
+    compare,
     walk,
 )
 from dataclasses import replace
@@ -34,8 +35,8 @@ lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
+from librarian.core.grouping import group
 from std.collections import (
-    FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
@@ -44,24 +45,23 @@ lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
 
+from standards_python.rules import record_dependencies
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
     ENUM_MEMBER_SET,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
 )
 from standards_python.rules.collection_calls import called
+from standards_python.rules.record_fields import typing_form
 from standards_python.rules.source import (
     Finding,
     dotted,
     guided_finding,
     name_of,
 )
+lazy from standards_python.rules.record_dependencies import Dependency
 
 DISPATCH: Final = "Branching on a record's kind field: the record's kind decides its fields and behaviour"
-DISCRIMINATOR: Final = (
-    "A record with a kind tag beside `X | None` fields holds several shapes in one,"
-    " and its kind decides which fields are set"
-)
 DISPATCH_GUIDANCE: Final = Guided(
     note=(
         "when the kind determines behaviour, match on distinct record"
@@ -72,13 +72,10 @@ DISPATCH_GUIDANCE: Final = Guided(
 )
 DISCRIMINATOR_GUIDANCE: Final = Guided(
     note=(
-        "put only the fields that depend on the choice in separate record"
-        " variants. Keep shared fields on the enclosing record."
-        " A `kind`, `type` or `tag`"
-        " field annotated with `str` needs two nullable fields beside it."
-        " An enum or a `Literal` of two or more values needs one."
-        " A `@closed_record` class keeps the layout its wire format fixes,"
-        " so convert it to and from the per-kind records at one seam"
+        "put the fields whose presence depends on the choice in separate record"
+        " variants. Keep shared fields on the enclosing record. For independent"
+        " settings, keep the closed choice and optional value together on one record."
+        " Keep a fixed wire layout on a `@closed_record` and convert it at the boundary"
     ),
     topic=Topic.TYPES,
 )
@@ -111,7 +108,6 @@ RECORD_DECORATORS: Final = FrozenOrderedSet((
     "dataclass",
     "dataclasses.dataclass",
 ))
-TYPE_MODULES: Final = FrozenOrderedSet(("typing", "typing_extensions"))
 
 type Assignments = OrderedMapping[tuple[int, int], expr]
 
@@ -120,11 +116,6 @@ def kind_field(node: expr) -> bool:
     return isinstance(node, Attribute) and (
         node.attr in TAG_NAMES or node.attr.endswith("_kind")
     )
-
-
-def enum_type(node: expr, *, kinds: SymbolKinds) -> bool:
-    fact = kinds.resolve(node)
-    return fact is not None and fact.enum_members is not None
 
 
 def member_owner(node: expr, *, kinds: SymbolKinds) -> SymbolFact | None:
@@ -292,51 +283,83 @@ def record_shape(node: ClassDef) -> bool:
     )
 
 
-def closed_tag(annotation: expr, *, kinds: SymbolKinds) -> bool:
+def closed_tag(annotation: expr, *, value: expr, kinds: SymbolKinds) -> bool:
     match annotation:
-        case Subscript(value=value, slice=Tuple(elts=values)):
-            fact = kinds.resolve(value)
+        case Subscript(value=base, slice=Tuple(elts=values)):
             return (
-                fact is not None
-                and fact.module in TYPE_MODULES
-                and fact.name == "Literal"
+                typing_form(kinds.resolve(base)) == "Literal"
                 and len(values) >= MIN_LITERAL_VALUES
+                and any(compare(item, value) for item in values)
             )
         case _:
-            return enum_type(annotation, kinds=kinds)
+            owner = member_owner(value, kinds=kinds)
+            return owner is not None and owner == kinds.resolve(annotation)
 
 
-def nullable(annotation: expr) -> bool:
-    return (
-        isinstance(annotation, BinOp)
-        and isinstance(annotation.op, BitOr)
-        and any(
-            isinstance(side, Constant) and side.value is None
-            for side in (annotation.left, annotation.right)
-        )
-    )
-
-
-def discriminator(node: ClassDef, *, kinds: SymbolKinds) -> bool:
-    fields = FrozenList(
-        field for field in node.body if isinstance(field, AnnAssign)
-    )
-    optional = sum(nullable(field.annotation) for field in fields)
-    return (
-        record_shape(node)
-        and optional > 0
-        and any(
-            closed_tag(field.annotation, kinds=kinds)
-            or (
-                optional >= MIN_STR_NULLABLE_FIELDS
-                and isinstance(field.target, Name)
-                and field.target.id in TAG_NAMES
-                and (fact := kinds.resolve(field.annotation)) is not None
-                and fact.module == "builtins"
-                and fact.name == "str"
+def nullable(annotation: expr, *, kinds: SymbolKinds) -> bool:
+    match annotation:
+        case BinOp(op=BitOr(), left=left, right=right):
+            return any(
+                isinstance(side, Constant) and side.value is None
+                for side in (left, right)
             )
-            for field in fields
+        case Subscript(value=base):
+            return typing_form(kinds.resolve(base)) == "Optional"
+        case _:
+            return False
+
+
+def decides(
+    fields: OrderedMapping[str, expr],
+    *,
+    guard: Dependency,
+    kinds: SymbolKinds,
+) -> bool:
+    payload = fields.get(guard.payload)
+    choice = fields.get(guard.choice)
+    if payload is None or not nullable(payload, kinds=kinds):
+        return False
+    if choice is None:
+        return False
+    return closed_tag(choice, value=guard.value, kinds=kinds) or (
+        guard.choice in TAG_NAMES
+        and isinstance(guard.value, Constant)
+        and isinstance(guard.value.value, str)
+        and (fact := kinds.resolve(choice)) is not None
+        and fact.module == "builtins"
+        and fact.name == "str"
+        and sum(
+            nullable(annotation, kinds=kinds) for annotation in fields.values()
         )
+        >= MIN_STR_NULLABLE_FIELDS
+    )
+
+
+def discriminator(
+    node: ClassDef,
+    *,
+    kinds: SymbolKinds,
+    guards: OrderedMapping[SymbolFact, FrozenOrderedSet[Dependency]],
+) -> Dependency | None:
+    owner = kinds.declared(node)
+    if (
+        owner is None
+        or not (checks := guards.get(owner))
+        or not record_shape(node)
+    ):
+        return None
+    fields = FrozenOrderedDict(
+        (field.target.id, field.annotation)
+        for field in node.body
+        if isinstance(field, AnnAssign) and isinstance(field.target, Name)
+    )
+    return next(
+        (
+            guard
+            for guard in checks
+            if decides(fields, guard=guard, kinds=kinds)
+        ),
+        None,
     )
 
 
@@ -373,13 +396,16 @@ def findings(
     path: PurePath,
 ) -> Iterator[Finding]:
     assignments = module_assignments(tree)
+    guards = group(record_dependencies.observed(tree, kinds=kinds))
     for node in walk(tree):
         match node:
-            case ClassDef() if discriminator(node, kinds=kinds):
+            case ClassDef() if guard := discriminator(
+                node, kinds=kinds, guards=guards
+            ):
                 yield guided_finding(
                     node,
                     rule=RECORD_TAGGED_UNION_DISCRIMINATOR,
-                    message=DISCRIMINATOR,
+                    message=f"The check on line {guard.line} ties `{guard.choice}` to the presence of `{guard.payload}`",
                     guide=DISCRIMINATOR_GUIDANCE,
                 )
                 continue
