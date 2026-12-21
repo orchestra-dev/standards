@@ -85,7 +85,10 @@ pub(crate) fn pairs(analysis: &mut Analysis<'_>) {
     }
 }
 
-fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
+pub(crate) fn parameter_match(
+    tcx: TyCtxt<'_>,
+    owner: LocalDefId,
+) -> Option<(&rustc_middle::ty::TypeckResults<'_>, &Expr<'_>)> {
     if !matches!(tcx.def_kind(owner), DefKind::Fn | DefKind::AssocFn)
         || !tcx.has_typeck_results(owner)
     {
@@ -99,8 +102,7 @@ fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
         return None;
     };
     let expr = grouped(body.value);
-    let ExprKind::Match(scrutinee, arms, MatchSource::Normal) = expr.kind
-    else {
+    let ExprKind::Match(scrutinee, _, MatchSource::Normal) = expr.kind else {
         return None;
     };
     let input = grouped(scrutinee);
@@ -112,6 +114,15 @@ fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
         return None;
     }
 
+    Some((checked, expr))
+}
+
+fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
+    let (checked, expr) = parameter_match(tcx, owner)?;
+    let ExprKind::Match(scrutinee, arms, _) = expr.kind else {
+        return None;
+    };
+    let input = grouped(scrutinee);
     let source = unit_enum(checked.expr_ty(input))?;
     let destination = unit_enum(checked.expr_ty(expr))?;
     if source == destination
@@ -145,7 +156,7 @@ fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
     })
 }
 
-fn pattern_variant(
+pub(crate) fn pattern_variant(
     checked: &rustc_middle::ty::TypeckResults<'_>,
     pat: &rustc_hir::Pat<'_>,
 ) -> Option<Res> {
@@ -174,7 +185,9 @@ const fn output_path<'hir>(
     Some(path)
 }
 
-const fn grouped<'hir>(mut expr: &'hir Expr<'hir>) -> &'hir Expr<'hir> {
+pub(crate) const fn grouped<'hir>(
+    mut expr: &'hir Expr<'hir>,
+) -> &'hir Expr<'hir> {
     loop {
         if let ExprKind::Block(
             Block {
@@ -194,7 +207,7 @@ const fn grouped<'hir>(mut expr: &'hir Expr<'hir>) -> &'hir Expr<'hir> {
     }
 }
 
-fn unit_enum(ty: Ty<'_>) -> Option<AdtDef<'_>> {
+pub(crate) fn unit_enum(ty: Ty<'_>) -> Option<AdtDef<'_>> {
     let rustc_middle::ty::Adt(adt, args) = *ty.kind() else {
         return None;
     };
@@ -212,7 +225,7 @@ fn unit_enum(ty: Ty<'_>) -> Option<AdtDef<'_>> {
     }
 }
 
-fn variant(
+pub(crate) fn variant(
     tcx: TyCtxt<'_>,
     adt: AdtDef<'_>,
     resolved: Res,
@@ -234,7 +247,7 @@ fn name(tcx: TyCtxt<'_>, def: DefId) -> String {
     with_no_trimmed_paths!(tcx.def_path_str(def))
 }
 
-fn location(tcx: TyCtxt<'_>, span: Span) -> String {
+pub(crate) fn location(tcx: TyCtxt<'_>, span: Span) -> String {
     tcx.sess
         .source_map()
         .span_to_diagnostic_string(span.source_callsite())
