@@ -1331,13 +1331,13 @@ def test_the_rules_fix_rewrites_each_file_no_exception_covers(
     assert fixed(faked(root, Fake(status=1)), "rules") == Verdict(
         status=Passed(),
     )
-    everywhere, excepted = calls(root)
-    assert " --update-all --filter " in everywhere
-    assert "immutable-literals" not in everywhere
-    assert everywhere.endswith("$ -- a.py b.py")
-    assert excepted.endswith(
-        "--update-all --filter ^(?:immutable\\-literals)$ -- a.py",
-    )
+    proposed, remaining = calls(root)
+    assert "--json=stream" in proposed
+    assert "immutable-literals" in proposed
+    assert proposed.endswith("-- a.py b.py")
+    assert " --update-all --filter " in remaining
+    assert r"immutable\-literals" not in remaining
+    assert remaining.endswith("$ -- a.py b.py")
     assert fixed(faked(root, Fake(status=2)), "rules") == Verdict(
         status=Failed(),
     )
@@ -1386,6 +1386,7 @@ def test_rules_fix_keeps_vendor_displays_and_fixes_other_lists(
         status=Passed(),
     )
     assert (root / "a.py").read_bytes() == newline.join((
+        "from std.collections import FrozenList",
         "import pytest",
         "pytest.main([])",
         "owned = FrozenList((1,))",
