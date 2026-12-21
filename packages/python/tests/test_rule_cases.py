@@ -14,10 +14,11 @@ from checks.languages.judging import readable
 from checks.languages.policies import policy_judged
 from checks.languages.tracked_files import declared_coverage
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import NO_TOOLS, Finished
+from checks.plan.declaration import NO_TOOLS, Finished, Tools
 from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
+from checks.runtime.adapters import completed
 from checks.runtime.git import headed
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
@@ -37,6 +38,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.effect import Effect, settled
 from std.result import Ok
 from std.runtime import run
 lazy from checks.plan.declaration import Context, Invocation
@@ -109,12 +111,13 @@ def linted(
     )
     write(given.logs, files=FrozenOrderedDict.of({"ruff.json": report}))
     configs = ok(python.lint_configs(given, sources=paths))
-    judged = python.lint_judged(
+    inspecting = python.lint_judged(
         given,
         configs=configs,
         sources=paths,
         status=ruff.status,
     )
+    judged = completed(inspecting)
     assert isinstance(judged, Outcome)
     return judged
 
@@ -225,9 +228,10 @@ JUDGES: Final = FrozenOrderedDict[str, Judge]((
 ))
 
 
-def checker(invocation: Invocation) -> Finished:
+def checker(invocation: Invocation) -> Effect[Finished]:
     if next(iter(invocation.argv), "") == "uv":
-        return Finished(status=0, stdout=sys.executable.encode())
+        path = sys.executable.encode()
+        return settled(Ok(Finished(status=0, stdout=path)))
     return SUBPROCESSES.run(invocation)
 
 
@@ -245,7 +249,7 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
     folder = tracked_project(root / "project", files=configured)
     given = shells.real(
         folder,
-        tools=shells.faked(checker)
+        tools=Tools(run=checker, locate=shells.located())
         if case.check == FAILURE_OVERLAP
         else NO_TOOLS,
     )

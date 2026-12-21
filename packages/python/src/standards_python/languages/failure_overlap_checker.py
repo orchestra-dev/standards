@@ -206,8 +206,7 @@ def analyzed(
         (mapped(path, repo=overlay.repo, scratch=scratch), path)
         for path in overlay.sources
     )
-    invoke = partial(
-        invoked,
+    finished = yield from invoked(
         overlay.context,
         argv=(
             "uvx",
@@ -222,7 +221,6 @@ def analyzed(
         ),
         cwd=str(project),
     )
-    finished = yield from offload(std.result.catching(OSError)(invoke))
     if finished.status not in {0, 1}:
         yield from Err(
             Malformed(

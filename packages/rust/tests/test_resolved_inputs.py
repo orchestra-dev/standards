@@ -1,13 +1,15 @@
 from pathlib import Path
 
 import pytest
-from checks.plan.declaration import Finished, Invocation
+from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.process import SUBPROCESSES
-from standards_testkit.shells import faked, real
+from standards_testkit.fakes import installed
+from standards_testkit.shells import real
 from standards_testkit.worktrees import repository
 from std import runtime
 from std.collections import FrozenList
-from std.result import value
+from std.effect import Effect, settled
+from std.result import Ok, value
 
 from standards_rust.languages.resolved_inputs import digest
 from tests.crates import MANIFEST, crate
@@ -63,11 +65,11 @@ def test_an_incomplete_cargo_description_cannot_key_a_pass(
     project = repository(tmp_path)
     crate(project, source="pub fn count() -> u8 { 5 }")
 
-    def missing(request: Invocation) -> Finished:
+    def missing(request: Invocation) -> Effect[Finished]:
         if flag in request.argv:
-            return unavailable
+            return settled(Ok(unavailable))
         return SUBPROCESSES.run(request)
 
-    given = real(project, tools=faked(missing))
+    given = real(project, tools=Tools(run=missing, locate=installed))
     assert value(digest(given) > runtime.run) is None
     assert not (project / "Cargo.lock").exists()

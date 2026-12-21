@@ -965,7 +965,8 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
             entry.path for entry in project_entries(worktree(shell.folder))
         ),
     )
-    match skills.wanted(found, context=skills_context(shell, pins=pins)):
+    work = skills.wanted(found, context=skills_context(shell, pins=pins))
+    match runtime.run(work, core_limit=1):
         case Err(error):
             complain((f"checks skills: {error.message}",))
             return 2
@@ -1178,7 +1179,7 @@ def explored(
     )
     return exploration.run(
         context,
-        command=partial(runner, context, targets=targets),
+        command=runner(context, targets=targets),
         seconds=seconds,
         write=shell.write,
     )

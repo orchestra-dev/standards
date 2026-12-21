@@ -22,6 +22,7 @@ from checks.plan.package import (
     untaught,
 )
 from checks.plan.stream import CheckLine, RunResult
+from checks.runtime.adapters import offload
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.units import warmed
@@ -37,6 +38,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.effect import Effect
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 lazy from checks.base.sides import Language
@@ -118,7 +120,10 @@ def fake_run(invocation: Invocation, *, logs: Path) -> Finished:
 
 
 def fake_tools(logs: Path) -> Tools:
-    return Tools(run=partial(fake_run, logs=logs), locate=installed)
+    def run(invocation: Invocation) -> Effect[Finished]:
+        return offload(partial(fake_run, invocation, logs=logs))
+
+    return Tools(run=run, locate=installed)
 
 
 def controlled(recipe: str) -> RunnerProfile:

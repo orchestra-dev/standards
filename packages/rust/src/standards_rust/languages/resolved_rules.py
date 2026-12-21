@@ -214,11 +214,9 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case Verdict() as evidence:
             pass
         case policy:
-            verdict = yield from offload(partial(scan, policy=policy))
+            verdict = yield from scan(policy=policy)
             return verdict
-    syntax = yield from offload(
-        partial(scan, policy=ScanPolicy(allowed=allowed_macro))
-    )
+    syntax = yield from scan(policy=ScanPolicy(allowed=allowed_macro))
     return incomplete(syntax, evidence=evidence)
 
 

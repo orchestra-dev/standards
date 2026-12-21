@@ -25,6 +25,7 @@ from checks.base.pin_files import (
 from checks.base.pins import NPM_TOOLS, PYTHON_TOOLS, Budgets, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation, ProgramLookup
 from checks.plan.tools import Availability, Tool, mismatch, probe
+from checks.runtime.adapters import completed
 lazy from checks.plan.host import Shell
 
 EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
@@ -298,13 +299,14 @@ def standards() -> Path:
 
 
 def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
-    return shell.tools.run(
+    work = shell.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=shell.folder.as_posix(),
             env=shell.environment,
         ),
     )
+    return completed(work)
 
 
 def installed(shell: Shell, *, argv: Iterable[str]) -> str | None:

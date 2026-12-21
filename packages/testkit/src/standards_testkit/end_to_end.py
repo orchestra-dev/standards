@@ -9,6 +9,7 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.plan import command_checks
 from checks.plan.declaration import Command
 from checks.plan.stream import CheckLine
+from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES, logged
 from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from std.collections import (
@@ -86,7 +87,7 @@ def run_part(
         track(manifest)
         _ = commit_index(project)
     output = project.parent / f"{project.name}.out"
-    status = logged(
+    work = logged(
         SUBPROCESSES,
         command=Command(
             argv=FrozenList((executable, "-m", "checks", mode)),
@@ -99,6 +100,7 @@ def run_part(
         ),
         log=output,
     )
+    status = completed(work)
     text = output.read_text(encoding="utf-8")
     return PartRun(
         status=status,

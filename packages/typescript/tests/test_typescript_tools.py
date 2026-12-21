@@ -23,9 +23,11 @@ from standards_testkit.helpers import (
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls
 from standards_testkit.worktrees import write
+from std import runtime
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import raised
 
 from standards_typescript.languages.typescript import (
     HOME,
@@ -191,10 +193,10 @@ def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
     given = npm.at(home, tmp_path / "cache")
     digest = sha256((SOURCE / LOCK).read_bytes()).hexdigest()[:16]
     folder = tmp_path / "cache" / "standards" / "typescript-tools" / digest
-    assert tools_folder(given) == folder
+    assert raised(tools_folder(given) > runtime.run) == folder
     log = tmp_path / "npm.log"
-    assert installed_tools(given, log=log) == folder
-    assert installed_tools(given, log=log) == folder
+    assert raised(installed_tools(given, log=log) > runtime.run) == folder
+    assert raised(installed_tools(given, log=log) > runtime.run) == folder
     (call,) = calls(tmp_path / "cache")
     _, _, prefix, *_ = call.split()
     assert call == f"ci --prefix {prefix} --no-audit --no-fund --loglevel=error"
@@ -215,22 +217,29 @@ def test_a_failed_install_leaves_no_folder_behind(
     npm = Npm(status=3)
     given = npm.at(home, tmp_path / "cache")
     log = tmp_path / "npm.log"
-    assert installed_tools(given, log=log) == Verdict(
+    assert raised(installed_tools(given, log=log) > runtime.run) == Verdict(
         status=Failed(reason=Reason(text=f"npm ci of {TOOLS} failed")),
     )
     assert calls(tmp_path / "cache")
     assert log.read_text(encoding="utf-8") == "npm said 3\n"
-    assert not FrozenList(tools_folder(given).parent.iterdir())
+    assert not FrozenList(
+        raised(tools_folder(given) > runtime.run).parent.iterdir()
+    )
 
 
 def test_an_install_another_run_finished_first_is_used(
     home: Path,
     tmp_path: Path,
 ) -> None:
-    folder = tools_folder(Npm().at(home, tmp_path / "cache"))
+    folder = raised(
+        tools_folder(Npm().at(home, tmp_path / "cache")) > runtime.run
+    )
     npm = Npm(raced=folder)
     given = npm.at(home, tmp_path / "cache")
-    assert installed_tools(given, log=tmp_path / "log") == folder
+    assert (
+        raised(installed_tools(given, log=tmp_path / "log") > runtime.run)
+        == folder
+    )
     assert calls(tmp_path / "cache")
     assert FrozenList(folder.iterdir()) == (folder / "node_modules",)
     assert FrozenList(folder.parent.iterdir()) == (folder,)
@@ -241,7 +250,7 @@ def test_without_npm_the_install_is_skipped_with_a_fix(
     tmp_path: Path,
 ) -> None:
     given = Npm().at(home, tmp_path / "cache", "npm")
-    found = installed_tools(given, log=tmp_path / "log")
+    found = raised(installed_tools(given, log=tmp_path / "log") > runtime.run)
     assert isinstance(found, Verdict)
     assert isinstance(found.status, Skipped)
     assert found.status.reason.text == "npm not installed"
@@ -256,9 +265,12 @@ def test_an_install_into_a_cache_it_cannot_write_names_the_cache(
     write(tmp_path, files=FrozenOrderedDict.of({"blocked": ""}))
     npm = Npm()
     with pytest.raises(OSError, match="blocked"):
-        _ = installed_tools(
-            npm.at(home, tmp_path / "blocked"),
-            log=tmp_path / "log",
+        _ = raised(
+            installed_tools(
+                npm.at(home, tmp_path / "blocked"),
+                log=tmp_path / "log",
+            )
+            > runtime.run
         )
     assert not calls(tmp_path / "cache")
 

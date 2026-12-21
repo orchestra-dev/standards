@@ -5,7 +5,9 @@ import pytest
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import value
 
 from checks.base.values import Failed, Passed
 from checks.languages import skills
@@ -35,7 +37,7 @@ def wanted(
     root: Path,
 ) -> FrozenOrderedDict[PurePosixPath, str]:
     given = context(root)
-    return ok(skills.wanted(found, context=given))
+    return ok(skills.wanted(found, context=given) > runtime.run)
 
 
 def generate(
@@ -98,10 +100,15 @@ def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
     tracked(project)
     given = replace(context(project), standards=str(tmp_path / "home"))
     known = loaders(tmp_path)
-    assert skills_drifted(given, loaders=known).status == Passed()
+    assert (
+        value(skills_drifted(given, loaders=known) > runtime.run).status
+        == Passed()
+    )
     rule = tmp_path / "home" / "rules" / "rules" / "keep.yml"
     _ = rule.write_text(KEEP.replace("keep it short", "be brief"))
-    assert isinstance(skills_drifted(given, loaders=known).status, Failed)
+    assert isinstance(
+        value(skills_drifted(given, loaders=known) > runtime.run).status, Failed
+    )
     assert log(given, check="skills").splitlines()[-2:] == [
         (
             f"{SKILL_MD}: differs from what `checks skills` writes; fix: run"
@@ -167,7 +174,10 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
     tracked(project)
     given = replace(context(project), standards=str(tmp_path / "home"))
     known = loaders(tmp_path, formatter=BRACKETED)
-    assert skills_drifted(given, loaders=known).status == Passed()
+    assert (
+        value(skills_drifted(given, loaders=known) > runtime.run).status
+        == Passed()
+    )
     again = skills.taught(
         project,
         standards=str(tmp_path / "home"),

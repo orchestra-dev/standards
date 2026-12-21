@@ -4,7 +4,7 @@ from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
-from typing import Final, assert_never, final
+from typing import Final, Never, assert_never, final
 lazy from collections.abc import Iterable
 
 import std.files
@@ -103,6 +103,7 @@ class PythonTree:
             f"{self.run.root}/".encode(), f"{self.checkout}/".encode()
         )
 
+    @do
     def called(
         self,
         argv: Iterable[str],
@@ -110,7 +111,7 @@ class PythonTree:
         paths: Iterable[Path] = (),
         env: OrderedMapping[str, str] = NO_ENVIRONMENT,
         streams: OutputStreams = SEPARATE_STREAMS,
-    ) -> Finished:
+    ) -> Steps[Finished, Never]:
         environment = self.context.test_environment | self.run.environment | env
         pythonpath = pathsep.join(
             filter(
@@ -127,7 +128,7 @@ class PythonTree:
             if pythonpath
             else environment
         )
-        done = self.context.tools.run(
+        done = yield from self.context.tools.run(
             Invocation(
                 argv=FrozenList(argv),
                 cwd=self.project.as_posix(),
@@ -141,6 +142,7 @@ class PythonTree:
             stderr=self.reported(done.stderr),
         )
 
+    @do
     def pytest(
         self,
         arguments: Iterable[str],
@@ -148,8 +150,8 @@ class PythonTree:
         log: Path | None = None,
         paths: Iterable[Path] = (),
         env: OrderedMapping[str, str] = NO_ENVIRONMENT,
-    ) -> Finished:
-        done = self.called(
+    ) -> Steps[Finished, Never]:
+        done = yield from self.called(
             (
                 *self.run.command,
                 *HYPOTHESIS,
@@ -161,7 +163,7 @@ class PythonTree:
             streams=MergedStreams() if log is not None else SEPARATE_STREAMS,
         )
         if log is not None:
-            kept(log, text=done.stdout)
+            yield from kept(log, text=done.stdout)
         return done
 
 
@@ -206,9 +208,7 @@ def with_plugin_dependencies(
 ) -> Steps[PythonTree, OSError, Scope]:
     if HERMETIC_PLUGIN not in tree.run.command:
         return tree
-    probe = yield from offload(
-        partial(tree.called, (tree.python, "-c", FIND_STD))
-    )
+    probe = yield from tree.called((tree.python, "-c", FIND_STD))
     if probe.status != 1:
         return tree
     match tree.run.environment:
@@ -313,12 +313,9 @@ def link_compiler(
     home: Path,
 ) -> Steps[Verdict | None, OSError]:
     pin = context.pins.RUST
-    found = yield from offload(
-        partial(
-            invoked,
-            context,
-            argv=("rustup", "which", "--toolchain", pin, "rustc"),
-        )
+    found = yield from invoked(
+        context,
+        argv=("rustup", "which", "--toolchain", pin, "rustc"),
     )
     if found.status or not found.stdout.strip():
         return Verdict(

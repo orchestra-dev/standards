@@ -13,6 +13,7 @@ from standards_testkit import shells
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import held, tracked, tracked_project, write
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result
 from std.schema import Malformed
@@ -56,7 +57,7 @@ def generated(tmp_path: Path) -> str:
         paths=FrozenList(),
     )
     given = context(tmp_path)
-    wanted = ok(skills.wanted(found, context=given))
+    wanted = ok(skills.wanted(found, context=given) > runtime.run)
     return wanted.get(PurePosixPath(SKILL_MD), "")
 
 

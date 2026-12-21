@@ -13,7 +13,7 @@ from std.collections import (
 )
 from std.record import record, stateful
 lazy from std.collections import OrderedMapping
-lazy from std.result import Result
+lazy from std.effect import Effect
 lazy from std.schema import Malformed
 
 from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
@@ -145,7 +145,7 @@ class Formats(Protocol):
         *,
         path: PurePosixPath,
         text: str,
-    ) -> Result[str, Malformed]: ...
+    ) -> Effect[str, Malformed]: ...
 
 
 @final

@@ -10,7 +10,7 @@ import pygit2
 from pygit2.enums import ResetMode
 from standards_testkit.helpers import GIT, PINS, entry, pin_files
 from standards_testkit.runner import FakeLanguage, controlled, loadable
-from standards_testkit.shells import cache_at, committed, faked, shell
+from standards_testkit.shells import PINNED, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
@@ -137,7 +137,7 @@ def delta_fixture(project: Path, *, status: int, scope: str = "") -> Shell:
                     status=status if name == "test" and changed else 0
                 )
             case _:
-                return supplied.tools.run(invocation)
+                return PINNED(invocation)
 
     checks = FrozenList(
         Check(

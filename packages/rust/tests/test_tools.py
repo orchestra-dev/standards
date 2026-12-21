@@ -13,7 +13,7 @@ from checks.runtime.installed_tools import RUNTIME
 from checks.runtime.package import languages
 from checks.runtime.runner import prepared
 from standards_testkit.helpers import PINS, STANDARDS, ok, pinned
-from standards_testkit.shells import AT_PINS, faked, shell
+from standards_testkit.shells import PINNED, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.sides import Language
@@ -141,7 +141,7 @@ def absent_extras(request: Invocation) -> Finished:
         case ("sccache", *_) | ("cargo", "nextest" | "machete" | "mutants", *_):
             return Finished(status=127)
         case _:
-            return AT_PINS.run(request)
+            return PINNED(request)
 
 
 def rust_blocked(

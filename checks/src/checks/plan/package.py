@@ -65,7 +65,7 @@ class Explore(Protocol):
         /,
         *,
         targets: OrderedSequence[str],
-    ) -> Command | None: ...
+    ) -> Effect[Command | None]: ...
 
 
 def no_packages(_context: Context) -> FrozenList[str]:

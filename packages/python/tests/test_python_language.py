@@ -43,6 +43,7 @@ from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
 from standards_testkit.worktrees import repository, track, write
+from std import runtime
 from std.codec import JsonValue
 from std.collections import (
     FrozenList,
@@ -2292,8 +2293,12 @@ def test_skill_examples_take_the_shape_the_format_check_accepts(
 ) -> None:
     given = shells.real(root, tools=SUBPROCESSES)
     path = PurePosixPath(".agents/skills/standards-python/examples.md")
-    assert formatted_text(given, path=path, text=UNSHAPED) == Ok(SHAPED)
-    assert formatted_text(given, path=path, text=SHAPED) == Ok(SHAPED)
+    assert (
+        formatted_text(given, path=path, text=UNSHAPED) > runtime.run
+    ) == Ok(SHAPED)
+    assert (formatted_text(given, path=path, text=SHAPED) > runtime.run) == Ok(
+        SHAPED
+    )
 
 
 def test_the_runtime_fixer_keeps_assignments_that_install_a_schema(

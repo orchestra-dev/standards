@@ -3,9 +3,10 @@ from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
 from re import escape
-from typing import Final, final
+from typing import Final, Never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
+import std.effect
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -14,7 +15,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, Steps, collected, do
+from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 
 from checks.base import ast_grep
@@ -36,6 +37,7 @@ from checks.languages.tools import NO_UVX, ast_grep_cli, logged_text
 from checks.plan.end_to_end import SUITE_CONFIG, started
 from checks.plan.units import EXCEPTED, PerRule, Units, config_names
 from checks.plan.verdicts import FAILED, stopped
+from checks.runtime.adapters import offload
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
@@ -126,15 +128,16 @@ class Scan:
 type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
 
 
+@std.effect.do
 def scan_report(
     context: Context,
     *,
     report_suffix: str,
     scan: Scan,
     selected: Iterable[str],
-) -> Result[str, Verdict]:
+) -> std.effect.Steps[str, Verdict]:
     output = context.logs / f"ast-grep-{report_suffix}.jsonl"
-    status = captured(
+    status = yield from captured(
         context,
         argv=(
             *ast_grep_cli(context),
@@ -152,35 +155,40 @@ def scan_report(
     )
     stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
-        return Err(stop)
-    return Ok(logged_text(output))
+        yield from Err(stop)
+    text = yield from offload(partial(logged_text, output))
+    return text
 
 
+@std.effect.do
 def ast_grep_report(
     context: Context,
     *,
     scans: Iterable[Scan],
-) -> str | Verdict:
-    reports = collected(
-        scan_report(
-            context,
-            report_suffix=str(number),
-            scan=scan,
-            selected=ast_grep.WITHOUT_ITEMS,
-        )
-        for number, scan in enumerate(scans)
-        if scan.files
+) -> std.effect.Steps[str, Verdict]:
+    reports = std.effect.collected(
+        (
+            scan_report(
+                context,
+                report_suffix=str(number),
+                scan=scan,
+                selected=ast_grep.WITHOUT_ITEMS,
+            )
+            for number, scan in enumerate(scans)
+            if scan.files
+        ),
+        at_once=1,
     )
-    return reports.error if isinstance(reports, Err) else "".join(reports.value)
+    return "".join((yield from reports))
 
 
-@do
+@std.effect.do
 def item_report(
     context: Context,
     *,
     scans: Iterable[Scan],
-) -> Steps[str, Verdict | Malformed]:
-    exceptions = yield from exceptions_at(context.project)
+) -> std.effect.Steps[str, Verdict | Malformed]:
+    exceptions = yield from offload(partial(exceptions_at, context.project))
 
     def named_scan(scan: Scan) -> Scan:
         files = ast_grep.named_files(scan.files, exceptions=exceptions)
@@ -191,15 +199,18 @@ def item_report(
         for scan in scans
         if scan.item_matching is ItemMatching.NAMED
     )
-    reports = collected(
-        scan_report(
-            context,
-            report_suffix=f"items-{number}",
-            scan=scan,
-            selected=ast_grep.ONLY_ITEMS,
-        )
-        for number, scan in enumerate(named)
-        if scan.files
+    reports = std.effect.collected(
+        (
+            scan_report(
+                context,
+                report_suffix=f"items-{number}",
+                scan=scan,
+                selected=ast_grep.ONLY_ITEMS,
+            )
+            for number, scan in enumerate(named)
+            if scan.files
+        ),
+        at_once=1,
     )
     return "".join((yield from reports))
 
@@ -256,15 +267,16 @@ def fix_runs(
     )
 
 
+@std.effect.do
 def rewritten(
     context: Context,
     *,
     config: Path,
     rules: Iterable[str],
     files: OrderedSequence[PurePosixPath],
-) -> Verdict | None:
+) -> std.effect.Steps[Verdict | None, Never]:
     ids = "|".join(escape(rule) for rule in rules)
-    status = appended(
+    status = yield from appended(
         context,
         argv=(
             *ast_grep_cli(context),
@@ -282,6 +294,7 @@ def rewritten(
     return stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
 
 
+@std.effect.do
 def rules_fixed(
     context: Context,
     *,
@@ -290,7 +303,7 @@ def rules_fixed(
     excluded: OrderedMapping[
         str, FrozenOrderedSet[PurePosixPath]
     ] = NO_FIX_EXCLUSIONS,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     stops = (
         rewritten(context, config=scan.config, rules=rules, files=files)
         for scan in scans
@@ -298,7 +311,10 @@ def rules_fixed(
             scan, exceptions=exceptions, excluded=excluded
         ).items()
     )
-    return next(filter(None, stops), Verdict(status=Passed()))
+    for stop in stops:
+        if (verdict := (yield from stop)) is not None:
+            return verdict
+    return Verdict(status=Passed())
 
 
 def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
@@ -416,17 +432,17 @@ def as_scan_result[T](found: T | Verdict) -> Result[T, Verdict]:
             return Ok(found)
 
 
-@do
+@std.effect.do
 def scan_reports(
     context: Context,
     *,
     scans: Scans,
     selected: OrderedSequence[str],
-) -> Steps[ast_grep.Scanned, Verdict | Malformed]:
+) -> std.effect.Steps[ast_grep.Scanned, Verdict | Malformed]:
     found = yield from as_scan_result(
         selected_scans(context, scans=scans, selected=selected)
     )
-    report = yield from as_scan_result(ast_grep_report(context, scans=found))
+    report = yield from ast_grep_report(context, scans=found)
     items = yield from item_report(context, scans=found)
     return ast_grep.Scanned(
         report=report,
@@ -473,13 +489,14 @@ class ScanPolicy:
 STANDARD_SCAN: Final = ScanPolicy()
 
 
+@std.effect.do
 def scanned(
     context: Context,
     *,
     scans: Scans,
     selected: OrderedSequence[str],
     policy: ScanPolicy = STANDARD_SCAN,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     match end_to_end_at(context):
         case Err(error):
             return undecoded(context, check=RULES, error=error)
@@ -487,11 +504,15 @@ def scanned(
             suites = loaded.value
     if suites.problems:
         return told(context, check=RULES, outcome=summarized(suites.problems))
-    match scan_reports(context, scans=scans, selected=selected):
-        case Err(error):
+    match (
+        yield from scan_reports(
+            context, scans=scans, selected=selected
+        ).merged()
+    ):
+        case Verdict() | Malformed() as error:
             return scan_failed(context, error=error)
-        case loaded:
-            judged = loaded.value
+        case judged:
+            pass
 
     @do
     def scan_outcome() -> Steps[Outcome, Malformed]:
@@ -506,7 +527,10 @@ def scanned(
         )
         return outcome
 
-    return ruled(context, check=RULES, judge=scan_outcome)
+    verdict = yield from offload(
+        partial(ruled, context, check=RULES, judge=scan_outcome)
+    )
+    return verdict
 
 
 @do

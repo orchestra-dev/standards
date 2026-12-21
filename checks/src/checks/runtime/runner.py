@@ -587,14 +587,15 @@ def commanded(
         )
     log = log_of(context, name=check.name)
     started = host.clock()
-    status = process.logged(context.tools, command=command, log=log)
+    work = process.logged(context.tools, command=command, log=log)
+    status = completed(work)
     return FinishedRun(
         verdict=command_verdict(check, status=status, log=logged(log)),
         logged=Logged(log=str(log), seconds=host.clock() - started),
     )
 
 
-def defer[**P, T: (Verdict, FrozenList[Check])](
+def defer[**P, T: (Verdict, FrozenList[Check], Command | None)](
     step: Callable[P, T],
 ) -> Callable[P, Effect[T]]:
     @wraps(step)

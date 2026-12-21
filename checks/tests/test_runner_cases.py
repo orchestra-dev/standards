@@ -14,6 +14,7 @@ from standards_testkit.runner import (
     started,
     write,
 )
+from standards_testkit.shells import faked
 from std.collections import FrozenList
 
 from checks.plan.declaration import Finished, Invocation
@@ -179,7 +180,7 @@ def test_a_case_reports_every_difference_and_keeps_no_pass(
             stdout=b"checks-finding: vents differ\nprogress\nchecks-finding: raster differs\n",
         )
 
-    tools = replace(begun.tools, run=differences)
+    tools = faked(differences)
     observed = reported_sync(work, begun=replace(begun, tools=tools))
     (failed,) = observed.checks
     assert failed.status == "failed"
@@ -205,7 +206,7 @@ def test_a_changed_case_declaration_cannot_publish_a_pass(
         appended("\n", path=work / "project" / name)
         return Finished(status=0)
 
-    tools = replace(begun.tools, run=editing)
+    tools = faked(editing)
     report = reported_sync(work, begun=replace(begun, tools=tools))
     assert report.status != 0
     assert any("case declaration" in error for error in report.run.errors)

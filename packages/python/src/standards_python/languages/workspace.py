@@ -51,8 +51,9 @@ DECLARED_CORE: Final = (
 UV_SOURCES: Final = setting_path("tool", "uv", "sources")
 
 
-def workspace(context: Context) -> Path:
-    found = invoked(context, argv=("uv", "workspace", "dir"))
+@do
+def workspace(context: Context) -> Steps[Path, Never]:
+    found = yield from invoked(context, argv=("uv", "workspace", "dir"))
     root = found.stdout.decode().strip()
     return Path(root) if found.status == 0 and root else context.project
 
@@ -62,7 +63,7 @@ def lock_of(context: Context) -> Steps[Path, Never]:
     own = context.project / LOCK
     if (yield from regular(own)):
         return own
-    top = yield from offload(partial(workspace, context))
+    top = yield from workspace(context)
     return top / LOCK
 
 
@@ -70,11 +71,11 @@ def lock_of(context: Context) -> Steps[Path, Never]:
 def member_manifests(
     context: Context,
 ) -> Steps[FrozenOrderedDict[Path, Pyproject], Malformed]:
-    found = yield from offload(
-        partial(invoked, context, argv=("uv", "workspace", "list", "--paths"))
+    found = yield from invoked(
+        context, argv=("uv", "workspace", "list", "--paths")
     )
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
-    folder = yield from offload(partial(workspace, context))
+    folder = yield from workspace(context)
     top = yield from canonical(folder)
     shared = yield from offload(partial(pyproject_loaded, top))
 
@@ -117,7 +118,7 @@ def workspace_members(
 
 @do
 def shared_root(context: Context) -> Steps[Path | None, Never]:
-    folder = yield from offload(partial(workspace, context))
+    folder = yield from workspace(context)
     top = yield from canonical(folder)
     project = yield from canonical(context.project)
     return None if top == project else top
@@ -183,8 +184,9 @@ def git_pins(
     return FrozenList(pin for pin in pins if pin.name in names)
 
 
-def uv_cache(context: Context) -> str:
-    found = invoked(context, argv=("uv", "cache", "dir"))
+@do
+def uv_cache(context: Context) -> Steps[str, Never]:
+    found = yield from invoked(context, argv=("uv", "cache", "dir"))
     return found.stdout.decode().strip() if found.status == 0 else ""
 
 
@@ -224,7 +226,7 @@ def trusted_cores(
     own = yield from sourced_pyproject(context)
     found = yield from dependencies(context, own=own)
     pins = yield from git_pins(context, own=own)
-    cache = (yield from offload(partial(uv_cache, context))) if pins else ""
+    cache = (yield from uv_cache(context)) if pins else ""
     if cache:
         directory = Path(cache)
         databases = yield from sorted_paths(

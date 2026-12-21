@@ -9,8 +9,10 @@ from standards_testkit.helpers import PINS, decode_json, ok
 from standards_testkit.recorded import encoded
 from standards_testkit.recordings import Recorder, decoded, record, stale
 from standards_testkit.shells import faked
+from std import runtime
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.result import value
 
 from standards_typescript.languages.typescript import OxlintItem, OxlintReport
 from tests.cases import CASES, RECORDED
@@ -53,13 +55,16 @@ def captured(
         logs = project.parent / "logs"
         logs.mkdir()
         output = logs / "oxlint.json"
-        result = tools.run(
-            Invocation(
-                argv=FrozenList(("oxlint", check)),
-                cwd=str(project),
-                env=FrozenOrderedDict(),
-                output=str(output),
+        result = value(
+            tools.run(
+                Invocation(
+                    argv=FrozenList(("oxlint", check)),
+                    cwd=str(project),
+                    env=FrozenOrderedDict(),
+                    output=str(output),
+                )
             )
+            > runtime.run
         )
         _ = output.write_bytes(result.stdout)
         _ = (logs / "knip.json").write_bytes(result.stdout)

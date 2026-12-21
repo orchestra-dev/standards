@@ -8,7 +8,13 @@ import pytest
 from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, controlled, loadable
-from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from standards_testkit.shells import (
+    PINNED,
+    cache_at,
+    committed,
+    faked,
+    shell,
+)
 from standards_testkit.worktrees import commit_index
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -102,7 +108,7 @@ def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
                     )
                 return Finished(status=int(starting == "clean"))
             case _:
-                return AT_PINS.run(invocation)
+                return PINNED(invocation)
 
     return shell(
         project,

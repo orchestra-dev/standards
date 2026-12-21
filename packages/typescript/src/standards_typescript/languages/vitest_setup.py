@@ -16,6 +16,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
+from std.effect import Effect, settled
 from std.result import Err, Ok, Result
 lazy from std.schema import Malformed
 
@@ -83,10 +84,11 @@ def checked(
     setup: Result[OrderedSet[PurePosixPath], Malformed],
     scans: Scans,
     selected: OrderedSequence[str],
-) -> Verdict:
+) -> Effect[Verdict]:
     match setup:
         case Err(error):
-            return undecoded(context, check=RULES, error=error)
+            failure = undecoded(context, check=RULES, error=error)
+            return settled(Ok(failure))
         case Ok(paths) if not paths:
             return scanned(context, scans=scans, selected=selected)
         case _:

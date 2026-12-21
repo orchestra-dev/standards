@@ -7,7 +7,9 @@ lazy from contextlib import AbstractContextManager
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.effect import settled
 from std.record import record, stateful
+from std.result import Ok
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect, Scope
@@ -60,7 +62,11 @@ class Timing(Enum):
     REPORT = auto()
 
 
-type Launch = Callable[[Invocation], Finished]
+class Launch(Protocol):
+    @staticmethod
+    def __call__(invocation: Invocation, /) -> Effect[Finished]: ...
+
+
 type Locate = Callable[[ProgramLookup], str | None]
 type CheckWork = Effect[Verdict, Never, Scope]
 type WholeStep = Callable[[Context], CheckWork]
@@ -162,8 +168,8 @@ def unlocated(_lookup: ProgramLookup) -> None:
     return None
 
 
-def unlaunched(_invocation: Invocation) -> Finished:
-    return Finished(status=NOT_STARTED)
+def unlaunched(_invocation: Invocation) -> Effect[Finished]:
+    return settled(Ok(Finished(status=NOT_STARTED)))
 
 
 NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)

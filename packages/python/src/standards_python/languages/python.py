@@ -451,7 +451,12 @@ def ruff(
     ))
 
 
-def executed(context: Context, *, check: str, argv: Iterable[str]) -> int:
+def executed(
+    context: Context,
+    *,
+    check: str,
+    argv: Iterable[str],
+) -> Effect[int]:
     return appended(context, argv=argv, log=log_of(context, name=check))
 
 
@@ -530,15 +535,15 @@ def format_checked(
             pass
         case failure:
             return failure
-    invoke = partial(executed, context, check="format", argv=argv)
-    status = yield from offload(invoke)
+    invoke = executed(context, check="format", argv=argv)
+    status = yield from invoke
     if status or mode is Formatting.CHECK:
         return exited(status, missing=NO_UVX)
     match (yield from parameter_edits(context, mode=mode)):
         case None:
             return Verdict(status=Passed())
         case Verdict(status=Passed()):
-            return exited((yield from offload(invoke)), missing=NO_UVX)
+            return exited((yield from invoke), missing=NO_UVX)
         case failure:
             return failure
 
@@ -565,7 +570,7 @@ def formatted_text(
     *,
     path: PurePosixPath,
     text: str,
-) -> Result[str, Malformed]:
+) -> Effect[str, Malformed]:
     return piped(
         context,
         argv=(
@@ -592,14 +597,15 @@ def tool_output(context: Context, *, name: str) -> Result[str, Malformed]:
             return Err(Malformed(message=f"missing tool output {name}"))
 
 
+@std.effect.do
 def stale_ruff(
     context: Context,
     *,
     defaults: str,
     sources: OrderedSequence[PurePosixPath],
     policy: ApiPolicy,
-) -> Outcome | Verdict:
-    files = into(
+) -> std.effect.Steps[Outcome | Verdict, Never]:
+    files = yield from into(
         context,
         check="lint",
         name="ruff-files",
@@ -612,7 +618,7 @@ def stale_ruff(
     )
     if files:
         return FAILED
-    status = into(
+    status = yield from into(
         context,
         check="lint",
         name="ruff-findings.json",
@@ -700,22 +706,6 @@ def lint_configs(
     )
 
 
-def ruff_stale_of(
-    context: Context,
-    *,
-    configs: LintConfigs,
-    sources: OrderedSequence[PurePosixPath],
-) -> Outcome | Verdict:
-    if configs.defaults == configs.excepted:
-        return Outcome()
-    return stale_ruff(
-        context,
-        defaults=configs.defaults,
-        sources=sources,
-        policy=configs.policy,
-    )
-
-
 class ImportOwnership(Enum):
     REPORT = auto()
     ENFORCE = auto()
@@ -779,19 +769,31 @@ def lint_report(
     )
 
 
+@std.effect.do
 def lint_judged(
     context: Context,
     *,
     configs: LintConfigs,
     sources: OrderedSequence[PurePosixPath],
     status: int,
-) -> Outcome | Verdict:
+) -> std.effect.Steps[Outcome | Verdict, Never]:
     match lint_report(context, status=status, policy=configs.policy):
         case Verdict() as verdict:
             return verdict
         case found:
             pass
-    match ruff_stale_of(context, configs=configs, sources=sources):
+    if configs.defaults == configs.excepted:
+        return lint_outcome(
+            found.findings, status=found.status, stale=Outcome()
+        )
+    match (
+        yield from stale_ruff(
+            context,
+            defaults=configs.defaults,
+            sources=sources,
+            policy=configs.policy,
+        )
+    ):
         case Verdict() as verdict:
             return verdict
         case stale:
@@ -800,17 +802,18 @@ def lint_judged(
             )
 
 
+@std.effect.do
 def relinted(
     context: Context,
     *,
     sources: OrderedSequence[PurePosixPath],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     match lint_configs(context, sources=sources):
         case Ok(configs):
             pass
         case failure:
             return undecoded(context, check="lint", error=failure.error)
-    status = into(
+    status = yield from into(
         context,
         check="lint",
         name="ruff.json",
@@ -842,18 +845,19 @@ def relinted(
             )
 
 
+@std.effect.do
 def linted(
     context: Context,
     *,
     sources: OrderedSequence[PurePosixPath],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     match lint_configs(context, sources=sources):
         case Ok(configs):
             pass
         case failure:
             return undecoded(context, check="lint", error=failure.error)
     excepted = configs.excepted
-    status = into(
+    status = yield from into(
         context,
         check="lint",
         name="ruff.json",
@@ -867,15 +871,19 @@ def linted(
     stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
         return stop
-    match lint_judged(context, configs=configs, sources=sources, status=status):
+    match (
+        yield from lint_judged(
+            context, configs=configs, sources=sources, status=status
+        )
+    ):
         case Verdict() as verdict:
             return verdict
         case outcome:
             return told(context, check="lint", outcome=outcome)
 
 
-@do
-def types_config(context: Context) -> Steps[Path, Malformed]:
+@std.effect.do
+def types_config(context: Context) -> std.effect.Steps[Path, Malformed]:
     if configured(context, section="[tool.basedpyright]"):
         return Path(PYPROJECT)
     root = context.project
@@ -885,10 +893,10 @@ def types_config(context: Context) -> Steps[Path, Malformed]:
         pyproject=pyproject,
         extra_paths=(root / "src", root),
     )
-    kept(
+    yield from kept(
         context.logs / "pyrightconfig.json",
         text=f"{rendered}\n".encode(),
-        mode="wb",
+        mode="truncate",
     )
     return context.logs
 
@@ -901,6 +909,7 @@ def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
             return std.result.Err(failure.error)
 
 
+@std.effect.do
 def type_checked(
     context: Context,
     *,
@@ -908,16 +917,16 @@ def type_checked(
     prefix: str,
     files: OrderedSequence[PurePosixPath],
     interpreter: str | None = None,
-) -> int | Verdict:
-    match types_config(context):
-        case Ok(config):
+) -> std.effect.Steps[int | Verdict, Never]:
+    match (yield from types_config(context).merged()):
+        case Malformed() as error:
+            return undecoded(context, check=check, error=error)
+        case config:
             pass
-        case failure:
-            return undecoded(context, check=check, error=failure.error)
     python = (
         interpreter
         if interpreter is not None
-        else type_interpreter(context, check=check, prefix=prefix)
+        else (yield from type_interpreter(context, check=check, prefix=prefix))
     )
     match python:
         case Verdict():
@@ -926,7 +935,7 @@ def type_checked(
             pass
         case _:
             assert_never(python)
-    status = into(
+    status = yield from into(
         context,
         check=check,
         name=f"{prefix}basedpyright.json",
@@ -945,14 +954,15 @@ def type_checked(
     return NO_UVX if status == NOT_STARTED else status
 
 
+@std.effect.do
 def type_interpreter(
     context: Context,
     *,
     check: str,
     prefix: str,
-) -> str | Verdict:
+) -> std.effect.Steps[str | Verdict, Never]:
     environment = f"{prefix}environment"
-    probe = into(
+    probe = yield from into(
         context,
         check=check,
         name=environment,
@@ -969,12 +979,15 @@ def type_interpreter(
             return undecoded(context, check=check, error=failure.error)
 
 
+@std.effect.do
 def typed(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Verdict:
-    match type_checked(context, check="types", prefix="", files=files):
+) -> std.effect.Steps[Verdict, Never]:
+    match (
+        yield from type_checked(context, check="types", prefix="", files=files)
+    ):
         case Verdict() as verdict:
             return verdict
         case status:
@@ -998,7 +1011,7 @@ def types(
 ) -> Check:
     return Check(
         name="types",
-        run=Whole(run=partial(defer(typed), files=files))
+        run=Whole(run=partial(typed, files=files))
         if environment is ImportEnvironment.LOCKED
         else NO_LOCK,
         checkers=checkers_of(typed),
@@ -1047,8 +1060,10 @@ def pytest_report(
             return undecoded(context, check=check, error=failure.error)
 
 
-def recorder(tree: PythonTree) -> int:
-    return tree.called((tree.python, "-c", FINDS_RECORDER)).status
+@std.effect.do
+def recorder(tree: PythonTree) -> std.effect.Steps[int, Never]:
+    done = yield from tree.called((tree.python, "-c", FINDS_RECORDER))
+    return done.status
 
 
 @std.effect.do
@@ -1095,12 +1110,12 @@ def pytested(
     if context.audit_pytest is not None:
         tools = replace(context.tools, run=context.audit_pytest)
         auditing = replace(tree, context=replace(context, tools=tools))
-        done = yield from offload(partial(auditing.pytest, flags, log=log))
+        done = yield from auditing.pytest(flags, log=log)
         status = done.status
-    elif (yield from offload(partial(recorder, tree))) == 0:
+    elif (yield from recorder(tree)) == 0:
         status = yield from recording_run(tree, arguments=flags, log=log)
     else:
-        done = yield from offload(partial(tree.pytest, flags, log=log))
+        done = yield from tree.pytest(flags, log=log)
         status = done.status
     contents = yield from mapped_report(tree, report)
     if status == NOT_STARTED:
@@ -1117,13 +1132,14 @@ def pytested(
     return Unfound(failed=verdict) if status == USAGE_ERROR else verdict
 
 
+@std.effect.do
 def uncollected(
     tree: PythonTree,
     *,
     selected: OrderedSequence[str],
-) -> FrozenList[str] | Verdict:
+) -> std.effect.Steps[FrozenList[str] | Verdict, Never]:
     files = FrozenOrderedSet(map(test_file, selected))
-    done = tree.pytest((*RELEASE, "--collect-only", *files))
+    done = yield from tree.pytest((*RELEASE, "--collect-only", *files))
     match done.status:
         case 0 | 5:
             listed = done.stdout.decode(errors="replace")
@@ -1178,7 +1194,7 @@ def collected_run(
     selected: OrderedSequence[str],
     failed: Verdict,
 ) -> std.effect.Steps[Verdict, OSError, Scope]:
-    match (yield from offload(partial(uncollected, tree, selected=selected))):
+    match (yield from uncollected(tree, selected=selected)):
         case Verdict() as verdict:
             return verdict
         case lost:
@@ -1353,14 +1369,15 @@ def mutated(
             return verdict
 
 
+@std.effect.do
 def mutation_command(
     tree: PythonTree,
     argv: Iterable[str],
     *,
     log: Path,
     env: OrderedMapping[str, str] = NO_ENVIRONMENT,
-) -> int:
-    done = tree.called(
+) -> std.effect.Steps[int, Never]:
+    done = yield from tree.called(
         argv,
         paths=(PREPARE.parent,),
         env=FrozenOrderedDict.of(env)
@@ -1369,7 +1386,7 @@ def mutation_command(
         }),
         streams=MergedStreams(),
     )
-    kept(log, text=done.stdout)
+    yield from kept(log, text=done.stdout)
     return done.status
 
 
@@ -1388,13 +1405,10 @@ def mutated_in(
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
     log = log_of(context, name="mutation")
-    probe = yield from offload(
-        partial(
-            mutation_command,
-            tree,
-            (tree.python, "-c", FORK),
-            log=log,
-        )
+    probe = yield from mutation_command(
+        tree,
+        (tree.python, "-c", FORK),
+        log=log,
     )
     stop = stopped(probe, missing=failed_start(), failure=NO_FORK)
     if stop is not None:
@@ -1470,16 +1484,13 @@ def tried_mutants(
             coverage=coverage,
         ),
     )
-    status = yield from offload(
-        partial(
-            mutation_command,
-            tree,
-            argv,
-            log=run_log,
-            env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
-            if killers is not None
-            else FrozenOrderedDict(),
-        )
+    status = yield from mutation_command(
+        tree,
+        argv,
+        log=run_log,
+        env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
+        if killers is not None
+        else FrozenOrderedDict(),
     )
 
     return MutationTrial(
@@ -1507,7 +1518,7 @@ def generated_mutants(
         *unmutated,
     )
     log = log_of(context, name="mutation")
-    if (yield from offload(partial(mutation_command, tree, argv, log=log))):
+    if (yield from mutation_command(tree, argv, log=log)):
         return FAILED
     match (yield from types_filtered(tree).merged()):
         case None:
@@ -1560,7 +1571,7 @@ def prepare_mutations(
         ),
     )
     log = log_of(context, name="mutation")
-    if (yield from offload(partial(mutation_command, tree, argv, log=log))):
+    if (yield from mutation_command(tree, argv, log=log)):
         return FAILED
     discovered = yield from prepared()
     return (
@@ -1579,8 +1590,7 @@ def types_filtered(
     sources = yield from scanned_sources(context.logs)
     if not sources:
         return None
-    check_types = partial(
-        type_checked,
+    check_types = type_checked(
         replace(context, project=tree.project),
         check="mutation",
         prefix="mutants-",
@@ -1589,7 +1599,7 @@ def types_filtered(
         ),
         interpreter=tree.python,
     )
-    match (yield from offload(check_types)):
+    match (yield from check_types):
         case Verdict() as verdict:
             return verdict
         case _:
@@ -1974,12 +1984,13 @@ def rule_project(
     return project, role
 
 
+@std.effect.do
 def scanned(
     context: Context,
     *,
     files: Iterable[PurePosixPath],
     selected: Iterable[str],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     match rule_project(context):
         case Ok((project, project_kind)):
             pass
@@ -1996,7 +2007,7 @@ def scanned(
             return verdict
         case _:
             pass
-    report = scanning.ast_grep_report(context, scans=scans)
+    report = yield from scanning.ast_grep_report(context, scans=scans).merged()
     match report:
         case Verdict() as verdict:
             return verdict
@@ -2019,7 +2030,10 @@ def scanned(
         owned=owned,
         policy=policy,
     )
-    return ruled(context, check="rules", judge=judge)
+    verdict = yield from offload(
+        partial(ruled, context, check="rules", judge=judge)
+    )
+    return verdict
 
 
 @std.effect.do
@@ -2178,21 +2192,18 @@ def overlaps_checked(
     *,
     prepared: OrderedMapping[PurePosixPath, failure_probes.Overlay],
 ) -> std.effect.Steps[FrozenList[failure_overlap.Candidate], Malformed, Scope]:
-    config = yield from offload(partial(types_config, context))
+    config = yield from types_config(context)
     path = (
         context.project / config
         if config == Path(PYPROJECT)
         else config / "pyrightconfig.json"
     )
     name = "failure-overlap-environment"
-    status = yield from offload(
-        partial(
-            into,
-            context,
-            check=FAILURE_OVERLAP,
-            name=name,
-            argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
-        )
+    status = yield from into(
+        context,
+        check=FAILURE_OVERLAP,
+        name=name,
+        argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
     )
     if status:
         yield from Err(
@@ -2498,8 +2509,13 @@ def shell_import_findings(context: Context) -> Steps[Outcome, Malformed]:
     return shell_architecture.inspect_shell(manifest, sources=sources)
 
 
-def imports_checked(context: Context, *, argv: OrderedSequence[str]) -> Verdict:
-    status = appended(
+@std.effect.do
+def imports_checked(
+    context: Context,
+    *,
+    argv: OrderedSequence[str],
+) -> std.effect.Steps[Verdict, Never]:
+    status = yield from appended(
         context,
         argv=argv,
         log=log_of(context, name="imports"),
@@ -2534,7 +2550,7 @@ def imports(
     staged = isinstance(parsed, Ok) and bool(
         shell_containers(parsed.value.tools.import_linter)
     )
-    step = partial(defer(imports_checked), argv=argv)
+    step = partial(imports_checked, argv=argv)
     return FrozenList((
         Check(
             name="imports",
@@ -2589,7 +2605,7 @@ def declared_checks(
         defer(policies.policed),
         standard=STANDARD_POLICY,
     )
-    scan = partial(defer(scanned), files=paths)
+    scan = partial(scanned, files=paths)
     return FrozenList((
         *(
             rewriting(check, files=paths)
@@ -2619,12 +2635,12 @@ def declared_checks(
         ),
         Check(
             name="lint",
-            run=Whole(run=partial(defer(linted), sources=paths)),
+            run=Whole(run=partial(linted, sources=paths)),
             checkers=checkers_of(linted),
             units=units.LINT,
             tools=FrozenList(("RUFF",)),
             shipped=shipped,
-            fix=Whole(run=partial(defer(relinted), sources=paths)),
+            fix=Whole(run=partial(relinted, sources=paths)),
         ),
         types(context, environment=environment, files=paths),
         *tests(context, environment=environment),
@@ -2732,7 +2748,7 @@ LANGUAGE: Final = Package(
     toolchain=toolchain,
     teaching=teaching,
     cores=profiles.core_settings,
-    explore=exploration,
+    explore=defer(exploration),
     formatter=Formatter(
         pin="RUFF",
         configs=FrozenList((PYPROJECT.as_posix(),)),

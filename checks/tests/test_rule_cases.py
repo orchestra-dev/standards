@@ -5,11 +5,13 @@ from standards_testkit.helpers import PINS
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
+from std.result import value
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.languages.rule_cases import cased, rule_cases
@@ -52,7 +54,9 @@ def test_rule_cases_test_the_selected_rules_of_each_config(
     )
     _ = (given.logs / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
-    assert cased(given, selected=FrozenList(chosen)) == Verdict(
+    assert value(
+        cased(given, selected=FrozenList(chosen)) > runtime.run
+    ) == Verdict(
         status=Failed(),
         passed=FrozenOrderedSet(chosen[:2]),
     )
@@ -62,12 +66,14 @@ def test_rule_cases_test_the_selected_rules_of_each_config(
         f"{tested.format('a')} --filter ^(?:x\\.y|w)$",
         f"{tested.format('b')} --filter ^(?:z)$",
     ]
-    assert cased(given, selected=FrozenList(chosen[:2])) == Verdict(
-        status=Passed()
-    )
+    assert value(
+        cased(given, selected=FrozenList(chosen[:2])) > runtime.run
+    ) == Verdict(status=Passed())
     unavailable = faked(printed(status=NOT_STARTED))
     missing = context(root, tools=unavailable)
-    assert cased(missing, selected=FrozenList(chosen)) == Verdict(
+    assert value(
+        cased(missing, selected=FrozenList(chosen)) > runtime.run
+    ) == Verdict(
         status=Skipped(
             reason=Reason(text="uvx not installed", fix="install uvx"),
         ),
@@ -110,7 +116,9 @@ def test_rule_cases_fail_each_rule_without_a_note_or_a_known_topic(
         "a/rules/odd.yml",
         "a/rules/quiet.yml",
     )
-    assert cased(given, selected=FrozenList(selected)) == Verdict(
+    assert value(
+        cased(given, selected=FrozenList(selected)) > runtime.run
+    ) == Verdict(
         status=Failed(),
         passed=FrozenOrderedSet(("a/rules/kept.yml", "a/rules/quiet.yml")),
     )

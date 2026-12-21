@@ -41,7 +41,7 @@ def exceptions(given: Context) -> Check:
         defer(policed),
         standard=python.STANDARD_POLICY,
     )
-    scan = partial(defer(python.scanned), files=())
+    scan = partial(python.scanned, files=())
     first, *_ = repository_checks(
         given,
         policy=policy,

@@ -61,6 +61,7 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
+from std import runtime
 from std.codec import JsonValue
 from std.collections import (
     FrozenList,
@@ -69,7 +70,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
-from std.result import Err, Ok
+from std.result import Err, Ok, raised
 from std.schema import Malformed
 lazy from checks.plan.declaration import Check
 
@@ -382,7 +383,7 @@ def root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def tools(root: Path) -> Path:
-    tools_folder(given(root)).mkdir(parents=True)
+    raised(tools_folder(given(root)) > runtime.run).mkdir(parents=True)
     return root
 
 
@@ -716,7 +717,10 @@ def test_exceptions_read_the_oxlint_configs_a_project_config_resolves_to(
     assert generated == inspection.as_posix()
     log = (tools.parent / "logs/exceptions.log").read_text(encoding="utf-8")
     assert "oxlint said no" in log
-    assert FrozenList(tools_folder(given(tools)).iterdir()) == ()
+    assert (
+        FrozenList(raised(tools_folder(given(tools)) > runtime.run).iterdir())
+        == ()
+    )
 
 
 def test_exceptions_print_the_project_config_then_the_standard(
@@ -732,7 +736,10 @@ def test_exceptions_print_the_project_config_then_the_standard(
     run = fullmatch(r"\S+ \S+ (\S+) \S+   --print-config -c \1", standard)
     assert run is not None
     assert run.group(1).endswith("/oxlint.config.ts")
-    assert FrozenList(tools_folder(given(tools)).iterdir()) == ()
+    assert (
+        FrozenList(raised(tools_folder(given(tools)) > runtime.run).iterdir())
+        == ()
+    )
 
 
 def test_exceptions_validate_the_inspection_when_oxlint_cannot_load(
@@ -865,7 +872,10 @@ def test_lint_reports_the_problems_in_oxlint_json(tools: Path) -> None:
     generated = tools / "node_modules/.cache/standards/oxlint.config.mjs"
     assert "typeAware: false" in generated.read_text(encoding="utf-8")
     assert shells.recorded(tools, name="linted") == ("/tools/tsgolint",)
-    assert FrozenList(tools_folder(given(tools)).iterdir()) == ()
+    assert (
+        FrozenList(raised(tools_folder(given(tools)) > runtime.run).iterdir())
+        == ()
+    )
 
 
 def test_lint_fails_naming_what_oxlint_printed_when_it_is_no_report(
@@ -2111,17 +2121,22 @@ def shaping(invocation: Invocation) -> Finished:
 
 def test_skill_examples_take_the_shape_oxfmt_gives_them(tools: Path) -> None:
     given = nowhere(tools, shells.faked(shaping))
-    shaped = formatted_text(
-        given,
-        path=EXAMPLES_PATH,
-        text="```ts\n\tx;\n```\n",
+    shaped = (
+        formatted_text(
+            given,
+            path=EXAMPLES_PATH,
+            text="```ts\n\tx;\n```\n",
+        )
+        > runtime.run
     )
     assert shaped == Ok("```ts\n  x;\n```\n")
 
 
 def test_skill_examples_wait_for_node(root: Path) -> None:
     given = nowhere(root, shells.faked(shaping, "node"))
-    shaped = formatted_text(given, path=EXAMPLES_PATH, text="x;\n")
+    shaped = (
+        formatted_text(given, path=EXAMPLES_PATH, text="x;\n") > runtime.run
+    )
     assert shaped == Err(
         Malformed(message="node not installed; fix: install Node"),
     )

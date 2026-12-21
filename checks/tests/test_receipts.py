@@ -7,7 +7,13 @@ import pygit2
 import pytest
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable, recorded_in
-from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from standards_testkit.shells import (
+    PINNED,
+    cache_at,
+    committed,
+    faked,
+    shell,
+)
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.cli import commanded
@@ -54,7 +60,7 @@ def subject(
                     _ = (project / "main.py").write_text("VALUE = 3\n")
                 return Finished(status=int(name == "test" and mode == "fail"))
             case _:
-                return AT_PINS.run(invocation)
+                return PINNED(invocation)
 
     checks = FrozenList(
         Check(
