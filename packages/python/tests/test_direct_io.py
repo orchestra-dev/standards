@@ -1027,3 +1027,40 @@ def test_direct_metadata_reads_keep_link_and_failure_policy(
     assert "path >> file_stat(follow_symlinks=False)" in finding.message
     assert "path >> file_size" in finding.message
     assert "OSError" in finding.message
+
+
+@pytest.mark.parametrize(
+    ("acquisition", "cleanup"),
+    FrozenList((
+        ("make()", "shutil.rmtree"),
+        ("lock(fd, flags)", "LOCK_UN"),
+        ("launch(path, argv, env)", "waitpid"),
+        ("Thread(target=work).start()", "join"),
+        ("start(argv)", "reap"),
+        ("open(path)", "with"),
+        ("connect(path)", "closing"),
+    )),
+)
+def test_runtime_ownership_names_the_cleanup_it_must_implement(
+    acquisition: str,
+    cleanup: str,
+) -> None:
+    source = f"""\
+from fcntl import flock as lock
+from os import posix_spawn as launch
+from sqlite3 import connect
+from subprocess import Popen as start
+from tempfile import mkdtemp as make
+from threading import Thread
+def acquire():
+    return {acquisition}
+"""
+    (finding,) = checked(source, scope=RuleScope(role="runtime")).findings
+    assert finding.rule == "acquire-in-with"
+    assert cleanup in finding.message
+    assert "std." not in finding.message
+    assert "key.managed" not in finding.message
+    assert "cannot see" in finding.message
+    assert any(
+        item.rule == "acquire-in-with" for item in checked(source).findings
+    )
