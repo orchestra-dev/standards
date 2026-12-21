@@ -1064,3 +1064,18 @@ def acquire():
     assert any(
         item.rule == "acquire-in-with" for item in checked(source).findings
     )
+
+
+def test_read_text_guidance_preserves_the_callers_text_contract() -> None:
+    source = (
+        "from pathlib import Path\n"
+        "def read_config(source: Path):\n"
+        "    return source.read_text(encoding='utf-8')\n"
+    )
+    (finding,) = checked(source).findings
+    assert finding.rule == "direct-io"
+    assert "source >> read(str)" in finding.message
+    assert "std.files.file_lines(source)" in finding.message
+    assert "line endings" in finding.message
+    assert "Malformed" in finding.message
+    assert "OSError" in finding.message

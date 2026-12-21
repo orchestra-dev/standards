@@ -328,6 +328,7 @@ APIS: Final = FrozenOrderedSet((
         for operation in operations
     ),
 ))
+FILE_LINES: Final = "std.files.file_lines"
 ALTERNATIVES: Final = FrozenOrderedDict.of({
     "pathlib.Path.read_bytes": "source >> read(bytes)",
     "pathlib.Path.write_bytes": "data >> write(bytes) >> target",
@@ -382,7 +383,13 @@ def advice(api: str) -> str:
 def fallback(api: str) -> str:
     match api:
         case _ if api == f"{PATH_TYPE}.read_text":
-            return f"use `source >> read(str)` or `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
+            return (
+                "for UTF-8 use `source >> read(str)` to keep the whole text."
+                f" Use `{FILE_LINES}(source)` to stream lines without their"
+                " line endings. Handle `OSError` and `Malformed`. Preserve"
+                " any custom encoding, newline conversion or error handling"
+                " in the adapter"
+            )
         case _ if api == SQLITE:
             return DATABASE
         case _:

@@ -396,6 +396,7 @@ from std.effect import Effect, Steps, do
 from std.files import (
     ensured_directory,
     exclusive,
+    file_lines,
     locked,
     read,
     resolved_path,
@@ -405,8 +406,9 @@ from std.files import (
 )
 from std.record import record
 from std.result import Ok
-from std.stream import step
+from std.stream import Stream, step
 lazy from std.collections import FrozenList, OrderedSequence
+lazy from std.schema import Malformed
 
 
 @final
@@ -443,6 +445,10 @@ def clear_report(report: Path) -> Steps[Path, OSError]:
     return report
 
 
+def labels(path: Path) -> Stream[str, OSError | Malformed]:
+    return file_lines(path) >> str.strip
+
+
 def required_input(path: Path) -> Effect[Path, OSError]:
     return blocking.call(partial(path.resolve, strict=True), catching=OSError)
 
@@ -464,7 +470,7 @@ from sqlite3 import Connection, DataError, Error, connect
 from typing import Final, final
 lazy from collections.abc import Generator
 
-from std.capabilities import capability
+from std.capabilities import Capability, capability
 from std.effect import Effect, Scope, entered
 from std.result import catching
 from std.stream import Stream, step, streamed
@@ -499,7 +505,7 @@ def count_rows(connection: Connection) -> int:
 
 
 @step
-def summary(_: Path) -> Effect[int, Error, Database]:
+def summary(_: Path) -> Effect[int, Error, Capability[Connection, Database]]:
     return db >> count_rows
 
 
@@ -521,7 +527,7 @@ def contains(connection: Connection, *, item: int) -> bool:
 
 
 @step
-def exists(item: int) -> Effect[bool, Error, Database]:
+def exists(item: int) -> Effect[bool, Error, Capability[Connection, Database]]:
     return db >> partial(contains, item=item)
 
 
@@ -533,7 +539,7 @@ MANAGED: Final = """\
 from typing import Final, final
 lazy from collections.abc import Callable
 
-from std.capabilities import capability
+from std.capabilities import Capability, capability
 from std.effect import Effect, Steps, do
 from std.record import record
 
@@ -548,7 +554,7 @@ key: Final = capability(Connection)
 
 
 @do
-def work() -> Steps[int, OSError, Connection]:
+def work() -> Steps[int, OSError, Capability[Connection, Connection]]:
     connection = yield from key
     return connection.port
 

@@ -13,7 +13,7 @@ from standards_python.rules import std_api
 from standards_python.rules.catalog import HOST_FILESYSTEM_PATH
 from standards_python.rules.data_index import PATH_TYPES
 from standards_python.rules.declared_types import value_type
-from standards_python.rules.direct_io import OS_PATH, PATH_METHODS
+from standards_python.rules.direct_io import FILE_LINES, OS_PATH, PATH_METHODS
 from standards_python.rules.record_fields import NO_DECORATORS, qualified
 from standards_python.rules.source import Finding, guided_finding
 
@@ -79,7 +79,7 @@ FILES: Final = (
         "shutil.rmtree",
         *std_api.METADATA,
         "std.files.renamed",
-        "std.stream.file_lines",
+        FILE_LINES,
         *(f"{module}.{name}" for module in PATH_MODULES for name in OS_PATH),
     ))
 )

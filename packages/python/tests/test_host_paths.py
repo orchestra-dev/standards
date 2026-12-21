@@ -17,7 +17,7 @@ import os
 from pathlib import Path, PurePosixPath as TreeName, PureWindowsPath
 from std.files import read as load, write, file_stat, resolved_path
 from std.files import file_kind as kind, file_size, file_stat as metadata
-from std.files import published
+from std.files import file_lines as rows, published
 from std.stream import streamed
 from std.codec import Json
 import std.files as files
@@ -45,6 +45,8 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
         "file_stat(rule.config, follow_symlinks=False)",
         "files.renamed(root, to=name)",
         "files.renamed(name, to=root)",
+        "files.file_lines(name)",
+        "rows(rule.config, block_size=512)",
         "name >> (load(bytes) >> decode(Utf8))",
         "name >> (load(bytes) >> write(bytes) >> root)",
         "name >> resolved_path",
@@ -100,6 +102,8 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
         "root / rule.config >> load(bytes)",
         "root / name >> file_stat(follow_symlinks=False)",
         "root / name >> kind",
+        "files.file_lines(root / name)",
+        "rows(root / rule.config, block_size=512)",
         "streamed(paths) >> file_size",
         "published[write(bytes)](file_size)",
         "root >> identify",
