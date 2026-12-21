@@ -25,6 +25,7 @@ from librarian.core.dependencies import (
 )
 from librarian.core.hermetic import EnvironmentFailed
 from librarian.core.keys import (
+    GraphChanged,
     IndexBehind,
     IndexerMissing,
     InterpreterLags,
@@ -220,6 +221,10 @@ def unopened(project: Path, *, failed: KeyingRefused) -> str:
     match failed:
         case InvalidPath() | DuplicatePackage():
             fix = "repair the path or package librarian names"
+        case GraphChanged():
+            fix = (
+                "wait for checkout edits to finish and run `librarian refresh`"
+            )
         case IndexBehind() | DependencyBehind():
             fix = "let librarian reindex the files it names"
         case NoIndex() | IndexerMissing() | DependencyUnindexed():
