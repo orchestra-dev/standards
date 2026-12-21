@@ -11,7 +11,7 @@ members = [
     "standards-testkit",
     "standards-typescript",
 ]
-overrides = [{ name = "std", extras = ["shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" }]
+overrides = [{ name = "std", extras = ["shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" }]
 
 [[package]]
 name = "actionlint-py"
@@ -149,7 +149,7 @@ requires-dist = [
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "shellcheck-py" },
     { name = "standards-cli", editable = "packages/cli" },
-    { name = "std", extras = ["shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" },
+    { name = "std", extras = ["shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" },
     { name = "tomli-w", specifier = ">=1.2" },
 ]
 
@@ -753,7 +753,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" }]
+requires-dist = [{ name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -799,7 +799,7 @@ requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=8acc547f7074590d33e854f97805d9cbf8471b63" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-css", specifier = ">=0.25.0" },
     { name = "tree-sitter-html", specifier = ">=0.23.2" },
@@ -852,7 +852,7 @@ requires-dist = [
     { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=8acc547f7074590d33e854f97805d9cbf8471b63" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "standards-cli", editable = "packages/cli" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-rust", specifier = ">=0.24.2" },
@@ -899,7 +899,7 @@ requires-dist = [
     { name = "hypothesis" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" },
 ]
 
 [package.metadata.requires-dev]
@@ -941,7 +941,7 @@ dev = [
 requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-typescript", specifier = ">=0.23.2" },
 ]
@@ -961,7 +961,7 @@ dev = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=0f38cbb4d739a7ca51c63d20212195625ab7c694#0f38cbb4d739a7ca51c63d20212195625ab7c694" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=edaa059a6dacdea0a1da695b3004513f3f8194c0#edaa059a6dacdea0a1da695b3004513f3f8194c0" }
 dependencies = [
     { name = "anyio" },
 ]
