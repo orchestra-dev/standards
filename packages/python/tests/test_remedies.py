@@ -36,6 +36,7 @@ from standards_python.rules.catalog import (
     COLLECTION_PIPELINE,
     COMPOSE_FORWARDED_STEPS,
     DEPENDENT_COMMANDS,
+    DIRECT_IO,
     ENUM_MEMBER_SET,
     HOST_FILESYSTEM_PATH,
     IGNORED_COMPREHENSION,
@@ -70,6 +71,7 @@ from tests.remedies import (
     QUEUE_BEFORE,
     REWRITES,
     SCHEDULED,
+    SCOPED_DATABASE,
     rule_path,
 )
 
@@ -166,6 +168,10 @@ def passing_examples() -> OrderedMapping[str, Example]:
         (
             rule_path(HOST_FILESYSTEM_PATH),
             Example(rule=HOST_FILESYSTEM_PATH, code=FILE_STEPS),
+        ),
+        (
+            rule_path(DIRECT_IO),
+            Example(rule=DIRECT_IO, code=SCOPED_DATABASE),
         ),
         (
             rule_path(ACQUIRE_IN_WITH),

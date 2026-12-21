@@ -33,6 +33,7 @@ from ast import (
     Yield,
     iter_child_nodes,
     keyword,
+    withitem,
 )
 from dataclasses import replace
 from enum import Flag, auto
@@ -53,7 +54,7 @@ from std.collections import (
 )
 from std.record import stateful
 from std.result import Ok
-lazy from std.collections import OrderedSequence
+lazy from std.collections import OrderedSequence, OrderedSet
 
 from standards_python.rules import command_io, file_writes, runtime_inputs
 from standards_python.rules.catalog import (
@@ -116,8 +117,22 @@ ACQUIRE: Final = (
     " manager that closes it, or bind the acquisition and release with"
     " `key.managed(acquire, release)(argument)(work)` from `std.capabilities`"
 )
+SQLITE: Final = "sqlite3.connect"
+DATABASE: Final = (
+    "a transaction leaves the connection open. Yield the connection from a"
+    " synchronous `@contextmanager` inside `with closing(connect(path)) as connection`."
+    " Return `entered(partial(database, path), catching=Error)` from `acquire`"
+    " for typed opening errors. Wrap queries with `@catching(Error)` from `std.result`."
+    " Bind `db = capability(Database, Connection)`. Use `read_summary = db[acquire](summary)`"
+    " in `path >> read_summary >> publish` to close before publication."
+    " For one connection per subscription use `during = db.built_by(acquire(path))`"
+    " and `during(streamed(ids) >> exists)`. Exhaustion, failure, early stop and"
+    " cancellation release it. Keep queries and cleanup on the opening thread."
+    " These calls block that thread. If blocking is unacceptable, run the entire"
+    " lifetime on one worker. Separate dispatches can switch threads"
+)
 LIFETIME: Final = Guided(
-    note=f"{ACQUIRE}. For a POSIX spawn, {SPAWN_GUIDANCE}",
+    note=f"{ACQUIRE}. For a POSIX spawn, {SPAWN_GUIDANCE}. For SQLite, {DATABASE}",
     topic=Topic.CONTROL_FLOW,
 )
 COLLABORATOR: Final = Guided(
@@ -293,7 +308,7 @@ APIS: Final = FrozenOrderedSet((
     *BUILTINS.values(),
     *COMMAND_APIS,
     "io.open",
-    "sqlite3.connect",
+    SQLITE,
     *(
         f"{module}.{operation}"
         for module, operations in (
@@ -353,7 +368,17 @@ def advice(api: str) -> str:
         return f"use `{alternative}` or {EFFECT.note}"
     if api == f"{PATH_TYPE}.read_text":
         return f"use `source >> read(str)` or `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
-    return EFFECT.note
+    return DATABASE if api == SQLITE else EFFECT.note
+
+
+def bypass(api: str) -> str:
+    match api:
+        case _ if api == SQLITE:
+            return "`sqlite3.connect` opens a blocking connection outside a closing provider"
+        case _ if api in COMMAND_APIS:
+            return f"`{api}` bypasses std command execution"
+        case _:
+            return f"`{api}` does I/O outside an async body"
 
 
 def diagnostic(
@@ -364,17 +389,10 @@ def diagnostic(
     note: str,
 ) -> Finding:
     guidance = replace(EFFECT, note=note)
-    return replace(
-        guided_finding(
-            node,
-            rule=DIRECT_IO,
-            message=f"`{api}` bypasses std command execution"
-            if api in COMMAND_APIS
-            else f"`{api}` does I/O outside an async body",
-            guide=guidance,
-        ),
-        item=item_at(names),
+    found = guided_finding(
+        node, rule=DIRECT_IO, message=bypass(api), guide=guidance
     )
+    return replace(found, item=item_at(names))
 
 
 type Judge = Callable[[AST, Scope], Iterator[Finding]]
@@ -428,6 +446,7 @@ class Scope:
     execution: Execution = Execution.SYNC
     outside_class: Bindings | None = None
     owned: FrozenOrderedSet[Call] = FrozenOrderedSet[Call]()
+    providers: FrozenOrderedSet[Call] = FrozenOrderedSet[Call]()
     method: bool = False
 
     def lexical_parent(self) -> Bindings:
@@ -462,10 +481,12 @@ def scan_function(
         method=scope.method
         or (scope.outside_class is not None and not factory(node, scope=scope)),
     )
+    managed = FrozenOrderedSet(manager_owned(node, header=scope, body=body))
+    providers = closing_providers(
+        node, header=scope, body=body, managed=managed
+    )
     scoped = replace(
-        body,
-        owned=body.owned
-        | FrozenOrderedSet(manager_owned(node, header=scope, body=body)),
+        body, owned=body.owned | managed, providers=FrozenOrderedSet(providers)
     )
     for statement in node.body:
         yield from scan(statement, scope=scoped)
@@ -620,14 +641,23 @@ def judge_io(
             api = resolved(callee, bindings=scope.bindings)
         case _:
             return
-    if api in COMMAND_APIS:
-        note = command_io.recommendation(
-            node, api=api, bindings=scope.bindings, site=commands.get(node)
-        )
-        yield diagnostic(node, api=api, names=scope.names, note=note)
-        return
-    if Execution.ASYNC in scope.execution or api not in APIS:
-        return
+    match api:
+        case _ if api in COMMAND_APIS:
+            note = command_io.recommendation(
+                node, api=api, bindings=scope.bindings, site=commands.get(node)
+            )
+            yield diagnostic(node, api=api, names=scope.names, note=note)
+            return
+        case _ if api == SQLITE:
+            if node not in scope.providers:
+                yield diagnostic(
+                    node, api=api, names=scope.names, note=DATABASE
+                )
+            return
+        case _ if Execution.ASYNC in scope.execution or api not in APIS:
+            return
+        case _:
+            pass
     if (site := writes.get(node)) and (
         note := file_writes.recommendation(
             site, call=node, bindings=scope.bindings
@@ -677,7 +707,6 @@ def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
             return
 
 
-SQLITE: Final = "sqlite3.connect"
 DIRECTORY: Final = "tempfile.mkdtemp"
 SPAWNS: Final = FrozenOrderedSet(("os.posix_spawn", "os.posix_spawnp"))
 FLOCK: Final = "fcntl.flock"
@@ -861,6 +890,62 @@ def acquired(node: stmt, *, bindings: Bindings) -> tuple[str, Call] | None:
             return None
 
 
+def transaction(items: OrderedSequence[withitem], *, name: str) -> bool:
+    match items:
+        case [withitem(context_expr=Name(id=target), optional_vars=None)]:
+            return target == name
+        case _:
+            return False
+
+
+def provided_connection(statement: stmt, *, bindings: Bindings) -> Call | None:
+    match statement:
+        case With(
+            items=[
+                withitem(context_expr=opening, optional_vars=Name(id=name)),
+                *rest,
+            ],
+            body=steps,
+        ):
+            pass
+        case _:
+            return None
+    if rest and not transaction(FrozenList(rest), name=name):
+        return None
+    match steps:
+        case [With(items=items, body=nested)] if transaction(
+            FrozenList(items), name=name
+        ):
+            steps = nested
+        case _:
+            pass
+    if yields_resource(FrozenList(steps), name=name):
+        return owned_call(opening, bindings=bindings)
+    return None
+
+
+def closing_providers(
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    header: Scope,
+    body: Scope,
+    managed: OrderedSet[Call],
+) -> Iterator[Call]:
+    match node:
+        case FunctionDef() if any(
+            reference(decorator, bindings=header.bindings)
+            == "contextlib.contextmanager"
+            for decorator in node.decorator_list
+        ):
+            pass
+        case _:
+            return
+    yield from managed
+    for statement in node.body:
+        if call := provided_connection(statement, bindings=body.bindings):
+            yield call
+
+
 def manager_owned(
     node: FunctionDef | AsyncFunctionDef,
     *,
@@ -937,8 +1022,9 @@ def judge_acquisition(
     if api == SQLITE:
         message = "`sqlite3.connect` has no scope that closes the connection"
         note = (
-            "use `with contextlib.closing(sqlite3.connect(...))` or bind"
-            " `sqlite3.connect` and `sqlite3.Connection.close` with `key.managed`"
+            "use `with contextlib.closing(sqlite3.connect(...))` for explicit ownership."
+            " A transaction alone leaves the connection open. For a raw pair use"
+            " `key.managed(acquire, release)(argument)(work)`"
         )
     elif api in CONTEXT_ACQUISITIONS or api in CLEANUP:
         message = f"`{api}` acquires a resource outside its cleanup scope"

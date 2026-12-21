@@ -32,6 +32,135 @@ def checked(
     )
 
 
+DATABASE: Final = """\
+from contextlib import closing as close, contextmanager as manager
+from functools import partial
+from sqlite3 import Error, connect as open_db
+from std.effect import entered
+
+@manager
+def database(path):
+    with close(open_db(path)) as connection:
+        yield connection
+
+def acquire(path):
+    return entered(partial(database, path), catching=Error)
+"""
+
+
+def test_a_closing_connection_provider_can_be_entered_synchronously() -> None:
+    assert checked(DATABASE).findings == ()
+    explicit = DATABASE.replace(
+        "with close(open_db(path)) as connection:\n        yield connection",
+        """connection = open_db(path)
+    try:
+        yield connection
+    finally:
+        connection.close()""",
+    )
+    assert not FrozenList(
+        issue
+        for issue in checked(explicit).findings
+        if issue.rule in {"acquire-in-with", "direct-io"}
+    )
+
+
+@pytest.mark.parametrize(
+    "transaction",
+    FrozenList((
+        "as connection, connection:\n        yield connection",
+        "as connection:\n        with connection:\n            yield connection",
+    )),
+)
+def test_a_transaction_inside_a_closing_provider_is_safe(
+    transaction: str,
+) -> None:
+    source = DATABASE.replace(
+        "as connection:\n        yield connection", transaction
+    )
+    assert checked(source).findings == ()
+
+
+@pytest.mark.parametrize(
+    "manager",
+    FrozenList((
+        DATABASE.replace("@manager", "@other"),
+        DATABASE.replace(
+            "as connection:", "as connection, other as connection:"
+        ),
+        DATABASE.replace(
+            "yield connection",
+            "with other as connection:\n            yield connection",
+        ),
+        DATABASE.replace(
+            "contextmanager as manager", "asynccontextmanager as manager"
+        ).replace("def database", "async def database"),
+        DATABASE.replace("yield connection", "yield other"),
+        DATABASE.replace(
+            "yield connection", "connection = other\n        yield connection"
+        ),
+        DATABASE.replace("@manager\n", ""),
+        DATABASE.replace("yield connection", "yield open_db(path)"),
+    )),
+)
+def test_only_a_yielded_owned_synchronous_connection_is_a_provider(
+    manager: str,
+) -> None:
+    actual = checked(manager)
+    assert any(item.rule == "direct-io" for item in actual.findings)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    FrozenList((
+        "return open_db(path)",
+        "with open_db(path) as db:\n        yield db",
+    )),
+)
+@pytest.mark.parametrize("prefix", FrozenList(("", "async ")))
+def test_a_transaction_cannot_close_a_connection(
+    statement: str,
+    prefix: str,
+) -> None:
+    source = f"""from sqlite3 import connect as open_db
+{prefix}def work(path):
+    {statement}
+"""
+    found = checked(source).findings
+    assert FrozenOrderedSet(item.rule for item in found) == FrozenOrderedSet((
+        "direct-io",
+        "acquire-in-with",
+    ))
+    (ownership,) = (item for item in found if item.rule == "acquire-in-with")
+    assert "closing" in ownership.message
+    assert "key.managed(acquire, release)(argument)(work)" in ownership.message
+    (io,) = (item for item in found if item.rule == "direct-io")
+    assert "db[acquire](summary)" in io.message
+    assert "db.built_by(acquire(path))" in io.message
+    assert "catching=Error" in io.message
+    assert "opening thread" in io.message
+    assert "@effect" not in io.message
+    assert "outside an async body" not in io.message
+
+
+def test_a_provider_cannot_hide_an_unrelated_open_or_a_second_connection() -> (
+    None
+):
+    source = DATABASE.replace(
+        "yield connection",
+        "other = open_db(path)\n        open(path)\n        yield connection",
+    )
+    assert FrozenList(
+        item.line
+        for item in checked(source).findings
+        if item.rule == "direct-io"
+    ) == (9, 10)
+    assert (
+        checked("def work(connect, path): return connect(path)\n").findings
+        == ()
+    )
+
+
 @pytest.mark.parametrize(
     ("body", "lines"),
     FrozenList((
@@ -256,12 +385,6 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
         ("import os\n", "os.unlink(path)", "os.unlink", "@effect"),
         ("import shutil\n", "shutil.copy(a, b)", "shutil.copy", "@effect"),
         ("import socket\n", "socket.socket()", "socket.socket", "@effect"),
-        (
-            "import sqlite3\n",
-            "sqlite3.connect(path)",
-            "sqlite3.connect",
-            "@effect",
-        ),
     )),
 )
 def test_a_direct_call_requires_an_async_body(
