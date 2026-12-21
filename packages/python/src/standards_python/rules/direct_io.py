@@ -55,7 +55,7 @@ from std.record import stateful
 from std.result import Ok
 lazy from std.collections import OrderedSequence
 
-from standards_python.rules import command_io, file_writes
+from standards_python.rules import command_io, file_writes, runtime_inputs
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
     DIRECT_IO,
@@ -314,7 +314,6 @@ ALTERNATIVES: Final = FrozenOrderedDict.of({
     "pathlib.Path.write_text": "text >> write(str) >> target",
     "pathlib.Path.unlink": "path >> unlinked",
     "pathlib.Path.resolve": "path >> resolved_path",
-    "tempfile.TemporaryDirectory": "std.files.temp_directory",
 })
 
 
@@ -329,8 +328,13 @@ def resolved(node: expr, *, bindings: Bindings) -> str:
 
 
 def advice(api: str) -> str:
-    if api in COMMAND_APIS:
-        return command_io.COMMAND
+    match api:
+        case "tempfile.TemporaryDirectory" | "tempfile.mkdtemp":
+            return runtime_inputs.SCRATCH.note
+        case _ if api in COMMAND_APIS:
+            return command_io.COMMAND
+        case _:
+            pass
     if alternative := ALTERNATIVES.get(api):
         return f"use `{alternative}` or {EFFECT.note}"
     if api == f"{PATH_TYPE}.read_text":
@@ -666,7 +670,7 @@ FLOCK: Final = "fcntl.flock"
 UNLOCK: Final = "fcntl.LOCK_UN"
 THREAD_START: Final = "threading.Thread.start"
 CLEANUP: Final = FrozenOrderedDict.of({
-    DIRECTORY: "use `std.files.temp_directory` for scoped work. For output that the caller keeps, use `std.files.allocate_directory` and give the caller responsibility for cleanup",
+    DIRECTORY: runtime_inputs.SCRATCH.note,
     FLOCK: "use `locked[exclusive()](body)` from `std.files` or unlock the same descriptor with `fcntl.LOCK_UN` in the context manager's `finally` block",
     THREAD_START: "compose the work with `std.effect` so its owner waits for it to finish",
     **FrozenOrderedDict(

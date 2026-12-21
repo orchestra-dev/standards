@@ -193,3 +193,16 @@ def test_the_python_skill_distinguishes_absence_from_repeated_none(
     assert "if duplicates(ids, at_most=1)" in text
     assert "[None]" in text
     assert "unread" in text
+
+
+def test_the_python_skill_preserves_environment_and_directory_ownership(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "(`command-environment`)" in text
+    assert "env_add=overrides" in text
+    assert "env={}" in text
+    assert "(`scratch-directory`)" in text
+    assert "TMPDIR" in text
+    assert "during(workspace >> check)" in text
+    assert "caller owns cleanup" in text

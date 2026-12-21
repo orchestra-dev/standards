@@ -30,6 +30,7 @@ from standards_python.rules.record_fields import (
     typing_form,
     unsubscripted,
 )
+from standards_python.rules.runtime_inputs import handles_parent
 from standards_python.rules.source import (
     Finding,
     dotted,
@@ -170,11 +171,7 @@ def reported(
         return
     first, *_ = paths
     outer = next(reversed(first))
-    if (
-        len(paths) == 1
-        and len(first) == LIMIT
-        and first_duplicate(outer, kinds=kinds)
-    ):
+    if specific(paths, kinds=kinds):
         return
     names = ", ".join(map(order, paths))
     yield guided_finding(
@@ -183,3 +180,17 @@ def reported(
         message=f"nested operations run from the inside out ({names})",
         guide=GUIDE,
     )
+
+
+def specific(
+    paths: OrderedSequence[OrderedSequence[Call]],
+    *,
+    kinds: SymbolKinds,
+) -> bool:
+    match paths:
+        case [[_, _, outer]] if first_duplicate(outer, kinds=kinds):
+            return True
+        case [[*_, inner, outer]]:
+            return handles_parent(outer, inner=inner, kinds=kinds)
+        case _:
+            return False

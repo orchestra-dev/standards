@@ -209,6 +209,7 @@ from standards_python.rules import (
     report_tables,
     retry_loops,
     runtime_entry,
+    runtime_inputs,
     runtime_mechanisms,
     shell_architecture,
     single_argument,
@@ -2106,7 +2107,11 @@ def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
         ),
         rules=partial(python_rule_paths, shipped=rule_grain.rules),
     )
-    adjusted = replace(check.units, grain=selected)
+    adjusted = replace(
+        check.units,
+        grain=selected,
+        config=FrozenList((*check.units.config, units.LOCK)),
+    )
     return replace(
         check,
         units=adjusted,
@@ -2144,10 +2149,12 @@ def banned_judged(
         suite_boundaries.process_matches(sources, existing=existing),
         suites=suites.suites,
     )
-    chosen = without_duplicate_loop_findings(
-        candidates,
-        sources=sources,
-        index=partial(indexed, root=context.project),
+    index = project_index(context.project)
+    loops = without_duplicate_loop_findings(
+        candidates, sources=sources, index=index
+    )
+    chosen = runtime_inputs.without_overlays(
+        loops, sources=sources, index=index
     )
     imported = FrozenList(
         import_matches(chosen, sources=sources, interfaces=policy.interfaces)
@@ -2663,6 +2670,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **direct_io.GUIDANCE,
     **thread_dispatch.GUIDANCE,
     **runtime_entry.GUIDANCE,
+    **runtime_inputs.GUIDANCE,
     **deterministic_tests.GUIDANCE,
     **suite_boundaries.GUIDANCE,
     **purity.GUIDANCE,
