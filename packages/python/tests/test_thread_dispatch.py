@@ -129,3 +129,26 @@ async def adapter(job):
     assert (finding.rule, finding.line) == (RULE, 4)
     removed = checked("import asyncio\n", exceptions=exceptions)
     assert removed.findings
+
+
+def test_dedicated_effects_and_bound_sdk_calls_keep_their_scheduler() -> None:
+    text = """\
+from functools import partial
+from std import blocking
+from std.files import read
+from std.stream import step
+
+@step
+def snapshot(folder):
+    return blocking.call(partial(worktree, folder), catching=OSError)
+
+def inputs(path):
+    return path >> read(bytes)
+
+def name(item):
+    return item.name
+
+def vendor_only(vendor):
+    return vendor.to_thread(job)
+"""
+    assert not checked(text).findings

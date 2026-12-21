@@ -264,3 +264,15 @@ def test_toml_and_omission_guidance_preserve_input_meaning(
     assert "validated(values, Schema)" in general
     assert "explicit zero and repeated options" in general
     assert 'depth: Annotated[int, Help(text="maximum hops")] = 1' in general
+
+
+def test_sdk_guidance_keeps_the_work_inside_the_callable(
+    tmp_path: Path,
+) -> None:
+    general = generated(tmp_path)
+    assert "(`asyncio-to-thread`)" in general
+    assert "blocking.call(partial(worktree, folder))" in general
+    assert "zero-argument synchronous" in general
+    assert "catching=OSError" in general
+    assert "Ok and Err" in general
+    assert "cleanup" in general

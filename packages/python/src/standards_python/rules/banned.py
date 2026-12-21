@@ -1,5 +1,6 @@
 from dataclasses import replace
 from enum import Enum, auto
+from functools import partial
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import AST
@@ -15,6 +16,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
+lazy from checks.base.guidance import Guided
 lazy from checks.base.values import Outcome
 
 from standards_python.rules import (
@@ -59,6 +61,7 @@ class RuleScope:
     shell: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
     unchecked: FrozenList[PurePosixPath] = FrozenList[PurePosixPath]()
     interfaces: FrozenList[ModuleName] = FrozenList[ModuleName]()
+    dispatch: Guided = thread_dispatch.ADAPTER
 
 
 FULL_PROJECT: Final = RuleScope()
@@ -98,7 +101,7 @@ def io_findings(
                     if path in scope.shell
                     else ResourceLayer.CORE,
                     path=path,
-                    role=scope.role,
+                    policy=scope,
                 ),
             )
         )
@@ -113,8 +116,9 @@ def resource_judge(
     *,
     layer: ResourceLayer,
     path: PurePosixPath,
-    role: ProjectRole | None,
+    policy: RuleScope,
 ) -> Judge:
+    role = policy.role
     implementation = role == "runtime" and path == PurePosixPath(
         "src/std/runtime.py"
     )
@@ -122,7 +126,7 @@ def resource_judge(
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from judge_acquisition(node, scope, role=role)
         if role != "runtime":
-            yield from thread_dispatch.judge(node, scope)
+            yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
         if not implementation:
             yield from judge_runtime(node, scope)
         if layer is ResourceLayer.SHELL:
@@ -135,11 +139,13 @@ def testing_findings(
     text: str,
     *,
     path: PurePosixPath,
-    role: ProjectRole | None,
+    policy: RuleScope,
 ) -> Iterator[Finding]:
     yield from deterministic_tests.file_findings(text, path=path)
-    if role != "runtime":
-        yield from scanned_file(text, path=path, judge=thread_dispatch.judge)
+    if policy.role == "runtime":
+        return
+    judge = partial(thread_dispatch.judge, guide=policy.dispatch)
+    yield from scanned_file(text, path=path, judge=judge)
 
 
 def boundary_findings(
@@ -154,7 +160,7 @@ def boundary_findings(
             (path, finding)
             for path, text in sources.items()
             if PYTHON_CODE.side(path) == "tests"
-            for finding in testing_findings(text, path=path, role=scope.role)
+            for finding in testing_findings(text, path=path, policy=scope)
         ),
     ))
     dispatches = FrozenOrderedSet(

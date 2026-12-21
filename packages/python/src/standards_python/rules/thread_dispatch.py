@@ -22,10 +22,22 @@ ADAPTER: Final = Guided(
     ),
     topic=Topic.FUNCTIONS,
 )
-GUIDANCE: Final = FrozenOrderedDict.of({THREAD_DISPATCH: ADAPTER})
+SUPPORTED: Final = replace(
+    ADAPTER,
+    note=(
+        f"{ADAPTER.note}. When std provides `blocking.call`, return"
+        " `blocking.call(partial(worktree, folder))` from that adapter."
+        " Import `blocking` from `std` and `partial` from `functools`."
+        " Put the SDK operation inside the zero-argument synchronous callable."
+        " Ok and Err pass through. Set `catching=OSError` or a tuple for expected"
+        " exceptions. Other exceptions propagate. Attach cleanup to the acquisition."
+        " Interruption waits for the active call before cleanup"
+    ),
+)
+GUIDANCE: Final = FrozenOrderedDict.of({THREAD_DISPATCH: SUPPORTED})
 
 
-def judge(node: AST, scope: Scope) -> Iterator[Finding]:
+def judge(node: AST, scope: Scope, *, guide: Guided) -> Iterator[Finding]:
     match node:
         case ImportFrom(module="asyncio" | "asyncio.threads", level=0) if any(
             alias.name == "to_thread" for alias in node.names
@@ -42,7 +54,7 @@ def judge(node: AST, scope: Scope) -> Iterator[Finding]:
             node,
             rule=THREAD_DISPATCH,
             message="`asyncio.to_thread` bypasses std effect scheduling",
-            guide=ADAPTER,
+            guide=guide,
         ),
         item=item_at(scope.names),
     )
