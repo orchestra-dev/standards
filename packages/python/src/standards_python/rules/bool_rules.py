@@ -45,6 +45,7 @@ from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import (
     Finding,
     completed,
+    dictionary_items,
     dotted,
     for_rules,
     guided_finding,
@@ -229,14 +230,8 @@ def functional_fields(
     form: RecordForm,
 ) -> Iterator[tuple[expr, expr]]:
     match call.args:
-        case [_, Dict(keys=keys, values=values)] if (
-            form is RecordForm.TYPED_DICT
-        ):
-            annotations = iter(values)
-            for key in keys:
-                annotation = next(annotations)
-                if key is not None:
-                    yield key, annotation
+        case [_, Dict() as fields] if form is RecordForm.TYPED_DICT:
+            yield from dictionary_items(fields)
         case [_, List(elts=entries) | Tuple(elts=entries)] if (
             form is RecordForm.NAMED_TUPLE
         ):

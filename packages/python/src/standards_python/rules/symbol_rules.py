@@ -32,6 +32,7 @@ from standards_python.rules import (
     command_pipeline,
     enum_rules,
     host_paths,
+    metric_exports,
     module_sentinels,
     nested_calls,
     record_fields,
@@ -41,6 +42,7 @@ from standards_python.rules import (
     retry_loops,
     runtime_entry,
     runtime_inputs,
+    shared_cpus,
     single_argument,
     specialise,
     std_api,
@@ -52,6 +54,7 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
+from standards_python.rules.local_values import LocalValues
 from standards_python.rules.source import Finding, completed, for_rules
 lazy from standards_python.rules.type_applications import IndexSymbols
 
@@ -120,6 +123,23 @@ class Declarations:
     single_parameters: FrozenOrderedDict[SymbolFact, str]
 
 
+def production_findings(
+    path: PurePosixPath,
+    *,
+    source: Indexed,
+    provided: OrderedSet[str],
+) -> Iterator[Finding]:
+    tree, kinds = source.tree, source.kinds
+    yield from runtime_entry.findings(tree, kinds=kinds)
+    if std_api.PROTOBUF in provided and not path.stem.endswith("_pb2"):
+        yield from codec_inputs.protobuf(tree, kinds=kinds)
+    values = LocalValues(kinds=kinds, file=source.file)
+    if std_api.RESERVATION in provided:
+        yield from shared_cpus.findings(tree, values=values)
+    if provided >= std_api.METRICS:
+        yield from metric_exports.findings(tree, values=values)
+
+
 def file_findings(
     path: PurePosixPath,
     *,
@@ -136,17 +156,13 @@ def file_findings(
         yield from enum_rules.member_sets(
             tree, kinds=kinds, files=declarations.files
         )
-    startup = runtime_entry.findings(tree, kinds=kinds) if production else ()
-    messages = (
-        codec_inputs.protobuf(tree, kinds=kinds)
+    specific = (
+        production_findings(path, source=source, provided=declarations.provided)
         if production
-        and std_api.PROTOBUF in declarations.provided
-        and not path.stem.endswith("_pb2")
         else ()
     )
     found = FrozenList((
-        *startup,
-        *messages,
+        *specific,
         *runtime_inputs.findings(tree, kinds=kinds),
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),

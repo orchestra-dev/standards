@@ -223,3 +223,20 @@ def test_protobuf_guidance_preserves_the_original_wire(tmp_path: Path) -> None:
     assert "decode(Protobuf(Index))" in general
     assert "fields(data)" in general
     assert "including each tag and length" in general
+
+
+def test_metrics_and_job_counts_preserve_scope(tmp_path: Path) -> None:
+    text = generated(tmp_path)
+    assert "(`shared-cpu-reservation`)" in text
+    assert "jobs.built_by(reserved_cores(at_most=4, wait=True))" in text
+    assert "reserve(jobs >> mutants)" in text
+    assert "reserved_cores(at_most=3) >> partial(add, 1)" in text
+    assert "without waiting" in text
+    assert "(`metric-export`)" in text
+    assert (
+        'streamed(survivors.items()) >> survivor ^ write_metrics("standards")'
+        in text
+    )
+    assert 'counter("checks.runs", delta=1)' in text
+    assert "including zeros" in text
+    assert "shared timestamp" in text
