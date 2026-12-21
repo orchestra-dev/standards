@@ -251,3 +251,16 @@ def test_validation_guidance_distinguishes_schema_and_wire(
     assert "whole mapping or sequence" in general
     assert "Invalid JSON into Invalid data" in general
     assert "Keep `decode(Schema)` in a larger pipeline" in general
+
+
+def test_toml_and_omission_guidance_preserve_input_meaning(
+    tmp_path: Path,
+) -> None:
+    general = generated(tmp_path)
+    assert "(`toml-scalar-order`)" in general
+    assert "quoted TOML strings" in general
+    assert "FrozenTomlValue" in general
+    assert "(`copied-record-defaults`)" in general
+    assert "validated(values, Schema)" in general
+    assert "explicit zero and repeated options" in general
+    assert 'depth: Annotated[int, Help(text="maximum hops")] = 1' in general

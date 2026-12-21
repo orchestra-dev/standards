@@ -31,11 +31,25 @@ METRICS: Final = FrozenOrderedSet((
     "std.telemetry.counter",
 ))
 VALIDATED: Final = "std.codec.validated"
+RECORD_DEFAULTS: Final = FrozenOrderedSet((
+    VALIDATED,
+    "std._decode._declared_default",
+    "std._decode.schema_items",
+))
+TOML_TEXT: Final = FrozenOrderedSet((
+    "std.codec.Toml",
+    "std.codec._model._prefer_text",
+    "std.codec._model._temporal_union",
+))
 YAML: Final = "std.codec.Yaml"
 PROTOBUF: Final = "std.codec.Protobuf"
 DECODERS: Final = FrozenOrderedSet[str]((YAML, PROTOBUF))
 SYMBOL_APIS: Final = (
-    DECODERS | METRICS | FrozenOrderedSet((RESERVATION, VALIDATED))
+    DECODERS
+    | METRICS
+    | TOML_TEXT
+    | RECORD_DEFAULTS
+    | FrozenOrderedSet((RESERVATION,))
 )
 MISSING: Final = FrozenOrderedSet[str]()
 

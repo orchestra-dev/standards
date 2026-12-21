@@ -64,6 +64,13 @@ class Sizes:
 
     async def pause(self) -> None:
         pass
+
+    type Counters = tuple[
+        int, int
+    ]
+
+
+type Label = str
 """
 
 
@@ -87,6 +94,8 @@ def matched_at(line: int) -> FindingItem:
         (5, dotted("Sizes.size")),
         (8, dotted("Sizes.size")),
         (10, dotted("Sizes.pause")),
+        (14, dotted("Sizes.Counters")),
+        (18, dotted("Label")),
     )),
 )
 def test_a_match_is_named_by_the_python_items_around_it(

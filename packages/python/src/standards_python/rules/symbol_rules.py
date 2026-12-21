@@ -35,6 +35,7 @@ from standards_python.rules import (
     metric_exports,
     module_sentinels,
     nested_calls,
+    record_defaults,
     record_fields,
     record_variants,
     report_records,
@@ -49,6 +50,7 @@ from standards_python.rules import (
     step_composition,
     string_dispatch,
     suite_boundaries,
+    toml_schemas,
     utf8_json,
     validation,
     web_literals,
@@ -135,8 +137,16 @@ def production_findings(
     if std_api.PROTOBUF in provided and not path.stem.endswith("_pb2"):
         yield from codec_inputs.protobuf(tree, kinds=kinds)
     values = LocalValues(kinds=kinds, file=source.file)
+    if provided >= std_api.TOML_TEXT:
+        yield from toml_schemas.findings(tree, values=values)
     if std_api.VALIDATED in provided:
-        yield from validation.findings(tree, kinds=kinds)
+        copies = (
+            FrozenOrderedSet(record_defaults.sites(tree, values=values))
+            if provided >= std_api.RECORD_DEFAULTS
+            else record_defaults.NONE
+        )
+        yield from map(record_defaults.issue, copies)
+        yield from validation.findings(tree, kinds=kinds, handled=copies)
     if std_api.RESERVATION in provided:
         yield from shared_cpus.findings(tree, values=values)
     if provided >= std_api.METRICS:

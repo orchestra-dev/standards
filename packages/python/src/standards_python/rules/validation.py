@@ -29,6 +29,7 @@ from librarian.core.python_bindings import Defined
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
+lazy from std.collections import OrderedSet
 
 from standards_python.rules.catalog import VALIDATE_PARSED_VALUE
 from standards_python.rules.codec_inputs import round_trip
@@ -222,30 +223,40 @@ def forwards_run(owner: SymbolFact, *, kinds: SymbolKinds) -> bool:
             return False
 
 
-def parsed(node: expr, *, kinds: SymbolKinds) -> bool:
+def parsed(node: expr, *, kinds: SymbolKinds) -> tuple[expr, expr] | None:
     match node:
         case BinOp(
             left=Call(func=ok, args=[item], keywords=[]),
             op=RShift(),
             right=Call(func=decode, args=[target], keywords=[]),
+        ) if (
+            not isinstance(item, Starred)
+            and qualified(kinds.resolve(ok)) == "std.result.Ok"
+            and qualified(kinds.resolve(decode)) == "std.codec.decode"
+            and schema(target, kinds=kinds)
         ):
-            return (
-                not isinstance(item, Starred)
-                and qualified(kinds.resolve(ok)) == "std.result.Ok"
-                and qualified(kinds.resolve(decode)) == "std.codec.decode"
-                and schema(target, kinds=kinds)
-            )
+            return item, target
         case _:
-            return False
+            return None
 
 
-def standalone(node: expr, *, kinds: SymbolKinds) -> bool:
+def standalone(
+    node: expr,
+    *,
+    kinds: SymbolKinds,
+    handled: OrderedSet[expr],
+) -> bool:
     match node:
         case Call(func=entry, args=[BinOp() as work]) if core_option(node):
-            return parsed(work, kinds=kinds) and runtime(entry, kinds=kinds)
+            return (
+                work not in handled
+                and parsed(work, kinds=kinds) is not None
+                and runtime(entry, kinds=kinds)
+            )
         case Compare(left=BinOp() as work, ops=[Gt()], comparators=[entry]):
             return (
-                parsed(work, kinds=kinds)
+                work not in handled
+                and parsed(work, kinds=kinds) is not None
                 and qualified(kinds.resolve(entry)) == RUN
             )
         case _:
@@ -300,7 +311,12 @@ def ordinary(tree: Module, *, kinds: SymbolKinds) -> Iterator[FunctionDef]:
     )
 
 
-def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
+def findings(
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    handled: OrderedSet[expr],
+) -> Iterator[Finding]:
     for function in ordinary(tree, kinds=kinds):
         if through_json(function, kinds=kinds):
             yield guided_finding(
@@ -315,7 +331,7 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
             if isinstance(node, (Call, Compare))
         )
         for node in sites:
-            if standalone(node, kinds=kinds):
+            if standalone(node, kinds=kinds, handled=handled):
                 yield guided_finding(
                     node,
                     rule=VALIDATE_PARSED_VALUE,
