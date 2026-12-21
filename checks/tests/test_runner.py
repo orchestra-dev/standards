@@ -17,6 +17,7 @@ from librarian.core.hermetic import (
     TreeRun,
     tree_run,
 )
+from librarian.core.keys import GraphChanged
 from standards_testkit import shells
 from standards_testkit.fakes import ABSENT, PASS, Spy, check
 from standards_testkit.fixes import assert_lines_name_the_fix
@@ -897,6 +898,13 @@ def test_a_plan_that_cannot_be_made_is_an_error_told_on_stderr(
     assert declared.status == 2
     assert declared.stderr.startswith("core failed without running")
     assert not calls(work)
+
+
+def test_changing_graph_requires_a_refresh_before_retry(tmp_path: Path) -> None:
+    error = runner.unopened(tmp_path, failed=GraphChanged())
+    assert f"could not key {tmp_path}" in error
+    assert "librarian refresh" in error
+    assert_lines_name_the_fix((error,))
 
 
 def test_verifying_outside_a_checkout_names_the_missing_librarian(
