@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -19,12 +20,83 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
 from standards_testkit.shells import committed
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import raised
+from std.command import Exited
+from std.effect import settled
+from std.result import Err, Ok, raised
+from std.runtime import TestClock, run
 lazy from std.collections import OrderedSequence
+lazy from std.effect import Effect
 
 from checks.plan import receipts
 from checks.plan.queue import ResolutionError
 from checks.runtime.reconcile_outcomes import queue
+
+
+def answer(status: int, *, problem: bytes = b"") -> Exited:
+    return Exited(
+        argv=FrozenList(("gh", "api", "workflows")),
+        status=status,
+        stdout=b"complete" if not status else b"partial response",
+        stderr=problem,
+    )
+
+
+def fetched(replies: Iterator[Exited]) -> Effect[Exited]:
+    return settled(Ok(replies)) >> next
+
+
+@pytest.mark.parametrize("status", FrozenList((408, 429, 503)))
+def test_an_interrupted_read_retries_only_the_request(status: int) -> None:
+    replies = iter((
+        answer(1, problem=f"gh: Unavailable (HTTP {status})".encode()),
+        answer(1, problem=b"read timeout"),
+        answer(0),
+    ))
+    clock = TestClock()
+    start = clock.now()
+    work = queue.request(fetched(replies))
+    assert run(work, clock=clock) == Ok("complete")
+    assert clock.now() - start == timedelta(seconds=3)
+
+
+@pytest.mark.parametrize(
+    ("status", "problem", "reason"),
+    FrozenList((
+        (1, b"gh: Forbidden (HTTP 403)", "HTTP 403"),
+        (1, b"gh: Unknown artifact (HTTP 404)", "HTTP 404"),
+        (4, b"authentication required", "exit 4"),
+    )),
+)
+def test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics(
+    status: int,
+    problem: bytes,
+    reason: str,
+) -> None:
+    replies = iter((answer(status, problem=problem + b" private detail"),))
+    work = queue.request(fetched(replies))
+    result = run(work, clock=TestClock())
+    assert isinstance(result, Err)
+    assert isinstance(result.error, ResolutionError)
+    assert reason in result.error.message
+    assert "private detail" not in result.error.message
+
+
+def test_missing_cli_fails_without_a_retry() -> None:
+    clock = TestClock()
+    start = clock.now()
+    error = FileNotFoundError("missing gh")
+    failed: Effect[Exited, OSError] = settled(Err(error))
+    assert run(queue.request(failed), clock=clock) == Err(error)
+    assert clock.now() == start
+
+
+def test_github_read_fails_after_three_attempts() -> None:
+    replies = iter((answer(1, problem=b"gh: Unavailable (HTTP 502)"),) * 3)
+    work = queue.request(fetched(replies))
+    result = run(work, clock=TestClock())
+    assert isinstance(result, Err)
+    assert isinstance(result.error, queue.ReadFailure)
+    assert "HTTP 502" in result.error.message
 
 
 def canonical(evidence: receipts.Evidence) -> str:
