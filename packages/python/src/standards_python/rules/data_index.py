@@ -5,6 +5,7 @@ from ast import (
     Assign,
     AsyncFor,
     AsyncFunctionDef,
+    AsyncWith,
     Attribute,
     BinOp,
     BitOr,
@@ -13,9 +14,11 @@ from ast import (
     Constant,
     DictComp,
     Div,
+    ExceptHandler,
     For,
     FunctionDef,
     GeneratorExp,
+    If,
     Import,
     ImportFrom,
     Lambda,
@@ -29,21 +32,27 @@ from ast import (
     Slice,
     Starred,
     Subscript,
+    Try,
+    TryStar,
     Tuple,
     TypeAlias,
     TypeVar,
     TypeVarTuple,
+    While,
+    With,
     arg,
     comprehension,
     expr,
     iter_child_nodes,
+    match_case,
+    stmt,
     walk,
     withitem,
 )
 from functools import reduce
 from itertools import chain
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
     FrozenList,
@@ -321,6 +330,21 @@ def assignments(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
             yield from bound_targets(target, value=value)
         case _:
             yield from declarations(node)
+
+
+def blocks(node: AST) -> Iterator[Iterable[stmt]]:
+    match node:
+        case Try() | TryStar():
+            yield node.body
+            yield node.orelse
+            yield node.finalbody
+        case If() | For() | AsyncFor() | While():
+            yield node.body
+            yield node.orelse
+        case With() | AsyncWith() | ExceptHandler() | match_case():
+            yield node.body
+        case _:
+            pass
 
 
 def lexical_nodes(node: AST) -> Iterator[AST]:

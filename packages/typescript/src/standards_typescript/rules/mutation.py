@@ -133,7 +133,7 @@ def placed_in(
 
 
 def function_mutants(
-    files: OrderedMapping[str, StrykerFile],
+    files: OrderedMapping[PurePosixPath, StrykerFile],
     *,
     root: PurePath,
     definitions: OrderedSequence[Definition],

@@ -82,7 +82,8 @@ def test_a_process_is_owned_only_by_its_with_item() -> None:
         "    spawn(argv)\n"
     )
     assert FrozenList(
-        (finding.rule, finding.line) for finding in checked(text).findings
+        (finding.rule, finding.line)
+        for finding in checked(text, scope=RuleScope(role="runtime")).findings
     ) == (("acquire-in-with", 4),)
 
 
@@ -224,6 +225,7 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
     assert FrozenList(
         (finding.rule, finding.line)
         for finding in checked(text, scope=scope).findings
+        if finding.rule == "effects-are-collaborators"
     ) == (("effects-are-collaborators", 10), ("effects-are-collaborators", 12))
 
 
@@ -233,12 +235,6 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
         ("", "open(path)", "builtins.open", "@effect"),
         ("", "print(path)", "builtins.print", "@effect"),
         ("import io\n", "io.open(path)", "io.open", "@effect"),
-        (
-            "from subprocess import run as launch\n",
-            "launch(argv)",
-            "subprocess.run",
-            "std.command.command",
-        ),
         (
             "import pathlib as disk\n",
             "disk.Path(path).read_bytes()",
@@ -740,3 +736,95 @@ def test_the_runtime_implementation_still_needs_resource_ownership() -> None:
     assert found.rule == "acquire-in-with"
     assert len(checked(text, scope=scope).findings) == 2
     assert len(checked(text, path=path).findings) == 2
+
+
+@pytest.mark.parametrize(
+    ("imports", "operation", "api"),
+    FrozenList((
+        (
+            "from subprocess import run as launch",
+            "launch(argv)",
+            "subprocess.run",
+        ),
+        (
+            "import subprocess as sp",
+            "sp.check_call(argv)",
+            "subprocess.check_call",
+        ),
+        ("from os import popen", "popen(command)", "os.popen"),
+        ("import os as system", "system.system(command)", "os.system"),
+        (
+            "import asyncio as aio",
+            "aio.create_subprocess_exec(*argv)",
+            "asyncio.create_subprocess_exec",
+        ),
+        (
+            "from asyncio.subprocess import create_subprocess_shell as launch",
+            "launch(command)",
+            "asyncio.subprocess.create_subprocess_shell",
+        ),
+    )),
+)
+def test_commands_need_std_in_both_sync_and_async_functions(
+    imports: str,
+    operation: str,
+    api: str,
+) -> None:
+    text = (
+        f"{imports}\n"
+        "from std.effect import effect\n"
+        f"def first(): return {operation}\n"
+        f"async def second(): return {operation}\n"
+        "@effect\n"
+        f"async def third(): return {operation}\n"
+    )
+    found = checked(text, path=SOURCE.with_suffix(".pyw")).findings
+    assert FrozenList(f.line for f in found) == (3, 4, 6)
+    for finding in found:
+        assert finding.rule == "direct-io"
+        assert api in finding.message
+        assert "std.command.command" in finding.message
+        assert "executed" in finding.message
+        assert "command_status" in finding.message
+        assert "@effect" not in finding.message
+        assert "outside an async body" not in finding.message
+    assert not checked(text, scope=RuleScope(role="runtime")).findings
+
+
+def test_command_guidance_respects_aliases_scheduling_and_named_waivers() -> (
+    None
+):
+    text = (
+        "from asyncio import create_subprocess_exec as spawn\n"
+        "from std.command import executed, command_status, command, command_logged, command_lines\n"
+        "async def allowed(spawn, argv):\n"
+        "    await spawn(*argv)\n"
+        "    return executed(argv), command_status(argv), command(argv), command_logged(argv, log=path), command_lines(argv)\n"
+        "async def one(argv): return await spawn(*argv)\n"
+        "async def other(argv): return await spawn(*argv)\n"
+    )
+    exceptions = (
+        entry(SOURCE.as_posix(), rule="direct-io")
+        + 'names = ["app.shell.example.one"]\n'
+    )
+    (finding,) = checked(text, exceptions=exceptions).findings
+    assert finding.line == 7
+    assert finding.rule == "direct-io"
+    changed = text.replace("await spawn(*argv)", "executed(argv)")
+    (stale,) = checked(changed, exceptions=exceptions).findings
+    assert "matches no finding" in stale.message
+
+
+def test_a_managed_popen_still_bypasses_std() -> None:
+    text = (
+        "from subprocess import Popen as start\n"
+        "async def worker(argv):\n"
+        "    with start(argv):\n"
+        "        start(argv)\n"
+    )
+    found = checked(text).findings
+    assert FrozenList(f.line for f in found if f.rule == "direct-io") == (3, 4)
+    assert FrozenList(f.line for f in found if f.rule == "acquire-in-with") == (
+        4,
+    )
+    assert all("std.command" in f.message for f in found)

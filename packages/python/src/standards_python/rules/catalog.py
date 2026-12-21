@@ -49,6 +49,8 @@ HOST_FILESYSTEM_PATH: Final = RuleId("host-filesystem-path")
 IDENTICAL_RECORD_BRANCHES: Final = RuleId("identical-record-branches")
 MATCH_STRING_DISPATCH: Final = RuleId("match-string-dispatch")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
+RECORD_KEY_POLICY: Final = RuleId("record-key-policy")
+DECODE_REPORT_RECORD: Final = RuleId("decode-report-record")
 RECORD_FIELD_VALUE_TYPE: Final = RuleId("record-field-value-type")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
     "record-tagged-union-discriminator"
@@ -84,6 +86,8 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     MATCH_STRING_DISPATCH,
     MODULE_OBJECT_SENTINEL,
     RECORD_FIELD_VALUE_TYPE,
+    RECORD_KEY_POLICY,
+    DECODE_REPORT_RECORD,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
     RETURN_THE_STREAM,
     SPECIALISE_THE_CALL,

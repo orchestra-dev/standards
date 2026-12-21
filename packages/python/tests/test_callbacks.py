@@ -56,9 +56,13 @@ def test_report_locates_renamed_imports_and_keyword_callback(
         "src/sample/callers.py:7:12: immediate-io-callback "
         "`subprocess.run` runs synchronously through `direct` "
         "at src/sample/forward.py:4:1. "
-        "Use `std.command.command` or move the call into an async `@effect` function."
+        "Use `std.command.command`"
     )
-    assert findings == (path_read, process_run)
+    read, launch = findings
+    assert read == path_read
+    assert launch.startswith(process_run)
+    assert "std.command.executed" in launch
+    assert "@effect" not in launch
 
 
 def test_report_ignores_other_execution_and_pure_operations(
@@ -90,6 +94,7 @@ def test_report_ignores_other_execution_and_pure_operations(
         callers=(
             "from pathlib import Path\n"
             "from os import walk\n"
+            "from asyncio import create_subprocess_exec\n"
             "from subprocess import run as launch\n"
             "from .forward import direct, delayed, scheduled, decorated, generator\n"
             "from .forward import shadowed_result, shadowed_unwrap, returned_callback\n"
@@ -99,6 +104,7 @@ def test_report_ignores_other_execution_and_pure_operations(
             "    direct(unknown.read_bytes)\n"
             "    direct(path.walk)\n"
             "    direct(walk)\n"
+            "    direct(create_subprocess_exec)\n"
             "    direct(path.glob)\n"
             "    direct(list)\n"
             "    direct(launch)\n"

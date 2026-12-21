@@ -10,7 +10,6 @@ from std.collections import FrozenList, FrozenOrderedDict
 from checks.base.ast_grep import (
     Item,
     Match,
-    Position,
     Span,
     fixed,
     parse_item,
@@ -55,7 +54,6 @@ from checks.rules.repository.run_steps import (
     WorkflowJob,
     WorkflowStep,
 )
-from checks.rules.repository.workflows import ActionlintError
 
 EXCEPTION: Final = "exception"
 PATH: Final = "path"
@@ -316,37 +314,15 @@ class ItemVariables(TypedDict, extra_items=JsonValue):
     single: ItemBindings
 
 
-class PositionPayload(TypedDict, extra_items=JsonValue):
-    line: int
-    column: int
-
-
-class SpanPayload(TypedDict, extra_items=JsonValue):
-    start: PositionPayload
-    end: PositionPayload
-
-
-def position_of(payload: PositionPayload) -> Position:
-    return Position(line=payload.get("line"), column=payload.get("column"))
-
-
-def span_of(record: AstGrepRecord | ItemRecord) -> Span:
-    payload = record.get("range")
-    return Span(
-        start=position_of(payload.get("start")),
-        end=position_of(payload.get("end")),
-    )
-
-
 class ItemRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: SpanPayload
+    range: Span
     metaVariables: ItemVariables
 
 
 class AstGrepRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: SpanPayload
+    range: Span
     ruleId: str
     message: str
     note: NotRequired[str | None]
@@ -368,7 +344,7 @@ def ast_grep_match(record: AstGrepRecord) -> Match:
     message = fixed(record.get("message"), note=record.get("note"))
     match = parse_match(
         file=record.get("file"),
-        span=span_of(record),
+        span=record.get("range"),
         rule=record.get("ruleId"),
         message=message,
         min_file_count=file_count(record),
@@ -390,7 +366,7 @@ def ast_grep_item(record: ItemRecord) -> Item:
     name = captured_name(record.get("metaVariables"))
     return parse_item(
         file=record.get("file"),
-        span=span_of(record),
+        span=record.get("range"),
         name=name,
     )
 
@@ -493,22 +469,4 @@ def workflow(file: StepFile) -> Workflow:
                 FrozenOrderedDict[str, Job](),
             ).items()
         ),
-    )
-
-
-class ActionlintPayload(TypedDict, extra_items=JsonValue):
-    message: str
-    filepath: str
-    line: int
-    column: int
-    kind: str
-
-
-def actionlint_error(payload: ActionlintPayload) -> ActionlintError:
-    return ActionlintError(
-        message=payload.get("message"),
-        filepath=payload.get("filepath"),
-        line=payload.get("line"),
-        column=payload.get("column"),
-        kind=payload.get("kind"),
     )

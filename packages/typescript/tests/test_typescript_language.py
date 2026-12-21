@@ -88,6 +88,7 @@ from standards_typescript.languages.typescript import (
     mutated,
     project_paths,
     tools_folder,
+    vitest_verdict,
 )
 from tests.web_fixtures import web_fixture
 
@@ -2124,3 +2125,39 @@ def test_skill_examples_wait_for_node(root: Path) -> None:
     assert shaped == Err(
         Malformed(message="node not installed; fix: install Node"),
     )
+
+
+def test_partial_vitest_records_keep_defaults_and_require_external_keys() -> (
+    None
+):
+    text = """{
+        "tool": 4,
+        "testResults": [{
+            "name": "src/example.test.ts",
+            "status": "failed",
+            "ignored": 9,
+            "assertionResults": [{
+                "fullName": "fails without a message",
+                "status": "failed",
+                "other": 7,
+                "location": {"line": 4, "column": 1}
+            }]
+        }]
+    }"""
+    root = PurePosixPath("project")
+    match vitest_verdict(text, root=root, status=1):
+        case Ok(verdict):
+            (found,) = verdict.findings
+            assert found.message == "fails without a message"
+            assert found.line == 4
+        case _:
+            pytest.fail("the report omitted an optional message")
+    for malformed in (
+        text.replace("fullName", "full_name"),
+        text.replace('"fails without a message"', "false"),
+        text.replace('"line": 4', '"line": "no"'),
+    ):
+        failed = vitest_verdict(malformed, root=root, status=1)
+        assert isinstance(failed, Err)
+        assert "testResults" in failed.error.message
+        assert "assertionResults" in failed.error.message

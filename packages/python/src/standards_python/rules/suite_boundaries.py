@@ -71,7 +71,7 @@ from standards_python.rules.data_index import (
     lexical_nodes,
     reference,
 )
-from standards_python.rules.direct_io import Scope, scan
+from standards_python.rules.direct_io import COMMAND_APIS, Scope, scan
 from standards_python.rules.source import Finding
 
 NO_SUITES: Final = FrozenOrderedSet[PurePosixPath]()
@@ -87,22 +87,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 CONFTEST: Final = "conftest.py"
-PROCESS_APIS: Final = FrozenOrderedSet((
-    "subprocess.run",
-    "subprocess.Popen",
-    "subprocess.call",
-    "subprocess.check_call",
-    "subprocess.check_output",
-    "subprocess.getoutput",
-    "subprocess.getstatusoutput",
-    "asyncio.create_subprocess_exec",
-    "asyncio.create_subprocess_shell",
-    "asyncio.subprocess.create_subprocess_exec",
-    "asyncio.subprocess.create_subprocess_shell",
-    "os.system",
-    "os.popen",
-    "shutil.which",
-))
+PROCESS_APIS: Final = FrozenOrderedSet((*COMMAND_APIS, "shutil.which"))
 OS_PROCESS_PREFIXES: Final = (
     "os.spawn",
     "os.posix_spawn",

@@ -867,7 +867,7 @@ def test_a_recorded_pass_needs_no_program_to_prove_it(work: Path) -> None:
 
 @defer
 def timed_out(context: Context) -> Verdict:
-    appended("begun\n", path=context.logs / "slow.log")
+    appended("påbörjad\n", path=context.logs / "slow.log")
     raise OverBudgetError(ended=FrozenList())
 
 
@@ -882,7 +882,7 @@ def test_a_check_past_its_budget_fails_with_its_time_and_log(
     assert result.reason is not None
     assert result.reason.text.startswith("over budget: ")
     assert result.reason.text.endswith(f"s of 1s; log: {log}")
-    assert read(Path(log)) == f"begun\n{result.reason.text}\n"
+    assert read(Path(log)) == f"påbörjad\n{result.reason.text}\n"
     assert not recorded(work)
 
 

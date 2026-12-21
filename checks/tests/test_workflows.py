@@ -118,11 +118,18 @@ def test_a_shellcheck_code_outside_a_shellcheck_finding_keeps_its_kind() -> (
     assert "[workflows/expression]" in next(iter(found.lines))
 
 
+def test_extra_actionlint_details_do_not_change_the_finding() -> None:
+    extra = FINDING.replace('"line": 7', '"line": 7, "endColumn": 19')
+    assert workflows_run(extra, load(None)) == workflows_run(
+        FINDING, load(None)
+    )
+
+
 def test_actionlint_fields_are_validated_before_reporting() -> None:
     malformed = FINDING.replace('"line": 7', '"line": "7"')
     found = workflows_result(malformed, load(None))
     assert isinstance(found, Err)
-    assert "ActionlintPayload: line:" in found.error.message
+    assert "ActionlintError: line:" in found.error.message
 
 
 def test_clean_actionlint_output_reports_the_stale_workflow_exception() -> None:

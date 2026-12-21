@@ -36,6 +36,7 @@ from ast import (
 )
 from dataclasses import replace
 from enum import Flag, auto
+from functools import partial
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -54,6 +55,7 @@ from std.record import stateful
 from std.result import Ok
 lazy from std.collections import OrderedSequence
 
+from standards_python.rules import file_writes
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
     DIRECT_IO,
@@ -75,6 +77,11 @@ from standards_python.rules.source import (
 lazy from standards_python.rules.data_index import Bindings
 lazy from standards_python.rules.pyproject import ProjectRole
 
+COMMAND: Final = (
+    "use `std.command.command` for text on success, `std.command.executed`"
+    " for bytes and exit status, or `std.command.command_status` for status alone."
+    " Use `command_lines` to stream stdout or `command_logged` to append both streams to a log"
+)
 EFFECT: Final = Guided(
     note="move the call into an async `@effect` function",
     topic=Topic.FUNCTIONS,
@@ -117,7 +124,10 @@ COLLABORATOR: Final = Guided(
 )
 GUIDANCE: Final = FrozenOrderedDict.of({
     ACQUIRE_IN_WITH: LIFETIME,
-    DIRECT_IO: EFFECT,
+    DIRECT_IO: replace(
+        EFFECT,
+        note=f"for processes, {COMMAND}. {file_writes.GUIDANCE} For other direct I/O, {EFFECT.note}",
+    ),
     NESTED_EFFECT_RUN: COMPOSE,
     EFFECTS_ARE_COLLABORATORS: COLLABORATOR,
 })
@@ -163,6 +173,18 @@ PROCESSES: Final = FrozenOrderedSet((
     "getoutput",
     "getstatusoutput",
     "Popen",
+))
+ASYNC_COMMANDS: Final = FrozenOrderedSet((
+    "asyncio.create_subprocess_exec",
+    "asyncio.create_subprocess_shell",
+    "asyncio.subprocess.create_subprocess_exec",
+    "asyncio.subprocess.create_subprocess_shell",
+))
+COMMAND_APIS: Final = FrozenOrderedSet((
+    "os.popen",
+    "os.system",
+    *ASYNC_COMMANDS,
+    *(f"subprocess.{name}" for name in PROCESSES),
 ))
 SHUTIL: Final = FrozenOrderedSet((
     "chown",
@@ -220,7 +242,6 @@ OS: Final = FrozenOrderedSet((
     "mkdir",
     "makedirs",
     "open",
-    "popen",
     "pread",
     "pwrite",
     "read",
@@ -235,7 +256,6 @@ OS: Final = FrozenOrderedSet((
     "startfile",
     "stat",
     "symlink",
-    "system",
     "truncate",
     "unlink",
     "wait",
@@ -264,6 +284,7 @@ OS_PATH: Final = FrozenOrderedSet((
 ))
 APIS: Final = FrozenOrderedSet((
     *BUILTINS.values(),
+    *COMMAND_APIS,
     "io.open",
     "sqlite3.connect",
     *(
@@ -274,24 +295,18 @@ APIS: Final = FrozenOrderedSet((
             ("os.path", OS_PATH),
             ("shutil", SHUTIL),
             ("socket", SOCKETS),
-            ("subprocess", PROCESSES),
             ("tempfile", TEMPORARY),
         )
         for operation in operations
     ),
 ))
 ALTERNATIVES: Final = FrozenOrderedDict.of({
-    "os.system": "std.command.command",
     "pathlib.Path.read_bytes": "source >> read(bytes)",
     "pathlib.Path.write_bytes": "data >> write(bytes) >> target",
     "pathlib.Path.write_text": "text >> write(str) >> target",
     "pathlib.Path.unlink": "path >> unlinked",
     "pathlib.Path.resolve": "path >> resolved_path",
     "tempfile.TemporaryDirectory": "std.files.temp_directory",
-    **FrozenOrderedDict(
-        (f"subprocess.{name}", "std.command.command")
-        for name in ("run", "call", "check_call", "check_output")
-    ),
 })
 
 
@@ -306,6 +321,8 @@ def resolved(node: expr, *, bindings: Bindings) -> str:
 
 
 def advice(api: str) -> str:
+    if api in COMMAND_APIS:
+        return COMMAND
     if alternative := ALTERNATIVES.get(api):
         return f"use `{alternative}` or {EFFECT.note}"
     if api == f"{PATH_TYPE}.read_text":
@@ -313,13 +330,21 @@ def advice(api: str) -> str:
     return EFFECT.note
 
 
-def diagnostic(node: Call, *, api: str, names: OrderedSequence[str]) -> Finding:
-    guidance = replace(EFFECT, note=advice(api))
+def diagnostic(
+    node: Call,
+    *,
+    api: str,
+    names: OrderedSequence[str],
+    note: str,
+) -> Finding:
+    guidance = replace(EFFECT, note=note)
     return replace(
         guided_finding(
             node,
             rule=DIRECT_IO,
-            message=f"`{api}` does I/O outside an async body",
+            message=f"`{api}` bypasses std command execution"
+            if api in COMMAND_APIS
+            else f"`{api}` does I/O outside an async body",
             guide=guidance,
         ),
         item=item_at(names),
@@ -530,16 +555,30 @@ def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
             pass
 
 
-def judge_io(node: AST, scope: Scope) -> Iterator[Finding]:
-    if Execution.ASYNC in scope.execution:
-        return
+def judge_io(
+    node: AST,
+    scope: Scope,
+    *,
+    writes: file_writes.Sites,
+) -> Iterator[Finding]:
     match node:
         case Call(func=callee):
             api = resolved(callee, bindings=scope.bindings)
-            if api in APIS:
-                yield diagnostic(node, api=api, names=scope.names)
         case _:
-            pass
+            return
+    if api not in COMMAND_APIS and (
+        Execution.ASYNC in scope.execution or api not in APIS
+    ):
+        return
+    if (site := writes.get(node)) and (
+        note := file_writes.recommendation(
+            site, call=node, bindings=scope.bindings
+        )
+    ):
+        if node is site.opening:
+            yield diagnostic(node, api=api, names=scope.names, note=note)
+        return
+    yield diagnostic(node, api=api, names=scope.names, note=advice(api))
 
 
 def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
@@ -560,12 +599,13 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
 
 
 def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
+    writes = file_writes.sites(tree)
     return scan(
         tree,
         scope=Scope(
             bindings=BUILTINS,
             names=source(path).module.parts,
-            judge=judge_io,
+            judge=partial(judge_io, writes=writes),
         ),
     )
 
@@ -824,7 +864,12 @@ def closed_locks(
             pass
 
 
-def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
+def judge_acquisition(
+    node: AST,
+    scope: Scope,
+    *,
+    role: ProjectRole | None = None,
+) -> Iterator[Finding]:
     match node:
         case Call() if node not in scope.owned:
             api = acquired_api(node, bindings=scope.bindings)
@@ -838,7 +883,11 @@ def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
         )
     elif api in CONTEXT_ACQUISITIONS or api in CLEANUP:
         message = f"`{api}` acquires a resource outside its cleanup scope"
-        note = CLEANUP.get(api, ACQUIRE)
+        note = (
+            COMMAND
+            if api in COMMAND_APIS and role != "runtime"
+            else CLEANUP.get(api, ACQUIRE)
+        )
     else:
         return
     guidance = replace(LIFETIME, note=note)
@@ -913,16 +962,14 @@ def scanned_file(
 METHOD_EFFECTS: Final = FrozenOrderedSet((
     SQLITE,
     "os.getenv",
-    "os.popen",
+    *COMMAND_APIS,
     *SPAWNS,
-    "os.system",
     "time.monotonic",
     "time.monotonic_ns",
     "time.perf_counter",
     "time.perf_counter_ns",
     "time.time",
     "time.time_ns",
-    *(f"subprocess.{name}" for name in PROCESSES),
     *(
         f"random.{name}"
         for name in (

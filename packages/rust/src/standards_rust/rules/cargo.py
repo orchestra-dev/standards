@@ -353,13 +353,13 @@ class DiagnosticTarget:
 
 
 @final
-@record
+@record(unknown="ignore")
 class CargoRecord:
     reason: str
 
 
 @final
-@record
+@record(unknown="ignore")
 class Artifact:
     manifest_path: PurePosixPath
 

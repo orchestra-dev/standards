@@ -16,11 +16,10 @@ from checks.base.exceptions import (
 )
 from checks.base.schema import JSON_TABLE, FrozenJsonValue
 from checks.rules.repository.run_steps import STEP_FILE
-from checks.rules.repository.workflows import ACTIONLINT_ERROR
+from checks.rules.repository.workflows import ACTIONLINT_ERROR, ActionlintError
 from checks.runtime import payloads
 from checks.runtime.decoder import decode_data, decode_yaml
 from checks.runtime.payloads import (
-    ActionlintPayload,
     AstGrepRecord,
     ChecksDocument,
     ExceptionDocument,
@@ -134,11 +133,7 @@ decode_table: Final[Decode[FrozenOrderedDict[str, FrozenJsonValue]]] = (
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(
         ACTIONLINT_ERROR,
-        decode=payload(
-            "json",
-            payload=ActionlintPayload,
-            into=payloads.actionlint_error,
-        ),
+        decode=unconverted("json", payload=ActionlintError),
     ),
     declared(
         AST_GREP_RECORD,

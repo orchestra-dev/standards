@@ -7,7 +7,6 @@ lazy from collections.abc import Iterable
 
 from checks.base.pins import PinName
 from checks.rules.repository import workflows
-from checks.runtime.payloads import ActionlintPayload, actionlint_error
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.catalogued import Recorded
 from standards_testkit.helpers import decode_json, ok
@@ -61,8 +60,8 @@ def ruff(reports: Iterable[Recorded], rule: str) -> Recorded:
 
 
 def actionlint_rule(line: str) -> str:
-    payload = decode_json(line, schema=ActionlintPayload)
-    return workflows.rule_of(actionlint_error(payload))
+    error = decode_json(line, schema=workflows.ActionlintError)
+    return workflows.rule_of(error)
 
 
 def actionlint(reports: Iterable[Recorded], rule: str) -> Recorded:

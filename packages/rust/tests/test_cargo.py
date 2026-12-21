@@ -208,8 +208,14 @@ def test_cargo_metadata_rejects_a_package_with_a_non_string_name() -> None:
     assert "packages" in found.error.message
 
 
-def test_recognized_cargo_record_rejects_wrong_field_type() -> None:
-    line = '{"reason":"compiler-artifact","manifest_path":42}'
+@pytest.mark.parametrize(
+    "line",
+    FrozenList((
+        '{"reason":"compiler-artifact","manifest_path":42}',
+        '{"reason":"compiler-artifact","package_id":"lib"}',
+    )),
+)
+def test_a_cargo_artifact_requires_a_manifest_path(line: str) -> None:
     found = cargo.cargo_records(line, records=cargo_known(line))
     assert isinstance(found, Err)
     assert "manifest_path" in found.error.message

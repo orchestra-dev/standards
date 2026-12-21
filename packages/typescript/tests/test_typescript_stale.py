@@ -430,7 +430,7 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
         definition("inner", lines=(3, 5)),
     )
     files = FrozenOrderedDict.of({
-        "/w/src/x.ts": stryker_file(
+        PurePosixPath("/w/src/x.ts"): stryker_file(
             ("Killed", 1),
             ("Killed", 2),
             ("Survived", 4),

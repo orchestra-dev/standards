@@ -106,7 +106,7 @@ from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected, failing
-from std.schema import Malformed
+from std.schema import Malformed, camel, keyed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import File, Snapshot
 lazy from checks.plan.declaration import Definition
@@ -146,14 +146,7 @@ from standards_typescript.rules.format_scopes import (
 from standards_typescript.rules.knip import KNIP_FIELDS, KnipHint, KnipMode
 from standards_typescript.rules.layering import Mapped
 from standards_typescript.rules.policy import parse
-from standards_typescript.rules.reports import (
-    Line,
-    StrykerFile,
-    StrykerLocation,
-    StrykerMutant,
-    VitestCase,
-    VitestFile,
-)
+from standards_typescript.rules.reports import StrykerFile, VitestFile
 from standards_typescript.rules.staleness import (
     Audit,
     LintAudit,
@@ -184,101 +177,17 @@ from standards_typescript.rules.tsgolint import Launch, merged
 from standards_typescript.rules.tsx import tsx_twin
 
 
-class LinePayload(TypedDict, extra_items=JsonValue):
-    line: int
+@final
+@keyed(camel)
+@record(unknown="ignore")
+class VitestReport:
+    test_results: FrozenList[VitestFile]
 
 
-class VitestCasePayload(TypedDict, extra_items=JsonValue):
-    fullName: str
-    status: str
-    failureMessages: NotRequired[FrozenList[str]]
-    location: NotRequired[LinePayload | None]
-
-
-class VitestFilePayload(TypedDict, extra_items=JsonValue):
-    name: str
-    status: str
-    assertionResults: FrozenList[VitestCasePayload]
-    message: NotRequired[str]
-    startTime: NotRequired[float | None]
-    endTime: NotRequired[float | None]
-
-
-class VitestReport(TypedDict, extra_items=JsonValue):
-    testResults: FrozenList[VitestFilePayload]
-
-
-class StrykerLocationPayload(TypedDict, extra_items=JsonValue):
-    start: LinePayload
-
-
-class StrykerMutantPayload(TypedDict, extra_items=JsonValue):
-    mutatorName: str
-    status: str
-    location: StrykerLocationPayload
-    replacement: NotRequired[str]
-
-
-class StrykerFilePayload(TypedDict, extra_items=JsonValue):
-    mutants: FrozenList[StrykerMutantPayload]
-
-
-class StrykerReport(TypedDict, extra_items=JsonValue):
-    files: FrozenOrderedDict[str, StrykerFilePayload]
-
-
-def line_of(payload: LinePayload) -> Line:
-    return Line(line=payload.get("line"))
-
-
-def vitest_case(payload: VitestCasePayload) -> VitestCase:
-    location = payload.get("location")
-    return VitestCase(
-        full_name=payload.get("fullName"),
-        status=payload.get("status"),
-        failure_messages=FrozenList(payload.get("failureMessages", ())),
-        location=line_of(location) if location is not None else None,
-    )
-
-
-def vitest_file(payload: VitestFilePayload) -> VitestFile:
-    return VitestFile(
-        name=payload.get("name"),
-        status=payload.get("status"),
-        assertion_results=FrozenList(
-            (vitest_case(case) for case in payload.get("assertionResults")),
-        ),
-        message=payload.get("message", ""),
-        seconds=reports.file_seconds(
-            payload.get("startTime"), end_ms=payload.get("endTime")
-        ),
-    )
-
-
-def stryker_mutant(payload: StrykerMutantPayload) -> StrykerMutant:
-    location = payload.get("location")
-    return StrykerMutant(
-        mutator_name=payload.get("mutatorName"),
-        status=payload.get("status"),
-        location=StrykerLocation(start=line_of(location.get("start"))),
-        replacement=payload.get("replacement", ""),
-    )
-
-
-def stryker_files(
-    report: StrykerReport,
-) -> OrderedMapping[str, StrykerFile]:
-    return FrozenOrderedDict(
-        (
-            path,
-            StrykerFile(
-                mutants=FrozenList(
-                    stryker_mutant(mutant) for mutant in file.get("mutants")
-                ),
-            ),
-        )
-        for path, file in report.get("files").items()
-    )
+@final
+@record(unknown="ignore")
+class StrykerReport:
+    files: FrozenOrderedDict[PurePosixPath, StrykerFile]
 
 
 def vitest_verdict(
@@ -291,9 +200,7 @@ def vitest_verdict(
         case None:
             return Ok(exited(status, missing=NO_NODE))
         case Ok(report):
-            files = FrozenList(
-                vitest_file(item) for item in report.get("testResults")
-            )
+            files = report.test_results
             verdict = exited(
                 status,
                 missing=NO_NODE,
@@ -2505,7 +2412,7 @@ def stryker_mutants(
             return undecoded(context, check="mutation", error=error)
         case _:
             return mutation.function_mutants(
-                stryker_files(checked.value),
+                checked.value.files,
                 root=root(context),
                 definitions=definitions,
             )

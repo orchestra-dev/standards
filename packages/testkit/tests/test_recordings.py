@@ -243,6 +243,18 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
         )
 
 
+def test_ast_grep_projection_keeps_foreign_fields_inside_a_span() -> None:
+    line = (
+        '{"file":"example.py","message":"example","range":{'
+        '"byteOffset":{"end":8,"start":2},"end":{"column":8,"line":1},'
+        '"start":{"column":2,"line":1,"vendor":42}},'
+        '"ruleId":"clock-read","severity":"error"}\n'
+    )
+    report = Recorded(text=line, status=1)
+    assert ast_grep((report,), "clock-read") == report
+    assert ast_grep((report,), "other") == Recorded(text="", status=0)
+
+
 def test_a_missing_stream_does_not_prove_a_clean_rule() -> None:
     recording = Recording(
         tools=FrozenOrderedDict(), outputs=FrozenOrderedDict()

@@ -26,14 +26,14 @@ lazy from checks.base.sides import Language
 
 
 @final
-@record
+@record(unknown="ignore")
 class Position:
     line: int
     column: int
 
 
 @final
-@record
+@record(unknown="ignore")
 class Span:
     start: Position
     end: Position

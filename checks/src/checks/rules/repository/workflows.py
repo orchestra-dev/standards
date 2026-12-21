@@ -24,7 +24,7 @@ SHELLCHECK_CODE: Final = re.compile(r"\bSC\d+\b")
 
 
 @final
-@record
+@record(unknown="ignore")
 class ActionlintError:
     message: str
     filepath: str

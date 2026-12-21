@@ -13,6 +13,7 @@ lazy from collections.abc import (
     Iterator,
 )
 
+import std.files
 from librarian.core import outcomes
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
@@ -32,6 +33,7 @@ from librarian.core.keys import (
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
 from librarian.shell.infrastructure.notes import Outcomes
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -43,7 +45,7 @@ from std.collections import (
 )
 from std.effect import Effect
 from std.record import record, stateful
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result, catching, raised
 lazy from librarian.core.hermetic import RunnerProfile
 lazy from librarian.core.keys import KeyingRefused
 
@@ -766,8 +768,8 @@ def over(log: Path, *, seconds: float, told: str, timing: Timing) -> Ran:
 
 
 def noted(log: Path, *, line: str) -> None:
-    with log.open("a", encoding="utf-8") as written:
-        _ = written.write(f"{line}\n")
+    append = f"{line}\n" >> std.files.write(str, mode="append") >> log
+    raised(runtime.run(append, core_limit=1))
 
 
 def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:

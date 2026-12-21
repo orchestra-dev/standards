@@ -1,3 +1,4 @@
+from dataclasses import field
 from functools import partial
 from math import ceil, isfinite
 from pathlib import PurePath, PurePosixPath
@@ -13,6 +14,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record
+from std.schema import camel, keyed
 
 UNSCORED: Final = FrozenOrderedDict.of({
     "Survived": "survived",
@@ -40,38 +42,42 @@ def stryker_tally(statuses: Iterable[str]) -> Tally:
 
 
 @final
-@record
+@record(unknown="ignore")
 class Line:
     line: int
 
 
 @final
-@record
+@keyed(camel)
+@record(unknown="ignore")
 class VitestCase:
     full_name: str
     status: str
-    failure_messages: FrozenList[str] = FrozenList()
+    failure_messages: FrozenList[str] = field(default_factory=FrozenList[str])
     location: Line | None = None
 
 
 @final
-@record
+@keyed(camel)
+@record(unknown="ignore")
 class VitestFile:
-    name: str
+    name: PurePosixPath
     status: str
     assertion_results: FrozenList[VitestCase]
     message: str = ""
-    seconds: int | None = None
+    start_time: float | None = None
+    end_time: float | None = None
 
 
 @final
-@record
+@record(unknown="ignore")
 class StrykerLocation:
     start: Line
 
 
 @final
-@record
+@keyed(camel)
+@record(unknown="ignore")
 class StrykerMutant:
     mutator_name: str
     status: str
@@ -80,7 +86,7 @@ class StrykerMutant:
 
 
 @final
-@record
+@record(unknown="ignore")
 class StrykerFile:
     mutants: FrozenList[StrykerMutant]
 
@@ -90,10 +96,11 @@ def first_line(text: str) -> str:
     return first
 
 
-def relative(root: PurePath, *, name: str) -> PurePosixPath:
+def relative(root: PurePath, *, name: PurePosixPath) -> PurePosixPath:
     directory = normalized(root.as_posix())
     folder = PurePosixPath(directory)
-    path = PurePosixPath(normalized(name))
+    reported = normalized(name.as_posix())
+    path = PurePosixPath(reported)
     if path != folder and path.is_relative_to(folder):
         return path.relative_to(folder)
     return path
@@ -153,7 +160,12 @@ def vitest_times(
 ) -> Iterator[tuple[ScopeName, int]]:
     by_file = grouped(files, by=partial(test_scope, root=root))
     for scope, runs in by_file.items():
-        measured = (run.seconds for run in runs if run.seconds is not None)
+        measured = (
+            elapsed
+            for run in runs
+            if (elapsed := file_seconds(run.start_time, end_ms=run.end_time))
+            is not None
+        )
         if (longest := max(measured, default=None)) is not None:
             yield scope, longest
 
