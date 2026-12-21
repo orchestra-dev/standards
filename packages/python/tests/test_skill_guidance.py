@@ -76,7 +76,6 @@ def test_the_python_skill_carries_the_in_process_rules_under_their_topics(
     assert "command_status" in general
     assert "serve(server) > run" in general
     assert "await server.run_stdio_async()" in general
-    assert "await run_async(work)" in general
     assert "(`IMM004`)" in general
     assert "(`failure-overlap`)" in general
     assert "(`record-field-value-type`)" in general
@@ -140,3 +139,36 @@ def test_generated_python_skills_pass_format_and_lint_and_regenerate_identically
         assert verdict.status == Passed(), f"skills → {name}\n{log}"
     assert commanded(command, given=("skills",)) == 0
     assert skill_bytes(root) == first
+
+
+def test_the_python_skill_composes_commands_and_decodes_checked_output(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "(`dependent-commands`)" in text
+    assert "command(resolve) >> arguments >> command > run" in text
+    assert "(`utf8-json`)" in text
+    assert "decode(Utf8) >> decode(Json(Schema))" in text
+    assert "raw stderr" in text
+
+
+def test_the_python_skill_teaches_external_async_hosts_to_await_the_pipeline(
+    tmp_path: Path,
+) -> None:
+    general = generated(tmp_path)
+    assert "await (work > run_async)" in general
+    assert "await (work > run_async(core_limit=1))" in general
+    assert "await run_async(work)" not in general
+    assert "(`run-async-argument`)" in general
+
+
+def test_the_python_skill_keeps_loop_and_annotation_guidance_compatible(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "for value in values: emit(value)" in text
+    assert "for x in xs: print(x)" not in text
+    assert "name the element type" in text
+    assert "name the element type, `dict[str, int]`" not in text
+    assert "accept `OrderedSequence[T]`" in text
+    assert "accept `OrderedMapping[K, V]`" in text

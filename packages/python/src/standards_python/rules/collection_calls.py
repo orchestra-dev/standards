@@ -31,8 +31,8 @@ from standards_python.rules.source import Finding, guided_finding
 
 LOOP: Final = Guided(
     note=(
-        "run a side effect in a `for` loop, `for x in xs: print(x)`,"
-        " and keep comprehensions for the values they build"
+        "pass the action into a loop, `for value in values: emit(value)`,"
+        " and keep comprehensions for the values they build. Compose std effects with `each` and choose the concurrency limit explicitly"
     ),
     topic=Topic.CONTROL_FLOW,
 )

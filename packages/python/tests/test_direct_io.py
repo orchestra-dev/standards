@@ -624,6 +624,15 @@ def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
         ),
         ("@fx.effect\nasync def handle():", "await (enter < work)"),
         ("@fx.do\ndef handle():", "rt.run_async(work)"),
+        ("@fx.effect\nasync def handle():", "await enter(found=work)"),
+        (
+            "@fx.effect\nasync def handle():",
+            "await (work > enter(core_limit=1))",
+        ),
+        (
+            "@fx.effect\nasync def handle():",
+            "await (enter(core_limit=2) < work)",
+        ),
     )),
 )
 def test_std_work_already_has_a_runtime(header: str, operation: str) -> None:
@@ -646,12 +655,15 @@ from std.runtime import run_async as enter
 from std.effect import effect as wrap
 from std.result import catching
 async def callback():
-    await enter(work)
+    configured = enter(core_limit=1)
     await (work > enter)
     await (enter < work)
+    await (work > enter(core_limit=2))
+    await (work > configured)
+    await unrelated.enter(work)
 @catching(OSError)
 async def unrelated():
-    return await enter(work)
+    return await (work > enter)
 @wrap
 async def handle(enter):
     await enter(work)
@@ -659,12 +671,16 @@ async def handle(enter):
 @wrap
 async def outer():
     async def callback():
-        return await enter(work)
+        return await (work > enter)
     return callback
 def shadow(wrap):
     @wrap
     async def f():
-        return await enter(work)
+        return await (work > enter)
+@wrap
+async def active():
+    configured = enter(core_limit=1)
+    return await work
 """
     assert not checked(text).findings
 
@@ -828,3 +844,41 @@ def test_a_managed_popen_still_bypasses_std() -> None:
         4,
     )
     assert all("std.command" in f.message for f in found)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    FrozenList((
+        "rt.run_async(work)",
+        "rt.run_async(found=work)",
+        "enter(work, core_limit=1)",
+        "enter(work=task)",
+    )),
+)
+def test_async_hosts_use_the_terminal_in_a_pipeline(operation: str) -> None:
+    source = (
+        "from std import runtime as rt\n"
+        "from std.runtime import run_async as enter\n"
+        "async def callback():\n"
+        f"    return await {operation}\n"
+    )
+    (found,) = checked(source).findings
+    assert found.rule == "run-async-argument"
+    assert found.line == 4
+    assert "await (work > run_async)" in found.message
+    assert "await (work > run_async(core_limit=1))" in found.message
+    assert "inside running work" not in found.message
+
+
+def test_a_runtime_argument_finding_can_be_waived_for_one_callback() -> None:
+    source = """from std.runtime import run_async
+async def first():
+    return await run_async(task)
+async def second():
+    return await run_async(task)
+"""
+    waived = entry(SOURCE.as_posix(), rule="run-async-argument") + (
+        'names = ["app.shell.example.first"]\n'
+    )
+    (found,) = checked(source, exceptions=waived).findings
+    assert found.line == 5

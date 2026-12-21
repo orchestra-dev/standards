@@ -24,3 +24,6 @@ toml = '[part]\nkind-name = "abc"\n'
 xml = '<testsuite><testcase name="suite"/></testsuite>'
 position_type = "position: int"
 other_type = "position: object"
+path = "history.py"
+callback = "history(resolve)"
+alternate = "console.pyw"

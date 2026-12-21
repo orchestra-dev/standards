@@ -61,6 +61,7 @@ from standards_python.rules.catalog import (
     DIRECT_IO,
     EFFECTS_ARE_COLLABORATORS,
     NESTED_EFFECT_RUN,
+    RUN_ASYNC_ARGUMENT,
 )
 from standards_python.rules.data_index import (
     PATH_TYPE,
@@ -92,7 +93,17 @@ COMPOSE: Final = Guided(
         " effect. Return the effect from synchronous helpers. Start the runtime"
         " once at application startup with `work > run`. When an external host"
         " owns the loop and your std version provides it, enter with"
-        " `await run_async(work)` in its callback"
+        " `await (work > run_async)` in its callback"
+    ),
+    topic=Topic.FUNCTIONS,
+)
+ASYNC_TERMINAL: Final = "std.runtime.run_async"
+HOST_ENTRY: Final = Guided(
+    note=(
+        "when your std pin provides `run_async`, use `await (work > run_async)`"
+        " in an external host callback. Configure the terminal with keyword"
+        " options, as in `await (work > run_async(core_limit=1))`."
+        " Inside a std effect, use `await work`"
     ),
     topic=Topic.FUNCTIONS,
 )
@@ -129,6 +140,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         note=f"for processes, {COMMAND}. {file_writes.GUIDANCE} For other direct I/O, {EFFECT.note}",
     ),
     NESTED_EFFECT_RUN: COMPOSE,
+    RUN_ASYNC_ARGUMENT: HOST_ENTRY,
     EFFECTS_ARE_COLLABORATORS: COLLABORATOR,
 })
 BUILTINS: Final = FrozenOrderedDict.of({
@@ -510,6 +522,22 @@ def scan_comprehension(
             yield from scan(child, scope=scoped)
 
 
+def supplied_work(call: Call) -> bool:
+    return any(not isinstance(arg, Starred) for arg in call.args) or any(
+        option.arg in {"found", "work"} for option in call.keywords
+    )
+
+
+def terminal_name(node: expr, *, bindings: Bindings) -> str:
+    match node:
+        case Call(func=configure) if not supplied_work(node):
+            if reference(configure, bindings=bindings) == ASYNC_TERMINAL:
+                return ASYNC_TERMINAL
+            return ""
+        case _:
+            return reference(node, bindings=bindings)
+
+
 def nested_entry(node: Call | Compare, *, scope: Scope) -> str:
     match node:
         case Call(
@@ -524,16 +552,19 @@ def nested_entry(node: Call | Compare, *, scope: Scope) -> str:
             and reference(target, bindings=scope.bindings) == "std.runtime.run"
         ):
             return "waiting for a thread to call `std.runtime.run` starts a second runtime"
+        case Call(func=runner):
+            name = reference(runner, bindings=scope.bindings)
+            if name == ASYNC_TERMINAL and not supplied_work(node):
+                return ""
         case (
-            Call(func=runner)
-            | Compare(ops=[Gt()], comparators=[runner])
+            Compare(ops=[Gt()], comparators=[runner])
             | Compare(left=runner, ops=[Lt()])
         ):
-            name = reference(runner, bindings=scope.bindings)
+            name = terminal_name(runner, bindings=scope.bindings)
         case _:
             return ""
     if (name == "std.runtime.run" and scope.execution) or (
-        name == "std.runtime.run_async" and Execution.STD in scope.execution
+        name == ASYNC_TERMINAL and Execution.STD in scope.execution
     ):
         return f"`{name}` starts a runtime inside running work"
     return ""
@@ -542,17 +573,25 @@ def nested_entry(node: Call | Compare, *, scope: Scope) -> str:
 def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
     match node:
         case Call() | Compare() if message := nested_entry(node, scope=scope):
-            yield replace(
-                guided_finding(
-                    node,
-                    rule=NESTED_EFFECT_RUN,
-                    message=message,
-                    guide=COMPOSE,
-                ),
-                item=item_at(scope.names),
+            found = guided_finding(
+                node,
+                rule=NESTED_EFFECT_RUN,
+                message=message,
+                guide=COMPOSE,
+            )
+        case Call(func=runner) if (
+            supplied_work(node)
+            and reference(runner, bindings=scope.bindings) == ASYNC_TERMINAL
+        ):
+            found = guided_finding(
+                node,
+                rule=RUN_ASYNC_ARGUMENT,
+                message="`std.runtime.run_async` accepts configuration options only",
+                guide=HOST_ENTRY,
             )
         case _:
-            pass
+            return
+    yield replace(found, item=item_at(scope.names))
 
 
 def judge_io(

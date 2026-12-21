@@ -18,6 +18,8 @@ lazy from checks.base.values import Outcome
 from standards_python.languages.sourced import indexed
 from standards_python.rules.immutability import run
 
+SEQUENCE: Final = "accept `OrderedSequence[T]` for reads and use `FrozenList[T]` for frozen values"
+MAPPING: Final = "accept `OrderedMapping[K, V]` for reads and use `FrozenOrderedDict[K, V]` for frozen values"
 UNORDERED: Final = "promises no order; fix: use OrderedSet or OrderedCollection from std.collections"
 HASHED: Final = "iterates in hash order, which changes per process; fix: use FrozenOrderedSet"
 
@@ -126,19 +128,19 @@ def test_unordered_annotations(source: str, name: str, column: int) -> None:
         (
             "def f(x: tuple[int, ...]) -> None: ...\n",
             "tuple[T, ...]",
-            "FrozenList[T]",
+            SEQUENCE,
             10,
         ),
         (
             "def f(x) -> 'frozendict[str, int]': ...\n",
             "frozendict",
-            "FrozenOrderedDict[K, V]",
+            MAPPING,
             13,
         ),
         (
             "x: types.MappingProxyType[str, int] = y\n",
             "MappingProxyType",
-            "FrozenOrderedDict[K, V]",
+            MAPPING,
             4,
         ),
     )),
@@ -150,7 +152,7 @@ def test_unnamed_collections(
     column: int,
 ) -> None:
     assert findings(source) == (
-        f"1:{column}: IMM006 `{spelled}` has a name in std.collections; fix: use {wanted}",
+        f"1:{column}: IMM006 `{spelled}` has a name in std.collections; fix: {wanted}",
     )
 
 
@@ -219,7 +221,7 @@ def test_a_call_in_an_annotation_is_reported_once() -> None:
     assert findings(
         "def f(x: Annotated[int, MappingProxyType()]) -> None: ...\n",
     ) == (
-        "1:25: IMM006 `MappingProxyType` has a name in std.collections; fix: use FrozenOrderedDict[K, V]",
+        f"1:25: IMM006 `MappingProxyType` has a name in std.collections; fix: {MAPPING}",
     )
 
 

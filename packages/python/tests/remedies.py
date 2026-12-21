@@ -435,3 +435,64 @@ def served(
 ) -> Effect[int, OSError]:
     return key.managed(acquire, release)(port)(work())
 """
+
+EMITTED_VALUES: Final = """\
+lazy from collections.abc import Callable, Iterable
+
+
+def display(values: Iterable[int], *, emit: Callable[[int], None]) -> None:
+    for value in values:
+        emit(value)
+"""
+ORDERED_ARGUMENTS: Final = """\
+from std.collections import FrozenList, OrderedMapping, OrderedSequence
+
+
+def totals(
+    labels: OrderedSequence[str],
+    *,
+    counts: OrderedMapping[str, int],
+) -> OrderedSequence[int]:
+    return FrozenList(counts.get(name, 0) for name in labels)
+"""
+COMPOSED_COMMANDS: Final = """\
+from std.collections import FrozenList, OrderedSequence
+from std.command import CommandFailed, Finished, command
+from std.result import Result
+from std.runtime import run
+
+
+def arguments(base: Finished) -> OrderedSequence[str]:
+    return FrozenList(("git", "log", f"{base.stdout.strip()}..HEAD"))
+
+
+def history(
+    resolve: OrderedSequence[str],
+) -> Result[Finished, OSError | CommandFailed]:
+    return command(resolve) >> arguments >> command > run
+"""
+CHECKED_JSON: Final = """\
+from typing import Final
+
+from std.codec import Json, Utf8, decode
+from std.collections import FrozenList, OrderedSequence
+from std.command import Exited, executed
+from std.result import Err, Ok, Result
+from std.runtime import run
+from std.schema import Malformed
+
+
+def checked_stdout(done: Exited) -> Result[bytes, Exited]:
+    if done.status:
+        return Err(done)
+    return Ok(done.stdout)
+
+
+listing: Final = decode(Utf8) >> decode(Json(FrozenList[str]))
+
+
+def names(
+    argv: OrderedSequence[str],
+) -> Result[FrozenList[str], Exited | Malformed | OSError]:
+    return executed(argv) >> checked_stdout >> listing > run
+"""

@@ -24,7 +24,7 @@ lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from standards_python.languages.sourced import indexed
-from standards_python.rules import ruff_booleans, runtime_mechanisms
+from standards_python.rules import ruff_booleans, runtime_mechanisms, utf8_json
 from standards_python.rules.drift import explicit_reexports
 from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import dotted
@@ -78,18 +78,30 @@ class RuffSource:
     lines: FrozenOrderedDict[int, str]
 
 
-def banned_api(item: RuffViolation) -> str:
+def api_name(item: RuffViolation) -> str:
     if item.code != BANNED_API:
         return ""
     name, _, _ = item.message.removeprefix("`").partition("` is banned:")
-    return top_of(name)
+    return name
+
+
+def banned_api(item: RuffViolation) -> str:
+    return top_of(api_name(item))
+
+
+def shell_loader(item: RuffViolation, *, policy: ApiPolicy) -> bool:
+    return (
+        policy.role != "runtime"
+        and item.path in policy.shell
+        and api_name(item) == "json.loads"
+    )
 
 
 def retained_api(item: RuffViolation, *, policy: ApiPolicy) -> bool:
     return item.code != BANNED_API or (
         policy.role != "runtime"
         if banned_api(item) in MECHANISMS
-        else item.path not in policy.shell
+        else item.path not in policy.shell or shell_loader(item, policy=policy)
     )
 
 
@@ -308,6 +320,15 @@ def excluded_findings(
         tree=tree,
         lines=FrozenOrderedDict(enumerate(lines, start=1)),
     )
+    if loaders := FrozenList(
+        item for item in findings if shell_loader(item, policy=policy)
+    ):
+        sites = utf8_json.loader_sites(tree)
+        yield from (
+            item
+            for item in loaders
+            if offset(item, lines=source.lines) not in sites
+        )
     yield from excluded_security(findings, role=policy.role, source=source)
     yield from excluded_booleans(findings, source=source)
     if policy.role == "runtime":
@@ -338,18 +359,20 @@ def excluded_reexports(
     )
 
 
+def runtime_candidate(item: RuffViolation, *, policy: ApiPolicy) -> bool:
+    return policy.role == "runtime" and (
+        item.code == PICKLE_USE or item.code in runtime_mechanisms.LINT
+    )
+
+
 def candidate(item: RuffViolation, *, policy: ApiPolicy, probe: Probe) -> bool:
     return (
-        (
+        shell_loader(item, policy=policy)
+        or (
             item.code == PICKLE_IMPORT
             and (probe is Probe.ACTIVE or policy.role == "runtime")
         )
-        or (
-            policy.role == "runtime"
-            and (
-                item.code == PICKLE_USE or item.code in runtime_mechanisms.LINT
-            )
-        )
+        or runtime_candidate(item, policy=policy)
         or (
             item.code == REDUNDANT_ALIAS
             and imports.source(item.path).module in policy.interfaces
@@ -396,6 +419,14 @@ def scoped_findings(
     return scoped(sources)
 
 
+def inspected(item: RuffViolation, *, probe: Probe, policy: ApiPolicy) -> bool:
+    return (
+        probe is Probe.ACTIVE
+        or item.code != BANNED_API
+        or shell_loader(item, policy=policy)
+    )
+
+
 def policy_findings(
     found: OrderedSequence[RuffViolation],
     *,
@@ -405,11 +436,7 @@ def policy_findings(
     probe: Probe,
 ) -> Iterator[RuffViolation]:
     files = grouped(
-        (
-            item
-            for item in found
-            if probe is Probe.ACTIVE or item.code != BANNED_API
-        ),
+        (item for item in found if inspected(item, probe=probe, policy=policy)),
         by=finding_path,
     )
     empty = FrozenList[RuffViolation]()

@@ -176,3 +176,71 @@ def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
         probe=Probe.ACTIVE,
     )
     assert FrozenList(reported) == ()
+
+
+@pytest.mark.parametrize("probe", FrozenList(Probe))
+def test_only_strict_utf8_json_on_command_stdout_keeps_the_shell_warning(
+    tmp_path: Path,
+    probe: Probe,
+) -> None:
+    text = """from json import loads as read
+import json as codec
+def parse(done, blob):
+    raw = read(done.stdout.decode())
+    listing = codec.loads(done.stdout.decode("UTF-8"))
+    text = codec.loads(blob)
+    replaced = codec.loads(done.stderr.decode(errors="replace"))
+    foreign = codec.loads(blob.decode("utf-8"))
+    other = codec.loads(done.stdout.decode("latin-1"))
+    escaped = codec.loads(done.stdout.decode("utf8", errors="ignore"))
+    return raw, listing, text, replaced, foreign, other, escaped
+"""
+    path = PurePosixPath("src/app/shell/inputs.py")
+    policy = ApiPolicy(role=None, shell=FrozenOrderedSet((path,)))
+    entries = FrozenList(
+        RuffViolation(
+            path=path,
+            line=line,
+            column=contents.index("loads as" if line == 1 else "codec.loads")
+            + 1,
+            code="TID251",
+            name="banned-api",
+            message="`json.loads` is banned: use a declared schema",
+        )
+        for line, contents in enumerate(text.splitlines(), start=1)
+        if line == 1 or "codec.loads" in contents
+    )
+    kept = policy_findings(
+        entries,
+        policy=policy,
+        root=tmp_path,
+        sources=FrozenOrderedDict.of({path: text}),
+        probe=probe,
+    )
+    assert FrozenList(item.line for item in kept) == (1, 5)
+
+
+def test_an_import_hidden_by_a_parameter_cannot_own_a_loader_call(
+    tmp_path: Path,
+) -> None:
+    source = """from json import loads as read
+def supplied(read, done):
+    return read(done.stdout.decode("utf-8"))
+"""
+    path = PurePosixPath("src/app/shell/inputs.py")
+    violation = RuffViolation(
+        path=path,
+        line=1,
+        column=18,
+        code="TID251",
+        name="banned-api",
+        message="`json.loads` is banned: use a declared schema",
+    )
+    kept = policy_findings(
+        FrozenList((violation,)),
+        policy=ApiPolicy(role=None, shell=FrozenOrderedSet((path,))),
+        root=tmp_path,
+        sources=FrozenOrderedDict.of({path: source}),
+        probe=Probe.ACTIVE,
+    )
+    assert not FrozenList(kept)

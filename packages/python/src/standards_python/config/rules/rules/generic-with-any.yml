@@ -2,7 +2,7 @@ id: generic-with-any
 language: python
 severity: error
 message: "`<Container>[..., Any, ...]` - specify concrete element types or use a `TypedDict`/`@record`/`Protocol`"
-note: "name the element type, `dict[str, int]`, or spell the shape as a `@record` or a `Protocol`"
+note: "name the element type. Accept `OrderedMapping[str, int]` for a lookup and store `FrozenOrderedDict[str, int]` for a frozen mapping. Use a `@record` or a `Protocol` for named fields"
 metadata:
   category: banned
   topic: types
