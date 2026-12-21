@@ -292,3 +292,28 @@ def test_sqlite_guidance_distinguishes_input_and_subscription_scope(
     assert "entered(partial(database, path), catching=Error)" in text
     assert "@catching(Error)" in text
     assert "opening thread" in text
+
+
+def test_file_operations_keep_absence_local_to_the_chosen_step(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "(path >> unlinked).on(FileNotFoundError) | Ok(None)" in text
+    assert "removal alone" in text
+    assert "missing executable" in text
+    assert "dependencies >> resolved_path ^ collect()" in text
+    assert (
+        "blocking.call(partial(path.resolve, strict=True), catching=OSError)"
+        in text
+    )
+    assert "blocking.call(path.resolve, catching=OSError)" in text
+
+
+def test_directory_creation_preserves_the_callers_policy(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "folder >> ensured_directory" in text
+    assert "parents=True, exist_ok=True" in text
+    assert "prepare_parent >> locked[guard](replace)" in text
+    assert "existing parent" in text

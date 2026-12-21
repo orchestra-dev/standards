@@ -385,11 +385,28 @@ published_total: Final = published[ready >> write(TOTAL, mode="replace")](
 )
 """
 FILE_STEPS: Final = """\
+from functools import partial
+from pathlib import Path
 from typing import Final, final
 
+from std import blocking
 from std.codec import Json, decode, encode
-from std.files import exclusive, locked, read, write
+from std.consumers import collect
+from std.effect import Effect, Steps, do
+from std.files import (
+    ensured_directory,
+    exclusive,
+    locked,
+    read,
+    resolved_path,
+    unlinked,
+    with_suffix,
+    write,
+)
 from std.record import record
+from std.result import Ok
+from std.stream import step
+lazy from std.collections import FrozenList, OrderedSequence
 
 
 @final
@@ -402,6 +419,42 @@ CONFIG: Final = Json(Config)
 source: Final = locked[exclusive()](read(CONFIG))
 export: Final = source >> write(CONFIG, mode="replace")
 checked: Final = encode(CONFIG) >> decode(CONFIG)
+
+
+@step
+@do
+def prepare_parent(target: Path) -> Steps[Path, OSError]:
+    yield from (target.parent >> ensured_directory)
+    return target
+
+
+def replace(target: Path) -> Effect[None, OSError]:
+    return b"new" >> write(bytes, mode="replace") >> target
+
+
+guard: Final = with_suffix(".lock") >> exclusive(wait=False)
+publish: Final = prepare_parent >> locked[guard](replace)
+
+
+@step
+@do
+def clear_report(report: Path) -> Steps[Path, OSError]:
+    yield from ((report >> unlinked).on(FileNotFoundError) | Ok(None))
+    return report
+
+
+def required_input(path: Path) -> Effect[Path, OSError]:
+    return blocking.call(partial(path.resolve, strict=True), catching=OSError)
+
+
+def best_effort(path: Path) -> Effect[Path, OSError]:
+    return blocking.call(path.resolve, catching=OSError)
+
+
+def destinations(
+    dependencies: OrderedSequence[Path],
+) -> Effect[FrozenList[Path], OSError]:
+    return dependencies >> resolved_path ^ collect()
 """
 SCOPED_DATABASE: Final = """\
 from contextlib import closing, contextmanager

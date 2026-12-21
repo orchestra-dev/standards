@@ -56,7 +56,13 @@ from std.record import stateful
 from std.result import Ok
 lazy from std.collections import OrderedSequence, OrderedSet
 
-from standards_python.rules import command_io, file_writes, runtime_inputs
+from standards_python.rules import (
+    command_io,
+    file_writes,
+    path_operations,
+    runtime_inputs,
+    std_api,
+)
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
     DIRECT_IO,
@@ -147,7 +153,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ACQUIRE_IN_WITH: LIFETIME,
     DIRECT_IO: replace(
         EFFECT,
-        note=f"for processes, {command_io.GUIDANCE} {file_writes.GUIDANCE} For other direct I/O, {EFFECT.note}",
+        note=f"for processes, {command_io.GUIDANCE} {file_writes.GUIDANCE} {path_operations.GUIDANCE} For other direct I/O, {EFFECT.note}",
     ),
     NESTED_EFFECT_RUN: COMPOSE,
     RUN_ASYNC_ARGUMENT: HOST_ENTRY,
@@ -326,8 +332,6 @@ ALTERNATIVES: Final = FrozenOrderedDict.of({
     "pathlib.Path.read_bytes": "source >> read(bytes)",
     "pathlib.Path.write_bytes": "data >> write(bytes) >> target",
     "pathlib.Path.write_text": "text >> write(str) >> target",
-    "pathlib.Path.unlink": "path >> unlinked",
-    "pathlib.Path.resolve": "path >> resolved_path",
 })
 
 
@@ -364,11 +368,25 @@ def advice(api: str) -> str:
             return command_io.COMMAND
         case _:
             pass
+    if api in {
+        path_operations.UNLINK,
+        path_operations.RESOLVE,
+        path_operations.MKDIR,
+    }:
+        return path_operations.GUIDANCE
     if alternative := ALTERNATIVES.get(api):
         return f"use `{alternative}` or {EFFECT.note}"
-    if api == f"{PATH_TYPE}.read_text":
-        return f"use `source >> read(str)` or `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
-    return DATABASE if api == SQLITE else EFFECT.note
+    return fallback(api)
+
+
+def fallback(api: str) -> str:
+    match api:
+        case _ if api == f"{PATH_TYPE}.read_text":
+            return f"use `source >> read(str)` or `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
+        case _ if api == SQLITE:
+            return DATABASE
+        case _:
+            return EFFECT.note
 
 
 def bypass(api: str) -> str:
@@ -447,6 +465,7 @@ class Scope:
     outside_class: Bindings | None = None
     owned: FrozenOrderedSet[Call] = FrozenOrderedSet[Call]()
     providers: FrozenOrderedSet[Call] = FrozenOrderedSet[Call]()
+    provided: FrozenOrderedSet[str] = std_api.MISSING
     method: bool = False
 
     def lexical_parent(self) -> Bindings:
@@ -629,6 +648,20 @@ def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
     yield replace(found, item=item_at(scope.names))
 
 
+def call_advice(node: Call, *, api: str, scope: Scope) -> str:
+    match api:
+        case path_operations.MKDIR:
+            return path_operations.directory(node, bindings=scope.bindings)
+        case path_operations.UNLINK:
+            return path_operations.removal(node, bindings=scope.bindings)
+        case path_operations.RESOLVE:
+            return path_operations.resolution(
+                node, bindings=scope.bindings, provided=scope.provided
+            )
+        case _:
+            return advice(api)
+
+
 def judge_io(
     node: AST,
     scope: Scope,
@@ -666,7 +699,8 @@ def judge_io(
         if node is site.opening:
             yield diagnostic(node, api=api, names=scope.names, note=note)
         return
-    yield diagnostic(node, api=api, names=scope.names, note=advice(api))
+    note = call_advice(node, api=api, scope=scope)
+    yield diagnostic(node, api=api, names=scope.names, note=note)
 
 
 def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
@@ -686,7 +720,12 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
         yield from scan(child, scope=scoped)
 
 
-def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
+def findings(
+    tree: Module,
+    *,
+    path: PurePosixPath,
+    provided: OrderedSet[str],
+) -> Iterator[Finding]:
     writes = file_writes.sites(tree)
     commands = command_io.sites(tree)
     return scan(
@@ -695,14 +734,20 @@ def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
             bindings=BUILTINS,
             names=source(path).module.parts,
             judge=partial(judge_io, writes=writes, commands=commands),
+            provided=FrozenOrderedSet(provided),
         ),
     )
 
 
-def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
+def file_findings(
+    text: str,
+    *,
+    path: PurePosixPath,
+    provided: OrderedSet[str] = std_api.MISSING,
+) -> Iterator[Finding]:
     match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
-            yield from findings(tree, path=path)
+            yield from findings(tree, path=path, provided=provided)
         case _:
             return
 
