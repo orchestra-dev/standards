@@ -16,6 +16,7 @@ mod enums;
 mod macros;
 mod numeric;
 mod operations;
+mod ordinals;
 mod serialized;
 mod storage;
 mod traits;

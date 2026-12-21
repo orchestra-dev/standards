@@ -282,6 +282,7 @@ pub(crate) fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {
             && value.hir_id == argument.hir_id
             && let Some(key) = field_label(body, label)
         {
+            crate::ordinals::observation(body, argument, key, &name);
             format!("{key}` in `{name}")
         } else {
             name
