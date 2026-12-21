@@ -231,8 +231,8 @@ SCRIPT_DECLARATIONS: Final = FrozenOrderedSet((
     "interface_declaration",
     "internal_module",
 ))
-SCRIPT_GLOBALS: Final = FrozenOrderedSet((
-    "alert",
+SCRIPT_FUNCTIONS: Final = FrozenOrderedSet(("alert", "requestAnimationFrame"))
+SCRIPT_GLOBALS: Final = SCRIPT_FUNCTIONS | FrozenOrderedSet((
     "console",
     "customElements",
     "document",
@@ -241,7 +241,6 @@ SCRIPT_GLOBALS: Final = FrozenOrderedSet((
     "localStorage",
     "navigator",
     "performance",
-    "requestAnimationFrame",
     "sessionStorage",
     "window",
 ))
@@ -457,13 +456,14 @@ def web_reference(node: Node) -> bool:
     match node.type:
         case "identifier":
             parent = node.parent
+            if parent is not None and parent.type == "call_expression":
+                return written(node) in SCRIPT_FUNCTIONS
             return (
                 written(node) in SCRIPT_GLOBALS
                 and parent is not None
                 and parent.type
                 in {
                     "arguments",
-                    "call_expression",
                     "member_expression",
                     "subscript_expression",
                 }
@@ -519,6 +519,12 @@ def script_call(node: Node, *, form: ExpressionForm) -> bool:
 
 def script_expression(node: Node, *, form: ExpressionForm) -> bool:
     match node.type:
+        case "member_expression" if written(node).endswith((
+            ".py",
+            ".pyw",
+            ".pyi",
+        )):
+            return False
         case "arrow_function":
             return True
         case "call_expression":

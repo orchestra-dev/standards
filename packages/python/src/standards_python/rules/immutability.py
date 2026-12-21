@@ -65,6 +65,8 @@ UNORDERED_ANNOTATION: Final = Rule(
     code="IMM005",
     advice="promises no order; fix: use OrderedSet or OrderedCollection from std.collections",
 )
+SEQUENCE: Final = "accept `OrderedSequence[T]` for reads and use `FrozenList[T]` for frozen values"
+MAPPING: Final = "accept `OrderedMapping[K, V]` for reads and use `FrozenOrderedDict[K, V]` for frozen values"
 UNNAMED_COLLECTION: Final = Rule(
     code="IMM006",
     advice="has a name in std.collections",
@@ -94,10 +96,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
     RuleId(UNNAMED_COLLECTION.code): Guided(
-        note=(
-            "annotate a homogeneous sequence as `FrozenList[T]` and a read-only"
-            " mapping as `FrozenOrderedDict[K, V]`, both from `std.collections`"
-        ),
+        note=f"from `std.collections`, {SEQUENCE}. For mappings, {MAPPING}",
         topic=Topic.TYPES,
     ),
     RuleId(RAW_ELEMENT_ACCESS.code): Guided(
@@ -119,10 +118,7 @@ UNORDERED_TYPES: Final = FrozenOrderedSet((
     "frozenset",
     "set",
 ))
-NAMED_COLLECTIONS: Final = FrozenOrderedDict.of({
-    "MappingProxyType": "FrozenOrderedDict[K, V]",
-    "frozendict": "FrozenOrderedDict[K, V]",
-})
+MAPPING_TYPES: Final = FrozenOrderedSet(("MappingProxyType", "frozendict"))
 SET_CONSTRUCTORS: Final = FrozenOrderedSet(("set", "frozenset"))
 SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]((
     (Set, "a set literal"),
@@ -248,15 +244,12 @@ def unordered_annotation(node: expr, *, place: expr) -> Finding | None:
     if name is not None and name in UNORDERED_TYPES:
         rule = UNORDERED_ANNOTATION
         message = f"`{name}` {rule.advice}"
-    elif (
-        name is not None
-        and (collection := NAMED_COLLECTIONS.get(name)) is not None
-    ):
+    elif name in MAPPING_TYPES:
         rule = UNNAMED_COLLECTION
-        message = f"`{name}` {rule.advice}; fix: use {collection}"
+        message = f"`{name}` {rule.advice}; fix: {MAPPING}"
     elif is_homogeneous_tuple(node):
         rule = UNNAMED_COLLECTION
-        message = f"`tuple[T, ...]` {rule.advice}; fix: use FrozenList[T]"
+        message = f"`tuple[T, ...]` {rule.advice}; fix: {SEQUENCE}"
     else:
         return None
     return Finding(

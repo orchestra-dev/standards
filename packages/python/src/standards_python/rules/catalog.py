@@ -22,6 +22,7 @@ DIRECT_IO: Final = RuleId("direct-io")
 MCP_RUNTIME_ENTRY: Final = RuleId("mcp-runtime-entry")
 NESTED_CALLS: Final = RuleId("nested-calls")
 NESTED_EFFECT_RUN: Final = RuleId("nested-effect-run")
+RUN_ASYNC_ARGUMENT: Final = RuleId("run-async-argument")
 THREAD_DISPATCH: Final = RuleId("asyncio-to-thread")
 ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
 EFFECTS_ARE_COLLABORATORS: Final = RuleId("effects-are-collaborators")
@@ -63,6 +64,8 @@ NESTED_FROZEN_CONVERSION: Final = RuleId("nested-frozen-collection-conversion")
 CHAINED_DICT_GET: Final = RuleId("chained-dict-get")
 WEB_LITERAL: Final = RuleId("web-literal-source")
 COLLECTION_PIPELINE: Final = RuleId("collection-pipeline")
+DEPENDENT_COMMANDS: Final = RuleId("dependent-commands")
+UTF8_JSON: Final = RuleId("utf8-json")
 COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
 RETRY_WITH_SCHEDULE: Final = RuleId("retry-with-schedule")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
@@ -70,6 +73,8 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     SHELL_BOUNDARY,
     CHAINED_DICT_GET,
     COLLECTION_PIPELINE,
+    DEPENDENT_COMMANDS,
+    UTF8_JSON,
     COMPOSE_FORWARDED_STEPS,
     RETRY_WITH_SCHEDULE,
     WEB_LITERAL,
@@ -122,6 +127,7 @@ def python_rule_is_known(rule: str, *, defined: Iterable[RuleKey]) -> bool:
                     ACQUIRE_IN_WITH,
                     DIRECT_IO,
                     NESTED_EFFECT_RUN,
+                    RUN_ASYNC_ARGUMENT,
                     THREAD_DISPATCH,
                     EFFECTS_ARE_COLLABORATORS,
                     IMPORT_THE_NAME,

@@ -77,6 +77,7 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
         ("empty-selector.css", ".css"),
         ("inline-declarations.css", ".css"),
         ("dom-operation.ts", ".ts"),
+        ("history-back.ts", ".ts"),
         ("script-fragment.ts", ".ts"),
         ("dom-assignment.ts", ".ts"),
         ("typed-constant.ts", ".ts"),

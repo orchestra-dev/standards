@@ -35,27 +35,34 @@ from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
     COLLECTION_PIPELINE,
     COMPOSE_FORWARDED_STEPS,
+    DEPENDENT_COMMANDS,
     ENUM_MEMBER_SET,
     HOST_FILESYSTEM_PATH,
+    IGNORED_COMPREHENSION,
     NESTED_CALLS,
     NESTED_EFFECT_RUN,
     RETRY_WITH_SCHEDULE,
     SPECIALISE_THE_CALL,
+    UTF8_JSON,
 )
 from tests.cases import CASES
 from tests.remedies import (
     ABSENCE_PIPELINE,
+    CHECKED_JSON,
     CHECKED_POSITION,
     CHECKS,
     COLLECTED_PAYLOADS,
+    COMPOSED_COMMANDS,
     COMPOSED_PRICE,
     COMPOSED_WORK,
     DECODED_PAYLOADS,
+    EMITTED_VALUES,
     FILE_STEPS,
     FORWARDED_PRICE,
     LANGUAGE_TRAITS,
     MANAGED,
     NESTED_ABSENCE,
+    ORDERED_ARGUMENTS,
     POLLING,
     PROJECT,
     QUEUE,
@@ -119,6 +126,19 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
 def passing_examples() -> OrderedMapping[str, Example]:
     examples = FrozenList((
         *catalog_examples(),
+        (
+            rule_path(IGNORED_COMPREHENSION),
+            Example(rule=IGNORED_COMPREHENSION, code=EMITTED_VALUES),
+        ),
+        (
+            rule_path(DEPENDENT_COMMANDS),
+            Example(rule=DEPENDENT_COMMANDS, code=COMPOSED_COMMANDS),
+        ),
+        (rule_path(UTF8_JSON), Example(rule=UTF8_JSON, code=CHECKED_JSON)),
+        (
+            rule_path("ordered-arguments"),
+            Example(rule="IMM006", code=ORDERED_ARGUMENTS),
+        ),
         (
             rule_path(NESTED_CALLS),
             Example(rule=NESTED_CALLS, code=ABSENCE_PIPELINE),

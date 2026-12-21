@@ -28,6 +28,7 @@ from standards_python.rules import (
     collection_calls,
     collection_pipeline,
     collection_returns,
+    command_pipeline,
     enum_rules,
     host_paths,
     module_sentinels,
@@ -43,6 +44,7 @@ from standards_python.rules import (
     step_composition,
     string_dispatch,
     suite_boundaries,
+    utf8_json,
     web_literals,
 )
 from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
@@ -143,6 +145,8 @@ def file_findings(
         *report_tables.findings(tree, kinds=kinds, path=source.file),
         *retry_loops.findings(tree, kinds=kinds),
         *step_composition.findings(tree, kinds=kinds),
+        *utf8_json.findings(tree, kinds=kinds),
+        *command_pipeline.findings(tree, kinds=kinds),
         *collection_pipeline.findings(tree, kinds=kinds),
         *single_argument.findings(
             tree, kinds=kinds, parameters=declarations.single_parameters

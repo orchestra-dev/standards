@@ -40,7 +40,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - bind the value where you test its truthiness, as in `if found := parse(row):`. Preserve explicit comparisons with `None` (`bind-in-the-test`)
 - write the value in the head: `match parse(raw):` when no arm reads it, `match (parsed := parse(raw)):` when one does (`bind-the-match-subject`)
 - bound it: take a known number with `islice`, stop on a condition with `takewhile`, or iterate a finite source (`bounded-iteration`)
-- run a side effect in a `for` loop, `for x in xs: print(x)`, and keep comprehensions for the values they build (`comprehension-used-but-ignored-result`)
+- pass the action into a loop, `for value in values: emit(value)`, and keep comprehensions for the values they build. Compose std effects with `each` and choose the concurrency limit explicitly (`comprehension-used-but-ignored-result`)
 - `match` on the variable, `match x: case 1: ... case 2: ...`, or chain the tests with `elif` (`consecutive-if-same-variable`)
 - return the value in one expression: `return x or None`, or `return x` when the falsy value may pass through (`defensive-if-return-same`)
 - use a `{name: handler}` table for string keys. Keep the original matching path for possible non-string inputs. Preserve the fallback or fall-through for unknown keys. Call the handler outside any lookup error handler (`dispatch-by-string-equality`)
@@ -78,6 +78,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - move a cohesive operation and its callers to their owner and remove the superseded entry point (`class-method-count`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
 - compose the existing steps with `>>`. Keep `@do` when a later step also needs an earlier value (`compose-forwarded-steps`)
+- compose dependent commands with `command(resolve) >> arguments >> command > run`. The next command starts only on success. Keep independent checks, recovery and cleanup explicit. Review the builder's thread and service lifetime (`dependent-commands`)
 - for processes, use `std.command.command` for text on success, `std.command.executed` for bytes and exit status, or `std.command.command_status` for status alone. Use `command_lines` to stream stdout or `command_logged` to append both streams to a log. Return the effect from `std.files` in the enclosing pipeline. For a single write, preserve its mode. Use `payload >> write(bytes, mode="replace") >> cache` for staged publication. Stage beside the destination to publish a complete file atomically. Review ownership, ACLs and crash durability separately. Use `line >> write(str, mode="append") >> log` for a log entry. Preserve the newline and encoding. A short write can leave a partial entry. Use `winner >> write(bytes, mode="exclusive") >> marker` for a first writer. An existing file stays intact. Handle FileExistsError from a competing writer. Plain writes truncate in place. Keep parent creation and error handling explicit. For structured data use `write(Toml(Config), mode="replace")` or `write(Json(Config, preserve_type=False), mode="replace")` for untagged JSON. Keep the existing serializer when exact bytes matter. For other direct I/O, move the call into an async `@effect` function (`direct-io`)
 - give the method a collaborator through a field or a capability from `std.capabilities`, and bind the concrete implementation where the shell assembles the work (`effects-are-collaborators`)
 - delete the `__init__`; the class inherits the default constructor (`empty-init`)
@@ -91,12 +92,13 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - Use a span with `Effect.traced` from std.effect. (`measure-through-telemetry`)
 - pass an existing named callable or define a function with `def` (`named-functions`)
 - compose a pipeline in execution order, such as `read_input(path) >> parse >> validate` for an effect. For a stream use `rows >> step ^ collect()`. Run it once at the boundary. In synchronous code, pass a generator to its consumer or name the intermediate values. Plain record construction can stay together (`nested-calls`)
-- use `yield from work` in `@std.effect.do` or `await work` inside an async effect. Return the effect from synchronous helpers. Start the runtime once at application startup with `work > run`. When an external host owns the loop and your std version provides it, enter with `await run_async(work)` in its callback (`nested-effect-run`)
+- use `yield from work` in `@std.effect.do` or `await work` inside an async effect. Return the effect from synchronous helpers. Start the runtime once at application startup with `work > run`. When an external host owns the loop and your std version provides it, enter with `await (work > run_async)` in its callback (`nested-effect-run`)
 - record elapsed work in a span with `Effect.traced` and counts as OpenTelemetry metrics. Use Tuner to report them (`no-report-tables`)
 - read the value from `self` in the method, or make the parameter required (`optional-param-self-getter-fallback`)
 - pass the single argument positionally when either spelling works, as in `normalize(text)`. Keep a required keyword (`positional-single-argument`)
 - loop over a constant sequence of validators: `for validate in VALIDATORS: validate(x)` (`repeated-validation-calls`)
 - return an `Iterator` from a single-pass producer, including an exported one, and let the reader collect it where needed. For a reusable or indexed sequence, keyed mapping or ordered set, declare `std.collections.OrderedSequence`, `std.collections.OrderedMapping` or `std.collections.OrderedSet` and return a frozen value (`return-the-stream`)
+- when your std pin provides `run_async`, use `await (work > run_async)` in an external host callback. Configure the terminal with keyword options, as in `await (work > run_async(core_limit=1))`. Inside a std effect, use `await work` (`run-async-argument`)
 - write a function that takes the constructor's arguments with the method's. A `@final` class that overrides a recognized framework hook already has the base's public interface (`too-few-public-methods`)
 - take the fields as required keyword parameters, or pass the caller's updates through as they came (`update-if-present-dict`)
 - give the parameter its default in the signature: `def f(x: int = 1)` (`verbose-none-default`)
@@ -106,7 +108,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Types
 
 - annotate a collection as `OrderedSet` or `OrderedCollection` from `std.collections` (`IMM005`)
-- annotate a homogeneous sequence as `FrozenList[T]` and a read-only mapping as `FrozenOrderedDict[K, V]`, both from `std.collections` (`IMM006`)
+- from `std.collections`, accept `OrderedSequence[T]` for reads and use `FrozenList[T]` for frozen values. For mappings, accept `OrderedMapping[K, V]` for reads and use `FrozenOrderedDict[K, V]` for frozen values (`IMM006`)
 - accept the abstract type it reads through, such as `OrderedSequence`, `OrderedMapping`, or `OrderedSet` from `std.collections` (`accept-abstract`)
 - write the declared attribute, `self.field = value`, and build a changed frozen record with `dataclasses.replace` (`attributes-are-declared`)
 - give the field an enum or a union of records whose cases name its values (`bool-field`)
@@ -130,7 +132,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - use a mapping for a lookup. When callers need the enum type, give each member a frozen record value with the classification, such as `language.value.family`. Use `@unique` to catch equal values. For all members, iterate the enum (`enum-member-set`)
 - use `Path` for paths on the host filesystem. Use `PurePosixPath` when the format specifies POSIX syntax, such as a Git tree entry. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses. (`filesystem-path-type`)
 - annotate the parameters with the types the work needs, and decode the input into them once, where it enters (`function-with-many-type-guards`)
-- name the element type, `dict[str, int]`, or spell the shape as a `@record` or a `Protocol` (`generic-with-any`)
+- name the element type. Accept `OrderedMapping[str, int]` for a lookup and store `FrozenOrderedDict[str, int]` for a frozen mapping. Use a `@record` or a `Protocol` for named fields (`generic-with-any`)
 - use `Path` for a file on the host. Keep a repository name as `PurePosixPath` until you locate the file with `root / name` (`host-filesystem-path`)
 - keep the shared fields on one record and carry the choice as a typed label. Use separate variants when the choice changes the data or behaviour (`identical-record-branches`)
 - declare it with the type keyword: `type Name = ...` (`implicit-type-alias`)
@@ -165,6 +167,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - dispatch with class patterns: `match x: case int(): ... case str(): ...` (`type-probe-ladder`)
 - declare the union and dispatch on it with `match subject: case A(): ... case B(): ...` (`type-tests-are-variants`)
 - annotate it `-> TypeIs[T]`, where `T` is the class it tests or the union of the classes (`typeis-predicate`)
+- use `decode(Utf8) >> decode(Json(Schema))` for UTF-8 bytes. Check the command status first and keep raw stderr on failure. For a synchronous result, bind `Utf8.parse(data)` then `Json(Schema).parse(text)`. Use only the JSON step for text (`utf8-json`)
 
 ## Errors
 
