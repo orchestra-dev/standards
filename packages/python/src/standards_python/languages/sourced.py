@@ -25,6 +25,7 @@ from librarian.shell.infrastructure.python_sources import (
 )
 from std.collections import (
     FrozenList,
+    FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
 )
@@ -33,9 +34,12 @@ from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
+lazy from librarian.core.python_bindings import ModuleSource
+lazy from librarian.core.symbol_kinds import ReadModule
+lazy from std.collections import OrderedSet
 
 from standards_python.languages.payloads import decode_pyproject
-from standards_python.rules import cli_main
+from standards_python.rules import cli_main, std_api
 from standards_python.rules.pyproject import (
     ProjectRole,
     Pyproject,
@@ -141,9 +145,51 @@ def sourced(
     return judge(sources, exceptions=declared)
 
 
+def available(
+    context: Context,
+    *,
+    role: ProjectRole | None,
+    requested: OrderedSet[str],
+) -> FrozenOrderedSet[str]:
+    if role == "runtime":
+        return std_api.MISSING
+    match context.snapshot:
+        case Ok(snapshot):
+            root = snapshot.root.absolute()
+        case _:
+            root = context.project.absolute()
+    project = context.project.absolute()
+    read = cache(source_reader(project))
+    return FrozenOrderedSet(std_api.provided(requested, root=root, read=read))
+
+
+def source_with_stubs(name: str, *, read: ReadModule) -> ModuleSource | None:
+    source = read(name)
+    if (
+        source is None
+        or not name.startswith("google.protobuf.")
+        or not name.endswith("_pb2")
+        or source.file.suffix != ".py"
+    ):
+        return source
+    namespace = source.file.parent.parent
+    if namespace.name != "google":
+        return source
+    expected = (
+        namespace.with_name("google-stubs")
+        / "protobuf"
+        / f"{source.file.stem}.pyi"
+    )
+    stub = read(name.replace("google.", "google-stubs.", 1))
+    if stub is not None and stub.file == expected:
+        return replace(stub, module=source.module)
+    return source
+
+
 def project_index(root: Path) -> IndexSymbols:
     absolute = root.absolute()
-    read = cache(source_reader(absolute))
+    modules = source_reader(absolute)
+    read = cache(partial(source_with_stubs, read=modules))
 
     def index(tree: Module, path: PurePosixPath) -> SymbolKinds:
         source = source_at(tree, file=absolute / path, root=absolute)

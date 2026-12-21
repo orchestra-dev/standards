@@ -58,6 +58,7 @@ LINT: Final = Units(
     config=FrozenList((
         *RUFF_SETTINGS,
         *POLICY,
+        LOCK,
         PURE,
         INTERFACES,
         CONTRACTS,

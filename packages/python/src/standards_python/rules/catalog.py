@@ -69,6 +69,7 @@ COLLECTION_PIPELINE: Final = RuleId("collection-pipeline")
 COMMAND_ENVIRONMENT: Final = RuleId("command-environment")
 SCRATCH_DIRECTORY: Final = RuleId("scratch-directory")
 DEPENDENT_COMMANDS: Final = RuleId("dependent-commands")
+PROTOBUF_INPUT: Final = RuleId("protobuf-input")
 UTF8_JSON: Final = RuleId("utf8-json")
 COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
 RETRY_WITH_SCHEDULE: Final = RuleId("retry-with-schedule")
@@ -81,6 +82,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     COMMAND_ENVIRONMENT,
     SCRATCH_DIRECTORY,
     UTF8_JSON,
+    PROTOBUF_INPUT,
     COMPOSE_FORWARDED_STEPS,
     RETRY_WITH_SCHEDULE,
     WEB_LITERAL,

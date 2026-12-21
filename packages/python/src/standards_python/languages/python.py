@@ -156,6 +156,7 @@ from standards_python.languages.ruff_policy import (
 from standards_python.languages.sourced import (
     PYPROJECT,
     SourceJudge,
+    available,
     checked,
     cli_main_judged,
     declared_exceptions,
@@ -184,6 +185,7 @@ from standards_python.rules import (
     bool_rules,
     chained_get,
     cli_main,
+    codec_inputs,
     collection_calls,
     collection_pipeline,
     collection_returns,
@@ -214,6 +216,7 @@ from standards_python.rules import (
     shell_architecture,
     single_argument,
     specialise,
+    std_api,
     step_composition,
     string_dispatch,
     structure,
@@ -705,6 +708,9 @@ def lint_configs(
             role=role,
             shell=FrozenOrderedSet(shell),
             interfaces=loaded.tools.interfaces,
+            provided=available(
+                context, role=role, requested=FrozenOrderedSet((std_api.YAML,))
+            ),
         ),
     )
 
@@ -2182,12 +2188,14 @@ def symbol_rules_judged(
     if suites.problems:
         return summarized(suites.problems)
     shell = FrozenOrderedSet(purity.shell_paths(manifest, paths=sources))
+    role = yield from project_role(context, part=manifest)
     return symbol_rules.run(
         root.absolute(),
         sources=sources,
         exceptions=exceptions,
         index=project_index(root),
         policy=symbol_rules.Policy(
+            provided=available(context, role=role, requested=std_api.DECODERS),
             decorators=manifest.tools.record_decorators,
             shell=shell,
             suites=FrozenOrderedSet(item.path for item in suites.suites),
@@ -2693,6 +2701,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **retry_loops.GUIDANCE,
     **step_composition.GUIDANCE,
     **utf8_json.GUIDANCE,
+    **codec_inputs.GUIDANCE,
     **command_pipeline.GUIDANCE,
     **collection_pipeline.GUIDANCE,
     **specialise.GUIDANCE,

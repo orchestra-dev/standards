@@ -215,3 +215,11 @@ def test_guidance_routes_measurements_and_core_errors(tmp_path: Path) -> None:
     assert "return Err(ValueError())" in general
     assert "if not ok: return Err(problem)" in general
     assert "Pass computed values into core" in general
+
+
+def test_protobuf_guidance_preserves_the_original_wire(tmp_path: Path) -> None:
+    general = generated(tmp_path)
+    assert "(`protobuf-input`)" in general
+    assert "decode(Protobuf(Index))" in general
+    assert "fields(data)" in general
+    assert "including each tag and length" in general
