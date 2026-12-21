@@ -7,7 +7,7 @@ import pytest
 from checks.base.catalog import supported_kind
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import (
@@ -74,76 +74,63 @@ def test_dispatch_recognizes_actual_enum_members(
 
 
 @pytest.mark.parametrize(
-    ("header", "fields", "matches"),
+    ("header", "fields", "selection"),
     FrozenList((
-        ("@record\nclass Row:", "other: choice\n    detail: str | None", 1),
-        ("@dataclass(frozen=True)\nclass Row:", "kind: choice", 0),
         (
             "@record\nclass Row:",
-            "tag: ChoiceKind\n    detail: str | None",
-            0,
+            "stage: choice\n    note: str",
+            "row.stage is choice.ready",
         ),
-        ("class Row:", "kind: choice\n    detail: str | None", 0),
+        (
+            "class Row:",
+            "stage: choice\n    note: str | None",
+            "row.stage is choice.ready",
+        ),
         (
             "@record\nclass Row:",
-            "kind: Literal[1, 2]\n    note: str | None",
-            0,
+            "stage: ChoiceKind\n    note: str | None",
+            "row.stage is ChoiceKind.ready",
+        ),
+        (
+            "@record\nclass Row:",
+            "stage: Literal[1, 2]\n    note: str | None",
+            "row.stage == 1",
         ),
         (
             "class str: pass\n@record\nclass Row:",
-            "kind: str\n    x: int | None\n    y: int | None",
-            0,
-        ),
-        (
-            "class Row(TypedDict):",
-            "state: Choices[1, 2]\n    note: None | str",
-            1,
+            "tag: str\n    note: int | None\n    y: int | None",
+            "row.tag == 'text'",
         ),
         (
             "class Row(BaseModel):",
             "state: typing.Literal[1]\n    note: str | None",
-            0,
+            "row.state == 1",
         ),
         (
             "@closed_record\n@record\nclass Row:",
-            "tag: choice\n    detail: str | None",
-            0,
-        ),
-        ("@record\nclass Row:", "tag: str\n    a: str | None", 0),
-        (
-            "@record\nclass Row:",
-            "tag: str\n    a: str | None\n    b: None | int",
-            1,
+            "stage: choice\n    note: str | None",
+            "row.stage is choice.ready",
         ),
     )),
 )
-def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
+def test_a_guard_still_needs_a_supported_record_choice_and_payload(
     tmp_path: Path,
     header: str,
     fields: str,
-    *,
-    matches: int,
+    selection: str,
 ) -> None:
     _ = (tmp_path / "choices.py").write_text(
-        "from enum import IntEnum\nclass choice(IntEnum):\n    ready = 1\n"
+        "from enum import IntEnum\nclass choice(IntEnum):\n    ready = 1\n    done = 2\n"
     )
     text = (
         "from choices import choice\n"
         "import typing\n"
-        "from typing import Literal as Choices\n"
         "class Literal: pass\n"
-        "class ChoiceKind: pass\n"
+        "class ChoiceKind: ready = 1\n"
         f"{header}\n    {fields}\n"
+        f"def check(row: Row):\n    if {selection} and row.note is None: raise Invalid()\n"
     )
-    file = tmp_path / "app.py"
-    _ = file.write_text(text)
-    tree = parse(text)
-    kinds = symbol_kinds(tree, file=file, root=tmp_path)
-
-    found = FrozenList(
-        finding.scope for finding in findings(tree, kinds=kinds, path=file)
-    )
-    assert found == (RECORD_TAGGED_UNION_DISCRIMINATOR,) * matches
+    assert not discriminator_messages(tmp_path, text)
 
 
 @pytest.mark.parametrize(
@@ -307,3 +294,290 @@ reason = "The external API asks for these two languages together."
     (finding,) = outcome.findings
     assert finding.rule == "enum-member-set"
     assert "SCRIPTS" in finding.message
+
+
+PRODUCT: Final = """\
+from std.collections import FrozenList
+from std.record import record
+from typing import Literal
+
+@record
+class BuildContext:
+    profile: Literal["test", "verify"]
+    rustflags: FrozenList[str] | None = None
+"""
+TARGETED: Final = """\
+from enum import Enum
+from typing import Literal as Choice, Optional
+from std.record import record
+from std.result import Err
+
+class Phase(Enum):
+    READING = 1
+    DONE = 2
+
+@record
+class Request:
+    stage: Phase
+    channel: Choice["remote", "local"]
+    text: str | None
+    extra: Optional[int]
+"""
+
+
+def discriminator_messages(tmp_path: Path, text: str) -> OrderedSequence[str]:
+    file = tmp_path / "cases.py"
+    _ = file.write_text(text)
+    tree = parse(text)
+    kinds = symbol_kinds(tree, file=file, root=tmp_path)
+    return FrozenList(
+        issue.message
+        for issue in findings(tree, kinds=kinds, path=file)
+        if issue.scope == RECORD_TAGGED_UNION_DISCRIMINATOR
+    )
+
+
+@pytest.mark.parametrize(
+    "caller",
+    FrozenList((
+        "",
+        "def schedule(plan: BuildContext): return submit(plan)",
+        """\
+def schedule():
+    return (
+        BuildContext(profile="test"),
+        BuildContext(profile="test", rustflags=FrozenList()),
+        BuildContext(profile="test", rustflags=FrozenList(("-C",))),
+        BuildContext(profile="verify"),
+        BuildContext(profile="verify", rustflags=FrozenList()),
+        BuildContext(profile="verify", rustflags=FrozenList(("-C",))),
+    )
+""",
+        """\
+def schedule(plan: BuildContext):
+    output = test_dir if plan.profile == "test" else verify_dir
+    if plan.rustflags is None:
+        return inherit(output)
+    return override(output, plan.rustflags)
+""",
+    )),
+)
+def test_a_closed_setting_does_not_decide_an_independent_override(
+    tmp_path: Path,
+    caller: str,
+) -> None:
+    assert not discriminator_messages(tmp_path, PRODUCT + caller)
+
+
+@pytest.mark.parametrize(
+    ("body", "choice", "field"),
+    FrozenList((
+        (
+            "if row.stage is Phase.DONE and row.text is None: raise ValueError()",
+            "stage",
+            "text",
+        ),
+        (
+            "if row.extra is not None and row.channel == 'local': return Err(Invalid())",
+            "channel",
+            "extra",
+        ),
+        (
+            "if row.channel == 'remote':\n        assert row.text is not None",
+            "channel",
+            "text",
+        ),
+        (
+            "match row.stage:\n        case Phase.DONE:\n            assert row.extra is None",
+            "stage",
+            "extra",
+        ),
+    )),
+)
+def test_a_guard_relates_the_choice_to_a_field_on_that_record(
+    tmp_path: Path,
+    body: str,
+    *,
+    choice: str,
+    field: str,
+) -> None:
+    text = TARGETED + f"def validate(row: Request):\n    {body}\n"
+    (message,) = discriminator_messages(tmp_path, text)
+    assert f"`{choice}`" in message
+    assert f"`{field}`" in message
+    assert "independent" in message
+
+
+@pytest.mark.parametrize(
+    "body",
+    FrozenList((
+        "if row.stage is Phase.DONE and other.text is None: raise ValueError()",
+        "if row.stage is Foreign.DONE and row.text is None: raise ValueError()",
+        "if row.channel == 'unknown' and row.text is None: raise ValueError()",
+        "if row.channel == 'local' and row.text is None: return default()",
+        "if row.channel == 'local' and row.text is None: log()",
+        "if row.channel == 'local':\n        assert other.text is not None",
+        "if row.channel == 'remote':\n        assert row.missing is not None",
+        "if row.channel == 'remote' or row.extra is None: raise ValueError()",
+        "if row.stage is Phase.READING and row.text is None: return local.Err(Missing())",
+        "if row.channel == 'remote':\n        if row.extra is None: return default()",
+        "if row.channel == 'remote':\n        row = other\n        assert row.text is not None",
+        "if row.channel == 'remote':\n        assert row.stage is not None",
+    )),
+)
+def test_a_branch_alone_does_not_make_a_variant(
+    tmp_path: Path,
+    body: str,
+) -> None:
+    text = TARGETED + f"def check(row: Request, other: Request):\n    {body}\n"
+    assert not discriminator_messages(tmp_path, text)
+
+
+def test_a_method_can_reject_an_impossible_pair(tmp_path: Path) -> None:
+    text = (
+        TARGETED
+        + """
+    def validate(self):
+        if self.stage is Phase.READING:
+            if self.text is None:
+                return Err(Missing())
+"""
+    )
+    assert len(discriminator_messages(tmp_path, text)) == 1
+    assert not discriminator_messages(
+        tmp_path, text.replace("@record", "@closed_record\n@record")
+    )
+
+
+@pytest.mark.parametrize(
+    "validation",
+    FrozenList((
+        "assert symbol.kind is not SymbolKind.CLASS or symbol.name_at is not None",
+        "if SymbolKind.CLASS is symbol.kind and symbol.name_at is None: raise Invalid()",
+        "match symbol.kind:\n        case SymbolKind.CLASS if symbol.name_at is None: raise Invalid()",
+    )),
+)
+def test_a_symbol_kind_can_require_a_name_position(
+    tmp_path: Path,
+    validation: str,
+) -> None:
+    source = f"""\
+from enum import Enum
+from std.record import record
+
+class SymbolKind(Enum):
+    CONTRACT = 1
+    CLASS = 2
+
+@record
+class Symbol:
+    name_at: Position | None
+    kind: SymbolKind
+
+def validate(symbol: Symbol):
+    {validation}
+"""
+    (message,) = discriminator_messages(tmp_path, source)
+    assert "`kind`" in message
+    assert "`name_at`" in message
+
+
+def test_a_literal_tag_can_rule_out_a_typed_dict_key_value(
+    tmp_path: Path,
+) -> None:
+    source = """\
+from typing import TypedDict, Literal as Choices
+class Row(TypedDict):
+    state: Choices[1, 2]
+    note: None | str
+
+def check(row: Row):
+    if row["state"] == 1 and row["note"] is not None:
+        raise ValueError()
+"""
+    (message,) = discriminator_messages(tmp_path, source)
+    assert "`state`" in message
+    assert "`note`" in message
+
+
+def test_a_string_tag_needs_a_guard_and_two_nullable_fields(
+    tmp_path: Path,
+) -> None:
+    source = """\
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Row:
+    tag: str
+    before: str | None
+    after: str | None
+
+def check(row: Row):
+    if row.tag == "created" and row.before is not None:
+        raise ValueError()
+"""
+    (message,) = discriminator_messages(tmp_path, source)
+    assert "`before`" in message
+    assert not discriminator_messages(
+        tmp_path, source.replace("after: str | None", "after: str")
+    )
+
+
+def test_one_named_waiver_leaves_the_other_proven_dependency(
+    tmp_path: Path,
+) -> None:
+    source = (
+        TARGETED
+        + """
+@record
+class Snapshot:
+    phase: Phase
+    note: str | None
+
+def check(row: Request, other: Snapshot):
+    if row.stage is Phase.DONE and row.text is None:
+        raise Missing()
+    if other.phase is Phase.DONE and other.note is None:
+        raise Missing()
+"""
+    )
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({PurePosixPath("app.py"): source}),
+        exceptions=load("""\
+[[exception]]
+path = "app.py"
+rule = "record-tagged-union-discriminator"
+names = ["Request"]
+reason = "The remote API owns the request layout."
+"""),
+        index=partial(indexed, root=tmp_path),
+    )
+    (finding,) = outcome.findings
+    assert finding.rule == "record-tagged-union-discriminator"
+    assert "`note`" in finding.message
+
+
+def test_an_enum_record_can_be_forwarded_unchanged(tmp_path: Path) -> None:
+    source = (
+        TARGETED
+        + """
+def forward(row: Request):
+    return submit(row.stage, row.text, row.channel, row.extra)
+"""
+    )
+    assert not discriminator_messages(tmp_path, source)
+
+
+def test_a_guard_on_an_untyped_receiver_cannot_be_assigned_by_name(
+    tmp_path: Path,
+) -> None:
+    source = (
+        TARGETED
+        + """
+def validate(row):
+    if row.stage is Phase.DONE and row.text is None:
+        raise Missing()
+"""
+    )
+    assert not discriminator_messages(tmp_path, source)
