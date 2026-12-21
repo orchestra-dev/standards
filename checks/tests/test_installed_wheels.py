@@ -75,6 +75,7 @@ CONFIGS: Final = FrozenOrderedDict.of({
         "config/resolved/enums.rs",
         "config/resolved/numeric.rs",
         "config/resolved/operations.rs",
+        "config/resolved/serialized.rs",
         "config/clippy.toml",
         "config/mutants.toml",
         "config/rustfmt.toml",

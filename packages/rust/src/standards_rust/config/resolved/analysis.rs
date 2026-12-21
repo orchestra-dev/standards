@@ -60,8 +60,8 @@ pub(crate) struct Report {
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub(crate) struct Site {
     path: PathBuf,
-    line: usize,
-    column: usize,
+    pub(crate) line: usize,
+    pub(crate) column: usize,
     byte_column: u32,
     end_line: usize,
     end_column: usize,
@@ -172,12 +172,10 @@ pub(crate) fn inspect(
             continue;
         }
         let body = tcx.hir_body_owned_by(owner);
-        let mut bindings = Bindings(HashMap::new());
-        bindings.visit_body(body);
         let mut scan = Body {
             owner,
             checked: tcx.typeck_body(body.id()),
-            initializers: bindings.0,
+            initializers: initializers(body),
             analysis: &mut analysis,
         };
         traits::body(&mut scan, owner);
@@ -324,6 +322,14 @@ impl<'tcx> Body<'_, 'tcx> {
     pub(crate) fn call(&self, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
         Call::resolved(self.checked, expr)
     }
+}
+
+pub(crate) fn initializers<'tcx>(
+    body: &'tcx rustc_hir::Body<'tcx>,
+) -> HashMap<HirId, &'tcx Expr<'tcx>> {
+    let mut bindings = Bindings(HashMap::new());
+    bindings.visit_body(body);
+    bindings.0
 }
 
 struct Bindings<'tcx>(HashMap<HirId, &'tcx Expr<'tcx>>);
