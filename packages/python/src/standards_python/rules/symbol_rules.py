@@ -39,6 +39,7 @@ from standards_python.rules import (
     report_tables,
     retry_loops,
     runtime_entry,
+    runtime_inputs,
     single_argument,
     specialise,
     step_composition,
@@ -135,6 +136,7 @@ def file_findings(
     startup = runtime_entry.findings(tree, kinds=kinds) if production else ()
     found = FrozenList((
         *startup,
+        *runtime_inputs.findings(tree, kinds=kinds),
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),
         *module_sentinels.findings(tree, kinds=kinds),
