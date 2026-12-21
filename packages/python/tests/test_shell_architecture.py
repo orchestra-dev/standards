@@ -137,3 +137,19 @@ def test_a_multi_root_part_checks_each_exhaustive_shell() -> None:
         }),
     )
     assert len(result.findings) == 2
+
+
+def test_commands_belong_in_a_process_store_even_when_awaited() -> None:
+    lines = findings(
+        FrozenOrderedDict.of({
+            "src/sample/shell/interfaces/cli.py": (
+                "from asyncio import create_subprocess_exec as launch\n"
+                "from os import system as invoke\n"
+                "async def main(argv):\n"
+                "    await launch(*argv)\n"
+                "    invoke(command)\n"
+            ),
+        })
+    )
+    for api in ("asyncio.create_subprocess_exec", "os.system"):
+        assert any(api in line and "process store" in line for line in lines)

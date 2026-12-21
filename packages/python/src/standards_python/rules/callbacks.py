@@ -34,6 +34,7 @@ from standards_python.rules.data_index import (
 )
 from standards_python.rules.direct_io import (
     APIS,
+    ASYNC_COMMANDS,
     BUILTINS,
     Execution,
     Scope,
@@ -46,6 +47,7 @@ lazy from standards_python.rules.data_index import Bindings
 
 IMMEDIATE_IO_CALLBACK: Final = RuleId("immediate-io-callback")
 LAZY_IO: Final = FrozenOrderedSet((
+    *ASYNC_COMMANDS,
     "os.walk",
     "pathlib.Path.glob",
     "pathlib.Path.rglob",

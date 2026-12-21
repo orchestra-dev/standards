@@ -71,16 +71,30 @@ def test_the_python_skill_carries_the_in_process_rules_under_their_topics(
     general, core = text.split("## In core modules")
     assert "(`guarded-vendor-calls`)" in general
     assert "(`direct-io`)" in general
+    assert "std.command.executed" in general
+    assert "command_status" in general
     assert "serve(server) > run" in general
     assert "await server.run_stdio_async()" in general
     assert "await run_async(work)" in general
     assert "(`IMM004`)" in general
     assert "(`failure-overlap`)" in general
     assert "(`record-field-value-type`)" in general
+    assert "(`record-key-policy`)" in general
+    assert "(`decode-report-record`)" in general
+    assert "@keyed(camel)" in general
+    assert '@record(unknown="ignore")' in general
     assert "(`STR002`)" in general
     assert "(`PUR002`)" in general
     assert "(`PUR001`)" in core
     assert "(`PUR003`)" in core
+
+
+def test_the_python_skill_preserves_file_write_modes(tmp_path: Path) -> None:
+    general = generated(tmp_path)
+    assert 'write(bytes, mode="replace")' in general
+    assert 'write(str, mode="append")' in general
+    assert 'write(bytes, mode="exclusive")' in general
+    assert "FileExistsError" in general
 
 
 def test_the_python_skill_names_the_core_modules_and_the_pure_list(

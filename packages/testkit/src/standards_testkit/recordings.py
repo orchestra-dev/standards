@@ -223,37 +223,36 @@ def checked_status(report: Recorded, *, expected: int) -> None:
         raise ValueError(message)
 
 
-def matches_of(report: Recorded) -> FrozenList[AstGrepRecord]:
+def matches_of(report: Recorded) -> FrozenList[tuple[str, AstGrepRecord]]:
     items = FrozenList(
-        decode_json(line, schema=AstGrepRecord)
+        (line, decode_json(line, schema=AstGrepRecord))
         for line in report.text.splitlines()
     )
     checked_status(
         report,
         expected=1
-        if any(item.get("severity") == "error" for item in items)
+        if any(item.get("severity") == "error" for _, item in items)
         else 0,
     )
     return items
 
 
-def stable_match(item: AstGrepRecord) -> str:
-    text = ok(Json(AstGrepRecord).render(item))
-    fields = ok(Json.parse(text))
+def stable_match(line: str) -> str:
+    fields = ok(Json.parse(line))
     return dumps(fields, sort_keys=True, separators=(",", ":"))
 
 
 def ast_grep(reports: Iterable[Recorded], rule: str) -> Recorded:
     selected = FrozenList(
-        item
+        (line, item)
         for report in reports
-        for item in matches_of(report)
+        for line, item in matches_of(report)
         if item.get("ruleId") == rule
     )
     return Recorded(
-        text="".join(f"{stable_match(item)}\n" for item in selected),
+        text="".join(f"{stable_match(line)}\n" for line, _ in selected),
         status=1
-        if any(item.get("severity") == "error" for item in selected)
+        if any(item.get("severity") == "error" for _, item in selected)
         else 0,
     )
 

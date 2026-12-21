@@ -50,7 +50,7 @@ FIELD_GUIDANCE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({
     RECORD_FIELD_VALUE_TYPE: FIELD_GUIDANCE,
 })
-RECORD_DECORATORS: Final = FrozenOrderedSet((
+RECORD_DECORATORS: Final = FrozenOrderedSet[str]((
     "std.record.record",
     "std.record.error",
 ))

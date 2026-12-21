@@ -1008,14 +1008,6 @@ def mutation_report(payload: ReportPayload) -> MutationReport:
     return MutationReport(outcomes=FrozenList(map(trial, outcomes)))
 
 
-class CargoRecordPayload(TypedDict, extra_items=JsonValue):
-    reason: str
-
-
-class ArtifactPayload(TypedDict, extra_items=JsonValue):
-    manifest_path: PurePosixPath
-
-
 class DiagnosticSpanFields(TypedDict, extra_items=JsonValue):
     file_name: str
     is_primary: bool
@@ -1041,14 +1033,6 @@ class DiagnosticTargetFields(TypedDict, extra_items=JsonValue):
 class CompilerMessagePayload(TypedDict, extra_items=JsonValue):
     target: DiagnosticTargetFields
     message: DiagnosticFields
-
-
-def cargo_record(payload: CargoRecordPayload) -> CargoRecord:
-    return CargoRecord(reason=payload.get("reason"))
-
-
-def artifact(payload: ArtifactPayload) -> Artifact:
-    return Artifact(manifest_path=payload.get("manifest_path"))
 
 
 def diagnostic_span(fields: DiagnosticSpanFields) -> DiagnosticSpan:
@@ -1225,21 +1209,13 @@ def decode_rustdoc(text: str) -> Result[RustdocDocument, Malformed]:
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(
         ARTIFACT,
-        decode=schemas.payload(
-            "json",
-            payload=ArtifactPayload,
-            into=artifact,
-        ),
+        decode=schemas.unconverted("json", payload=Artifact),
     ),
     schemas.declared(CARGO_CONFIG, decode=decode_cargo_config),
     schemas.declared(CARGO_MANIFEST, decode=decode_manifest),
     schemas.declared(
         CARGO_RECORD,
-        decode=schemas.payload(
-            "json",
-            payload=CargoRecordPayload,
-            into=cargo_record,
-        ),
+        decode=schemas.unconverted("json", payload=CargoRecord),
     ),
     schemas.declared(CLIPPY, decode=decode_clippy),
     schemas.declared(

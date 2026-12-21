@@ -120,7 +120,7 @@ def resource_judge(
     )
 
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
-        yield from judge_acquisition(node, scope)
+        yield from judge_acquisition(node, scope, role=role)
         if role != "runtime":
             yield from thread_dispatch.judge(node, scope)
         if not implementation:

@@ -55,7 +55,6 @@ names = [
     "checks.runtime.reconcile_outcomes.program.plan_merge",
     "checks.runtime.runner.checking_of",
     "checks.runtime.runner.logged",
-    "checks.runtime.runner.noted",
     "checks.runtime.runner.outside_commit",
     "checks.runtime.runner.stepped",
     "checks.runtime.temp.signal_process",

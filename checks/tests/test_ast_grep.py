@@ -131,6 +131,18 @@ def match_at(line: int, column: int = 14) -> str:
     return record(range=spanned((line, column), (line, column + 5)))
 
 
+def test_ast_grep_keeps_positions_with_additional_offsets() -> None:
+    report = record()
+    offsets = report.replace('"line": 2', '"line": 2, "index": 82').replace(
+        '"range": {', '"range": {"byteOffset": 4, '
+    )
+    assert parsed(offsets) == parsed(report)
+    wrong = offsets.replace('"column": 4', '"column": "4"')
+    problem = parsed_result(wrong)
+    assert isinstance(problem, Err)
+    assert "column" in problem.error.message
+
+
 RUST_ITEMS: Final = (
     item("Shell", (0, 0), (9, 1)),
     item("ask", (1, 4), (4, 5)),

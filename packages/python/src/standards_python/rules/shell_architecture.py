@@ -21,6 +21,7 @@ from standards_python.rules import source
 from standards_python.rules.direct_io import (
     APIS,
     BUILTINS,
+    COMMAND_APIS,
     Scope,
     resolved,
     scan,
@@ -72,11 +73,11 @@ def owner(api: str) -> str:
         return "interface"
     if api.startswith("sqlite3."):
         return "database store"
-    if api in PROGRAMS or api.startswith((
-        "subprocess.",
-        "os.exec",
-        "os.spawn",
-    )):
+    if (
+        api in COMMAND_APIS
+        or api in PROGRAMS
+        or api.startswith(("os.exec", "os.spawn"))
+    ):
         return "process store"
     if api.startswith("socket."):
         return "network store"

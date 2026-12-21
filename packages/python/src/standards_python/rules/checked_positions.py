@@ -2,16 +2,12 @@ from ast import (
     AST,
     Add,
     Assign,
-    AsyncFor,
     AsyncFunctionDef,
-    AsyncWith,
     BinOp,
     BoolOp,
     Call,
     Compare,
     Constant,
-    ExceptHandler,
-    For,
     FunctionDef,
     GtE,
     If,
@@ -26,26 +22,21 @@ from ast import (
     Return,
     Slice,
     Subscript,
-    Try,
-    TryStar,
     Tuple,
     UnaryOp,
     USub,
-    While,
-    With,
     compare,
     expr,
-    match_case,
     stmt,
     walk,
 )
 from itertools import chain, pairwise
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterator
 
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
-from standards_python.rules.data_index import lexical_nodes
+from standards_python.rules.data_index import blocks, lexical_nodes
 from standards_python.rules.declared_types import value_type
 from standards_python.rules.record_fields import qualified
 
@@ -161,21 +152,6 @@ def stable_operands(
         and qualified(ref.symbol(kinds=kinds)) == "builtins.int"
         and immutable_sequence(items, kinds=kinds)
     )
-
-
-def blocks(node: AST) -> Iterator[Iterable[stmt]]:
-    match node:
-        case Try() | TryStar():
-            yield node.body
-            yield node.orelse
-            yield node.finalbody
-        case If() | For() | AsyncFor() | While():
-            yield node.body
-            yield node.orelse
-        case With() | AsyncWith() | ExceptHandler() | match_case():
-            yield node.body
-        case _:
-            pass
 
 
 def statements(
