@@ -1,11 +1,11 @@
 id: lambda-generator-throw
 valid:
   - |
-    from typing import Never
+    from std.result import Err
 
 
-    def fail() -> Never:
-        raise ValueError
+    def fail() -> Err[ValueError]:
+        return Err(ValueError())
   - |
     def fail():
         raise ValueError

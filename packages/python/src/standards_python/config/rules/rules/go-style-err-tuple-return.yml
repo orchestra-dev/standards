@@ -1,7 +1,7 @@
 id: go-style-err-tuple-return
 language: python
 severity: error
-message: "`return None, error_msg` / `return None, None` Go-style dual-return open-codes an ad-hoc result type; raise exceptions or use a real result object."
+message: "A pair of optional values leaves success and failure ambiguous"
 note: "return a `Result` from `std.result`: `Ok(value)` on success, `Err(...)` on failure"
 metadata:
   category: banned

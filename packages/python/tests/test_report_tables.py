@@ -146,3 +146,84 @@ def missing():
     assert found.line == len(text.splitlines())
     assert "span" in found.message
     assert "Tuner" in found.message
+
+
+LOGGING: Final = (
+    "import logging\n"
+    "from logging import info as event, getLogger as logger\n"
+    "channel = logger(__name__)\n"
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    FrozenList((
+        "logging.info('elapsed %s', seconds)",
+        "event('elapsed %s', seconds)",
+        "channel.info('time %s', seconds)",
+        "channel.debug(row)",
+        "def record(log: logging.Logger): log.error('elapsed %s', seconds)",
+        "from logging import Logger as Output\ndef record(log: Output): log.info(row)",
+        "def record(log: logging.LoggerAdapter): log.info(row)",
+        "logging.Logger('build').warning(msg=row)",
+        "log = logging.Logger('build')\nlog.debug(row)",
+        "logger('build').warning(f'elapsed {seconds}')",
+        "logging.getLogger(__name__).log(20, 'count %s', sum(len(part) for part in parts))",
+        "channel.info('counts', extra={'items': sum(len(row) for row in table)})",
+    )),
+)
+def test_report_measurements_through_telemetry_instead_of_logging(
+    text: str,
+) -> None:
+    assert FrozenList(reports(LOGGING + text)) == ("telemetry-over-logging",)
+
+
+@pytest.mark.parametrize(
+    "text",
+    FrozenList((
+        "channel.info('starting build')",
+        "event('now %s', tick())",
+        "channel.warning('deadline %s', started + 60)",
+        "channel.debug('amount %s', sum(prices))",
+        "channel.info('total for order %s', len(items))",
+        "def warning(channel): channel.info('time %s', seconds)",
+        "def warning(logging): logging.info('time %s', seconds)",
+        "def warning(event): event('time %s', seconds)",
+        "logger('build').setLevel(seconds)",
+        "other.getLogger().warning(row)",
+        "def record(log: other.Logger): log.info(row)",
+        "logger('build').info('ok', stacklevel=seconds)",
+        "def record(log: logging.Logger): log.info('count %s', len(rows))",
+        "logger('app').info('start', extra={'deadline': started + timeout})",
+    )),
+)
+def test_logging_keeps_messages_and_unproven_receivers(text: str) -> None:
+    assert not FrozenList(reports(LOGGING + text))
+
+
+def test_exception_for_one_logger_preserves_other_measurements(
+    tmp_path: Path,
+) -> None:
+    text = (
+        PRELUDE
+        + LOGGING
+        + """
+def documented():
+    channel.info(row)
+
+def missing():
+    channel.info(row)
+"""
+    )
+    exception = entry("tool.py", rule="telemetry-over-logging")
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({FILE: text}),
+        exceptions=load(exception + 'names = ["documented"]\n'),
+        index=partial(indexed, root=tmp_path),
+    )
+    (found,) = outcome.findings
+    assert found.rule == "telemetry-over-logging"
+    assert found.line == len(text.splitlines())
+    assert "Effect.traced" in found.message
+    assert "OpenTelemetry" in found.message

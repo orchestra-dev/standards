@@ -1,8 +1,8 @@
 id: lambda-generator-throw
 language: python
 severity: error
-message: "`(_ for _ in ()).throw(...)` - raise inside a lambda via generator hack; use `def helper(): raise ...`"
-note: "write a `def` that raises: `def fail() -> Never: raise ValueError`"
+message: "A generator hidden in a lambda throws an exception"
+note: "return a typed error from a named function, such as `def fail() -> Err[ValueError]: return Err(ValueError())`"
 metadata:
   category: banned
   topic: functions

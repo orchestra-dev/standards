@@ -74,6 +74,11 @@ from tests.remedies import (
 )
 
 LAZY_IMPORT: Final = "lazy-import"
+CORE_GUARDS: Final = FrozenOrderedSet((
+    "double-guard-same-value",
+    "else-is-a-guard",
+    "lambda-generator-throw",
+))
 
 
 def shipped_rules() -> Iterator[Path]:
@@ -118,7 +123,10 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
             filename = (
                 f"tests/test_{rule.rule.replace('-', '_')}.py"
                 if rule.guide.topic is Topic.TESTS
-                else rule_path(rule.rule, reach=reach)
+                else rule_path(
+                    rule.rule,
+                    reach=Reach.CORE if rule.rule in CORE_GUARDS else reach,
+                )
             )
             yield filename, Example(rule=rule.rule, code=rule.passing.code)
 

@@ -45,6 +45,7 @@ NO_TRY_EXCEPT: Final = RuleId("no-try-except")
 ENUM_MEMBER_SET: Final = RuleId("enum-member-set")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 POSITIONAL_SINGLE_ARGUMENT: Final = RuleId("positional-single-argument")
+LOGGED_MEASUREMENTS: Final = RuleId("telemetry-over-logging")
 NO_REPORT_TABLES: Final = RuleId("no-report-tables")
 HOST_FILESYSTEM_PATH: Final = RuleId("host-filesystem-path")
 IDENTICAL_RECORD_BRANCHES: Final = RuleId("identical-record-branches")
@@ -92,6 +93,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     NESTED_CALLS,
     HOST_FILESYSTEM_PATH,
     NO_REPORT_TABLES,
+    LOGGED_MEASUREMENTS,
     IDENTICAL_RECORD_BRANCHES,
     POSITIONAL_SINGLE_ARGUMENT,
     MATCH_STRING_DISPATCH,

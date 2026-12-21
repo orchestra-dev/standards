@@ -1,7 +1,7 @@
 id: none-continue-in-loop
 language: python
 severity: error
-message: "`if x is None: continue` inside a loop is defensive null-skipping; filter at the source or raise on contract violation."
+message: "The loop skips missing items on every iteration. Filter them at the source"
 note: "iterate a source that holds no `None`, filtered where it is built, and annotate its element type without `None`"
 metadata:
   category: banned

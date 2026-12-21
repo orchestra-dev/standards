@@ -1,10 +1,13 @@
 id: double-guard-same-value
 valid:
   - |
-    def require_text(value: str) -> str:
+    from std.result import Err, Ok, Result
+
+
+    def require_text(value: str) -> Result[str, ValueError]:
         if not value:
-            raise ValueError
-        return value
+            return Err(ValueError())
+        return Ok(value)
   - |
     def f(x, y):
         if not isinstance(x, str):

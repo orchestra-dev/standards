@@ -3,6 +3,7 @@ from ast import (
     BinOp,
     Call,
     Constant,
+    Dict,
     FormattedValue,
     FunctionDef,
     GeneratorExp,
@@ -29,7 +30,8 @@ from std.record import stateful
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
 
-from standards_python.rules.catalog import NO_REPORT_TABLES
+from standards_python.rules.catalog import LOGGED_MEASUREMENTS, NO_REPORT_TABLES
+from standards_python.rules.declared_types import value_type
 from standards_python.rules.record_fields import qualified
 from standards_python.rules.source import Finding, guided_finding
 
@@ -40,7 +42,31 @@ GUIDE: Final = Guided(
     ),
     topic=Topic.FUNCTIONS,
 )
-GUIDANCE: Final = FrozenOrderedDict.of({NO_REPORT_TABLES: GUIDE})
+LOGGED: Final = Guided(
+    note=(
+        "keep application messages in the logger. Record measured work with"
+        " `Effect.traced` and send aggregate counts as OpenTelemetry metrics"
+    ),
+    topic=Topic.FUNCTIONS,
+)
+GUIDANCE: Final = FrozenOrderedDict.of({
+    NO_REPORT_TABLES: GUIDE,
+    LOGGED_MEASUREMENTS: LOGGED,
+})
+LEVELS: Final = FrozenOrderedSet((
+    "log",
+    "debug",
+    "info",
+    "warning",
+    "warn",
+    "error",
+    "exception",
+    "critical",
+    "fatal",
+))
+LOGGERS: Final = FrozenOrderedSet(("logging.Logger", "logging.LoggerAdapter"))
+ROOT_LOGS: Final = FrozenOrderedSet(f"logging.{method}" for method in LEVELS)
+
 CONSOLE: Final = FrozenOrderedSet(("sys.stdout", "sys.stderr"))
 MIN_COLUMNS: Final = 2
 NO_VALUES: Final = FrozenOrderedSet[expr]()
@@ -185,6 +211,28 @@ class Rendering:
             return self.kinds.definition(fact)
         return None
 
+    def logger(self, node: expr) -> bool:
+        origin = self.called(node)
+        return (
+            origin == "logging.getLogger"
+            or origin in LOGGERS
+            or (
+                (declared := value_type(node, kinds=self.kinds)) is not None
+                and qualified(declared.symbol(kinds=self.kinds)) in LOGGERS
+            )
+        )
+
+    def logged(self, call: Call) -> bool:
+        match call.func:
+            case Attribute(value=receiver, attr=label) if label in LEVELS:
+                return qualified(
+                    self.kinds.resolve(call.func)
+                ) in ROOT_LOGS or self.logger(receiver)
+            case Name():
+                return qualified(self.kinds.resolve(call.func)) in ROOT_LOGS
+            case _:
+                return False
+
     def inputs(self, node: expr) -> Iterator[expr]:
         match node:
             case Name():
@@ -223,14 +271,14 @@ class Rendering:
             seen=seen | current,
         )
 
-    def clock(self, node: expr) -> str:
+    def called(self, node: expr) -> str:
         match node:
-            case Call(func=clock):
-                return qualified(self.kinds.resolve(clock))
+            case Call(func=callee):
+                return qualified(self.kinds.resolve(callee))
             case Name():
                 match self.local(node):
-                    case Defined(value=Call(func=clock)):
-                        return qualified(self.kinds.resolve(clock))
+                    case Defined(value=Call(func=callee)):
+                        return qualified(self.kinds.resolve(callee))
                     case _:
                         return ""
             case _:
@@ -239,8 +287,8 @@ class Rendering:
     def measured(self, node: expr) -> bool:
         match node:
             case BinOp(left=left, op=Sub(), right=right):
-                clock = self.clock(left)
-                return clock in CLOCKS and clock == self.clock(right)
+                clock = self.called(left)
+                return clock in CLOCKS and clock == self.called(right)
             case Call(func=total, args=[GeneratorExp(elt=Call(func=size))]):
                 return (
                     qualified(self.kinds.resolve(total)) == "builtins.sum"
@@ -265,6 +313,18 @@ class Rendering:
         )
 
 
+def logged_values(call: Call) -> Iterator[expr]:
+    yield from call.args
+    for option in call.keywords:
+        match option.arg, option.value:
+            case "extra", Dict(values=values):
+                yield from values
+            case "msg", message:
+                yield message
+            case _:
+                pass
+
+
 def findings(
     tree: Module,
     *,
@@ -279,4 +339,14 @@ def findings(
                 rule=NO_REPORT_TABLES,
                 message="This console table reports measurements",
                 guide=GUIDE,
+            )
+        elif rendering.logged(node) and any(
+            rendering.measured(value)
+            for value in rendering.values(logged_values(node))
+        ):
+            yield guided_finding(
+                node,
+                rule=LOGGED_MEASUREMENTS,
+                message="This log entry reports a measured duration or aggregate count",
+                guide=LOGGED,
             )
