@@ -182,3 +182,14 @@ def test_the_python_skill_keeps_loop_and_annotation_guidance_compatible(
     assert "name the element type, `dict[str, int]`" not in text
     assert "accept `OrderedSequence[T]`" in text
     assert "accept `OrderedMapping[K, V]`" in text
+
+
+def test_the_python_skill_distinguishes_absence_from_repeated_none(
+    tmp_path: Path,
+) -> None:
+    text = generated(tmp_path)
+    assert "(`limit-duplicates`)" in text
+    assert "match duplicates(ids, at_most=1)" in text
+    assert "if duplicates(ids, at_most=1)" in text
+    assert "[None]" in text
+    assert "unread" in text

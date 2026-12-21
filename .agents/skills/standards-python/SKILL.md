@@ -208,6 +208,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - match on the lookup: `match d.get(key):` with `case None:` and `case found:` (`get-then-none-check`)
 - test the container itself: `if not xs:` when empty, `if xs:` when not (`len-as-condition`)
 - test the container itself: `if xs:` (`len-comparison`)
+- when your std pin supports the limit, use `if duplicates(ids, at_most=1):` for a truth test. To name the first hit, use `match duplicates(ids, at_most=1):` with `case [repeated]:` and `case _:`. A repeated `None` gives `[None]`. No hit gives `[]`. In `ABBA`, the repeated value is `B` and the final `A` stays unread. Pass computed keys as a generator. Keep the full scan when reading the tail matters (`limit-duplicates`)
 - build from the mapping itself, which iterates its keys: `FrozenList(d)` (`list-dict-keys`)
 - write a generator in the constructor: `FrozenList(str(x) for x in xs)`, with `if` for a filter (`list-map-filter`)
 - count the occurrences with `tally(words)` from `std.collections` (`manual-dict-counter-if-else`)
