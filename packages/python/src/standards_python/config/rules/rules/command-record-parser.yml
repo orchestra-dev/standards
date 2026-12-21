@@ -2,7 +2,7 @@ id: command-record-parser
 language: python
 severity: error
 message: "This CLI declares a command or option outside its command record."
-note: "Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`."
+note: "Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`. Declare fixed defaults on the record, for example `depth: Annotated[int, Help(text=\"maximum hops\")] = 1`. Pass only supplied options so an explicit zero stays zero."
 metadata:
   category: banned
   topic: layers

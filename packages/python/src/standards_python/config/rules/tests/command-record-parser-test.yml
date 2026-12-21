@@ -5,7 +5,7 @@ valid:
     lazy from collections.abc import Iterable
 
     from standards_cli.arguments import build
-    from standards_cli.schema import Positional
+    from standards_cli.schema import Help, Positional
     from std.record import record
     from std.result import catching
 
@@ -15,6 +15,7 @@ valid:
     class Show:
         command: Literal["show"]
         name: Annotated[str, Positional(text="symbol to show")]
+        depth: Annotated[int, Help(text="maximum hops")] = 1
 
 
     @catching(TypeError)

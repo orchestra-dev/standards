@@ -123,6 +123,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - call the class by its name, `Held(...)`, and declare each class with a `class` statement (`classes-are-named`)
 - in the shell, spell the parameters with `Callable[[int], str]` or preserve them with `ParamSpec`. Pass computed values into core or name the required behaviour with a protocol (`closed-callables`)
 - declare fixed shapes as independent `TypedDict` classes with `closed=True`. For additional keys, specify their value type with `extra_items=` (`closed-typeddict`)
+- when std preserves declared defaults, pass only supplied values. Omission keeps the record default. Preserve explicit zero and repeated options. Return `validated(values, Schema)` from std.codec for a single synchronous check. Keep `decode(Schema)` in a pipeline and retain independent configuration layers (`copied-record-defaults`)
 - declare the fields on the class, and build a changed value with `dataclasses.replace` or a named constructor (`declared-class-hooks`)
 - decode an extensible report with `Json(Case).parse(text)` or `path >> read(Json(Case))`. Give each partial record its own `@record(unknown="ignore")` and use `@keyed(camel)` for wire names. Keep owned schemas strict and keep real conversions in named steps (`decode-report-record`)
 - decode the nested data into `@record`s where it enters, and read named fields: `config.build.cache.path` (`deep-dict-access`)
@@ -170,6 +171,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - annotate it `Iterator[...]`, `AsyncIterator[...]`, `Generator[...]`, `AsyncGenerator[...]` or std's `Steps[...]`: one pass consumes a stream (`stream-is-an-iterator`)
 - parse the text where it enters into a domain type such as `PurePosixPath`, `Glob`, `ModuleName` or a typed identifier (`stringly-typed-field`)
 - hold the other object in a field or share its `Protocol`. For a framework, use a `@final` class with `@override` methods. State in `__init__` requires a recognized framework base and documented hooks (`structural-inheritance`)
+- when std preserves quoted TOML strings, use `TomlTable` or `TomlValue` from std.codec for generic data. Keep frozen containers with the existing `FrozenTomlValue` in Standards. Remove the extra Field ordering. Keep explicit precedence when a domain type should win (`toml-scalar-order`)
 - dispatch with class patterns: `match x: case int(): ... case str(): ...` (`type-probe-ladder`)
 - declare the union and dispatch on it with `match subject: case A(): ... case B(): ...` (`type-tests-are-variants`)
 - annotate it `-> TypeIs[T]`, where `T` is the class it tests or the union of the classes (`typeis-predicate`)
@@ -200,7 +202,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Layers
 
 - list in `[tool.standards] pure` only a module that a core module imports and no layer contract or built-in pure module covers (`PUR002`)
-- Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`. (`command-record-parser`)
+- Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`. Declare fixed defaults on the record, for example `depth: Annotated[int, Help(text="maximum hops")] = 1`. Pass only supplied options so an explicit zero stays zero. (`command-record-parser`)
 
 ## Collections
 

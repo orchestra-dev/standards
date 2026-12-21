@@ -2878,7 +2878,7 @@ from typing import Annotated, Literal, final
 lazy from collections.abc import Iterable
 
 from standards_cli.arguments import build
-from standards_cli.schema import Positional
+from standards_cli.schema import Help, Positional
 from std.record import record
 from std.result import catching
 
@@ -2888,6 +2888,7 @@ from std.result import catching
 class Show:
     command: Literal["show"]
     name: Annotated[str, Positional(text="symbol to show")]
+    depth: Annotated[int, Help(text="maximum hops")] = 1
 
 
 @catching(TypeError)

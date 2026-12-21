@@ -72,6 +72,8 @@ DEPENDENT_COMMANDS: Final = RuleId("dependent-commands")
 SHARED_CPU_RESERVATION: Final = RuleId("shared-cpu-reservation")
 METRIC_EXPORT: Final = RuleId("metric-export")
 VALIDATE_PARSED_VALUE: Final = RuleId("validate-parsed-value")
+COPIED_RECORD_DEFAULTS: Final = RuleId("copied-record-defaults")
+TOML_SCALAR_ORDER: Final = RuleId("toml-scalar-order")
 PROTOBUF_INPUT: Final = RuleId("protobuf-input")
 UTF8_JSON: Final = RuleId("utf8-json")
 COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
@@ -86,6 +88,8 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     SCRATCH_DIRECTORY,
     UTF8_JSON,
     PROTOBUF_INPUT,
+    TOML_SCALAR_ORDER,
+    COPIED_RECORD_DEFAULTS,
     VALIDATE_PARSED_VALUE,
     SHARED_CPU_RESERVATION,
     METRIC_EXPORT,

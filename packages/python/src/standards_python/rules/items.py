@@ -1,4 +1,4 @@
-from ast import AsyncFunctionDef, ClassDef, FunctionDef, Module, walk
+from ast import AsyncFunctionDef, ClassDef, FunctionDef, Module, TypeAlias, walk
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePosixPath
 
@@ -10,7 +10,12 @@ from std.result import Ok
 type Definition = ClassDef | FunctionDef | AsyncFunctionDef
 
 
-def first_line(node: Definition) -> int:
+def first_line(node: Definition | TypeAlias) -> int:
+    match node:
+        case TypeAlias():
+            return node.lineno
+        case _:
+            pass
     return min(
         (decorator.lineno for decorator in node.decorator_list),
         default=node.lineno,
@@ -36,10 +41,12 @@ def module_items(path: PurePosixPath, *, tree: Module) -> Iterator[Item]:
                     column=node.end_col_offset or 0,
                 ),
             ),
-            name=node.name,
+            name=node.name.id if isinstance(node, TypeAlias) else node.name,
         )
         for node in walk(tree)
-        if isinstance(node, ClassDef | FunctionDef | AsyncFunctionDef)
+        if isinstance(
+            node, ClassDef | FunctionDef | AsyncFunctionDef | TypeAlias
+        )
     )
 
 
