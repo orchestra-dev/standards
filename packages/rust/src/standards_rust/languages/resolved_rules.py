@@ -17,7 +17,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from checks.runtime.adapters import offload
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -201,7 +201,7 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         context.project,
         paths=written_in(context, language="rust"),
     )
-    match (yield from offload(read).merged()):
+    match (yield from blocking.call(read).merged()):
         case Malformed() as error:
             failure = yield from resolved.unreadable(error, context=context)
             return failure

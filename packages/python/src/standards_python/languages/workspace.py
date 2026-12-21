@@ -5,10 +5,10 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.languages.judging import readable, readable_texts
 from checks.plan.units import At, Config, item_path, setting_path
-from checks.runtime.adapters import offload
 from checks.runtime.git import shown
 from checks.runtime.process import invoked
 from checks.runtime.units import repo_path
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -77,14 +77,14 @@ def member_manifests(
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
     folder = yield from workspace(context)
     top = yield from canonical(folder)
-    shared = yield from offload(partial(pyproject_loaded, top))
+    shared = yield from blocking.call(partial(pyproject_loaded, top))
 
     @do
     def inherited_member(
         path: Path,
     ) -> Steps[tuple[Path, Pyproject], Malformed]:
         place = yield from canonical(path)
-        declared = yield from offload(partial(pyproject_loaded, path))
+        declared = yield from blocking.call(partial(pyproject_loaded, path))
         relative = PurePosixPath(top.relative_to(place, walk_up=True))
         return place, inherited(
             declared,
@@ -126,11 +126,11 @@ def shared_root(context: Context) -> Steps[Path | None, Never]:
 
 @do
 def sourced_pyproject(context: Context) -> Steps[Pyproject, Malformed]:
-    own = yield from offload(partial(pyproject_loaded, context.project))
+    own = yield from blocking.call(partial(pyproject_loaded, context.project))
     top = yield from shared_root(context)
     if top is None:
         return own
-    shared = yield from offload(partial(pyproject_loaded, top))
+    shared = yield from blocking.call(partial(pyproject_loaded, top))
     project = yield from canonical(context.project)
     folder = top.relative_to(project, walk_up=True)
     return inherited(own, root=shared, folder=PurePosixPath(folder))
@@ -164,7 +164,9 @@ def git_pins(
         return FrozenList()
     lock = yield from lock_of(context)
     filename = Path(lock.name)
-    text = yield from offload(partial(readable, lock.parent, path=filename))
+    text = yield from blocking.call(
+        partial(readable, lock.parent, path=filename)
+    )
 
     def at_lock(error: Malformed) -> Malformed:
         return error.at(str(lock))
@@ -236,11 +238,11 @@ def trusted_cores(
         databases = FrozenList[Path]()
     loaded = yield from collected((
         *(
-            offload(partial(pyproject_loaded, dependency))
+            blocking.call(partial(pyproject_loaded, dependency))
             for dependency in found
         ),
         *(
-            offload(
+            blocking.call(
                 partial(git_pyproject, pin, cache=cache, databases=databases)
             )
             for pin in pins
@@ -260,10 +262,12 @@ def pure(
     files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    declared = yield from offload(partial(pyproject_loaded, root))
-    exceptions = yield from offload(partial(declared_exceptions, context))
+    declared = yield from blocking.call(partial(pyproject_loaded, root))
+    exceptions = yield from blocking.call(partial(declared_exceptions, context))
     trusted = yield from trusted_cores(context)
-    sources = yield from offload(partial(readable_texts, root, paths=files))
+    sources = yield from blocking.call(
+        partial(readable_texts, root, paths=files)
+    )
     return purity.run(
         declared,
         sources=sources,

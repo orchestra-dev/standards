@@ -3,7 +3,6 @@ from enum import Enum, auto
 from pathlib import PurePath, PurePosixPath
 from typing import Final, Never, Protocol, final, override
 lazy from collections.abc import Callable
-lazy from contextlib import AbstractContextManager
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -52,6 +51,11 @@ class Toolchain(Enum):
     PINNED = auto()
 
 
+class Workspace(Enum):
+    CHECKOUT = auto()
+    TRACKED_TREE = auto()
+
+
 class JobAllocation(Enum):
     SINGLE = auto()
     SHARED = auto()
@@ -70,7 +74,6 @@ class Launch(Protocol):
 type Locate = Callable[[ProgramLookup], str | None]
 type CheckWork = Effect[Verdict, Never, Scope]
 type WholeStep = Callable[[Context], CheckWork]
-type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]
 
 
 class Step(Protocol):
@@ -186,7 +189,7 @@ class Context:
     jobs: int = 1
     tools: Tools = NO_TOOLS
     plan_mutations: PlanMutations | None = None
-    open_tree: OpenTree | None = None
+    test_tree: TreeRun | Unrunnable | None = None
     audit_pytest: Launch | None = None
     test_environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
@@ -237,6 +240,7 @@ class CheckOptions:
     toolchain: Toolchain = Toolchain.SYSTEM
     jobs: JobAllocation = JobAllocation.SINGLE
     timing: Timing = Timing.NORMAL
+    workspace: Workspace = Workspace.CHECKOUT
 
 
 @final

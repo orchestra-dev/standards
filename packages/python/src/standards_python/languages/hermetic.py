@@ -1,4 +1,3 @@
-from contextlib import ExitStack
 from dataclasses import replace
 from functools import partial
 from importlib.resources import files
@@ -17,7 +16,7 @@ from checks.plan.declaration import (
     MergedStreams,
     ProgramLookup,
 )
-from checks.runtime.adapters import offload
+from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
 from librarian.core.hermetic import (
     HERMETIC_PLUGIN,
@@ -26,20 +25,20 @@ from librarian.core.hermetic import (
 )
 from librarian.core.indexers import SCIP_PYTHON
 from librarian.shell.infrastructure.index import indexer_cache
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.effect import Effect, Scope, Steps, do, settled
+from std.effect import Scope, Steps, do
 from std.files import temp_directory
 from std.record import stateful
 from std.result import Ok
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context, OutputStreams
 lazy from librarian.core.hermetic import TreeRun
-lazy from std.effect import Ending
 
 from standards_python.languages.coverage_context import HYPOTHESIS_PLUGIN
 from standards_python.languages.sourced import pyproject_loaded
@@ -260,7 +259,7 @@ def link_programs(
 ) -> Steps[Verdict | None, OSError]:
     context = tree.context
     for name in programs:
-        target = yield from offload(
+        target = yield from blocking.call(
             partial(
                 context.tools.locate,
                 ProgramLookup(program=name, environment=context.environment),
@@ -275,7 +274,7 @@ def link_programs(
                 )
             )
         link = partial((folder / name).symlink_to, target)
-        yield from offload(std.result.catching(OSError)(link))
+        yield from blocking.call(std.result.catching(OSError)(link))
     return None
 
 
@@ -283,7 +282,7 @@ def link_programs(
 def link_directory(target: Path, *, source: Path) -> Steps[None, OSError]:
     yield from target.parent >> std.files.ensured_directory
     link = partial(target.symlink_to, source, target_is_directory=True)
-    yield from offload(std.result.catching(OSError)(link))
+    yield from blocking.call(std.result.catching(OSError)(link))
 
 
 @do
@@ -291,7 +290,7 @@ def link_scip(tree: PythonTree) -> Steps[None, OSError]:
     relative = Path(SCIP_PYTHON.name) / SCIP_PYTHON.version
     source = indexer_cache(tree.context.environment) / relative
     if (
-        yield from std.files.file_kind(source).merged()
+        yield from (source >> std.files.file_kind).merged()
     ) is not std.files.FileKind.DIRECTORY:
         return None
     match tree.run.environment:
@@ -338,7 +337,7 @@ def link_compiler(
 def with_fixture_tools(
     tree: PythonTree,
 ) -> Steps[PythonTree | Verdict, OSError, Scope]:
-    tools = yield from offload(partial(fixture_tools, tree.project))
+    tools = yield from blocking.call(partial(fixture_tools, tree.project))
     if not tools:
         return tree
     environment = tree.run.environment
@@ -356,7 +355,7 @@ def with_fixture_tools(
     failed = yield from link_programs(tree, folder, programs=programs)
     if failed is not None:
         return failed
-    if (yield from offload(partial(uses_testkit, tree.project))):
+    if (yield from blocking.call(partial(uses_testkit, tree.project))):
         yield from link_scip(tree)
     search_path = environment | FrozenOrderedDict.of({
         "PATH": f"{folder}{pathsep}{search}"
@@ -390,9 +389,8 @@ def outside_git(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
 
 @do
 def with_hypothesis_storage(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
-    temp = tree.environment.get("TMPDIR")
-    scratch = yield from temp_directory(
-        prefix="standards-hypothesis-", inside=Path(temp) if temp else None
+    scratch = yield from scratch_directory(
+        tree.environment, prefix="standards-hypothesis-"
     )
     environment = tree.environment | FrozenOrderedDict.of({
         "STANDARDS_HYPOTHESIS_HOME": str(scratch)
@@ -400,28 +398,17 @@ def with_hypothesis_storage(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
     return replace(tree, environment=environment)
 
 
-def released(lease: ExitStack, _: Ending) -> Effect[None]:
-    return offload(lease.close)
-
-
 @do
 def opened(context: Context) -> Steps[PythonTree | Verdict, OSError, Scope]:
-    match (context.open_tree, context.snapshot):
-        case (open_tree, Ok(snapshot)) if (
-            open_tree is not None
-            and context.project.is_relative_to(snapshot.root)
+    match context.test_tree, context.snapshot:
+        case EnvironmentFailed() as failure, _:
+            return refused(failure)
+        case tree, Ok(snapshot) if (
+            tree is not None and context.project.is_relative_to(snapshot.root)
         ):
-            pass
+            placed = yield from outside_git(tree) >> with_hypothesis_storage
         case _:
             return refused()
-    stack = Ok(ExitStack())
-    lease = yield from settled(stack).released(by=released)
-    enter = partial(lease.enter_context, open_tree())
-    match borrowed := (yield from offload(std.result.catching(OSError)(enter))):
-        case EnvironmentFailed():
-            return refused(borrowed)
-        case tree:
-            placed = yield from outside_git(tree) >> with_hypothesis_storage
     loaded = yield from with_plugin_dependencies(
         PythonTree(context=context, run=placed, checkout=snapshot.root)
     )

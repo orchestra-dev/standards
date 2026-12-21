@@ -10,14 +10,15 @@ import std.effect
 import std.result
 from checks.languages.judging import utf8
 from checks.plan.units import PartScope, ProjectedPart
-from checks.runtime.adapters import offload
-from checks.runtime.keying import Input, file_hash, input_digest
+from checks.runtime.adapters import scratch_directory
+from checks.runtime.keying import Input, input_digest
 from checks.runtime.process import invoked
+from librarian.core.digests import content_digest
 from librarian.core.keys import Key
-from std import result
+from std import blocking, result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, Scope, settled
-from std.files import FileKind, file_kind, file_stat, temp_directory
+from std.files import FileKind, file_kind, file_stat, read
 from std.result import Err, Ok
 from std.schema import Malformed
 from std.stream import each
@@ -136,7 +137,7 @@ def directory_entries(
     folder: Path,
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
     entries = partial(listdir, folder)
-    names = yield from offload(std.result.catching(OSError)(entries))
+    names = yield from blocking.call(std.result.catching(OSError)(entries))
     return FrozenList(
         folder / name for name in sorted(names) if name not in FOLDERS
     )
@@ -152,7 +153,7 @@ def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
 
 @std.effect.do
 def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
-    kind = yield from file_kind(path)
+    kind = yield from (path >> file_kind)
     if kind is FileKind.OTHER:
         error = OSError(str(path))
         yield from Err(error)
@@ -161,7 +162,7 @@ def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
 
 @std.effect.do
 def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    metadata = yield from file_stat(item, follow_symlinks=False)
+    metadata = yield from (item >> file_stat(follow_symlinks=False))
     if S_ISLNK(metadata.st_mode):
         error = OSError(str(item))
         yield from Err(error)
@@ -231,40 +232,39 @@ def path_name(path: Path, *, root: Path, scratch: Path) -> str:
     return Path(relpath(path, root)).as_posix()
 
 
-@result.catching(OSError, UnicodeError, ValueError)
-def key_in(
-    scratch: Path,
+@std.effect.do
+def config_input(
+    path: Path,
     *,
+    root: Path,
+    scratch: Path,
+) -> std.effect.Steps[Input, OSError]:
+    digest = yield from (path >> read(bytes) >> content_digest)
+    return Input(
+        kind="config",
+        name=path_name(path, root=root, scratch=scratch),
+        value=digest,
+    )
+
+
+@result.catching(UnicodeError, ValueError)
+def key_in(
     context: Context,
+    *,
     taken: Snapshot,
-    files: Iterable[Path],
+    configs: OrderedSequence[Input],
     compiler: OrderedSequence[Input],
 ) -> Key:
-    root = taken.root
-    return Key(
-        input_digest(
-            FrozenList((
-                *(
-                    Input(
-                        kind="source",
-                        name=entry.path.as_posix(),
-                        value=f"{entry.mode} {entry.blob}",
-                    )
-                    for entry in taken.worktree
-                ),
-                *environment(context),
-                *compiler,
-                *(
-                    Input(
-                        kind="config",
-                        name=path_name(path, root=root, scratch=scratch),
-                        value=file_hash(path),
-                    )
-                    for path in files
-                ),
-            ))
+    sources = (
+        Input(
+            kind="source",
+            name=entry.path.as_posix(),
+            value=f"{entry.mode} {entry.blob}",
         )
+        for entry in taken.worktree
     )
+    inputs = FrozenList((*sources, *environment(context), *compiler, *configs))
+    return Key(input_digest(inputs))
 
 
 @std.effect.do
@@ -290,15 +290,10 @@ def prepared(
         *(path for path in configs if path is not None),
     ))
     compiler = yield from compiler_inputs(context, cargo=cargo)
-    key = yield from offload(
-        partial(
-            key_in,
-            scratch,
-            context=context,
-            taken=taken,
-            files=files,
-            compiler=compiler,
-        )
+    describe = partial(config_input, root=taken.root, scratch=scratch)
+    inputs = yield from std.effect.collected(map(describe, files), at_once=1)
+    key = yield from key_in(
+        context, taken=taken, configs=inputs, compiler=compiler
     )
     return key
 
@@ -308,7 +303,10 @@ def digest(context: Context) -> Effect[Key | None, Never, Scope]:
         case Ok(taken):
             inner = partial(prepared, context=context, taken=taken)
             return (
-                temp_directory(prefix="standards-cargo-key-") >> inner
+                scratch_directory(
+                    context.environment, prefix="standards-cargo-key-"
+                )
+                >> inner
             ) | Ok(None)
         case _:
             return settled(Ok(None))

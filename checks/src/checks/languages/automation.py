@@ -5,6 +5,7 @@ from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.effect
+from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Steps, do
 from std.schema import Malformed
@@ -23,7 +24,6 @@ from checks.plan.declaration import Check, Whole
 from checks.plan.units import WHOLE, config_names
 from checks.plan.verdicts import FAILED, NOT_STARTED
 from checks.rules.repository import workflows
-from checks.runtime.adapters import offload
 from checks.runtime.process import captured, kept
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
@@ -123,7 +123,7 @@ def linted(
         output=errors,
         log=log_of(context, name="workflows"),
     )
-    data = yield from offload(errors.read_bytes)
+    data = yield from blocking.call(errors.read_bytes)
     found = data.decode()
     if workflows.actionlint_failed(status, errors=found):
         return FAILED
@@ -156,7 +156,7 @@ def actionlint(context: Context) -> std.effect.Steps[Verdict, Never]:
         )
         return outcome
 
-    verdict = yield from offload(
+    verdict = yield from blocking.call(
         partial(ruled, context, check="workflows", judge=workflow_outcome)
     )
     return verdict

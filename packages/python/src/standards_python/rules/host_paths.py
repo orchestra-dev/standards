@@ -1,14 +1,15 @@
-from ast import Attribute, BinOp, Call, Div, Name, RShift, walk
+from ast import Attribute, BinOp, Call, Div, Name, RShift, expr, walk
 from typing import Final
-lazy from ast import Module, expr
+lazy from ast import Module
 lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
-from librarian.core.python_bindings import Defined
+from librarian.core.python_bindings import Defined, SymbolFact
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
 
+from standards_python.rules import std_api
 from standards_python.rules.catalog import HOST_FILESYSTEM_PATH
 from standards_python.rules.data_index import PATH_TYPES
 from standards_python.rules.declared_types import value_type
@@ -76,9 +77,7 @@ FILES: Final = (
         "os.unlink",
         "os.walk",
         "shutil.rmtree",
-        "std.files.file_kind",
-        "std.files.file_size",
-        "std.files.file_stat",
+        *std_api.METADATA,
         "std.files.renamed",
         "std.stream.file_lines",
         *(f"{module}.{name}" for module in PATH_MODULES for name in OS_PATH),
@@ -172,27 +171,43 @@ FILE_STEPS: Final = FrozenOrderedSet((
     "std.files.exclusive",
     "std.files.shared",
     "std.files.with_suffix",
+    std_api.FILE_STAT,
 ))
-PATH_STEPS: Final = FrozenOrderedSet((
+PATH_STEPS: Final = std_api.FILE_STEPS | FrozenOrderedSet((
     "std.files.ensured_directory",
     "std.files.resolved_path",
     "std.files.unlinked",
 ))
 WRITER: Final = "std.files.write"
+NO_SYMBOLS: Final = FrozenOrderedSet[SymbolFact]()
 
 
-def file_step(node: expr, *, kinds: SymbolKinds) -> str:
-    match node:
+def file_step(
+    node: expr,
+    *,
+    kinds: SymbolKinds,
+    module: str | None = None,
+    seen: OrderedSet[SymbolFact] = NO_SYMBOLS,
+) -> str:
+    match first_step(node):
         case Call(func=callee):
-            return qualified(kinds.resolve(callee))
-        case Name() | Attribute() if (fact := kinds.resolve(node)) is not None:
-            if qualified(fact) in PATH_STEPS:
-                return qualified(fact)
-            match kinds.definition(fact):
-                case Defined(value=Call(func=callee)):
-                    return qualified(kinds.resolve(callee, module=fact.module))
-                case _:
-                    return ""
+            return qualified(kinds.resolve(callee, module=module))
+        case (Name() | Attribute()) as source:
+            fact = kinds.resolve(source, module=module)
+        case _:
+            return ""
+    if fact is None or fact in seen:
+        return ""
+    if qualified(fact) in PATH_STEPS:
+        return qualified(fact)
+    match kinds.definition(fact):
+        case Defined(value=expr() as value):
+            return file_step(
+                value,
+                kinds=kinds,
+                module=fact.module,
+                seen=seen | FrozenOrderedSet((fact,)),
+            )
         case _:
             return ""
 
@@ -207,7 +222,7 @@ def first_step(node: expr) -> expr:
 
 def pipeline_paths(shift: BinOp, *, kinds: SymbolKinds) -> Iterator[expr]:
     left, right = shift.left, shift.right
-    if file_step(first_step(right), kinds=kinds) in FILE_STEPS | PATH_STEPS:
+    if file_step(right, kinds=kinds) in FILE_STEPS | PATH_STEPS:
         yield left
     step = (
         left.right

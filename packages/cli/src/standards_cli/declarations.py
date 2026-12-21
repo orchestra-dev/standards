@@ -29,7 +29,6 @@ lazy from standards_cli.schema import Style
 class Argument:
     field: Parameter
     convert: Callable[[str], object]
-    default: object
 
 
 @final
@@ -210,7 +209,7 @@ def parameter(name: str, *, hint: Annotation, default: object) -> Argument:
                 arity="optional" if optional else "one",
                 choices=FrozenList(),
             )
-            return Argument(field=field, default=default, convert=str)
+            return Argument(field=field, convert=str)
         case _:
             pass
     if get_origin(form) is FrozenList:
@@ -221,18 +220,14 @@ def parameter(name: str, *, hint: Annotation, default: object) -> Argument:
             arity="many" if optional else "some",
             choices=FrozenList(literals(element)),
         )
-        return Argument(
-            field=field, default=default, convert=converter(element, name=name)
-        )
+        return Argument(field=field, convert=converter(element, name=name))
     field = Parameter(
         name=name,
         style=style,
         arity="optional" if optional else "one",
         choices=FrozenList(literals(form)),
     )
-    return Argument(
-        field=field, default=default, convert=converter(form, name=name)
-    )
+    return Argument(field=field, convert=converter(form, name=name))
 
 
 def exclusive(argument: Argument) -> str | None:

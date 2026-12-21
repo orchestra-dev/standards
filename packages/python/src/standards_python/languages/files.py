@@ -3,7 +3,7 @@ from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable, Iterable
 
 import std.files
-from checks.runtime.adapters import offload
+from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.effect import Effect, collected, effect
 from std.result import Err, Ok, Result, raised, value
@@ -15,7 +15,7 @@ def regular_kind(kind: std.files.FileKind | OSError) -> bool:
 
 
 def regular(path: Path) -> Effect[bool]:
-    return std.files.file_kind(path).merged() >> regular_kind
+    return (path >> std.files.file_kind).merged() >> regular_kind
 
 
 @effect
@@ -40,7 +40,7 @@ def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
 def sorted_paths(
     scan: Callable[[], Iterable[Path]],
 ) -> Effect[FrozenList[Path]]:
-    return offload(partial(scanned_paths, scan))
+    return blocking.call(partial(scanned_paths, scan))
 
 
 def source_text(contents: bytes) -> str:

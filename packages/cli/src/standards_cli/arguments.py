@@ -1,16 +1,14 @@
 from argparse import SUPPRESS, ArgumentParser
-from dataclasses import MISSING
 from operator import attrgetter
 from typing import Final, assert_never, final
 lazy from argparse import Namespace
 lazy from collections.abc import Callable, Iterable, Iterator
 lazy from typing import TypeForm
 
-from std.codec import decode
+from std.codec import validated
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Ok
-from std.runtime import run
 lazy from std.collections import OrderedSequence
 
 from standards_cli.declarations import Command, commands, exclusive
@@ -168,8 +166,6 @@ def fields_of(
         destination = prefix + name
         if destination in namespace:
             yield name, member(destination)(namespace)
-        elif argument.default is not MISSING:
-            yield name, argument.default
     if command.child is None:
         return
     child = command.child
@@ -187,7 +183,7 @@ class Parser[T]:
         namespace = self.program.parse_args(FrozenList(given))
         supplied = fields_of(namespace, prefix=ROOT)
         values = FrozenOrderedDict(supplied)
-        match (Ok(values) >> decode(self.schema)) > run:
+        match validated(values, self.schema):
             case Ok(result):
                 return result
             case failure:

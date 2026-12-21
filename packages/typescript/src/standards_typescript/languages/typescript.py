@@ -89,11 +89,11 @@ from checks.plan.units import (
 )
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
-from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.units import Interface
+from std import blocking
 from std.capabilities import capability
 from std.codec import Json, JsonValue
 from std.collections import (
@@ -687,7 +687,7 @@ def installed_at(
         )
     error = yield from std.files.renamed(fresh, to=folder).merged()
     if error is not None:
-        winner = yield from std.files.file_kind(folder).merged()
+        winner = yield from (folder >> std.files.file_kind).merged()
         if winner is not std.files.FileKind.DIRECTORY:
             yield from Err(error)
     return folder
@@ -700,7 +700,7 @@ def installed_tools(
     log: Path,
 ) -> Steps[Path | Verdict, OSError]:
     folder = yield from tools_folder(context)
-    kind = yield from std.files.file_kind(folder).merged()
+    kind = yield from (folder >> std.files.file_kind).merged()
     if kind is std.files.FileKind.DIRECTORY:
         return folder
     npm = context.tools.locate(
@@ -1330,7 +1330,7 @@ def oxlinted(
     run = yield from temp_directory(prefix="run.", inside=tools).failing_as(
         unavailable_folder
     )
-    folder = yield from offload(
+    folder = yield from blocking.call(
         partial(oxlint_folder, context, run=run)
     ).failing_as(unavailable_folder)
     oxlint = OxlintRun(context=context, tools=tools, run=folder, check=check)
@@ -1343,7 +1343,7 @@ def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
         context.snapshot, globs=("*",)
     )
     if not project_oxlint(context):
-        return offload(
+        return blocking.call(
             partial(
                 policies.checked_policy,
                 context,

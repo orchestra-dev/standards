@@ -27,9 +27,10 @@ from checks.languages.judging import (
     utf8,
 )
 from checks.plan.declaration import Context, Finished
-from checks.runtime.adapters import offload
+from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
+from std import blocking
 from std.codec import Json, JsonValue, decode
 from std.collections import (
     FrozenList,
@@ -38,7 +39,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, Scope
-from std.files import FileKind, file_kind, temp_directory
+from std.files import FileKind, file_kind
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
@@ -214,7 +215,7 @@ def build_driver(
 
 @std.effect.effect
 async def optional_file(path: Path) -> Result[bool, OSError]:
-    match found := await file_kind(path):
+    match found := await (path >> file_kind):
         case Err(FileNotFoundError()):
             return Ok(False)
         case Err(error):
@@ -496,7 +497,7 @@ def evidence_files(
     pattern: str,
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
     matches = partial(glob, pattern, root_dir=directory, include_hidden=True)
-    names = yield from offload(std.result.catching(OSError)(matches))
+    names = yield from blocking.call(std.result.catching(OSError)(matches))
     return FrozenList(directory / name for name in sorted(names))
 
 
@@ -690,7 +691,9 @@ def analysed(
     *,
     mode: AnalysisMode = AnalysisMode.CHECK,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
-    scratch = yield from analysis_directory()
+    scratch = yield from scratch_directory(
+        context.environment, prefix="standards-rust-resolved-"
+    ).failing_as(filesystem_error)
     binary = scratch / "standards-rust-driver"
     cargo = yield from cargo_command(context).failing_as(filesystem_error)
     if failure := (yield from check_compiler(context, cargo=cargo)):
@@ -708,12 +711,6 @@ def analysed(
     return result
 
 
-def analysis_directory() -> Effect[Path, Malformed, Scope]:
-    return temp_directory(prefix="standards-rust-resolved-").failing_as(
-        filesystem_error
-    )
-
-
 @std.effect.do
 def report_outcome(
     context: Context,
@@ -726,7 +723,9 @@ def report_outcome(
     rows = FrozenList(
         row for row in findings(reports, project=project) if row.rule in active
     )
-    exceptions = yield from offload(partial(exceptions_at, context.project))
+    exceptions = yield from blocking.call(
+        partial(exceptions_at, context.project)
+    )
     return outcome(exceptions, diagnostics=rows, project=project, rules=active)
 
 
@@ -738,11 +737,13 @@ async def reported(
     rules: Iterable[str],
 ) -> Result[Verdict, Never]:
     result = await report_outcome(context, reports=reports, rules=rules)
-    return await offload(partial(judged, context, check=CHECK, result=result))
+    return await blocking.call(
+        partial(judged, context, check=CHECK, result=result)
+    )
 
 
 def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:
-    return offload(partial(undecoded, context, check=CHECK, error=error))
+    return blocking.call(partial(undecoded, context, check=CHECK, error=error))
 
 
 @std.effect.do

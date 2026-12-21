@@ -1,19 +1,23 @@
-import asyncio
 from typing import Never
-lazy from collections.abc import Callable
+lazy from pathlib import Path
 
 from std import runtime
-from std.effect import effect
-from std.result import Result, outcome, value
+from std.effect import Environment
+from std.files import temp_directory
+from std.result import value
+lazy from std.collections import OrderedMapping
 lazy from std.effect import Effect, Scope
 
 
-def completed[T](work: Effect[T, Never, Scope]) -> T:
+def completed[T](work: Effect[T, Never, Scope | Environment]) -> T:
     return value(runtime.run(work, core_limit=1))
 
 
-@effect
-async def offload[T, E = Never](
-    operation: Callable[[], T | Result[T, E]],
-) -> Result[T, E]:
-    return outcome(await asyncio.to_thread(operation))
+def scratch_directory(
+    environment: OrderedMapping[str, str],
+    *,
+    prefix: str,
+) -> Effect[Path, OSError, Scope]:
+    return Environment.provides(environment).provide(
+        temp_directory(prefix=prefix)
+    )

@@ -5,6 +5,7 @@ from typing import Final, Never, final
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -46,7 +47,6 @@ from checks.plan.skills import (
 )
 from checks.plan.units import WHOLE
 from checks.rules.repository.guidance import GUIDED
-from checks.runtime.adapters import offload
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.pins import PinName
@@ -456,11 +456,11 @@ async def skills_drifted(
         context.project,
         paths=(entry.path for entry in project(taken)),
     )
-    contents = value(await offload(reads))
+    contents = value(await blocking.call(reads))
     result = await skills_judged(
         context=context, loaders=loaders, committed=contents
     )
-    return await offload(
+    return await blocking.call(
         partial(judged, context, check=SKILLS_CHECK, result=result)
     )
 
@@ -472,7 +472,9 @@ def skills_judged(
     loaders: OrderedMapping[str, Loader],
     committed: OrderedMapping[PurePosixPath, str],
 ) -> std.effect.Steps[Outcome, Malformed]:
-    found = yield from offload(partial(skills_taught, context, loaders=loaders))
+    found = yield from blocking.call(
+        partial(skills_taught, context, loaders=loaders)
+    )
     expected = yield from wanted(found, context=context)
     return drifted(expected, committed=committed)
 

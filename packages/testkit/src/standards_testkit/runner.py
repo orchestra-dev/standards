@@ -22,7 +22,6 @@ from checks.plan.package import (
     untaught,
 )
 from checks.plan.stream import CheckLine, RunResult
-from checks.runtime.adapters import offload
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.units import warmed
@@ -32,6 +31,7 @@ from librarian.core.tree import RepoPath, Segment
 from librarian.shell import application
 from librarian.shell.infrastructure.notes import LOCAL_OUTCOMES
 from librarian.shell.infrastructure.outcome_notes.data import WIRE_OBSERVATION
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -121,7 +121,7 @@ def fake_run(invocation: Invocation, *, logs: Path) -> Finished:
 
 def fake_tools(logs: Path) -> Tools:
     def run(invocation: Invocation) -> Effect[Finished]:
-        return offload(partial(fake_run, invocation, logs=logs))
+        return blocking.call(partial(fake_run, invocation, logs=logs))
 
     return Tools(run=run, locate=installed)
 

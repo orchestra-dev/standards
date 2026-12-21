@@ -324,7 +324,7 @@ from std.stream import streamed
 
 
 def observe(path: Path) -> Effect[stat_result | OSError]:
-    return file_stat(path, follow_symlinks=False).merged()
+    return (path >> file_stat(follow_symlinks=False)).merged()
 
 
 def missing(observation: stat_result | OSError) -> TypeIs[FileNotFoundError]:

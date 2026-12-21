@@ -5,8 +5,8 @@ lazy from collections.abc import Iterator
 
 from checks.base.git_index import project, tracked
 from checks.languages.judging import readable_texts
-from checks.runtime.adapters import offload
 from checks.runtime.git import worktree
+from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Effect
 from std.files import resolved_path
@@ -136,7 +136,7 @@ def report_text(report: ModuleReport, *, min_children: int) -> str:
 
 
 def inspected(root: Path) -> Effect[ModuleReport, OSError | ValueError]:
-    return offload(partial(report_modules, root))
+    return blocking.call(partial(report_modules, root))
 
 
 def project_report(folder: Path) -> Effect[ModuleReport, OSError | ValueError]:

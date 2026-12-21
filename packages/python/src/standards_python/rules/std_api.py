@@ -8,6 +8,7 @@ from ast import (
     FunctionDef,
     Name,
     Return,
+    RShift,
     expr,
     walk,
 )
@@ -24,6 +25,19 @@ lazy from std.collections import OrderedSet
 from standards_python.rules.local_values import LocalValues
 from standards_python.rules.record_fields import qualified
 
+COMMAND_LOGGED: Final = "std.command.command_logged"
+COMMAND_ROUTES: Final = FrozenOrderedSet((
+    "std.command.checked",
+    "std.command.ToFile",
+    "std.command.MERGED",
+    "std.command.executed",
+))
+FILE_STAT: Final = "std.files.file_stat"
+FILE_STEPS: Final = FrozenOrderedSet((
+    "std.files.file_kind",
+    "std.files.file_size",
+))
+METADATA: Final = FILE_STEPS | FrozenOrderedSet((FILE_STAT,))
 BLOCKING: Final = "std.blocking.call"
 RESERVATION: Final = "std.runtime.reserved_cores"
 METRICS: Final = FrozenOrderedSet((
@@ -50,7 +64,9 @@ SYMBOL_APIS: Final = (
     | METRICS
     | TOML_TEXT
     | RECORD_DEFAULTS
-    | FrozenOrderedSet((RESERVATION,))
+    | METADATA
+    | COMMAND_ROUTES
+    | FrozenOrderedSet((RESERVATION, COMMAND_LOGGED))
 )
 MISSING: Final = FrozenOrderedSet[str]()
 
@@ -87,9 +103,35 @@ def exported(api: str, *, root: PurePath, read: ReadModule) -> bool:
     if source is None or not source.file.is_relative_to(root):
         return False
     kinds = SymbolKinds(source, read=read)
-    if api == BLOCKING:
-        return blocking_adapter(function(name, kinds=kinds))
-    return declared(name, kinds=kinds)
+    match api:
+        case _ if api in FILE_STEPS:
+            return path_step(name, kinds=kinds)
+        case _ if api == FILE_STAT:
+            operation = function(name, kinds=kinds)
+            return operation is not None and configured_stat(operation)
+        case _ if api == BLOCKING:
+            return blocking_adapter(function(name, kinds=kinds))
+        case _:
+            return declared(name, kinds=kinds)
+
+
+def path_step(name: str, *, kinds: SymbolKinds) -> bool:
+    if fact := kinds.bound(name):
+        match kinds.definition(fact):
+            case Defined(value=BinOp(op=RShift()) | Call()):
+                return True
+            case _:
+                pass
+    return False
+
+
+def configured_stat(operation: FunctionDef) -> bool:
+    arguments = operation.args
+    return (
+        not arguments.args
+        and not arguments.posonlyargs
+        and any(arg.arg == "follow_symlinks" for arg in arguments.kwonlyargs)
+    )
 
 
 def blocking_adapter(node: FunctionDef | None) -> bool:

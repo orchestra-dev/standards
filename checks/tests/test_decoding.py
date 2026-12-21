@@ -15,10 +15,10 @@ def test_yaml_decodes_into_the_declared_type_or_reports_no_content() -> None:
         FrozenOrderedDict.of({"id": "rule"}),
     )
     assert message(decode_yaml("id: [private\n", dict[str, str])) == (
-        "Invalid YAML"
+        "Invalid YAML at line 2, column 1, expected ',' or ']', but got '<stream end>'"
     )
     assert message(decode_yaml("id: 1\n", dict[str, str])) == (
-        "Invalid JSON for dict: id: expected a valid string"
+        "Invalid YAML for dict: id: expected a valid string"
     )
 
 

@@ -389,7 +389,7 @@ def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
     candidate = file(tree, path=path)
     current = root / path
     match result := run(
-        std.files.file_stat(current, follow_symlinks=False), core_limit=1
+        current >> std.files.file_stat(follow_symlinks=False), core_limit=1
     ):
         case Err(FileNotFoundError() | NotADirectoryError()):
             return candidate is None
@@ -428,7 +428,7 @@ def candidate_inputs(
 
 def uncommitted_declarations(folder: Path) -> FrozenList[str]:
     config = folder / CHECKS_TOML
-    match result := run(file_kind(config), core_limit=1):
+    match result := run(config >> file_kind, core_limit=1):
         case Ok(FileKind.REGULAR):
             contents = raised(
                 run((config >> std.files.read(bytes)), core_limit=1)

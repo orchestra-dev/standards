@@ -9,6 +9,7 @@ import std.files
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from librarian.core.python_bindings import ModuleName, ModuleSource
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -47,7 +48,6 @@ from checks.rules.docs import doc_links, glossary, symbols
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.repository import generated, markdown
 from checks.rules.repository.markdown import Specs
-from checks.runtime.adapters import offload
 from checks.runtime.git import worktree
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.git_index import GitFailure, Snapshot
@@ -157,7 +157,7 @@ def link_texts(
 
 @std.effect.do
 def linked(root: Path, *, scope: Scope) -> std.effect.Steps[Outcome, Malformed]:
-    links = yield from offload(partial(link_texts, root, scope=scope))
+    links = yield from blocking.call(partial(link_texts, root, scope=scope))
     return summarized(
         doc_links.findings(scope, texts=links.texts)
         + FrozenList(symbols.findings(links.references)),
@@ -193,7 +193,7 @@ def documents(
     *,
     scope: Scope,
 ) -> std.effect.Steps[Documents, Malformed]:
-    allowed = yield from offload(partial(markdown_paths_at, root))
+    allowed = yield from blocking.call(partial(markdown_paths_at, root))
     specs = allowed.specs if isinstance(allowed.specs, Specs) else None
     fixtures = allowed.fixtures or FrozenList()
     paths = (
@@ -201,7 +201,7 @@ def documents(
         for path in scope.sources
         if markdown.judged(path, specs=specs, fixtures=fixtures)
     )
-    texts = yield from offload(partial(readable_texts, root, paths=paths))
+    texts = yield from blocking.call(partial(readable_texts, root, paths=paths))
     bodies = yield from generated_bodies(
         root / scope.prefix, texts=texts.values()
     )
@@ -252,7 +252,7 @@ def generate(
     *,
     name: str,
 ) -> std.effect.Steps[FrozenList[str], Malformed]:
-    taken = yield from offload(partial(worktree, folder)).failing_as(
+    taken = yield from blocking.call(partial(worktree, folder)).failing_as(
         unreadable_repository
     )
     scope = scope_of(
@@ -302,7 +302,7 @@ def glossary_texts(
     *,
     paths: Iterable[PurePosixPath],
 ) -> Effect[FrozenOrderedDict[PurePosixPath, str], Malformed]:
-    return offload(partial(readable_texts, root, paths=paths))
+    return blocking.call(partial(readable_texts, root, paths=paths))
 
 
 def defined(
@@ -328,7 +328,7 @@ def scope_judged[T](
     context: Context,
     taken: Snapshot,
 ) -> std.effect.Steps[T, Malformed]:
-    scope = yield from offload(partial(scoped, context, taken=taken))
+    scope = yield from blocking.call(partial(scoped, context, taken=taken))
     result = yield from judge(taken.root, scope=scope)
     return result
 
@@ -346,7 +346,9 @@ async def documented(
         case returned:
             taken = returned.value
     result = await scope_judged(judge, context=context, taken=taken)
-    return await offload(partial(judged, context, check=check, result=result))
+    return await blocking.call(
+        partial(judged, context, check=check, result=result)
+    )
 
 
 def documents_digest(
@@ -377,7 +379,7 @@ def linked_digest(
     *,
     scope: Scope,
 ) -> std.effect.Steps[Key, Malformed]:
-    links = yield from offload(partial(link_texts, root, scope=scope))
+    links = yield from blocking.call(partial(link_texts, root, scope=scope))
     found = links.texts
     reached = FrozenOrderedSet(
         target.path

@@ -3,7 +3,6 @@ from contextvars import ContextVar
 from dataclasses import field, replace
 from functools import partial
 from json import dumps
-from os import getpid
 from pathlib import Path
 from secrets import token_hex
 from time import time_ns
@@ -15,17 +14,17 @@ from std.effect import Failed, Span, Succeeded, effect
 from std.record import record, stateful
 from std.result import Ok
 from std.runtime import NestedRunError, run
-from std.telemetry import TELEMETRY, written
-lazy from std.codec import JsonValue
+from std.stream import streamed
+from std.telemetry import TELEMETRY, gauge, write_metrics, written
 lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.effect import Attribute, TracerPort
 lazy from std.result import Result
+lazy from std.telemetry import Metric
 
 from checks.base.values import status_name
 from checks.plan.selection import declared_status
 from checks.plan.stream import rendered_key
 from checks.runtime.git import origin_of, top
-from checks.runtime.publication import published
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.values import Verdict
 lazy from checks.plan.package import Run
@@ -59,25 +58,6 @@ def resource(
     })
 
 
-def point(
-    count: int,
-    *,
-    attributes: OrderedMapping[str, str],
-    at: int,
-) -> JsonValue:
-    return FrozenOrderedDict[str, JsonValue].of({
-        "asInt": str(count),
-        "timeUnixNano": str(at),
-        "attributes": FrozenList(
-            FrozenOrderedDict[str, JsonValue].of({
-                "key": name,
-                "value": FrozenOrderedDict.of({"stringValue": value}),
-            })
-            for name, value in attributes.items()
-        ),
-    })
-
-
 def write(
     started: Run,
     *,
@@ -85,31 +65,15 @@ def write(
     survivors: OrderedMapping[str, int],
 ) -> None:
     attributes = resource(started, repo=repo)
-    at = time_ns()
-    points = FrozenList(
-        point(
-            count,
-            attributes=FrozenOrderedDict.of({
-                **attributes,
-                "function": function,
-            }),
-            at=at,
-        )
-        for function, count in survivors.items()
-    )
-    gauge = FrozenOrderedDict.of({"dataPoints": points})
-    metric = FrozenOrderedDict[str, JsonValue].of({
-        "name": "mutation.survivors",
-        "gauge": gauge,
-    })
-    scope = FrozenOrderedDict.of({"metrics": FrozenList((metric,))})
-    batch = FrozenOrderedDict.of({"scopeMetrics": FrozenList((scope,))})
-    payload = FrozenOrderedDict.of({"resourceMetrics": FrozenList((batch,))})
-    root = root_of(started)
-    path = root / "standards" / f"metrics-{getpid()}.jsonl"
-    line = dumps(payload, separators=(",", ":"), default=dict) + "\n"
-    append = published(path, data=line.encode(), mode="append")
-    _ = run(append, core_limit=1)
+
+    def survivor(item: tuple[str, int]) -> Metric:
+        function, count = item
+        tags = attributes | FrozenOrderedDict.of({"function": function})
+        return gauge("mutation.survivors", count, attributes=tags)
+
+    readings = streamed(survivors.items()) >> survivor
+    output = write_metrics("standards", root=root_of(started))
+    _ = run(readings ^ output, core_limit=1)
 
 
 type Ending = Literal["completed", "timeout"]

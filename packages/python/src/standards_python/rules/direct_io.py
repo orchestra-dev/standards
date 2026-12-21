@@ -103,8 +103,7 @@ HOST_ENTRY: Final = Guided(
     topic=Topic.FUNCTIONS,
 )
 SPAWN_GUIDANCE: Final = (
-    "use `std.command.command` to wait for completion or `std.command.command_logged`"
-    " to wait with both streams in one file. For status and bytes use `executed`."
+    "use `std.command.command` to wait for completion. For status and bytes use `executed`."
     f" {command_io.GROUP}. Keep a supervisor for PID access, graceful escalation"
     " or external groups and reap its own child with `os.waitpid(pid, 0)`."
     " For a worker that must outlive its caller and append both streams to one log,"
@@ -327,8 +326,23 @@ def resolved(node: expr, *, bindings: Bindings) -> str:
             return reference(node, bindings=bindings)
 
 
+METADATA: Final = (
+    "return a lazy std.files operation. With pipeline support, use"
+    " `path >> file_stat(follow_symlinks=True)` for stat or `path >> file_size`"
+    " for its size alone. For lstat, use `path >> file_stat(follow_symlinks=False)`."
+    " On earlier pins call `file_stat(path, follow_symlinks=...)`."
+    " Preserve the link policy, the original OSError and handling of missing"
+    " files. Read multiple fields from one result. Keep descriptor and dir_fd"
+    " operations in their own adapter"
+)
+
+
 def advice(api: str) -> str:
     match api:
+        case (
+            "pathlib.Path.stat" | "pathlib.Path.lstat" | "os.stat" | "os.lstat"
+        ):
+            return METADATA
         case "tempfile.TemporaryDirectory" | "tempfile.mkdtemp":
             return runtime_inputs.SCRATCH.note
         case _ if api in COMMAND_APIS:

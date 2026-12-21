@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
@@ -5,11 +6,17 @@ from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Generator, Iterator
 
 import pygit2
 import pytest
 import std.files
+from librarian.core.hermetic import (
+    EnvironmentFailed,
+    Scratch,
+    TreeRun,
+    tree_run,
+)
 from standards_testkit import shells
 from standards_testkit.fakes import ABSENT, PASS, Spy, check
 from standards_testkit.fixes import assert_lines_name_the_fix
@@ -43,7 +50,7 @@ from std.collections import (
 from std.effect import Effect, Scope, Steps, do
 from std.files import temp_directory
 from std.record import record
-from std.result import Ok, Result, value
+from std.result import Ok, Result, raised, value
 from std.schema import Malformed
 
 from checks.base.modules import module_name
@@ -174,6 +181,74 @@ def test_a_check_runs_its_effect_once_and_releases_its_scope(
     (again,) = run_fake(work, fake=(lint,)).checks
     assert again.status == "recorded"
     assert read(work / "logs/observed") == f"{scratch}\n"
+
+
+@contextmanager
+def tracked_lease(
+    tree: TreeRun | EnvironmentFailed,
+    *,
+    work: Path,
+) -> Generator[TreeRun | EnvironmentFailed]:
+    acquired = work / "acquired"
+    released = work / "released"
+    raised(runtime.run(b"ready" >> std.files.write(bytes) >> acquired))
+    try:
+        yield tree
+    finally:
+        raised(runtime.run(b"closed" >> std.files.write(bytes) >> released))
+
+
+@pytest.mark.parametrize(
+    "failure",
+    FrozenList((None, EnvironmentFailed(command=FrozenList(("uv", "sync"))))),
+)
+def test_a_tree_lease_surrounds_the_running_check(
+    work: Path,
+    failure: EnvironmentFailed | None,
+) -> None:
+    folder = PurePosixPath(work)
+    acquired = work / "acquired"
+    released = work / "released"
+    tree = failure or tree_run(
+        folder,
+        venv=folder / "venv",
+        scratch=Scratch.within(folder / "scratch"),
+        plugins=None,
+    )
+
+    @do
+    def inspected(context: Context) -> Steps[Verdict, Never]:
+        assert context.test_tree is tree
+        assert not released.exists()
+        found = yield from (acquired >> std.files.read(bytes)).merged()
+        assert found == b"ready"
+        return Verdict(status=Failed() if failure else Passed())
+
+    attempt = runner.Attempt(
+        context=shells.context(work / "project"),
+        open_tree=partial(tracked_lease, tree, work=work),
+    )
+    assert not acquired.exists()
+    assert not released.exists()
+    result = attempt.perform(inspected)
+    expected = Failed if failure else Passed
+    assert isinstance(result.status, expected)
+    assert released.read_bytes() == b"closed"
+
+
+def test_a_tree_acquisition_error_fails_before_running_the_check(
+    work: Path,
+) -> None:
+    def refused() -> Never:
+        message = "missing tree root"
+        raise OSError(message)
+
+    attempt = runner.Attempt(
+        context=shells.context(work / "project"), open_tree=refused
+    )
+    failed = attempt.perform(deferred)
+    assert failed.status == Failed(reason=Reason(text="missing tree root"))
+    assert not (work / "logs/observed").exists()
 
 
 def test_a_deferred_check_keeps_its_checker_and_waits_for_the_runner(

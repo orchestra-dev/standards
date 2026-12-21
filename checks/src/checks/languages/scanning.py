@@ -7,6 +7,7 @@ from typing import Final, Never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import std.effect
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -37,7 +38,6 @@ from checks.languages.tools import NO_UVX, ast_grep_cli, logged_text
 from checks.plan.end_to_end import SUITE_CONFIG, started
 from checks.plan.units import EXCEPTED, PerRule, Units, config_names
 from checks.plan.verdicts import FAILED, stopped
-from checks.runtime.adapters import offload
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
@@ -156,7 +156,7 @@ def scan_report(
     stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
         yield from Err(stop)
-    text = yield from offload(partial(logged_text, output))
+    text = yield from blocking.call(partial(logged_text, output))
     return text
 
 
@@ -188,7 +188,9 @@ def item_report(
     *,
     scans: Iterable[Scan],
 ) -> std.effect.Steps[str, Verdict | Malformed]:
-    exceptions = yield from offload(partial(exceptions_at, context.project))
+    exceptions = yield from blocking.call(
+        partial(exceptions_at, context.project)
+    )
 
     def named_scan(scan: Scan) -> Scan:
         files = ast_grep.named_files(scan.files, exceptions=exceptions)
@@ -527,7 +529,7 @@ def scanned(
         )
         return outcome
 
-    verdict = yield from offload(
+    verdict = yield from blocking.call(
         partial(ruled, context, check=RULES, judge=scan_outcome)
     )
     return verdict

@@ -125,15 +125,94 @@ class TelemetryRequest:
     resource_spans: FrozenList[TelemetryResource]
 
 
+@final
+@keyed(camel)
+@record
+class SurvivorCount:
+    attributes: FrozenList[TelemetryAttribute]
+    as_int: str
+    time_unix_nano: str
+
+
+@final
+@keyed(camel)
+@record
+class Gauge:
+    data_points: FrozenList[SurvivorCount]
+
+
+@final
+@record
+class NamedGauge:
+    name: str
+    gauge: Gauge
+
+
+@final
+@record
+class MetricScope:
+    metrics: FrozenList[NamedGauge]
+
+
+@final
+@keyed(camel)
+@record(unknown="ignore")
+class MetricResource:
+    scope_metrics: FrozenList[MetricScope]
+
+
+@final
+@keyed(camel)
+@record
+class MetricRequest:
+    resource_metrics: FrozenList[MetricResource]
+
+
 def attribute_value(item: TelemetryAttribute) -> str:
     (text,) = item.value.values()
     return text
 
 
-def attributes(span: TelemetrySpan) -> OrderedMapping[str, str]:
+def attributes(span: TelemetrySpan | SurvivorCount) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (item.key, attribute_value(item)) for item in span.attributes
     )
+
+
+def test_survivor_gauges_keep_the_function_and_zero_counts(work: Path) -> None:
+    home = work / "home"
+    environment = FrozenOrderedDict.of({"HOME": str(home)})
+
+    @defer
+    def measured(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+        assert not selected
+        counts = FrozenOrderedDict.of({"a.py::f": 3, "a.py::g": 0})
+        return Verdict(status=Passed(), survivors=counts)
+
+    mutation = Check(name="mutation", run=measured, checkers=FrozenList())
+    found = run_fake(
+        work, fake=(mutation,), selection=MUTATE, environment=environment
+    )
+    assert found.status == 0
+    target = home / ".local/share/telemetry/standards"
+    (path,) = target.glob("metrics-*.jsonl")
+    request = decode_json(
+        path.read_text(encoding="utf-8"), schema=MetricRequest
+    )
+    (resource,) = request.resource_metrics
+    (scope,) = resource.scope_metrics
+    (reading,) = scope.metrics
+    assert reading.name == "mutation.survivors"
+    first, last = reading.gauge.data_points
+    assert (first.as_int, last.as_int) == ("3", "0")
+    assert first.time_unix_nano == last.time_unix_nano
+    assert attributes(first) == FrozenOrderedDict.of({
+        "repo": "project",
+        "part": ".",
+        "language": "python",
+        "function": "a.py::f",
+    })
+    assert attributes(last).get("function") == "a.py::g"
 
 
 def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:

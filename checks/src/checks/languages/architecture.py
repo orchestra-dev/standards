@@ -6,6 +6,7 @@ lazy from collections.abc import Iterator
 
 from grimp import ImportGraph, build_graph
 from grimp.exceptions import GrimpException
+from std import blocking
 from std.codec import Toml, TomlValue, Utf8
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.command import executed
@@ -15,7 +16,6 @@ from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
 
 from checks.languages.judging import readable
-from checks.runtime.adapters import offload
 
 TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
 PROJECT: Final = PurePosixPath("pyproject.toml")
@@ -124,7 +124,7 @@ def project_root(project: Pyproject) -> Result[str, Malformed]:
 async def source_root(folder: Path, *, package: str) -> Result[Path, Malformed]:
     for candidate in (folder / "src", folder):
         marker = candidate / package / "__init__.py"
-        match await file_kind(marker):
+        match await (marker >> file_kind):
             case Ok(FileKind.REGULAR):
                 return Ok(candidate)
             case Err(FileNotFoundError() | NotADirectoryError()):
@@ -146,7 +146,7 @@ def scanner_error(error: OSError) -> Malformed:
 
 @do
 def diagram(folder: Path) -> Steps[str, Malformed]:
-    text = yield from offload(partial(readable, folder, path=PROJECT))
+    text = yield from blocking.call(partial(readable, folder, path=PROJECT))
     project = yield from Toml(Pyproject).parse(text or "")
     package = yield from project_root(project)
     source = yield from source_root(folder, package=package)
