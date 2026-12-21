@@ -72,8 +72,6 @@ def test_the_python_skill_carries_the_in_process_rules_under_their_topics(
     general, core = text.split("## In core modules")
     assert "(`guarded-vendor-calls`)" in general
     assert "(`direct-io`)" in general
-    assert "std.command.executed" in general
-    assert "command_status" in general
     assert "serve(server) > run" in general
     assert "await server.run_stdio_async()" in general
     assert "(`IMM004`)" in general
@@ -87,6 +85,18 @@ def test_the_python_skill_carries_the_in_process_rules_under_their_topics(
     assert "(`PUR002`)" in general
     assert "(`PUR001`)" in core
     assert "(`PUR003`)" in core
+
+
+def test_the_python_skill_explains_foreground_commands(tmp_path: Path) -> None:
+    general = generated(tmp_path)
+    assert "std.command.executed" in general
+    assert "command_status" in general
+    assert "stdin=INHERIT" in general
+    assert "stdout=PARENT_STDERR, stderr=INHERIT" in general
+    assert "ToFile" in general
+    assert "stderr=MERGED" in general
+    assert "executed(argv, group=True).limited(seconds=seconds)" in general
+    assert "TimedOut" in general
 
 
 def test_the_python_skill_preserves_file_write_modes(tmp_path: Path) -> None:
