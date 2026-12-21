@@ -9,9 +9,8 @@ import std.files
 from std import runtime
 from std.capabilities import capability
 from std.collections import FrozenList, FrozenOrderedDict
-from std.command import CommandFailed, command_logged, executed
+from std.command import MERGED, ToFile, executed
 from std.effect import Steps, do, effect
-from std.files import temp_directory
 from std.result import Ok, raised
 lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -28,6 +27,7 @@ from checks.plan.declaration import (
     Tools,
 )
 from checks.plan.verdicts import NOT_STARTED
+from checks.runtime.adapters import scratch_directory
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
 type ProcessResult = CompletedProcess[str]
@@ -90,7 +90,24 @@ class AppendLog(Protocol):
         cwd: Path,
         env: OrderedMapping[str, str],
         log: Path,
-    ) -> Effect[None, CommandFailed | OSError]: ...
+    ) -> Effect[Exited, OSError]: ...
+
+
+def to_log(
+    argv: OrderedSequence[str],
+    /,
+    *,
+    cwd: Path,
+    env: OrderedMapping[str, str],
+    log: Path,
+) -> Effect[Exited, OSError]:
+    return executed(
+        argv,
+        cwd=cwd,
+        env=env,
+        stdout=ToFile(path=log, mode="append"),
+        stderr=MERGED,
+    )
 
 
 @do
@@ -101,24 +118,14 @@ def merged(
     append: AppendLog,
 ) -> Steps[Finished, OSError]:
     yield from (b"" >> std.files.write(bytes) >> log)
-    match result := (
-        yield from append(
-            invocation.argv,
-            cwd=Path(invocation.cwd),
-            env=invocation.env,
-            log=log,
-        ).merged()
-    ):
-        case OSError() as error:
-            return denied(error, streams=invocation.streams)
-        case CommandFailed(status=status):
-            code = status
-        case None:
-            code = 0
-        case _:
-            assert_never(result)
+    done = yield from append(
+        invocation.argv,
+        cwd=Path(invocation.cwd),
+        env=invocation.env,
+        log=log,
+    )
     data = yield from (log >> std.files.read(bytes))
-    return Finished(status=code, stdout=data)
+    return Finished(status=done.status, stdout=data)
 
 
 @final
@@ -159,9 +166,10 @@ def spawned(
             collect = partial(merged, invocation=invocation, append=append)
             if invocation.output is not None:
                 return collect(Path(invocation.output))
-            scope = COMMAND_FOLDER.built_by(
-                temp_directory(prefix="checks-command-")
+            workspace = scratch_directory(
+                invocation.env, prefix="checks-command-"
             )
+            scope = COMMAND_FOLDER.built_by(workspace)
             return scope(COMMAND_FOLDER >> output_file >> collect)
         case SeparateStreams(stdin=stdin):
             return separate(invocation, capture=capture, stdin=stdin)
@@ -177,7 +185,7 @@ def started(
     invocation: Invocation,
     *,
     capture: Capture = executed,
-    append: AppendLog = command_logged,
+    append: AppendLog = to_log,
 ) -> Effect[Finished]:
     work = spawned(invocation, capture=capture, append=append)
     return work | partial(denied, streams=invocation.streams)

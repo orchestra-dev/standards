@@ -29,7 +29,7 @@ def held_slots(*, at_most, wait):
     return lock(_slot_folder())
 """
 PREAMBLE: Final = """\
-from std.command import command_logged as launch, executed
+from std.command import executed as launch, executed, ToFile, MERGED, checked
 from std.files import exclusive
 from os import process_cpu_count as capacity
 import multiprocessing as mp
@@ -39,7 +39,7 @@ import os
 MUTANTS: Final = """\
 def check(log):
     count = os.process_cpu_count() or 1
-    return launch(("cargo", "mutants", "--jobs", str(count)), log=log)
+    return launch(("cargo", "mutants", "--jobs", str(count)), stdout=ToFile(path=log, mode="append"), stderr=MERGED) >> checked
 """
 SLOTS: Final = """\
 def hold(parent):
@@ -67,7 +67,7 @@ def diagnostics(
             "std/__init__.py": "",
             "std/runtime.py": runtime,
             "std/_cores.py": cores,
-            "std/command.py": "def command_logged(argv, **options): ...\ndef executed(argv): ...\n",
+            "std/command.py": "def executed(argv, **options): ...\nclass ToFile: ...\nMERGED = sentinel()\nchecked = step(check)\n",
             "std/files.py": "def exclusive(*, wait=False): ...\n",
         }),
     )
@@ -93,7 +93,7 @@ def diagnostics(
     FrozenList((
         MUTANTS,
         "size = mp.cpu_count()\nargs = ('uv', 'run', 'mutmut', 'run', '--max-children', str(size))\nexecuted(args)",
-        "launch(['cargo-mutants', '--jobs', str(capacity() or 1)], log=log)",
+        "launch(['cargo-mutants', '--jobs', str(capacity() or 1)], stdout=ToFile(path=log), stderr=MERGED) >> checked",
         "launch(('cargo', 'build', '-j', str(os.cpu_count())))",
         "launch(('pytest', '-n', str(capacity())))",
         """launch(("cargo", "mutants", f"--jobs={capacity()}"))""",

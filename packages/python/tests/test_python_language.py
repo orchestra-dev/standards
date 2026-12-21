@@ -1,11 +1,10 @@
-from contextlib import contextmanager, nullcontext
 from dataclasses import field, replace
 from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import Final, final
-lazy from collections.abc import Generator, Iterable
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -24,6 +23,7 @@ from checks.plan.declaration import (
     Definition,
     Finished,
     Invocation,
+    Workspace,
 )
 from checks.plan.units import Matching, PerMutant, PerRule, nearest
 from checks.plan.verdicts import NOT_STARTED
@@ -57,7 +57,6 @@ from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import python
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -274,7 +273,7 @@ def with_tree(given: Context) -> Context:
             TRACKED_PYTEST, isolation=Isolation.TRACKED_TREE
         ),
     )
-    return replace(given, open_tree=partial(nullcontext, tree))
+    return replace(given, test_tree=tree)
 
 
 def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
@@ -362,6 +361,7 @@ def test_test_and_mutation_key_only_the_declared_fixture_tools(
     given = context(root)
     for name in ("test", "mutation"):
         check = named(given, name)
+        assert check.options.workspace is Workspace.TRACKED_TREE
         assert check.tools == ("UV", "NODE", "RUST")
         assert (
             nearest("pyproject.toml", "tool", "standards", "test_tools")
@@ -1624,7 +1624,7 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
     )
-    given = replace(faked(root, Fake()), open_tree=None)
+    given = replace(faked(root, Fake()), test_tree=None)
     verdict = ran(given, "test")
     assert verdict == Verdict(
         status=Failed(
@@ -1632,49 +1632,6 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
         )
     )
     assert calls(root, "tree-python") == ()
-
-
-@pytest.mark.parametrize(
-    "failure",
-    FrozenList((None, EnvironmentFailed(command=FrozenList(("uv", "sync"))))),
-)
-def test_a_tree_lease_belongs_to_one_run(
-    root: Path,
-    failure: EnvironmentFailed | None,
-) -> None:
-    given = faked(root, Fake())
-    acquired = root.parent / "acquired"
-    released = root.parent / "released"
-
-    @contextmanager
-    def lease() -> Generator[TreeRun | EnvironmentFailed]:
-        acquired.touch(exist_ok=False)
-        try:
-            yield (
-                failure
-                if failure is not None
-                else TreeRun(
-                    root=PurePosixPath(root),
-                    command=FrozenList(("tree-python", "-m", "pytest")),
-                    environment=given.environment,
-                    requested=TRACKED_PYTEST,
-                    isolation=Isolation.TRACKED_TREE,
-                    limitation=pytest_limitation(
-                        TRACKED_PYTEST, isolation=Isolation.TRACKED_TREE
-                    ),
-                )
-            )
-        finally:
-            released.touch(exist_ok=False)
-
-    request = python.tested(replace(given, open_tree=lease), selected=())
-    assert not acquired.exists()
-    assert not released.exists()
-    result = completed(request)
-    assert acquired.exists()
-    assert released.exists()
-    expected = Failed if failure is not None else Passed
-    assert isinstance(result.status, expected)
 
 
 @pytest.mark.parametrize(
@@ -1706,9 +1663,7 @@ def test_test_reports_librarian_s_environment_failure(
     failure = EnvironmentFailed(
         command=FrozenList(("uv", "sync", "--frozen")), reason=reason
     )
-    given = replace(
-        faked(root, Fake()), open_tree=partial(nullcontext, failure)
-    )
+    given = replace(faked(root, Fake()), test_tree=failure)
     assert ran(given, "test") == Verdict(
         status=Failed(
             reason=Reason(

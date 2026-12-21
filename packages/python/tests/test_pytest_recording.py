@@ -1,6 +1,4 @@
-from contextlib import nullcontext
 from dataclasses import replace
-from functools import partial
 from pathlib import Path, PurePosixPath
 from sys import executable
 
@@ -156,7 +154,7 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
         context(
             project, environment=environment, tools=SUBPROCESSES, logs=logs
         ),
-        open_tree=partial(nullcontext, lease),
+        test_tree=lease,
     )
     assert_requested_tests(begun)
     candidates = (

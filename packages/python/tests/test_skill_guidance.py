@@ -91,6 +91,11 @@ def test_the_python_skill_explains_foreground_commands(tmp_path: Path) -> None:
     general = generated(tmp_path)
     assert "std.command.executed" in general
     assert "command_status" in general
+    assert "(`logged-command`)" in general
+    assert ">> checked" in general
+    assert "command_logged" not in general
+    assert "(`file-metadata-pipeline`)" in general
+    assert "path >> file_kind" in general
     assert "stdin=INHERIT" in general
     assert "stdout=PARENT_STDERR, stderr=INHERIT" in general
     assert "ToFile" in general

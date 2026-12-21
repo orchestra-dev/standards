@@ -6,10 +6,10 @@ lazy from collections.abc import Iterable
 
 import std.files
 from checks.base.mutation import RecordedCoverage
-from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.git import worktree
 from librarian.core.grouping import group
+from std import blocking
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Effect, Scope, Steps, do
@@ -88,7 +88,7 @@ def run_recording(
     if (
         recorded == 0
         and (yield from regular(output))
-        and (yield from offload(partial(stamp_now, request.tree.context)))
+        and (yield from blocking.call(partial(stamp_now, request.tree.context)))
         == stamp
     ):
         _ = yield from std.files.renamed(output, to=destination).merged()
@@ -108,10 +108,10 @@ def recording_run(
         log=log,
     )
     context = tree.context
-    stamp = yield from offload(partial(coverage_context_stamp, context))
+    stamp = yield from blocking.call(partial(coverage_context_stamp, context))
     if (
         stamp is None
-        or (yield from offload(partial(stamp_now, context))) != stamp
+        or (yield from blocking.call(partial(stamp_now, context))) != stamp
     ):
         status = yield from request.called()
         return status
@@ -139,7 +139,7 @@ def recorded_coverage(
     context: Context,
     candidates: Iterable[Candidate],
 ) -> Steps[RecordedCoverage | None, OSError]:
-    stamp = yield from offload(partial(coverage_context_stamp, context))
+    stamp = yield from blocking.call(partial(coverage_context_stamp, context))
     if stamp is None:
         return None
     payload = yield from read_regular(witness_of(context, stamp=stamp))

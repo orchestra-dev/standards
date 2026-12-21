@@ -201,8 +201,8 @@ def passing_examples() -> OrderedMapping[str, Example]:
             ),
         ),
     ))
-    assert not duplicates(path for path, _ in examples)
-    assert not duplicates(example.rule for _, example in examples)
+    assert not duplicates((path for path, _ in examples), at_most=1)
+    assert not duplicates((example.rule for _, example in examples), at_most=1)
     return FrozenOrderedDict(examples)
 
 

@@ -16,11 +16,17 @@ import io
 import os
 from pathlib import Path, PurePosixPath as TreeName, PureWindowsPath
 from std.files import read as load, write, file_stat, resolved_path
+from std.files import file_kind as kind, file_size, file_stat as metadata
+from std.files import published
+from std.stream import streamed
 from std.codec import Json
 import std.files as files
 from std.record import record
 
 type Entry = TreeName
+identify = metadata(follow_symlinks=True) >> fingerprint
+size = file_size
+inspect_size = size >> render
 
 
 @record
@@ -42,6 +48,12 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
         "name >> (load(bytes) >> decode(Utf8))",
         "name >> (load(bytes) >> write(bytes) >> root)",
         "name >> resolved_path",
+        "name >> kind",
+        "rule.config >> files.file_size",
+        "name >> metadata(follow_symlinks=False)",
+        "name >> identify",
+        "name >> inspect_size",
+        "name >> (file_size >> render)",
         "name >> files.unlinked",
         "name >> files.shared()",
         "payload >> write(bytes) >> name",
@@ -86,6 +98,12 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
     "expression",
     FrozenList((
         "root / rule.config >> load(bytes)",
+        "root / name >> file_stat(follow_symlinks=False)",
+        "root / name >> kind",
+        "streamed(paths) >> file_size",
+        "published[write(bytes)](file_size)",
+        "root >> identify",
+        "root >> inspect_size",
         "(root / name).read_text()",
         "root >> load(bytes)",
         "root.joinpath(name).read_text()",
@@ -121,7 +139,10 @@ def test_repository_names_are_portable_until_located(expression: str) -> None:
 def test_local_lookalikes_and_shadowed_bindings_are_not_files() -> None:
     tree = parse("""
 from pathlib import PurePosixPath
-from std.files import read, write
+from std.files import read, write, file_kind, file_stat
+
+def details(name: PurePosixPath, file_kind, file_stat):
+    return name >> file_kind, name >> file_stat(follow_symlinks=True)
 
 def consume(name: PurePosixPath, open, read, write):
     return open(name), name >> read(bytes), content >> write(bytes) >> name

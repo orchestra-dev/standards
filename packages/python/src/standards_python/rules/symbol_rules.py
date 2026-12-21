@@ -32,6 +32,7 @@ from standards_python.rules import (
     command_pipeline,
     enum_rules,
     host_paths,
+    metadata_calls,
     metric_exports,
     module_sentinels,
     nested_calls,
@@ -40,6 +41,7 @@ from standards_python.rules import (
     record_variants,
     report_records,
     report_tables,
+    retired_commands,
     retry_loops,
     runtime_entry,
     runtime_inputs,
@@ -153,6 +155,22 @@ def production_findings(
         yield from metric_exports.findings(tree, values=values)
 
 
+def updated_calls(
+    source: Indexed,
+    *,
+    provided: OrderedSet[str],
+) -> Iterator[Finding]:
+    if provided >= std_api.COMMAND_ROUTES and (
+        std_api.COMMAND_LOGGED not in provided
+        and "command_logged" in source.text
+    ):
+        yield from retired_commands.findings(source.tree)
+    if not provided >= std_api.METADATA:
+        return
+    values = LocalValues(kinds=source.kinds, file=source.file)
+    yield from metadata_calls.findings(source.tree, values=values)
+
+
 def file_findings(
     path: PurePosixPath,
     *,
@@ -176,6 +194,7 @@ def file_findings(
     )
     found = FrozenList((
         *specific,
+        *updated_calls(source, provided=declarations.provided),
         *runtime_inputs.findings(tree, kinds=kinds),
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),

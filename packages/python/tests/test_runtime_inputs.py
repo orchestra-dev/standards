@@ -37,7 +37,6 @@ class Launch(TypedDict, total=False):
 LAUNCHES: Final = FrozenList((
     "executed",
     "command",
-    "command_logged",
     "command_status",
     "command_lines",
 ))

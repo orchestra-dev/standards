@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 from pathlib import PurePosixPath
-from typing import Annotated, Final, Literal, NewType, NotRequired, TypedDict
+from typing import Final, Literal, NewType, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -8,15 +8,12 @@ from checks.base.globs import parse_glob
 from checks.base.schema import (
     EMPTY_MAPPING,
     FrozenJsonValue,
-    FrozenToml,
     FrozenTomlValue,
-    TomlScalar,
 )
 from checks.base.values import posix
 from checks.runtime import schemas
-from checks.runtime.decoder import decode_fields
-from pydantic import Field, with_config
-from std.codec import JsonValue, Toml, TomlValue
+from pydantic import with_config
+from std.codec import JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result, Steps, collected, do
 from std.schema import Malformed
@@ -632,13 +629,13 @@ def trait_bound(found: BoundPayload) -> Effect:
 
 @do
 def object_effect(value: JsonValue) -> Steps[Effect, Malformed]:
-    fields = yield from decode_fields(value, ObjectPayload)
+    fields = yield from validated(value, ObjectPayload)
     return trait_object(fields)
 
 
 @do
 def bound_effect(value: JsonValue) -> Steps[Effect, Malformed]:
-    fields = yield from decode_fields(value, BoundPayload)
+    fields = yield from validated(value, BoundPayload)
     return trait_bound(fields)
 
 
@@ -1065,11 +1062,6 @@ def compiler_message(payload: CompilerMessagePayload) -> CompilerMessage:
     )
 
 
-type ClippyValue = FrozenToml[
-    Annotated[TomlScalar, Field(union_mode="left_to_right")]
-]
-
-
 BanOptions: Final = TypedDict(
     "BanOptions",
     {
@@ -1078,7 +1070,7 @@ BanOptions: Final = TypedDict(
         "replacement": NotRequired[str],
         "allow-invalid": NotRequired[bool],
     },
-    extra_items=ClippyValue,
+    extra_items=FrozenTomlValue,
 )
 
 
@@ -1092,7 +1084,7 @@ ClippyDocument: Final = TypedDict(
         "disallowed-macros": FrozenList[BanSetting],
     },
     total=False,
-    extra_items=ClippyValue,
+    extra_items=FrozenTomlValue,
 )
 _: Final = (
     with_config(strict=True)(ManifestDocument),

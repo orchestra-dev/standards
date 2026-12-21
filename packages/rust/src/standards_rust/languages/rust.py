@@ -56,12 +56,12 @@ from checks.plan.tools import Availability, Tool
 from checks.plan.units import nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
-from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.digests import content_digest
+from std import blocking
 from std.codec import JsonValue
 from std.collections import (
     FrozenList,
@@ -1601,7 +1601,7 @@ def mutated(
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Never]:
     match (
-        yield from offload(
+        yield from blocking.call(
             partial(selected_mutants, context, selected=selected)
         )
     ):

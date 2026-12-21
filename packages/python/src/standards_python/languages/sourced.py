@@ -16,13 +16,13 @@ from checks.languages.judging import (
     readable_texts,
     told,
 )
-from checks.runtime.adapters import offload
 from librarian.core.symbol_kinds import SymbolKinds
 from librarian.shell.infrastructure.python_sources import (
     MissingTypeStubsError,
     source_at,
     source_reader,
 )
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -211,7 +211,7 @@ def judge_sources[**P](
         **kwargs: P.kwargs,
     ) -> Effect[Outcome, Malformed | MissingTypeStubsError]:
         inspect_source = partial(judge, *args, **kwargs)
-        return offload(
+        return blocking.call(
             std.result.catching(MissingTypeStubsError)(inspect_source)
         )
 
@@ -234,7 +234,7 @@ def checked(
                     f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment",
                 )),
             )
-            result = yield from offload(
+            result = yield from blocking.call(
                 partial(told, context, check=check, outcome=unavailable)
             )
             return result
@@ -242,7 +242,7 @@ def checked(
             outcome: Result[Outcome, Malformed] = Err(error)
         case found:
             outcome = Ok(found)
-    verdict = yield from offload(
+    verdict = yield from blocking.call(
         partial(judged, context, check=check, result=outcome)
     )
     return verdict

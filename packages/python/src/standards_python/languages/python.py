@@ -57,6 +57,7 @@ from checks.plan.declaration import (
     Timing,
     Toolchain,
     Whole,
+    Workspace,
 )
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
 from checks.plan.package import Package
@@ -64,12 +65,12 @@ from checks.plan.skills import Formatter, Teaching
 from checks.plan.units import PerRule, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
-from checks.runtime.adapters import offload
 from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -198,6 +199,7 @@ from standards_python.rules import (
     hook_bases,
     host_paths,
     immutability,
+    metadata_calls,
     metric_exports,
     module_sentinels,
     nested_calls,
@@ -211,6 +213,7 @@ from standards_python.rules import (
     record_variants,
     report_records,
     report_tables,
+    retired_commands,
     retry_loops,
     runtime_entry,
     runtime_inputs,
@@ -496,7 +499,7 @@ def parameter_edits(
     if mode is Formatting.CHECK:
         if found := FrozenList(parameters.findings(texts)):
             outcome = reported(found, status=1)
-            reported_edits = yield from offload(
+            reported_edits = yield from blocking.call(
                 partial(
                     told,
                     context,
@@ -540,7 +543,9 @@ def format_checked(
     *,
     mode: Formatting,
 ) -> std.effect.Steps[Verdict, Malformed]:
-    argv = yield from offload(partial(format_arguments, context, mode=mode))
+    argv = yield from blocking.call(
+        partial(format_arguments, context, mode=mode)
+    )
     match (yield from parameter_edits(context, mode=mode)):
         case None | Verdict(status=Passed()):
             pass
@@ -567,7 +572,7 @@ def formatted(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from format_checked(context, mode=mode).merged()):
         case Malformed() as error:
-            failure = yield from offload(
+            failure = yield from blocking.call(
                 partial(undecoded, context, check="format", error=error)
             )
             return failure
@@ -1134,7 +1139,7 @@ def pytested(
     contents = yield from mapped_report(tree, report)
     if status == NOT_STARTED:
         return failed_start()
-    verdict = yield from offload(
+    verdict = yield from blocking.call(
         partial(
             pytest_report,
             context,
@@ -1305,7 +1310,9 @@ def tests(
             units=units.TESTS,
             tools=tool_pins(context.project),
             shipped=TEST_PLUGINS,
-            options=CheckOptions(toolchain=Toolchain.PINNED),
+            options=CheckOptions(
+                toolchain=Toolchain.PINNED, workspace=Workspace.TRACKED_TREE
+            ),
         ),
     ))
 
@@ -1373,7 +1380,7 @@ def mutated(
         ).merged()
     ):
         case Malformed() as error:
-            failed = yield from offload(
+            failed = yield from blocking.call(
                 partial(undecoded, context, check="mutation", error=error)
             )
             return failed
@@ -1618,7 +1625,7 @@ def types_filtered(
             return verdict
         case _:
             pass
-    report = yield from offload(
+    report = yield from blocking.call(
         partial(tool_output, context, name="mutants-basedpyright.json")
     )
     findings = yield from type_findings(report, root=context.logs)
@@ -1651,7 +1658,7 @@ def ready_mutations(
     unmutated: OrderedSequence[str],
 ) -> std.effect.Steps[MutationWork | Verdict, Malformed | OSError]:
     match (
-        yield from offload(
+        yield from blocking.call(
             partial(
                 planned_mutations,
                 tree,
@@ -1727,7 +1734,9 @@ def planned_mutations(
 def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
     if context.plan_mutations is None:
         return None
-    snapshot = yield from offload(partial(coverage_context_stamp, context))
+    snapshot = yield from blocking.call(
+        partial(coverage_context_stamp, context)
+    )
     if not snapshot:
         return None
     digest = sha256(snapshot.encode())
@@ -1771,8 +1780,8 @@ def reset_mutants(
     inputs: str | None,
 ) -> std.effect.Steps[None, OSError]:
     folder = project / "mutants"
-    yield from offload(partial(removed, folder))
-    yield from offload(std.result.catching(OSError)(folder.mkdir))
+    yield from blocking.call(partial(removed, folder))
+    yield from blocking.call(std.result.catching(OSError)(folder.mkdir))
     if inputs is not None:
         yield from (
             inputs.encode() >> std.files.write(bytes) >> project / MUTANT_INPUTS
@@ -1786,14 +1795,16 @@ def run_mutants(
     context = tree.context
     project = context.logs
     inputs = yield from mutant_inputs(context)
-    previous = yield from offload(partial(readable, project, path=MUTANTS_RUN))
+    previous = yield from blocking.call(
+        partial(readable, project, path=MUTANTS_RUN)
+    )
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
     marker = (
         run_stamp.encode() >> std.files.write(bytes) >> project / MUTANTS_RUN
     )
-    reusable = yield from offload(
+    reusable = yield from blocking.call(
         partial(reusable_generation, project, inputs=inputs)
     )
     if not reusable:
@@ -1864,7 +1875,7 @@ def score_mutants(
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
     modules = FrozenOrderedSet(each.path for each in definitions)
-    found = yield from offload(
+    found = yield from blocking.call(
         partial(module_metadata, context.logs, modules=modules)
     )
     metadata = reused(found, work=work)
@@ -1887,9 +1898,11 @@ def score_mutants(
                 selected=FrozenOrderedSet(work.selected),
                 killers=trial.killers,
             )
-            observations = yield from offload(observe)
-            yield from offload(partial(observed.plan.observe, observations))
-    verdict = yield from offload(
+            observations = yield from blocking.call(observe)
+            yield from blocking.call(
+                partial(observed.plan.observe, observations)
+            )
+    verdict = yield from blocking.call(
         partial(mutation_verdict, context, scores=scores)
     )
     return replace(
@@ -1941,6 +1954,7 @@ def mutation(
             ),
             tools=tool_pins(context.project),
             options=CheckOptions(
+                workspace=Workspace.TRACKED_TREE,
                 jobs=JobAllocation.SHARED,
                 timing=Timing.REPORT,
                 toolchain=Toolchain.PINNED,
@@ -1960,8 +1974,10 @@ def guarded_calls(
 ) -> std.effect.Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from offload(partial(declared_exceptions, context))
-    sources = yield from offload(partial(readable_texts, root, paths=files))
+    exceptions = yield from blocking.call(partial(declared_exceptions, context))
+    sources = yield from blocking.call(
+        partial(readable_texts, root, paths=files)
+    )
     return vendor_calls.run(
         manifest,
         sources=sources,
@@ -2044,7 +2060,7 @@ def scanned(
         owned=owned,
         policy=policy,
     )
-    verdict = yield from offload(
+    verdict = yield from blocking.call(
         partial(ruled, context, check="rules", judge=judge)
     )
     return verdict
@@ -2056,8 +2072,10 @@ def rewrite_sources(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Verdict, Verdict | Malformed]:
-    project = yield from offload(partial(pyproject_loaded, context.project))
-    exceptions = yield from offload(partial(declared_exceptions, context))
+    project = yield from blocking.call(
+        partial(pyproject_loaded, context.project)
+    )
+    exceptions = yield from blocking.call(partial(declared_exceptions, context))
     verdict = yield from vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
@@ -2074,7 +2092,7 @@ def rules_rewritten(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from rewrite_sources(context, files=files).merged()):
         case Malformed() as error:
-            failure = yield from offload(
+            failure = yield from blocking.call(
                 partial(undecoded, context, check="rules", error=error)
             )
             return failure
@@ -2258,7 +2276,9 @@ def overlaps_checked(
             ),
         )
 
-    interpreter = yield from offload(partial(tool_output, context, name=name))
+    interpreter = yield from blocking.call(
+        partial(tool_output, context, name=name)
+    )
     reported = yield from analyze_overlays(
         context,
         pythonpath=interpreter.strip(),
@@ -2277,9 +2297,11 @@ def failure_overlap_judged(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError, Scope]:
-    excepted = yield from offload(partial(declared_exceptions, context))
+    excepted = yield from blocking.call(partial(declared_exceptions, context))
     root = context.project.absolute()
-    sources = yield from offload(partial(readable_texts, root, paths=files))
+    sources = yield from blocking.call(
+        partial(readable_texts, root, paths=files)
+    )
 
     def overlays() -> OrderedMapping[PurePosixPath, failure_probes.Overlay]:
         index = partial(indexed, root=root)
@@ -2288,7 +2310,7 @@ def failure_overlap_judged(
         )
         return failure_probes.overlays(sources=sources, candidates=candidates)
 
-    prepared = yield from offload(
+    prepared = yield from blocking.call(
         std.result.catching(MissingTypeStubsError)(overlays)
     )
     confirmed = (
@@ -2358,7 +2380,7 @@ def dependents(
         declared = (
             Ok(member)
             if member is not None
-            else (yield from offload(partial(pyproject_at, place)))
+            else (yield from blocking.call(partial(pyproject_at, place)))
         )
         return dependent, dependent_use(
             declared,
@@ -2441,12 +2463,12 @@ def vultured(
     side: Side,
 ) -> std.effect.Steps[Outcome, Malformed]:
     cwd = context.project
-    excepted = yield from offload(partial(exceptions_at, cwd))
+    excepted = yield from blocking.call(partial(exceptions_at, cwd))
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     caller_paths = yield from callers(context, side=side)
     test_paths = (yield from callers(context, side="tests")) if paired else None
-    manifest = yield from offload(partial(pyproject_loaded, cwd))
-    sources = yield from offload(
+    manifest = yield from blocking.call(partial(pyproject_loaded, cwd))
+    sources = yield from blocking.call(
         partial(
             readable_texts,
             cwd,
@@ -2621,7 +2643,7 @@ def checks(context: Context) -> std.effect.Steps[FrozenList[Check], Never]:
         if (yield from locked(context))
         else ImportEnvironment.ISOLATED
     )
-    declared = yield from offload(
+    declared = yield from blocking.call(
         partial(declared_checks, context, environment=environment)
     )
     return declared
@@ -2699,7 +2721,9 @@ GUIDED: Final = FrozenOrderedDict.of({
     **validation.GUIDANCE,
     **toml_schemas.GUIDANCE,
     **record_defaults.GUIDANCE,
+    **metadata_calls.GUIDANCE,
     **metric_exports.GUIDANCE,
+    **retired_commands.GUIDANCE,
     **shared_cpus.GUIDANCE,
     **deterministic_tests.GUIDANCE,
     **suite_boundaries.GUIDANCE,

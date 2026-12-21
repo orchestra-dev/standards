@@ -56,7 +56,6 @@ ENVIRONMENT: Final = "std.effect.Environment"
 FOREGROUND: Final = FrozenOrderedSet((
     "std.command.command",
     "std.command.executed",
-    "std.command.command_logged",
     "std.command.command_lines",
     "std.command.command_status",
 ))

@@ -6,8 +6,9 @@ lazy from collections.abc import Iterator
 
 import std.result
 from checks.plan.declaration import Context
-from checks.runtime.adapters import offload
+from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked
+from std import blocking
 from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
@@ -18,7 +19,7 @@ from std.collections import (
     grouped,
 )
 from std.effect import Effect, Scope, Steps, do, settled
-from std.files import ensured_directory, temp_directory, write
+from std.files import ensured_directory, write
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -100,7 +101,7 @@ def staged(
     for linked in links:
         destination = scratch / linked.relative_to(overlay.repo)
         link = partial(destination.symlink_to, linked)
-        yield from offload(std.result.catching(OSError)(link))
+        yield from blocking.call(std.result.catching(OSError)(link))
 
 
 def settings(
@@ -293,6 +294,8 @@ def analyze_overlays(
             return settled(Err(error))
         case found:
             return (
-                temp_directory(prefix="failure-overlap-")
+                scratch_directory(
+                    context.environment, prefix="failure-overlap-"
+                )
                 >> partial(analyzed, overlay=found.value, pythonpath=pythonpath)
             ).failing_as(malformed)

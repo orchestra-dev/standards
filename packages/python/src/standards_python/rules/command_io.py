@@ -31,7 +31,6 @@ COMMAND: Final = (
     "use `std.command.command` for text on success and `CommandFailed` on nonzero exit,"
     " `std.command.executed` for bytes and exit status, or `std.command.command_status`"
     " for inherited output and a status. Use `command_lines` to stream stdout"
-    " or `command_logged` to append both streams to a log"
 )
 ROUTES: Final = (
     "When your std pin supports stream routes, use `executed(argv, stdin=payload,"
@@ -50,13 +49,17 @@ STATUS: Final = (
     " read the status and bytes on `Exited` and apply the caller's decoding"
     " and failure policy. Launch and file errors return `OSError`."
 )
+LOGGED: Final = (
+    'when std provides `checked`, set `output = ToFile(path=log, mode="append")`'
+    " and compose `executed(argv, stdout=output, stderr=MERGED, group=True) >> checked`"
+    " for CommandFailed on nonzero exit. Apply `.limited(seconds=seconds)` to the composed effect."
+)
 GROUP: Final = (
     "When your std pin supports POSIX process groups, return"
     " `executed(argv, group=True).limited(seconds=seconds)` for a foreground"
     " command. A deadline yields `TimedOut`. Cancellation sends SIGKILL to the"
     " owned group and reaps the direct child. Descendants that leave the group"
-    " may survive. Use `command_logged(argv, log=log, group=True).limited(seconds=seconds)`"
-    " to append both streams and handle `CommandFailed` on nonzero exit."
+    f" may survive. For a shared log, {LOGGED}"
     " For `command_lines`, limit the consuming effect"
 )
 GUIDANCE: Final = f"{COMMAND}. {STATUS} {ROUTES} {FILE}"

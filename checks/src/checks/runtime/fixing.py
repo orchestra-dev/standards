@@ -10,7 +10,7 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 from checks.base.git_index import project_entries
 from checks.plan.selection import chosen_checks
 from checks.runtime.git import worktree
-from checks.runtime.runner import Chosen, executed
+from checks.runtime.runner import Attempt, Chosen, executed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Check, Context
 lazy from checks.runtime.runner import Host, Prepared
@@ -37,7 +37,7 @@ def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
     before = blobs(project)
     ran = executed(
         host,
-        context=context,
+        attempt=Attempt(context=context),
         check=replace(check, run=check.fix),
         chosen=Chosen(selected=FrozenOrderedSet()),
     )

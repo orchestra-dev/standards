@@ -7,10 +7,9 @@ lazy from collections.abc import Iterable, Iterator
 
 import std.result
 from pydantic import with_config
-from std.codec import Json, JsonValue, Toml, TomlValue, decode
+from std.codec import Json, JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result, catching, collected
-from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -236,7 +235,7 @@ def decode_pins(
     budgets: Budgets,
 ) -> Result[Pins, Malformed]:
     provided = FrozenOrderedDict.of({**versions, "budgets": budgets})
-    match parsed := (Ok(provided) >> decode(Pins)) > run:
+    match parsed := validated(provided, Pins):
         case Err(error):
             return Err(
                 Malformed(

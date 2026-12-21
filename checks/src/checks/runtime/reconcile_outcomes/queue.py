@@ -293,9 +293,9 @@ def response(done: Exited) -> Result[str, ReadFailure | ResolutionError]:
     )
 
 
-def request(
-    fetch: Effect[Exited, OSError],
-) -> Effect[str, OSError | ReadFailure | ResolutionError]:
+def request[R](
+    fetch: Effect[Exited, OSError, R],
+) -> Effect[str, OSError | ReadFailure | ResolutionError, R]:
     pauses = Exponential(seconds=1) >> take(2)
     return retry(on=ReadFailure)[pauses](fetch >> response)
 

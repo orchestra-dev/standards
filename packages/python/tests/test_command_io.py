@@ -132,7 +132,8 @@ def test_foreground_group_with_a_single_command_deadline() -> None:
     (note,) = reports(CANCEL)
     assert "executed(argv, group=True).limited(seconds=seconds)" in note
     assert "TimedOut" in note
-    assert "command_logged" in note
+    assert "stderr=MERGED" in note
+    assert ">> checked" in note
     assert "SIGKILL" in note
     assert "reaps" in note
     assert "std pin" in note

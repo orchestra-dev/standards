@@ -5,7 +5,7 @@ lazy from collections.abc import Iterator
 import std.files
 import std.result
 from checks.base.schema import FrozenJsonValue
-from checks.runtime.adapters import offload
+from std import blocking
 from std.codec import Json, JsonValue, Utf8
 from std.collections import (
     FrozenList,
@@ -14,7 +14,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.command import command_status
-from std.effect import Steps, collected, do, effect
+from std.effect import Environment, Steps, collected, do, effect
 from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -121,7 +121,7 @@ def resolved_files(
 
 @effect
 async def read(path: Path) -> Result[str | None, Malformed | OSError]:
-    match await file_kind(path):
+    match await (path >> file_kind):
         case Err(FileNotFoundError() | NotADirectoryError()):
             return Ok(None)
         case Err(error):
@@ -191,11 +191,13 @@ def tsgolint(
     flags: OrderedSequence[str],
     stdin: TextIO,
     cwd: Path,
-) -> Steps[int, Malformed | OSError]:
+) -> Steps[int, Malformed | OSError, Environment]:
     launch = yield from Json(Launch).parse(text)
     original = cwd / COMPILER
     found = yield from overlaid(launch, original=original, cwd=cwd)
-    incoming = yield from offload(std.result.catching(OSError)(stdin.read))
+    incoming = yield from blocking.call(
+        std.result.catching(OSError)(stdin.read)
+    )
     payload = yield from Json(HeadlessPayload).parse(incoming)
     headless = headless_of(payload)
     outcome = yield from overlay(found, headless=Ok(headless))
@@ -213,7 +215,7 @@ def requested(
     *,
     stdin: TextIO,
     cwd: Path,
-) -> Steps[int | None, Malformed | OSError]:
+) -> Steps[int | None, Malformed | OSError, Environment]:
     if not given:
         return None
     launcher, *flags = given

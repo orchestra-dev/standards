@@ -4,18 +4,18 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 from standards_testkit.helpers import GIT
+from std import blocking
 from std.codec import Json
 from std.collections import FrozenOrderedDict
 from std.command import executed
 from std.consumers import collect
-from std.effect import Scope, Steps, do
+from std.effect import Environment, Scope, Steps, do
 from std.files import ensured_directory, read, temp_directory, write
 from std.result import Err, raised
 from std.runtime import run
 from std.schema import Malformed
 from std.stream import streamed
 
-from checks.runtime.adapters import offload
 from tests.snapshot_data import (
     DATA,
     FOLDERS,
@@ -143,7 +143,7 @@ def named_comparison(
 @do
 def captured(scratch: Path) -> Steps[GitEvidence, OSError]:
     version = yield from output(scratch, "--version")
-    paths = yield from offload(partial(prepared, scratch))
+    paths = yield from blocking.call(partial(prepared, scratch))
     root = scratch / "intent"
     _ = yield from output(root, "add", "-N", "new.txt")
     index = yield from ((root / ".git/index") >> read(bytes))
@@ -168,7 +168,7 @@ def captured(scratch: Path) -> Steps[GitEvidence, OSError]:
 
 
 @do
-def refresh() -> Steps[None, OSError | Malformed, Scope]:
+def refresh() -> Steps[None, OSError | Malformed, Scope | Environment]:
     scratch = yield from temp_directory()
     evidence = yield from captured(scratch)
     text = yield from Json(GitEvidence, preserve_type=False).render(evidence)

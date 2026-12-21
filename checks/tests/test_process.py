@@ -14,7 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.command import CommandFailed, Exited
+from std.command import Exited
 from std.effect import Effect, Scope, Steps, do, effect, settled
 from std.result import Err, Ok, value
 
@@ -89,7 +89,7 @@ def append(
     cwd: Path,
     env: OrderedMapping[str, str],
     log: Path,
-) -> Steps[None, CommandFailed | OSError]:
+) -> Steps[Exited, OSError]:
     program, *_ = argv
     if program == ABSENT:
         yield from Err(FileNotFoundError(ABSENT))
@@ -97,7 +97,7 @@ def append(
     assert log == cwd / "run.log"
     printed = f"{cwd}\n{env.get('A')}".encode()
     yield from (printed >> std.files.write(bytes, mode="append") >> log)
-    yield from Err(CommandFailed(argv=FrozenList(argv), status=3, stderr=""))
+    return Exited(argv=FrozenList(argv), status=3, stdout=b"", stderr=b"")
 
 
 def test_a_logged_command_writes_both_streams_to_its_log(
@@ -135,13 +135,15 @@ def test_interruption_reclaims_private_command_output_before_the_next_step(
         cwd: Path,
         env: OrderedMapping[str, str],
         log: Path,
-    ) -> Ok[None]:
+    ) -> Ok[Exited]:
         assert FrozenList(argv) == ("watch",)
         assert cwd == tmp_path
-        assert not env
+        assert env.get("TMPDIR") == str(tmp_path)
         await paths.put(log)
         _ = await waiting.wait()
-        return Ok(None)
+        return Ok(
+            Exited(argv=FrozenList(argv), status=0, stdout=b"", stderr=b"")
+        )
 
     @effect
     async def observed() -> Ok[Path]:
@@ -151,7 +153,7 @@ def test_interruption_reclaims_private_command_output_before_the_next_step(
     request = Invocation(
         argv=FrozenList(("watch",)),
         cwd=str(tmp_path),
-        env=FrozenOrderedDict(),
+        env=FrozenOrderedDict.of({"TMPDIR": str(tmp_path)}),
         streams=MergedStreams(),
     )
 
@@ -159,6 +161,7 @@ def test_interruption_reclaims_private_command_output_before_the_next_step(
     def stopped() -> Steps[None, Never, Scope]:
         fork = yield from started(request, append=hold).forked()
         path = yield from observed()
+        assert path.parent.parent == tmp_path
         assert path.is_file()
         yield from fork.interrupted()
         assert not path.parent.exists()

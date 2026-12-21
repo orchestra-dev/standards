@@ -111,7 +111,7 @@ def composition(function: FunctionDef, *, kinds: SymbolKinds) -> str | None:
         for target in statement.targets
         if isinstance(target, Name)
     )
-    if previous in names or duplicates(names):
+    if previous in names or duplicates(names, at_most=1):
         return None
     steps = FrozenList((
         forwarded(first, source=previous, kinds=kinds, function=function),

@@ -1,6 +1,6 @@
 [tool.uv]
 required-version = "==0.13.8"
-override-dependencies = ["std[shell]"]
+override-dependencies = ["std[shell,yaml]"]
 extra-build-variables = { checks = { PYTHONDONTWRITEBYTECODE = "1" } }
 
 [tool.uv.workspace]
@@ -10,8 +10,8 @@ members = ["checks", "packages/cli", "packages/testkit", "packages/python", "pac
 standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
-std = { git = "https://github.com/orchestra-dev/std.git", rev = "cc8ddf2f96550242b9737ed5592ff766aecbeea7" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "1527d0839d971045f82f3775db8303cc9c12aba5" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "3f90276f0d25f557f649cb2c04ea8a69ea6d5a37" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "60f393dac2115a4d9e012d585851ae15d227ed3a" }
 
 [tool.librarian]
 data = [

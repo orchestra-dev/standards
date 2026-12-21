@@ -6,6 +6,8 @@ import pytest
 from standards_testkit.fakes import Spy
 from standards_testkit.runner import read, recorded, run_fake, write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.effect import settled
+from std.result import Ok
 
 from checks.base.values import (
     Failed,
@@ -19,6 +21,7 @@ from checks.plan.budget import OverBudgetError
 from checks.plan.declaration import (
     Check,
     CheckOptions,
+    CheckWork,
     Definition,
     MutationPrecision,
     PerDefinition,
@@ -168,14 +171,18 @@ def test_a_recording_alone_cannot_certify_a_pytest_run(
     )
     committed_tests(project)
 
-    @defer
-    def tested(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
+    def tested(
+        _context: Context,
+        *,
+        selected: OrderedSequence[str],
+    ) -> CheckWork:
         record_tests(project, selected=selected)
         if change is SourceChange.EDITED and read(source) == LIB:
             _ = source.write_text(
                 LIB.replace("return 1", "return 10"), encoding="utf-8"
             )
-        return Verdict(status=Passed())
+        result = Verdict(status=Passed())
+        return settled(Ok(result))
 
     tests = Check(
         name="test",

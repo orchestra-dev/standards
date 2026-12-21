@@ -1,4 +1,4 @@
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from dataclasses import field, replace
 from enum import Enum, auto
 from functools import partial, reduce, wraps
@@ -12,6 +12,7 @@ lazy from collections.abc import (
     Iterable,
     Iterator,
 )
+lazy from contextlib import AbstractContextManager
 
 import std.files
 from librarian.core import outcomes
@@ -33,7 +34,7 @@ from librarian.core.keys import (
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
 from librarian.shell.infrastructure.notes import Outcomes
-from std import runtime
+from std import blocking, runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -46,7 +47,7 @@ from std.collections import (
 from std.effect import Effect
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, raised
-lazy from librarian.core.hermetic import RunnerProfile
+lazy from librarian.core.hermetic import RunnerProfile, TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
 
 from checks.base.values import (
@@ -90,6 +91,7 @@ from checks.plan.declaration import (
     Timing,
     Toolchain,
     Whole,
+    Workspace,
     program_path,
 )
 from checks.plan.results import (
@@ -132,7 +134,7 @@ from checks.runtime import (
     queue_evidence,
     receipts,
 )
-from checks.runtime.adapters import completed, offload
+from checks.runtime.adapters import completed
 from checks.runtime.budget import bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
@@ -600,16 +602,60 @@ def defer[**P, T: (Verdict, FrozenList[Check], Command | None)](
 ) -> Callable[P, Effect[T]]:
     @wraps(step)
     def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[T]:
-        return offload(partial(step, *args, **kwargs))
+        return blocking.call(partial(step, *args, **kwargs))
 
     return pending
 
 
-def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
-    log: Path = log_of(context, name=name)
+type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]
+
+
+@final
+@stateful
+class Attempt:
+    context: Context
+    open_tree: OpenTree | None = None
+    audit: pytest_audit.Pending | None = None
+
+    @catching(OSError)
+    def prepared(self, stack: ExitStack, /) -> Context:
+        tree = (
+            stack.enter_context(self.open_tree())
+            if self.open_tree is not None
+            else None
+        )
+        match tree:
+            case EnvironmentFailed():
+                return replace(self.context, test_tree=tree)
+            case None:
+                root = self.context.project
+            case _:
+                root = Path(tree.root)
+        return replace(
+            self.context,
+            test_tree=tree,
+            audit_pytest=self.audit.prepared(root)
+            if self.audit is not None
+            else None,
+        )
+
+    def perform(self, run: WholeStep, /) -> Verdict:
+        with ExitStack() as stack:
+            match ready := self.prepared(stack):
+                case Err(error):
+                    reason = Reason(text=str(error))
+                    return Verdict(status=Failed(reason=reason))
+                case Ok(context):
+                    return completed(run(context))
+                case _:
+                    assert_never(ready)
+
+
+def stepped(host: Host, *, attempt: Attempt, name: str, run: WholeStep) -> Ran:
+    log: Path = log_of(attempt.context, name=name)
     log.touch()
     started = host.clock()
-    verdict = completed(run(context))
+    verdict = attempt.perform(run)
     match verdict.status:
         case Skipped():
             return FinishedRun(verdict=verdict)
@@ -636,10 +682,11 @@ class Chosen:
 def executed(
     host: Host,
     *,
-    context: Context,
+    attempt: Attempt,
     check: Check,
     chosen: Chosen,
 ) -> Ran:
+    context = attempt.context
     match check.run:
         case Command() as command:
             placed = replace(
@@ -656,14 +703,15 @@ def executed(
         case Verdict() as verdict:
             return FinishedRun(verdict=verdict)
         case Whole(run=run):
-            ran = stepped(host, context=context, name=check.name, run=run)
+            ran = stepped(host, attempt=attempt, name=check.name, run=run)
             return replace(
                 ran, verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes)
             )
         case PerDefinition(run=run):
+            mutation = replace(context, plan_mutations=chosen.plan_mutations)
             return stepped(
                 host,
-                context=replace(context, plan_mutations=chosen.plan_mutations),
+                attempt=replace(attempt, context=mutation),
                 name=check.name,
                 run=partial(run, definitions=chosen.definitions),
             )
@@ -671,7 +719,7 @@ def executed(
             selected = FrozenList(chosen.selected)
             ran = stepped(
                 host,
-                context=context,
+                attempt=attempt,
                 name=check.name,
                 run=partial(step, selected=selected),
             )
@@ -1341,7 +1389,7 @@ def batch_context(
     scopes: OrderedSequence[Scoped],
     session: Session,
     batching: Batching,
-) -> tuple[Context, pytest_audit.Pending | None]:
+) -> Attempt:
     audit = (
         pytest_audit.pending(
             state.library,
@@ -1355,16 +1403,19 @@ def batch_context(
     )
     context = replace(
         state.project.context,
-        audit_pytest=audit.launch if audit is not None else None,
         jobs=batching.jobs,
-        open_tree=state.library.keys.tree_run
-        if state.library is not None
-        else None,
         test_environment=declared_test_environment(session.run)
         if batching.check.name in {"test", MUTATION}
         else FrozenOrderedDict(),
     )
-    return context, audit
+    return Attempt(
+        context=context,
+        audit=audit,
+        open_tree=state.library.keys.tree_run
+        if state.library is not None
+        and batching.check.options.workspace is Workspace.TRACKED_TREE
+        else None,
+    )
 
 
 def batch_checked(
@@ -1375,7 +1426,7 @@ def batch_checked(
     batching: Batching,
 ) -> State:
     check, jobs = batching.check, batching.jobs
-    context, audit = batch_context(
+    attempt = batch_context(
         state, scopes=scopes, session=session, batching=batching
     )
     chosen = chosen_of(check, state=state, scopes=scopes)
@@ -1393,11 +1444,11 @@ def batch_checked(
         timing=check.options.timing
         if check.name != MUTATION
         else Timing.NORMAL,
-        log=log_of(context, name=check.name),
+        log=log_of(attempt.context, name=check.name),
         attempt=partial(
             executed,
             session.host,
-            context=context,
+            attempt=attempt,
             check=check,
             chosen=chosen,
         ),
@@ -1438,7 +1489,7 @@ def batch_checked(
         scopes=FrozenList(scopes),
         kind="check",
         shipped_version=shipment,
-        audit=audit
+        audit=attempt.audit
         if isinstance(ran, FinishedRun) and not ran.verdict.unrun
         else None,
     )

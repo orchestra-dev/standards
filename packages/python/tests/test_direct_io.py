@@ -558,7 +558,8 @@ def test_process_guidance_distinguishes_launch_from_supervision(
     assert second.line == 5
     for finding in (first, second):
         assert finding.rule == "acquire-in-with"
-        assert "command_logged" in finding.message
+        assert "ToFile" in finding.message
+        assert ">> checked" in finding.message
         assert "std.command.detached" in finding.message
         assert "waitpid" in finding.message
         assert "PID" in finding.message
@@ -566,10 +567,11 @@ def test_process_guidance_distinguishes_launch_from_supervision(
 
 def test_the_std_command_steps_already_own_the_launcher() -> None:
     text = (
-        "from std.command import command_logged, detached\n"
+        "from std.command import MERGED, ToFile, checked, detached, executed\n"
         "async def start_workers(argv, log):\n"
         "    first = await detached(argv, log=log)\n"
-        "    second = await command_logged(argv, log=log)\n"
+        "    output = ToFile(path=log, mode='append')\n"
+        "    second = await (executed(argv, stdout=output, stderr=MERGED) >> checked)\n"
         "    return first, second\n"
     )
     assert not checked(text).findings
@@ -812,10 +814,10 @@ def test_command_guidance_respects_aliases_scheduling_and_named_waivers() -> (
 ):
     text = (
         "from asyncio import create_subprocess_exec as spawn\n"
-        "from std.command import executed, command_status, command, command_logged, command_lines\n"
+        "from std.command import executed, command_status, command, command_lines\n"
         "async def allowed(spawn, argv):\n"
         "    await spawn(*argv)\n"
-        "    return executed(argv), command_status(argv), command(argv), command_logged(argv, log=path), command_lines(argv)\n"
+        "    return executed(argv), command_status(argv), command(argv), command_lines(argv)\n"
         "async def one(argv): return await spawn(*argv)\n"
         "async def other(argv): return await spawn(*argv)\n"
     )
@@ -882,3 +884,23 @@ async def second():
     )
     (found,) = checked(source, exceptions=waived).findings
     assert found.line == 5
+
+
+@pytest.mark.parametrize(
+    "expression",
+    FrozenList((
+        "path.stat()",
+        "path.lstat()",
+        "path.stat().st_size",
+        "path.stat(follow_symlinks=False)",
+    )),
+)
+def test_direct_metadata_reads_keep_link_and_failure_policy(
+    expression: str,
+) -> None:
+    code = f"from pathlib import Path\ndef inspect(path: Path): return {expression}\n"
+    (finding,) = checked(code).findings
+    assert finding.rule == "direct-io"
+    assert "path >> file_stat(follow_symlinks=False)" in finding.message
+    assert "path >> file_size" in finding.message
+    assert "OSError" in finding.message

@@ -2855,11 +2855,11 @@ import opentelemetry.sdk.trace as sdk
 Passes:
 
 ```python
-from std.effect import Effect, Scope, TracerPort
+from std.effect import Effect, Environment, Scope, TracerPort, Unset
 from std.telemetry import written
 
 
-def traces() -> Effect[TracerPort, OSError, Scope]:
+def traces() -> Effect[TracerPort, OSError | Unset, Scope | Environment]:
     return written("checkout")
 ```
 

@@ -12,10 +12,9 @@ from std.effect import Steps, do
 from std.record import stateful
 lazy from librarian.core.units import Unit
 lazy from librarian.shell.interfaces.library import Keys
-lazy from librarian.shell.pytest_audit import AuditResult
+lazy from librarian.shell.pytest_audit import AuditResult, PytestAudit
 lazy from std.collections import OrderedSequence
 
-from checks.runtime.adapters import offload
 lazy from checks.plan.declaration import Finished, Invocation, Launch
 lazy from checks.plan.selection import Scoped
 lazy from checks.plan.units import Keyed
@@ -34,15 +33,24 @@ class Pending:
     run: Launch
     execution: Future[PytestRun] = field(default_factory=Future)
 
-    @do
-    def launch(self, invocation: Invocation) -> Steps[Finished, Never]:
-        prepare = partial(
-            self.keys.pytest.prepare_audit,
-            self.units,
-            root=Path(invocation.cwd),
-            directory=self.directory,
+    def prepared(self, root: Path, /) -> Launch:
+        request = self.keys.pytest.prepare_audit(
+            self.units, root=root, directory=self.directory
         )
-        request = yield from offload(prepare)
+        return partial(self.launch, request=request)
+
+    @do
+    def launch(
+        self,
+        invocation: Invocation,
+        *,
+        request: PytestAudit,
+    ) -> Steps[Finished, Never]:
+        if Path(invocation.cwd).absolute() != request.root:
+            message = (
+                "pytest cannot audit a different project from the one prepared"
+            )
+            raise ValueError(message)
         done = yield from self.run(
             replace(
                 invocation,
