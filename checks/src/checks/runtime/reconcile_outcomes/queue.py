@@ -1,6 +1,7 @@
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
-from re import fullmatch
+from re import fullmatch, search
+from sys import stderr
 from typing import Final, final
 lazy from collections.abc import Callable
 
@@ -17,10 +18,15 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     plan_json,
     read_plan,
 )
+from std.capabilities import retry
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.command import executed
 from std.record import record
-from std.result import Err, raised
+from std.result import Err, Ok, Result, raised
 from std.runtime import run
+from std.schedule import Exponential, take
+lazy from std.command import Exited
+lazy from std.effect import Effect
 
 from checks.plan.queue import MAIN, SHA, ResolutionError
 from checks.plan.receipts import (
@@ -36,7 +42,6 @@ from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.merge_group_outcomes.program import (
     decode,
-    output,
     workflow_value,
 )
 
@@ -261,8 +266,53 @@ def stage(
     return receipt
 
 
+@final
+@record
+class ReadFailure:
+    code: str
+
+    @property
+    def message(self) -> str:
+        return f"GitHub queue evidence read failed after three attempts ({self.code})"
+
+
+def response(done: Exited) -> Result[str, ReadFailure | ResolutionError]:
+    if done.status == 0:
+        return Ok(done.stdout.decode())
+    detail = done.stderr.decode(errors="replace")
+    status = search(r"\bHTTP ([1-5][0-9]{2})\b", detail)
+    code = status.group() if status else f"exit {done.status}"
+    if done.status == 1 and (
+        status is None
+        or code.startswith("HTTP 5")
+        or code in {"HTTP 408", "HTTP 429"}
+    ):
+        return Err(ReadFailure(code=code))
+    return Err(
+        ResolutionError(message=f"GitHub queue evidence read refused ({code})")
+    )
+
+
+def request(
+    fetch: Effect[Exited, OSError],
+) -> Effect[str, OSError | ReadFailure | ResolutionError]:
+    pauses = Exponential(seconds=1) >> take(2)
+    return retry(on=ReadFailure)[pauses](fetch >> response)
+
+
 def api(endpoint: str) -> str:
-    return output("gh", "api", endpoint)
+    fetch = executed(("gh", "api", endpoint))
+    match request(fetch) > run:
+        case Ok(text):
+            return text
+        case failure:
+            problem = failure.error
+    match problem:
+        case OSError():
+            raise problem
+        case _:
+            _ = stderr.write(f"{problem.message}\n")
+            raise ResolutionError(message=problem.message)
 
 
 def import_passes(plan: Path, *, verified: Path, revision: str) -> None:
