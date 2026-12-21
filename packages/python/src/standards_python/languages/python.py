@@ -2170,12 +2170,22 @@ def banned_judged(
     imported = FrozenList(
         import_matches(chosen, sources=sources, interfaces=policy.interfaces)
     )
+    dispatch = (
+        thread_dispatch.SUPPORTED
+        if any("to_thread" in text for text in sources.values())
+        and available(
+            context,
+            role=policy.role,
+            requested=FrozenOrderedSet((std_api.BLOCKING,)),
+        )
+        else policy.dispatch
+    )
     return banned.run(
         imported,
         sources=sources,
         exceptions=rule_exceptions,
         standard=FrozenList((*STANDARD_MODULES, *owned)),
-        scope=policy,
+        scope=replace(policy, dispatch=dispatch),
     )
 
 

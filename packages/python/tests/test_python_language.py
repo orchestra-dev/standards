@@ -2421,3 +2421,82 @@ def test_the_shell_boundary_owns_its_exception_until_the_helper_is_fixed(
     given = context(root)
     assert isinstance(ran(given, "symbol-rules").status, Failed)
     assert "test-shell-boundary" in log(given, check="symbol-rules")
+
+
+BLOCKING_ADAPTER: Final = "blocking.call(partial(worktree, folder))"
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    FrozenList((
+        (PurePosixPath("cli.py"), "from asyncio import to_thread as worker\n"),
+        (
+            PurePosixPath("shell/read.pyw"),
+            "import asyncio as aio\ninvoke = aio.to_thread\n",
+        ),
+        (
+            PurePosixPath("tests/test_read.py"),
+            "from asyncio.threads import to_thread\n",
+        ),
+        (
+            PurePosixPath("conftest.py"),
+            "from asyncio import threads\nworker = threads.to_thread\n",
+        ),
+        (
+            PurePosixPath("shell/bridge.py"),
+            "import asyncio\nasync def adapter(job):\n    return await asyncio.to_thread(job)\n",
+        ),
+    )),
+)
+def test_thread_advice_uses_the_adopters_blocking_effect(
+    root: Path,
+    path: PurePosixPath,
+    text: str,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            path.as_posix(): text,
+            "std/__init__.py": "",
+            "std/blocking.py": "def call(work, *, catching=()): ...\n",
+        }),
+    )
+    given = faked(root, Fake())
+    (finding,) = ran(given, "rules", selected=(path.as_posix(),)).findings
+    assert finding.rule == "asyncio-to-thread"
+    assert BLOCKING_ADAPTER in finding.message
+    assert "catching=OSError" in finding.message
+    assert "std.files" in finding.message
+    assert "synchronous" in finding.message
+
+
+@pytest.mark.parametrize(
+    "api",
+    FrozenList((
+        "",
+        "def call(work): ...",
+        "def call(work, *, catching): ...",
+        "def call(work, more, *, catching=()): ...",
+        "def call(work, *, catching=(), mode): ...",
+        "async def call(work, *, catching=()): ...",
+        "class call: ...",
+    )),
+)
+def test_thread_rule_preserves_the_boundary_without_a_usable_adapter(
+    root: Path,
+    api: str,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "launch.py": "from asyncio import to_thread\n",
+            "std/__init__.py": "",
+            "std/blocking.py": api,
+        }),
+    )
+    given = faked(root, Fake())
+    (finding,) = ran(given, "rules", selected=("launch.py",)).findings
+    assert finding.rule == "asyncio-to-thread"
+    assert "std.files" in finding.message
+    assert "named shell adapter" in finding.message
+    assert "blocking.call" not in finding.message

@@ -74,7 +74,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Functions
 
 - call the target directly in place of a function that only passes its arguments on to another call (`STR001`)
-- compose a public std effect with `>>`. For example, use `path >> read(str)` from `std.files` to read text. Keep blocking SDK calls behind one named shell adapter (`asyncio-to-thread`)
+- compose a public std effect with `>>`. For example, use `path >> read(str)` from `std.files` to read text. Keep blocking SDK calls behind one named shell adapter. When std provides `blocking.call`, return `blocking.call(partial(worktree, folder))` from that adapter. Import `blocking` from `std` and `partial` from `functools`. Put the SDK operation inside the zero-argument synchronous callable. Ok and Err pass through. Set `catching=OSError` or a tuple for expected exceptions. Other exceptions propagate. Attach cleanup to the acquisition. Interruption waits for the active call before cleanup (`asyncio-to-thread`)
 - move a cohesive operation and its callers to their owner and remove the superseded entry point (`class-method-count`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
 - provide the environment once at the runtime boundary. When the std pin supports inheritance, omit both keywords to inherit it or use `executed(argv, env_add=overrides)` to overlay values at execution. Keep `env=` for a full replacement, including `env={}`. Supplying both is an error. Check the Environment requirement before changing a host copy (`command-environment`)

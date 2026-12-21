@@ -24,6 +24,7 @@ lazy from std.collections import OrderedSet
 from standards_python.rules.local_values import LocalValues
 from standards_python.rules.record_fields import qualified
 
+BLOCKING: Final = "std.blocking.call"
 RESERVATION: Final = "std.runtime.reserved_cores"
 METRICS: Final = FrozenOrderedSet((
     "std.telemetry.write_metrics",
@@ -83,11 +84,26 @@ def exported(api: str, *, root: PurePath, read: ReadModule) -> bool:
         return shared_slots(root=root, read=read)
     module, _, name = api.rpartition(".")
     source = read(module)
-    return (
-        source is not None
-        and source.file.is_relative_to(root)
-        and declared(name, kinds=SymbolKinds(source, read=read))
-    )
+    if source is None or not source.file.is_relative_to(root):
+        return False
+    kinds = SymbolKinds(source, read=read)
+    if api == BLOCKING:
+        return blocking_adapter(function(name, kinds=kinds))
+    return declared(name, kinds=kinds)
+
+
+def blocking_adapter(node: FunctionDef | None) -> bool:
+    if node is None:
+        return False
+    arguments = node.args
+    match arguments.kwonlyargs, arguments.kw_defaults:
+        case [parameter], [expr()]:
+            return (
+                parameter.arg == "catching"
+                and len(arguments.posonlyargs) + len(arguments.args) == 1
+            )
+        case _:
+            return False
 
 
 def function(name: str, *, kinds: SymbolKinds) -> FunctionDef | None:
