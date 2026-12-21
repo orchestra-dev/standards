@@ -50,6 +50,7 @@ from standards_python.rules import (
     string_dispatch,
     suite_boundaries,
     utf8_json,
+    validation,
     web_literals,
 )
 from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
@@ -134,6 +135,8 @@ def production_findings(
     if std_api.PROTOBUF in provided and not path.stem.endswith("_pb2"):
         yield from codec_inputs.protobuf(tree, kinds=kinds)
     values = LocalValues(kinds=kinds, file=source.file)
+    if std_api.VALIDATED in provided:
+        yield from validation.findings(tree, kinds=kinds)
     if std_api.RESERVATION in provided:
         yield from shared_cpus.findings(tree, values=values)
     if provided >= std_api.METRICS:

@@ -149,21 +149,16 @@ def yaml_arguments(tree: Module) -> Iterator[expr]:
             yield load.func
 
 
-def json_check(function: FunctionDef, *, bindings: Bindings) -> bool:
+def round_trip(function: FunctionDef) -> tuple[Call, Call] | None:
     match function.body:
         case [
             Assign(
                 targets=[Name(id=text)],
-                value=YieldFrom(value=Call(func=render)),
+                value=YieldFrom(value=Call() as rendered),
             ),
             Assign(
                 targets=[Name(id=result)],
-                value=YieldFrom(
-                    value=Call(
-                        func=Attribute(value=Call(func=schema), attr="parse"),
-                        args=[Name(id=parsed)],
-                    )
-                ),
+                value=YieldFrom(value=Call() as parsed),
             ),
             Return(value=Name(id=returned)),
         ] if result == returned:
@@ -171,25 +166,35 @@ def json_check(function: FunctionDef, *, bindings: Bindings) -> bool:
         case [
             Assign(
                 targets=[Name(id=text)],
-                value=YieldFrom(value=Call(func=render)),
+                value=YieldFrom(value=Call() as rendered),
             ),
-            Return(
-                value=YieldFrom(
-                    value=Call(
-                        func=Attribute(value=Call(func=schema), attr="parse"),
-                        args=[Name(id=parsed)],
-                    )
-                )
-            ),
+            Return(value=YieldFrom(value=Call() as parsed)),
         ]:
             pass
         case _:
+            return None
+    match parsed:
+        case Call(
+            func=Attribute(value=Call() as document, attr="parse"),
+            args=[Name(id=value)],
+            keywords=[],
+        ) if value == text:
+            return rendered, document
+        case _:
+            return None
+
+
+def json_check(function: FunctionDef, *, bindings: Bindings) -> bool:
+    match round_trip(function):
+        case (rendered, document):
+            return (
+                reference(rendered.func, bindings=bindings)
+                == "std.codec.Json.render"
+                and reference(document.func, bindings=bindings)
+                == "std.codec.Json"
+            )
+        case _:
             return False
-    return (
-        text == parsed
-        and reference(render, bindings=bindings) == "std.codec.Json.render"
-        and reference(schema, bindings=bindings) == "std.codec.Json"
-    )
 
 
 def boolean_loader(tree: Module) -> Iterator[expr]:

@@ -174,6 +174,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - declare the union and dispatch on it with `match subject: case A(): ... case B(): ...` (`type-tests-are-variants`)
 - annotate it `-> TypeIs[T]`, where `T` is the class it tests or the union of the classes (`typeis-predicate`)
 - use `decode(Utf8) >> decode(Json(Schema))` for UTF-8 bytes. Check the command status first and keep raw stderr on failure. For a synchronous result, bind `Utf8.parse(data)` then `Json(Schema).parse(text)`. Use only the JSON step for text (`utf8-json`)
+- when std provides it, return `validated(value, Schema)` from `std.codec`. It checks one parsed value, including a whole mapping or sequence, and returns a Result immediately. Keep `decode(Schema)` in a larger pipeline. Keep the JSON check when the wire format matters. Removing a round trip can change the accepted values and turn Invalid JSON into Invalid data (`validate-parsed-value`)
 
 ## Errors
 
