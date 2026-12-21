@@ -1,5 +1,5 @@
 from dataclasses import field, replace
-from functools import partial, reduce
+from functools import reduce
 from pathlib import PurePosixPath
 from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Iterator
@@ -7,7 +7,6 @@ lazy from collections.abc import Iterator
 import std.effect
 from checks.base.values import Verdict
 from checks.languages.scanning import Scan, rules_fixed, scan_report, unexcepted
-from checks.runtime.adapters import offload
 from checks.runtime.decoder import decode_data
 from std import result
 from std.codec import JsonValue
@@ -141,14 +140,11 @@ def fix_displays(
     if not protected:
         return None
     restricted = replace(scan, files=FrozenOrderedSet(protected))
-    report = yield from offload(
-        partial(
-            scan_report,
-            context,
-            report_suffix="vendor-fix",
-            scan=restricted,
-            selected=("--filter", f"^{IMMUTABLE_LITERALS}$"),
-        )
+    report = yield from scan_report(
+        context,
+        report_suffix="vendor-fix",
+        scan=restricted,
+        selected=("--filter", f"^{IMMUTABLE_LITERALS}$"),
     )
     changed = yield from changes(report, texts=texts, protected=protected)
     _ = yield from write_changes(
@@ -178,13 +174,10 @@ def fixed(
     excluded = FrozenOrderedDict[str, FrozenOrderedSet[PurePosixPath]]((
         (IMMUTABLE_LITERALS, FrozenOrderedSet(protected)),
     ))
-    verdict = yield from offload(
-        partial(
-            rules_fixed,
-            context,
-            scans=scans,
-            exceptions=exceptions,
-            excluded=excluded,
-        )
+    verdict = yield from rules_fixed(
+        context,
+        scans=scans,
+        exceptions=exceptions,
+        excluded=excluded,
     )
     return verdict

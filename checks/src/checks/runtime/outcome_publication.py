@@ -26,6 +26,7 @@ lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
 from checks.plan.queue import MAIN, CommandError, ResolutionError
+from checks.runtime.adapters import completed
 from checks.runtime.git import has_remote, repository, resolved
 from checks.runtime.merge_group_outcomes.program import open_number
 from checks.runtime.notes import ORIGIN
@@ -186,7 +187,7 @@ def publish_plan(
     with TemporaryDirectory(dir=temporary) as folder:
         path = Path(folder) / "outcome-plan.json"
         _ = path.write_text(plan_json(plan), encoding="utf-8")
-        return shell.tools.run(
+        work = shell.tools.run(
             Invocation(
                 argv=FrozenList((
                     executable,
@@ -202,6 +203,7 @@ def publish_plan(
                 env=shell.environment,
             ),
         )
+        return completed(work)
 
 
 def publish(shell: Shell, *, plan: OutcomePlan, number: int | None) -> int:

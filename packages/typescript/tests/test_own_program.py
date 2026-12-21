@@ -8,7 +8,9 @@ from checks.plan.end_to_end import E2E_RUNS, STARTS_OWN_PROGRAM
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.worktrees import tracked_project
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import value
 
 from standards_typescript.languages.typescript import rule_scans
 from tests.web_fixtures import web_fixture
@@ -33,10 +35,13 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
         tools=SUBPROCESSES,
         environment=FrozenOrderedDict.of(os.environ),
     )
-    return scanned(
-        given,
-        scans=rule_scans,
-        selected=FrozenList(),
+    return value(
+        scanned(
+            given,
+            scans=rule_scans,
+            selected=FrozenList(),
+        )
+        > runtime.run
     )
 
 

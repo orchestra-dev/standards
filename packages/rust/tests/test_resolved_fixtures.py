@@ -1,14 +1,16 @@
 from pathlib import Path
 
 from checks.base.values import Failed, Passed, Verdict
-from checks.plan.declaration import Finished, Invocation
+from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
+from standards_testkit.fakes import installed
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
 from std import runtime
 from std.collections import FrozenList, OrderedSequence
+from std.effect import Effect, settled
 from std.result import Err, Ok
 from std.schema import Malformed
 
@@ -256,14 +258,19 @@ def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
 def test_missing_compiler_coverage_is_not_a_pass(tmp_path: Path) -> None:
     crate(tmp_path, source="pub fn count() -> u8 { 5 }")
 
-    def opaque_cargo(request: Invocation) -> Finished:
+    def opaque_cargo(request: Invocation) -> Effect[Finished]:
         if "check" in request.argv:
-            return Finished(
-                status=0, stdout=b'{"reason":"build-finished","success":true}\n'
+            return settled(
+                Ok(
+                    Finished(
+                        status=0,
+                        stdout=b'{"reason":"build-finished","success":true}\n',
+                    )
+                )
             )
         return SUBPROCESSES.run(request)
 
-    given = real(tmp_path, tools=faked(opaque_cargo))
+    given = real(tmp_path, tools=Tools(run=opaque_cargo, locate=installed))
     verdict = completed(checked(given))
     assert isinstance(verdict.status, Failed)
     assert verdict.status.reason is not None

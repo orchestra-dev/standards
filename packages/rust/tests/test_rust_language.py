@@ -46,6 +46,7 @@ from standards_testkit import verdicts
 from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
 from standards_testkit.worktrees import repository, track, tracked, write
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -54,7 +55,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record, stateful
-from std.result import Err
+from std.result import Err, value
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check
 
@@ -1160,7 +1161,9 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
         errors="error: could not compile `app` (bin)\n",
     )
     both = FrozenList(("core", "app"))
-    assert cored(compiled.context(), libraries=both, selected=both) == Verdict(
+    assert value(
+        cored(compiled.context(), libraries=both, selected=both) > runtime.run
+    ) == Verdict(
         status=Failed(),
         passed=FrozenOrderedSet(("core",)),
         unrun=FrozenOrderedDict.of({
@@ -2210,8 +2213,9 @@ def test_rules_fails_naming_an_end_to_end_suite_that_is_no_file(
         }),
     )
     track(cargo.root / "checks.toml")
-    assert scanned(
-        cargo.context(), scans=rule_scans, selected=FrozenList()
+    assert value(
+        scanned(cargo.context(), scans=rule_scans, selected=FrozenList())
+        > runtime.run
     ) == Verdict(status=Failed())
     assert cargo.log("rules").startswith("checks.toml: e2e 1 names no test")
     assert FrozenList(cargo.called("uvx")) == ()
@@ -2254,7 +2258,8 @@ def test_rules_fails_naming_a_manifest_it_cannot_read(cargo: Cargo) -> None:
 
 def test_rules_fails_when_ast_grep_errs(cargo: Cargo) -> None:
     broken = replace(cargo, probe=6)
-    assert scanned(
-        broken.context(), scans=rule_scans, selected=FrozenList()
+    assert value(
+        scanned(broken.context(), scans=rule_scans, selected=FrozenList())
+        > runtime.run
     ) == Verdict(status=Failed())
     assert FrozenList(broken.called("uvx"))

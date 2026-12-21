@@ -203,13 +203,14 @@ def assert_typed(
     producers: OrderedMapping[str, str],
 ) -> None:
     files = FrozenList(map(PurePosixPath, producers))
-    status = python.type_checked(
+    checking = python.type_checked(
         given,
         check="types",
         prefix="",
         files=files,
         interpreter=executable,
     )
+    status = completed(checking)
     assert isinstance(status, int), status
     findings = ok(python.type_report(given))
     assert not findings, "\n".join(

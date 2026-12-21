@@ -13,7 +13,13 @@ from standards_testkit.runner import (
     loadable,
     read_check,
 )
-from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from standards_testkit.shells import (
+    PINNED,
+    cache_at,
+    committed,
+    faked,
+    shell,
+)
 from standards_testkit.worktrees import commit_index, track, with_origin, write
 from std.collections import (
     FrozenList,
@@ -96,7 +102,7 @@ def formatter(invocation: Invocation) -> Finished:
                 _ = path.write_text(TIDY, encoding="utf-8")
             return Finished(status=0)
         case _:
-            return AT_PINS.run(invocation)
+            return PINNED(invocation)
 
 
 def notes_of(folder: Path) -> bool:
@@ -409,7 +415,7 @@ def without_scc(invocation: Invocation) -> Finished:
     program, *_ = invocation.argv
     if program == "scc":
         return Finished(status=127)
-    return AT_PINS.run(invocation)
+    return PINNED(invocation)
 
 
 def test_mutate_runs_the_chosen_python_part_without_scc(

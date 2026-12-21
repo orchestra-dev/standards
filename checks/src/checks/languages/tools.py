@@ -3,7 +3,8 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
-from std.result import Err, Ok, Result
+from std.effect import Effect, Steps, do
+from std.result import Err
 from std.schema import Malformed
 
 from checks.base.values import Reason, Skipped, Verdict
@@ -31,14 +32,15 @@ def ast_grep_cli(context: Context) -> FrozenList[str]:
     ))
 
 
+@do
 def piped(
     context: Context,
     *,
     argv: Iterable[str],
     text: str,
-) -> Result[str, Malformed]:
+) -> Steps[str, Malformed]:
     arguments = FrozenList(argv)
-    finished = context.tools.run(
+    finished = yield from context.tools.run(
         Invocation(
             argv=arguments,
             cwd=context.project.as_posix(),
@@ -51,8 +53,8 @@ def piped(
         told = finished.stderr.decode(errors="replace").strip()
         fix = "fix: make the formatter run"
         message = f"`{shown}` exited {finished.status}: {told}; {fix}"
-        return Err(Malformed(message=message))
-    return Ok(finished.stdout.decode())
+        yield from Err(Malformed(message=message))
+    return finished.stdout.decode()
 
 
 def into(
@@ -61,7 +63,7 @@ def into(
     check: str,
     name: str,
     argv: Iterable[str],
-) -> int:
+) -> Effect[int]:
     output = context.logs / name
     return captured(
         context,

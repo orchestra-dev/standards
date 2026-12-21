@@ -5,7 +5,9 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import value
 
 from standards_testkit.catalogued import Case, Recorded, fixture_files
 from standards_testkit.fakes import Spy
@@ -113,7 +115,10 @@ def test_watching_keeps_each_run_under_the_files_its_argv_names() -> None:
     watch = Watch(faked(ruffed))
     watched = watch.tools()
     argv = FrozenList(("ruff", "--output-format=json", "/l/ruff.json", "x"))
-    done = watched.run(Invocation(argv=argv, cwd="/", env=FrozenOrderedDict()))
+    done = value(
+        watched.run(Invocation(argv=argv, cwd="/", env=FrozenOrderedDict()))
+        > runtime.run
+    )
     assert watch.seen == ((FrozenList(named(argv)), done),)
     assert (
         watched.locate(
@@ -143,7 +148,7 @@ def test_watching_keeps_each_run_under_the_output_it_writes() -> None:
         env=FrozenOrderedDict(),
         output="/l/ast-grep-0.jsonl",
     )
-    done = watch.tools().run(invocation)
+    done = value(watch.tools().run(invocation) > runtime.run)
     texts = FrozenOrderedDict.of({"ast-grep-0.jsonl": b""})
     found = statuses_of(watch.seen, texts=texts.items())
     assert found.get("ast-grep-0.jsonl") == done.status
@@ -165,8 +170,13 @@ def logging(tmp_path: Path, edit: str = "") -> CheckRun:
         logs = tmp_path / "logs"
         logs.mkdir(exist_ok=True)
         argv = FrozenList(("ruff", f"{project}/src/a.py", check))
-        done = tools.run(
-            Invocation(argv=argv, cwd=str(project), env=FrozenOrderedDict()),
+        done = value(
+            tools.run(
+                Invocation(
+                    argv=argv, cwd=str(project), env=FrozenOrderedDict()
+                ),
+            )
+            > runtime.run
         )
         _ = (logs / "ruff.json").write_bytes(done.stdout)
         write(

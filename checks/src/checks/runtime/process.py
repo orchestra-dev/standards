@@ -2,16 +2,17 @@ from functools import partial
 from pathlib import Path
 from shutil import rmtree, which
 from subprocess import CompletedProcess
-from typing import Final, Protocol, assert_never
+from typing import Final, Never, Protocol, assert_never, final
 lazy from collections.abc import Iterable
 
 import std.files
 from std import runtime
+from std.capabilities import capability
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import CommandFailed, command_logged, executed
-from std.effect import Scope, Steps, do
+from std.effect import Steps, do, effect
 from std.files import temp_directory
-from std.result import raised
+from std.result import Ok, raised
 lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.command import Exited
@@ -27,7 +28,6 @@ from checks.plan.declaration import (
     Tools,
 )
 from checks.plan.verdicts import NOT_STARTED
-from checks.runtime.adapters import completed
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
 type ProcessResult = CompletedProcess[str]
@@ -121,42 +121,56 @@ def merged(
     return Finished(status=code, stdout=data)
 
 
+@final
+class CommandFolder: ...
+
+
+COMMAND_FOLDER: Final = capability(CommandFolder, Path)
+
+
 @do
+def separate(
+    invocation: Invocation,
+    *,
+    capture: Capture,
+    stdin: bytes | None,
+) -> Steps[Finished, OSError]:
+    done = yield from capture(
+        invocation.argv,
+        cwd=Path(invocation.cwd),
+        env=invocation.env,
+        stdin=stdin,
+    )
+    if invocation.output is not None:
+        yield from (
+            done.stdout >> std.files.write(bytes) >> Path(invocation.output)
+        )
+    return Finished(status=done.status, stdout=done.stdout, stderr=done.stderr)
+
+
 def spawned(
     invocation: Invocation,
     *,
     capture: Capture,
     append: AppendLog,
-) -> Steps[Finished, OSError, Scope]:
+) -> Effect[Finished, OSError]:
     match invocation.streams:
         case MergedStreams():
+            collect = partial(merged, invocation=invocation, append=append)
             if invocation.output is not None:
-                log = Path(invocation.output)
-            else:
-                scratch = yield from temp_directory(prefix="checks-command-")
-                log = scratch / "output"
-            finished = yield from merged(
-                log, invocation=invocation, append=append
+                return collect(Path(invocation.output))
+            scope = COMMAND_FOLDER.built_by(
+                temp_directory(prefix="checks-command-")
             )
-            return finished
+            return scope(COMMAND_FOLDER >> output_file >> collect)
         case SeparateStreams(stdin=stdin):
-            done = yield from capture(
-                invocation.argv,
-                cwd=Path(invocation.cwd),
-                env=invocation.env,
-                stdin=stdin,
-            )
-            if invocation.output is not None:
-                yield from (
-                    done.stdout
-                    >> std.files.write(bytes)
-                    >> Path(invocation.output)
-                )
-            return Finished(
-                status=done.status, stdout=done.stdout, stderr=done.stderr
-            )
+            return separate(invocation, capture=capture, stdin=stdin)
         case _:
             assert_never(invocation.streams)
+
+
+def output_file(folder: Path) -> Path:
+    return folder / "output"
 
 
 def started(
@@ -164,11 +178,9 @@ def started(
     *,
     capture: Capture = executed,
     append: AppendLog = command_logged,
-) -> Finished:
-    work = spawned(invocation, capture=capture, append=append) | partial(
-        denied, streams=invocation.streams
-    )
-    return completed(work)
+) -> Effect[Finished]:
+    work = spawned(invocation, capture=capture, append=append)
+    return work | partial(denied, streams=invocation.streams)
 
 
 def located(lookup: ProgramLookup) -> str | None:
@@ -189,7 +201,7 @@ def invoked(
     cwd: str | None = None,
     env: ProcessEnvironment | None = None,
     streams: OutputStreams = SEPARATE_STREAMS,
-) -> Finished:
+) -> Effect[Finished]:
     return context.tools.run(
         Invocation(
             argv=FrozenList(argv),
@@ -201,13 +213,20 @@ def invoked(
     )
 
 
-def kept(path: Path, *, text: bytes, mode: str = "ab") -> None:
-    with path.open(mode) as output:
-        _ = output.write(text)
+@effect
+async def kept(
+    path: Path,
+    *,
+    text: bytes,
+    mode: std.files.WriteMode = "append",
+) -> Ok[None]:
+    raised(await (text >> std.files.write(bytes, mode=mode) >> path))
+    return Ok(None)
 
 
-def logged(tools: Tools, *, command: Command, log: Path) -> int:
-    done = tools.run(
+@do
+def logged(tools: Tools, *, command: Command, log: Path) -> Steps[int, Never]:
+    done = yield from tools.run(
         Invocation(
             argv=command.argv,
             cwd=command.cwd,
@@ -216,10 +235,11 @@ def logged(tools: Tools, *, command: Command, log: Path) -> int:
             output=str(log),
         ),
     )
-    kept(log, text=done.stdout, mode="wb")
+    yield from kept(log, text=done.stdout, mode="truncate")
     return done.status
 
 
+@do
 def appended(
     context: Context,
     *,
@@ -227,14 +247,15 @@ def appended(
     log: Path,
     cwd: str | None = None,
     env: ProcessEnvironment | None = None,
-) -> int:
-    done = invoked(
+) -> Steps[int, Never]:
+    done = yield from invoked(
         context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
     )
-    kept(log, text=done.stdout)
+    yield from kept(log, text=done.stdout)
     return done.status
 
 
+@do
 def captured(
     context: Context,
     *,
@@ -242,8 +263,8 @@ def captured(
     output: Path,
     log: Path,
     env: ProcessEnvironment | None = None,
-) -> int:
-    done = context.tools.run(
+) -> Steps[int, Never]:
+    done = yield from context.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=context.project.as_posix(),
@@ -252,6 +273,6 @@ def captured(
             output=str(output),
         ),
     )
-    kept(output, text=done.stdout, mode="wb")
-    kept(log, text=done.stderr)
+    yield from kept(output, text=done.stdout, mode="truncate")
+    yield from kept(log, text=done.stderr)
     return done.status

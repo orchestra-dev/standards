@@ -6,6 +6,7 @@ from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, shell
 from std.collections import FrozenList
 from std.result import Err
+from std.runtime import run
 lazy from std.collections import OrderedSequence
 
 from checks.plan.briefs import IssueId, Section, rendered
@@ -78,7 +79,7 @@ def test_refuse_before_any_write_when_home_reports_no_target(
         return Finished(status=0, stdout=payload(FrozenList((DONE,))))
 
     given = shell(tmp_path, tools=faked(read))
-    found = prepare(given, assignment=LANE)
+    found = prepare(given, assignment=LANE) > run
     assert isinstance(found, Err)
     assert "Deletion target" in found.error.message
     assert not any(tmp_path.iterdir())
@@ -93,7 +94,7 @@ def test_malformed_home_data_does_not_start_a_lane(
         return Finished(status=0, stdout=body)
 
     given = shell(tmp_path, tools=faked(read))
-    assert isinstance(prepare(given, assignment=LANE), Err)
+    assert isinstance((prepare(given, assignment=LANE) > run), Err)
 
 
 def test_a_different_file_prevents_publication(tmp_path: Path) -> None:
@@ -104,10 +105,13 @@ def test_a_different_file_prevents_publication(tmp_path: Path) -> None:
     _ = destination.write_bytes(b"another brief")
     prepared = ok(rendered(LANE, ticket=TICKET, revision="r1"))
     given = shell(tmp_path, tools=faked(not_reached))
-    result = deliver(
-        given,
-        brief=prepared,
-        output=destination,
+    result = (
+        deliver(
+            given,
+            brief=prepared,
+            output=destination,
+        )
+        > run
     )
     assert isinstance(result, Err)
     assert destination.read_bytes() == b"another brief"
@@ -123,10 +127,13 @@ def test_retry_rejects_a_link_even_to_an_identical_file(tmp_path: Path) -> None:
     _ = original.write_bytes(prepared.markdown.encode())
     destination.symlink_to(original)
     given = shell(tmp_path, tools=faked(not_reached))
-    result = deliver(
-        given,
-        brief=prepared,
-        output=destination,
+    result = (
+        deliver(
+            given,
+            brief=prepared,
+            output=destination,
+        )
+        > run
     )
     assert isinstance(result, Err)
     assert destination.is_symlink()

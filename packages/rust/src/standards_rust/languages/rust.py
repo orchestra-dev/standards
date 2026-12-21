@@ -11,6 +11,7 @@ from typing import Final, Never, NotRequired, Protocol, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
+import std.files
 import std.result
 from checks.base.exceptions import FLAKY
 from checks.base.git_index import listed
@@ -58,7 +59,6 @@ from checks.runtime import schemas
 from checks.runtime.adapters import offload
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
-from checks.runtime.pool import granted
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import defer, log_of
 from librarian.core.digests import content_digest
@@ -72,7 +72,7 @@ from std.collections import (
 )
 from std.files import allocate_directory
 from std.record import record
-from std.result import Err, Ok, Result, Steps, catching, collected, do
+from std.result import Err, Ok, Result, Steps, catching, collected, do, raised
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
@@ -319,11 +319,12 @@ def toolchain(context: Context) -> str:
     return f"{RUST_PIN}={context.pins.RUST}"
 
 
+@std.effect.do
 def environment(
     context: Context,
     *,
     extra: OrderedMapping[str, str] = NO_EXTRA,
-) -> FrozenOrderedDict[str, str]:
+) -> std.effect.Steps[FrozenOrderedDict[str, str], Never]:
     current = context.environment
     if (
         not wraps_sccache(current)
@@ -334,7 +335,7 @@ def environment(
     ):
         return FrozenOrderedDict(extra.items())
     scratch = sccache_scratch(context)
-    if not sccache_ready(context, scratch=scratch):
+    if not (yield from sccache_ready(context, scratch=scratch)):
         return FrozenOrderedDict(extra.items())
     return FrozenOrderedDict.of({
         **scratch,
@@ -343,27 +344,42 @@ def environment(
     })
 
 
-def sccache_ready(
+@std.effect.effect
+async def sccache_ready(
     context: Context,
     *,
     scratch: OrderedMapping[str, str],
-) -> bool:
+) -> Ok[bool]:
     socket = context.environment.get("SCCACHE_SERVER_UDS")
-    if socket and os.name != "nt":
-        lock = (
-            cache_root(context.environment)
-            / "sccache"
-            / content_digest(socket.encode())
-        )
-        with granted(lock, size=1):
-            return (
-                sccache_running(context, scratch=scratch)
-                or invoked(
-                    context, argv=("sccache", "--start-server"), env=scratch
-                ).status
-                == 0
+    if not socket or os.name == "nt":
+        return Ok(True)
+    folder = (
+        cache_root(context.environment)
+        / "sccache"
+        / content_digest(socket.encode())
+    )
+    raised(await (folder >> std.files.ensured_directory))
+    guard = std.files.locked[(folder / "0") >> std.files.exclusive()]
+    work = guard(sccache_started(context, scratch=scratch))
+    return Ok(raised(await work))
+
+
+@std.effect.do
+def sccache_started(
+    context: Context,
+    *,
+    scratch: OrderedMapping[str, str],
+) -> std.effect.Steps[bool, Never]:
+    running = yield from sccache_running(context, scratch=scratch)
+    return (
+        running
+        or (
+            yield from invoked(
+                context, argv=("sccache", "--start-server"), env=scratch
             )
-    return True
+        ).status
+        == 0
+    )
 
 
 def sccache_scratch(context: Context) -> FrozenOrderedDict[str, str]:
@@ -376,12 +392,13 @@ def sccache_scratch(context: Context) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({"TEMP": str(folder), "TMP": str(folder)})
 
 
+@std.effect.do
 def sccache_running(
     context: Context,
     *,
     scratch: OrderedMapping[str, str],
-) -> bool:
-    found = invoked(
+) -> std.effect.Steps[bool, Never]:
+    found = yield from invoked(
         context,
         argv=("sccache", "--show-stats", "--stats-format", "json"),
         env=scratch,
@@ -606,20 +623,25 @@ def lint_unrun(
     )
 
 
-def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
-    match lint_outcome(context, selected=selected):
-        case Err(error):
+@std.effect.do
+def linted(
+    context: Context,
+    *,
+    selected: OrderedSequence[str],
+) -> std.effect.Steps[Verdict, Never]:
+    match (yield from lint_outcome(context, selected=selected).merged()):
+        case Malformed() as error:
             return undecoded(context, check="lint", error=error)
         case checked:
-            return checked.value
+            return checked
 
 
-@do
+@std.effect.do
 def lint_outcome(
     context: Context,
     *,
     selected: OrderedSequence[str],
-) -> Steps[Verdict, Malformed]:
+) -> std.effect.Steps[Verdict, Malformed]:
     metadata = yield from clippy_metadata(context)
     if metadata is None:
         return NO_CARGO
@@ -636,7 +658,7 @@ def lint_outcome(
         for message in compiler_messages(report.records)
     )
     log = log_of(context, name="lint")
-    kept(log, text=rendered_messages(messages).encode())
+    yield from kept(log, text=rendered_messages(messages).encode())
     findings = clippy_findings(root, messages=messages)
     reached = yield from collected(
         clippy_reached(report, scope=ClippyScope.LINT, metadata=metadata)
@@ -683,9 +705,11 @@ read_clippy_workspace: Final = schemas.unconverted(
 )
 
 
-@do
-def clippy_metadata(context: Context) -> Steps[CargoMetadata | None, Malformed]:
-    described = invoked(
+@std.effect.do
+def clippy_metadata(
+    context: Context,
+) -> std.effect.Steps[CargoMetadata | None, Malformed]:
+    described = yield from invoked(
         context,
         argv=(
             *cargo_of(context),
@@ -832,38 +856,41 @@ def build_finished(text: str, *, records: Records) -> bool:
     )
 
 
-@do
+@std.effect.do
 def clippy_reports(
     context: Context,
     *,
     scope: ClippyScope,
     packages: OrderedSequence[standards_rust.rules.cargo.Package],
     root: PurePosixPath,
-) -> Steps[FrozenList[ClippyReport], Malformed]:
+) -> std.effect.Steps[FrozenList[ClippyReport], Malformed]:
     workspace_context = replace(context, project=Path(root))
     batches = yield from clippy_batches(
         workspace_context, scope=scope, packages=packages
     )
-    env = environment(context)
-    reports = yield from collected(
-        run_clippy(
-            context,
-            scope=scope,
-            batch=batch,
-            report=ClippyOutput(
-                json=context.logs
-                / (
-                    f"{scope.value}.{number}.jsonl"
-                    if number
-                    else f"{scope.value}.jsonl"
+    env = yield from environment(context)
+    reports = yield from std.effect.collected(
+        (
+            run_clippy(
+                context,
+                scope=scope,
+                batch=batch,
+                report=ClippyOutput(
+                    json=context.logs
+                    / (
+                        f"{scope.value}.{number}.jsonl"
+                        if number
+                        else f"{scope.value}.jsonl"
+                    ),
+                    env=env,
+                    selection=ClippySelection.WORKSPACE
+                    if len(batches) == 1 and scope is ClippyScope.LINT
+                    else ClippySelection.PACKAGES,
                 ),
-                env=env,
-                selection=ClippySelection.WORKSPACE
-                if len(batches) == 1 and scope is ClippyScope.LINT
-                else ClippySelection.PACKAGES,
-            ),
-        )
-        for number, batch in enumerate(batches)
+            )
+            for number, batch in enumerate(batches)
+        ),
+        at_once=1,
     )
     return reports
 
@@ -881,14 +908,14 @@ class ClippyOutput:
     selection: ClippySelection
 
 
-@do
+@std.effect.do
 def run_clippy(
     context: Context,
     *,
     scope: ClippyScope,
     batch: ClippyBatch,
     report: ClippyOutput,
-) -> Steps[ClippyReport, Malformed]:
+) -> std.effect.Steps[ClippyReport, Malformed]:
     packages = (
         ("--workspace",)
         if report.selection is ClippySelection.WORKSPACE
@@ -901,7 +928,7 @@ def run_clippy(
         if scope is ClippyScope.LINT
         else ("--lib", "--target", CORE_TARGET, "--all-features")
     )
-    status = captured(
+    status = yield from captured(
         context,
         argv=(
             *cargo_of(context),
@@ -1024,28 +1051,31 @@ def targeted(log: Path, *, status: int) -> Verdict | None:
     return Verdict(status=Failed(reason=Reason(text=missing, fix=fix)))
 
 
+@std.effect.do
 def cored(
     context: Context,
     *,
     libraries: Iterable[str],
     selected: OrderedSequence[str],
-) -> Verdict:
-    match cored_outcome(
-        context, libraries=FrozenOrderedSet(libraries), selected=selected
+) -> std.effect.Steps[Verdict, Never]:
+    match (
+        yield from cored_outcome(
+            context, libraries=FrozenOrderedSet(libraries), selected=selected
+        ).merged()
     ):
-        case Err(error):
+        case Malformed() as error:
             return undecoded(context, check="core", error=error)
         case checked:
-            return checked.value
+            return checked
 
 
-@do
+@std.effect.do
 def cored_outcome(
     context: Context,
     *,
     libraries: OrderedSet[str],
     selected: OrderedSequence[str],
-) -> Steps[Verdict, Malformed]:
+) -> std.effect.Steps[Verdict, Malformed]:
     metadata = yield from clippy_metadata(context)
     if metadata is None:
         return NO_CARGO
@@ -1175,15 +1205,16 @@ def api_of(
     return outcome
 
 
+@std.effect.do
 def documented(
     context: Context,
     *,
     environ: OrderedMapping[str, str],
     library: str,
-    check: str = "api",
-) -> int:
+    check: str,
+) -> std.effect.Steps[tuple[str, int], Never]:
     log: Path = log_of(context, name=check)
-    status = appended(
+    status = yield from appended(
         context,
         argv=(
             *cargo_of(context),
@@ -1202,23 +1233,21 @@ def documented(
         env=environ,
     )
     if status and status != NOT_STARTED:
-        with log.open("ab") as written:
-            _ = written.write(
-                f"error: could not document `{library}`\n".encode(),
-            )
-    return status
+        yield from kept(
+            log, text=f"error: could not document `{library}`\n".encode()
+        )
+    return library, status
 
 
+@std.effect.do
 def apis(
     context: Context,
     *,
     libraries: OrderedSequence[str],
     selected: OrderedSequence[str],
-) -> Verdict:
-    environ = environment(context)
-    statuses = FrozenOrderedDict(
-        (library, documented(context, environ=environ, library=library))
-        for library in libraries
+) -> std.effect.Steps[Verdict, Never]:
+    statuses = yield from public_documents(
+        context, libraries=libraries, check="api"
     )
     if NOT_STARTED in statuses.values():
         return NO_CARGO
@@ -1270,39 +1299,42 @@ def nextest_settings(
     return config
 
 
+@std.effect.do
 def listed_flaky(
     context: Context,
     *,
     check: str,
     config: Path,
     globs: Iterable[str],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     junit = context.logs / f"{check}.junit.xml"
     reports = FrozenList(
         (glob, context.logs / f"flaky-{index}.json")
         for index, glob in enumerate(globs)
     )
     for glob, report in reports:
-        if captured(
-            context,
-            argv=(
-                *cargo_of(context),
-                "nextest",
-                "list",
-                "--workspace",
-                "--run-ignored",
-                "all",
-                "--ignore-default-filter",
-                "--tool-config-file",
-                f"standards:{config.as_posix()}",
-                "--message-format",
-                "json",
-                "-E",
-                f"test(#{glob})",
-            ),
-            output=report,
-            log=log_of(context, name=check),
-            env=environment(context),
+        if (
+            yield from captured(
+                context,
+                argv=(
+                    *cargo_of(context),
+                    "nextest",
+                    "list",
+                    "--workspace",
+                    "--run-ignored",
+                    "all",
+                    "--ignore-default-filter",
+                    "--tool-config-file",
+                    f"standards:{config.as_posix()}",
+                    "--message-format",
+                    "json",
+                    "-E",
+                    f"test(#{glob})",
+                ),
+                output=report,
+                log=log_of(context, name=check),
+                env=(yield from environment(context)),
+            )
         ):
             return Verdict(status=Failed())
     return ruled(
@@ -1368,12 +1400,13 @@ def nextest_document(
     return nextest_run(document)
 
 
+@std.effect.do
 def nextested(
     context: Context,
     *,
     check: str,
     selected: OrderedSequence[str],
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     absent = installed(context, TESTER)
     if absent is not None:
         return absent
@@ -1387,7 +1420,7 @@ def nextested(
     flaky = excepted.paths(FLAKY)
     globs = FrozenOrderedSet(map(str, flaky))
     config = nextest_settings(context, junit=junit, exceptions=excepted)
-    status = appended(
+    status = yield from appended(
         context,
         argv=(
             *cargo_commands.nextest_argv(
@@ -1399,7 +1432,7 @@ def nextested(
             str(context.jobs),
         ),
         log=log_of(context, name=check),
-        env=environment(context, extra=PROPTEST_GATE),
+        env=(yield from environment(context, extra=PROPTEST_GATE)),
     )
     if status == NOT_STARTED:
         return NO_CARGO
@@ -1416,15 +1449,20 @@ def nextested(
             passed=credited(context, check=check, selected=selected),
         )
     stale = (
-        listed_flaky(context, check=check, config=config, globs=globs)
+        (
+            yield from listed_flaky(
+                context, check=check, config=config, globs=globs
+            )
+        )
         if globs
         else PASSED
     )
     return nextest_verdict(run.findings, stale=stale, stability=run.stability)
 
 
-def doctested(context: Context) -> Verdict:
-    status = appended(
+@std.effect.do
+def doctested(context: Context) -> std.effect.Steps[Verdict, Never]:
+    status = yield from appended(
         context,
         argv=(
             *cargo_of(context),
@@ -1435,7 +1473,7 @@ def doctested(context: Context) -> Verdict:
             f"--test-threads={context.jobs}",
         ),
         log=log_of(context, name="doctest"),
-        env=environment(context, extra=PROPTEST_GATE),
+        env=(yield from environment(context, extra=PROPTEST_GATE)),
     )
     return exited(status, missing=NO_CARGO)
 
@@ -1506,15 +1544,16 @@ def mutation_outcome(
     return outcome
 
 
+@std.effect.do
 def mutants_run(
     context: Context,
     *,
     options: Iterable[str],
     output: Path,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     log = log_of(context, name="mutation")
-    environ = environment(context, extra=PROPTEST_GATE)
-    status = appended(
+    environ = yield from environment(context, extra=PROPTEST_GATE)
+    status = yield from appended(
         context,
         argv=(
             *cargo_of(context),
@@ -1578,18 +1617,21 @@ def mutated(
         case OSError() as error:
             return Verdict(status=Failed(reason=Reason(text=str(error))))
         case output:
-            measured = yield from offload(
-                partial(mutants_run, context, options=options, output=output)
+            measured = yield from mutants_run(
+                context, options=options, output=output
             )
             return measured
 
 
-def unused_dependencies(context: Context) -> Verdict:
+@std.effect.do
+def unused_dependencies(context: Context) -> std.effect.Steps[Verdict, Never]:
     absent = installed(context, MACHETE)
     if absent is not None:
         return absent
     log = log_of(context, name="unused-dependencies")
-    status = appended(context, argv=(*cargo_of(context), "machete"), log=log)
+    status = yield from appended(
+        context, argv=(*cargo_of(context), "machete"), log=log
+    )
     if status == NOT_STARTED:
         return unstarted(logged_text(log))
     return Verdict(status=Passed() if status == 0 else Failed())
@@ -1601,12 +1643,17 @@ def analyzer_of(context: Context) -> Iterator[str]:
     )
 
 
-def indexed(context: Context, *, libraries: OrderedSequence[str]) -> int:
+@std.effect.do
+def indexed(
+    context: Context,
+    *,
+    libraries: OrderedSequence[str],
+) -> std.effect.Steps[int, Never]:
     if not libraries:
         return 0
     settings: Path = context.logs / "rust-analyzer.json"
-    _ = settings.write_text(INDEX_SETTINGS, encoding="utf-8")
-    return appended(
+    yield from kept(settings, text=INDEX_SETTINGS.encode(), mode="truncate")
+    status = yield from appended(
         context,
         argv=(
             *analyzer_of(context),
@@ -1618,28 +1665,26 @@ def indexed(context: Context, *, libraries: OrderedSequence[str]) -> int:
             (context.logs / INDEX).as_posix(),
         ),
         log=log_of(context, name=UNUSED_PUBLIC),
-        env=environment(context),
+        env=(yield from environment(context)),
     )
 
+    return status
 
+
+@std.effect.do
 def public_documents(
     context: Context,
     *,
     libraries: Iterable[str],
-) -> OrderedMapping[str, int]:
-    environ = environment(context)
-    return FrozenOrderedDict(
-        (
-            library,
-            documented(
-                context,
-                environ=environ,
-                library=library,
-                check=UNUSED_PUBLIC,
-            ),
-        )
+    check: str,
+) -> std.effect.Steps[FrozenOrderedDict[str, int], Never]:
+    environ = yield from environment(context)
+    tasks = (
+        documented(context, environ=environ, library=library, check=check)
         for library in libraries
     )
+    documents = yield from std.effect.collected(tasks, at_once=1)
+    return FrozenOrderedDict(documents)
 
 
 def scip_index(
@@ -1700,7 +1745,8 @@ def public_of(
     )
 
 
-def unused_public_items(context: Context) -> Verdict:
+@std.effect.do
+def unused_public_items(context: Context) -> std.effect.Steps[Verdict, Never]:
     absent = installed(context)
     if absent is not None:
         return absent
@@ -1711,11 +1757,13 @@ def unused_public_items(context: Context) -> Verdict:
         case _:
             pass
     libraries = unpublished_libraries(metadata.value)
-    statuses = public_documents(context, libraries=libraries)
+    statuses = yield from public_documents(
+        context, libraries=libraries, check=UNUSED_PUBLIC
+    )
     log = log_of(context, name=UNUSED_PUBLIC)
     stopped = unused_public.stopped(
         statuses,
-        indexed=indexed(context, libraries=libraries),
+        indexed=(yield from indexed(context, libraries=libraries)),
         log=logged_text(log),
     )
     if stopped is not None:
@@ -1745,7 +1793,7 @@ class LibraryStep(Protocol):
         *,
         libraries: OrderedSequence[str],
         selected: OrderedSequence[str],
-    ) -> Verdict: ...
+    ) -> std.effect.Effect[Verdict]: ...
 
 
 RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict.of({
@@ -1768,9 +1816,8 @@ def rule_check(
     libraries = libraries_of(layered)
     match library_verdicts(layered).get(check):
         case None:
-            judge = defer(row.judge)
             action = Whole(
-                run=partial(judge, libraries=libraries, selected=libraries)
+                run=partial(row.judge, libraries=libraries, selected=libraries)
             )
         case verdict:
             action = verdict
@@ -1899,7 +1946,7 @@ def checks(context: Context) -> FrozenList[Check]:
         standard=STANDARD_POLICY,
     )
     scan = partial(
-        defer(scanning.scanned),
+        scanning.scanned,
         scans=rule_scans,
         policy=scanning.ScanPolicy(allowed=allowed_macro),
     )
@@ -1932,7 +1979,7 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="lint",
-            run=defer(linted),
+            run=linted,
             checkers=checkers_of(linted),
             units=LINT,
             options=CheckOptions(toolchain=Toolchain.PINNED),
@@ -1949,7 +1996,7 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="test",
-            run=partial(defer(nextested), check="test"),
+            run=partial(nextested, check="test"),
             checkers=checkers_of(nextested),
             units=CRATES,
             tools=FrozenList(("NEXTEST",)),
@@ -1961,7 +2008,7 @@ def checks(context: Context) -> FrozenList[Check]:
             (
                 Check(
                     name="doctest",
-                    run=Whole(run=defer(doctested)),
+                    run=Whole(run=doctested),
                     checkers=checkers_of(doctested),
                     units=CRATES,
                     options=CheckOptions(
@@ -1991,13 +2038,13 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="unused-dependencies",
-            run=Whole(run=defer(unused_dependencies)),
+            run=Whole(run=unused_dependencies),
             checkers=checkers_of(unused_dependencies),
             tools=FrozenList(("CARGO_MACHETE",)),
         ),
         Check(
             name=UNUSED_PUBLIC,
-            run=Whole(run=defer(unused_public_items)),
+            run=Whole(run=unused_public_items),
             checkers=checkers_of(unused_public_items),
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
@@ -2066,12 +2113,13 @@ def taught(_standards: str) -> Teaching:
     return replace(found, guided=GUIDED)
 
 
+@std.effect.do
 def exploration(
     context: Context,
     /,
     *,
     targets: OrderedSequence[str],
-) -> Command | None:
+) -> std.effect.Steps[Command | None, Never]:
     if not (context.project / MANIFEST).is_file():
         return None
     profile = PROPTEST_EXPLORE | FrozenOrderedDict.of({
@@ -2086,7 +2134,7 @@ def exploration(
             "--",
             *targets,
         )),
-        env=environment(context, extra=profile),
+        env=(yield from environment(context, extra=profile)),
         cwd=context.project.as_posix(),
     )
 

@@ -6,7 +6,8 @@ from standards_testkit.helpers import pin_files
 from standards_testkit.runner import FakeLanguage, Loaders, loadable
 from standards_testkit.worktrees import repository, tracked, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok, Result
+from std.effect import Effect, settled
+from std.result import Err, Ok
 from std.schema import Malformed
 
 from checks.base.exceptions import RuleId
@@ -146,9 +147,9 @@ def bracketed(
     *,
     path: PurePosixPath,
     text: str,
-) -> Result[str, Malformed]:
+) -> Effect[str, Malformed]:
     shaped = text.replace(" = 1", " = (1)")
-    return Ok(shaped if path.name == "examples.md" else text)
+    return settled(Ok(shaped if path.name == "examples.md" else text))
 
 
 def refused(
@@ -157,8 +158,9 @@ def refused(
     *,
     path: PurePosixPath,
     text: str,
-) -> Result[str, Malformed]:
-    return Err(Malformed(message=f"{path} would not format ({len(text)})"))
+) -> Effect[str, Malformed]:
+    failure = Malformed(message=f"{path} would not format ({len(text)})")
+    return settled(Err(failure))
 
 
 BRACKETED: Final = Formatter(

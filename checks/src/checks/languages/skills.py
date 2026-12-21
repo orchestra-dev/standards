@@ -1,9 +1,10 @@
 from dataclasses import field, replace
 from functools import partial, reduce
 from pathlib import Path, PurePosixPath
-from typing import Final, final
+from typing import Final, Never, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.effect
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -12,7 +13,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
-from std.result import Err, Ok, Result, Steps, collected, do
+from std.result import Err, Ok, Result, Steps, do, value
 from std.schema import Malformed
 lazy from std.collections import OrderedSet
 
@@ -24,7 +25,7 @@ from checks.base.guidance import SKILLS, Guided, Reach, generated
 from checks.base.sides import Language
 from checks.base.values import Outcome, Verdict
 from checks.languages.checkout import tracked_paths, unworked, worktree_step
-from checks.languages.judging import checkers_of, exceptions_at, ruled, text_of
+from checks.languages.judging import checkers_of, exceptions_at, judged, text_of
 from checks.languages.rule_files import (
     configured_files,
     grammar_of,
@@ -45,7 +46,7 @@ from checks.plan.skills import (
 )
 from checks.plan.units import WHOLE
 from checks.rules.repository.guidance import GUIDED
-from checks.runtime.runner import defer
+from checks.runtime.adapters import offload
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.pins import PinName
@@ -314,43 +315,41 @@ def reads_of(teaching: Teaching) -> Iterator[Path]:
 
 
 def formatted_by(
-    done: Result[str, Malformed],
+    done: std.effect.Effect[str, Malformed],
     formatter: Formatter,
     *,
     path: PurePosixPath,
     context: Context,
-) -> Result[str, Malformed]:
-    match done:
-        case Ok(text):
-            return formatter.format(context, path=path, text=text)
-        case _:
-            return done
+) -> std.effect.Effect[str, Malformed]:
+    def apply(text: str) -> std.effect.Effect[str, Malformed]:
+        return formatter.format(context, path=path, text=text)
+
+    return done >> apply
 
 
+@std.effect.do
 def formatted(
     path: PurePosixPath,
     *,
     text: str,
     found: Taught,
     context: Context,
-) -> Result[tuple[PurePosixPath, str], Malformed]:
-    match done := reduce(
+) -> std.effect.Steps[tuple[PurePosixPath, str], Malformed]:
+    initial: std.effect.Effect[str, Malformed] = std.effect.settled(Ok(text))
+    shaped = yield from reduce(
         partial(formatted_by, path=path, context=context),
         found.formatters,
-        Ok[str, Malformed](text),
-    ):
-        case Ok(shaped):
-            return Ok((path, shaped))
-        case _:
-            return Err(done.error)
+        initial,
+    )
+    return path, shaped
 
 
 def wanted(
     found: Taught,
     *,
     context: Context,
-) -> Result[FrozenOrderedDict[PurePosixPath, str], Malformed]:
-    match texts := collected(
+) -> std.effect.Effect[FrozenOrderedDict[PurePosixPath, str], Malformed]:
+    texts = (
         formatted(path, text=text, found=found, context=context)
         for skill in skills.skills(
             found.sources,
@@ -358,11 +357,11 @@ def wanted(
             settings=found.settings,
         )
         for path, text in skills.rendered(skill).items()
-    ):
-        case Ok(pairs):
-            return Ok(FrozenOrderedDict(pairs))
-        case _:
-            return Err(texts.error)
+    )
+    return (
+        std.effect.collected(texts, at_once=1)
+        >> FrozenOrderedDict[PurePosixPath, str]
+    )
 
 
 def committed(
@@ -441,40 +440,39 @@ def skills_taught(
     )
 
 
-def skills_drifted(
+@std.effect.effect
+async def skills_drifted(
     context: Context,
     *,
     loaders: OrderedMapping[str, Loader],
-) -> Verdict:
+) -> Result[Verdict, Never]:
     match context.snapshot:
         case Err(error):
-            return unworked(error)
+            return Ok(unworked(error))
         case returned:
             taken = returned.value
-    contents = committed(
+    reads = partial(
+        committed,
         context.project,
         paths=(entry.path for entry in project(taken)),
     )
-    return ruled(
-        context,
-        check=SKILLS_CHECK,
-        judge=partial(
-            skills_judged,
-            context=context,
-            loaders=loaders,
-            committed=contents,
-        ),
+    contents = value(await offload(reads))
+    result = await skills_judged(
+        context=context, loaders=loaders, committed=contents
+    )
+    return await offload(
+        partial(judged, context, check=SKILLS_CHECK, result=result)
     )
 
 
-@do
+@std.effect.do
 def skills_judged(
     *,
     context: Context,
     loaders: OrderedMapping[str, Loader],
     committed: OrderedMapping[PurePosixPath, str],
-) -> Steps[Outcome, Malformed]:
-    found = yield from skills_taught(context, loaders=loaders)
+) -> std.effect.Steps[Outcome, Malformed]:
+    found = yield from offload(partial(skills_taught, context, loaders=loaders))
     expected = yield from wanted(found, context=context)
     return drifted(expected, committed=committed)
 
@@ -492,12 +490,11 @@ def skills_check(
             tools = FrozenList(
                 formatter.pin for formatter in loaded.value.formatters
             )
-    drift = defer(skills_drifted)
     return Check(
         name=SKILLS_CHECK,
         run=worktree_step(
             context,
-            step=partial(drift, loaders=loaders),
+            step=partial(skills_drifted, loaders=loaders),
         ),
         checkers=checkers_of(skills_drifted),
         units=WHOLE,

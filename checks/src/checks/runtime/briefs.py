@@ -6,9 +6,9 @@ lazy from collections.abc import Iterable
 import std.files
 from std.codec import Json, Utf8
 from std.collections import FrozenList
-from std.effect import effect
+from std.effect import Steps, do, effect
 from std.record import record
-from std.result import Err, Ok, Result, Steps, do, value
+from std.result import Err, Ok, Result, value
 from std.runtime import run
 from std.schema import Malformed, keyed, pascal
 
@@ -54,13 +54,14 @@ class Response:
     record: IssueRecord
 
 
+@do
 def home(
     shell: Shell,
     *,
     words: Iterable[str],
     data: bytes | None = None,
-) -> Result[str, Malformed]:
-    completed = shell.tools.run(
+) -> Steps[str, Malformed]:
+    completed = yield from shell.tools.run(
         Invocation(
             argv=FrozenList(("home", *words)),
             cwd=str(shell.folder),
@@ -74,12 +75,13 @@ def home(
             .decode(errors="replace")
             .strip()
         )
-        return Err(
+        yield from Err(
             Malformed(
                 message=f"Home failed with status {completed.status}. {detail}"
             )
         )
-    return Utf8.parse(completed.stdout)
+    text = yield from Utf8.parse(completed.stdout)
+    return text
 
 
 @do
@@ -141,8 +143,7 @@ def deliver(
         blocks=FrozenList((Block(prose=Prose(text=brief.text)),)),
     )
     encoded = yield from Json(Canvas, preserve_type=False).render(data)
-    publish = placed(output, content=brief.markdown.encode())
-    yield from run(publish, core_limit=1)
+    yield from placed(output, content=brief.markdown.encode())
     _ = yield from home(
         shell,
         words=("canvas", "put", ticket.project, ticket.issue, brief.name),
@@ -162,7 +163,7 @@ def issued(shell: Shell, *, command: options.Brief) -> Steps[None, Malformed]:
 
 
 def written(shell: Shell, *, command: options.Brief) -> int:
-    match issued(shell, command=command):
+    match run(issued(shell, command=command), core_limit=1):
         case Err(problem):
             _ = shell.tell(f"checks brief: {problem.message}\n")
             return 2

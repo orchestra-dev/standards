@@ -14,11 +14,12 @@ from checks.plan.declaration import (
     ProgramLookup,
 )
 from checks.plan.selection import Selection
-from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.runner import defer
 from librarian.shell import application
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.result import value
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import GIT, PINS, ok
@@ -102,7 +103,9 @@ def test_a_fake_language_declares_its_checks_and_names_its_folders(
         FakeLanguage(declared=FrozenList()).toolchain(context)
         == f"toolchain with {len(PINS.versions())} pins"
     )
-    assert [found.name for found in completed(fake.checks(context))] == [
+    assert [
+        found.name for found in value(fake.checks(context) > runtime.run)
+    ] == [
         "lint",
         f"made-{len(PINS.versions())}",
     ]
@@ -172,15 +175,20 @@ def test_the_fake_tools_print_the_command_and_its_first_path(
     tools = fake_tools(work / "logs")
     paths = f"/first{pathsep}/second"
     passed = invocation(work, "pass", "--quiet", PATH=paths, EXTRA="more")
-    assert tools.run(passed) == Finished(
+    assert value(tools.run(passed) > runtime.run) == Finished(
         status=0,
         stdout=b"pass --quiet\n/first\nmore\n",
     )
-    assert tools.run(invocation(work, "fail")) == Finished(
+    assert value(tools.run(invocation(work, "fail")) > runtime.run) == Finished(
         status=1,
         stdout=b"fail\n\n\n",
     )
-    assert tools.run(invocation(work, "edit", "app.py")).status == 0
+    assert (
+        value(
+            tools.run(invocation(work, "edit", "app.py")) > runtime.run
+        ).status
+        == 0
+    )
     assert read(work / "project/app.py") == "VALUE = 1\n# edited\n"
     assert calls(work) == ("pass", "fail", "edit")
     assert calls(work) == ()

@@ -18,7 +18,7 @@ from std import result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, Scope, settled
 from std.files import FileKind, file_kind, file_stat, temp_directory
-from std.result import Err, FailureError, Ok, raised
+from std.result import Err, Ok
 from std.schema import Malformed
 from std.stream import each
 lazy from checks.base.git_index import Snapshot
@@ -86,7 +86,7 @@ def metadata(
     options: Iterable[str],
 ) -> Effect[WorkspaceFields, Malformed]:
     command = metadata_command(cargo, options=options)
-    return offload(partial(invoked, context, argv=command)) >> cargo_metadata
+    return invoked(context, argv=command) >> cargo_metadata
 
 
 @std.effect.do
@@ -186,31 +186,43 @@ def external_files(
     return files
 
 
+@std.effect.do
+def compiler_input(
+    command: OrderedSequence[str],
+    *,
+    context: Context,
+) -> std.effect.Steps[Input, Malformed | UnicodeDecodeError]:
+    found = yield from invoked(context, argv=command)
+    if found.status or not found.stdout.strip():
+        yield from Err(Malformed(message=f"failed compiler probe {command}"))
+    text = yield from utf8(found.stdout)
+    return Input(kind="compiler", name=" ".join(command), value=text)
+
+
 def compiler_inputs(
     context: Context,
     *,
     cargo: OrderedSequence[str],
-) -> Iterator[Input]:
-    for command in (
+) -> Effect[FrozenList[Input], Malformed | UnicodeDecodeError]:
+    commands = (
         rustup("rustc", "-vV"),
         rustup("cargo", "--version"),
-        ("rustup", "component", "list", "--toolchain", NIGHTLY, "--installed"),
+        FrozenList((
+            "rustup",
+            "component",
+            "list",
+            "--toolchain",
+            NIGHTLY,
+            "--installed",
+        )),
         *(
-            (("rustc", "-vV"), ("cargo", "--version"))
+            (FrozenList(("rustc", "-vV")), FrozenList(("cargo", "--version")))
             if cargo != rustup("cargo")
             else ()
         ),
-    ):
-        found = invoked(context, argv=command)
-        if found.status or not found.stdout.strip():
-            raise FailureError(
-                error=Malformed(message=f"failed compiler probe {command}")
-            )
-        yield Input(
-            kind="compiler",
-            name=" ".join(command),
-            value=raised(utf8(found.stdout)),
-        )
+    )
+    probe = partial(compiler_input, context=context)
+    return std.effect.collected(map(probe, commands), at_once=1)
 
 
 def path_name(path: Path, *, root: Path, scratch: Path) -> str:
@@ -219,14 +231,14 @@ def path_name(path: Path, *, root: Path, scratch: Path) -> str:
     return Path(relpath(path, root)).as_posix()
 
 
-@result.catching(OSError, UnicodeError, FailureError, ValueError)
+@result.catching(OSError, UnicodeError, ValueError)
 def key_in(
     scratch: Path,
     *,
     context: Context,
     taken: Snapshot,
     files: Iterable[Path],
-    cargo: OrderedSequence[str],
+    compiler: OrderedSequence[Input],
 ) -> Key:
     root = taken.root
     return Key(
@@ -241,7 +253,7 @@ def key_in(
                     for entry in taken.worktree
                 ),
                 *environment(context),
-                *compiler_inputs(context, cargo=cargo),
+                *compiler,
                 *(
                     Input(
                         kind="config",
@@ -261,9 +273,7 @@ def prepared(
     *,
     context: Context,
     taken: Snapshot,
-) -> std.effect.Steps[
-    Key, Malformed | OSError | UnicodeError | FailureError | ValueError
-]:
+) -> std.effect.Steps[Key, Malformed | OSError | UnicodeError | ValueError]:
     cargo = yield from cargo_command(context)
     dependencies = yield from external_dependencies(
         context, scratch=scratch, cargo=cargo
@@ -279,6 +289,7 @@ def prepared(
         *(path for group in external for path in group),
         *(path for path in configs if path is not None),
     ))
+    compiler = yield from compiler_inputs(context, cargo=cargo)
     key = yield from offload(
         partial(
             key_in,
@@ -286,7 +297,7 @@ def prepared(
             context=context,
             taken=taken,
             files=files,
-            cargo=cargo,
+            compiler=compiler,
         )
     )
     return key

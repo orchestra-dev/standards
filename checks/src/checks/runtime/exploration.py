@@ -1,11 +1,12 @@
 from pathlib import Path
-from typing import Final
-lazy from collections.abc import Callable
+from typing import Final, Never
 
+from std.effect import Effect, Steps, do
 from std.result import Err, catching
 
 from checks.plan.budget import OverBudgetError
 from checks.plan.declaration import Invocation, MergedStreams
+from checks.runtime.adapters import completed
 from checks.runtime.budget import bounded
 lazy from checks.plan.declaration import Command, Context, Finished
 lazy from checks.plan.host import Write
@@ -15,42 +16,44 @@ EXPIRED: Final = 124
 USAGE: Final = 2
 
 
+@do
 def launched(
-    command: Command,
+    command: Effect[Command | None],
     *,
     context: Context,
     log: Path,
-    seconds: int,
-) -> Finished:
-    with bounded(seconds):
-        return context.tools.run(
-            Invocation(
-                argv=command.argv,
-                cwd=command.cwd,
-                env=context.environment | command.env,
-                streams=MergedStreams(),
-                output=str(log),
-            )
+) -> Steps[Finished | None, Never]:
+    planned = yield from command
+    if planned is None:
+        return None
+    done = yield from context.tools.run(
+        Invocation(
+            argv=planned.argv,
+            cwd=planned.cwd,
+            env=context.environment | planned.env,
+            streams=MergedStreams(),
+            output=str(log),
         )
+    )
+    return done
 
 
 @catching(OverBudgetError, OSError)
 def attempted(
     context: Context,
     *,
-    command: Callable[[], Command | None],
+    command: Effect[Command | None],
     log: Path,
     seconds: int,
 ) -> Finished | None:
-    if planned := command():
-        return launched(planned, context=context, log=log, seconds=seconds)
-    return None
+    with bounded(seconds):
+        return completed(launched(command, context=context, log=log))
 
 
 def run(
     context: Context,
     *,
-    command: Callable[[], Command | None],
+    command: Effect[Command | None],
     seconds: int,
     write: Write,
 ) -> int:

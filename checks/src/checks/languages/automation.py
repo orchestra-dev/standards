@@ -1,8 +1,10 @@
 from dataclasses import replace
+from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import Final, Never
 lazy from collections.abc import Iterable
 
+import std.effect
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Steps, do
 from std.schema import Malformed
@@ -21,8 +23,9 @@ from checks.plan.declaration import Check, Whole
 from checks.plan.units import WHOLE, config_names
 from checks.plan.verdicts import FAILED, NOT_STARTED
 from checks.rules.repository import workflows
-from checks.runtime.process import captured
-from checks.runtime.runner import defer, log_of
+from checks.runtime.adapters import offload
+from checks.runtime.process import captured, kept
+from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
 lazy from checks.plan.declaration import Context
 
@@ -57,9 +60,15 @@ FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
 ERRORS_AS_JSON: Final = "{{range $err := .}}{{json $err}}\\n{{end}}"
 
 
-def fetch(context: Context, *, name: str, pin: PinName) -> Verdict | None:
+@std.effect.do
+def fetch(
+    context: Context,
+    *,
+    name: str,
+    pin: PinName,
+) -> std.effect.Steps[Verdict | None, Never]:
     pinned = context.pins.version(pin)
-    status = captured(
+    status = yield from captured(
         context,
         argv=("uvx", "-q", "--from", f"{name}-py=={pinned}", name, "--version"),
         output=context.logs / f"{name}.version",
@@ -79,25 +88,21 @@ def fetch(context: Context, *, name: str, pin: PinName) -> Verdict | None:
     return None
 
 
+@std.effect.do
 def linted(
     context: Context,
     *,
     paths: Iterable[PurePosixPath],
-) -> str | Verdict:
-    unfetched = next(
-        (
-            stopped
-            for name, pin in FETCHED.items()
-            if (stopped := fetch(context, name=name, pin=pin)) is not None
-        ),
-        None,
-    )
-    if unfetched is not None:
-        return unfetched
+) -> std.effect.Steps[str | Verdict, Never]:
+    for name, pin in FETCHED.items():
+        if (
+            failure := (yield from fetch(context, name=name, pin=pin))
+        ) is not None:
+            return failure
     config: Path = context.logs / "actionlint.yaml"
     errors: Path = context.logs / "actionlint.jsonl"
-    _ = config.write_bytes(b"")
-    status = captured(
+    yield from kept(config, text=b"", mode="truncate")
+    status = yield from captured(
         context,
         argv=(
             "uvx",
@@ -118,15 +123,17 @@ def linted(
         output=errors,
         log=log_of(context, name="workflows"),
     )
-    found = errors.read_bytes().decode()
+    data = yield from offload(errors.read_bytes)
+    found = data.decode()
     if workflows.actionlint_failed(status, errors=found):
         return FAILED
     return found
 
 
-def actionlint(context: Context) -> Verdict:
+@std.effect.do
+def actionlint(context: Context) -> std.effect.Steps[Verdict, Never]:
     paths = listed(context.snapshot, globs=WORKFLOWS)
-    found = linted(context, paths=paths) if paths else ""
+    found = (yield from linted(context, paths=paths)) if paths else ""
     match found:
         case Verdict():
             return found
@@ -149,14 +156,17 @@ def actionlint(context: Context) -> Verdict:
         )
         return outcome
 
-    return ruled(context, check="workflows", judge=workflow_outcome)
+    verdict = yield from offload(
+        partial(ruled, context, check="workflows", judge=workflow_outcome)
+    )
+    return verdict
 
 
 def workflow(context: Context) -> Check:
     steps = listed(context.snapshot, globs=STEP_FILES)
     return Check(
         name="workflows",
-        run=Whole(run=defer(actionlint)) if steps else NO_WORKFLOWS,
+        run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
         checkers=checkers_of(actionlint),
         tools=FrozenList(FETCHED.values()),
         units=replace(

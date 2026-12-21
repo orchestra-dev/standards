@@ -1,13 +1,13 @@
 from pathlib import Path, PurePosixPath
+from typing import Never
 
 from standards_testkit.fakes import Spy
 from standards_testkit.runner import indexed, recorded, run_fake, write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.effect import settled
-from std.result import Ok
+from std.effect import Steps, do
 
 from checks.base.values import Passed, Verdict
-from checks.plan.declaration import Check, CheckWork, Invocation
+from checks.plan.declaration import Check, Invocation
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerCase, Units
 from checks.runtime import pytest_audit
@@ -28,14 +28,15 @@ def test_a_success_without_the_requested_read_trail_cannot_be_reused(
     )
     requests = Spy[str]()
 
+    @do
     def tried(
         context: Context,
         *,
         selected: OrderedSequence[str],
-    ) -> CheckWork:
+    ) -> Steps[Verdict, Never]:
         assert selected
         assert context.audit_pytest is not None
-        finished = context.audit_pytest(
+        finished = yield from context.audit_pytest(
             Invocation(
                 argv=FrozenList(("python", "-m", "pytest")),
                 cwd=str(context.project),
@@ -44,7 +45,7 @@ def test_a_success_without_the_requested_read_trail_cannot_be_reused(
         )
         assert finished.status == 0
         requests.record(finished.stdout.decode())
-        return settled(Ok(Verdict(status=Passed())))
+        return Verdict(status=Passed())
 
     check = Check(
         name="test",

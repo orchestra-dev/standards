@@ -40,7 +40,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Scope, Steps, do
+from std.effect import Effect, Scope, Steps, do
 from std.files import temp_directory
 from std.record import record
 from std.result import Ok, Result, value
@@ -108,7 +108,7 @@ def watched(work: Path) -> tuple[Tools, Spy[Invocation]]:
     tools = fake_tools(work / "logs")
     seen = Spy[Invocation]()
 
-    def keeping(given: Invocation) -> Finished:
+    def keeping(given: Invocation) -> Effect[Finished]:
         seen.record(given)
         return tools.run(given)
 

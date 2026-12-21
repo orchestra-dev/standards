@@ -54,10 +54,12 @@ class RecordingRun:
     arguments: FrozenList[str]
     log: Path
 
-    def called(self, *, output: Path | None = None) -> int:
+    @do
+    def called(self, *, output: Path | None = None) -> Steps[int, Never]:
         if output is None:
-            return self.tree.pytest(self.arguments, log=self.log).status
-        return self.tree.pytest(
+            done = yield from self.tree.pytest(self.arguments, log=self.log)
+            return done.status
+        done = yield from self.tree.pytest(
             ("-p", PLUGIN, *self.arguments),
             log=self.log,
             paths=(Path(__file__).parent.parent.parent,),
@@ -66,7 +68,8 @@ class RecordingRun:
                 RECORDING_TREE: str(self.tree.run.root),
                 RECORDING_OUTPUT: str(output),
             }),
-        ).status
+        )
+        return done.status
 
 
 @do
@@ -78,10 +81,10 @@ def run_recording(
     stamp: str,
 ) -> Steps[int, Never]:
     if staged is None:
-        status = yield from offload(request.called)
+        status = yield from request.called()
         return status
     output = staged / "recording.json"
-    recorded = yield from offload(partial(request.called, output=output))
+    recorded = yield from request.called(output=output)
     if (
         recorded == 0
         and (yield from regular(output))
@@ -110,7 +113,7 @@ def recording_run(
         stamp is None
         or (yield from offload(partial(stamp_now, context))) != stamp
     ):
-        status = yield from offload(request.called)
+        status = yield from request.called()
         return status
     destination = witness_of(context, stamp=stamp)
     parent = destination.parent

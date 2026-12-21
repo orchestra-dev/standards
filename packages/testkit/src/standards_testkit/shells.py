@@ -18,6 +18,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
+from std.effect import Effect, settled
+from std.result import Ok
 lazy from checks.plan.declaration import Check, Invocation, ProgramLookup
 lazy from checks.plan.package import Loader
 lazy from librarian.core.hermetic import RunnerProfile
@@ -51,7 +53,10 @@ def cache_at(folder: Path) -> FrozenOrderedDict[str, str]:
 
 
 def faked(run: Faked, *missing: str) -> Tools:
-    return Tools(run=run, locate=located(*missing))
+    def execute(request: Invocation) -> Effect[Finished]:
+        return settled(Ok(request)) >> run
+
+    return Tools(run=execute, locate=located(*missing))
 
 
 def printed(text: str = "", *, status: int = 0) -> Faked:
@@ -62,7 +67,8 @@ def printed(text: str = "", *, status: int = 0) -> Faked:
 
 
 VERSION_LINE: Final = " ".join(PINS.versions().values())
-AT_PINS: Final = faked(printed(VERSION_LINE))
+PINNED: Final = printed(VERSION_LINE)
+AT_PINS: Final = faked(PINNED)
 
 
 def context(

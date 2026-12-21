@@ -18,7 +18,13 @@ from standards_testkit.runner import (
     loadable,
     recorded_in,
 )
-from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
+from standards_testkit.shells import (
+    PINNED,
+    cache_at,
+    faked,
+    printed,
+    shell,
+)
 from standards_testkit.worktrees import tracked, with_origin
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err
@@ -47,7 +53,7 @@ ABSENT: Final = FrozenList(("no-such-program-of-checks",))
 ELAPSED: Final = (
     "checks run: 0.00s elapsed, within the 300s target (report only)\n"
 )
-TOOLS: Final = faked(AT_PINS.run, *ABSENT)
+TOOLS: Final = faked(PINNED, *ABSENT)
 
 
 KNOWN: Final[Loaders] = FrozenOrderedDict(
@@ -107,7 +113,7 @@ def test_an_entry_point_that_is_no_package_stops_the_run(
 
 def placed(invocation: Invocation) -> Finished:
     if invocation.argv != ("lint",):
-        return AT_PINS.run(invocation)
+        return PINNED(invocation)
     pinned = invocation.env.get("UV_PYTHON")
     return Finished(status=0, stdout=f"{invocation.cwd} {pinned}\n".encode())
 

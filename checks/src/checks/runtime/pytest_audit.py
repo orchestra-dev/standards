@@ -1,18 +1,21 @@
 from concurrent.futures import Future
 from dataclasses import field, replace
+from functools import partial
 from pathlib import Path
-from typing import Final, final
+from typing import Final, Never, final
 
 from librarian.core.holds import Commit
 from librarian.core.units import TestCase
 from librarian.shell.pytest_audit import PytestRun
 from std.collections import FrozenList
+from std.effect import Steps, do
 from std.record import stateful
 lazy from librarian.core.units import Unit
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import AuditResult
 lazy from std.collections import OrderedSequence
 
+from checks.runtime.adapters import offload
 lazy from checks.plan.declaration import Finished, Invocation, Launch
 lazy from checks.plan.selection import Scoped
 lazy from checks.plan.units import Keyed
@@ -31,11 +34,16 @@ class Pending:
     run: Launch
     execution: Future[PytestRun] = field(default_factory=Future)
 
-    def launch(self, invocation: Invocation) -> Finished:
-        request = self.keys.pytest.prepare_audit(
-            self.units, root=Path(invocation.cwd), directory=self.directory
+    @do
+    def launch(self, invocation: Invocation) -> Steps[Finished, Never]:
+        prepare = partial(
+            self.keys.pytest.prepare_audit,
+            self.units,
+            root=Path(invocation.cwd),
+            directory=self.directory,
         )
-        done = self.run(
+        request = yield from offload(prepare)
+        done = yield from self.run(
             replace(
                 invocation,
                 argv=invocation.argv + ARGUMENTS,

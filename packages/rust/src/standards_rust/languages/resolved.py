@@ -145,14 +145,24 @@ def rustup(*argv: str) -> FrozenList[str]:
     return FrozenList(("rustup", "run", NIGHTLY, *argv))
 
 
-def logged(context: Context, *, argv: Iterable[str]) -> Finished:
-    result = invoked(context, argv=argv)
-    kept(log_of(context, name=CHECK), text=result.stderr)
+@std.effect.do
+def logged(
+    context: Context,
+    *,
+    argv: Iterable[str],
+) -> std.effect.Steps[Finished, Never]:
+    result = yield from invoked(context, argv=argv)
+    yield from kept(log_of(context, name=CHECK), text=result.stderr)
     return result
 
 
-def compile_driver(context: Context, *, binary: Path) -> Verdict | None:
-    compiler = logged(context, argv=rustup("rustc", "-vV"))
+@std.effect.do
+def compile_driver(
+    context: Context,
+    *,
+    binary: Path,
+) -> std.effect.Steps[Verdict | None, Never]:
+    compiler = yield from logged(context, argv=rustup("rustc", "-vV"))
     if (
         compiler.status
         or f"commit-hash: {COMMIT}" not in compiler.stdout.decode().splitlines()
@@ -161,14 +171,16 @@ def compile_driver(context: Context, *, binary: Path) -> Verdict | None:
             f"Standards resolved analysis needs rustc {NIGHTLY} at {COMMIT}",
             fix=f"rustup toolchain install {NIGHTLY} --component rustc-dev,llvm-tools-preview",
         )
-    root = logged(context, argv=rustup("rustc", "--print", "sysroot"))
+    root = yield from logged(
+        context, argv=rustup("rustc", "--print", "sysroot")
+    )
     if root.status:
         return failed(
             "resolved analysis could not find the pinned compiler sysroot"
         )
     library = Path(root.stdout.decode().strip()) / "lib"
     with as_file(files(PACKAGE) / SOURCES) as sources:
-        built = build_driver(
+        built = yield from build_driver(
             context, source=sources / "main.rs", binary=binary, library=library
         )
     if built.status:
@@ -185,7 +197,7 @@ def build_driver(
     source: Path,
     binary: Path,
     library: Path,
-) -> Finished:
+) -> Effect[Finished]:
     command = rustup(
         "rustc",
         "--edition=2024",
@@ -284,14 +296,15 @@ def lock_options(lock: Path, *, scratch: Path) -> FrozenList[str]:
     ))
 
 
+@std.effect.do
 def check_compiler(
     context: Context,
     *,
     cargo: OrderedSequence[str],
-) -> Verdict | None:
+) -> std.effect.Steps[Verdict | None, Never]:
     if cargo == rustup("cargo"):
         return None
-    compiler = logged(context, argv=("rustc", "-vV"))
+    compiler = yield from logged(context, argv=("rustc", "-vV"))
     if (
         compiler.status
         or f"commit-hash: {COMMIT}" not in compiler.stdout.decode().splitlines()
@@ -347,16 +360,17 @@ def create_directory(directory: Path) -> Effect[None, OSError]:
     return directory >> std.files.ensured_directory
 
 
+@std.effect.do
 def cargo_check(
     context: Context,
     *,
     build: Build,
     directory: Path,
     features: OrderedSequence[str],
-) -> Finished:
+) -> std.effect.Steps[Finished, Never]:
     evidence = directory / "evidence"
     target = directory / "target"
-    result = invoked(
+    result = yield from invoked(
         context,
         argv=(
             *build.cargo,
@@ -379,11 +393,11 @@ def cargo_check(
             mode=build.mode,
         ),
     )
-    kept(log_of(context, name=CHECK), text=result.stderr)
-    kept(
+    yield from kept(log_of(context, name=CHECK), text=result.stderr)
+    yield from kept(
         context.logs / f"{CHECK}-{directory.name}.jsonl",
         text=result.stdout,
-        mode="wb",
+        mode="truncate",
     )
     return result
 
@@ -575,14 +589,11 @@ def verified(
     yield from create_directory(directory / "evidence").failing_as(
         filesystem_error
     )
-    finished = yield from offload(
-        partial(
-            cargo_check,
-            context,
-            build=build,
-            directory=directory,
-            features=features,
-        )
+    finished = yield from cargo_check(
+        context,
+        build=build,
+        directory=directory,
+        features=features,
     )
     emitted = yield from decoded_reports(directory, project=context.project)
     if finished.status:
@@ -612,7 +623,7 @@ def workspace_reports(
     mode: AnalysisMode,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
     command = metadata_command(cargo, options=("--no-deps",))
-    viewed = yield from offload(partial(logged, context, argv=command))
+    viewed = yield from logged(context, argv=command)
     workspace = yield from cargo_metadata(viewed)
     lock = yield from cargo_lock(workspace, scratch=scratch).failing_as(
         filesystem_error
@@ -682,13 +693,9 @@ def analysed(
     scratch = yield from analysis_directory()
     binary = scratch / "standards-rust-driver"
     cargo = yield from cargo_command(context).failing_as(filesystem_error)
-    if failure := (
-        yield from offload(partial(check_compiler, context, cargo=cargo))
-    ):
+    if failure := (yield from check_compiler(context, cargo=cargo)):
         return failure
-    if unavailable := (
-        yield from offload(partial(compile_driver, context, binary=binary))
-    ):
+    if unavailable := (yield from compile_driver(context, binary=binary)):
         return unavailable
     result = yield from workspace_reports(
         context, binary=binary, cargo=cargo, scratch=scratch, mode=mode

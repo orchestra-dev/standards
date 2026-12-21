@@ -5,7 +5,7 @@ from itertools import chain
 from json import dumps
 from pathlib import Path, PurePosixPath
 from time import monotonic
-from typing import Final, Protocol, final
+from typing import Final, Never, Protocol, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
@@ -25,6 +25,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.effect import Steps, do
 lazy from checks.base.pins import PinName, Pins
 
 from standards_testkit.catalogued import NO_RECORDS, Recorded
@@ -131,8 +132,9 @@ class Watch:
         self.watched = tools
         self.seen = FrozenList[tuple[FrozenList[str], Finished]]()
 
-    def run(self, invocation: Invocation) -> Finished:
-        done = self.watched.run(invocation)
+    @do
+    def run(self, invocation: Invocation) -> Steps[Finished, Never]:
+        done = yield from self.watched.run(invocation)
         names = FrozenList(named((*invocation.argv, invocation.output)))
         self.seen += ((names, done),)
         return done
