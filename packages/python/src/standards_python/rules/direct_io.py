@@ -757,14 +757,36 @@ SPAWNS: Final = FrozenOrderedSet(("os.posix_spawn", "os.posix_spawnp"))
 FLOCK: Final = "fcntl.flock"
 UNLOCK: Final = "fcntl.LOCK_UN"
 THREAD_START: Final = "threading.Thread.start"
+UNLOCK_DESCRIPTOR: Final = (
+    "unlock the same descriptor with `fcntl.LOCK_UN` in the context manager's"
+    " `finally` block"
+)
+CLOSE_CONNECTION: Final = (
+    "use `with contextlib.closing(sqlite3.connect(...))` for explicit ownership."
+    " A transaction alone leaves the connection open"
+)
 CLEANUP: Final = FrozenOrderedDict.of({
     DIRECTORY: runtime_inputs.SCRATCH.note,
-    FLOCK: "use `locked[exclusive()](body)` from `std.files` or unlock the same descriptor with `fcntl.LOCK_UN` in the context manager's `finally` block",
+    FLOCK: f"use `locked[exclusive()](body)` from `std.files` or {UNLOCK_DESCRIPTOR}",
     THREAD_START: "compose the work with `std.effect` so its owner waits for it to finish",
+    **FrozenOrderedDict((name, SPAWN_GUIDANCE) for name in SPAWNS),
+})
+RUNTIME_CLEANUP: Final = FrozenOrderedDict.of({
+    DIRECTORY: (
+        "yield the directory from a context manager and remove the same"
+        " directory with `shutil.rmtree` in its `finally` block"
+    ),
+    FLOCK: f"{UNLOCK_DESCRIPTOR} or close the owning descriptor there",
+    THREAD_START: "keep the thread handle and `join` it before its owner exits",
+    SQLITE: CLOSE_CONNECTION,
+    "subprocess.Popen": (
+        "start the child in a `with` block. On cancellation, stop and reap"
+        " the child before leaving the block"
+    ),
     **FrozenOrderedDict(
         (
             name,
-            SPAWN_GUIDANCE,
+            "keep the child PID and reap that child with `os.waitpid(pid, 0)`",
         )
         for name in SPAWNS
     ),
@@ -788,6 +810,11 @@ CLOSABLE: Final = FrozenOrderedSet((
 ))
 
 
+ACQUISITIONS: Final = FrozenOrderedSet((
+    SQLITE,
+    *CONTEXT_ACQUISITIONS,
+    *CLEANUP,
+))
 MANAGED_CALLS: Final = FrozenOrderedSet((*CLOSABLE, *SPAWNS, DIRECTORY))
 
 
@@ -1064,22 +1091,26 @@ def judge_acquisition(
             api = acquired_api(node, bindings=scope.bindings)
         case _:
             return
-    if api == SQLITE:
+    if api not in ACQUISITIONS:
+        return
+    if role == "runtime":
+        message = f"The checker cannot see which scope releases the resource from `{api}`"
+        note = RUNTIME_CLEANUP.get(
+            api, "acquire it in a `with` block that closes it"
+        )
+    elif api == SQLITE:
         message = "`sqlite3.connect` has no scope that closes the connection"
         note = (
-            "use `with contextlib.closing(sqlite3.connect(...))` for explicit ownership."
-            " A transaction alone leaves the connection open. For a raw pair use"
+            f"{CLOSE_CONNECTION}. For a raw pair use"
             " `key.managed(acquire, release)(argument)(work)`"
         )
-    elif api in CONTEXT_ACQUISITIONS or api in CLEANUP:
+    else:
         message = f"`{api}` acquires a resource outside its cleanup scope"
         note = (
             command_io.COMMAND
-            if api in COMMAND_APIS and role != "runtime"
+            if api in COMMAND_APIS
             else CLEANUP.get(api, ACQUIRE)
         )
-    else:
-        return
     guidance = replace(LIFETIME, note=note)
     yield replace(
         guided_finding(
