@@ -58,6 +58,7 @@ RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
 )
 RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
+LIMIT_DUPLICATES: Final = RuleId("limit-duplicates")
 EAGER_NEXT_DEFAULT: Final = RuleId("eager-next-default")
 IGNORED_COMPREHENSION: Final = RuleId("comprehension-used-but-ignored-result")
 NESTED_FROZEN_CONVERSION: Final = RuleId("nested-frozen-collection-conversion")
@@ -80,6 +81,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     WEB_LITERAL,
     DISPATCH_ON_A_KIND_FIELD,
     EAGER_NEXT_DEFAULT,
+    LIMIT_DUPLICATES,
     ENUM_MEMBER_SET,
     IGNORED_COMPREHENSION,
     NESTED_FROZEN_CONVERSION,

@@ -21,6 +21,7 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from standards_python.rules.catalog import NESTED_CALLS
+from standards_python.rules.collection_calls import first_duplicate
 from standards_python.rules.record_fields import (
     DATACLASS_DECORATORS,
     NO_DECORATORS,
@@ -157,14 +158,28 @@ def findings(
             for path in chains(call, operation=operation)
             if len(path) >= LIMIT
         )
-        if not paths:
-            continue
-        first, *_ = paths
-        outer = next(reversed(first))
-        names = ", ".join(map(order, paths))
-        yield guided_finding(
-            outer,
-            rule=NESTED_CALLS,
-            message=f"nested operations run from the inside out ({names})",
-            guide=GUIDE,
-        )
+        yield from reported(paths, kinds=kinds)
+
+
+def reported(
+    paths: OrderedSequence[OrderedSequence[Call]],
+    *,
+    kinds: SymbolKinds,
+) -> Iterator[Finding]:
+    if not paths:
+        return
+    first, *_ = paths
+    outer = next(reversed(first))
+    if (
+        len(paths) == 1
+        and len(first) == LIMIT
+        and first_duplicate(outer, kinds=kinds)
+    ):
+        return
+    names = ", ".join(map(order, paths))
+    yield guided_finding(
+        outer,
+        rule=NESTED_CALLS,
+        message=f"nested operations run from the inside out ({names})",
+        guide=GUIDE,
+    )

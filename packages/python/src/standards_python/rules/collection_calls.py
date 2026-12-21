@@ -1,16 +1,25 @@
 from ast import (
     AnnAssign,
+    Assert,
     Assign,
+    BoolOp,
     Call,
+    Constant,
     DictComp,
     Expr,
+    FunctionDef,
     GeneratorExp,
+    If,
+    IfExp,
     Lambda,
     ListComp,
     Name,
+    Not,
     SetComp,
     Starred,
     Subscript,
+    UnaryOp,
+    While,
     iter_child_nodes,
     walk,
 )
@@ -19,12 +28,14 @@ lazy from ast import AST, Module, expr
 lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
+from librarian.core.python_bindings import Defined
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import (
     EAGER_NEXT_DEFAULT,
     IGNORED_COMPREHENSION,
+    LIMIT_DUPLICATES,
     NESTED_FROZEN_CONVERSION,
 )
 from standards_python.rules.source import Finding, guided_finding
@@ -54,10 +65,22 @@ CONVERSION: Final = Guided(
     ),
     topic=Topic.COLLECTIONS,
 )
+LIMIT: Final = Guided(
+    note=(
+        "when your std pin supports the limit, use `if duplicates(ids, at_most=1):`"
+        " for a truth test. To name the first hit, use `match duplicates(ids, at_most=1):`"
+        " with `case [repeated]:` and `case _:`. A repeated `None` gives `[None]`."
+        " No hit gives `[]`. In `ABBA`, the repeated value is `B` and the final"
+        " `A` stays unread. Pass computed keys as a generator."
+        " Keep the full scan when reading the tail matters"
+    ),
+    topic=Topic.COLLECTIONS,
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     EAGER_NEXT_DEFAULT: DEFAULT,
     IGNORED_COMPREHENSION: LOOP,
     NESTED_FROZEN_CONVERSION: CONVERSION,
+    LIMIT_DUPLICATES: LIMIT,
 })
 SEQUENCES_AND_SETS: Final = FrozenOrderedSet((
     ("std.collections", "FrozenList"),
@@ -178,8 +201,96 @@ def conversion(node: AST, *, kinds: SymbolKinds) -> Finding | None:
             return None
 
 
+def supports_limit(call: Call, *, kinds: SymbolKinds) -> bool:
+    match call:
+        case Call(args=[argument], keywords=[]) if not isinstance(
+            argument, Starred
+        ):
+            pass
+        case _:
+            return False
+    target = kinds.resolve(call.func)
+    if target is None or (target.module, target.name) != (
+        "std.collections",
+        "duplicates",
+    ):
+        return False
+    match kinds.definition(target):
+        case Defined(node=FunctionDef() as declaration):
+            return any(
+                item.arg == "at_most" for item in declaration.args.kwonlyargs
+            )
+        case _:
+            return False
+
+
+def first_duplicate(node: Call, *, kinds: SymbolKinds) -> bool:
+    match node:
+        case Call(
+            args=[
+                Call(args=[Call() as repeated], keywords=[]) as source,
+                *rest,
+            ],
+            keywords=[],
+        ) if len(rest) <= 1:
+            return (
+                called(node, kinds=kinds) == NEXT
+                and called(source, kinds=kinds) == ("builtins", "iter")
+                and supports_limit(repeated, kinds=kinds)
+            )
+        case _:
+            return False
+
+
+def truth_calls(test: expr) -> Iterator[Call]:
+    match test:
+        case Call():
+            yield test
+        case BoolOp(values=values):
+            for value in values:
+                yield from truth_calls(value)
+        case _:
+            pass
+
+
+def limited_uses(node: AST, *, kinds: SymbolKinds) -> Iterator[expr]:
+    match node:
+        case Call() if first_duplicate(node, kinds=kinds):
+            yield node
+        case Subscript(
+            value=Call() as repeated, slice=Constant(value=int(0)) as key
+        ) if key.value is not False:
+            if supports_limit(repeated, kinds=kinds):
+                yield node
+        case (
+            If(test=test)
+            | While(test=test)
+            | IfExp(test=test)
+            | Assert(test=test)
+            | UnaryOp(op=Not(), operand=test)
+        ):
+            yield from (
+                call
+                for call in truth_calls(test)
+                if supports_limit(call, kinds=kinds)
+            )
+        case Call(args=[Call() as repeated], keywords=[]) if called(
+            node, kinds=kinds
+        ) == ("builtins", "bool") and supports_limit(repeated, kinds=kinds):
+            yield node
+        case _:
+            pass
+
+
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
     for node in walk(tree):
+        for site in limited_uses(node, kinds=kinds):
+            yield guided_finding(
+                site,
+                rule=LIMIT_DUPLICATES,
+                message="Only the first duplicate affects this result",
+                guide=LIMIT,
+            )
         if value := discarded(node, kinds=kinds):
             yield guided_finding(
                 value,
