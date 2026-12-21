@@ -110,7 +110,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - implement only traits that are safe to implement (`construct-item-impl-unsafe`)
 - name the fields in a struct with named fields; a struct of one unnamed field, a newtype, stays allowed (`construct-item-struct-tuple`)
 - make it a variant of an enum of ours, or a struct with named fields (`construct-item-struct-unit`)
-- write the behaviour as functions over an enum of ours, which a `match` dispatches (`construct-item-trait`)
+- write the behaviour as functions over an enum of ours, which a `match` dispatches. A reviewed `receiver-owned-trait` exception names the pure operation the receiving crate needs, its production implementation in another crate and the dependency an enum would introduce. Keep host operations in the shell. (`construct-item-trait`)
 - write the type out, or wrap it in a newtype of ours (`construct-item-type`)
 - write an enum with a variant per case (`construct-item-union`)
 - name the cases in an enum of ours and dispatch them with a `match` (`construct-type-fn-ptr`)
@@ -120,8 +120,8 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - use a reference, `&T` or `&mut T` (`construct-type-ptr`)
 - name the cases in an enum of ours and match on it, or take the one concrete type (`dyn`)
 - read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field. (`field-position`)
-- write an inherent method or a free function, and derive serde's and thiserror's traits instead of implementing them. A trait impl is code a library calls from elsewhere, so a short list keeps those entry points few and known, and conversion and formatting have one form, a named method such as `fn label(&self) -> String`. (`impl-trait`)
-- take a concrete type, or an enum of ours whose variants name the cases, and match on it (`impl-trait-arg`)
+- write an inherent method or a free function, and derive serde's and thiserror's traits instead of implementing them. A trait impl is code a library calls from elsewhere, so a short list keeps those entry points few and known, and conversion and formatting have one form, a named method such as `fn label(&self) -> String`. For a reviewed `receiver-owned-trait` exception, name the receiving crate, the production implementation and the dependency it keeps out. Test doubles alone do not qualify. (`impl-trait`)
+- take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds. (`impl-trait-arg`)
 - store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity. (`integer-wrapper-range`)
 - leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands (`lifetime`)
 - take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands (`lifetime-param`)
@@ -140,7 +140,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - propagate the conversion error with `?`, mapping it to a domain error when needed. For an intentionally capped quantity, express the cap before conversion so the bound is explicit. (`try-from-fallback`)
 - Count tuple components recursively. Move related data and its operations to a named domain type. (`tuple-arguments`)
 - declare a struct with named fields, or a newtype for one value, and use it instead; an immediately destructured test table may have tuple rows. Other tuples stay only as a `match` subject, `match (a, b) { .. }`, or as the pair a closure builds for `collect`, `.map(|row| (row.key, row.value)).collect()`. Named fields say what each part means wherever the value goes, and a `match` on a tuple reads as a table with one arm per combination. (`tuple-ours`)
-- write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. (`type-param`)
+- write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. For a reviewed `receiver-owned-trait` exception use the same reason on the declaration, implementations and bounds. (`type-param`)
 - drop the type, return nothing or `Result<(), E>`, or name the state in a type of ours; `()` stays only as a type argument of a type this file doesn't declare, such as `oneshot::Sender<()>`, or as `fn main`'s return type. `()` carries no state to name, so our own types don't hold it; `Result<(), E>` is std's failure-only result, and `?` works through it. (`unit-type`)
 - end the fn with no return value, or name the state in a type of ours; `()` stays only as an argument of a fn, method or variant this file doesn't declare, such as `Ok(())` or `tx.send(())`, or as a field of a struct it doesn't declare. Where a library's signature asks for `()`, the call explains the shape where it stands; past that edge our own items name what they hold. (`unit-value`)
 
@@ -223,7 +223,7 @@ These rules apply only to core modules.
 
 ### Types
 
-- take and return plain data in a core library's public API, with only the standard traits for comparing, converting, formatting and hashing as bounds, and keep traits, closures and futures in the shell (`api`)
+- take and return plain data in a core library's public API, with only the standard traits for comparing, converting, formatting and hashing as bounds, and keep traits, closures and futures in the shell. For a pure operation a reviewed `receiver-owned-trait` exception names the receiving crate, the production implementation in another crate and the dependency it keeps out (`api`)
 - keep a recursive type's parts in a `Vec` and refer to them by index, in place of `Box`, `Rc` or `Arc` (`box`)
 
 ### Layers
