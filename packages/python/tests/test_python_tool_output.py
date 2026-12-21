@@ -4,7 +4,8 @@ from typing import Final
 
 import pytest
 from checks.base.markup import XmlElement
-from checks.base.values import Finding, Outcome, ScopeName
+from checks.base.values import Finding, Outcome
+from librarian.core.verification import ScopeName
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok

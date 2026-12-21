@@ -1,12 +1,13 @@
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable
 
+from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from librarian.core.keys import Key
 lazy from std.collections import OrderedCollection
 
-from checks.base.values import ScopeName, status_name
+from checks.base.values import status_name
 lazy from checks.base import values
 lazy from checks.base.values import Finding
 

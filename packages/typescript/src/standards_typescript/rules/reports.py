@@ -6,7 +6,8 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.mutation import Fate, Tally, tallied
-from checks.base.values import Finding, ScopeName, normalized
+from checks.base.values import Finding, normalized
+from librarian.core.verification import ScopeName
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,

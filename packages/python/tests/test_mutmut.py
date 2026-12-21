@@ -6,8 +6,8 @@ lazy from collections.abc import Iterable
 import pytest
 from checks.base import values
 from checks.base.mutation import Tally
-from checks.base.values import ScopeName
 from checks.plan.declaration import Definition
+from librarian.core.verification import ScopeName
 from standards_testkit.helpers import lines, ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err

@@ -7,6 +7,7 @@ from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import GIT
 from standards_testkit.runner import (
     FakeLanguage,
+    checkout,
     fake_tools,
     host,
     recorded,
@@ -15,7 +16,6 @@ from standards_testkit.runner import (
     started,
     synced_run,
     told,
-    write,
 )
 from std.collections import FrozenList
 
@@ -25,11 +25,7 @@ lazy from checks.plan.host import NoteFailure
 
 
 def cloned(work: Path) -> Path:
-    clone = work / "clone"
-    _ = pygit2.init_repository(str(clone))
-    write(clone / "app.py", text="VALUE = 1\n")
-    write(clone / "a/lib.py", text="A = 1\n")
-    write(clone / "b/lib.py", text="B = 1\n")
+    clone = checkout(work / "second") / "project"
     repo = pygit2.Repository(clone)
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     return clone
@@ -62,8 +58,8 @@ def test_a_verify_holds_the_runs_of_origin_before_it_keys(
     ref = "refs/notes/librarian-runs"
     _ = repo.create_note("recorded", signer, signer, about, ref)
     assert run_fake(work, fake=(check("lint"),)).status == 0
-    checkout = cloned(work)
-    second = pygit2.Repository(checkout)
+    clone = cloned(work)
+    second = pygit2.Repository(clone)
     held = Spy[str]()
 
     def keyed(*, unfetched: NoteFailure | None) -> int:
@@ -71,7 +67,7 @@ def test_a_verify_holds_the_runs_of_origin_before_it_keys(
         return 1 if unfetched is not None else 0
 
     remote = Remote(
-        folder=work / "clone",
+        folder=clone,
         mode="verify",
         environment=GIT,
         tools=fake_tools(work / "logs"),

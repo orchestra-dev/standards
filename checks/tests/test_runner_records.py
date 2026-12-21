@@ -3,6 +3,7 @@ from pathlib import Path, PurePosixPath
 
 import pygit2
 import pytest
+from librarian.core.verification import ScopeName
 from standards_testkit.fakes import Spy
 from standards_testkit.runner import read, recorded, run_fake, write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
@@ -14,7 +15,6 @@ from checks.base.values import (
     Finding,
     Passed,
     Reason,
-    ScopeName,
     Verdict,
 )
 from checks.plan.budget import OverBudgetError

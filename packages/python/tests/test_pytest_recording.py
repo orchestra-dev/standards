@@ -4,7 +4,7 @@ from sys import executable
 
 import pygit2
 from checks.base.mutation import Candidate
-from checks.base.values import Passed, Reason, ScopeName
+from checks.base.values import Passed, Reason
 from checks.runtime.git import git
 from checks.runtime.process import SUBPROCESSES
 from librarian.core.hermetic import (
@@ -13,6 +13,7 @@ from librarian.core.hermetic import (
     TreeRun,
     tree_run,
 )
+from librarian.core.verification import ScopeName
 from librarian.shell.infrastructure.trees import TrackedTree
 from standards_testkit.helpers import GIT, ok
 from standards_testkit.runner import write

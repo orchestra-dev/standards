@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from hypothesis import assume, given, strategies
 from librarian.core.units import Unit
+from librarian.core.verification import ScopeName
 from standards_testkit.strategies import SCOPES
 from std.collections import (
     FrozenList,
@@ -10,7 +11,7 @@ from std.collections import (
     OrderedSequence,
 )
 
-from checks.base.values import Finding, ScopeName, Verdict
+from checks.base.values import Finding, Verdict
 from checks.plan.selection import credited
 from checks.plan.units import named
 from checks.runtime.units import by_place

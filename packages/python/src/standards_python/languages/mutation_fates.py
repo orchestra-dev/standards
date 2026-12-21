@@ -18,9 +18,9 @@ from checks.base.mutation import (
     KilledBy,
     MutationSelection,
 )
-from checks.base.values import ScopeName
 from checks.languages.judging import readable, readable_texts
 from librarian.core.digests import content_digest
+from librarian.core.verification import ScopeName
 from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,

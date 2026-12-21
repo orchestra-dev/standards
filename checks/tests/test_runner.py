@@ -18,6 +18,7 @@ from librarian.core.hermetic import (
     tree_run,
 )
 from librarian.core.keys import GraphChanged
+from librarian.core.verification import ScopeName
 from standards_testkit import shells
 from standards_testkit.fakes import ABSENT, PASS, Spy, check
 from standards_testkit.fixes import assert_lines_name_the_fix
@@ -62,7 +63,6 @@ from checks.base.values import (
     Flaky,
     Passed,
     Reason,
-    ScopeName,
     Skipped,
     Verdict,
 )
@@ -1327,17 +1327,24 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     initial = runner.initial(
         ready.session, project=ready.project, errors=FrozenList()
     )
-    assert initial.units.get("python mutation")
+    assert initial.plan is not None
+    assert initial.plan.checks.get("python mutation")
     missing = replace(
         mutation,
         checkers=FrozenList((
             Checker(module=module_name("lib"), qualname="missing"),
         )),
     )
-    replanned = runner.checked(initial, missing, session=ready.session)
+    changed = replace(ready.session.declared, checks=FrozenList((missing,)))
+    replanned = runner.initial(
+        replace(ready.session, declared=changed),
+        project=ready.project,
+        errors=FrozenList(),
+    )
     (error,) = replanned.errors
     assert error.startswith("python mutation: lib.missing names no function")
-    assert not replanned.units.get("python mutation")
+    assert replanned.plan is not None
+    assert not replanned.plan.checks.get("python mutation")
     assert not given.seen()
 
 
@@ -1350,6 +1357,57 @@ def test_matching_files_with_no_rule_units_fail_the_plan(work: Path) -> None:
     found = run_fake(work, fake=(rules,))
     assert (found.status, found.run.status) == (2, "error")
     (error,) = found.run.errors
-    assert error.startswith("python lint [a/lib.py]: no units were planned")
+    assert error.startswith("python lint [a/lib.py]: no rules were supplied")
     assert not found.checks
     assert not calls(work)
+
+
+DIAGNOSTICS: Final = FrozenList((
+    Finding(rule="first", path=PurePosixPath("a/lib.py"), line=1, message="a"),
+    Finding(rule="second", path=PurePosixPath("b/lib.py"), line=2, message="b"),
+    Finding(rule="first", path=PurePosixPath("b/lib.py"), line=4, message="c"),
+))
+
+
+@pytest.mark.parametrize(
+    "findings", FrozenList((FrozenList[Finding](), DIAGNOSTICS))
+)
+def test_a_fresh_rule_scan_reports_once_and_keeps_every_diagnostic(
+    work: Path,
+    findings: OrderedSequence[Finding],
+) -> None:
+    def rules() -> FrozenOrderedDict[str, PurePosixPath]:
+        definition = PurePosixPath(work) / "project/app.py"
+        return FrozenOrderedDict((
+            ("first", definition),
+            ("second", definition),
+        ))
+
+    @defer
+    def scan(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+        assert FrozenList(selected) == ("a/lib.py", "app.py", "b/lib.py")
+        return Verdict(
+            status=Failed() if findings else Passed(),
+            findings=FrozenList(findings),
+        )
+
+    declaration = Check(
+        name="rules",
+        run=scan,
+        checkers=FrozenList(),
+        units=Units(grain=PerRule(rules=rules)),
+    )
+    begin = started(
+        work, fake=FakeLanguage(declared=FrozenList((declaration,)))
+    )
+    for _ in range(2):
+        unconfined = replace(host(work), profile=None)
+        result = synced_run(begin, kept=unconfined)
+        report = told(work, status=result)
+        (row,) = report.checks
+        assert row.scope == "."
+        assert row.key is None
+        assert row.status == ("failed" if findings else "passed")
+        assert row.findings == findings
+        assert row.logged is not None
+    assert not recorded(work)

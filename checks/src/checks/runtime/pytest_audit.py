@@ -11,13 +11,13 @@ from std.collections import FrozenList
 from std.effect import Steps, do
 from std.record import stateful
 lazy from librarian.core.units import Unit
+lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import AuditResult, PytestAudit
 lazy from std.collections import OrderedSequence
 
 lazy from checks.plan.declaration import Finished, Invocation, Launch
 lazy from checks.plan.selection import Scoped
-lazy from checks.plan.units import Keyed
 lazy from checks.runtime.units import Opened
 
 PLUGIN: Final = "librarian.shell.interfaces.pytest_reads"
@@ -77,7 +77,7 @@ def pending(
     library: Opened | None,
     *,
     scopes: OrderedSequence[Scoped],
-    planned: OrderedSequence[Keyed],
+    planned: OrderedSequence[Planned],
     directory: Path,
     run: Launch,
 ) -> Pending | None:
@@ -86,11 +86,9 @@ def pending(
     if not scopes or FrozenList(each.keyed for each in scopes) != planned:
         return None
     audited = FrozenList(
-        unit
+        each.unit
         for each in planned
-        for unit in each.keys
-        if isinstance(unit.subject, TestCase)
-        and unit.check.tool.name == "pytest"
+        if each.key is not None and isinstance(each.unit.subject, TestCase)
     )
     if not audited:
         return None

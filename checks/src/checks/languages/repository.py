@@ -7,7 +7,7 @@ from checks.languages import documentation, tracked_files
 from checks.languages.automation import workflow
 from checks.languages.judging import checkers_of
 from checks.languages.rule_cases import rule_cases
-from checks.languages.scanning import rules_units
+from checks.languages.scanning import rule_inputs, rules_units
 from checks.languages.skills import skills_check
 from checks.plan.declaration import Check, Whole
 from checks.runtime.package import languages
@@ -35,6 +35,7 @@ def repository_checks(
             name=RULES,
             run=scan,
             checkers=checkers_of(scan),
+            shipped=FrozenList(rule_inputs(context, shipped=shipped_paths)),
             units=rules_units(
                 context, shipped=shipped_paths, config=rule_config
             ),

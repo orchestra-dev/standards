@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pygit2
@@ -14,11 +14,13 @@ from standards_testkit.shells import (
     faked,
     shell,
 )
+from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.cli import commanded
 from checks.plan import receipts
 from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.units import PerRule, Units
 lazy from checks.plan.host import Shell
 
 PART: Final = '[[part]]\nlanguage = "python"\npath = "."\ntest-env = ["MODE"]\n'
@@ -178,3 +180,50 @@ def test_a_local_receipt_cannot_stand_in_for_a_merge_group_run(
     merge = replace(supplied, environment=supplied.environment | event)
     assert commanded(merge, given=("verify",)) == 1
     assert commanded(supplied, given=("verify",)) == 0
+
+
+def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
+    tmp_path: Path,
+) -> None:
+    supplied = example(tmp_path)
+    base = tmp_path / "package"
+    write(
+        base,
+        files=FrozenOrderedDict.of({
+            "sgconfig.yml": "ruleDirs: [rules]\nutilDirs: [utils]\n",
+            "utils/helper.yml": "id: helper\n",
+            "rules/sample.yml": "id: sample\nlanguage: python\n",
+            "tests/sample-test.yml": "valid: []\n",
+        }),
+    )
+
+    def rules() -> FrozenOrderedDict[str, PurePosixPath]:
+        return FrozenOrderedDict.of({
+            "sample": PurePosixPath(base / "rules/sample.yml")
+        })
+
+    check = Check(
+        name="rules",
+        run=Command(argv=FrozenList(("lint",))),
+        checkers=FrozenList(),
+        shipped=FrozenList((str(base / "sgconfig.yml"), str(base / "utils"))),
+        units=Units(grain=PerRule(rules=rules)),
+    )
+    fake = FakeLanguage(declared=FrozenList((check,)))
+    scan = replace(
+        supplied,
+        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+    )
+    assert commanded(scan, given=("run",)) == 0
+    (stamp,) = evidence(scan).executions
+    assert stamp
+    _ = (base / "tests/sample-test.yml").write_text("invalid: []\n")
+    assert commanded(scan, given=("verify",)) == 0
+    for name in ("sgconfig.yml", "utils/helper.yml", "rules/sample.yml"):
+        path = base / name
+        original = path.read_text()
+        _ = path.write_text(f"{original}\n")
+        assert commanded(scan, given=("verify",)) == 1
+        _ = path.write_text(original)
+        assert commanded(scan, given=("verify",)) == 0
+    assert (tmp_path / "executed").read_text() == "lint\n"

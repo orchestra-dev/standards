@@ -20,7 +20,7 @@ from checks.runtime.units import (
 )
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
-from standards_testkit.runner import Trace, record_calls
+from standards_testkit.runner import Trace, controlled, record_calls
 from standards_testkit.shells import committed, context, declared
 from standards_testkit.worktrees import tracked, write
 from std.collections import (
@@ -49,6 +49,7 @@ TEST_C: Final = (
 )
 SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("project/pyproject.toml", PYPROJECT),
+    ("fake-runner.txt", "controlled rule fixture"),
     ("project/app.py", APP),
     ("project/lib.py", LIB),
     ("project/tests/test_a.py", TEST_A),
@@ -72,6 +73,9 @@ def checking(name: str, *, given: Units) -> Checking:
         units=given,
         checkers=FrozenList(),
         version="1",
+        execution=controlled("fake-runner.txt")
+        if isinstance(given.grain, PerRule)
+        else None,
     )
 
 
@@ -108,6 +112,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
         root=root.resolve(),
         otherwise=select_sources,
         by=named.get,
+        enforced=FrozenOrderedSet((controlled("fake-runner.txt"),)),
     )
 
 
@@ -117,9 +122,9 @@ def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (
             f"{check.removeprefix('python ')} {each.scope}",
-            " ".join(each.fingerprints.values()),
+            str(each.fingerprint),
         )
-        for check, grew in found.keyed.items()
+        for check, grew in found.plan.checks.items()
         for each in grew
     )
 
@@ -242,8 +247,8 @@ def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
     )
     assert not found.unknown
     return FrozenOrderedDict(
-        (f"{check} {each.scope}", " ".join(each.fingerprints.values()))
-        for check, units_for_check in found.keyed.items()
+        (f"{check} {each.scope}", str(each.fingerprint))
+        for check, units_for_check in found.plan.checks.items()
         for each in units_for_check
     )
 
@@ -344,7 +349,7 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
         given=Units(grain=PerRule(rules=partial(rules_at, root))),
     )
     batch = keyed((rules,), growing=growing(library, root=root))
-    grew = batch.keyed.get(rules.check, FrozenList())
+    grew = batch.plan.checks.get(rules.check, FrozenList())
     found = Finding(rule="one", message="", path=PurePosixPath("app.py"))
     outcomes = observed(
         Observing(
@@ -385,7 +390,7 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
     )
     scopes = FrozenList(
         each.scope
-        for grew in found.keyed.values()
+        for grew in found.plan.checks.values()
         for each in grew
         if each.scope.startswith("project/tests/test_c.py")
     )
@@ -507,18 +512,15 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
     )
     for batch in (before, after):
         assert not batch.unknown
-        for entries in batch.keyed.values():
+        for entries in batch.plan.checks.values():
             assert entries
-            assert all(len(each.fingerprints) == 1 for each in entries)
-            found = FrozenOrderedSet(
-                key for each in entries for key in each.fingerprints.values()
-            )
+            found = FrozenOrderedSet(each.fingerprint for each in entries)
             assert len(found) == len(entries)
     assert (
         FrozenOrderedSet(
             name
-            for name, entries in before.keyed.items()
-            if entries != after.keyed.get(name)
+            for name, entries in before.plan.checks.items()
+            if entries != after.plan.checks.get(name)
         )
         == expected
     )
@@ -535,8 +537,8 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
     )
     assert not found.unknown
     return FrozenOrderedDict(
-        (str(each.scope), " ".join(each.fingerprints.values()))
-        for batch in found.keyed.values()
+        (str(each.scope), str(each.fingerprint))
+        for batch in found.plan.checks.values()
         for each in batch
         if each.scope.endswith(" project/app.py")
     )
@@ -594,9 +596,8 @@ def symbol_fingerprints(library: Opened, *, root: Path) -> FrozenList[str]:
     check = checking("symbol-rules", given=units.SYMBOL_RULES)
     batch = keyed((check,), growing=growing(library, root=root))
     assert not batch.unknown
-    (unit,) = batch.keyed.get(check.check, FrozenList())
-    assert unit.fingerprints
-    return FrozenList(unit.fingerprints.values())
+    (unit,) = batch.plan.checks.get(check.check, FrozenList())
+    return FrozenList((unit.fingerprint,))
 
 
 @pytest.mark.parametrize(

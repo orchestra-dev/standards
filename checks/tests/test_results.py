@@ -6,6 +6,7 @@ lazy from collections.abc import Iterable
 
 import pytest
 from librarian.core.keys import Key
+from librarian.core.verification import ScopeName
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
 from std.codec import Json
@@ -13,7 +14,7 @@ from std.collections import FrozenList
 from std.result import Err
 lazy from std.collections import OrderedSequence
 
-from checks.base.values import Finding, Reason, ScopeName, Skipped
+from checks.base.values import Finding, Reason, Skipped
 from checks.plan.results import (
     CheckResult,
     Judged,

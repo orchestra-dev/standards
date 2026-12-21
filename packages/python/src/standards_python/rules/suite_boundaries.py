@@ -44,6 +44,7 @@ from librarian.core.imports import (
 )
 from librarian.core.languages import parser_for
 from librarian.core.names import references
+from librarian.core.packages import NO_ROOTS
 from librarian.core.selection import conftests
 from librarian.core.symbols import TOPLEVEL, SymbolId, parsed_source
 from librarian.core.tree import (
@@ -319,7 +320,9 @@ def module_imports(
     layout: ModuleLayout,
     included: OrderedSet[RepoPath],
 ) -> Iterator[tuple[SymbolId, SymbolId]]:
-    directories = search_roots(str(module.path), layout=layout)
+    directories = search_roots(
+        str(module.path), layout=layout, python_roots=NO_ROOTS
+    )
     roots = FrozenOrderedSet(map(PurePosixPath, directories))
     for imported in module.imports:
         owners = (

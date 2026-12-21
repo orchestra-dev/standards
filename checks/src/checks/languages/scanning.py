@@ -94,6 +94,23 @@ def rule_paths(
     )
 
 
+def rule_inputs(context: Context, *, shipped: Iterable[str]) -> Iterator[str]:
+    project = ast_grep.rules(tracked_paths(context))
+    folders = FrozenOrderedSet((
+        *(
+            folder.parent
+            for folder in map(Path, shipped)
+            if folder.name == "rules"
+        ),
+        *(context.project / path.parent for path in project.configs.values()),
+    ))
+    yield from (
+        (folder / name).as_posix()
+        for folder in folders
+        for name in (*ast_grep.CONFIGS, "utils")
+    )
+
+
 def rules_units(
     context: Context,
     *,

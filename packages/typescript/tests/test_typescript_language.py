@@ -15,7 +15,6 @@ from checks.base.values import (
     Failed,
     Finding,
     Passed,
-    ScopeName,
     Skipped,
     Verdict,
 )
@@ -44,11 +43,12 @@ from checks.runtime.units import (
     Opened,
     Shipped,
     Unknown,
-    checks_of,
+    check_of,
     opened,
 )
 from librarian.core.tree import File, RepoPath, parse_path
 from librarian.core.units import NamedTest, Recorded, Unit
+from librarian.core.verification import ScopeName
 from standards_testkit import shells, verdicts
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
@@ -1593,7 +1593,7 @@ def vitest_key(project: Path, *, test: str) -> str:
     assert isinstance(at, RepoPath)
     file = library.keys.tree.file(at)
     assert isinstance(file, File)
-    chosen = checks_of(
+    chosen = check_of(
         Checking(
             check="typescript test",
             units=declared.units,
@@ -1611,8 +1611,7 @@ def vitest_key(project: Path, *, test: str) -> str:
         part=library.part,
     )
     assert not isinstance(chosen, Unknown)
-    (check,) = chosen
-    unit = Unit(check=check, subject=NamedTest(file=file, name=""))
+    unit = Unit(check=chosen, subject=NamedTest(file=file, name=""))
     (key,) = library.keys.analysis.static_unit_keys((unit,)).values()
     assert isinstance(key, str)
     return key
@@ -1650,12 +1649,11 @@ def check_keys(
             session, project=found.project, library=current.library
         )
         assert not planned.unknown
-        assert planned.keyed == current.units
-    (scopes,) = current.units.values()
+        assert planned.plan == current.plan
+    assert current.plan is not None
+    (scopes,) = current.plan.checks.values()
     return FrozenOrderedDict(
-        (str(scope.scope), str(key))
-        for scope in scopes
-        for key in scope.fingerprints.values()
+        (str(scope.scope), str(scope.fingerprint)) for scope in scopes
     )
 
 
