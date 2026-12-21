@@ -1,5 +1,5 @@
 from dataclasses import replace
-from functools import partial, wraps
+from functools import cache, partial, wraps
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, Protocol
 lazy from ast import Module
@@ -17,8 +17,12 @@ from checks.languages.judging import (
     told,
 )
 from checks.runtime.adapters import offload
-from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
-from librarian.shell.python_symbols import symbol_kinds
+from librarian.core.symbol_kinds import SymbolKinds
+from librarian.shell.infrastructure.python_sources import (
+    MissingTypeStubsError,
+    source_at,
+    source_reader,
+)
 from std.collections import (
     FrozenList,
     OrderedMapping,
@@ -29,7 +33,6 @@ from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
-lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.rules import cli_main
@@ -39,6 +42,7 @@ from standards_python.rules.pyproject import (
     load_pyproject,
     skipped_rules,
 )
+lazy from standards_python.rules.type_applications import IndexSymbols
 
 PYPROJECT: Final = PurePosixPath("pyproject.toml")
 
@@ -137,8 +141,19 @@ def sourced(
     return judge(sources, exceptions=declared)
 
 
+def project_index(root: Path) -> IndexSymbols:
+    absolute = root.absolute()
+    read = cache(source_reader(absolute))
+
+    def index(tree: Module, path: PurePosixPath) -> SymbolKinds:
+        source = source_at(tree, file=absolute / path, root=absolute)
+        return SymbolKinds(source, read=read)
+
+    return index
+
+
 def indexed(tree: Module, path: PurePosixPath, *, root: Path) -> SymbolKinds:
-    return symbol_kinds(tree, file=Path(path), root=root)
+    return project_index(root)(tree, path)
 
 
 def judge_sources[**P](

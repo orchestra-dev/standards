@@ -161,6 +161,7 @@ from standards_python.languages.sourced import (
     declared_exceptions,
     indexed,
     judge_sources,
+    project_index,
     project_role,
     pyproject_at,
     pyproject_loaded,
@@ -2161,7 +2162,7 @@ def symbol_rules_judged(
         root.absolute(),
         sources=sources,
         exceptions=exceptions,
-        index=partial(indexed, root=root),
+        index=project_index(root),
         policy=symbol_rules.Policy(
             decorators=manifest.tools.record_decorators,
             shell=shell,
@@ -2272,7 +2273,7 @@ def bool_rules_judged(
         sources=sources,
         shell=shell,
         exceptions=exceptions,
-        index=partial(indexed, root=root),
+        index=project_index(root),
     )
 
 
