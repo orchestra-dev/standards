@@ -56,3 +56,7 @@ constraints:
       - kind: integer_literal
       - kind: identifier
         regex: '^[A-Z][A-Z0-9_]*$'
+      - kind: scoped_identifier
+        all:
+          - has: { field: path, regex: '^Self$' }
+          - has: { field: name, regex: '^[A-Z][A-Z0-9_]*$' }

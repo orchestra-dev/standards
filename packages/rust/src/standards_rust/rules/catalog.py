@@ -58,6 +58,10 @@ RUST_RULES: Final = catalog(
             statement="Report an error before returning a value.",
         ),
         Rule(
+            kind="tuple-arguments",
+            statement="A signature takes at most four inputs including the receiver and all anonymous tuple elements. External trait signatures are exempt.",
+        ),
+        Rule(
             kind="numeric-choice",
             statement="Data fields retain the named cases of a choice.",
         ),

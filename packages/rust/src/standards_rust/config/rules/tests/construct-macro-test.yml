@@ -1,5 +1,6 @@
 id: construct-macro
 valid:
+  - 'fn row<const N: u16>() { const { assert!(N <= 7); } }'
   - 'fn line(name: &str) -> String { format!("{name}!") }'
   - 'fn put(out: &mut Out, size: u64) -> fmt::Result { write!(out, "{size}")?; writeln!(out) }'
   - "fn active(mode: Mode) -> Active { Active::from(matches!(mode, Mode::Active)) }"

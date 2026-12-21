@@ -26,7 +26,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - bind the whole value by name, `number @ 3`, and pass it on instead of changing it. An immutable binding keeps the matched value whole, so the arm passes it on without rebuilding or cloning it. (`ident-at`)
 - build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String` (`let-mut`)
 - match a shared reference, `&pat`, or bind by value; to change state, call a `&mut self` method on its owner. A shared borrow keeps the match read-only, so a value changes only through its owner's methods. (`shared-pattern`)
-- keep state single: drop the `Clone` derive and share the state through its owner, or make the type data by replacing its `&mut self` methods with ones that take `self` and return the changed value (`state-clone`)
+- keep a single live owner. A reviewed `transactional-copy` exception must name the private candidate, the commit after success and a failure test that compares every carried value. Keep the copy private until commit (`state-clone`)
 
 ## Control flow
 
@@ -38,13 +38,13 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - move the block into a function and leave it with its value, or branch with `match` (`construct-expr-block-labeled`)
 - skip the item in the iterator, with `filter` or `filter_map` (`construct-expr-continue`)
 - write a `match` with an arm per case; an `if let` with no `else` stays allowed. The number of branches then decides between `if let` and `match`, not taste, so a two-way decision is always a `match` with every arm written out. (`construct-expr-if-let`)
-- end the function with its value as the last expression, and branch with `match` or `?` (`construct-expr-return`)
+- end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };` (`construct-expr-return`)
 - iterate with an adapter chain or a `for` over an iterator (`construct-expr-while`)
 - iterate with an adapter chain or a `for` over an iterator (`construct-expr-while-let`)
 - name the value in a `const` item and match on the constant (`construct-pat-const`)
 - match on a reference, `match &value`, and bind the name plainly (`construct-pat-ident-ref`)
 - match on an enum of ours that names the two states (`construct-pat-lit-bool`)
-- write a `match` with an arm per case (`construct-stmt-let-else`)
+- use a single `return value` for a guard and a `match` for other branches (`construct-stmt-let-else`)
 - bind the value where it is computed, `let name = value;` (`construct-stmt-let-uninit`)
 - then_some evaluates its argument even for rejected items. Check side effects, moves and borrowing before splitting. (`filter-map-selection`)
 - match the lookup itself, `match index.get(&key) { Some(entry) => use_entry(entry), None => miss(key) }`; when only presence matters, test `index.contains_key(&key)` (`get-then-none-check`)
@@ -93,6 +93,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures. (`bool-position`)
 - Store the keys for membership or represent retained cases with a named enum. (`bool-storage`)
 - pass the bounded value directly. Validate when converting a raw number or narrowing to a different range. (`bounded-value-recheck`)
+- enforce the variant's range in its payload type or validate a private representation on every construction path. Test construction and deserialization at the last accepted and first rejected values (`checked-variant`)
 - return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours (`choose-unit`)
 - derive only those traits, and write any other behaviour as a function of ours (`construct-derive`)
 - convert with `From`, or with `TryFrom` and match the `Result` (`construct-expr-cast`)
@@ -100,8 +101,8 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - borrow with `&` or `&mut` (`construct-expr-raw-addr`)
 - copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern (`construct-expr-unary-deref`)
 - write the concrete type, such as `std::vec::IntoIter<Row>` where `impl Iterator<Item = Row>` stood (`construct-generics-assoc-binding`)
-- pass the value as a function argument, or use a type whose size is fixed (`construct-generics-const-arg`)
-- take the value as a function argument, or fix the size in the type (`construct-generics-const-param`)
+- pass an integer dimension or checked bound by name or literal. Pass ordinary choices as runtime arguments (`construct-generics-const-arg`)
+- use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments (`construct-generics-const-param`)
 - call the named fn of ours directly in place of the parameter the bound constrains, and pass it owned values (`construct-generics-hrtb`)
 - take the concrete type in place of the bounded parameter, `fn show(value: Code)`, so no bound is needed (`construct-generics-where`)
 - drop the `= value` and map the variant to its value in a `match` (`construct-item-enum-discriminant`)
@@ -109,7 +110,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - implement only traits that are safe to implement (`construct-item-impl-unsafe`)
 - name the fields in a struct with named fields; a struct of one unnamed field, a newtype, stays allowed (`construct-item-struct-tuple`)
 - make it a variant of an enum of ours, or a struct with named fields (`construct-item-struct-unit`)
-- write the behaviour as functions over an enum of ours, which a `match` dispatches (`construct-item-trait`)
+- write the behaviour as functions over an enum of ours, which a `match` dispatches. A reviewed `receiver-owned-trait` exception names the pure operation the receiving crate needs, its production implementation in another crate and the dependency an enum would introduce. Keep host operations in the shell. (`construct-item-trait`)
 - write the type out, or wrap it in a newtype of ours (`construct-item-type`)
 - write an enum with a variant per case (`construct-item-union`)
 - name the cases in an enum of ours and dispatch them with a `match` (`construct-type-fn-ptr`)
@@ -119,8 +120,8 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - use a reference, `&T` or `&mut T` (`construct-type-ptr`)
 - name the cases in an enum of ours and match on it, or take the one concrete type (`dyn`)
 - read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field. (`field-position`)
-- write an inherent method or a free function, and derive serde's and thiserror's traits instead of implementing them. A trait impl is code a library calls from elsewhere, so a short list keeps those entry points few and known, and conversion and formatting have one form, a named method such as `fn label(&self) -> String`. (`impl-trait`)
-- take a concrete type, or an enum of ours whose variants name the cases, and match on it (`impl-trait-arg`)
+- write an inherent method or a free function, and derive serde's and thiserror's traits instead of implementing them. A trait impl is code a library calls from elsewhere, so a short list keeps those entry points few and known, and conversion and formatting have one form, a named method such as `fn label(&self) -> String`. For a reviewed `receiver-owned-trait` exception, name the receiving crate, the production implementation and the dependency it keeps out. Test doubles alone do not qualify. (`impl-trait`)
+- take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds. (`impl-trait-arg`)
 - store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity. (`integer-wrapper-range`)
 - leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands (`lifetime`)
 - take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands (`lifetime-param`)
@@ -131,14 +132,15 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - derive a wire enum with named cases and update its readers and fixtures (`serde-bool-codec`)
 - derive the wire enum with named cases and update its readers and fixtures to use those cases. Translate native packed bits at the hardware boundary. (`serde-bool-wire`)
 - write a plain `#[serde(default)]` on each field that may be missing, and give the field a type whose `Default` is the missing value, such as `Option<T>`. A default hides an absence decision inside the derive, so it stays on the one field, where a reviewer can check that a missing value means that default and erases no state that needs `Option` or a variant of its own. (`serde-default`)
-- shape the Rust type to match the wire, using only `transparent`, `tag`, `content`, `rename_all`, `rename`, `untagged`, `skip_serializing_if = "Option::is_none"`, plain `default` and `other`; convert anything else in code beside the wire type. The wire shape is then a named Rust type whose attributes say how it is encoded, and any other mapping is code a reader can follow. (`serde-keys`)
+- shape the Rust type to match the wire, using only `deny_unknown_fields`, `transparent`, `tag`, `content`, `rename_all`, `rename`, `untagged`, `skip_serializing_if = "Option::is_none"`, plain `default` and `other`; convert anything else in code beside the wire type. The wire shape is then a named Rust type whose attributes say how it is encoded, and any other mapping is code a reader can follow. (`serde-keys`)
 - catch unknown tags with a plain `#[serde(other)]` on one unit variant, such as `Other`, of an enum with `#[serde(tag = "..")]`; keep an unknown payload as its own wire type. Unknown tags then become one explicit state; `other` keeps no payload, so a payload that matters gets a wire type of its own. (`serde-other`)
 - derive `Deserialize` on a wire enum with the accepted labels and match its named cases (`serde-wire-enum`)
 - keep `&[T]` to a parameter, a `const` or a shared returned view such as `Option<&[T]>`; store a `Vec<T>`, or an array `[T; N]` when the count matters. A shared slice is read-only, and returning a view of the input or of `self` needs no copy. (`slice`)
 - bind the base to a name first and write `..base`, or build it with a constructor call such as `..Options::new()` or a method call such as `..outbox.current()`. A named base or a call shows where the remaining fields come from, so `..base` reads as this value with these fields changed, which is how a value changes without a mutable binding. (`struct-update`)
 - propagate the conversion error with `?`, mapping it to a domain error when needed. For an intentionally capped quantity, express the cap before conversion so the bound is explicit. (`try-from-fallback`)
-- declare a struct with named fields, or a newtype for one value, and use it instead; a tuple stays only as a `match` subject, `match (a, b) { .. }`, or as the pair a closure builds for `collect`, `.map(|row| (row.key, row.value)).collect()`. Named fields say what each part means wherever the value goes, and a `match` on a tuple reads as a table with one arm per combination. (`tuple-ours`)
-- write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. (`type-param`)
+- Count tuple components recursively. Move related data and its operations to a named domain type. (`tuple-arguments`)
+- declare a struct with named fields, or a newtype for one value, and use it instead; an immediately destructured test table may have tuple rows. Other tuples stay only as a `match` subject, `match (a, b) { .. }`, or as the pair a closure builds for `collect`, `.map(|row| (row.key, row.value)).collect()`. Named fields say what each part means wherever the value goes, and a `match` on a tuple reads as a table with one arm per combination. (`tuple-ours`)
+- write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. For a reviewed `receiver-owned-trait` exception use the same reason on the declaration, implementations and bounds. (`type-param`)
 - drop the type, return nothing or `Result<(), E>`, or name the state in a type of ours; `()` stays only as a type argument of a type this file doesn't declare, such as `oneshot::Sender<()>`, or as `fn main`'s return type. `()` carries no state to name, so our own types don't hold it; `Result<(), E>` is std's failure-only result, and `?` works through it. (`unit-type`)
 - end the fn with no return value, or name the state in a type of ours; `()` stays only as an argument of a fn, method or variant this file doesn't declare, such as `Ok(())` or `tx.send(())`, or as a field of a struct it doesn't declare. Where a library's signature asks for `()`, the call explains the shape where it stands; past that edge our own items name what they hold. (`unit-value`)
 
@@ -151,6 +153,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Propagate the error with ?. For a required test fixture, use expect with context. For an optional file, handle ErrorKind::NotFound explicitly. (`file-read-error`)
 - open or read the file once and match the result, `Err(error) if error.kind() == ErrorKind::NotFound => ..` (`lbyl-isfile-before-open`)
 - propagate the parse error with `?`, or match it and name the case, `Err(error) => Err(ConfigError::Port(error))` (`parse-and-fallback-exception`)
+- select fixture tests in the runner. Use a reasoned ignore only when the fixture job runs ignored tests. Propagate or report a failed read or validation. For an optional file handle NotFound explicitly (`required-fixture`)
 - propagate the error with `?`, or match the error variants that have a real fallback by name and propagate the rest, `Err(ReadError::Missing) => Ok(Config::default()), Err(other) => Err(other)` (`sentinel-fallback-function`)
 - write a plain `#[source]` on the one field of a `thiserror::Error` struct or variant that holds its cause. The context names the failed operation while the cause keeps its type and source chain, and one cause per error keeps one chain. (`source-field`)
 - name the type for the failure it reports, as in `LoadError`, or return it as a `Result`'s error, and give a struct named fields; a type that reports no failure derives no `thiserror::Error` (`thiserror-host`)
@@ -165,7 +168,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 ## Collections
 
 - build the sequence with an iterator adapter chain (`construct-expr-gen`)
-- call `get` and match the `Option`, or destructure with a slice pattern (`construct-expr-index`)
+- use `get` for partial lookups. The compiler check permits an `EnumMap` indexed by a key enum with a derived `Enum` implementation (`construct-expr-index`)
 - build the sequence with an iterator adapter chain (`construct-expr-yield`)
 - count the matching items with `filter(|x| matches!(x, ..)).count()`. `filter(..).count()` is then the one counting idiom, and clippy's `unnecessary_filter_map` asks for the same. (`count`)
 - match the lookup and handle `None` in its own arm, `match names.get(&id) { Some(name) => greet(name), None => Greeting::Anonymous }` (`dict-get-empty-string-default`)
@@ -178,7 +181,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - iterate the iterator itself, `for entry in entries.iter().filter(..)`; when the loop changes the collection it reads, write the change as one call such as `retain` (`unnecessary-list-call`)
 - declare a struct with an `Option` field per key and fill it in one literal, `Fields { name, port }`; a map built from items comes from one `collect`, `rows.iter().map(|row| (row.key, row.value)).collect()` (`update-if-present-dict`)
 - build the collection with `collect`, `rows.iter().filter(..).map(|row| (row.key, row.value)).collect()`, with `filter` in place of the `if`; when each item can fail, collect into a `Result` and apply `?` once (`verbose-dict-update`)
-- keep the values in one sequence of records (a `Vec` of structs), or iterate a map's entries (`zip-pairs-by-position`)
+- store related values together. The compiler permits `Option::zip` and arrays with the same static length. A runtime assertion cannot establish this guarantee for the model. For intentional truncation, document the limit in a reviewed exception (`zip-pairs-by-position`)
 
 ## Text
 
@@ -206,7 +209,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - put the platform code in a `fn`, `impl`, `use` or `mod` of its own under the `cfg`, with its counterpart under the other predicate; a whole file takes `#![cfg]` as its first line. `cfg` is a compile-time branch; at item level each platform's code reads as a whole item, next to its counterpart. (`cfg-host`)
 - pair each `cfg` `fn`, `impl` and `use` with one under the other predicate in the same file, `#[cfg(unix)] fn socket` with `#[cfg(not(unix))] fn socket`, so every target builds the same names. `cfg` is a compile-time branch; in pairs, both sides stand next to each other and every target has the same names. (`cfg-pair`)
 - build the same code on every target, and branch at run time on `std::env::consts::OS` where behaviour differs by platform (`cfg-predicate`)
-- drop the attribute, and fix the code that a lint attribute would silence (`construct-attribute`)
+- keep `#[must_use]` on results that callers need. Give ignored fixture tests a reason and run them in the fixture job. Remove attributes that silence checks (`construct-attribute`)
 - call a Rust crate that wraps the foreign code (`construct-item-foreign-mod`)
 - read only `CARGO_PKG_*` and `CARGO_MANIFEST_DIR` at build time; take any other setting from the program's configuration or arguments when it runs. Cargo sets these at build time, so a missing one fails the build instead of the run; any other variable is read when the program runs, with `std::env::var`, which returns a `Result`. (`env`)
 - embed the file once as `const NAME: &str = include_str!("file");` and read it through `NAME`. One constant then names the embedded input, with no file read at run time, and Cargo rebuilds the crate when the file changes. (`include-str`)
@@ -220,7 +223,7 @@ These rules apply only to core modules.
 
 ### Types
 
-- take and return plain data in a core library's public API, with only the standard traits for comparing, converting, formatting and hashing as bounds, and keep traits, closures and futures in the shell (`api`)
+- take and return plain data in a core library's public API, with only the standard traits for comparing, converting, formatting and hashing as bounds, and keep traits, closures and futures in the shell. For a pure operation a reviewed `receiver-owned-trait` exception names the receiving crate, the production implementation in another crate and the dependency it keeps out (`api`)
 - keep a recursive type's parts in a `Vec` and refer to them by index, in place of `Box`, `Rc` or `Arc` (`box`)
 
 ### Layers

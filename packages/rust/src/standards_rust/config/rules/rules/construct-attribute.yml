@@ -1,11 +1,19 @@
 id: construct-attribute
 language: rust
 severity: error
-message: "this attribute is outside `derive`, `test`, `cfg`, `no_std`, `cfg_attr(not(test), no_std)`, `expect`, `tokio::main`, `tokio::test`, `serde`, thiserror's `error`, `from` and `source`, and tracing's `instrument`, so it changes how the item compiles where the code doesn't show it"
-note: "drop the attribute, and fix the code that a lint attribute would silence"
+message: "this attribute is outside a reasoned test `ignore`, `must_use`, `derive`, `test`, `cfg`, `no_std`, `cfg_attr(not(test), no_std)`, `expect`, `tokio::main`, `tokio::test`, `serde`, thiserror's `error`, `from` and `source`, and tracing's `instrument`, so it changes how the item compiles where the code doesn't show it"
+note: "keep `#[must_use]` on results that callers need. Give ignored fixture tests a reason and run them in the fixture job. Remove attributes that silence checks"
 metadata:
   topic: modules
 rule:
   kind: attribute
   not:
-    regex: '^((derive|test|cfg|expect|serde|error|from|source|(tracing::)?instrument|(::)?tokio::(main|test))\s*(\(|$)|no_std$|cfg_attr\(\s*not\(\s*test\s*\)\s*,\s*no_std\s*\)$)'
+    any:
+      - regex: '^((derive|test|cfg|expect|serde|error|from|source|(tracing::)?instrument|(::)?tokio::(main|test))\s*(\(|$)|must_use(\s*=\s*"([^"\\]|\\.)*")?$|no_std$|cfg_attr\(\s*not\(\s*test\s*\)\s*,\s*no_std\s*\)$)'
+      - all:
+          - regex: '^ignore\s*=\s*"[^"]*[^"\s][^"]*"$'
+          - inside:
+              kind: attribute_item
+              any:
+                - follows: { kind: attribute_item, regex: '^#\[(test|tokio::test)\]$', stopBy: { not: { kind: attribute_item } } }
+                - precedes: { kind: attribute_item, regex: '^#\[(test|tokio::test)\]$', stopBy: { not: { kind: attribute_item } } }

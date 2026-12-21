@@ -67,7 +67,9 @@ GUIDANCE: Final = FrozenOrderedDict.of({
             "take and return plain data in a core library's public API, with"
             " only the standard traits for comparing, converting, formatting"
             " and hashing as bounds, and keep traits, closures and futures in"
-            " the shell"
+            " the shell. For a pure operation a reviewed `receiver-owned-trait`"
+            " exception names the receiving crate, the production implementation"
+            " in another crate and the dependency it keeps out"
         ),
         topic=Topic.TYPES,
         reach=Reach.CORE,

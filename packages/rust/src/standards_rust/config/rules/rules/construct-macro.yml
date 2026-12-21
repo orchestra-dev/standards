@@ -10,6 +10,9 @@ rule:
   has: { field: macro, pattern: $MACRO }
   not:
     any:
+      - all:
+          - has: { field: macro, regex: ^(assert|panic)$ }
+          - inside: { stopBy: end, kind: const_block, inside: { stopBy: end, kind: function_item, has: { kind: type_parameters, has: { kind: const_parameter } } } }
       - has: { field: macro, regex: '^((std|core|alloc)::)?(format|write|writeln|matches|env|include_str)$' }
       - has: { field: macro, regex: '^(::)?(tokio::)?select$' }
       - has: { field: macro, regex: '^(tracing::)?(event|span|(trace|debug|info|warn|error)(_span)?)$' }

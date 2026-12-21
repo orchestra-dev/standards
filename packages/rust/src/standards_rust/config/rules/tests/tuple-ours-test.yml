@@ -9,7 +9,10 @@ valid:
   - "struct Pulse { count: HurtCount, colours: Option<RowColours>, sound: Option<Sound> }"
   - "fn read(cell: (Cell), done: (()), accept: (fn(Cell, Cursor)), pair: (Pair<Cell, Cursor>)) {}"
   - "type CellName = (Cell /* , */);"
+  - '#[test] fn cases() { for (input, expected) in [(1, 2), (3, 4)] { check(input, expected); } }'
 invalid:
+  - 'fn work() { for (key, value) in [(1, 2)] { insert(key, value); } }'
+  - '#[test] fn cases() { for pair in [(1, 2)] { check(pair); } }'
   - "type Pair = (Cell, Cursor);"
   - "type One = (Cell,);"
   - "type Rows = Vec<(Cell, Cursor)>;"

@@ -2,7 +2,7 @@ id: construct-expr-index
 language: rust
 severity: error
 message: "an index expression, which panics out of bounds"
-note: "call `get` and match the `Option`, or destructure with a slice pattern"
+note: "use `get` for partial lookups. The compiler check permits an `EnumMap` indexed by a key enum with a derived `Enum` implementation"
 metadata:
   topic: collections
 rule:

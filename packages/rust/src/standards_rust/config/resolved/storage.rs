@@ -27,10 +27,37 @@ fn replacement(value: Ty<'_>, purpose: &str) -> String {
     )
 }
 
+fn inputs(value: Ty<'_>) -> usize {
+    if let ty::Tuple(fields) = value.peel_refs().kind() {
+        return fields.iter().map(inputs).sum::<usize>().max(1);
+    }
+    1
+}
+
 fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
     let tcx = analysis.tcx;
     let declaration = tcx.fn_sig(id).instantiate_identity().skip_binder();
     let location = (id, tcx.def_span(id));
+    let parameters = declaration.inputs();
+    let count = parameters.iter().copied().map(inputs).sum::<usize>();
+    if count > 4
+        && count > parameters.len()
+        && !location.1.from_expansion()
+        && !matches!(
+            tcx.impl_of_assoc(id.to_def_id()).and_then(|implementation| tcx.impl_opt_trait_ref(implementation)),
+            Some(reference) if !reference.instantiate_identity().skip_norm_wip().def_id.is_local()
+        )
+    {
+        let signature = match tcx
+            .hir_node_by_def_id(id)
+            .fn_decl()
+            .and_then(|decl| decl.inputs.last())
+        {
+            Some(input) => location.1.to(input.span),
+            None => location.1,
+        };
+        analysis.record((id, signature), "tuple-arguments", format!("this signature takes {count} inputs after expanding tuple parameters. Keep at most four, including the receiver. Move related data and its operations to a named domain type"));
+    }
     if analysis.mode == Mode::Inventory {
         for input in
             declaration.inputs().iter().filter(|input| carries(**input))

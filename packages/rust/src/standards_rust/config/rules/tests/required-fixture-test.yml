@@ -1,0 +1,12 @@
+id: required-fixture
+valid:
+  - '#[test] fn play() { let Some(event) = next() else { return }; } fn next() -> Option<Event> { None }'
+  - '#[test] fn required() { let value = read().expect("required fixture"); } fn read() -> Option<Bytes> { std::fs::read("fixture").ok() }'
+  - '#[test] fn required() { let Ok(bytes) = std::fs::read(path) else { panic!("required") }; }'
+  - 'fn run() { let Ok(bytes) = std::fs::read(path) else { return }; }'
+invalid:
+  - '#[test] fn required() { let Ok(bytes) = std::fs::read(path) else { return }; }'
+  - 'fn read() -> Option<Bytes> { let bytes = std::fs::read(path).ok()?; Some(bytes) } #[test] fn play() { let Some(bytes) = read() else { return; }; }'
+  - '#[test] fn play() -> Result<()> { let Some(bytes) = read() else { return Ok(()) }; Ok(()) } fn read() -> Option<Bytes> { if !path.exists() { return None; } Some(bytes) }'
+  - '#[test] fn required() { let Some(path) = std::env::var_os("INPUT") else { return }; let bytes = std::fs::read(path).unwrap(); }'
+  - '#[test] #[ignore = "private case"] fn replay() { let Ok(id) = std::env::var("CASE") else { return }; run(id); }'

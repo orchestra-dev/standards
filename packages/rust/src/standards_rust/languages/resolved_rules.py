@@ -101,8 +101,14 @@ def kept_syntax(
 ) -> bool:
     path = project / match.path
     match match.rule:
-        case "drop-fn":
+        case "drop-fn" | "construct-expr-index" | "zip-pairs-by-position":
             return path not in compiled
+        case "tuple-ours":
+            return not any(
+                row.rule == "tuple-arguments"
+                and overlaps(match, site=row.site, project=project)
+                for row in diagnostics
+            )
         case "construct-macro":
             return (path, point(match)) not in macros
         case "impl-trait" | "construct-item-trait" | "dyn":

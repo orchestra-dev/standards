@@ -2,6 +2,8 @@ id: construct-generics-const-arg
 valid:
   - "fn make() -> Vec<u8> { Vec::<u8>::new() }"
   - "struct Buffer { bytes: [u8; 4] }"
-invalid:
   - "fn make() -> Buffer<4> { Buffer::<4>::new() }"
+  - "const VALUE: Row = Row::of::<5>();"
+invalid:
+  - "fn fast() { tune::<true>(); }"
   - "fn make() -> Buffer<{ SIZE + 1 }> { Buffer::new() }"

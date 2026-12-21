@@ -2,7 +2,7 @@ id: serde-keys
 language: rust
 severity: error
 message: "this `#[serde]` attribute sets a key outside the wire format's shared set"
-note: "shape the Rust type to match the wire, using only `transparent`, `tag`, `content`, `rename_all`, `rename`, `untagged`, `skip_serializing_if = \"Option::is_none\"`, plain `default` and `other`; convert anything else in code beside the wire type. The wire shape is then a named Rust type whose attributes say how it is encoded, and any other mapping is code a reader can follow."
+note: "shape the Rust type to match the wire, using only `deny_unknown_fields`, `transparent`, `tag`, `content`, `rename_all`, `rename`, `untagged`, `skip_serializing_if = \"Option::is_none\"`, plain `default` and `other`; convert anything else in code beside the wire type. The wire shape is then a named Rust type whose attributes say how it is encoded, and any other mapping is code a reader can follow."
 metadata:
   topic: types
 utils:
@@ -22,7 +22,7 @@ rule:
       any:
         - has:
             kind: identifier
-            not: { regex: ^(transparent|tag|content|rename_all|rename|untagged|skip_serializing_if|other)$ }
+            not: { regex: ^(transparent|deny_unknown_fields|tag|content|rename_all|rename|untagged|skip_serializing_if|other)$ }
         - has: { kind: crate }
         - has:
             kind: string_literal

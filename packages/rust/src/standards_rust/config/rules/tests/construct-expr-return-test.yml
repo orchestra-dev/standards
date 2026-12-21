@@ -1,5 +1,9 @@
 id: construct-expr-return
 valid:
   - "const fn code(mode: Mode) -> Code { match mode { Mode::Active => Code::new(7), Mode::Idle => Code::new(0) } }"
+  - 'fn value(v: Option<u8>) -> u8 { let Some(n) = v else { return 0; }; n }'
+  - 'fn value(v: Option<u8>) -> Option<u8> { let Some(n) = v else { return None }; Some(n) }'
 invalid:
+  - 'fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }'
+  - 'fn value(v: Option<u8>) -> u8 { let Some(n) = v else { report(); return 0; }; n }'
   - "const fn early_return(value: Code) -> Code { return value; }"

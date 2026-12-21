@@ -1,14 +1,13 @@
 id: construct-generics-const-arg
 language: rust
 severity: error
-message: "a const generic argument, which puts a value in a type where a function argument would carry it"
-note: "pass the value as a function argument, or use a type whose size is fixed"
+message: "a computed or non-integer const argument selects behaviour"
+note: "pass an integer dimension or checked bound by name or literal. Pass ordinary choices as runtime arguments"
 metadata:
   topic: types
 rule:
   inside: { kind: type_arguments }
   any:
-    - kind: integer_literal
     - kind: negative_literal
     - kind: float_literal
     - kind: boolean_literal

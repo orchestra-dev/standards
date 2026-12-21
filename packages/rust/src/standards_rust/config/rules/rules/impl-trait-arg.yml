@@ -2,7 +2,7 @@ id: impl-trait-arg
 language: rust
 severity: error
 message: "`impl Trait` as an argument's type makes the function generic, so the caller's type decides which code runs"
-note: "take a concrete type, or an enum of ours whose variants name the cases, and match on it"
+note: "take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds."
 metadata:
   topic: types
 rule:
