@@ -1,9 +1,9 @@
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.values import ScopeName
 from checks.plan.declaration import Check, Command
 from checks.plan.selection import Selection
+from librarian.core.verification import ScopeName
 from std.collections import FrozenList
 from std.record import record
 lazy from checks.plan.declaration import ProgramLookup

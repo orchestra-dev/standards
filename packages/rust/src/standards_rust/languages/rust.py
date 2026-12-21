@@ -1886,7 +1886,6 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
         return check
     shared_package = resources.files("checks")
     shared = Path(str(shared_package))
-    utilities = CONFIG / "rules/utils"
     keyed = replace(
         check,
         shipped=check.shipped
@@ -1901,9 +1900,6 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
                 shared / "languages/scanning.py",
                 shared / "languages/tools.py",
                 shared / "runtime/payloads.py",
-                utilities / "bool-type.yml",
-                utilities / "in-test.yml",
-                utilities / "serde-bool-conversion.yml",
                 HOME / "languages/rust.py",
                 HOME / "rules/catalog.py",
                 HOME / "rules/serde.py",

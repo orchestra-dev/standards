@@ -3,15 +3,16 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
 
-from librarian.core import outcomes, units
-from librarian.core.keys import Key, Version
+from librarian.core import outcomes, tree, units, verification
+from librarian.core.holds import Commit
+from librarian.core.keys import Key, Part, Version
+from librarian.core.verification import ScopeName
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import NO_REPOSITORY, PINS
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedMapping,
 )
 
 from checks.base.values import (
@@ -19,7 +20,6 @@ from checks.base.values import (
     Finding,
     Passed,
     Reason,
-    ScopeName,
     Skipped,
     Verdict,
 )
@@ -27,17 +27,16 @@ from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
 from checks.plan.results import Kind, Status
 from checks.plan.selection import (
+    Evidence,
     Plan,
     Project,
     Selection,
     chosen_checks,
     credited,
     plan,
-    running,
     unproven,
 )
-from checks.plan.stream import CheckLine, check_line, rendered_key
-from checks.plan.units import Keyed, Standing
+from checks.plan.stream import CheckLine, check_line
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -79,8 +78,7 @@ def project(
 
 class Held(NamedTuple):
     check: str
-    scope: ScopeName
-    keyed: Keyed
+    keyed: verification.Planned
 
 
 def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
@@ -92,82 +90,88 @@ def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
     )
     return Held(
         check=check,
-        scope=ScopeName(scope),
-        keyed=Keyed(
+        keyed=verification.Planned(
             scope=ScopeName(scope),
-            keys=FrozenOrderedDict((
-                (units.Unit(check=ruled, subject=units.Whole()), Key(key)),
-            )),
+            unit=units.Unit(check=ruled, subject=units.Whole()),
+            fingerprint=Key(key),
+            required=None,
         ),
     )
+
+
+class Proof(NamedTuple):
+    declared: verification.Plan
+    recorded: FrozenOrderedDict[Key, outcomes.Noted | None]
 
 
 def passes(
     *held: Held,
     recorded: Iterable[str] = (),
-) -> OrderedMapping[str, Iterable[Standing]]:
+) -> Proof:
     names = FrozenOrderedSet(each.check for each in held)
-    seen = FrozenOrderedSet(recorded)
-    return FrozenOrderedDict(
-        (
-            name,
-            FrozenList(
-                Standing(
-                    keyed=each.keyed,
-                    outcome=outcomes.Passed()
-                    if any(key in seen for key in each.keyed.keys.values())
-                    else None,
+    return Proof(
+        declared=verification.Plan(
+            part=Part(path=tree.ROOT),
+            checks=FrozenOrderedDict(
+                (
+                    name,
+                    FrozenList(
+                        each.keyed for each in held if each.check == name
+                    ),
                 )
-                for each in held
-                if each.check == name
+                for name in names
             ),
-        )
-        for name in names
+        ),
+        recorded=FrozenOrderedDict(
+            (
+                Key(key),
+                outcomes.Observed(
+                    commit=Commit("base"), outcome=outcomes.Passed()
+                ),
+            )
+            for key in recorded
+        ),
     )
 
 
 def planned(
     arguments: Selection,
     checks: Iterable[Check],
-    proof: OrderedMapping[str, Iterable[Standing]] | None,
+    proof: Proof | None,
     within: Project | None = None,
 ) -> Plan:
+    purpose = (
+        verification.Verify()
+        if arguments.mode == "verify"
+        else verification.Execute()
+    )
+    evidence = (
+        Evidence(
+            part=proof.declared.part,
+            decisions=FrozenOrderedDict.of(
+                verification.decisions(
+                    proof.declared, purpose=purpose, noted=proof.recorded
+                )
+            ),
+        )
+        if proof is not None
+        else None
+    )
     found = plan(
         arguments,
         project=within or project(),
         checks=FrozenList(checks),
-        standings=proof,
+        evidence=evidence,
     )
     assert_lines_name_the_fix(found.errors)
     return found
-
-
-class Action(NamedTuple):
-    name: str
-    scope: ScopeName
-    key: str | None
-    action: str
-
-
-def actions(found: Plan) -> Iterator[Action]:
-    return (
-        Action(name, scoped.scope, rendered_key(scoped.keys), scoped.action)
-        for name, scopes in (
-            *((check.declared.name, check.scopes) for check in found.checks),
-            *(
-                (command_check.declared.name, command_check.scopes)
-                for command_check in found.command_checks
-            ),
-        )
-        for scoped in scopes
-    )
 
 
 def ran(found: Plan) -> Iterator[tuple[str, FrozenList[str]]]:
     return (
         (each.declared.name, FrozenList(scoped.scope for scoped in scopes))
         for each in (*found.checks, *found.command_checks)
-        if (scopes := FrozenList(running(each.scopes)))
+        if (scopes := each.scopes)
     )
 
 
@@ -266,11 +270,13 @@ def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
         (check("lint"), check("types")),
         evidence,
     )
-    assert FrozenList(actions(found)) == (
-        ("lint", ".", "k1", "recorded"),
-        ("lint", "crate", "k2", "run"),
-        ("types", ".", "k3", "recorded"),
+    assert FrozenList(results(found)) == (
+        result("lint", ".", "k1", "recorded"),
+        result("types", ".", "k3", "recorded"),
     )
+    lint, _ = found.checks
+    (pending,) = lint.scopes
+    assert pending.keys == ("k2",)
     assert FrozenList(ran(found)) == (("lint", ("crate",)),)
 
 
@@ -281,9 +287,11 @@ def test_a_check_with_no_unit_has_nothing_to_run_or_prove() -> None:
 
 def test_without_librarian_every_check_runs_once_without_a_key() -> None:
     found = planned(COMMIT, (check("lint"),), None, project("a"))
-    assert FrozenList(actions(found)) == (
-        ("lint", ".", None, "run"),
-        ("a", ".", None, "run"),
+    assert FrozenList(ran(found)) == (("lint", (".",)), ("a", (".",)))
+    assert all(
+        not scope.keys
+        for check in (*found.checks, *found.command_checks)
+        for scope in check.scopes
     )
 
 
@@ -370,7 +378,6 @@ def test_a_declared_verdict_is_never_keyed_looked_up_or_run() -> None:
     proof = passes(unit("rust types", "k1"), recorded=("k1",))
     for arguments in (COMMIT, VERIFY):
         found = planned(arguments, checks, proof)
-        assert FrozenList(actions(found)) == ()
         assert FrozenList(ran(found)) == ()
         assert FrozenList(results(found)) == (
             replace(

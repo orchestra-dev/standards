@@ -1,6 +1,7 @@
 from typing import Literal, final
 lazy from collections.abc import Callable, Iterable
 
+from librarian.core.verification import ScopeName
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -10,7 +11,6 @@ from std.collections import (
 from std.record import record, stateful
 lazy from std.collections import OrderedMapping
 
-from checks.base.values import ScopeName
 lazy from checks.base.values import Finding
 
 type Fate = Literal["killed", "survived", "uncovered"]

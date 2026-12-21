@@ -1,24 +1,21 @@
 from pathlib import Path
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterable
 
 import std.files
 from librarian.core.digests import content_digest
-from librarian.core.keys import Invocation
 from pygit2 import GitError
 from std import runtime
 from std.codec import Json
 from std.collections import FrozenList
 from std.record import record
 from std.result import Ok, catching, raised, value
-lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
+lazy from std.collections import OrderedSequence
 
 from checks.plan.receipts import CURRENT, IMPORTED, RECEIPT, Checkout, Receipt
 from checks.runtime.git import repository, resolved, top, worktree
-from checks.runtime.keying import Input, input_digest
 lazy from checks.plan.host import Shell
 lazy from checks.plan.selection import Stage
-lazy from checks.plan.units import Keyed
 
 EXECUTIONS: Final = Json(FrozenList[str])
 
@@ -29,40 +26,6 @@ class Started:
     folder: Path
     run: str
     checkout: Checkout
-
-
-def facts(each: Keyed) -> Iterator[Input]:
-    for unit in each.units:
-        check = unit.check
-        yield Input("tool", check.tool.name, check.tool.version)
-        yield Input("scope", each.scope, each.fingerprints.get(unit, ""))
-        match check.invocation:
-            case Invocation(arguments=arguments):
-                yield from (
-                    Input("argument", "", argument) for argument in arguments
-                )
-            case _:
-                pass
-
-
-def needed[S: OrderedSequence[Keyed]](
-    part: str,
-    *,
-    units: OrderedMapping[str, S],
-    completed: OrderedSet[tuple[str, str]] | None = None,
-) -> Iterator[str]:
-    for name, scopes in units.items():
-        fresh = FrozenList(each for each in scopes if not each.keys)
-        if fresh and (
-            completed is None
-            or all((name, each.scope) in completed for each in fresh)
-        ):
-            yield input_digest(
-                FrozenList((
-                    Input("check", part, name),
-                    *(fact for each in fresh for fact in facts(each)),
-                ))
-            )
 
 
 def rendered(proof: Receipt) -> str:

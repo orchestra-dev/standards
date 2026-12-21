@@ -9,7 +9,7 @@ Add the core, the CLI package and the languages your project uses to the dev gro
 dev = ["checks", "standards-cli", "standards-python"]
 
 [tool.uv]
-override-dependencies = ["std[shell]"]
+override-dependencies = ["std[protobuf,shell,yaml]"]
 
 [tool.uv.sources]
 checks = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "checks" }
@@ -19,7 +19,7 @@ librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "LIB
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "STD_REV" }
 ```
 
-Replace `STANDARDS_REV` with the full commit ID. Copy the Librarian and std revisions from that commit's root `pyproject.toml`. The override keeps Librarian and Standards on the same std revision. For Rust or TypeScript, use the same Git URL and Standards revision with `standards-rust` from `packages/rust` or `standards-typescript` from `packages/typescript`.
+Replace `STANDARDS_REV` with the full commit ID. Copy the Librarian and std revisions from that commit's root `pyproject.toml`. Keep the std extras from the override in that file. Librarian needs protobuf to read indexes and Standards uses YAML for rules. For Rust or TypeScript, use the same Git URL and Standards revision with `standards-rust` from `packages/rust` or `standards-typescript` from `packages/typescript`.
 
 Declare the parts of the project in a root `checks.toml`. A single Python part at the root looks like this.
 

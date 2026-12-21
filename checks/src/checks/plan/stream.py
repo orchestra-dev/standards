@@ -1,11 +1,12 @@
 from typing import Literal, assert_never, final
 lazy from collections.abc import Iterable
 
+from librarian.core.verification import ScopeName
 from std.collections import FrozenList
 from std.record import record
 lazy from librarian.core.keys import Key
 
-from checks.base.values import ScopeName, reason_of
+from checks.base.values import reason_of
 from checks.plan.results import (
     CheckResult,
     Decision,

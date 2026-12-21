@@ -694,3 +694,36 @@ def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:
     )
     assert repository_check("parts", bare).run == skipped
     assert ran(check, given=bare) == skipped
+
+
+def test_the_rule_scan_declares_configuration_and_utilities_but_no_test_cases(
+    root: Path,
+) -> None:
+    for base in (root.parent / "packaged", root / "project"):
+        write(
+            base,
+            files=FrozenOrderedDict.of({
+                "rules/check.yml": "id: check\nlanguage: python\n",
+                "tests/check-test.yml": "valid: []\n",
+                "utils/helper.yml": "id: helper\n",
+                "sgconfig.yml": "ruleDirs: [rules]\nutilDirs: [utils]\n",
+            }),
+        )
+    tracked(root)
+    checks = repository_checks(
+        context(root),
+        policy=unpoliced,
+        scan=unscanned,
+        shipped=((root.parent / "packaged/rules").as_posix(),),
+    )
+    _, scan, *_ = checks
+    assert FrozenOrderedSet(
+        Path(path).relative_to(root.parent).as_posix() for path in scan.shipped
+    ) == FrozenOrderedSet((
+        "packaged/sgconfig.yml",
+        "packaged/sgconfig.yaml",
+        "packaged/utils",
+        "work/project/sgconfig.yml",
+        "work/project/sgconfig.yaml",
+        "work/project/utils",
+    ))

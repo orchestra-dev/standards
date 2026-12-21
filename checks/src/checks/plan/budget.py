@@ -7,13 +7,13 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import error, record
+lazy from librarian.core.verification import ScopeName
 lazy from std.collections import OrderedMapping
 
 from checks.base.values import Reason
 from checks.plan.results import PASSING
 from checks.plan.selection import MUTATION, TESTING
 lazy from checks.base.pins import Budgets
-lazy from checks.base.values import ScopeName
 lazy from checks.plan.results import Kind, Status
 
 MULTIPLE: Final = 4

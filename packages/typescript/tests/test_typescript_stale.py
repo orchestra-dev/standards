@@ -5,8 +5,9 @@ lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.mutation import Tally
-from checks.base.values import Outcome, ScopeName
+from checks.base.values import Outcome
 from checks.plan.declaration import Definition
+from librarian.core.verification import ScopeName
 from standards_testkit.helpers import entry, excepted, load, ok
 from std.codec import JsonValue
 from std.collections import (

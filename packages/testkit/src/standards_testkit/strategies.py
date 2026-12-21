@@ -16,7 +16,6 @@ from checks.base.values import (
     Flaky,
     Passed,
     Reason,
-    ScopeName,
     Skipped,
     Verdict,
 )
@@ -56,6 +55,7 @@ from librarian.core.units import (
     Unit,
     Whole,
 )
+from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Ok
 from std.testing import register_strategies

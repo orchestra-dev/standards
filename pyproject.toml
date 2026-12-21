@@ -1,6 +1,6 @@
 [tool.uv]
 required-version = "==0.13.8"
-override-dependencies = ["std[shell,yaml]"]
+override-dependencies = ["std[protobuf,shell,yaml]"]
 extra-build-variables = { checks = { PYTHONDONTWRITEBYTECODE = "1" } }
 
 [tool.uv.workspace]
@@ -11,7 +11,7 @@ standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "50ce142beffea7df40938c1158c0246bf92f9a41" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "8acc547f7074590d33e854f97805d9cbf8471b63" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "07f04c528ef2e6b1e1d9d7f97401159697d42470" }
 
 [tool.librarian]
 data = [

@@ -2,13 +2,13 @@ from signal import ITIMER_REAL, SIGALRM, getitimer, getsignal, raise_signal
 from typing import final
 
 import pytest
+from librarian.core.verification import ScopeName
 from psutil import AccessDenied, NoSuchProcess
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 
-from checks.base.values import ScopeName
 from checks.plan.budget import (
     CEILING,
     FLOOR,

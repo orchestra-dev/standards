@@ -11,8 +11,9 @@ from checks.base.mutation import (
     MutationSelection,
     Tally,
 )
-from checks.base.values import Finding, ScopeName
+from checks.base.values import Finding
 from checks.plan.declaration import Definition
+from librarian.core.verification import ScopeName
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet

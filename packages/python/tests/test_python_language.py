@@ -13,7 +13,6 @@ from checks.base.values import (
     Finding,
     Passed,
     Reason,
-    ScopeName,
     Verdict,
 )
 from checks.languages.tools import NO_UVX
@@ -39,6 +38,7 @@ from librarian.core.hermetic import (
     TreeRun,
     pytest_limitation,
 )
+from librarian.core.verification import ScopeName
 from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log

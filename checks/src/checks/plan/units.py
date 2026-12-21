@@ -5,7 +5,6 @@ from typing import Final, Never, Protocol, assert_never, final, override
 lazy from collections.abc import Callable, Iterable
 
 from librarian.core import settings
-from librarian.core.outcomes import Failed, Passed
 from librarian.core.probes import NO_NAMES, NO_SCANS
 from librarian.core.settings import ROOT_KEY, ConfigKey, KeyPath
 from librarian.core.symbols import SymbolKind
@@ -20,19 +19,17 @@ from librarian.core.units import (
     TestCase,
     Whole,
 )
+from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
 lazy from librarian.core.keys import Key
-lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.probes import Scan
 lazy from librarian.core.tree import RepoPath
-lazy from librarian.core.units import Subject, Unit
+lazy from librarian.core.units import Subject
 lazy from std.collections import OrderedMapping
 lazy from std.effect import Effect, Scope
 
 from checks.base.exceptions import EXCEPTIONS
-from checks.base.values import ScopeName
-lazy from checks.base.values import Finding
 
 
 @final
@@ -244,33 +241,6 @@ class Units:
 PART: Final = Units()
 WHOLE: Final = Units(grain=PerPart(scope=PartScope.WHOLE))
 EXCEPTED: Final = nearest(EXCEPTIONS.name, "exception")
-
-
-@final
-@record
-class Keyed:
-    scope: ScopeName
-    keys: FrozenOrderedDict[Unit, Key]
-    fingerprints: FrozenOrderedDict[Unit, Key] = field(
-        default_factory=FrozenOrderedDict
-    )
-    units: FrozenList[Unit] = field(default_factory=FrozenList)
-
-
-@final
-@record
-class Standing:
-    keyed: Keyed
-    outcome: Outcome | None
-    findings: FrozenList[Finding] = field(default_factory=FrozenList)
-
-    @property
-    def passed(self) -> bool:
-        return isinstance(self.outcome, Passed)
-
-    @property
-    def failed(self) -> Failed | None:
-        return self.outcome if isinstance(self.outcome, Failed) else None
 
 
 def named(subject: Subject) -> ScopeName:

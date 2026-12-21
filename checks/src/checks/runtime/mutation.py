@@ -20,6 +20,7 @@ from std.collections import (
 )
 from std.record import record
 lazy from librarian.core.keys import Part
+lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys
 
 from checks.base.mutation import DeferredKeying, KilledBy, MutationPlan
@@ -31,7 +32,6 @@ lazy from checks.base.mutation import (
     MutationSelection,
     Observation,
 )
-lazy from checks.plan.units import Keyed
 lazy from checks.runtime.units import Opened
 
 
@@ -59,22 +59,21 @@ def exact_in(
 
 
 def exact_scope(
-    scope: Keyed,
+    scope: Planned,
     *,
     ordered: OrderedSequence[Candidate],
 ) -> Iterator[tuple[str, Unit]]:
-    yield from (
-        entry
-        for unit in scope.units
-        if isinstance(subject := unit.subject, Mutant)
-        for entry in exact_in(unit, subject=subject, ordered=ordered)
-    )
+    match scope.unit.subject:
+        case Mutant() as subject:
+            yield from exact_in(scope.unit, subject=subject, ordered=ordered)
+        case _:
+            return
 
 
 def exact_units(
     candidates: OrderedSequence[Candidate],
     *,
-    scopes: Iterable[Keyed],
+    scopes: Iterable[Planned],
 ) -> OrderedMapping[str, Unit]:
     return FrozenOrderedDict(
         entry
@@ -366,7 +365,7 @@ def plan_mutations(
     *,
     library: Opened,
     commit: str,
-    scopes: OrderedSequence[Keyed],
+    scopes: OrderedSequence[Planned],
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)

@@ -1,18 +1,20 @@
 from dataclasses import field, replace
+from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from librarian.core import outcomes, verification
+from librarian.core.verification import ScopeName
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
-lazy from librarian.core.keys import Key
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from librarian.core.keys import Key, Part
+lazy from std.collections import OrderedSequence
 
 from checks.base.values import (
     Failed,
     Finding,
     Passed,
     Reason,
-    ScopeName,
     Skipped,
     Status,
     Verdict,
@@ -29,11 +31,9 @@ from checks.plan.results import (
     Recorded,
     Unproven,
 )
-lazy from checks.plan.units import Keyed, Standing
 
 type CommandMode = Literal["run", "verify", "mutate"]
 type Mode = CommandMode | Literal["queue"]
-type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
 type RunScope = Literal["static", "full"]
 
@@ -62,19 +62,25 @@ class Project:
 
 @final
 @record
+class Evidence:
+    part: Part
+    decisions: FrozenOrderedDict[str, FrozenList[verification.Decision]]
+
+
+@final
+@record
 class Scoped:
-    scope: ScopeName
-    keyed: Keyed | None
-    action: Action
-    findings: FrozenList[Finding] = field(default_factory=FrozenList)
+    keyed: verification.Planned | None
+
+    @property
+    def scope(self) -> ScopeName:
+        return self.keyed.scope if self.keyed is not None else WHOLE
 
     @property
     def keys(self) -> FrozenList[Key]:
-        return (
-            FrozenList(self.keyed.keys.values())
-            if self.keyed is not None
-            else FrozenList()
-        )
+        if self.keyed is not None and self.keyed.key is not None:
+            return FrozenList((self.keyed.key,))
+        return FrozenList()
 
 
 @final
@@ -175,46 +181,6 @@ def selection_errors(
     ))
 
 
-def action(selection: Selection, *, standing: Standing | None) -> Action:
-    if standing is not None and standing.passed:
-        return "recorded"
-    if standing is not None and standing.failed is not None:
-        return "recalled"
-    if selection.mode == "verify" or (
-        selection.mode == "queue" and standing is None
-    ):
-        return "unproven"
-    return "run"
-
-
-def scoped_units(
-    selection: Selection,
-    *,
-    standings: Iterable[Standing] | None,
-) -> Iterator[Scoped]:
-    if standings is None:
-        return iter((
-            Scoped(
-                scope=WHOLE,
-                keyed=None,
-                action=action(selection, standing=None),
-            ),
-        ))
-    return (
-        Scoped(
-            scope=standing.keyed.scope,
-            keyed=standing.keyed,
-            action=action(selection, standing=standing),
-            findings=standing.findings,
-        )
-        for standing in standings
-    )
-
-
-def running(scopes: Iterable[Scoped]) -> Iterator[Scoped]:
-    return (scoped for scoped in scopes if scoped.action == "run")
-
-
 def declared_status(verdict: Verdict) -> Status:
     match verdict.status:
         case Skipped(reason=Reason(fix=str()) as reason):
@@ -238,39 +204,72 @@ def credited(verdict: Verdict, *, scope: str) -> Verdict:
     return replace(verdict, findings=own) if own is not None else verdict
 
 
-def settled_decision(action: Action) -> Recorded | Recalled | Unproven | None:
-    match action:
-        case "recorded":
-            return Recorded()
-        case "recalled":
-            return Recalled()
-        case "unproven":
-            return Unproven()
-        case "run" | "declared":
+def recalled(finding: outcomes.Finding, *, part: Part) -> Finding:
+    inside = finding.path.parts[len(part.path.parts) :]
+    return Finding(
+        rule=finding.rule,
+        message=finding.message,
+        path=PurePosixPath(*inside) if inside else None,
+        line=finding.span.start.line if finding.span is not None else None,
+    )
+
+
+def settled(
+    choice: verification.Decision,
+    *,
+    part: Part,
+) -> tuple[Recorded | Recalled | Unproven, FrozenList[Finding]] | None:
+    match choice.result:
+        case outcomes.Passed():
+            return Recorded(), FrozenList()
+        case outcomes.Failed() as failure:
+            return Recalled(), FrozenList(
+                recalled(item, part=part) for item in failure.findings
+            )
+        case verification.Unproven():
+            return Unproven(), FrozenList()
+        case verification.Execute():
             return None
         case _:
-            assert_never(action)
+            assert_never(choice.result)
 
 
-def settled_checks(
-    project: Project,
+def presented[T: (Check, CommandCheck)](
+    check: T,
     *,
-    kind: Kind,
-    name: str,
-    scopes: Iterable[Scoped],
-) -> Iterator[CheckResult]:
-    return (
-        CheckResult(
-            kind=kind,
-            language=project.language,
-            check=name,
-            scope=scoped.scope,
-            keys=scoped.keys,
-            decision=decision,
-            findings=scoped.findings,
+    language: str,
+    evidence: Evidence | None,
+) -> Planned[T]:
+    if evidence is None:
+        return Planned(
+            declared=check,
+            scopes=FrozenList((Scoped(keyed=None),)),
+            results=FrozenList(),
         )
-        for scoped in scopes
-        if (decision := settled_decision(scoped.action)) is not None
+    name = declared_name(language, check=check)
+    decisions = evidence.decisions.get(name, FrozenList())
+    kind: Kind = "command" if isinstance(check, CommandCheck) else "check"
+    return Planned(
+        declared=check,
+        scopes=FrozenList(
+            Scoped(keyed=choice.item)
+            for choice in decisions
+            if isinstance(choice.result, verification.Execute)
+        ),
+        results=FrozenList(
+            CheckResult(
+                language=language,
+                kind=kind,
+                check=check.name,
+                scope=choice.item.scope,
+                keys=Scoped(keyed=choice.item).keys,
+                decision=decision,
+                findings=findings,
+            )
+            for choice in decisions
+            if (result := settled(choice, part=evidence.part))
+            for decision, findings in (result,)
+        ),
     )
 
 
@@ -297,52 +296,18 @@ def declared_check(
 
 
 def planned_check(
-    selection: Selection,
+    check: Check,
     *,
     project: Project,
-    standings: Iterable[Standing] | None,
-    check: Check,
+    evidence: Evidence | None,
 ) -> Planned[Check]:
     match check.run:
         case Verdict() as verdict:
             return declared_check(project, check=check, verdict=verdict)
         case _:
-            pass
-    scopes = FrozenList(scoped_units(selection, standings=standings))
-    return Planned(
-        declared=check,
-        scopes=scopes,
-        results=FrozenList(
-            settled_checks(
-                project,
-                kind="check",
-                name=check.name,
-                scopes=scopes,
+            return presented(
+                check, language=project.language, evidence=evidence
             )
-        ),
-    )
-
-
-def planned_command_check(
-    selection: Selection,
-    *,
-    project: Project,
-    standings: Iterable[Standing] | None,
-    check: CommandCheck,
-) -> Planned[CommandCheck]:
-    scopes = FrozenList(scoped_units(selection, standings=standings))
-    return Planned(
-        declared=check,
-        scopes=scopes,
-        results=FrozenList(
-            settled_checks(
-                project,
-                kind="command",
-                name=check.name,
-                scopes=scopes,
-            )
-        ),
-    )
 
 
 def explanation(reason: Reason | None) -> str:
@@ -415,47 +380,22 @@ def unproven(
             return FrozenList()
 
 
-def standings_for[S: Iterable[Standing]](
-    standings: OrderedMapping[str, S] | None,
-    *,
-    language: str,
-    check: Check | CommandCheck,
-) -> Iterable[Standing] | None:
-    return (
-        standings.get(declared_name(language, check=check), ())
-        if standings is not None
-        else None
-    )
-
-
-def plan[S: Iterable[Standing]](
+def plan(
     selection: Selection,
     *,
     project: Project,
     checks: OrderedSequence[Check],
-    standings: OrderedMapping[str, S] | None,
+    evidence: Evidence | None,
 ) -> Plan:
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:
         return Plan(errors=errors)
-    language = project.language
     planned = FrozenList(
-        planned_check(
-            selection,
-            project=project,
-            standings=standings_for(standings, language=language, check=check),
-            check=check,
-        )
-        for check in checks
-        if chosen(selection, check=check)
+        planned_check(check, project=project, evidence=evidence)
+        for check in chosen_checks(selection, checks=checks)
     )
     command_checks = FrozenList(
-        planned_command_check(
-            selection,
-            project=project,
-            standings=standings_for(standings, language=language, check=check),
-            check=check,
-        )
+        presented(check, language=project.language, evidence=evidence)
         for check in chosen_command_checks(
             selection,
             command_checks=project.command_checks.entries,

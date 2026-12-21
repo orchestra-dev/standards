@@ -5,6 +5,7 @@ from typing import Final, Never, Protocol, final, override
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
+from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import settled
 from std.record import record, stateful
@@ -13,7 +14,6 @@ lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect, Scope
 
-from checks.base.values import ScopeName
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken

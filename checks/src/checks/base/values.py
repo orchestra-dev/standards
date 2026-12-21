@@ -2,9 +2,10 @@ import re
 from dataclasses import field
 from functools import cache, reduce
 from pathlib import PurePosixPath
-from typing import Final, Literal, NewType, assert_never, final
+from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable
 
+from librarian.core.verification import ScopeName
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -17,8 +18,6 @@ lazy from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-
-ScopeName = NewType("ScopeName", str)
 
 DRIVE: Final = re.compile(r"[A-Za-z]:/")
 

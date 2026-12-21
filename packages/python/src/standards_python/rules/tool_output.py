@@ -5,7 +5,8 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.values import Finding, Outcome, ScopeName, relative
+from checks.base.values import Finding, Outcome, relative
+from librarian.core.verification import ScopeName
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
