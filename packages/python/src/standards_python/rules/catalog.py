@@ -75,6 +75,10 @@ SHARED_CPU_RESERVATION: Final = RuleId("shared-cpu-reservation")
 METRIC_EXPORT: Final = RuleId("metric-export")
 VALIDATE_PARSED_VALUE: Final = RuleId("validate-parsed-value")
 COPIED_RECORD_DEFAULTS: Final = RuleId("copied-record-defaults")
+EXTERNAL_RECORD_DISPATCH: Final = RuleId("external-record-dispatch")
+RECORD_AS_STREAM: Final = RuleId("record-as-stream")
+ONE_SHOT_PIPELINE_INPUT: Final = RuleId("one-shot-pipeline-input")
+SHADOWED_RECORD_VARIANT: Final = RuleId("shadowed-record-variant")
 TOML_SCALAR_ORDER: Final = RuleId("toml-scalar-order")
 PROTOBUF_INPUT: Final = RuleId("protobuf-input")
 UTF8_JSON: Final = RuleId("utf8-json")
@@ -94,6 +98,10 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     PROTOBUF_INPUT,
     TOML_SCALAR_ORDER,
     COPIED_RECORD_DEFAULTS,
+    EXTERNAL_RECORD_DISPATCH,
+    RECORD_AS_STREAM,
+    ONE_SHOT_PIPELINE_INPUT,
+    SHADOWED_RECORD_VARIANT,
     VALIDATE_PARSED_VALUE,
     SHARED_CPU_RESERVATION,
     METRIC_EXPORT,

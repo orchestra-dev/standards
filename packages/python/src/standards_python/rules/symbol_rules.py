@@ -31,13 +31,17 @@ from standards_python.rules import (
     collection_returns,
     command_pipeline,
     enum_rules,
+    external_records,
     host_paths,
+    iterator_input,
     metadata_calls,
     metric_exports,
     module_sentinels,
     nested_calls,
     record_defaults,
     record_fields,
+    record_input,
+    record_order,
     record_variants,
     report_records,
     report_tables,
@@ -128,6 +132,30 @@ class Declarations:
     single_parameters: FrozenOrderedDict[SymbolFact, str]
 
 
+def schema_findings(
+    tree: Module,
+    *,
+    values: LocalValues,
+    provided: OrderedSet[str],
+) -> Iterator[Finding]:
+    kinds = values.kinds
+    if provided >= std_api.EXTERNAL_RECORDS:
+        yield from external_records.findings(tree, kinds=kinds)
+    if provided >= std_api.RECORD_ORDER:
+        yield from record_order.findings(tree, values=values)
+    if provided >= std_api.TOML_TEXT:
+        yield from toml_schemas.findings(tree, values=values)
+    if std_api.VALIDATED not in provided:
+        return
+    copies = (
+        FrozenOrderedSet(record_defaults.sites(tree, values=values))
+        if provided >= std_api.RECORD_DEFAULTS
+        else record_defaults.NONE
+    )
+    yield from map(record_defaults.issue, copies)
+    yield from validation.findings(tree, kinds=kinds, handled=copies)
+
+
 def production_findings(
     path: PurePosixPath,
     *,
@@ -139,16 +167,11 @@ def production_findings(
     if std_api.PROTOBUF in provided and not path.stem.endswith("_pb2"):
         yield from codec_inputs.protobuf(tree, kinds=kinds)
     values = LocalValues(kinds=kinds, file=source.file)
-    if provided >= std_api.TOML_TEXT:
-        yield from toml_schemas.findings(tree, values=values)
-    if std_api.VALIDATED in provided:
-        copies = (
-            FrozenOrderedSet(record_defaults.sites(tree, values=values))
-            if provided >= std_api.RECORD_DEFAULTS
-            else record_defaults.NONE
-        )
-        yield from map(record_defaults.issue, copies)
-        yield from validation.findings(tree, kinds=kinds, handled=copies)
+    yield from schema_findings(tree, values=values, provided=provided)
+    if provided >= std_api.REUSABLE_INPUT:
+        yield from iterator_input.findings(tree, values=values)
+    if provided >= std_api.RECORD_INPUT:
+        yield from record_input.findings(tree, values=values)
     if std_api.RESERVATION in provided:
         yield from shared_cpus.findings(tree, values=values)
     if provided >= std_api.METRICS:
