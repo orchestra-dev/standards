@@ -1,7 +1,9 @@
 from argparse import SUPPRESS, ArgumentParser
+from dataclasses import MISSING
 from operator import attrgetter
-from typing import assert_never, final
-lazy from collections.abc import Iterable
+from typing import Final, assert_never, final
+lazy from argparse import Namespace
+lazy from collections.abc import Callable, Iterable, Iterator
 lazy from typing import TypeForm
 
 from std.codec import decode
@@ -9,10 +11,13 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Ok
 from std.runtime import run
+lazy from std.collections import OrderedSequence
 
-from standards_cli.declarations import commands
+from standards_cli.declarations import Command, commands, exclusive
 from standards_cli.schema import Flags, Help, Positional
-lazy from standards_cli.declarations import Argument, Command
+lazy from standards_cli.declarations import Argument
+
+ROOT: Final = ":"
 
 
 def positional(
@@ -20,6 +25,7 @@ def positional(
     *,
     argument: Argument,
     style: Positional,
+    destination: str,
 ) -> None:
     field = argument.field
     count = FrozenOrderedDict.of({
@@ -29,9 +35,9 @@ def positional(
         "some": "+",
     })
     _ = parser.add_argument(
-        field.name,
+        destination,
         type=argument.convert,
-        metavar=style.metavar,
+        metavar=field.metavar,
         help=style.text,
         nargs=count.get(field.arity),
         choices=field.choices or None,
@@ -39,27 +45,77 @@ def positional(
     )
 
 
-def option(parser: ArgumentParser, *, argument: Argument, style: Help) -> None:
-    field = argument.field
-    _ = parser.add_argument(
-        *field.labels,
-        type=argument.convert,
-        help=style.text,
-        metavar=style.metavar,
-        action="append" if field.arity in {"many", "some"} else "store",
-        required=field.arity in {"one", "some"},
-        choices=field.choices or None,
-        default=SUPPRESS,
+def configured(
+    parser: ArgumentParser,
+    *,
+    command: Command,
+    prefix: str,
+) -> None:
+    parser.set_defaults(**FrozenOrderedDict.of({prefix: command}))
+    groups = FrozenOrderedDict(
+        (name, parser.add_mutually_exclusive_group())
+        for name in FrozenOrderedSet(map(exclusive, command.arguments))
+        if name is not None
+    )
+    for argument in command.arguments:
+        field = argument.field
+        destination = prefix + field.name
+        match style := field.style:
+            case Positional():
+                positional(
+                    parser,
+                    argument=argument,
+                    style=style,
+                    destination=destination,
+                )
+            case Help(exclusive=group):
+                owner = (
+                    groups.get(group, parser) if group is not None else parser
+                )
+                _ = owner.add_argument(
+                    *field.labels,
+                    dest=destination,
+                    type=argument.convert,
+                    help=style.text,
+                    metavar=field.metavar,
+                    action=field.action,
+                    required=field.arity in {"one", "some"},
+                    choices=field.choices or None,
+                    default=SUPPRESS,
+                )
+            case Flags():
+                flags(
+                    parser,
+                    argument=argument,
+                    style=style,
+                    destination=destination,
+                )
+            case _:
+                assert_never(style)
+    if command.child is None:
+        return
+    child = command.child
+    routes(
+        parser,
+        records=child.choices,
+        prefix=child.prefix(prefix),
+        selector=child.name if command.tag else "command",
     )
 
 
-def flags(parser: ArgumentParser, *, argument: Argument, style: Flags) -> None:
+def flags(
+    parser: ArgumentParser,
+    *,
+    argument: Argument,
+    style: Flags,
+    destination: str,
+) -> None:
     field = argument.field
     group = parser.add_mutually_exclusive_group(required=field.arity == "one")
     for flag in style.entries:
         _ = group.add_argument(
             flag.spelling,
-            dest=field.name,
+            dest=destination,
             help=flag.text,
             action="store_const",
             const=flag.value,
@@ -67,17 +123,58 @@ def flags(parser: ArgumentParser, *, argument: Argument, style: Flags) -> None:
         )
 
 
-def configured(parser: ArgumentParser, *, command: Command) -> None:
+def routes(
+    parser: ArgumentParser,
+    *,
+    records: OrderedSequence[Command],
+    prefix: str,
+    selector: str,
+) -> None:
+    match records:
+        case [single] if single.tag is None:
+            configured(parser, command=single, prefix=prefix)
+        case _:
+            sub = parser.add_subparsers(dest=selector, required=True)
+            for command in records:
+                if tag := command.tag:
+                    configured(
+                        sub.add_parser(
+                            tag.name, help=tag.help, allow_abbrev=False
+                        ),
+                        command=command,
+                        prefix=prefix,
+                    )
+
+
+def member(name: str) -> Callable[[Namespace], object]:
+    return attrgetter(name)
+
+
+def fields_of(
+    namespace: Namespace,
+    *,
+    prefix: str,
+) -> Iterator[tuple[str, object]]:
+    match member(prefix)(namespace):
+        case Command() as command:
+            pass
+        case _:
+            message = "Expected the selected command record"
+            raise TypeError(message)
+    if command.tag:
+        yield "command", command.tag.name
     for argument in command.arguments:
-        match style := argument.field.style:
-            case Positional():
-                positional(parser, argument=argument, style=style)
-            case Help():
-                option(parser, argument=argument, style=style)
-            case Flags():
-                flags(parser, argument=argument, style=style)
-            case _:
-                assert_never(style)
+        name = argument.field.name
+        destination = prefix + name
+        if destination in namespace:
+            yield name, member(destination)(namespace)
+        elif argument.default is not MISSING:
+            yield name, argument.default
+    if command.child is None:
+        return
+    child = command.child
+    children = fields_of(namespace, prefix=child.prefix(prefix))
+    yield child.name, FrozenOrderedDict(children)
 
 
 @final
@@ -85,24 +182,12 @@ def configured(parser: ArgumentParser, *, command: Command) -> None:
 class Parser[T]:
     program: ArgumentParser
     schema: TypeForm[T]
-    names: FrozenOrderedSet[str]
-    defaults: FrozenOrderedDict[str | None, FrozenOrderedDict[str, object]]
 
     def parse(self, given: Iterable[str]) -> T:
         namespace = self.program.parse_args(FrozenList(given))
-        values = FrozenOrderedDict[str, object](
-            (name, attrgetter(name)(namespace))
-            for name in self.names
-            if name in namespace
-        )
-        match values.get("command"):
-            case str() as tag:
-                defaults = self.defaults.get(tag)
-            case _:
-                defaults = self.defaults.get(None)
-        if defaults is None:
-            return self.program.error("Unknown command")
-        match (Ok(defaults | values) >> decode(self.schema)) > run:
+        supplied = fields_of(namespace, prefix=ROOT)
+        values = FrozenOrderedDict(supplied)
+        match (Ok(values) >> decode(self.schema)) > run:
             case Ok(result):
                 return result
             case failure:
@@ -118,32 +203,6 @@ def build[T](
     parser = ArgumentParser(
         prog=program, description=description, allow_abbrev=False
     )
-    records = commands(schema)
-    match records:
-        case [single] if single.tag is None:
-            configured(parser, command=single)
-        case _:
-            sub = parser.add_subparsers(dest="command", required=True)
-            for command in records:
-                tag = command.tag
-                if tag is None:
-                    message = "Each subcommand needs a literal command field"
-                    raise TypeError(message)
-                configured(
-                    sub.add_parser(tag.name, help=tag.help, allow_abbrev=False),
-                    command=command,
-                )
-    names = FrozenOrderedSet(
-        argument.field.name
-        for command in records
-        for argument in command.arguments
-    )
-    return Parser(
-        program=parser,
-        schema=schema,
-        defaults=FrozenOrderedDict(
-            (record.tag.name if record.tag else None, record.defaults)
-            for record in records
-        ),
-        names=names | FrozenOrderedSet(("command",)),
-    )
+    records = commands(schema, parents=FrozenList())
+    routes(parser, records=records, prefix=ROOT, selector="command")
+    return Parser(program=parser, schema=schema)

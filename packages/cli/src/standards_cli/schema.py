@@ -12,6 +12,7 @@ from std.schema import kebab
 class Help:
     text: str = ""
     short: str | None = None
+    exclusive: str | None = None
     metavar: str | None = None
 
 
@@ -54,6 +55,24 @@ class Parameter:
     style: Style
     arity: Arity
     choices: FrozenList[str]
+
+    @property
+    def action(self) -> Literal["append", "store"]:
+        return "append" if self.arity in {"many", "some"} else "store"
+
+    @property
+    def metavar(self) -> str | None:
+        match self.style:
+            case Positional(metavar=name) | Help(metavar=name) if (
+                name or self.choices
+            ):
+                return name
+            case Positional():
+                return self.name
+            case Help():
+                return self.name.upper()
+            case _:
+                return None
 
     @property
     def labels(self) -> Iterator[str]:

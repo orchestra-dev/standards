@@ -105,6 +105,42 @@ parser = build(Show, program="catalog")
 
 Use strings, integers, paths or string literals as values. Give a field a fixed default to allow omission. A `FrozenList` takes repeated options or several values in the last positional slot. Use `Flag` metadata to map mutually exclusive switches to named cases. See [the Checks commands](../checks/src/checks/runtime/options.py) for examples. Invalid declarations raise `TypeError` during construction. Invalid arguments print usage and exit with status 2.
 
+### Global options and nested commands
+
+Put global options on an untagged record. Give it one required field whose type is a tagged command or a union of tagged commands. The same pattern inside a tagged command creates another level. Each level owns its options and defaults.
+
+```python
+@final
+@record
+class Publish:
+    command: Literal["publish"]
+    plan: Annotated[Path, Positional()]
+    pr: Annotated[int | None, Help(exclusive="target")] = None
+    promote: Annotated[int | None, Help(exclusive="target")] = None
+
+
+@final
+@record
+class Notes:
+    command: Literal["notes"]
+    action: Publish
+
+
+@final
+@record
+class Request:
+    repo: Path = Path(".")
+    task: Show | Notes
+
+
+parser = build(Request, program="catalog")
+request = parser.parse(("--repo", "src", "notes", "publish", "plan", "--pr", "7"))
+```
+
+Here `request.repo` is `Path("src")` and `request.task.action.pr` is `7`. Pass `--repo` before the command. Options marked with the same `Help(exclusive=...)` name take a value and exclude each other. Give each a `None` default. The example accepts either target or neither.
+
+A required positional may precede a subcommand. An optional or repeated positional would make the command name ambiguous, so the builder refuses that declaration. Use `--` before positional text that begins with a dash.
+
 ## Write a lane brief
 
 Run `checks brief PROJECT ISSUE ROLE FILE` with Home on your path. Use `worker` for an implementation lane or `integrator` to combine changes. Give the issue one nonempty **Deletion target** section and one nonempty **Acceptance** section. The command refuses a missing or ambiguous section before writing anything.
