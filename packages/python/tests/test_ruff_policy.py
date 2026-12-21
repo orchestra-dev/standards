@@ -244,3 +244,186 @@ def supplied(read, done):
         probe=Probe.ACTIVE,
     )
     assert not FrozenList(kept)
+
+
+YAML_MODULE: Final = "yaml.safe_load"
+SHELL: Final = PurePosixPath("src/app/shell/document.py")
+CORE_INPUT: Final = PurePosixPath("src/app/core/document.py")
+YAML_API: Final = FrozenOrderedSet[str](("std.codec.Yaml",))
+SCHEMA: Final = (
+    "import yaml as codec\n"
+    "from std.codec import validated as check\n"
+    "def load(data):\n"
+    "    return check(codec.safe_load(data), Config)\n"
+)
+BRIDGE: Final = """\
+import yaml
+from std.codec import Json
+
+class Loader(yaml.SafeLoader):
+    def resolve(self, kind, value, implicit):
+        return "tag:yaml.org,2002:bool" if value == "true" else super().resolve(kind, value, implicit)
+
+def read(raw):
+    return convert(yaml.load, raw)
+
+def convert(load, raw):
+    return load(raw, Loader)
+
+def decode(value, schema):
+    text = yield from Json.render(value)
+    return (yield from Json(schema).parse(text))
+"""
+
+
+def yaml_diagnostics(
+    root: Path,
+    source: str,
+    *,
+    policy: ApiPolicy,
+    path: PurePosixPath = SHELL,
+    probe: Probe = Probe.ACTIVE,
+) -> FrozenList[RuffViolation]:
+    api = (
+        "yaml.load"
+        if "yaml.load" in source or "codec.load" in source
+        else YAML_MODULE
+    )
+    _, _, site = api.rpartition(".")
+    labels = ("codec." + site, "yaml." + site, site + " as")
+    entries = FrozenList(
+        RuffViolation(
+            path=path,
+            line=line,
+            column=contents.index(label) + 1,
+            code="TID251",
+            name="banned-api",
+            message=f"`{api}` is banned: decode into a declared schema",
+        )
+        for line, contents in enumerate(source.splitlines(), start=1)
+        if (label := next((item for item in labels if item in contents), None))
+    )
+    sources = FrozenOrderedDict.of({path: source})
+    return FrozenList(
+        policy_findings(
+            entries,
+            policy=policy,
+            root=root,
+            sources=sources,
+            probe=probe,
+        )
+    )
+
+
+@pytest.mark.parametrize("probe", FrozenList(Probe))
+@pytest.mark.parametrize(
+    ("source", "api"),
+    FrozenList((
+        (SCHEMA, YAML_MODULE),
+        (
+            SCHEMA.replace(
+                "check(codec.safe_load(data), Config)",
+                "table = codec.safe_load(data)\n    return check(table, Config)",
+            ).replace("return table =", "table ="),
+            YAML_MODULE,
+        ),
+        (
+            SCHEMA.replace(
+                "import yaml as codec", "from yaml import safe_load as parse"
+            ).replace("codec.safe_load", "parse"),
+            YAML_MODULE,
+        ),
+        (
+            SCHEMA.replace(
+                "codec.safe_load(data)",
+                "codec.load(data, Loader=codec.SafeLoader)",
+            ),
+            "yaml.load",
+        ),
+        (BRIDGE, "yaml.load"),
+    )),
+)
+def test_yaml_schema_guidance_stays_with_one_existing_diagnostic(
+    tmp_path: Path,
+    source: str,
+    api: str,
+    probe: Probe,
+) -> None:
+    policy = ApiPolicy(
+        role=None, shell=FrozenOrderedSet((SHELL,)), provided=YAML_API
+    )
+    (found,) = yaml_diagnostics(tmp_path, source, policy=policy, probe=probe)
+    assert found.code == "TID251"
+    assert api in found.message
+    assert "Yaml(Schema).parse(text)" in found.message
+    assert "decode(Utf8)" in found.message
+    assert "yaml" in found.message
+    assert "aliases" in found.message
+
+
+@pytest.mark.parametrize(
+    "source",
+    FrozenList((
+        SCHEMA.replace("load(data):", "load(data, codec):"),
+        SCHEMA.replace("load(data):", "load(data, check):"),
+        SCHEMA.replace("codec.safe_load(data)", "codec.safe_load_all(data)"),
+        SCHEMA.replace(
+            "codec.safe_load(data)", "codec.load(data, Loader=Extras)"
+        ),
+        SCHEMA.replace(
+            "codec.safe_load(data)",
+            "codec.safe_load('label: &alias data\\ncopy: *alias')",
+        ),
+        SCHEMA.replace(
+            "codec.safe_load(data)", "codec.safe_load('value: !location file')"
+        ),
+        SCHEMA.replace("codec.safe_load(data)", "table"),
+        SCHEMA.replace(
+            "check(codec.safe_load(data), Config)", "codec.safe_load(data)"
+        ),
+        SCHEMA.replace(
+            "check(codec.safe_load(data), Config)", "other.load(data)"
+        ),
+        SCHEMA.replace("codec.safe_load(data)", "codec.dump(data)"),
+        BRIDGE.replace("yaml.SafeLoader", "CustomLoader"),
+        BRIDGE.replace("Json.render", "other.render"),
+        BRIDGE.replace("tag:yaml.org,2002:bool", "tag:example.org:widget"),
+        BRIDGE + "Loader.add_constructor('!location', location)\n",
+    )),
+)
+def test_yaml_guidance_leaves_other_semantics_alone(
+    tmp_path: Path,
+    source: str,
+) -> None:
+    policy = ApiPolicy(
+        role=None, shell=FrozenOrderedSet((SHELL,)), provided=YAML_API
+    )
+    assert not yaml_diagnostics(tmp_path, source, policy=policy)
+
+
+def test_yaml_guidance_requires_a_supported_decoder_and_preserves_core_policy(
+    tmp_path: Path,
+) -> None:
+    old = ApiPolicy(role=None, shell=FrozenOrderedSet((SHELL,)))
+    runtime = ApiPolicy(role="runtime", shell=old.shell, provided=YAML_API)
+    assert not yaml_diagnostics(tmp_path, SCHEMA, policy=old)
+    assert not yaml_diagnostics(tmp_path, SCHEMA, policy=runtime)
+    (plain,) = yaml_diagnostics(tmp_path, SCHEMA, policy=old, path=CORE_INPUT)
+    assert (
+        plain.message
+        == "`yaml.safe_load` is banned: decode into a declared schema"
+    )
+    policy = ApiPolicy(role=None, shell=old.shell, provided=YAML_API)
+    (guided,) = yaml_diagnostics(
+        tmp_path, SCHEMA, policy=policy, path=CORE_INPUT
+    )
+    assert "Yaml(Schema)" in guided.message
+    (custom,) = yaml_diagnostics(
+        tmp_path,
+        SCHEMA.replace(
+            "check(codec.safe_load(data), Config)", "codec.safe_load(data)"
+        ),
+        policy=policy,
+        path=CORE_INPUT,
+    )
+    assert custom.message == plain.message

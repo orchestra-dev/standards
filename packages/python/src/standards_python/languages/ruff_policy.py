@@ -1,4 +1,5 @@
 from ast import Attribute, Call, Import, ImportFrom, Name, walk
+from dataclasses import replace
 from enum import Enum
 from itertools import islice
 from pathlib import Path, PurePosixPath
@@ -24,7 +25,13 @@ lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from standards_python.languages.sourced import indexed
-from standards_python.rules import ruff_booleans, runtime_mechanisms, utf8_json
+from standards_python.rules import (
+    codec_inputs,
+    ruff_booleans,
+    runtime_mechanisms,
+    std_api,
+    utf8_json,
+)
 from standards_python.rules.drift import explicit_reexports
 from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import dotted
@@ -59,6 +66,7 @@ class ApiPolicy:
     role: ProjectRole | None
     shell: FrozenOrderedSet[PurePosixPath]
     interfaces: FrozenList[ModuleName] = FrozenList[ModuleName]()
+    provided: FrozenOrderedSet[str] = std_api.MISSING
 
 
 @final
@@ -87,6 +95,14 @@ def api_name(item: RuffViolation) -> str:
 
 def banned_api(item: RuffViolation) -> str:
     return top_of(api_name(item))
+
+
+def yaml_loader(item: RuffViolation, *, policy: ApiPolicy) -> bool:
+    return (
+        policy.role != "runtime"
+        and std_api.YAML in policy.provided
+        and api_name(item) in codec_inputs.YAML_LOADERS
+    )
 
 
 def shell_loader(item: RuffViolation, *, policy: ApiPolicy) -> bool:
@@ -368,6 +384,7 @@ def runtime_candidate(item: RuffViolation, *, policy: ApiPolicy) -> bool:
 def candidate(item: RuffViolation, *, policy: ApiPolicy, probe: Probe) -> bool:
     return (
         shell_loader(item, policy=policy)
+        or yaml_loader(item, policy=policy)
         or (
             item.code == PICKLE_IMPORT
             and (probe is Probe.ACTIVE or policy.role == "runtime")
@@ -424,7 +441,25 @@ def inspected(item: RuffViolation, *, probe: Probe, policy: ApiPolicy) -> bool:
         probe is Probe.ACTIVE
         or item.code != BANNED_API
         or shell_loader(item, policy=policy)
+        or yaml_loader(item, policy=policy)
     )
+
+
+def yaml_diagnostics(
+    findings: OrderedSequence[RuffViolation],
+    *,
+    policy: ApiPolicy,
+    text: str,
+) -> Iterator[RuffViolation]:
+    loaders = FrozenList(
+        item for item in findings if yaml_loader(item, policy=policy)
+    )
+    if not loaders or not (tree := python_syntax(text)):
+        return
+    sites = codec_inputs.yaml_sites(tree)
+    rows = text.splitlines()
+    lines = FrozenOrderedDict(enumerate(rows, start=1))
+    yield from (item for item in loaders if offset(item, lines=lines) in sites)
 
 
 def policy_findings(
@@ -451,8 +486,17 @@ def policy_findings(
             text=text,
         )
     )
-    return (
+    guided = FrozenOrderedSet(
         item
-        for item in found
-        if retained_api(item, policy=policy) and item not in allowed
+        for path, text in sources.items()
+        for item in yaml_diagnostics(
+            files.get(path, empty), policy=policy, text=text
+        )
     )
+    for item in found:
+        if item in guided:
+            yield replace(
+                item, message=f"{item.message}. {codec_inputs.YAML_GUIDE}"
+            )
+        elif retained_api(item, policy=policy) and item not in allowed:
+            yield item

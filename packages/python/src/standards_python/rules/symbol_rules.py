@@ -25,6 +25,7 @@ lazy from std.collections import OrderedSet
 
 from standards_python.rules import (
     chained_get,
+    codec_inputs,
     collection_calls,
     collection_pipeline,
     collection_returns,
@@ -42,6 +43,7 @@ from standards_python.rules import (
     runtime_inputs,
     single_argument,
     specialise,
+    std_api,
     step_composition,
     string_dispatch,
     suite_boundaries,
@@ -113,6 +115,7 @@ def read_enum_keys(
 @final
 @record
 class Declarations:
+    provided: FrozenOrderedSet[str]
     files: FrozenOrderedSet[PurePath]
     single_parameters: FrozenOrderedDict[SymbolFact, str]
 
@@ -134,8 +137,16 @@ def file_findings(
             tree, kinds=kinds, files=declarations.files
         )
     startup = runtime_entry.findings(tree, kinds=kinds) if production else ()
+    messages = (
+        codec_inputs.protobuf(tree, kinds=kinds)
+        if production
+        and std_api.PROTOBUF in declarations.provided
+        and not path.stem.endswith("_pb2")
+        else ()
+    )
     found = FrozenList((
         *startup,
+        *messages,
         *runtime_inputs.findings(tree, kinds=kinds),
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *host_paths.findings(tree, kinds=kinds, decorators=decorators),
@@ -174,6 +185,7 @@ def file_findings(
 @final
 @record
 class Policy:
+    provided: FrozenOrderedSet[str] = std_api.MISSING
     decorators: FrozenOrderedSet[str] = record_fields.NO_DECORATORS
     shell: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
     suites: FrozenOrderedSet[PurePosixPath] = suite_boundaries.NO_SUITES
@@ -192,6 +204,7 @@ def run(
 ) -> Outcome:
     prepared = cache(partial(prepare, root=root, sources=sources, index=index))
     declarations = Declarations(
+        provided=policy.provided,
         files=FrozenOrderedSet(root / path for path in sources),
         single_parameters=FrozenOrderedDict(
             entry
