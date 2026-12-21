@@ -1,5 +1,7 @@
 id: construct-attribute
 valid:
+  - '#[test] #[ignore = "requires input"] fn run() {}'
+  - '#[ignore = "needs content"] #[test] fn run() {}'
   - "#[derive(Debug, Clone)] struct Seq(u64);"
   - "#[test] fn constants_are_evaluated() { assert_eq!(IDLE, 0); }"
   - "#[cfg(test)] mod tests { use super::code; }"
@@ -14,10 +16,15 @@ valid:
   - "#![no_std]"
   - "#![cfg_attr(not(test), no_std)]"
   - '#[expect(clippy::cast_possible_truncation, reason = "the count fits in a byte")] fn short(count: u64) -> u8 { count as u8 }'
+  - "#[must_use] fn code(mode: Mode) -> Code { Code::new(mode) }"
+  - '#[must_use = "complete this frame"] struct Pending;'
 invalid:
+  - '#[test] #[ignore] fn run() {}'
+  - '#[test] #[ignore = ""] fn run() {}'
+  - '#[ignore = "no"] fn work() {}'
+  - '#[must_use_other] fn work() {}'
   - "#![allow(clippy::useless_format)]"
   - "#![allow(dead_code)]"
-  - "#[must_use] fn code(mode: Mode) -> Code { Code::new(mode) }"
   - "#[cfg_attr(test, derive(Debug))] struct Seq(u64);"
   - "#[component] fn View() -> Element { rsx! { div {} } }"
   - "#[command(version)] struct Args { port: u16 }"

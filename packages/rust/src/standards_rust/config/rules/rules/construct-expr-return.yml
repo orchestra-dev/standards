@@ -1,9 +1,13 @@
 id: construct-expr-return
 language: rust
 severity: error
-message: "a `return`, which leaves the function from its middle instead of at its last expression"
-note: "end the function with its value as the last expression, and branch with `match` or `?`"
+message: "a `return` outside a single-value let-else guard"
+note: "end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`"
 metadata:
   topic: control-flow
 rule:
   kind: return_expression
+  not:
+    any:
+      - inside: { matches: single-guard }
+      - inside: { kind: expression_statement, inside: { matches: single-guard } }

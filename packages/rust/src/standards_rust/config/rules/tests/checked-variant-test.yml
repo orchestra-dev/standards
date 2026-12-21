@@ -1,0 +1,8 @@
+id: checked-variant
+valid:
+  - '#[derive(Deserialize)] struct Frame(Bounded); #[derive(Deserialize)] enum Fade { Dark(Frame) } impl Fade { fn dark(n: u8) -> Option<Self> { Frame::new(n).map(Self::Dark) } }'
+  - '#[derive(Deserialize)] #[serde(try_from = "u8")] struct Frame(u8); #[derive(Deserialize)] enum Fade { Dark(Frame) } impl Fade { fn dark(n: u8) -> Option<Self> { if n <= 13 { Some(Self::Dark(Frame(n))) } else { None } } }'
+  - '#[derive(Deserialize)] struct Frame(u8); enum Fade { Dark(Frame) } impl Fade { fn dark(n: u8) -> Option<Self> { if n <= 13 { Some(Self::Dark(Frame(n))) } else { None } } }'
+invalid:
+  - '#[derive(Deserialize)] struct Frame(u8); #[derive(Deserialize)] enum Fade { Dark(Frame) } impl Fade { fn dark(n: u8) -> Option<Self> { if n <= 13 { Some(Self::Dark(Frame(n))) } else { None } } }'
+  - '#[derive(serde::Deserialize)] struct Frame(u16); #[derive(serde::Deserialize)] enum Fade { Light(Frame), Dark(Frame) } impl Fade { fn light(n: u16) -> Option<Self> { if n < Self::END { Some(Self::Light(Frame(n))) } else { None } } }'

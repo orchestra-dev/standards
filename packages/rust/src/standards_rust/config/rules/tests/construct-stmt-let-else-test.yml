@@ -2,5 +2,9 @@ id: construct-stmt-let-else
 valid:
   - "fn cancel(open: Option<Approval>) { if let Some(approval) = open { approval.cancel(); } }"
   - "fn code(value: u8) -> Code { let code = Code(value); code }"
-invalid:
   - "fn cancel(open: Option<Approval>) -> Done { let Some(approval) = open else { return Done::Nothing; }; approval.cancel() }"
+  - 'fn value(v: Option<u8>) -> u8 { let Some(n) = v else { return 0; }; n }'
+  - 'fn value(v: Option<u8>) -> Option<u8> { let Some(n) = v else { return None }; Some(n) }'
+invalid:
+  - 'fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }'
+  - 'fn value(v: Option<u8>) -> u8 { let Some(n) = v else { report(); return 0; }; n }'

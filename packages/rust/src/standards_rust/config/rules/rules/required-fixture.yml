@@ -1,0 +1,52 @@
+id: required-fixture
+language: rust
+severity: error
+message: "this test reports success when a fixture cannot be read"
+note: "select fixture tests in the runner. Use a reasoned ignore only when the fixture job runs ignored tests. Propagate or report a failed read or validation. For an optional file handle NotFound explicitly"
+metadata:
+  topic: errors
+utils:
+  read:
+    any:
+      - pattern: std::env::var_os($$$)
+      - pattern: std::env::var($$$)
+      - pattern: std::fs::read($$$)
+      - pattern: std::fs::read_to_string($$$)
+      - pattern: std::fs::File::open($$$)
+      - pattern: fs::read($$$)
+      - pattern: fs::read_to_string($$$)
+      - pattern: $PATH.exists()
+  loader:
+    kind: function_item
+    all:
+      - has: { field: name, pattern: $LOAD }
+      - has: { stopBy: end, matches: read }
+  success:
+    kind: return_expression
+    any:
+      - not: { has: { nthChild: 1 } }
+      - pattern: return Ok(())
+      - pattern: return ()
+rule:
+  kind: let_declaration
+  all:
+    - has: { field: pattern, kind: tuple_struct_pattern, regex: '^(Some|Ok)\s*\(' }
+    - has: { field: alternative, has: { stopBy: end, matches: success } }
+    - inside:
+        stopBy: end
+        kind: function_item
+        follows: { kind: attribute_item, regex: '^#\[(test|tokio::test)\]$', stopBy: { not: { kind: attribute_item } } }
+    - any:
+        - has:
+            field: value
+            any:
+              - matches: read
+              - has: { stopBy: end, matches: read }
+        - all:
+            - has: { field: value, pattern: '$LOAD($$$)' }
+            - inside:
+                stopBy: end
+                kind: function_item
+                any:
+                  - follows: { matches: loader, stopBy: end }
+                  - precedes: { matches: loader, stopBy: end }

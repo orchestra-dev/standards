@@ -7,4 +7,8 @@ metadata:
   topic: naming
 rule:
   kind: const_block
-  not: { matches: in-pattern }
+  not:
+    any:
+      - matches: in-pattern
+      - inside: { stopBy: end, kind: function_item, has: { kind: type_parameters, has: { kind: const_parameter } } }
+        has: { stopBy: end, kind: macro_invocation, has: { field: macro, regex: ^(assert|panic)$ } }

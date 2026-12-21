@@ -7,7 +7,10 @@ valid:
   - "#[derive(Serialize, Deserialize)] #[serde(tag = \"kind\", content = \"payload\")] enum Adjacent { Known(String), #[serde(other)] Other }"
   - "#[derive(Serialize, Deserialize)] #[serde(untagged)] enum Reply { Text(String), #[serde(rename = \"done\")] Done }"
   - '#[derive(Serialize, Deserialize)] #[serde(into = "bool", from = "bool")] enum Flag { Clear, Set }'
+  - '#[derive(Deserialize)] #[serde(deny_unknown_fields)] struct File { count: usize }'
+  - '#[derive(Deserialize)] #[serde(tag = "kind", deny_unknown_fields)] enum File { Item }'
 invalid:
+  - '#[derive(Deserialize)] #[serde(deny_unknown_fields, flatten)] struct File { count: usize }'
   - '#[derive(Serialize, Deserialize)] #[serde(into = "BuildNumber", from = "BuildNumber")] enum Protocol { Legacy, Current }'
   - "#[derive(Serialize, Deserialize)] struct Flattened { #[serde(flatten)] value: Inner }"
   - "#[derive(Serialize, Deserialize)] struct ModelRow { #[serde(skip_serializing_if = \"Vec::is_empty\")] tags: Vec<String> }"

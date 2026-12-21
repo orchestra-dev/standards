@@ -1,5 +1,6 @@
 id: integer-wrapper-range
 invalid:
+  - "struct FadeSteps(u8); impl FadeSteps { const MOST: u8 = 14; fn new(n: u8) -> Option<Self> { if n <= Self::MOST { Some(Self(n)) } else { None } } }"
   - 'struct ColourSet(u8); impl ColourSet { pub const fn new(n: u8) -> Option<Self> { if n < COLOUR_SETS { Some(Self(n)) } else { None } } }'
   - 'impl Energy { fn new(n: u16) -> Option<Self> { if n <= 32767 { Some(Self(n)) } else { None } } } struct Energy(u16);'
 valid:

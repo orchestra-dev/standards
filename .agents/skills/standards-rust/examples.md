@@ -25,7 +25,7 @@ const fn const_block() -> u8 { const { 7 } }
 Passes:
 
 ```rust
-const SEVEN: u8 = 7; const fn seven() -> u8 { SEVEN }
+fn row<const N: u16>() { const { assert!(N <= 7); } }
 ```
 
 ## `construct-expr-infer`
@@ -327,7 +327,7 @@ fn cancel(open: Option<Approval>) { if let Some(approval) = open { approval.canc
 Fails:
 
 ```rust
-const fn early_return(value: Code) -> Code { return value; }
+fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }
 ```
 
 Passes:
@@ -411,7 +411,7 @@ fn light(state: State) -> Light { match state { State::On => Light::Bright, Stat
 Fails:
 
 ```rust
-fn cancel(open: Option<Approval>) -> Done { let Some(approval) = open else { return Done::Nothing; }; approval.cancel() }
+fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }
 ```
 
 Passes:
@@ -907,7 +907,7 @@ const fn panic_instead_of_error() -> Code { panic!("missing code") }
 Passes:
 
 ```rust
-fn line(name: &str) -> String { format!("{name}!") }
+fn row<const N: u16>() { const { assert!(N <= 7); } }
 ```
 
 ## `fn-lines`
@@ -1075,6 +1075,20 @@ Passes:
 type Small = Bounded<u8, 0, 7>; type Large = Bounded<u8, 0, 15>; fn narrow(n: Large) -> Option<Small> { Small::new(n.get()) }
 ```
 
+## `checked-variant`
+
+Fails:
+
+```rust
+#[derive(Deserialize)] struct Frame(u8); #[derive(Deserialize)] enum Fade { Dark(Frame) } impl Fade { fn dark(n: u8) -> Option<Self> { if n <= 13 { Some(Self::Dark(Frame(n))) } else { None } } }
+```
+
+Passes:
+
+```rust
+#[derive(Deserialize)] struct Frame(Bounded); #[derive(Deserialize)] enum Fade { Dark(Frame) } impl Fade { fn dark(n: u8) -> Option<Self> { Frame::new(n).map(Self::Dark) } }
+```
+
 ## `choose-unit`
 
 Fails:
@@ -1178,7 +1192,7 @@ fn ports(first: u16, last: u16) -> RangeInclusive<u16> { RangeInclusive::new(fir
 Fails:
 
 ```rust
-fn make() -> Buffer<4> { Buffer::<4>::new() }
+fn fast() { tune::<true>(); }
 ```
 
 Passes:
@@ -1192,13 +1206,13 @@ fn make() -> Vec<u8> { Vec::<u8>::new() }
 Fails:
 
 ```rust
-const fn generic<const N: usize>() -> usize { N }
+fn tune<const N: u8>() -> u8 { if N > 2 { 4 } else { 7 } }
 ```
 
 Passes:
 
 ```rust
-fn first<T>(values: Vec<T>) -> Option<T> { values.into_iter().next() }
+struct Buffer<const N: usize> { bytes: [u8; N] }
 ```
 
 ## `construct-generics-hrtb`
@@ -1472,7 +1486,7 @@ impl Handle { pub async fn head(&self) -> Result<HostSeq, Stopped> { self.ask(|r
 Fails:
 
 ```rust
-struct ColourSet(u8); impl ColourSet { pub const fn new(n: u8) -> Option<Self> { if n < COLOUR_SETS { Some(Self(n)) } else { None } } }
+struct FadeSteps(u8); impl FadeSteps { const MOST: u8 = 14; fn new(n: u8) -> Option<Self> { if n <= Self::MOST { Some(Self(n)) } else { None } } }
 ```
 
 Passes:
@@ -1584,7 +1598,7 @@ Passes:
 Fails:
 
 ```rust
-#[derive(Serialize, Deserialize)] #[serde(into = "BuildNumber", from = "BuildNumber")] enum Protocol { Legacy, Current }
+#[derive(Deserialize)] #[serde(deny_unknown_fields, flatten)] struct File { count: usize }
 ```
 
 Passes:
@@ -1654,7 +1668,7 @@ fn display(n: u32) -> Result<u8, TryFromIntError> { u8::try_from(n.min(100)) }
 Fails:
 
 ```rust
-type Pair = (Cell, Cursor);
+fn work() { for (key, value) in [(1, 2)] { insert(key, value); } }
 ```
 
 Passes:
@@ -1787,6 +1801,20 @@ Passes:
 
 ```rust
 fn port(text: &str) -> Result<Port, ConfigError> { text.parse::<u16>().map(Port).map_err(ConfigError::Port) }
+```
+
+## `required-fixture`
+
+Fails:
+
+```rust
+#[test] fn required() { let Ok(bytes) = std::fs::read(path) else { return }; }
+```
+
+Passes:
+
+```rust
+#[test] fn play() { let Some(event) = next() else { return }; } fn next() -> Option<Event> { None }
 ```
 
 ## `sentinel-fallback-function`
@@ -2313,13 +2341,13 @@ Passes:
 Fails:
 
 ```rust
-#![allow(clippy::useless_format)]
+#[test] #[ignore] fn run() {}
 ```
 
 Passes:
 
 ```rust
-#[derive(Debug, Clone)] struct Seq(u64);
+#[test] #[ignore = "requires input"] fn run() {}
 ```
 
 ## `construct-item-foreign-mod`

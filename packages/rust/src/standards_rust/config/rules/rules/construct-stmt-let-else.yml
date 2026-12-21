@@ -1,10 +1,12 @@
 id: construct-stmt-let-else
 language: rust
 severity: error
-message: "a `let ... else`, which handles the failing case in a block apart from the pattern"
-note: "write a `match` with an arm per case"
+message: "the else block does more or less than return one value"
+note: "use a single `return value` for a guard and a `match` for other branches"
 metadata:
   topic: control-flow
 rule:
   kind: let_declaration
   has: { field: alternative, pattern: $_ }
+  not:
+    has: { field: alternative, matches: single-guard }

@@ -1,9 +1,26 @@
 id: construct-generics-const-param
 language: rust
 severity: error
-message: "a const generic parameter makes a value part of a type, so each value builds its own copy of the item"
-note: "take the value as a function argument, or fix the size in the type"
+message: "this parameter selects behaviour or data without proving a bound or sizing a type"
+note: "use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments"
 metadata:
   topic: types
 rule:
   kind: const_parameter
+  all:
+    - has: { field: name, pattern: $N }
+    - not:
+        inside:
+          kind: type_parameters
+          inside:
+            has:
+              stopBy: end
+              any:
+                - kind: array_type
+                  has: { field: length, pattern: $N }
+                - kind: type_arguments
+                  has: { pattern: $N }
+                - kind: const_block
+                  has: { stopBy: end, pattern: $N }
+                - kind: const_item
+                  has: { stopBy: end, pattern: $N }

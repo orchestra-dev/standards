@@ -30,7 +30,13 @@ TRAIT_IMPL: Final = "impl-trait"
 TRAIT_DEF: Final = "construct-item-trait"
 TRAIT_OBJECT: Final = "dyn"
 
+TUPLE_ARGUMENTS: Final = "tuple-arguments"
+
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId(TUPLE_ARGUMENTS): Guided(
+        note="Count tuple components recursively. Move related data and its operations to a named domain type.",
+        topic=Topic.TYPES,
+    ),
     RuleId(BOOLEAN_STORAGE): Guided(
         note="Store the keys for membership or represent retained cases with a named enum.",
         topic=Topic.TYPES,
@@ -45,6 +51,9 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "construct-expr-index",
+    "zip-pairs-by-position",
+    TUPLE_ARGUMENTS,
     BOOL_CODEC,
     BOOLEAN_STORAGE,
     DISCARDED_ERROR,

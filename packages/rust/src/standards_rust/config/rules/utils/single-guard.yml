@@ -1,0 +1,12 @@
+id: single-guard
+language: Rust
+rule:
+  kind: block
+  not: { has: { nthChild: 2 } }
+  has:
+    any:
+      - kind: return_expression
+        has: { nthChild: 1 }
+      - kind: expression_statement
+        has: { kind: return_expression, has: { nthChild: 1 } }
+  inside: { kind: let_declaration, field: alternative }

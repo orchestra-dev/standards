@@ -1,0 +1,42 @@
+id: checked-variant
+language: rust
+severity: error
+message: "derived deserialization can bypass this variant's range check"
+note: "enforce the variant's range in its payload type or validate a private representation on every construction path. Test construction and deserialization at the last accepted and first rejected values"
+metadata:
+  topic: types
+utils:
+  decoded:
+    all:
+      - follows: { kind: attribute_item, regex: '^#\[derive\([^)]*\bDeserialize\b', stopBy: { not: { kind: attribute_item } } }
+      - not:
+          follows: { kind: attribute_item, regex: '^#\[serde\([^)]*\btry_from\b', stopBy: { not: { kind: attribute_item } } }
+  variant:
+    kind: enum_item
+    matches: decoded
+    has: { field: name, pattern: $TYPE }
+  primitive:
+    kind: struct_item
+    matches: decoded
+    all:
+      - has: { field: name, pattern: $FRAME }
+      - has: { field: body, kind: ordered_field_declaration_list, has: { kind: primitive_type, regex: '^(u|i)(8|16|32|64|128|size)$' } }
+rule:
+  kind: if_expression
+  all:
+    - any:
+        - pattern: 'if $N <= $MAX { Some(Self::$CASE($FRAME($N))) } else { None }'
+        - pattern: 'if $N < $MAX { Some(Self::$CASE($FRAME($N))) } else { None }'
+        - pattern: 'if $N >= $MIN { Some(Self::$CASE($FRAME($N))) } else { None }'
+        - pattern: 'if $N > $MIN { Some(Self::$CASE($FRAME($N))) } else { None }'
+    - inside:
+        stopBy: end
+        kind: impl_item
+        all:
+          - has: { field: type, pattern: $TYPE }
+          - any:
+              - follows: { matches: variant, stopBy: end }
+              - precedes: { matches: variant, stopBy: end }
+          - any:
+              - follows: { matches: primitive, stopBy: end }
+              - precedes: { matches: primitive, stopBy: end }
