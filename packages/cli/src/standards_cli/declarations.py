@@ -16,7 +16,7 @@ from typing import (
 lazy from collections.abc import Callable, Iterator
 lazy from dataclasses import Field
 
-from std.collections import FrozenList, FrozenOrderedDict, duplicates
+from std.collections import FrozenList, FrozenOrderedDict, duplicates, tally
 from std.record import stateful
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -29,6 +29,17 @@ lazy from standards_cli.schema import Style
 class Argument:
     field: Parameter
     convert: Callable[[str], object]
+    default: object
+
+
+@final
+@stateful
+class Child:
+    name: str
+    choices: FrozenList[Command]
+
+    def prefix(self, parent: str) -> str:
+        return f"{parent}{self.name}:"
 
 
 @final
@@ -36,7 +47,7 @@ class Argument:
 class Command:
     tag: Tag | None
     arguments: FrozenList[Argument]
-    defaults: FrozenOrderedDict[str, object]
+    child: Child | None
 
 
 @final
@@ -116,9 +127,9 @@ def literals(form: object) -> Iterator[str]:
 
 def tag_of(hint: Annotation) -> Tag:
     match FrozenList(literals(hint.form)), style_of(hint, name="command"):
-        case [name], Help(text=text, short=None, metavar=None) if (
-            name and not name.startswith("-") and name.split() == [name]
-        ):
+        case [name], Help(
+            text=text, short=None, metavar=None, exclusive=None
+        ) if name and not name.startswith("-") and name.split() == [name]:
             return Tag(name=name, help=text)
         case _:
             issue = invalid(
@@ -171,14 +182,20 @@ def flag_type(form: object) -> bool:
     )
 
 
-def parameter(name: str, *, declared: object, default: object) -> Argument:
-    hint = annotation(declared)
+def parameter(name: str, *, hint: Annotation, default: object) -> Argument:
     if not accepted(default, form=hint.form):
         raise invalid(name, reason="The default must match its annotation")
     style = style_of(hint, name=name)
     form = scalar_form(hint.form)
     optional = default is not MISSING
     match style:
+        case Help(exclusive=str() as group) if (
+            not group.strip() or default is not None
+        ):
+            raise invalid(
+                name,
+                reason="An exclusive option needs a group name and a None default",
+            )
         case Flags(entries=flags):
             if not flag_type(form) or not all(
                 supported(flag.value, form=form) for flag in flags
@@ -193,7 +210,7 @@ def parameter(name: str, *, declared: object, default: object) -> Argument:
                 arity="optional" if optional else "one",
                 choices=FrozenList(),
             )
-            return Argument(field=field, convert=str)
+            return Argument(field=field, default=default, convert=str)
         case _:
             pass
     if get_origin(form) is FrozenList:
@@ -204,14 +221,26 @@ def parameter(name: str, *, declared: object, default: object) -> Argument:
             arity="many" if optional else "some",
             choices=FrozenList(literals(element)),
         )
-        return Argument(field=field, convert=converter(element, name=name))
+        return Argument(
+            field=field, default=default, convert=converter(element, name=name)
+        )
     field = Parameter(
         name=name,
         style=style,
         arity="optional" if optional else "one",
         choices=FrozenList(literals(form)),
     )
-    return Argument(field=field, convert=converter(form, name=name))
+    return Argument(
+        field=field, default=default, convert=converter(form, name=name)
+    )
+
+
+def exclusive(argument: Argument) -> str | None:
+    match argument.field.style:
+        case Help(exclusive=group):
+            return group
+        case _:
+            return None
 
 
 def checked(parameters: OrderedSequence[Argument]) -> None:
@@ -226,6 +255,19 @@ def checked(parameters: OrderedSequence[Argument]) -> None:
     for item in parameters:
         if problem := item.field.problem:
             raise invalid(item.field.name, reason=problem)
+    checked_groups(parameters)
+    checked_positionals(parameters)
+
+
+def checked_groups(parameters: OrderedSequence[Argument]) -> None:
+    for group, size in tally(map(exclusive, parameters)).items():
+        if group is not None and size == 1:
+            raise invalid(
+                group, reason="An exclusive group needs at least two options"
+            )
+
+
+def checked_positionals(parameters: OrderedSequence[Argument]) -> None:
     positionals = (
         item.field
         for item in parameters
@@ -239,7 +281,51 @@ def checked(parameters: OrderedSequence[Argument]) -> None:
             )
 
 
-def command(variant: object) -> Command:
+def variants(form: object) -> FrozenList[object]:
+    resolved = underlying(form)
+    if get_origin(resolved) is UnionType:
+        return arguments(resolved)
+    return FrozenList((resolved,))
+
+
+def declared(
+    item: Field[object],
+    *,
+    form: object,
+    parents: OrderedSequence[object],
+) -> Argument | Child:
+    hint = annotation(form)
+    if not any(is_dataclass(form) for form in variants(hint.form)):
+        return parameter(item.name, hint=hint, default=item.default)
+    if hint.metadata or item.default is not MISSING:
+        raise invalid(
+            item.name,
+            reason="A subcommand field is required and uses its own tags",
+        )
+    return Child(name=item.name, choices=commands(hint.form, parents=parents))
+
+
+def child_of(declarations: OrderedSequence[Argument | Child]) -> Child | None:
+    match FrozenList(item for item in declarations if isinstance(item, Child)):
+        case []:
+            return None
+        case [child]:
+            return child
+        case _:
+            message = "Declare only one subcommand field per record"
+            raise TypeError(message)
+
+
+def checked_fields(members: OrderedSequence[Field[object]]) -> None:
+    for item in members:
+        if not item.init or item.default_factory is not MISSING:
+            raise invalid(
+                item.name,
+                reason="Use an initializer field with a fixed default or no default",
+            )
+
+
+def command(variant: object, *, parents: OrderedSequence[object]) -> Command:
     match variant:
         case type(__dataclass_params__=object(frozen=True)) if is_dataclass(
             variant
@@ -248,46 +334,58 @@ def command(variant: object) -> Command:
         case _:
             message = "Declare command options on a frozen command record"
             raise TypeError(message)
+    if variant in parents:
+        message = "A recursive subcommand cannot finish parsing"
+        raise TypeError(message)
     hints: OrderedMapping[str, object] = FrozenOrderedDict.of(
         get_type_hints(variant, include_extras=True)
     )
     members: OrderedSequence[Field[object]] = FrozenList(fields(variant))
-    for item in members:
-        if not item.init or item.default_factory is not MISSING:
-            raise invalid(
-                item.name,
-                reason="Use an initializer field with a fixed default or no default",
-            )
+    checked_fields(members)
     tag = hints.get("command")
-    parameters = FrozenList(
-        parameter(
-            item.name,
-            declared=hints.get(item.name),
-            default=item.default,
-        )
+    path = FrozenList((*parents, variant))
+    declarations = FrozenList(
+        declared(item, form=hints.get(item.name), parents=path)
         for item in members
         if item.name != "command"
     )
+    child = child_of(declarations)
+    parameters = FrozenList(
+        field for field in declarations if isinstance(field, Argument)
+    )
     checked(parameters)
+    if child and any(
+        isinstance(arg.field.style, Positional) and arg.field.arity != "one"
+        for arg in parameters
+    ):
+        raise invalid(
+            child.name,
+            reason="An optional or repeated positional cannot precede a subcommand",
+        )
     return Command(
         tag=tag_of(annotation(tag)) if tag is not None else None,
         arguments=parameters,
-        defaults=FrozenOrderedDict[str, object](
-            (item.name, item.default)
-            for item in members
-            if item.name != "command" and item.default is not MISSING
-        ),
+        child=child,
     )
 
 
-def commands(spec: object) -> FrozenList[Command]:
-    resolved = underlying(spec)
-    if get_origin(resolved) is not UnionType:
-        return FrozenList((command(resolved),))
-    variants = FrozenList(command(variant) for variant in arguments(resolved))
-    if repeated := duplicates(
-        item.tag.name for item in variants if item.tag is not None
-    ):
+def commands(
+    spec: object,
+    *,
+    parents: OrderedSequence[object],
+) -> FrozenList[Command]:
+    records = FrozenList(
+        command(variant, parents=parents) for variant in variants(spec)
+    )
+    if not parents and len(records) == 1:
+        return records
+    names = FrozenList(
+        item.tag.name for item in records if item.tag is not None
+    )
+    if len(names) != len(records):
+        message = "Each subcommand needs a literal command field"
+        raise TypeError(message)
+    if repeated := duplicates(names):
         message = f"Repeated command {', '.join(repeated)}"
         raise TypeError(message)
-    return variants
+    return records
