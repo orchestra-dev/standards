@@ -1,8 +1,8 @@
 id: lifetime
 language: rust
 severity: error
-message: "this lifetime, written outside a trait impl, ties a borrow to another value, so every caller has to keep that value alive"
-note: "leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands"
+message: "this named lifetime outside a trait impl constrains how long callers must keep a value alive"
+note: "let Rust infer the lifetime, as in `impl Decoder<'_>`, omit it where possible, or own the value. A trait impl writes the lifetimes its trait requires"
 metadata:
   topic: types
 utils:
@@ -15,6 +15,7 @@ rule:
   kind: lifetime
   not:
     any:
+      - regex: "^'_$"
       - inside: { kind: lifetime_parameter }
       - inside: { stopBy: end, matches: trait-impl }
       - matches: static-str

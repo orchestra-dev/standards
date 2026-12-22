@@ -128,7 +128,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Prefer an inherent method or a free function. Derive serialization and error traits. Standard Add and Sub can express total operations on concrete local domain operands. For a reviewed `receiver-owned-trait` exception, name the receiving crate, production implementation and dependency it keeps out. Test doubles alone do not qualify. (`impl-trait`)
 - take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds. (`impl-trait-arg`)
 - store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity. (`integer-wrapper-range`)
-- leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands (`lifetime`)
+- let Rust infer the lifetime, as in `impl Decoder<'_>`, omit it where possible, or own the value. A trait impl writes the lifetimes its trait requires (`lifetime`)
 - take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands (`lifetime-param`)
 - Bound the counter or enumerate and convert each index with a checked conversion. (`narrow-zip-counter`)
 - Store and encode the named cases of a choice in data fields. (`numeric-choice`)
