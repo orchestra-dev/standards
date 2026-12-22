@@ -2,7 +2,7 @@ id: construct-expr-cast
 language: rust
 severity: error
 message: "an unchecked cast outside a verified constant widening helper"
-note: "use `From` or `TryFrom`. Only a shared public const function may directly widen its single integer argument when the conversion is lossless on every target. Derive range sizes from the bounded type’s `COUNT`"
+note: "Use `From` or `TryFrom`. A publicly reachable const helper can widen its single integer argument directly when the conversion is lossless on every target. Local macro expansions follow the same rule. Derive range sizes from the bounded type’s `COUNT`."
 metadata:
   topic: types
 rule:

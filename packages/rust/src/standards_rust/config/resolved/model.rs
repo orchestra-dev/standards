@@ -38,7 +38,7 @@ fn shared_widening<'tcx>(
     let owner = body.owner;
     if tcx.def_kind(owner) != DefKind::Fn
         || !tcx.is_const_fn(owner.to_def_id())
-        || !tcx.visibility(owner).is_public()
+        || !tcx.effective_visibilities(()).is_exported(owner)
         || !lossless(body.ty(value), body.ty(expr))
     {
         return false;
@@ -144,16 +144,118 @@ fn projected<'tcx>(
     }
 }
 
-fn enum_key<'tcx>(body: &Body<'_, 'tcx>, arg: &'tcx Expr<'tcx>) -> bool {
+fn derived_equality<'tcx>(tcx: TyCtxt<'tcx>, key: Ty<'tcx>) -> Option<()> {
+    let mut derived = false;
+    tcx.for_each_relevant_impl(
+        tcx.lang_items().partial_eq_trait()?,
+        key,
+        |imp| {
+            derived |= tcx.is_automatically_derived(imp)
+                && tcx.type_of(imp).instantiate_identity().skip_norm_wip()
+                    == key;
+        },
+    );
+    if !derived {
+        return None;
+    }
+    Some(())
+}
+
+fn exact_lookup<'tcx>(
+    body: &Body<'_, 'tcx>,
+    iter: &'tcx Expr<'tcx>,
+    arg: &'tcx Expr<'tcx>,
+) -> Option<()> {
+    use crate::enums::{unit_enum, variant};
+    let tcx = body.analysis.tcx;
+    let it = body.call(grouped(iter))?;
+    if tcx.item_name(it.def).as_str() != "iter"
+        || it.def.is_local()
+        || tcx.crate_name(it.def.krate).as_str() != "core"
+        || tcx.trait_of_assoc(it.def).is_some()
+    {
+        return None;
+    }
+    let source = grouped(it.receiver?);
+    let ExprKind::Path(ref table_path) = source.kind else {
+        return None;
+    };
+    let Res::Def(DefKind::Const, definition) =
+        body.checked.qpath_res(table_path, source.hir_id)
+    else {
+        return None;
+    };
+    let constant = tcx.hir_body_owned_by(definition.as_local()?);
+    let checked = tcx.typeck_body(constant.id());
+    let ExprKind::Array(rows) = grouped(constant.value).kind else {
+        return None;
+    };
     let ExprKind::Closure(closure) = arg.kind else {
-        return false;
+        return None;
     };
-    let test = grouped(body.analysis.tcx.hir_body(closure.body).value);
-    let ExprKind::Binary(op, left, _) = test.kind else {
-        return false;
+    let predicate = tcx.hir_body(closure.body);
+    let [param] = predicate.params else {
+        return None;
     };
-    op.node == BinOpKind::Eq
-        && matches!(body.ty(left).peel_refs().kind(), ty::Adt(adt, _) if adt.is_enum())
+    let ExprKind::Binary(op, left, right) = grouped(predicate.value).kind
+    else {
+        return None;
+    };
+    if op.node != BinOpKind::Eq || body.ty(left) != body.ty(right) {
+        return None;
+    }
+    let key = body.ty(left);
+    let adt = unit_enum(key)?;
+    if !adt.did().is_local() || adt.variants().len() != rows.len() {
+        return None;
+    }
+    derived_equality(tcx, key)?;
+    let mut seen = std::collections::HashSet::new();
+    for row in rows {
+        let ExprKind::Tup([raw_key, _]) = grouped(row).kind else {
+            return None;
+        };
+        let entry = grouped(raw_key);
+        let ExprKind::Path(ref path) = entry.kind else {
+            return None;
+        };
+        if !seen.insert(variant(
+            tcx,
+            adt,
+            checked.qpath_res(path, entry.hir_id),
+        )?) {
+            return None;
+        }
+    }
+    let is_local = |expr: &'tcx Expr<'tcx>, binding| {
+        let candidate = grouped(expr);
+        matches!(candidate.kind, ExprKind::Path(ref local_path) if body.checked.qpath_res(local_path,candidate.hir_id)==Res::Local(binding))
+    };
+    let independent = |candidate| {
+        tcx.hir_body_owned_by(body.owner).params.iter().any(|argument| matches!(argument.pat.kind, PatKind::Binding(_,id,_,None) if is_local(candidate,id)))
+    };
+    let from_key = |candidate| match (param.pat.kind, grouped(candidate).kind) {
+        (
+            PatKind::Binding(_, id, _, None),
+            ExprKind::Field(receiver, field),
+        ) => field.name.as_str() == "0" && is_local(receiver, id),
+        (
+            PatKind::Tuple([key_part, other_part], rest),
+            ExprKind::Unary(rustc_hir::UnOp::Deref, receiver),
+        ) if rest.as_opt_usize().is_none()
+            && matches!(other_part.kind, PatKind::Wild) =>
+        {
+            matches!(key_part.kind, PatKind::Binding(_,id,_,None) if is_local(receiver,id))
+        }
+        _ => false,
+    };
+    if (from_key(left) && independent(right))
+        || (from_key(right) && independent(left))
+    {
+        Some(())
+    } else {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -203,14 +305,124 @@ fn derived_field<'tcx>(
         )
 }
 
+fn loop_input<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+) -> Option<rustc_span::Span> {
+    let ExprKind::Match(input, _, rustc_hir::MatchSource::ForLoopDesugar) =
+        expr.kind
+    else {
+        return None;
+    };
+    let tcx = body.analysis.tcx;
+    let mut value = body.call(input)?.first()?;
+    while let Some(call) = body.call(value) {
+        if !matches!(tcx.crate_name(call.def.krate).as_str(), "core" | "alloc")
+            || !matches!(
+                tcx.opt_item_name(call.def)?.as_str(),
+                "into_iter" | "iter" | "enumerate"
+            )
+        {
+            return None;
+        }
+        value = call.first()?;
+    }
+    value = value.peel_borrows();
+    if matches!(value.kind, ExprKind::Field(..))
+        && family(tcx, body.ty(value), sym::Vec)
+    {
+        return Some(value.span);
+    }
+    None
+}
+
+fn optional_field<'tcx>(
+    body: &Body<'_, 'tcx>,
+    value: &'tcx Expr<'tcx>,
+) -> Option<(rustc_hir::HirId, Symbol)> {
+    let ExprKind::Field(base, field) = value.kind else {
+        return None;
+    };
+    let ExprKind::Path(ref path) = base.kind else {
+        return None;
+    };
+    let Res::Local(id) = body.checked.qpath_res(path, base.hir_id) else {
+        return None;
+    };
+    if family(body.analysis.tcx, body.ty(value), sym::Option) {
+        Some((id, field.name))
+    } else {
+        None
+    }
+}
+
+fn optional_use<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
+    let tcx = body.analysis.tcx;
+    let present = |operand| {
+        let call = body.call(operand)?;
+        if !call.inherent(tcx, sym::Option, Symbol::intern("is_some")) {
+            return None;
+        }
+        optional_field(body, call.first()?)
+    };
+    if let ExprKind::Binary(op, a, b) = expr.kind
+        && op.node == BinOpKind::And
+        && let Some((left, first)) = present(a)
+        && let Some((right, second)) = present(b)
+        && left == right
+        && first != second
+    {
+        body.record(expr.span,"model-optional-guard","Check this joint presence test first. Use one case with its payload if simultaneous inputs are forbidden".into());
+    }
+    if let Some(call) = body.call(expr)
+        && matches!(tcx.opt_item_name(call.def),Some(n) if n.as_str()=="flatten")
+        && matches!(tcx.trait_of_assoc(call.def),Some(id) if tcx.is_diagnostic_item(sym::Iterator,id))
+        && let Some(source) = call.first().and_then(|value| body.call(value))
+        && let Some(array) = source.first()
+        && let ExprKind::Array(elements) = array.kind
+    {
+        let mut fields = elements
+            .iter()
+            .filter_map(|value| optional_field(body, value));
+        if let Some((first, name)) = fields.next()
+            && fields.any(|(id, other)| id == first && name != other)
+        {
+            body.record(expr.span,"model-optional-order","These optional values are emitted together in order. Check that multiple offers survive before considering exclusive cases".into());
+        }
+    }
+}
+
+fn cast_site(body: &Body<'_, '_>, expr: &Expr<'_>) -> Option<rustc_span::Span> {
+    if !expr.span.from_expansion() {
+        return Some(expr.span);
+    }
+    let local = expr
+        .span
+        .ctxt()
+        .outer_expn_data()
+        .macro_def_id?
+        .as_local()?;
+    Some(body.analysis.tcx.def_span(local))
+}
+
 pub(crate) fn expression<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
 ) {
-    if expr.span.from_expansion() {
-        return;
+    if body.analysis.mode == Mode::Inventory {
+        if body.analysis.tcx.sess.opts.test
+            && let Some(site) = loop_input(body, expr)
+        {
+            body.record(site,"model-test-sequence","An empty field skips the entire test loop. Require at least one case at admission when the loop promises an observation".into());
+        }
+        if !expr.span.from_expansion() {
+            optional_use(body, expr);
+        }
     }
     if let ExprKind::Cast(value, _) = expr.kind {
+        let Some(site) = cast_site(body, expr) else {
+            return;
+        };
         if shared_widening(body, expr, value) {
             body.record(
                 expr.span,
@@ -218,14 +430,17 @@ pub(crate) fn expression<'tcx>(
                 "Direct lossless integer widening in a shared constant helper"
                     .into(),
             );
-        } else if body.analysis.mode == Mode::Inventory {
-            body.record(expr.span, "construct-expr-cast", "Use From or TryFrom. A shared public const helper can directly widen its sole integer parameter without loss".into());
+        } else if body.analysis.mode == Mode::Inventory
+            || expr.span.from_expansion()
+        {
+            body.record(site, "construct-expr-cast", "Use From or TryFrom. A shared public const helper can directly widen its sole integer parameter without loss".into());
         }
     }
-    if body.analysis.mode != Mode::Inventory {
+    if expr.span.from_expansion() {
         return;
     }
-    if let ExprKind::Binary(op, left, right) = expr.kind
+    if body.analysis.mode == Mode::Inventory
+        && let ExprKind::Binary(op, left, right) = expr.kind
         && matches!(op.node, BinOpKind::Eq | BinOpKind::Ne)
         && (derived_field(body, left, right)
             || derived_field(body, right, left))
@@ -235,7 +450,9 @@ pub(crate) fn expression<'tcx>(
     let Some(call) = body.call(expr) else { return };
     let tcx = body.analysis.tcx;
     let name = tcx.opt_item_name(call.def);
-    if let (Some(method), Some(receiver)) = (name, call.receiver) {
+    if body.analysis.mode == Mode::Inventory
+        && let (Some(method), Some(receiver)) = (name, call.receiver)
+    {
         if matches!(
             method.as_str(),
             "wrapping_sub"
@@ -255,9 +472,13 @@ pub(crate) fn expression<'tcx>(
     }
     if matches!(name, Some(n) if n.as_str() == "find")
         && matches!(tcx.trait_of_assoc(call.def), Some(id) if tcx.is_diagnostic_item(sym::Iterator, id))
-        && matches!(call.args.last(), Some(arg) if enum_key(body, arg))
+        && let (Some(iter), [arg]) = (call.receiver, call.args)
+        && exact_lookup(body, iter, arg).is_some()
     {
-        body.record(expr.span, "model-enum-search", "Use an exhaustive match or keyed data for a single answer per enum key. Keep ordered search when priority decides the answer".into());
+        body.record(expr.span, "keyed-table", "Use an exhaustive match or keyed data for a single answer per enum key. Keep ordered search when priority decides the answer".into());
+    }
+    if body.analysis.mode != Mode::Inventory {
+        return;
     }
     for (index, arg) in call.args.iter().enumerate() {
         if let Some((binding, first)) = projected(body, arg)

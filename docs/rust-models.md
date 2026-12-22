@@ -60,6 +60,45 @@ loses that independence.
     test expectations separate. Verify that changing a genuinely independent
     field survives a round trip.
 
+## Admission and restoration
+
+Validate each input path, including synthetic inputs, before admitting a value.
+Require unique declarations even when the repeated values agree. Preserve
+authored order when it decides a result. Resolve current references against
+the receiving owner. Rebuild derived indexes from the admitted rows. Keep
+buffer lengths, nonzero divisors and legal phase transitions in the types
+that own them. Expose slices when callers may replace elements.
+
+A batch operation names its commit point. Exercise a failure at the last
+element and compare all state the operation promises to preserve. A pending
+request needs an explicit outcome before its owner can publish the result.
+Carry the producer's error through a callback. Use a reply type that names
+only the outcomes available for that request.
+
+Read and write only the current project-owned representation. Remove obsolete
+readers, defaults and compatibility tests when the representation changes. Keep external
+observations independent and follow each genuine external format. Exercise
+each current codec and check the next operation after restoration. Make
+different binary purposes distinct Rust types. Use ordered keys for canonical
+output and explicit optional values in positional records.
+
+For fixtures, require an explicit expectation and compare every supplied field
+at the promised precision. Use Debug formatting for failure messages. Share
+the production input wiring and keep expected outputs independent. Test
+simultaneous inputs and one-to-many results in order. Include cases that reach
+the final representable step, including one-shot events.
+
+## Arithmetic
+
+Use standard Add and Sub for concrete local operands when the result has
+one meaning and the operation is defined across the full input range. A point
+plus a displacement yields a point. Subtracting two points can yield a
+displacement when they share a coordinate system. Keep conversions between
+coordinate systems explicit. Name checked, saturating or wrapping behavior
+when the caller must choose a policy. A timer tick that changes phase belongs
+to the timer. Test both ends of the range and preserve the workspace lint
+settings.
+
 ## Checking a change
 
 Run the [compiler inventory](rust-inventory.md) over all targets. A review

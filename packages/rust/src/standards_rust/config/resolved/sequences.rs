@@ -1,4 +1,8 @@
-use rustc_hir::{Expr, ExprKind};
+use rustc_ast::LitKind;
+use rustc_hir::{
+    Expr, ExprKind,
+    def::{DefKind, Res},
+};
 use rustc_middle::ty::{self, Ty, TyCtxt};
 use rustc_span::{Symbol, sym};
 
@@ -13,29 +17,75 @@ fn derived_key<'tcx>(tcx: TyCtxt<'tcx>, map: Ty<'tcx>, key: Ty<'tcx>) -> bool {
         || tcx.crate_name(id.krate).as_str() != "enum_map"
         || tcx.item_name(id).as_str() != "EnumMap"
         || args.types().next() != Some(key)
-        || !matches!(key.kind(), ty::Adt(adt, _) if adt.is_enum())
     {
         return false;
     }
-    let mut derived = false;
-    for &item in tcx
-        .traits(id.krate)
-        .iter()
-        .filter(|&&item| tcx.item_name(item).as_str() == "Enum")
-    {
-        tcx.for_each_relevant_impl(item, key, |implementation| {
-            derived |= tcx.is_automatically_derived(implementation);
-        });
+    tcx.traits(id.krate).iter().copied().any(|item| {
+        tcx.item_name(item).as_str() == "Enum" && total_key(tcx, item, key)
+    })
+}
+
+fn total_key<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    item: rustc_span::def_id::DefId,
+    key: Ty<'tcx>,
+) -> bool {
+    if matches!(key.kind(), ty::Uint(ty::UintTy::U8) | ty::Bool) {
+        return true;
     }
+    let ty::Adt(adt, args) = key.kind() else {
+        return false;
+    };
+    if !args.is_empty() || adt.is_union() {
+        return false;
+    }
+    let mut derived = false;
+    tcx.for_each_relevant_impl(item, key, |implementation| {
+        derived |= tcx.is_automatically_derived(implementation)
+            && tcx
+                .type_of(implementation)
+                .instantiate_identity()
+                .skip_norm_wip()
+                == key;
+    });
     derived
+        && adt.all_fields().all(|field| {
+            total_key(tcx, item, field.ty(tcx, *args).skip_norm_wip())
+        })
+}
+
+fn constant_index(
+    body: &Body<'_, '_>,
+    container: &Expr<'_>,
+    key: &Expr<'_>,
+) -> Option<bool> {
+    let tcx = body.analysis.tcx;
+    let ty::Array(_, length) = body.ty(container).peel_refs().kind() else {
+        return None;
+    };
+    let size = length.try_to_target_usize(tcx)?;
+    let index = if let ExprKind::Lit(literal) = key.kind
+        && let LitKind::Int(value, _) = literal.node
+    {
+        u64::try_from(value.get()).ok()?
+    } else if let ExprKind::Path(ref path) = key.kind
+        && let Res::Def(DefKind::Const, id) =
+            body.checked.qpath_res(path, key.hir_id)
+    {
+        tcx.const_eval_poly(id).ok()?.try_to_target_usize(tcx)?
+    } else {
+        return None;
+    };
+    Some(index < size)
 }
 
 pub(crate) fn index(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
     if let ExprKind::Index(container, key, _) = expr.kind
         && !expr.span.from_expansion()
+        && constant_index(body, container, key) != Some(true)
         && !derived_key(body.analysis.tcx, body.ty(container), body.ty(key))
     {
-        body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap keyed by a derived enum".into());
+        body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap with a total key".into());
     }
 }
 
@@ -90,7 +140,17 @@ fn length<'tcx>(
         return Some(*length);
     }
     let call = body.call(value)?;
-    let [left, right] = sides(body.analysis.tcx, &call)?;
+    let tcx = body.analysis.tcx;
+    if let Some(id) = tcx.trait_of_assoc(call.def)
+        && tcx.is_diagnostic_item(sym::Iterator, id)
+        && matches!(
+            tcx.item_name(call.def).as_str(),
+            "map" | "copied" | "cloned"
+        )
+    {
+        return length(body, call.first()?);
+    }
+    let [left, right] = sides(tcx, &call)?;
     let size = length(body, left)?;
     if size == length(body, right)? {
         Some(size)
@@ -99,15 +159,35 @@ fn length<'tcx>(
     }
 }
 
+fn starts_at_zero(expr: &Expr<'_>) -> bool {
+    matches!(expr.kind, ExprKind::Struct(_, [field], _) if matches!(field.expr.kind, ExprKind::Lit(literal) if matches!(literal.node, LitKind::Int(value, _) if value.get() == 0)))
+}
+
 pub(crate) fn pairing<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
     call: &Call<'tcx>,
 ) {
-    if !expr.span.from_expansion()
-        && sides(body.analysis.tcx, call).is_some()
-        && length(body, expr).is_none()
-    {
-        body.record(expr.span, "zip-pairs-by-position", "zip stops at the shorter input. Store related values together or pair arrays of the same length".into());
+    if expr.span.from_expansion() {
+        return;
     }
+    let Some([left, right]) = sides(body.analysis.tcx, call) else {
+        return;
+    };
+    if length(body, expr).is_some() {
+        return;
+    }
+    let tcx = body.analysis.tcx;
+    for (counter, values) in [(left, right), (right, left)] {
+        if let Some(limit) =
+            crate::admission::narrow_counter(tcx, body.ty(counter))
+            && let source = body.ty(sequence(body, values)).peel_refs()
+            && (matches!(source.kind(), ty::Slice(_) | ty::Array(..))
+                || matches!(source.kind(), ty::Adt(adt,_) if tcx.is_diagnostic_item(sym::Vec, adt.did())))
+            && !matches!(length(body, values).and_then(|size| size.try_to_target_usize(tcx)), Some(size) if size < limit && starts_at_zero(counter))
+        {
+            body.record(expr.span, "narrow-zip-counter", "An open-ended counter can overflow before zip stops. Enumerate the sequence and check each index conversion".into());
+        }
+    }
+    body.record(expr.span, "zip-pairs-by-position", "zip stops at the shorter input. Store related values together or pair arrays of the same length".into());
 }

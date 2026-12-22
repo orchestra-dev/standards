@@ -29,6 +29,17 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
         {
             analysis.record((id, tcx.def_span(id)), "construct-item-trait", "when these readings are stable, pass the caller's values in a plain record. Review absent readings, side effects and when each value is read before changing the call".into());
         }
+        if matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true })
+            && let Some(reference) = tcx.impl_opt_trait_ref(id)
+            && let operator = reference.instantiate_identity().skip_norm_wip()
+            && [tcx.lang_items().add_trait(), tcx.lang_items().sub_trait()]
+                .contains(&Some(operator.def_id))
+            && matches!(operator.self_ty().kind(), ty::Adt(adt, args) if adt.did().is_local() && args.is_empty())
+            && matches!(operator.args.type_at(1).kind(), ty::Adt(adt, args) if adt.did().is_local() && args.is_empty())
+            && let Some(span) = trait_span(tcx, id)
+        {
+            analysis.record((id, span), "domain-operator", "Standard addition or subtraction on two concrete local domain types".into());
+        }
         if let Some(span) = deref_span(tcx, id) {
             analysis.record((id, span), "impl-trait", "name the borrowed content with an inherent accessor, and call the accessor before using its fields or methods".into());
         }
@@ -81,6 +92,7 @@ pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
     ) {
         return;
     }
+    crate::wire::forwards_vector(body, owner);
     let item = tcx.hir_body_owned_by(owner);
     let [param] = item.params else { return };
     let PatKind::Binding(_, binding, _, None) = param.pat.kind else {

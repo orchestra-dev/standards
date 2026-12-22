@@ -163,10 +163,11 @@ pub(crate) fn inspect(
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
+    crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
-        crate::enums::pairs(&mut analysis);
         crate::model::records(&mut analysis);
     }
+    crate::wire::declarations(&mut analysis);
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
     macros::expansions(&mut analysis);
