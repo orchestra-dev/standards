@@ -1,12 +1,12 @@
 use rustc_hir::{
-    ExprKind, ItemKind, Node, PatKind,
+    AssignOpKind, BinOpKind, Expr, ExprKind, ItemKind, Node, PatKind,
     def::{DefKind, Res},
 };
-use rustc_middle::ty::{self, TyCtxt, print::with_no_trimmed_paths};
+use rustc_middle::ty::{self, Ty, TyCtxt, print::with_no_trimmed_paths};
 use rustc_span::def_id::{DefId, LocalDefId};
 use rustc_span::sym;
 
-use crate::analysis::{Analysis, Body};
+use crate::analysis::{Analysis, Body, Call};
 
 fn reads_only(tcx: TyCtxt<'_>, trait_id: DefId) -> bool {
     let items = tcx.associated_item_def_ids(trait_id);
@@ -21,6 +21,93 @@ fn reads_only(tcx: TyCtxt<'_>, trait_id: DefId) -> bool {
         })
 }
 
+fn domain_type(value: Ty<'_>) -> bool {
+    matches!(value.kind(), ty::Adt(adt, args) if adt.did().is_local() && args.is_empty())
+}
+
+fn additive(tcx: TyCtxt<'_>, id: DefId) -> bool {
+    [tcx.lang_items().add_trait(), tcx.lang_items().sub_trait()]
+        .contains(&Some(id))
+}
+
+pub(crate) fn arithmetic_call<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    call: &Call<'tcx>,
+) {
+    let tcx = body.analysis.tcx;
+    let Some(id) = tcx.trait_of_assoc(call.def) else {
+        return;
+    };
+    if !additive(tcx, id) || expr.span.from_expansion() {
+        return;
+    }
+    let (left, right) = match (call.receiver, call.args) {
+        (Some(a), [b]) | (None, [a, b]) => (a, b),
+        _ => return,
+    };
+    if domain_type(body.ty(left))
+        && domain_type(body.ty(right))
+        && exact_pair(tcx, id, body.ty(left), body.ty(right))
+    {
+        let op = if Some(id) == tcx.lang_items().add_trait() {
+            "+"
+        } else {
+            "-"
+        };
+        body.record(expr.span, "domain-arithmetic", format!("Use the `{op}` operator for these domain values. List their exact ordered type paths in Clippy's arithmetic-side-effects-allowed-binary setting"));
+    }
+}
+
+fn exact_pair<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    id: DefId,
+    left: Ty<'tcx>,
+    right: Ty<'tcx>,
+) -> bool {
+    tcx.non_blanket_impls_for_ty(id, left).any(|imp| {
+        let Some(reference) = tcx.impl_opt_trait_ref(imp) else {
+            return false;
+        };
+        let pair = reference.instantiate_identity().skip_norm_wip();
+        pair.self_ty() == left && pair.args.type_at(1) == right
+    })
+}
+
+pub(crate) fn arithmetic_expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
+    let (left, right) = if let ExprKind::Binary(op, a, b) = expr.kind
+        && matches!(op.node, BinOpKind::Mul | BinOpKind::Div | BinOpKind::Rem)
+    {
+        (a, b)
+    } else if let ExprKind::AssignOp(op, a, b) = expr.kind
+        && matches!(
+            op.node,
+            AssignOpKind::AddAssign
+                | AssignOpKind::SubAssign
+                | AssignOpKind::MulAssign
+                | AssignOpKind::DivAssign
+                | AssignOpKind::RemAssign
+        )
+    {
+        (a, b)
+    } else {
+        return;
+    };
+    let lhs = body.ty(left).peel_refs();
+    let rhs = body.ty(right).peel_refs();
+    let tcx = body.analysis.tcx;
+    let items = tcx.lang_items();
+    if domain_type(lhs)
+        && domain_type(rhs)
+        && [items.add_trait(), items.sub_trait()]
+            .into_iter()
+            .flatten()
+            .any(|id| exact_pair(tcx, id, lhs, rhs))
+    {
+        body.record(expr.span, "domain-arithmetic", "This operand pair permits only `+` and `-`. Name other arithmetic operations explicitly".into());
+    }
+}
+
 pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
     let tcx = analysis.tcx;
     tcx.hir_walk_toplevel_module(&mut ObjectTypes(analysis));
@@ -32,10 +119,9 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
         if matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true })
             && let Some(reference) = tcx.impl_opt_trait_ref(id)
             && let operator = reference.instantiate_identity().skip_norm_wip()
-            && [tcx.lang_items().add_trait(), tcx.lang_items().sub_trait()]
-                .contains(&Some(operator.def_id))
-            && matches!(operator.self_ty().kind(), ty::Adt(adt, args) if adt.did().is_local() && args.is_empty())
-            && matches!(operator.args.type_at(1).kind(), ty::Adt(adt, args) if adt.did().is_local() && args.is_empty())
+            && additive(tcx, operator.def_id)
+            && domain_type(operator.self_ty())
+            && domain_type(operator.args.type_at(1))
             && let Some(span) = trait_span(tcx, id)
         {
             analysis.record((id, span), "domain-operator", "Standard addition or subtraction on two concrete local domain types".into());

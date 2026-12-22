@@ -361,6 +361,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
             operations::inspect(self, expr, &call);
             numeric::operation(self, &call);
         }
+        traits::arithmetic_expression(self, expr);
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);
         capabilities::expression(self, expr);

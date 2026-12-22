@@ -120,6 +120,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write the type out (`construct-type-infer`)
 - name the concrete type (`construct-type-path-qualified`)
 - use a reference, `&T` or `&mut T` (`construct-type-ptr`)
+- Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit. (`domain-arithmetic`)
 - Deserialize the domain enum directly when both mappings preserve every variant and its wire name. (`duplicate-fixture-enum`)
 - name the cases in an enum of ours and match on it, or take the one concrete type (`dyn`)
 - read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field. (`field-position`)

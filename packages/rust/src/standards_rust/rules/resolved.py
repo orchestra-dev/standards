@@ -33,6 +33,10 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("domain-arithmetic"): Guided(
+        note="Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit.",
+        topic=Topic.TYPES,
+    ),
     RuleId("redundant-option-default"): Guided(
         note="Omit a plain default on an optional named TOML fixture field. Keep custom defaults and decoders.",
         topic=Topic.TYPES,
@@ -79,6 +83,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "domain-arithmetic",
     "construct-expr-index",
     "construct-expr-cast",
     "keyed-table",

@@ -170,6 +170,24 @@ impl Add<i16> for Point {
     type Output = Self;
     fn add(self, rhs: i16) -> Self { Self(self.0.wrapping_add(rhs)) }
 }
+impl std::ops::Mul<Shift> for Point {
+    type Output = Self;
+    fn mul(self, rhs: Shift) -> Self { Self(self.0.wrapping_mul(rhs.0)) }
+}
+impl std::ops::AddAssign<Shift> for Point {
+    fn add_assign(&mut self, rhs: Shift) { self.0 = self.0.wrapping_add(rhs.0); }
+}
+type Offset = Shift;
+fn translate(p: Point, d: Offset) -> Point { p + d }
+fn difference(p: Point, q: Point) -> Shift { p - q }
+fn method(p: Point, d: Offset) -> Point { p.add(d) }
+fn qualified(p: Point, q: Point) -> Shift { Sub::sub(p,q) }
+fn wrong(p: Point, d: Shift) -> Point { p * d }
+fn assign(mut p: Point, d: Shift) { p += d; }
+struct Counter;
+impl Counter { fn add(self, _: Shift) {} }
+fn unrelated(c: Counter, d: Shift) { c.add(d); }
+fn primitive(p: Point, n: i16) -> Point { p.add(n) }
 """,
     )
     verdict = shells.checked(
@@ -177,7 +195,10 @@ impl Add<i16> for Point {
     )
     assert FrozenList(
         line for rule, line in sites(verdict) if rule == "impl-trait"
-    ) == (12,)
+    ) == (12, 16, 20)
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "domain-arithmetic"
+    ) == (26, 27, 28, 29)
 
 
 def test_canonical(tmp_path: Path) -> None:

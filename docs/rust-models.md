@@ -96,8 +96,25 @@ plus a displacement yields a point. Subtracting two points can yield a
 displacement when they share a coordinate system. Keep conversions between
 coordinate systems explicit. Name checked, saturating or wrapping behavior
 when the caller must choose a policy. A timer tick that changes phase belongs
-to the timer. Test both ends of the range and preserve the workspace lint
-settings.
+to the timer. Test both ends of the range.
+
+Write `point + shift` and `point - shift` at the call site. Keep
+`clippy::arithmetic_side_effects` enabled where the project requires it.
+In the caller’s Clippy configuration, name each ordered pair of operand
+types that has a total operation. For example, within the defining crate use
+
+```toml
+arithmetic-side-effects-allowed-binary = [
+    ["picture::Point", "picture::Shift"],
+]
+```
+
+Use the defining module path. A caller in a different crate includes the
+crate name in both paths. Avoid wildcards and primitive operands. Clippy
+applies each pair to every binary arithmetic operator. The
+`domain-arithmetic` check restricts the local pair to addition and
+subtraction. It checks how the operation is called. The implementation and
+its tests establish the overflow policy.
 
 ## Checking a change
 

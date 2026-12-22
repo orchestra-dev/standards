@@ -14,6 +14,7 @@ pub(crate) fn inspect<'tcx>(
     call: &Call<'tcx>,
 ) {
     let tcx = body.analysis.tcx;
+    crate::traits::arithmetic_call(body, expr, call);
     crate::sequences::pairing(body, expr, call);
     crate::admission::operation(body, expr, call);
     crate::wire::checked_lengths(body, expr, call);
