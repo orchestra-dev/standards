@@ -5,7 +5,7 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import final
-lazy from collections.abc import Callable, Iterable, Iterator
+lazy from collections.abc import Callable, Iterable
 
 import pygit2
 from checks.base.globs import declared_globs
@@ -25,12 +25,12 @@ from checks.plan.stream import CheckLine, RunResult
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.units import warmed
+from librarian.core import outcomes
 from librarian.core.hermetic import FixedInput, InputEffect, RunnerProfile
 from librarian.core.symbols import Function
 from librarian.core.tree import RepoPath, Segment
 from librarian.shell import application
-from librarian.shell.infrastructure.notes import LOCAL_OUTCOMES
-from librarian.shell.infrastructure.outcome_notes.data import WIRE_OBSERVATION
+from librarian.shell.results import local_outcomes
 from std import blocking
 from std.collections import (
     FrozenList,
@@ -281,31 +281,14 @@ def calls(work: Path) -> FrozenList[str]:
     return FrozenList(gone(work / "logs/calls").splitlines())
 
 
-def texts(tree: pygit2.Tree) -> Iterator[str]:
-    for entry in tree:
-        match entry:
-            case pygit2.Tree():
-                yield from texts(entry)
-            case _:
-                yield entry.peel(pygit2.Blob).data.decode()
-
-
-def kind_of(line: str) -> str:
-    return WIRE_OBSERVATION.validate_json(line).outcome.kind
-
-
 def recorded_in(folder: Path) -> FrozenList[str]:
-    match pygit2.Repository(str(folder)).references.get(LOCAL_OUTCOMES):
-        case None:
-            return FrozenList()
-        case found:
-            return FrozenList(
-                sorted(
-                    kind_of(line)
-                    for text in texts(found.peel(pygit2.Tree))
-                    for line in text.splitlines()
-                ),
-            )
+    repo = pygit2.Repository(str(folder))
+    return FrozenList(
+        sorted(
+            "passed" if isinstance(outcome, outcomes.Passed) else "failed"
+            for outcome in local_outcomes(repo)
+        )
+    )
 
 
 def recorded(work: Path) -> FrozenList[str]:

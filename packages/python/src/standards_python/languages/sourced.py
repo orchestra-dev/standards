@@ -17,10 +17,10 @@ from checks.languages.judging import (
     told,
 )
 from librarian.core.symbol_kinds import SymbolKinds
-from librarian.shell.infrastructure.python_sources import (
+from librarian.shell.python_symbols import (
     MissingTypeStubsError,
-    source_at,
     source_reader,
+    symbol_kinds,
 )
 from std import blocking
 from std.collections import (
@@ -192,8 +192,9 @@ def project_index(root: Path) -> IndexSymbols:
     read = cache(partial(source_with_stubs, read=modules))
 
     def index(tree: Module, path: PurePosixPath) -> SymbolKinds:
-        source = source_at(tree, file=absolute / path, root=absolute)
-        return SymbolKinds(source, read=read)
+        return symbol_kinds(
+            tree, file=absolute / path, root=absolute, read=read
+        )
 
     return index
 

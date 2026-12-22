@@ -5,7 +5,7 @@ from typing import Final
 
 import pygit2
 import pytest
-from librarian.shell.infrastructure.outcome_notes.plans import (
+from librarian.shell.outcome_plan import (
     OutcomePlan,
     plan_is_attested,
     plan_json,

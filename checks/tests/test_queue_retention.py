@@ -12,12 +12,13 @@ from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Evidence, Observed, Passed
 from librarian.core.receipts import Checkout, Coverage, Receipt
-from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
-from librarian.shell.infrastructure.outcome_notes.plans import (
+from librarian.shell.outcome_plan import (
     OutcomePlan,
     attest_plan,
     plan_json,
 )
+from librarian.shell.outcome_scope import OUTCOME_SCOPE
+from librarian.shell.results import outcomes_at
 from standards_testkit.shells import committed
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict

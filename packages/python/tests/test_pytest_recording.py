@@ -14,7 +14,7 @@ from librarian.core.hermetic import (
     tree_run,
 )
 from librarian.core.verification import ScopeName
-from librarian.shell.infrastructure.trees import TrackedTree
+from librarian.shell.application import Librarian
 from standards_testkit.helpers import GIT, ok
 from standards_testkit.runner import write
 from standards_testkit.shells import context, declared
@@ -106,7 +106,10 @@ def test_other(project_value, tmp_path):
 
 
 def tracked_lease(repository: pygit2.Repository) -> TreeRun:
-    tracked = TrackedTree.of(repository).synced()
+    assert repository.workdir is not None
+    library = Librarian.at(Path(repository.workdir), environment=GIT)
+    assert library is not None
+    tracked = library.tree.synced()
     assert not isinstance(tracked, EnvironmentFailed)
     scratch = Scratch.within(
         PurePosixPath(tracked.root.parent / "runs" / "scratch")

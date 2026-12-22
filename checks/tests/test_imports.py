@@ -1,8 +1,10 @@
 from ast import If, ImportFrom, parse
 from pathlib import PurePosixPath
+lazy from pathlib import Path
 
 from standards_testkit.helpers import STANDARDS
 from std.collections import FrozenList
+lazy from std.collections import OrderedSequence
 
 from checks.base.imports import (
     ImportStatement,
@@ -12,7 +14,7 @@ from checks.base.imports import (
     resolve,
     source,
 )
-from checks.base.modules import module_name
+from checks.base.modules import ModuleName, module_name
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:
@@ -116,13 +118,36 @@ def test_language_checks_leave_std_runtime_to_the_runner() -> None:
     files = FrozenList(
         path for root in roots for path in root.glob("*/languages/**/*.py")
     )
+    assert_no_imports(
+        files, forbidden=runtime, reason="must return its work to the runner"
+    )
+
+
+def assert_no_imports(
+    files: OrderedSequence[Path],
+    *,
+    forbidden: ModuleName,
+    reason: str,
+) -> None:
     assert files
     for path in files:
         relative = PurePosixPath(path.relative_to(STANDARDS))
         tree = parse(path.read_text(encoding="utf-8"), filename=str(relative))
         for line in imported(tree, origin=source(relative)):
             assert not any(
-                name.within(runtime) for name in (line.module, *line.members)
-            ), (
-                f"{relative}:{line.statement.lineno} must return its work to the runner"
-            )
+                name.within(forbidden) for name in (line.module, *line.members)
+            ), f"{relative}:{line.statement.lineno} {reason}"
+
+
+def test_standards_uses_librarian_without_importing_its_stores() -> None:
+    private = module_name("librarian.shell.infrastructure")
+    projects = (STANDARDS / "checks", *(STANDARDS / "packages").glob("*"))
+    roots = (
+        project / folder
+        for project in projects
+        for folder in ("src", "tests", "tools", "build_backend")
+    )
+    files = FrozenList(path for root in roots for path in root.rglob("*.py"))
+    assert_no_imports(
+        files, forbidden=private, reason="must use Librarian's public API"
+    )

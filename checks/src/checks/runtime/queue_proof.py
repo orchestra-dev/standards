@@ -4,20 +4,16 @@ from pathlib import Path
 from typing import Final, final
 lazy from collections.abc import Iterable
 
-from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcome_scope
-from librarian.shell.infrastructure.outcome_notes.transport import (
-    MAIN_BACKUP,
-    MAIN_REF,
-    SnapshotRemote,
-    pr_ref,
-)
-from pygit2 import Commit, GitError, Signature
+from librarian.shell.outcome_scope import OUTCOME_SCOPE, outcome_scope
+from librarian.shell.results import Results
+from pygit2 import Commit, GitError
 from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 from std.result import Err, Ok, catching, value
-lazy from pygit2 import IndexEntry, Oid, Repository
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from librarian.shell.results import VerificationSnapshot
+lazy from pygit2 import IndexEntry, Repository
+lazy from std.collections import OrderedSequence
 
 from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
@@ -25,11 +21,8 @@ from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
 lazy from checks.plan.host import Shell
 
-RUNS_REF: Final = "refs/notes/librarian-runs"
-REJECTIONS: Final = "refs/notes/librarian-read-rejections"
 PROOF_SLOTS: Final = 64
 PROOF_VERSION: Final = "standards queue proof v2"
-RECORDER: Final = Signature("Standards", "checks@standards.invalid")
 
 
 class ProofMode(Enum):
@@ -41,11 +34,8 @@ class ProofMode(Enum):
 @final
 @stateful
 class Proof:
-    remote: SnapshotRemote
-    refs: OrderedMapping[str, Oid]
-    ref: str
+    snapshot: VerificationSnapshot
     message: str
-    number: int
 
 
 def pr_number(shell: Shell, *, mode: ProofMode) -> int | None:
@@ -109,35 +99,26 @@ def candidate(
     source = source_at(repo, head=head, mode=mode)
     if source is None or source.tree_id != head.tree_id:
         return None
-    remote = SnapshotRemote(
+    results = Results(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    ref = f"refs/notes/standards-queue-proof/{number % PROOF_SLOTS}"
-    refs = remote.refs(
-        MAIN_REF, MAIN_BACKUP, pr_ref(number), RUNS_REF, REJECTIONS, ref
+    snapshot = results.snapshot(
+        number=number, channel="standards-queue", slot=number % PROOF_SLOTS
     )
-    if (
-        MAIN_BACKUP in refs
-        or MAIN_REF not in refs
-        or pr_ref(number) not in refs
-    ):
+    if snapshot is None:
         return None
     facts = FrozenList((
         Input("tree", "HEAD", str(head.tree_id)),
         Input("pull-request", str(number), str(source.id)),
         *inputs,
         *(
-            Input("ref", name, str(tip))
-            for name, tip in sorted(refs.items())
-            if name != ref
+            Input("ref", name, version)
+            for name, version in snapshot.versions.items()
         ),
     ))
     return Proof(
-        remote=remote,
-        refs=refs,
-        ref=ref,
+        snapshot=snapshot,
         message=f"{PROOF_VERSION}\n{input_digest(facts)}\n",
-        number=number,
     )
 
 
@@ -167,66 +148,9 @@ def read_only(shell: Shell, *, number: int) -> Shell:
 
 @catching(GitError, KeyError, OSError, ValueError)
 def reused(proof: Proof) -> bool:
-    match proof.remote.fetch_tips(
-        (proof.refs.get(proof.ref),),
-        at=proof.refs,
-        watching=FrozenList(proof.refs),
-    ):
-        case [tip]:
-            match proof.remote.repository.get(tip):
-                case None:
-                    raise KeyError(str(tip))
-                case found:
-                    return found.peel(Commit).message == proof.message
-        case []:
-            return False
-        case _:
-            message = "queue proof refs changed during the read"
-            raise OSError(message)
-
-
-def same_notes(proof: Proof, *, ref: str) -> bool:
-    repo = proof.remote.repository
-    match repo.references.get(ref), proof.refs.get(ref):
-        case None, None:
-            return True
-        case (None, _) | (_, None):
-            return False
-        case local, expected:
-            remote = repo.get(expected)
-            return (
-                remote is not None
-                and local.peel(Commit).tree_id == remote.peel(Commit).tree_id
-            )
-
-
-def exact_sources(proof: Proof, *, shell: Shell) -> bool:
-    scope = outcome_scope(shell.environment)
-    if scope is None:
-        return False
-    references = proof.remote.repository.references
-    main, pull = scope.source_refs()
-    expected = (
-        (main, MAIN_REF),
-        (pull, pr_ref(proof.number)),
-    )
-    return all(
-        same_notes(proof, ref=ref) for ref in (RUNS_REF, REJECTIONS)
-    ) and all(
-        (reference.target if (reference := references.get(local)) else None)
-        == proof.refs.get(origin)
-        for local, origin in expected
-    )
-
-
-def proof_commit(repo: Repository, *, message: str) -> Oid:
-    tree = repo.TreeBuilder().write()
-    return repo.create_commit(None, RECORDER, RECORDER, message, tree, [])
+    return proof.snapshot.proof() == proof.message
 
 
 @catching(GitError, KeyError, OSError, ValueError)
 def published(proof: Proof) -> bool:
-    commit = proof_commit(proof.remote.repository, message=proof.message)
-    return proof.remote.replace_refs(
-        at=proof.refs, updates=FrozenOrderedDict.of({proof.ref: commit})
-    )
+    return proof.snapshot.publish(proof.message)

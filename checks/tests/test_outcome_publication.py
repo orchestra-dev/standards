@@ -8,8 +8,8 @@ import pygit2
 import pytest
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed
-from librarian.shell.infrastructure.notes import outcomes_at
-from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
+from librarian.shell.outcome_plan import OutcomePlan
+from librarian.shell.results import outcomes_at
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import (

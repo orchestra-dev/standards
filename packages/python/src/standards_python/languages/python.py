@@ -69,7 +69,7 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
-from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
+from librarian.shell.python_symbols import MissingTypeStubsError
 from std import blocking
 from std.collections import (
     FrozenList,

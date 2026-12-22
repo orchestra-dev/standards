@@ -11,7 +11,7 @@ from checks.plan.declaration import Command
 from checks.plan.stream import CheckLine
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES, logged
-from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
+from librarian.shell.outcome_scope import OUTCOME_REVISION, OUTCOME_SCOPE
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
