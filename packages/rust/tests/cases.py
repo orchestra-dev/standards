@@ -315,6 +315,11 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
+        "select-before-call",
+        before="pub fn append(out: &mut Vec<u8>, tag: u8) { match tag { 0 => out.push(10), _ => out.push(20) } }",
+        after="pub fn append(out: &mut Vec<u8>, tag: u8) { let value = match tag { 0 => 10, _ => 20 }; out.push(value); }",
+    ),
+    *compiled_pair(
         "tuple-arguments",
         before="pub fn draw(a: u8, b: u8, c: u8, at: (u8, u8)) {}",
         after="pub struct Point { x: u8, y: u8 } pub fn draw(a: u8, b: u8, c: u8, at: Point) {}",

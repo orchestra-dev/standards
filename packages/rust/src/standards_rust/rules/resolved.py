@@ -33,6 +33,10 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("select-before-call"): Guided(
+        note="When every arm updates the same receiver with the same method and only one constant argument varies, match on the input to select that argument. Call the method once after the match.",
+        topic=Topic.CONTROL_FLOW,
+    ),
     RuleId("domain-arithmetic"): Guided(
         note="Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit.",
         topic=Topic.TYPES,
@@ -83,6 +87,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "select-before-call",
     "domain-arithmetic",
     "construct-expr-index",
     "construct-expr-cast",

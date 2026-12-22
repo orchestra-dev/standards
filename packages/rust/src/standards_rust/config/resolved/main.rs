@@ -19,6 +19,7 @@ mod model;
 mod numeric;
 mod operations;
 mod ordinals;
+mod selection;
 mod sequences;
 mod serialized;
 mod storage;

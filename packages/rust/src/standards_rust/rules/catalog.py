@@ -66,6 +66,10 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="select-before-call",
+            statement="A match selects the changing constant argument before a shared method call.",
+        ),
+        Rule(
             kind="core-host-capability",
             statement="The shell performs host operations.",
         ),

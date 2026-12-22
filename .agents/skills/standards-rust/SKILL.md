@@ -63,6 +63,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - give `matches!` a place or a call and a pattern of the value's shape, `matches!(event.kind(), Kind::Done)`; put a condition in the pattern's `if` or in the `if` around it (`matches-form`)
 - take the values rather than `Option`s as parameters, so callers settle the absence once; or match them together, `match (left, right) { (Some(left), Some(right)) => .., _ => .. }` (`multi-none-or-chain`)
 - bound the range with integer or char literals, `1..=3` or `'a'..='z'`, or with constants, `bounds::LOW..=bounds::HIGH`; compare a float or a string with a comparison in the arm's body. Integer and char intervals let Rust check the arms for exhaustiveness, which it can't do for a float range. (`range-pattern`)
+- When every arm updates the same receiver with the same method and only one constant argument varies, match on the input to select that argument. Call the method once after the match. (`select-before-call`)
 - write `..` directly in a slice, tuple, tuple-struct or struct pattern, `(first, ..)`; bind the rest by name only in a slice, `[first, remaining @ ..]` (`slice-rest`)
 - write a `match` with an arm per variant, `match name { Some(name) => Label::Named(name), None => Label::Anonymous }`; the arm binds the value the condition only tested (`ternary-none-comparison`)
 - bind the chosen value once, `let port = given.unwrap_or(Port::DEFAULT)`, or write a `match` whose `None` arm computes the default (`verbose-none-default`)

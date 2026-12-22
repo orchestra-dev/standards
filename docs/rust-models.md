@@ -21,6 +21,25 @@ loses that independence.
    Reject duplicate or missing keys during admission. Preserve ordered search
    for genuine priority and test the outcome when two entries qualify.
 
+### Select data before a shared call
+
+When every arm of a match calls the same method on the same receiver
+and only one constant argument changes, select the argument first.
+
+```rust
+let mask = match part {
+    Part::Opening => OPENING_MASK,
+    Part::Delivery | Part::Flashback => STORY_MASK,
+    Part::Ending => END_MASK,
+};
+rows.admit(borrowed, mask);
+```
+
+The match states which mask each part uses. The call states what happens
+for every part. Keep separate calls when one case skips the update, uses
+another receiver or needs a different operation. A constructor such as
+`Point::new(3, 5)` can stay in an arm that supplies a value.
+
 ## Data and tests
 
 4. A test promising a sequence must decode a nonempty sequence of paired

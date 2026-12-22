@@ -40,6 +40,67 @@ pub fn find(k: Key) {
     ) == (7, 8)
 
 
+def test_select_data_before_a_shared_call(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""#[derive(Clone, Copy)]
+pub enum Part { Opening, Delivery, Ending }
+const BORROWED: &[u8] = &[0];
+const TITLE: &[u8] = &[1];
+const STORY: &[u8] = &[2];
+const END: &[u8] = &[3];
+use TITLE as SAME;
+pub struct Rows;
+impl Rows {
+    fn admit(&mut self, input: &[u8], mask: &[u8]) {}
+    fn omit(&mut self, input: &[u8], mask: &[u8]) {}
+    fn mark<T>(&mut self, value: T) {}
+    fn read(&self, key: u8) -> u8 { key }
+}
+pub fn play(rows: &mut Rows, other: &mut Rows, part: Part, input: &[u8]) {
+    match part {
+        Part::Opening => rows.admit(BORROWED, TITLE),
+        Part::Delivery => rows.admit(BORROWED, STORY),
+        Part::Ending => rows.admit(BORROWED, END),
+    }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.admit(input, STORY) }
+    match part { Part::Opening => rows.mark(1), _ => rows.mark(2) }
+    match part { Part::Opening => rows.mark(Part::Ending), _ => rows.mark(Part::Delivery) }
+    match part { Part::Opening => { rows.mark(-1); }, _ => { rows.mark(2); } }
+    match part { Part::Opening => rows.mark(u16::MIN), _ => rows.mark(u16::MAX) }
+    let mask = match part { Part::Opening => TITLE, _ => STORY };
+    rows.admit(BORROWED, mask);
+    match part { Part::Opening => rows.admit(input, TITLE), _ => other.admit(input, STORY) }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.omit(input, STORY) }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.admit(input, SAME) }
+    match part { Part::Opening => rows.admit(TITLE, TITLE), _ => rows.admit(STORY, END) }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.admit(input, mask) }
+    match part { Part::Opening => rows.mark(1u16), _ => rows.mark(2u32) }
+    match part { Part::Opening if input.is_empty() => rows.mark(1), _ => rows.mark(2) }
+    match part { Part::Opening => { other.mark(0); rows.mark(1) }, _ => rows.mark(2) }
+    let _ = match part { Part::Opening => rows.read(1), _ => rows.read(2) };
+    let _ = match part { Part::Opening => Some(1), _ => Some(2) };
+    match part { Part::Opening => rows.mark(1), Part::Delivery => rows.mark(2), _ => () }
+    match part { Part::Opening => rows.mark(input.len()), _ => rows.mark(2) }
+    match part { Part::Opening => rows.mark(1), _ => rows.mark(1) }
+    match part { Part::Opening => rows.mark(1), _ => rows.mark(line!()) }
+    match part {
+        Part::Opening => rows.admit(TITLE, TITLE),
+        Part::Delivery => rows.admit(TITLE, STORY),
+        Part::Ending => rows.admit(END, TITLE),
+    }
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "select-before-call"
+    ) == (16, 21, 22, 23, 24, 25)
+
+
 def test_discarded_records_and_counters(tmp_path: Path) -> None:
     crate(
         tmp_path,

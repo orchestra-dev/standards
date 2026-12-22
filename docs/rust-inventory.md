@@ -63,6 +63,7 @@ and permits equal-length arrays and `Option::zip`.
 
 | Check | Evidence |
 | --- | --- |
+| `select-before-call` | Every unguarded arm calls the same method with the same generic arguments on one mutable receiver. One argument varies between literals, named constants or unit variants. Other arguments are identical constants or local bindings. |
 | `domain-arithmetic` | A method or qualified call to a standard local `Add` or `Sub` implementation, or multiplication, division, remainder or arithmetic assignment on that same ordered pair of concrete local operand types |
 | `keyed-table` | A direct equality search by parameter over a constant table with each local enum key exactly once and derived equality |
 | `duplicate-fixture-enum` | Two unit enums in a test build have matching derived decoders, order, names and exhaustive two-way conversions |
