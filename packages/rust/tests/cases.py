@@ -315,6 +315,11 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
+        "constant-fallback",
+        before="pub const HOLD: Frames = match Frames::new(0) { Some(n) => n, None => Frames::MIN };\nuse core::num::NonZeroU16 as Frames;",
+        after="pub const HOLD: Frames = Frames::MIN;\nuse core::num::NonZeroU16 as Frames;",
+    ),
+    *compiled_pair(
         "exhaustive-traversal",
         before="pub const ALL: [Key; 2] = [Key::A, Key::A];\npub enum Key { A, B }",
         after="pub const ALL: [Key; 2] = [Key::B, Key::A];\npub enum Key { A, B }",

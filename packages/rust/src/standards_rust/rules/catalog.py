@@ -66,6 +66,10 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="constant-fallback",
+            statement="Authored numeric constants satisfy domain constraints during constant evaluation.",
+        ),
+        Rule(
             kind="exhaustive-traversal",
             statement="A complete traversal visits every member of a closed set exactly once.",
         ),

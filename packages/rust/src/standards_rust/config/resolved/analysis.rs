@@ -79,6 +79,8 @@ pub(crate) struct Finding {
 pub(crate) struct Analysis<'tcx> {
     pub(crate) tcx: TyCtxt<'tcx>,
     pub(crate) mode: Mode,
+    pub(crate) construction: crate::constants::Construction,
+    pub(crate) transitions: crate::transitions::Constructors,
     pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
@@ -158,6 +160,12 @@ pub(crate) fn inspect(
     let mut analysis = Analysis {
         tcx,
         mode,
+        construction: crate::constants::Construction::default(),
+        transitions: if mode == Mode::Inventory {
+            crate::transitions::constructors(tcx)
+        } else {
+            HashMap::new()
+        },
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
         findings: BTreeMap::new(),
@@ -187,6 +195,8 @@ pub(crate) fn inspect(
         crate::traversal::declaration(&mut scan);
         scan.visit_body(body);
     }
+    crate::constants::finish(&mut analysis);
+    crate::transitions::finish(&mut analysis);
     Ok(Report {
         schema: 2,
         source,
@@ -377,13 +387,21 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
     }
 
     fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
-        if let Some(call) = self.call(expr) {
-            operations::inspect(self, expr, &call);
-            numeric::operation(self, &call);
+        let resolved = self.call(expr);
+        if let Some(call) = &resolved {
+            operations::inspect(self, expr, call);
+            numeric::operation(self, call);
+        }
+        if self.analysis.mode == Mode::Inventory
+            && let Some(call) = &resolved
+        {
+            crate::cycles::search(self, expr, call);
+            crate::transitions::observe(self, call);
         }
         traits::arithmetic_expression(self, expr);
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);
+        crate::constants::expression(self, expr);
         crate::selection::expression(self, expr);
         crate::mapping::expression(self, expr);
         crate::payload::expression(self, expr);

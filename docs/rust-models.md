@@ -171,6 +171,58 @@ Check meaningful order separately. Swapping two groups preserves coverage
 and can change which group takes the last free resource. Keep deliberate
 subsets and schedules with repeated turns under their own names.
 
+### Bound searches over repeating data
+
+A search over a repeating sequence needs a finite bound or a type that
+guarantees the search will stop. To find the next item in a finite order,
+append the first item once. A cursor at the end then reaches the first
+item. A missing cursor reaches the fallback.
+
+```rust
+let wrap = order.clone().take(1);
+order.chain(wrap)
+    .skip_while(|&&item| item != from)
+    .nth(1)
+    .copied()
+    .unwrap_or(from)
+```
+
+Check empty and single-item lists, a missing cursor in a nonempty list and
+wraparound in both directions. With `cycle().skip_while(...).take(1)` the
+limit applies only after the search finds a match. Keep deliberate streams
+and bounded repetitions such as `cycle().take(count)`.
+
+### Construct the consequences of a transition together
+
+When a transition determines both the next state and a one-time effect,
+have the caller select one transition. For example, a caller issues
+`Finish::Lock.issue()`. Only the transition decides which effect goes with
+the destination.
+
+```rust
+enum Finish { Lock, Release }
+
+impl Finish {
+    fn issue(self) -> Turn {
+        match self {
+            Self::Lock => Turn {
+                phase: Phase::Locked,
+                effect: Some(Effect::Stand),
+            },
+            Self::Release => Turn {
+                phase: Phase::Released,
+                effect: Some(Effect::Release),
+            },
+        }
+    }
+}
+```
+
+Check each resulting state and effect together. On the next turn, check
+that remaining in the state does not repeat the effect. Preserve independently
+chosen effects and test their combinations. Keep measured expectations
+independent of the transition code.
+
 ## Data and tests
 
 4. A test promising a sequence must decode a nonempty sequence of paired
@@ -209,6 +261,26 @@ subsets and schedules with repeated turns under their own names.
     input. Keep independently variable fields, external evidence and observed
     test expectations separate. Verify that changing a genuinely independent
     field survives a round trip.
+
+### Reject invalid authored quantities during constant evaluation
+
+Construct checked quantities where the data is written. A fallback on
+constructor failure can turn a mistyped zero into a valid one-frame delay.
+The helper that receives a duration can accept the checked type directly.
+
+```rust
+use core::num::NonZeroU16;
+
+const AT_ONCE: NonZeroU16 = NonZeroU16::MIN;
+const LATER: NonZeroU16 = NonZeroU16::new(16).expect("positive delay");
+const DELAYS: [NonZeroU16; 2] = [AT_ONCE, LATER];
+```
+
+Use the quantity's checked constant constructor when it has one. Compile
+the minimum and maximum and check that an out-of-range value fails to
+compile. If an input format assigns zero a special meaning, decode that
+case explicitly before validation. Preserve specified saturation and
+defaults for omitted input.
 
 ## Admission and restoration
 

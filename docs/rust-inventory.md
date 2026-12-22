@@ -42,6 +42,8 @@ each site. Run the full inventory to include the `model-` review candidates.
 
 | Inventory check | Evidence to inspect |
 | --- | --- |
+| `model-transition` | A local constructor returns a record with an enum parameter and another wrapped in `Some`. Direct callers supply at least two distinct one-to-one variant pairs. Check whether the destination and effect must travel together. |
+| `model-cycle-search` | An iterator search follows `cycle()` without an intervening bound. Check a missing match and whether the input type guarantees termination. |
 | `model-ordered-priority` | An unguarded tuple match picks the first of at least three `contains` calls on one binding with distinct unit variants. Check for simultaneous actions and effects before using an ordered search. |
 | `model-shared-progression` | Two variants of one enum repeat the same chain through at least three named steps of an inner enum in a single match. Review the common progression and the distinct completions. |
 | `model-traversal` | A constant ending in `_ORDER` omits or repeats a member. Check whether it promises a full traversal, a subset or a repeating schedule. |
@@ -63,10 +65,19 @@ evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
 
+Transition review follows direct local calls with known variants.
+An unknown argument or a pair that varies independently removes the
+candidate. Check callers in other crates and calls through function
+pointers separately. Cycle review follows standard iterator methods
+`find`, `find_map`, `position`, `any`, `all` and `skip_while` through
+immutable bindings and simple steps such as `copied` and `map`. Check
+custom iterators and searches split across functions separately.
+
 ## Admission checks
 
 | Check | Evidence |
 | --- | --- |
+| `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
 | `exhaustive-traversal` | A constant named `ALL` or beginning with `ALL_BY_` omits or repeats a member of a closed unit enum. Check the evaluated array or slice against the variants, independent of order. |
 | `explicit-mapping` | A quantity supplies the index for `ALL.get(usize::from(value.get())).copied().unwrap_or(default)`. The local `ALL` or `ALL_BY_` list contains every unit variant once. |
 | `shared-payload` | An unguarded arm binds all the same named fields in two variants and uses the standard `matches!` to test one of them again on the same immutable input. |
@@ -82,6 +93,12 @@ and permits equal-length arrays and `Option::zip`.
 | `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+The constant check reports the fallback even if today's numbers fit.
+It covers unguarded two-arm matches on inherent constructors, including
+in static and associated constants. Check deeper call chains, other
+constructor names and computed replacements separately. Runtime use
+alone does not trigger the check.
 
 Traversal checks use compiler values for non-generic constants, including
 associated constants, aliases and repeated elements. Use a separate test

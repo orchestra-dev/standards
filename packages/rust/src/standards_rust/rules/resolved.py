@@ -33,6 +33,18 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("constant-fallback"): Guided(
+        note="Reject invalid authored quantities during constant evaluation. Pass checked values to constructors. Apply a specified default or saturation explicitly when reading the input.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-transition"): Guided(
+        note="When a transition fixes both a destination and a one-time effect, name the transition and construct both together. Keep independently variable effects separate.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-cycle-search"): Guided(
+        note="Bound a repeating iterator before a search or use a type that guarantees termination. Test an absent match and wraparound. Keep bounded repetition and deliberate streams.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("model-ordered-priority"): Guided(
         note="When the first eligible row wins, put keys and actions in priority order and select the first match. Keep separate steps when several actions can run or checking a key has effects.",
         topic=Topic.CONTROL_FLOW,
@@ -111,6 +123,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "constant-fallback",
     "exhaustive-traversal",
     "explicit-mapping",
     "shared-payload",
