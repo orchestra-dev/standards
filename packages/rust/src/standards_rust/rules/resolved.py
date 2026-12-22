@@ -33,6 +33,18 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("explicit-mapping"): Guided(
+        note="Map a quantity to a different concept with an explicit match or a table named for the relationship. Use a list of all variants for traversal or for an actual position.",
+        topic=Topic.CONTROL_FLOW,
+    ),
+    RuleId("shared-payload"): Guided(
+        note="When variants share a payload and processing steps, carry their distinction in a named mode field. Keep separate cases when their invariants or operations differ.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-keyed-record"): Guided(
+        note="Review map fields read together with the same key. Group related settings in one record per key. Keep independent collections separate and check any change to serialized data.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("select-before-call"): Guided(
         note="When every arm updates the same receiver with the same method and only one constant argument varies, match on the input to select that argument. Call the method once after the match.",
         topic=Topic.CONTROL_FLOW,
@@ -87,6 +99,8 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "explicit-mapping",
+    "shared-payload",
     "select-before-call",
     "domain-arithmetic",
     "construct-expr-index",

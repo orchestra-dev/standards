@@ -38,10 +38,11 @@ its evidence and writing the report.
 ## Data review
 
 See [Rust data guarantees](rust-models.md) for the decisions to make at
-each site. Select any of the following compiler findings with `--check`.
+each site. Run the full inventory to include the `model-` review candidates.
 
 | Inventory check | Evidence to inspect |
 | --- | --- |
+| `model-keyed-record` | One function reads two map fields of the same owner with the same key binding. Review whether the values describe one configuration. |
 | `model-split-choice` | Different methods of one enum supply arguments to one call |
 | `model-parallel-sequences` | A record contains multiple growable lists |
 | `model-enum-search` | An iterator searches by equality on an enum |
@@ -63,6 +64,8 @@ and permits equal-length arrays and `Option::zip`.
 
 | Check | Evidence |
 | --- | --- |
+| `explicit-mapping` | A quantity supplies the index for `ALL.get(usize::from(value.get())).copied().unwrap_or(default)`. The local constant lists every unit variant exactly once. |
+| `shared-payload` | An unguarded arm binds all the same named fields in two variants and uses the standard `matches!` to test one of them again on the same immutable input. |
 | `select-before-call` | Every unguarded arm calls the same method with the same generic arguments on one mutable receiver. One argument varies between literals, named constants or unit variants. Other arguments are identical constants or local bindings. |
 | `domain-arithmetic` | A method or qualified call to a standard local `Add` or `Sub` implementation, or multiplication, division, remainder or arithmetic assignment on that same ordered pair of concrete local operand types |
 | `keyed-table` | A direct equality search by parameter over a constant table with each local enum key exactly once and derived equality |

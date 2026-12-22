@@ -40,6 +40,60 @@ for every part. Keep separate calls when one case skips the update, uses
 another receiver or needs a different operation. A constructor such as
 `Point::new(3, 5)` can stay in an arm that supplies a value.
 
+### Map different concepts explicitly
+
+A count of waiting requests selects a pace. Give that relationship its own
+match or named table. Indexing a list of every pace lets a new variant change
+the answer for an existing count.
+
+```rust
+match waiting.get() {
+    0 => Pace::Rest,
+    1 => Pace::Walk,
+    2 => Pace::Run,
+    3 | 5.. => Pace::Jog,
+    4 => Pace::Sprint,
+}
+```
+
+Check the last special case and the first count beyond it. Keep positional
+access when the input is a position, such as the next step in a sequence.
+
+### Name the mode of a shared operation
+
+When two variants bind the same payload, run the same steps and differ only
+in a mode, put that mode in the payload. A caller can bind the mode in the
+first match. Keep separate variants when they require different checks or steps.
+
+```rust
+enum Mode { Ordinary, Held }
+
+enum Cadence {
+    AroundService { before: Turns, mode: Mode, after: Turns },
+    WithoutService(Turns),
+}
+```
+
+The caller runs the first turns, resolves the mode against the resulting
+state, services the request and runs the remaining turns. Without service
+there is no mode. Exercise both modes and the case without service.
+
+### Group a configuration by key
+
+When callers select related settings with the same key, prefer a single
+record for each key. For example, store `EnumMap<Axis, Slide>` with a length
+and speed in each `Slide`. Read the record once.
+
+```rust
+let slide = rules.slides[axis];
+let speed = arrival.speed.unwrap_or(slide.speed);
+advance(slide.length, speed);
+```
+
+A shared key alone gives no reason to combine independently owned maps.
+Check independent overrides and the encoded identity of saved rules.
+When storage has its own contract, a method can return the selected record.
+
 ## Data and tests
 
 4. A test promising a sequence must decode a nonempty sequence of paired

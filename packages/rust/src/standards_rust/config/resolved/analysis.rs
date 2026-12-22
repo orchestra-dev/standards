@@ -5,7 +5,7 @@ use std::{
 };
 
 use rustc_hir::{
-    Expr, ExprKind, HirId, LetStmt, PatKind,
+    Expr, ExprKind, HirId, LetStmt, Node, PatKind,
     def::Res,
     intravisit::{self, Visitor},
 };
@@ -180,6 +180,7 @@ pub(crate) fn inspect(
             owner,
             checked: tcx.typeck_body(body.id()),
             initializers: initializers(body),
+            reads: HashMap::new(),
             analysis: &mut analysis,
         };
         traits::body(&mut scan, owner);
@@ -226,6 +227,7 @@ pub(crate) fn inspect(
 pub(crate) struct Body<'a, 'tcx> {
     pub(crate) owner: LocalDefId,
     pub(crate) checked: &'tcx TypeckResults<'tcx>,
+    pub(crate) reads: HashMap<(HirId, HirId, Ty<'tcx>), Symbol>,
     initializers: HashMap<HirId, &'tcx Expr<'tcx>>,
     pub(crate) analysis: &'a mut Analysis<'tcx>,
 }
@@ -302,6 +304,23 @@ impl<'tcx> Body<'_, 'tcx> {
         self.checked.expr_ty(expr)
     }
 
+    pub(crate) fn immutable_local(&self, value: &Expr<'tcx>) -> Option<HirId> {
+        let ExprKind::Path(ref path) = value.kind else {
+            return None;
+        };
+        let Res::Local(id) = self.checked.qpath_res(path, value.hir_id) else {
+            return None;
+        };
+        if let Node::Pat(pat) = self.analysis.tcx.hir_node(id)
+            && let PatKind::Binding(mode, _, _, _) = pat.kind
+            && !mode.1.is_mut()
+        {
+            Some(id)
+        } else {
+            None
+        }
+    }
+
     fn initializer(&self, expr: &Expr<'tcx>) -> Option<&'tcx Expr<'tcx>> {
         let ExprKind::Path(ref path) = expr.kind else {
             return None;
@@ -365,6 +384,11 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);
         crate::selection::expression(self, expr);
+        crate::mapping::expression(self, expr);
+        crate::payload::expression(self, expr);
+        if self.analysis.mode == Mode::Inventory {
+            crate::keyed::expression(self, expr);
+        }
         capabilities::expression(self, expr);
         storage::expression(self, expr);
         numeric::expression(self, expr);

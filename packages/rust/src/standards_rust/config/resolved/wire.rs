@@ -425,19 +425,8 @@ fn rebuilt_index(
         .type_of(field.did)
         .instantiate_identity()
         .skip_norm_wip();
-    let ty::Adt(adt, _) = value.kind() else {
-        return None;
-    };
-    let id = adt.did();
-    let map = tcx.is_diagnostic_item(sym::HashMap, id)
-        || matches!(
-            (
-                tcx.crate_name(id.krate).as_str(),
-                tcx.item_name(id).as_str()
-            ),
-            ("alloc", "BTreeMap") | ("enum_map", "EnumMap")
-        );
-    if !map || tcx.visibility(field.did).is_public() {
+    let _ = crate::keyed::map_key(tcx, value)?;
+    if tcx.visibility(field.did).is_public() {
         return None;
     }
     let (site, _) =

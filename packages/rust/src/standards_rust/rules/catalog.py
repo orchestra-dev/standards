@@ -66,6 +66,14 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="explicit-mapping",
+            statement="An explicit match or a dedicated table maps a quantity to a different concept.",
+        ),
+        Rule(
+            kind="shared-payload",
+            statement="Variants with the same payload and processing steps carry the distinction in a named mode.",
+        ),
+        Rule(
             kind="select-before-call",
             statement="A match selects the changing constant argument before a shared method call.",
         ),
