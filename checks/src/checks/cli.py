@@ -908,7 +908,7 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
         ),
     )
     work = skills.wanted(found, context=skills_context(shell, pins=pins))
-    match runtime.run(work, core_limit=1):
+    match work > runtime.run(core_limit=1):
         case Err(error):
             complain((f"checks skills: {error.message}",))
             return 2
@@ -1135,7 +1135,7 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
 
 
 def generated(shell: Shell, *, name: str) -> int:
-    match runtime.run(generate(shell.folder, name=name), core_limit=1):
+    match generate(shell.folder, name=name) > runtime.run(core_limit=1):
         case Err(error):
             _ = shell.tell(f"checks generate: {error.message}\n")
             return 1

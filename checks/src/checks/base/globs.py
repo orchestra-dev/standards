@@ -5,6 +5,7 @@ lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.result import Err, Ok, Result
 
 ANY_DEPTH: Final = "**"
 SEPARATOR: Final = "/"
@@ -39,6 +40,17 @@ def written(part: GlobPart) -> str:
 @record
 class Glob:
     parts: FrozenList[GlobPart]
+
+    @classmethod
+    def from_text(cls, text: str, /) -> Result[Glob, InvalidGlob]:
+        match parse_glob(text):
+            case InvalidGlob() as invalid:
+                return Err(invalid)
+            case glob:
+                return Ok(glob)
+
+    def to_text(self) -> str:
+        return str(self)
 
     def matches(self, path: PurePosixPath) -> bool:
         return matched(path, glob=self)

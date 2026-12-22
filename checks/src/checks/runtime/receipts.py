@@ -32,7 +32,7 @@ def rendered(proof: Receipt) -> str:
 
 
 def read(path: Path) -> str:
-    match runtime.run(path >> std.files.read(str), core_limit=1):
+    match path >> std.files.read(str) > runtime.run(core_limit=1):
         case Ok(text):
             return text
         case _:
@@ -102,7 +102,7 @@ def write_expected(
         >> std.files.write(Json(Expected), mode="replace")
         >> expected(path)
     )
-    raised(runtime.run(publish, core_limit=1))
+    raised(publish > runtime.run(core_limit=1))
 
 
 def projection(folder: Path, *, project: Path) -> Path:

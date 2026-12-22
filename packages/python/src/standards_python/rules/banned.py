@@ -1,6 +1,5 @@
 from dataclasses import replace
 from enum import Enum, auto
-from functools import partial
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import AST
@@ -40,6 +39,7 @@ from standards_python.rules.direct_io import (
     Scope,
     file_findings,
     judge_acquisition,
+    judge_boundary,
     judge_collaborator,
     judge_runtime,
     scanned_file,
@@ -140,7 +140,7 @@ def resource_judge(
         if role != "runtime":
             yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
         if not implementation:
-            yield from judge_runtime(node, scope)
+            yield from judge_runtime(node, scope, role=role)
         if layer is ResourceLayer.SHELL:
             yield from judge_collaborator(node, scope)
 
@@ -156,7 +156,11 @@ def testing_findings(
     yield from deterministic_tests.file_findings(text, path=path)
     if policy.role == "runtime":
         return
-    judge = partial(thread_dispatch.judge, guide=policy.dispatch)
+
+    def judge(node: AST, scope: Scope) -> Iterator[Finding]:
+        yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
+        yield from judge_boundary(node, scope)
+
     yield from scanned_file(text, path=path, judge=judge)
 
 

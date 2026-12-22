@@ -37,7 +37,7 @@ def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
 
 
 def remembered(path: Path) -> FrozenOrderedDict[str, int]:
-    match run(path >> std.files.read(str), core_limit=1):
+    match path >> std.files.read(str) > run(core_limit=1):
         case Ok(text):
             return FrozenOrderedDict.of(durations_of(text))
         case _:
@@ -46,4 +46,4 @@ def remembered(path: Path) -> FrozenOrderedDict[str, int]:
 
 def remember(path: Path, *, lasted: OrderedMapping[str, int]) -> None:
     data = durations_text(lasted).encode()
-    _ = run(published(path, data=data, mode="replace"), core_limit=1)
+    _ = published(path, data=data, mode="replace") > run(core_limit=1)

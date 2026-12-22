@@ -6,7 +6,6 @@ from typing import Final, TypedDict, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
-from pydantic import with_config
 from std.codec import Json, JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result, catching, collected
@@ -30,7 +29,6 @@ lazy from checks.plan.host import Shell
 EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
 
 
-@with_config(strict=True)
 class Pyproject(TypedDict, extra_items=TomlValue):
     tool: FrozenOrderedDict[str, FrozenOrderedDict[str, TomlValue]]
 
@@ -40,7 +38,6 @@ class Distribution(TypedDict, extra_items=TomlValue):
     version: str
 
 
-@with_config(strict=True)
 class PythonLock(TypedDict, extra_items=TomlValue):
     package: FrozenList[Distribution]
 
@@ -62,7 +59,6 @@ class StandaloneTool(TypedDict, closed=True):
     install: str
 
 
-@with_config(strict=True)
 class StandaloneTools(TypedDict, extra_items=TomlValue):
     tools: FrozenOrderedDict[str, StandaloneTool]
     budgets: Budgets

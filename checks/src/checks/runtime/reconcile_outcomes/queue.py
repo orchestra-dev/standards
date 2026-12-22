@@ -376,4 +376,4 @@ def import_passes(plan: Path, *, verified: Path, revision: str) -> None:
     )
     target = Path(workflow_value("GITHUB_OUTPUT"))
     text = f"receipt={receipts.rendered(receipt)}\n"
-    raised(run(text >> std.files.write(str, mode="append") >> target))
+    raised(text >> std.files.write(str, mode="append") >> target > run)

@@ -6,7 +6,6 @@ requires-python = ">=3.15"
 dependencies = [
     "checks",
     "librarian",
-    "pydantic>=2.13",
     "standards-cli",
     "std[shell]",
     "tomli-w>=1.2",

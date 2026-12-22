@@ -12,7 +12,6 @@ from checks.base.schema import (
 )
 from checks.base.values import posix
 from checks.runtime import schemas
-from pydantic import with_config
 from std.codec import JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result, Steps, collected, do
@@ -428,7 +427,6 @@ class EnvFields(TypedDict, total=False, extra_items=TomlValue):
     PROPTEST_DISABLE_FAILURE_PERSISTENCE: str | EnvValue
 
 
-@with_config(strict=True)
 class CargoConfigDocument(TypedDict, total=False, extra_items=TomlValue):
     env: EnvFields
 
@@ -452,7 +450,6 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
 GlobPattern = NewType("GlobPattern", str)
 
 
-@with_config(strict=True)
 class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
     exclude_globs: FrozenList[GlobPattern]
     exclude_re: FrozenList[str]
@@ -482,7 +479,6 @@ class NextestProfileFields(TypedDict, total=False, extra_items=TomlValue):
     overrides: FrozenList[NextestOverride]
 
 
-@with_config(strict=True)
 class NextestDocument(TypedDict, total=False, extra_items=TomlValue):
     profile: FrozenOrderedDict[str, NextestProfileFields]
     retries: TomlValue
@@ -1085,10 +1081,6 @@ ClippyDocument: Final = TypedDict(
     },
     total=False,
     extra_items=FrozenTomlValue,
-)
-_: Final = (
-    with_config(strict=True)(ManifestDocument),
-    with_config(strict=True)(ClippyDocument),
 )
 
 

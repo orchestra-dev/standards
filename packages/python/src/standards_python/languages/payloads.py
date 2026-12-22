@@ -5,7 +5,6 @@ lazy from collections.abc import Iterator
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue
 from checks.runtime import schemas
-from pydantic import StringConstraints, with_config
 from std.codec import Toml, TomlValue
 from std.collections import (
     FrozenList,
@@ -13,6 +12,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.schema import Pattern
 lazy from checks.runtime.schemas import Decode
 lazy from std.collections import OrderedSequence
 
@@ -92,7 +92,7 @@ class MutmutTable(TypedDict, total=False, extra_items=TomlValue):
 
 
 type ImportLinterFlag = (
-    bool | Annotated[str, StringConstraints(pattern=r"(?i)^(true|false)$")]
+    bool | Annotated[str, Pattern(regex=r"(?i)^(true|false)$")]
 )
 
 
@@ -107,7 +107,7 @@ class ImportContractTable(TypedDict, total=False, extra_items=TomlValue):
     allow_indirect_imports: ImportLinterFlag
     as_packages: ImportLinterFlag
     unmatched_ignore_imports_alerting: Annotated[
-        str, StringConstraints(pattern=r"^\s*(none|warn|error)?\s*$")
+        str, Pattern(regex=r"^\s*(none|warn|error)?\s*$")
     ]
     modules: FrozenList[str]
     ignore_imports: FrozenList[str]
@@ -172,8 +172,6 @@ PyprojectDocument: Final = TypedDict(
     extra_items=TomlValue,
 )
 
-_: Final = with_config(strict=True)(PyprojectDocument)
-
 
 class LockSourceTable(TypedDict, total=False, extra_items=TomlValue):
     git: str
@@ -184,7 +182,6 @@ class LockPackageTable(TypedDict, total=False, extra_items=TomlValue):
     source: LockSourceTable
 
 
-@with_config(strict=True)
 class LockDocument(TypedDict, total=False, extra_items=TomlValue):
     package: FrozenList[LockPackageTable]
 

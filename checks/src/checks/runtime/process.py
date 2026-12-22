@@ -45,7 +45,7 @@ def run(
         cwd=Path(cwd) if cwd is not None else None,
         env=FrozenOrderedDict(env.items()) if env is not None else None,
     )
-    done = raised(runtime.run(process, core_limit=1))
+    done = raised(process > runtime.run(core_limit=1))
     return CompletedProcess(
         arguments,
         done.status,

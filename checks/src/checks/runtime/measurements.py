@@ -73,7 +73,7 @@ def write(
 
     readings = streamed(survivors.items()) >> survivor
     output = write_metrics("standards", root=root_of(started))
-    _ = run(readings ^ output, core_limit=1)
+    _ = readings ^ output > run(core_limit=1)
 
 
 type Ending = Literal["completed", "timeout"]

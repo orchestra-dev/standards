@@ -13,7 +13,7 @@ from standards_typescript.languages.typescript import TSGOLINT
 
 
 def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
-    match run(requested(given, stdin=stdin, cwd=cwd), core_limit=1):
+    match requested(given, stdin=stdin, cwd=cwd) > run(core_limit=1):
         case Err(OSError() as error):
             raise error
         case Err(Malformed(message=message)):

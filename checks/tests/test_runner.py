@@ -192,11 +192,11 @@ def tracked_lease(
 ) -> Generator[TreeRun | EnvironmentFailed]:
     acquired = work / "acquired"
     released = work / "released"
-    raised(runtime.run(b"ready" >> std.files.write(bytes) >> acquired))
+    raised(b"ready" >> std.files.write(bytes) >> acquired > runtime.run)
     try:
         yield tree
     finally:
-        raised(runtime.run(b"closed" >> std.files.write(bytes) >> released))
+        raised(b"closed" >> std.files.write(bytes) >> released > runtime.run)
 
 
 @pytest.mark.parametrize(

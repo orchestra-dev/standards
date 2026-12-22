@@ -56,7 +56,7 @@ def test_an_interrupted_read_retries_only_the_request(status: int) -> None:
     clock = TestClock()
     start = clock.now()
     work = queue.request(fetched(replies))
-    assert run(work, clock=clock) == Ok("complete")
+    assert (work > run(clock=clock)) == Ok("complete")
     assert clock.now() - start == timedelta(seconds=3)
 
 
@@ -75,7 +75,7 @@ def test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics(
 ) -> None:
     replies = iter((answer(status, problem=problem + b" private detail"),))
     work = queue.request(fetched(replies))
-    result = run(work, clock=TestClock())
+    result = work > run(clock=TestClock())
     assert isinstance(result, Err)
     assert isinstance(result.error, ResolutionError)
     assert reason in result.error.message
@@ -87,14 +87,14 @@ def test_missing_cli_fails_without_a_retry() -> None:
     start = clock.now()
     error = FileNotFoundError("missing gh")
     failed: Effect[Exited, OSError] = settled(Err(error))
-    assert run(queue.request(failed), clock=clock) == Err(error)
+    assert (queue.request(failed) > run(clock=clock)) == Err(error)
     assert clock.now() == start
 
 
 def test_github_read_fails_after_three_attempts() -> None:
     replies = iter((answer(1, problem=b"gh: Unavailable (HTTP 502)"),) * 3)
     work = queue.request(fetched(replies))
-    result = run(work, clock=TestClock())
+    result = work > run(clock=TestClock())
     assert isinstance(result, Err)
     assert isinstance(result.error, queue.ReadFailure)
     assert "HTTP 502" in result.error.message

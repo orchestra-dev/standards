@@ -60,7 +60,7 @@ def test_only_the_selected_rules_change_the_status_and_report(
     request = inspected(
         context, selected=FrozenOrderedSet((rule,)), tracer=telemetry.printed()
     )
-    assert runtime.run(request, core_limit=1) == Ok(status)
+    assert (request > runtime.run(core_limit=1)) == Ok(status)
     captured = capsys.readouterr()
     summary = decode_json(captured.out, schema=Summary)
     assert (summary.jobs, summary.reports) == (2, 4)

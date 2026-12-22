@@ -259,7 +259,7 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
     rule = python.rules(given).get(case.check)
     assert rule is not None
     decision = rule.judge(given, files=paths)
-    return ok(run(decision, core_limit=1))
+    return ok(decision > run(core_limit=1))
 
 
 @pytest.mark.parametrize(
