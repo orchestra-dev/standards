@@ -33,6 +33,38 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("domain-arithmetic"): Guided(
+        note="Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("redundant-option-default"): Guided(
+        note="Omit a plain default on an optional named TOML fixture field. Keep custom defaults and decoders.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("duplicate-fixture-enum"): Guided(
+        note="Deserialize the domain enum directly when both mappings preserve every variant and its wire name.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("partial-byte-record"): Guided(
+        note="Require an empty remainder when splitting raw bytes into records. Return an error for a partial record.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("narrow-zip-counter"): Guided(
+        note="Bound the counter or enumerate and convert each index with a checked conversion.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("checked-vector-escape"): Guided(
+        note="Expose slices so callers can replace elements while the owner preserves its checked length.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("cloned-wire-vector"): Guided(
+        note="Serialize the vector newtype directly. Keep the fallible conversion on decode.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("filter-map-conversion"): Guided(
+        note="Collect checked conversions into a Result and propagate the failure before using the sequence.",
+        topic=Topic.TYPES,
+    ),
     RuleId(TUPLE_ARGUMENTS): Guided(
         note="Count tuple components recursively. Move related data and its operations to a named domain type.",
         topic=Topic.TYPES,
@@ -51,7 +83,17 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "domain-arithmetic",
     "construct-expr-index",
+    "construct-expr-cast",
+    "keyed-table",
+    "filter-map-conversion",
+    "partial-byte-record",
+    "narrow-zip-counter",
+    "redundant-option-default",
+    "duplicate-fixture-enum",
+    "checked-vector-escape",
+    "cloned-wire-vector",
     "zip-pairs-by-position",
     TUPLE_ARGUMENTS,
     BOOL_CODEC,

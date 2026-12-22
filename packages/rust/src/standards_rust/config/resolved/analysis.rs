@@ -163,10 +163,11 @@ pub(crate) fn inspect(
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
+    crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
-        crate::enums::pairs(&mut analysis);
         crate::model::records(&mut analysis);
     }
+    crate::wire::declarations(&mut analysis);
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
     macros::expansions(&mut analysis);
@@ -360,6 +361,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
             operations::inspect(self, expr, &call);
             numeric::operation(self, &call);
         }
+        traits::arithmetic_expression(self, expr);
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);
         capabilities::expression(self, expr);

@@ -14,7 +14,12 @@ pub(crate) fn inspect<'tcx>(
     call: &Call<'tcx>,
 ) {
     let tcx = body.analysis.tcx;
+    crate::traits::arithmetic_call(body, expr, call);
     crate::sequences::pairing(body, expr, call);
+    crate::admission::operation(body, expr, call);
+    crate::wire::checked_lengths(body, expr, call);
+    crate::wire::fixture(body, expr, call);
+    crate::wire::encoder(body, expr, call);
     if boolean_wire(body, expr, call) {
         body.record(expr.span, "serde-bool-codec", "this Serde codec reads or writes a Boolean choice. Derive a wire enum with named cases and update its readers and fixtures".into());
     }

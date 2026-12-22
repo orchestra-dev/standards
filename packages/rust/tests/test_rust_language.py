@@ -1813,6 +1813,60 @@ def test_lint_uses_each_packages_policy_across_a_dev_dependency(
     not installed(),
     reason="the nightly toolchain isn't installed",
 )
+def test_project_domain_pairs_keep_primitive_arithmetic_denied(
+    tmp_path: Path,
+) -> None:
+    operators = """pub mod picture {
+    pub struct Point(pub i16);
+    pub struct Shift(pub i16);
+    impl std::ops::Add<Shift> for Point {
+        type Output = Self;
+        fn add(self, d: Shift) -> Self { Self(self.0.wrapping_add(d.0)) }
+    }
+    impl std::ops::Sub<Shift> for Point {
+        type Output = Self;
+        fn sub(self, d: Shift) -> Self { Self(self.0.wrapping_sub(d.0)) }
+    }
+    impl std::ops::Add<i16> for Point {
+        type Output = Self;
+        fn add(self, d: i16) -> Self { Self(self.0.wrapping_add(d)) }
+    }
+}
+use picture::{Point, Shift};
+pub fn move_by(p: Point, d: Shift) -> Point { p + d }
+pub fn undo(p: Point, d: Shift) -> Point { p - d }
+"""
+    given = crate(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "Cargo.toml": (
+                '[package]\nname = "model"\nversion = "0.1.0"\nedition = "2024"\n'
+                '[lints.clippy]\narithmetic_side_effects = "deny"\n'
+            ),
+            "src/lib.rs": operators,
+            ".clippy.toml": 'arithmetic-side-effects-allowed-binary = [["picture::Point", "picture::Shift"]]\n',
+            ".gitignore": "target/\n",
+        }),
+    )
+    assert ran(given, "lint", ("model",)).status == Passed()
+    _ = (given.project / "src/lib.rs").write_text(
+        operators
+        + "pub fn raw(p: Point, d: i16) -> Point { p + d }\n"
+        + "pub fn count(a: u16, b: u16) -> u16 { a - b }\n",
+        encoding="utf-8",
+    )
+    verdict = ran(given, "lint", ("model",))
+    assert FrozenOrderedSet(
+        found.line
+        for found in verdict.findings
+        if found.rule == "clippy::arithmetic_side_effects"
+    ) == FrozenOrderedSet((20, 21))
+
+
+@pytest.mark.skipif(
+    not installed(),
+    reason="the nightly toolchain isn't installed",
+)
 def test_inherited_lint_groups_accept_the_match_that_the_method_ban_recommends(
     tmp_path: Path,
 ) -> None:

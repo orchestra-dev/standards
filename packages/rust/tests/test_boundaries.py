@@ -70,6 +70,24 @@ impl Enum for Manual {
 }
 impl<V> enum_map::EnumArray<V> for Manual { type Array = [V; 1]; }
 pub fn manual(map: &EnumMap<Manual, u8>) -> u8 { map[Manual::One] }
+#[derive(Enum)] pub struct Pair(Side, Side);
+pub fn product(map: &EnumMap<Pair,u8>, key: Pair) -> u8 { map[key] }
+pub fn byte(map: &EnumMap<u8,u8>, key: u8) -> u8 { map[key] }
+#[derive(Enum)] pub struct Unverified(Manual);
+pub fn nested(map: &EnumMap<Unverified,u8>, key: Unverified) -> u8 { map[key] }
+const MIDDLE: usize = 2 - 1;
+pub fn indices(a: &[u8; 3], i: usize, s: &[u8]) {
+    let _ = (a[1], a[MIDDLE]);
+    let _ = a[i];
+    let _ = s[1];
+    let _ = a.iter().cloned().map(u16::from).zip(a);
+    let _ = a.iter().copied().zip(a);
+    let _ = a.iter().rev().zip(a);
+    let _ = a.iter().filter(|_| true).zip(a);
+    let mut it = a.iter();
+    it.next();
+    let _ = it.copied().zip(a);
+}
 """,
     )
     _ = (project / "Cargo.toml").write_text(
@@ -93,4 +111,10 @@ pub fn manual(map: &EnumMap<Manual, u8>) -> u8 { map[Manual::One] }
         ("zip-pairs-by-position", 25),
         ("construct-expr-index", 28),
         ("construct-expr-index", 36),
+        ("construct-expr-index", 41),
+        ("construct-expr-index", 45),
+        ("construct-expr-index", 46),
+        ("zip-pairs-by-position", 49),
+        ("zip-pairs-by-position", 50),
+        ("zip-pairs-by-position", 53),
     )

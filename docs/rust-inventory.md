@@ -58,3 +58,31 @@ behavioral test to establish the relationship. The cast check uses compiler
 evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
+
+## Admission checks
+
+| Check | Evidence |
+| --- | --- |
+| `domain-arithmetic` | A method or qualified call to a standard local `Add` or `Sub` implementation, or multiplication, division, remainder or arithmetic assignment on that same ordered pair of concrete local operand types |
+| `keyed-table` | A direct equality search by parameter over a constant table with each local enum key exactly once and derived equality |
+| `duplicate-fixture-enum` | Two unit enums in a test build have matching derived decoders, order, names and exhaustive two-way conversions |
+| `filter-map-conversion` | A standard iterator drops failed integer conversions through `Result::ok` |
+| `partial-byte-record` | A raw byte slice parameter is split into records and its remainder discarded |
+| `narrow-zip-counter` | An open byte or word counter is paired with a slice, vector or array without a sufficient length proof |
+| `checked-vector-escape` | A fallible wrapper constructor compares its vector's length and its public API permits resizing |
+| `cloned-wire-vector` | The derived serializer converts a newtype to its stored vector through a direct field projection |
+| `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
+| `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
+| `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+Inspect guards first, ambiguous declarations next and ordered collections last.
+The sequence inventory includes loops over vector fields, regardless of field name.
+A field can legitimately hold zero effects. A test promising a comparison needs
+to establish that at least one comparison actually runs.
+
+The project-specific canonical encoder checks follow direct calls through known
+containers and derived records. `canonical-unordered` identifies hash maps and
+sets. `positional-omission` reports conditional omissions. `checkpoint-tag`
+checks the one-byte checkpoint tag. Identity tags have a different capacity.
+Custom serializers and indirect calls need a separate test. A direct indexed
+read of a prefix or one word does not claim to consume a complete record stream.

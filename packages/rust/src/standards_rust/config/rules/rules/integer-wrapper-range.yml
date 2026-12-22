@@ -45,7 +45,12 @@ rule:
                   inside:
                     kind: impl_item
                     all:
-                      - has: { field: type, pattern: $WRAPPER }
+                      - has:
+                          field: type
+                          any:
+                            - { kind: type_identifier, pattern: $WRAPPER }
+                            - kind: generic_type
+                              has: { field: type, pattern: $WRAPPER }
                       - any:
                           - follows: { matches: declaration, stopBy: end }
                           - precedes: { matches: declaration, stopBy: end }

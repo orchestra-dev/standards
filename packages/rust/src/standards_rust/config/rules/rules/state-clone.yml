@@ -2,7 +2,7 @@ id: state-clone
 language: rust
 severity: error
 message: "this type derives `Clone`, and an `impl` of it in this file has a `&mut self` method"
-note: "keep a single live owner. A reviewed `transactional-copy` exception must name the private candidate, the commit after success and a failure test that compares every carried value. Keep the copy private until commit"
+note: "Keep a single live owner. A type that the compiler proves implements Copy can also derive Clone. A reviewed `transactional-copy` exception must name the private candidate, the commit after success and a failure test that compares every carried value."
 metadata:
   topic: immutability
 utils:

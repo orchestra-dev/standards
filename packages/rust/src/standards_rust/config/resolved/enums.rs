@@ -68,7 +68,16 @@ pub(crate) fn pairs(analysis: &mut Analysis<'_>) {
         }
         let traits =
             serde_traits.get_or_insert_with(|| serialization_traits(tcx));
-        reports.push((site, first, pair_message(tcx, first, second, traits)));
+        if tcx.sess.opts.test && same_decoder(tcx, first, traits) {
+            analysis.record((first.owner, first.span), "duplicate-fixture-enum", "Both unit enums have the same derived decoder and exhaustive conversions in both directions. Decode the domain enum directly".into());
+        }
+        if analysis.mode == crate::analysis::Mode::Inventory {
+            reports.push((
+                site,
+                first,
+                pair_message(tcx, first, second, traits),
+            ));
+        }
     }
     reports.sort_by(|(left, _, text), (right, _, other)| {
         (left, text).cmp(&(right, other))
@@ -253,6 +262,23 @@ pub(crate) fn location(tcx: TyCtxt<'_>, span: Span) -> String {
         .span_to_diagnostic_string(span.source_callsite())
 }
 
+fn same_decoder<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    pair: &Conversion<'tcx>,
+    traits: &[DefId],
+) -> bool {
+    let names = |adt: AdtDef<'tcx>| adt.variants().iter().map(|v| v.name);
+    names(pair.source).eq(names(pair.destination))
+        && [pair.source, pair.destination].into_iter().all(|adt| {
+            serialization_impls(tcx, adt, traits)
+                .contains("derive(serde::Deserialize)")
+                && serialization_attributes(tcx, adt.did()).next().is_none()
+                && adt.variants().iter().all(|v| {
+                    serialization_attributes(tcx, v.def_id).next().is_none()
+                })
+        })
+}
+
 fn pair_message<'tcx>(
     tcx: TyCtxt<'tcx>,
     first: &Conversion<'tcx>,
@@ -339,7 +365,7 @@ fn representation(adt: AdtDef<'_>) -> Vec<String> {
     }
 }
 
-fn serialization_traits(tcx: TyCtxt<'_>) -> Vec<DefId> {
+pub(crate) fn serialization_traits(tcx: TyCtxt<'_>) -> Vec<DefId> {
     tcx.crates(())
         .iter()
         .filter(|&&krate| {
@@ -352,7 +378,7 @@ fn serialization_traits(tcx: TyCtxt<'_>) -> Vec<DefId> {
         .collect()
 }
 
-fn serialization_impls<'tcx>(
+pub(crate) fn serialization_impls<'tcx>(
     tcx: TyCtxt<'tcx>,
     adt: AdtDef<'tcx>,
     traits: &[DefId],
@@ -399,10 +425,10 @@ fn serialization_label<'tcx>(
     deprecated,
     reason = "Derive helpers require inspecting unparsed attributes."
 )]
-fn serialization_attributes(
+pub(crate) fn serde_spans(
     tcx: TyCtxt<'_>,
     def: DefId,
-) -> impl Iterator<Item = String> + '_ {
+) -> impl Iterator<Item = Span> + '_ {
     tcx.get_all_attrs(def).iter().filter_map(move |attr| {
         let Attribute::DeriveHelper(item) = attr else {
             return None;
@@ -410,12 +436,20 @@ fn serialization_attributes(
         if item.path.to_string() != "serde" {
             return None;
         }
-        let source = tcx.sess.source_map();
-        Some(match source.span_to_snippet(item.span) {
+        Some(item.span)
+    })
+}
+
+fn serialization_attributes(
+    tcx: TyCtxt<'_>,
+    def: DefId,
+) -> impl Iterator<Item = String> + '_ {
+    serde_spans(tcx, def).map(move |span| {
+        match tcx.sess.source_map().span_to_snippet(span) {
             Ok(snippet) => snippet,
             Err(_) => {
-                format!("serde attribute at {}", location(tcx, item.span))
+                format!("serde attribute at {}", location(tcx, span))
             }
-        })
+        }
     })
 }

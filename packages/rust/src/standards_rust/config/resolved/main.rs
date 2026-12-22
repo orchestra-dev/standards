@@ -10,6 +10,7 @@ extern crate rustc_structures;
 extern crate serde;
 extern crate serde_json;
 
+mod admission;
 mod analysis;
 mod capabilities;
 mod enums;
@@ -22,6 +23,7 @@ mod sequences;
 mod serialized;
 mod storage;
 mod traits;
+mod wire;
 
 use std::{
     env, fs, io,

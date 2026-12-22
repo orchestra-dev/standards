@@ -25,6 +25,14 @@ pub const fn mixed(value: u16) -> usize { (value as usize) + 1 }
 pub fn runtime(value: u16) -> usize { value as usize }
 const fn local(value: u16) -> usize { value as usize }
 pub fn usual(value: u16) -> usize { usize::from(value) }
+mod inner {
+    pub const fn private(n: u8) -> u16 { n as u16 }
+    pub const fn exported(n: u8) -> u16 { n as u16 }
+}
+pub use inner::exported;
+macro_rules! narrow { ($v:expr) => { $v as u8 }; }
+pub fn first(v: u16) -> u8 { narrow!(v) }
+pub fn second(v: u32) -> u8 { narrow!(v) }
 """,
     )
     given = real(tmp_path, tools=SUBPROCESSES)
@@ -40,6 +48,9 @@ pub fn usual(value: u16) -> usize { usize::from(value) }
         ("const-widening", 1),
         ("const-widening", 2),
         *(("construct-expr-cast", line) for line in range(3, 9)),
+        ("construct-expr-cast", 11),
+        ("const-widening", 12),
+        ("construct-expr-cast", 15),
     ))
 
 
@@ -88,7 +99,6 @@ pub fn valid(row: Row, n: u8) -> bool {
         if row.rule.startswith("model-")
     ) == FrozenOrderedSet((
         ("model-split-choice", 8),
-        ("model-enum-search", 11),
         ("model-parallel-sequences", 13),
         ("model-test-sequence", 13),
         ("model-optional-cases", 14),

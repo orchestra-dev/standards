@@ -1486,13 +1486,13 @@ impl Handle { pub async fn head(&self) -> Result<HostSeq, Stopped> { self.ask(|r
 Fails:
 
 ```rust
-struct FadeSteps(u8); impl FadeSteps { const MOST: u8 = 14; fn new(n: u8) -> Option<Self> { if n <= Self::MOST { Some(Self(n)) } else { None } } }
+struct Turns<const N: u8>(u8); impl<const N: u8> Turns<N> { fn new(n: u8) -> Option<Self> { if n <= N { Some(Self(n)) } else { None } } }
 ```
 
 Passes:
 
 ```rust
-struct ColourSet(Range); impl ColourSet { fn new(n: u8) -> Option<Self> { Range::new(n).map(Self) } }
+struct Turns<const N: u8>(u8); impl<const N: u8> Other<N> { fn new(n: u8) -> Option<Self> { if n <= N { Some(Self(n)) } else { None } } }
 ```
 
 ## `lifetime`

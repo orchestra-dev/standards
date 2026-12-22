@@ -1,0 +1,374 @@
+from pathlib import Path
+
+from checks.runtime.process import SUBPROCESSES
+from standards_testkit import shells
+from standards_testkit.helpers import ok
+from standards_testkit.shells import real
+from standards_testkit.worktrees import repository
+from std import runtime
+from std.collections import FrozenList, FrozenOrderedSet
+
+from standards_rust.languages.resolved import AnalysisMode, analysed
+from tests.crates import MANIFEST, crate
+from tests.test_resolved_fixtures import compiler_verdict, sites
+
+
+def test_total_lookup_and_priority_search(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""#[derive(Clone, Copy, PartialEq)]
+pub enum Key { A, B }
+const FULL: [(Key,u8);2] = [(Key::A,1),(Key::B,1)];
+const REPEAT: [(Key,u8);2] = [(Key::A,1),(Key::A,2)];
+const PART: [(Key,u8);1] = [(Key::A,1)];
+pub fn find(k: Key) {
+    let _ = FULL.iter().find(|(key,_)| *key == k);
+    let _ = FULL.iter().find(|row| k == row.0);
+    let _ = PART.iter().find(|row| row.0 == k);
+    let _ = REPEAT.iter().find(|row| row.0 == k);
+    let _ = FULL.iter().filter(|r| r.1 > 0).find(|r| r.0 == k);
+    let _ = FULL.iter().find(|row| row.0 == Key::B);
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "keyed-table"
+    ) == (7, 8)
+
+
+def test_discarded_records_and_counters(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""pub fn read(bytes: &[u8], a: &[u8;4]) {
+    let _ = bytes.as_chunks::<2>().0;
+    let (_, _) = bytes.as_chunks::<3>();
+    let (_, []) = bytes.as_chunks::<3>() else { return };
+    let _ = a.as_chunks::<2>().0;
+    let _ = bytes.as_chunks::<1>().0;
+    let _ = (0_u16..).zip(bytes);
+    let _ = bytes.iter().zip(0_u8..);
+    let _ = (0_u8..).zip(a);
+    let _ = bytes.iter().zip(0_usize..);
+    let _ = (0..300).filter_map(|v| u8::try_from(v).ok());
+    let _ = (0..300).filter_map(|v| u8::try_from(v).ok().map(u16::from));
+    let _ = (0..300).filter_map(|v| (v > 0).then_some(v));
+    let _ = (0..300).map(u8::try_from).collect::<Result<Vec<_>,_>>();
+    let _ = bytes.as_chunks::<2>().0.get(3);
+}
+""",
+    )
+    assert FrozenList(
+        (rule, line)
+        for rule, line in sites(compiler_verdict(tmp_path))
+        if rule != "zip-pairs-by-position"
+    ) == (
+        ("partial-byte-record", 2),
+        ("partial-byte-record", 3),
+        ("narrow-zip-counter", 7),
+        ("narrow-zip-counter", 8),
+        ("filter-map-conversion", 11),
+        ("filter-map-conversion", 12),
+    )
+
+
+def test_wire_guarantees(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""use serde::{Serialize,Deserialize};
+#[derive(Deserialize)]
+#[serde(try_from = "Vec<u16>")]
+struct Rows(Vec<u16>);
+impl TryFrom<Vec<u16>> for Rows {
+    type Error = String;
+    fn try_from(v: Vec<u16>) -> Result<Self, String> {
+        if v.len() == 2 { Ok(Self(v)) } else { Err(String::new()) }
+    }
+}
+impl Rows {
+    pub fn bad(&mut self) -> &mut Vec<u16> { &mut self.0 }
+    pub fn good(&mut self) -> &mut [u16] { &mut self.0 }
+}
+#[derive(Deserialize)]
+struct Extra { #[serde(skip)] cached: Vec<u16> }
+#[derive(Clone, Copy)]
+struct Tick(u8);
+impl Tick { fn step(&mut self) { self.0 = 1; } }
+#[derive(Clone)]
+struct Live(Vec<u8>);
+impl Live { fn step(&mut self) { self.0.clear(); } }
+#[derive(Serialize,Clone)]
+#[serde(into = "Vec<u16>")]
+struct Table(Vec<u16>);
+impl From<Table> for Vec<u16> { fn from(v: Table) -> Self { v.0 } }
+#[derive(Serialize,Clone)]
+#[serde(into = "Vec<u16>")]
+struct Reversed(Vec<u16>);
+impl From<Reversed> for Vec<u16> { fn from(v: Reversed) -> Self { v.0.into_iter().rev().collect() } }
+struct Buffer(Vec<u16>);
+impl Buffer { pub fn grow(&mut self) -> &mut Vec<u16> { &mut self.0 } }
+mod nested {
+    use serde::Serialize;
+    #[derive(Clone, Serialize)]
+    struct Colour(u8);
+    #[derive(Clone, Serialize)]
+    #[serde(into = "Vec<Colour>")]
+    struct Colours(Vec<Colour>);
+    impl From<Colours> for Vec<Colour> { fn from(v: Colours) -> Self { v.0 } }
+}
+""",
+    )
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenOrderedSet(
+        (rule, line)
+        for rule, line in sites(verdict)
+        if rule
+        in {
+            "serde-keys",
+            "state-clone",
+            "checked-vector-escape",
+            "cloned-wire-vector",
+        }
+    ) == FrozenOrderedSet((
+        ("checked-vector-escape", 12),
+        ("serde-keys", 16),
+        ("state-clone", 21),
+        ("serde-keys", 24),
+        ("cloned-wire-vector", 24),
+        ("serde-keys", 28),
+        ("serde-keys", 38),
+        ("cloned-wire-vector", 38),
+    ))
+
+
+def test_operators(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""struct Point(i16);
+struct Shift(i16);
+use std::ops::{Add,Sub};
+impl Add<Shift> for Point {
+    type Output = Self;
+    fn add(self, rhs: Shift) -> Self { Self(self.0.wrapping_add(rhs.0)) }
+}
+impl Sub<Point> for Point {
+    type Output = Shift;
+    fn sub(self, rhs: Point) -> Shift { Shift(self.0.wrapping_sub(rhs.0)) }
+}
+impl Add<i16> for Point {
+    type Output = Self;
+    fn add(self, rhs: i16) -> Self { Self(self.0.wrapping_add(rhs)) }
+}
+impl std::ops::Mul<Shift> for Point {
+    type Output = Self;
+    fn mul(self, rhs: Shift) -> Self { Self(self.0.wrapping_mul(rhs.0)) }
+}
+impl std::ops::AddAssign<Shift> for Point {
+    fn add_assign(&mut self, rhs: Shift) { self.0 = self.0.wrapping_add(rhs.0); }
+}
+type Offset = Shift;
+fn translate(p: Point, d: Offset) -> Point { p + d }
+fn difference(p: Point, q: Point) -> Shift { p - q }
+fn method(p: Point, d: Offset) -> Point { p.add(d) }
+fn qualified(p: Point, q: Point) -> Shift { Sub::sub(p,q) }
+fn wrong(p: Point, d: Shift) -> Point { p * d }
+fn assign(mut p: Point, d: Shift) { p += d; }
+struct Counter;
+impl Counter { fn add(self, _: Shift) {} }
+fn unrelated(c: Counter, d: Shift) { c.add(d); }
+fn primitive(p: Point, n: i16) -> Point { p.add(n) }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "impl-trait"
+    ) == (12, 16, 20)
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "domain-arithmetic"
+    ) == (26, 27, 28, 29)
+
+
+def test_canonical(tmp_path: Path) -> None:
+    variants = ",".join(f"V{i}" for i in range(257))
+    crate(
+        tmp_path,
+        source="""use serde::Serialize;
+use std::collections::{HashMap,BTreeMap};
+pub fn try_to_bytes<T: Serialize>(_: &T) {}
+pub fn try_identity_bytes<T: Serialize>(_: &T) {}
+type Fields = HashMap<String,String>;
+#[derive(Serialize)] struct Child { rows: Vec<Fields> }
+#[derive(Serialize)] struct Ordered { rows: BTreeMap<String,u8> }
+#[derive(Serialize)] struct Optional { #[serde(skip_serializing_if = "Option::is_none")] field: Option<u8> }
+#[derive(Serialize)] struct Skipped { #[serde(skip)] rows: Fields }
+#[derive(Serialize)] enum Large { VARIANTS }
+fn check(a: Child,b: Ordered,c: Optional,d: Skipped,e: Large) {
+    try_to_bytes(&a);
+    try_identity_bytes(&a);
+    try_to_bytes(&b);
+    try_to_bytes(&c);
+    try_to_bytes(&d);
+    try_to_bytes(&e);
+    try_identity_bytes(&e);
+}
+""".replace("VARIANTS", variants),
+    )
+    _ = (tmp_path / "Cargo.toml").write_text(
+        MANIFEST.replace("example", "canonical")
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'
+    )
+    given = real(tmp_path, tools=SUBPROCESSES)
+    reports = ok(
+        analysed(given, mode=AnalysisMode.INVENTORY) > runtime.run(core_limit=1)
+    )
+    assert isinstance(reports, FrozenList)
+    assert FrozenOrderedSet(
+        (row.rule, row.site.line)
+        for report in reports
+        for row in report.findings
+        if row.rule
+        in {"canonical-unordered", "positional-omission", "checkpoint-tag"}
+    ) == FrozenOrderedSet((
+        ("canonical-unordered", 12),
+        ("canonical-unordered", 13),
+        ("positional-omission", 15),
+        ("checkpoint-tag", 17),
+    ))
+
+
+def test_fixture_decoders_and_review_evidence(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""use serde::Deserialize;
+#[derive(Deserialize)] struct Row {
+    #[serde(default)] input: Option<u8>,
+    #[serde(default)] actions: Vec<u8>,
+    #[serde(default = "empty")] other: Option<u8>,
+}
+fn empty() -> Option<u8> { Some(1) }
+fn read(text: &str) -> Result<Row, toml::de::Error> { toml::from_str(text) }
+#[derive(Deserialize)] struct Positional { #[serde(default)] opt: Option<u8> }
+#[derive(Deserialize)] enum Key { A, B }
+#[derive(Deserialize)] enum Wire { A, B }
+#[derive(Deserialize)] enum Named { #[serde(rename = "a")] A, B }
+fn admit(x: Wire) -> Key { match x { Wire::A => Key::A, Wire::B => Key::B } }
+fn save(x: Key) -> Wire { match x { Key::A => Wire::A, Key::B => Wire::B } }
+fn named(x: Named) -> Key { match x { Named::A => Key::A, Named::B => Key::B } }
+fn produce(x: Key) -> Named { match x { Key::A => Named::A, Key::B => Named::B } }
+struct Test { readings: Vec<u8>, a: Option<u8>, b: Option<u8> }
+fn cases(t: &Test) {
+    for v in t.readings.iter() { assert_eq!(*v,1); }
+    if t.a.is_some() && t.b.is_some() { return }
+    let _ = [t.a,t.b].into_iter().flatten();
+}
+""",
+    )
+    _ = (tmp_path / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\ntoml = "1"\n'
+    )
+    given = real(tmp_path, tools=SUBPROCESSES)
+    reports = ok(
+        analysed(given, mode=AnalysisMode.INVENTORY) > runtime.run(core_limit=1)
+    )
+    assert isinstance(reports, FrozenList)
+    assert FrozenOrderedSet(
+        (row.rule, row.site.line)
+        for report in reports
+        for row in report.findings
+        if row.rule
+        in {
+            "redundant-option-default",
+            "duplicate-fixture-enum",
+            "model-test-sequence",
+            "model-optional-guard",
+            "model-optional-order",
+        }
+    ) == FrozenOrderedSet((
+        ("redundant-option-default", 3),
+        ("duplicate-fixture-enum", 13),
+        ("model-test-sequence", 2),
+        ("model-test-sequence", 19),
+        ("model-optional-guard", 20),
+        ("model-optional-order", 21),
+    ))
+
+
+def test_index_rebuild_and_mutable_vector(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""use serde::Deserialize;
+use std::collections::BTreeMap;
+#[derive(Deserialize)] struct Rows { values: Vec<u16> }
+#[derive(Deserialize)]
+#[serde(try_from = "Rows")]
+struct Table {
+    values: Vec<u16>,
+    #[serde(skip)] index: BTreeMap<u16,usize>,
+    #[serde(skip)] stale: BTreeMap<u16,usize>,
+}
+impl TryFrom<Rows> for Table {
+    type Error=String;
+    fn try_from(row:Rows)->Result<Self,String> { Self::new(row.values) }
+}
+fn lookup(rows:&[u16])->Result<BTreeMap<u16,usize>,String>{
+    let mut index=BTreeMap::new();
+    for (i,&key) in rows.iter().enumerate() {
+        if index.insert(key,i).is_some() { return Err(String::new()) }
+    }
+    Ok(index)
+}
+impl Table {
+    fn new(values:Vec<u16>)->Result<Self,String>{
+        let index=lookup(&values)?;
+        Ok(Self{values,index,stale:BTreeMap::new()})
+    }
+}
+pub struct Checked(pub Vec<u16>);
+impl Checked {
+    fn new(words:Vec<u16>)->Option<Self>{
+        if words.len()==2 {Some(Self(words))} else {None}
+    }
+}
+impl std::ops::Deref for Checked {
+    type Target=Vec<u16>;
+    fn deref(&self)->&Self::Target {&self.0}
+}
+impl std::ops::DerefMut for Checked {
+    fn deref_mut(&mut self)->&mut Self::Target {&mut self.0}
+}
+""",
+    )
+    _ = (tmp_path / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'
+    )
+    given = real(tmp_path, tools=SUBPROCESSES)
+    reports = ok(
+        analysed(given, mode=AnalysisMode.INVENTORY) > runtime.run(core_limit=1)
+    )
+    assert isinstance(reports, FrozenList)
+    assert FrozenOrderedSet(
+        (row.rule, row.site.line)
+        for report in reports
+        for row in report.findings
+        if row.rule in {"checked-serde", "checked-vector-escape"}
+    ) == FrozenOrderedSet((
+        ("checked-serde", 5),
+        ("checked-serde", 8),
+        ("checked-vector-escape", 28),
+        ("checked-vector-escape", 38),
+    ))

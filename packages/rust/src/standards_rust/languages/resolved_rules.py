@@ -101,7 +101,12 @@ def kept_syntax(
 ) -> bool:
     path = project / match.path
     match match.rule:
-        case "drop-fn" | "construct-expr-index" | "zip-pairs-by-position":
+        case (
+            "drop-fn"
+            | "construct-expr-index"
+            | "zip-pairs-by-position"
+            | "keyed-table"
+        ):
             return path not in compiled
         case "construct-expr-cast":
             return not any(
@@ -110,22 +115,32 @@ def kept_syntax(
                 and (row.site.line, row.site.byte_column) == point(match)
                 for row in diagnostics
             )
+        case "serde-keys":
+            required = "checked-serde"
+        case "state-clone":
+            required = "copy-state"
         case "tuple-ours":
-            return not any(
-                row.rule == "tuple-arguments"
-                and overlaps(match, site=row.site, project=project)
-                for row in diagnostics
-            )
+            required = "tuple-arguments"
         case "construct-macro":
             return (path, point(match)) not in macros
         case "impl-trait" | "construct-item-trait" | "dyn":
             return not any(
-                row.rule == match.rule
+                (
+                    row.rule == match.rule
+                    or (
+                        match.rule == "impl-trait"
+                        and row.rule == "domain-operator"
+                    )
+                )
                 and overlaps(match, site=row.site, project=project)
                 for row in diagnostics
             )
         case _:
             return True
+    return not any(
+        row.rule == required and overlaps(match, site=row.site, project=project)
+        for row in diagnostics
+    )
 
 
 def adjusted(
