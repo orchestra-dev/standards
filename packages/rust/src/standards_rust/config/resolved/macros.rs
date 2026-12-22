@@ -17,6 +17,11 @@ pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
         ("env", "env_macro"),
         ("include_str", "include_str_macro"),
     ];
+    let assertion = if analysis.tcx.sess.opts.test {
+        "test-assertion"
+    } else {
+        "non-test-predicate"
+    };
     let count = LocalExpnIdRemapper::with(|data| data.len());
     for index in 1..count {
         let expansion = LocalExpnId::from_usize(index).expn_data();
@@ -24,6 +29,18 @@ pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
             continue;
         };
         let tcx = analysis.tcx;
+        if !expansion.call_site.from_expansion()
+            && let Some(definition) = expansion.macro_def_id
+            && tcx
+                .is_diagnostic_item(Symbol::intern("assert_macro"), definition)
+        {
+            analysis.record(
+                (CRATE_DEF_ID, expansion.call_site),
+                assertion,
+                "Standard predicate assertion".into(),
+            );
+            continue;
+        }
         if let Some(definition) = expansion.macro_def_id
             && compiler.iter().any(|(_, item)| {
                 tcx.is_diagnostic_item(Symbol::intern(item), definition)
@@ -35,6 +52,13 @@ pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
                     .filter(|_| !expansion.call_site.from_expansion()),
             );
             continue;
+        }
+        if !expansion.call_site.from_expansion() {
+            analysis.record(
+                (CRATE_DEF_ID, expansion.call_site),
+                "non-test-predicate",
+                "Invocation has another macro definition".into(),
+            );
         }
         let definition_name =
             expansion.macro_def_id.map(|id| tcx.item_name(id));

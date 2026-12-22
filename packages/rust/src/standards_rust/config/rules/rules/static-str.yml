@@ -1,8 +1,8 @@
 id: static-str
 language: rust
 severity: error
-message: "`&'static str` is written here, outside a row struct that a `const` table holds"
-note: "take a `&str` from the caller, return an owned `String`, or name the cases in an enum; `&'static str` stays only as a field of a struct that is the row type of a `const` table beside it, `const DEVICES: &[Row]`, and is built nowhere but in that table. A row then says everything about one item, where an enum would need one `match` per column."
+message: "`&'static str` is written outside a constant table row or a verified private test diagnostic"
+note: "Borrow a `&str`, own a `String` or name a closed set of cases with an enum. A field may use `&'static str` when the struct is built only in a nearby `const` table of rows. In tests the compiler can also verify a private field and private constructor inputs when every label comes from a string literal and the field is read only as a `format!` argument."
 metadata:
   topic: text
 utils:

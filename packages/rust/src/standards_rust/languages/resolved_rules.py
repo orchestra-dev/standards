@@ -1,8 +1,8 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final, Never
-lazy from collections.abc import Iterable
+from typing import Final, Literal, Never, assert_never
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
@@ -20,7 +20,9 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -41,6 +43,7 @@ from standards_rust.rules.resolved import (
     findings,
 )
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
+from standards_rust.rules.syntax import SourcePoint, test_sites
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
@@ -94,7 +97,7 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
 def kept_syntax(
     match: Match,
     *,
-    macros: OrderedSet[tuple[PurePosixPath, tuple[int, int]]],
+    verified: OrderedMapping[str, OrderedSet[SourcePoint]],
     compiled: OrderedSet[PurePosixPath],
     project: PurePosixPath,
     diagnostics: Iterable[Diagnostic],
@@ -121,8 +124,10 @@ def kept_syntax(
             required = "copy-state"
         case "tuple-ours":
             required = "tuple-arguments"
-        case "construct-macro":
-            return (path, point(match)) not in macros
+        case "static-str" | "construct-macro":
+            return (path, point(match)) not in verified.get(
+                match.rule, FrozenOrderedSet()
+            )
         case "impl-trait" | "construct-item-trait" | "dyn":
             return not any(
                 (
@@ -143,6 +148,42 @@ def kept_syntax(
     )
 
 
+def admitted(
+    diagnostics: OrderedSequence[Diagnostic],
+    *,
+    texts: OrderedMapping[PurePosixPath, str],
+    project: PurePosixPath,
+    kind: Literal["macro_invocation", "reference_type"],
+) -> Iterator[SourcePoint]:
+    def positions(rule: str) -> Iterator[SourcePoint]:
+        return (
+            (
+                row.site.path.relative_to(project),
+                (row.site.line, row.site.byte_column),
+            )
+            for row in diagnostics
+            if row.rule == rule
+        )
+
+    match kind:
+        case "macro_invocation":
+            eligible, veto = "test-assertion", "non-test-predicate"
+        case "reference_type":
+            eligible, veto = "diagnostic-label", "other-label"
+        case _:
+            assert_never(kind)
+    forbidden = FrozenOrderedSet(positions(veto))
+    candidates = FrozenOrderedSet(
+        point for point in positions(eligible) if point not in forbidden
+    )
+    return (
+        (project / path, position)
+        for path, position in test_sites(
+            texts, candidates=candidates, kind=kind
+        )
+    )
+
+
 def adjusted(
     matches: OrderedSequence[Match],
     /,
@@ -150,6 +191,7 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
     diagnostics = findings(reports, project=project)
@@ -158,11 +200,33 @@ def adjusted(
         for report in reports
         for site in report.allowed_macros
     )
-    known = allowed | FrozenOrderedSet(
-        (row.site.path, (row.site.line, row.site.byte_column))
-        for row in diagnostics
-        if row.rule == MACRO
+    predicates = admitted(
+        diagnostics,
+        texts=texts,
+        project=project,
+        kind="macro_invocation",
     )
+    labels = FrozenOrderedSet(
+        admitted(
+            diagnostics,
+            texts=texts,
+            project=project,
+            kind="reference_type",
+        )
+    )
+    known = (
+        allowed
+        | FrozenOrderedSet(predicates)
+        | FrozenOrderedSet(
+            (row.site.path, (row.site.line, row.site.byte_column))
+            for row in diagnostics
+            if row.rule == MACRO
+        )
+    )
+    verified = FrozenOrderedDict[str, OrderedSet[SourcePoint]]((
+        ("construct-macro", known),
+        ("static-str", labels),
+    ))
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
@@ -172,7 +236,7 @@ def adjusted(
             for row in syntax
             if kept_syntax(
                 row,
-                macros=known,
+                verified=verified,
                 compiled=compiled,
                 project=project,
                 diagnostics=diagnostics,
@@ -205,6 +269,7 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -216,7 +281,11 @@ def compiler_policy(
             return ScanPolicy(
                 allowed=allowed_macro,
                 adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
+                    adjusted,
+                    reports=reports,
+                    project=project,
+                    codecs=codecs,
+                    texts=texts,
                 ),
                 additional_rules=RULES,
             )
@@ -236,7 +305,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, texts=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:

@@ -14,6 +14,7 @@ mod admission;
 mod analysis;
 mod capabilities;
 mod enums;
+mod labels;
 mod macros;
 mod model;
 mod numeric;

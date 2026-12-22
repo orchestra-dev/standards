@@ -93,6 +93,7 @@ fn purpose(kind: DefKind) -> Option<&'static str> {
 }
 
 pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
+    crate::labels::declarations(analysis);
     let tcx = analysis.tcx;
     for id in tcx.iter_local_def_id() {
         let kind = tcx.def_kind(id);

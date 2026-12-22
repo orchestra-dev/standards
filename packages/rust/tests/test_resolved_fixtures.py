@@ -587,3 +587,218 @@ def test_malformed_unselected_diagnostic_still_refuses_the_report(
         selected=SELECTED,
     )
     assert isinstance(check > runtime.run, Err)
+
+
+def test_only_standard_predicates_in_tests_are_admitted(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+pub fn live(ready: bool) { assert!(ready); }
+#[cfg(test)] mod examples {
+    fn helper(ready: bool) { assert!(ready); }
+    #[test] fn predicates() {
+        let values = vec![1, 2];
+        ::std::assert!(!values.is_empty());
+        core::assert!(values.len() > 1, "missing values");
+        assert!(values.len() == 2);
+        assert!((values.len() != 1));
+        assert!(values.len() == 2 && !values.is_empty());
+        assert_eq!(values.len(), 2);
+        assert_ne!(values.len(), 1);
+        macro_rules! assert { ($v:expr) => { () } }
+        assert!(false);
+    }
+}
+#[test] fn direct() { assert!(true); }
+#[test] fn renamed() {
+    use core::assert as ensure;
+    ensure!(Some(1).is_some());
+    ensure!(((1 == 2)), "different");
+    ensure!(std::mem::size_of::<(u8, u16)>() > 0);
+    panic!("still forbidden");
+}
+#[cfg(any(test, debug_assertions))]
+fn shared(ready: bool) { assert!(ready); }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenOrderedSet(
+        line for rule, line in sites(verdict) if rule == "construct-macro"
+    ) == FrozenOrderedSet((1, 5, 8, 9, 14, 21, 23, 26))
+
+
+def test_integration_helpers_require_the_standard_assertion(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source="pub fn ready() -> bool { true }\n")
+    tests = project / "tests"
+    tests.mkdir()
+    _ = (tests / "sample.rs").write_text(
+        """\
+fn helper() {
+    std::assert!(example::ready());
+    assert!(example::ready() == true);
+    assert!(example::ready() && 2 != 3);
+    assert!((1, 2) != (1, 3));
+}
+mod foreign {
+    macro_rules! assert { ($v:expr) => { () } }
+    pub(super) use assert as ensure;
+}
+#[test] fn exercised() {
+    helper();
+    foreign::ensure!(false);
+    assert!(example::ready(), "predicate with {}", 1);
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-macro"
+    ) == FrozenList((3, 5, 13))
+
+
+def test_diagnostic_labels_require_private_test_use_and_fixed_inputs(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+struct Runtime { name: &'static str }
+fn production() -> String { format!("{}", Runtime { name: "value" }.name) }
+#[cfg(test)] mod cases {
+    struct Difference { label: &'static str, value: usize }
+    impl Difference {
+        fn new(label: &'static str, value: usize) -> Self {
+            Self { label, value }
+        }
+    }
+    fn field(label: &'static str) -> Difference { Difference::new(label, 1) }
+    struct Exposed { pub label: &'static str }
+    pub struct Public { label: &'static str }
+    struct Key { label: &'static str }
+    struct Variable { label: &'static str }
+    struct Unused { label: &'static str }
+    struct Destructured { label: &'static str }
+    struct Mutable { label: &'static str }
+    #[test] fn diagnostics() {
+        let delta = field("row");
+        let _ = format!("{} differed by {}", delta.label, delta.value);
+        let _ = format!("{}", Exposed { label: "public" }.label);
+        let _ = format!("{}", Public { label: "public" }.label);
+        let key = Key { label: "key" };
+        let _ = format!("{}", key.label);
+        assert_eq!(key.label, "key");
+        let leaked = Box::leak(String::from("input").into_boxed_str());
+        let _ = format!("{}", Variable { label: leaked }.label);
+        let _ = Unused { label: "unused" };
+        let row = Destructured { label: "row" };
+        let _ = format!("{}", row.label);
+        let Destructured { label } = row;
+        let mut item = Mutable { label: "one" };
+        item.label = "two";
+        let _ = format!("{}", item.label);
+    }
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenOrderedSet(
+        line for rule, line in sites(verdict) if rule == "static-str"
+    ) == FrozenOrderedSet((1, 11, 12, 13, 14, 15, 16, 17))
+
+
+def test_literal_rows_and_mixed_method_calls_are_checked(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(test)] mod cases {
+    struct Row { name: &'static str, number: u8 }
+    impl Row {
+        fn new(name: &'static str, number: u8) -> Self { Self { name, number } }
+    }
+    struct Mixed { name: &'static str }
+    struct Maker;
+    impl Maker {
+        fn build(&self, name: &'static str) -> Mixed { Mixed { name } }
+    }
+    struct Key { name: &'static str }
+    #[test] fn diagnostics() {
+        let _ = [("left", 1), ("right", 2)].into_iter()
+            .map(|(name, number)| Row::new(name, number))
+            .map(|row| format!("{} {}", row.name, row.number))
+            .collect::<Vec<_>>();
+        let maker = Maker;
+        let fixed = Maker::build(&maker, "first");
+        let leaked = Box::leak(String::from("input").into_boxed_str());
+        let dynamic = maker.build(leaked);
+        let _ = format!("{} {}", fixed.name, dynamic.name);
+        let _ = [("left", 1), (&*leaked, 2)].into_iter()
+            .map(|(name, _)| Key { name })
+            .map(|key| format!("{}", key.name))
+            .collect::<Vec<_>>();
+    }
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "static-str"
+    ) == FrozenList((6, 9, 11))
+
+
+def test_test_build_cannot_admit_a_different_runtime_macro(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source="mod fixture_tests;\n")
+    _ = (project / "src/fixture_tests.rs").write_text(
+        """\
+#[cfg(test)] use core::assert as ensure;
+#[cfg(not(test))] macro_rules! ensure { ($v:expr) => { () } }
+pub fn shared() { ensure!(true); }
+#[test] fn isolated() { ensure!(true); }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-macro"
+    ) == FrozenList((3,))
+
+
+def test_label_constructor_used_by_runtime_keeps_both_findings(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source="mod fixture_tests;\n")
+    _ = (project / "src/fixture_tests.rs").write_text(
+        """\
+struct Detail { name: &'static str }
+fn detail(name: &'static str) -> Detail { Detail { name } }
+#[cfg(not(test))]
+pub fn production() -> String { format!("{}", detail("live").name) }
+#[test] fn isolated() { let _ = format!("{}", detail("sample").name); }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "static-str"
+    ) == FrozenList((1, 2))

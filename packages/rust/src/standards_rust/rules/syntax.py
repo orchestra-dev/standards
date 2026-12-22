@@ -1,4 +1,5 @@
 from itertools import pairwise
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
@@ -9,10 +10,22 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
+    OrderedSet,
 )
+from tree_sitter import Parser
 lazy from checks.base.comments import Source
 
-from standards_rust.rules.sources import named_children, node_text, rust_trees
+from standards_rust.rules.determinism import in_test
+from standards_rust.rules.sources import (
+    RUST,
+    RUST_CODE,
+    RUST_COMMENTS,
+    is_inline_test_module,
+    is_test_only,
+    named_children,
+    node_text,
+    rust_trees,
+)
 from standards_rust.rules.use_paths import path_of, rust_imports
 lazy from standards_rust.rules.clippy import ClippyBan
 lazy from standards_rust.rules.sources import SyntaxNode
@@ -126,3 +139,106 @@ def assertion_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
             for macro, arguments in assertions(node)
             if compares_unequal(arguments)
         )
+
+
+def test_context(node: SyntaxNode) -> bool:
+    parent = node.parent
+    return (
+        in_test(node)
+        or is_inline_test_module(node)
+        or (parent is not None and test_context(parent))
+    )
+
+
+def first_condition(tokens: SyntaxNode) -> SyntaxNode | None:
+    def expression(parent: SyntaxNode) -> SyntaxNode | None:
+        match next(
+            (
+                child
+                for child in parent.named_children
+                if child.type not in RUST_COMMENTS
+            ),
+            None,
+        ):
+            case child if (
+                child is not None and child.type == "parenthesized_expression"
+            ):
+                return expression(child)
+            case child:
+                return child
+
+    text = node_text(tokens)[1:-1]
+    root = (
+        Parser(RUST).parse(f"fn test() {{ check({text}); }}".encode()).root_node
+    )
+    if root.has_error:
+        return None
+    arguments = next(
+        (node for node in named_children(root) if node.type == "arguments"),
+        None,
+    )
+    return expression(arguments) if arguments is not None else None
+
+
+def predicate(node: SyntaxNode) -> bool:
+    tokens = next(
+        (child for child in node.named_children if child.type == "token_tree"),
+        None,
+    )
+    if tokens is None or (condition_node := first_condition(tokens)) is None:
+        return False
+    operator = condition_node.child_by_field_name("operator")
+    return operator is None or node_text(operator) not in {"==", "!="}
+
+
+type SourcePoint = tuple[PurePosixPath, tuple[int, int]]
+
+
+def test_sites(
+    texts: OrderedMapping[PurePosixPath, str],
+    *,
+    candidates: OrderedSet[SourcePoint],
+    kind: str,
+) -> Iterator[SourcePoint]:
+    parser = Parser(RUST)
+    for path in FrozenOrderedSet(path for path, _ in candidates):
+        match texts.get(path):
+            case None:
+                continue
+            case source:
+                root = parser.parse(source.encode()).root_node
+        yield from context_sites(
+            root,
+            path=path,
+            kind=kind,
+            candidates=candidates,
+        )
+
+
+def test_source(root: SyntaxNode, *, path: PurePosixPath) -> bool:
+    return RUST_CODE.side(path) == "tests" or any(
+        child.type == "inner_attribute_item" and is_test_only(child)
+        for child in root.named_children
+    )
+
+
+def matching_nodes(root: SyntaxNode, *, kind: str) -> Iterator[SyntaxNode]:
+    for node in named_children(root):
+        if node.type == kind and (
+            kind != "macro_invocation" or predicate(node)
+        ):
+            yield node
+
+
+def context_sites(
+    root: SyntaxNode,
+    *,
+    path: PurePosixPath,
+    kind: str,
+    candidates: OrderedSet[SourcePoint],
+) -> Iterator[SourcePoint]:
+    tests = test_source(root, path=path)
+    for node in matching_nodes(root, kind=kind):
+        point = path, (node.start_point.row + 1, node.start_point.column)
+        if point in candidates and (tests or test_context(node)):
+            yield point
