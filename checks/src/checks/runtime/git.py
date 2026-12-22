@@ -320,7 +320,11 @@ def snapshot_of(
     if repo.is_bare:
         return Err(GitFailure(message=f"{repo.path} has no worktree"))
     root = Path(repo.workdir)
-    prefix = prefix_of(root, directory=directory)
+    match catching(ValueError)(prefix_of)(root, directory=directory):
+        case Err():
+            return Err(GitFailure(message=f"no Git worktree at {directory}"))
+        case found:
+            prefix = found.value
     index = repo.index
     before = entries(index)
     add_worktree(repo, index=index)
@@ -399,12 +403,12 @@ def untracked(folder: Path, *, name: PurePath) -> bool:
             return False
         case found:
             repo = found.value
-            path = (
-                (folder / name)
-                .resolve()
-                .relative_to(Path(repo.workdir).resolve())
+            path = (folder / name).resolve()
+            root = top(repo).resolve()
+            return (
+                path.is_relative_to(root)
+                and path.relative_to(root).as_posix() not in repo.index
             )
-            return path.as_posix() not in repo.index
 
 
 @catching(KeyError)

@@ -24,7 +24,13 @@ from checks.base.git_index import (
     project_entries,
     tracked,
 )
-from checks.runtime.git import scripts, snapshot, tracks_modes
+from checks.runtime.git import (
+    repository,
+    scripts,
+    snapshot,
+    tracks_modes,
+    untracked,
+)
 from tests.snapshot_data import (
     DATA,
     FOLDERS,
@@ -218,6 +224,20 @@ def test_a_linked_worktree_has_its_own_snapshot(
     taken = assert_agrees_with_git(oracle.comparison("linked"), checkout)
     assert "project/only-here.py" in paths(taken.worktree)
     assert "project/only-here.py" not in paths(taken_in(root).worktree)
+
+
+def test_a_tree_in_linked_git_metadata_is_outside_the_checkout(
+    root: Path,
+) -> None:
+    checkout = linked(root)
+    repo = pygit2.Repository(checkout)
+    projection = Path(repo.path) / "librarian" / "tree"
+    projection.mkdir(parents=True)
+    assert ok(repository(projection)).path == repo.path
+    assert not untracked(projection, name=PurePosixPath("exceptions.toml"))
+    assert snapshot(projection) == Err(
+        GitFailure(message=f"no Git worktree at {projection}"),
+    )
 
 
 def test_an_unmerged_path_keeps_its_three_sides_in_the_index(
