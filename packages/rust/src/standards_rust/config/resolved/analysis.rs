@@ -79,6 +79,7 @@ pub(crate) struct Finding {
 pub(crate) struct Analysis<'tcx> {
     pub(crate) tcx: TyCtxt<'tcx>,
     pub(crate) mode: Mode,
+    pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
     pub(crate) allowed_macros: Vec<Site>,
@@ -157,12 +158,14 @@ pub(crate) fn inspect(
     let mut analysis = Analysis {
         tcx,
         mode,
+        arithmetic: crate::model::Arithmetic::default(),
         destinations,
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
     if mode == Mode::Inventory {
         crate::enums::pairs(&mut analysis);
+        crate::model::records(&mut analysis);
     }
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
@@ -358,6 +361,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
             numeric::operation(self, &call);
         }
         crate::sequences::index(self, expr);
+        crate::model::expression(self, expr);
         capabilities::expression(self, expr);
         storage::expression(self, expr);
         numeric::expression(self, expr);
