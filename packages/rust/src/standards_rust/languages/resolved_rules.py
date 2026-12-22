@@ -214,8 +214,13 @@ def adjusted(
             kind="reference_type",
         )
     )
+    disputed = FrozenOrderedSet(
+        (row.site.path, (row.site.line, row.site.byte_column))
+        for row in diagnostics
+        if row.rule in {"test-assertion", "non-test-predicate"}
+    )
     known = (
-        allowed
+        (allowed - disputed)
         | FrozenOrderedSet(predicates)
         | FrozenOrderedSet(
             (row.site.path, (row.site.line, row.site.byte_column))

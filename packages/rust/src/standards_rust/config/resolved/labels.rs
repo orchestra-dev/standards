@@ -28,8 +28,9 @@ fn immutable_binding(pat: &Pat<'_>) -> Option<HirId> {
     None
 }
 
-const fn string_literal(expr: &Expr<'_>) -> bool {
-    matches!(expr.kind, ExprKind::Lit(lit) if matches!(lit.node, LitKind::Str(..)))
+fn string_literal(expr: &Expr<'_>) -> bool {
+    !expr.span.from_expansion()
+        && matches!(expr.kind, ExprKind::Lit(lit) if matches!(lit.node, LitKind::Str(..)))
 }
 
 fn private(tcx: TyCtxt<'_>, id: LocalDefId) -> bool {

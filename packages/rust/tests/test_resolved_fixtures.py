@@ -802,3 +802,53 @@ pub fn production() -> String { format!("{}", detail("live").name) }
     assert FrozenList(
         line for rule, line in sites(verdict) if rule == "static-str"
     ) == FrozenList((1, 2))
+
+
+def test_allowed_resolution_does_not_hide_a_forbidden_macro(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(test)] use core::matches as ensure;
+#[cfg(not(test))] use core::assert as ensure;
+#[cfg(test)] fn input() -> &'static str { "expected" }
+#[cfg(not(test))] fn input() -> bool { true }
+pub fn shared() { let _ = ensure!(input(), "expected"); }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-macro"
+    ) == FrozenList((5,))
+
+
+def test_label_literal_must_be_written_at_its_source(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(test)] mod cases {
+    struct Authored { name: &'static str }
+    struct Expanded { name: &'static str }
+    struct InRows { name: &'static str }
+    #[test] fn show() {
+        let _ = format!("{}", Authored { name: r"fixed" }.name);
+        let _ = format!("{}", Expanded { name: env!("CARGO_PKG_NAME") }.name);
+        let _ = [("one", 1), (include_str!("lib.rs"), 2)].into_iter()
+            .map(|(name, _)| InRows { name })
+            .map(|row| format!("{}", row.name))
+            .collect::<Vec<_>>();
+    }
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "static-str"
+    ) == FrozenList((3, 4))
