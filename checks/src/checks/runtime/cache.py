@@ -1,6 +1,7 @@
 from pathlib import Path
 from sys import platform
 
+from librarian.shell.execution import Workers
 lazy from std.collections import OrderedMapping
 
 from checks.plan.tools import CachePlatform, cache_parts
@@ -16,3 +17,7 @@ def cache_root(environment: OrderedMapping[str, str]) -> Path:
         else CachePlatform.POSIX,
     )
     return Path(*parts)
+
+
+def workers(environment: OrderedMapping[str, str]) -> Workers:
+    return Workers(folder=cache_root(environment) / "slots")

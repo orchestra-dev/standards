@@ -208,9 +208,10 @@ def test_queue_runs_only_the_units_with_changed_keys(
     assert_above_target(capsys.readouterr().err, mode="queue")
     assert remote_refs(fresh) == before
     if status == 0:
-        assert (
-            "refs/worktree/standards/queue-outcomes"
-            in pygit2.Repository(fresh).references
+        assert any(
+            ref.startswith("refs/worktree/librarian/outcomes/private/")
+            and ref.endswith("/outcomes")
+            for ref in pygit2.Repository(fresh).references
         )
     assert commanded(changed, given=("verify",)) == 1
 

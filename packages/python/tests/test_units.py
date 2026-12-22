@@ -14,10 +14,12 @@ from checks.runtime.units import (
     Growing,
     Observing,
     Opened,
+    attributed,
     keyed,
     observed,
     opened,
 )
+from librarian.core import outcomes
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.runner import Trace, controlled, record_calls
@@ -350,25 +352,33 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
     )
     batch = keyed((rules,), growing=growing(library, root=root))
     grew = batch.plan.checks.get(rules.check, FrozenList())
-    found = Finding(rule="one", message="", path=PurePosixPath("app.py"))
-    outcomes = observed(
-        Observing(
-            grain=rules.units.grain,
-            verdict=Verdict(status=Failed(), findings=FrozenList((found,))),
-            ran=grew,
-            after=grew,
-        ),
-        keys=library.keys,
+    found = Finding(
+        rule="one", message="wrong call", line=2, path=PurePosixPath("app.py")
+    )
+    trial = Observing(
+        grain=rules.units.grain,
+        verdict=Verdict(status=Failed(), findings=FrozenList((found,))),
+        ran=grew,
+    )
+    charged = attributed(trial, keys=library.keys, part=library.part)
+    decisions = observed(
+        Observing(grain=trial.grain, verdict=charged, ran=grew),
         part=library.part,
     )
-    assert FrozenList(
-        (each.scope, isinstance(outcome, Passed))
-        for each, outcome in outcomes.items()
-    ) == (
-        ("one project/app.py", False),
-        ("one project/lib.py", True),
-        ("two project/app.py", True),
-        ("two project/lib.py", True),
+    (bad, *others) = decisions.items()
+    scope, outcome = bad
+    assert scope == "one project/app.py"
+    assert isinstance(outcome, outcomes.Failed)
+    (diagnostic,) = outcome.findings
+    assert diagnostic.rule == "one"
+    assert str(diagnostic.path) == "project/app.py"
+    assert diagnostic.span is not None
+    assert diagnostic.span.start.line == 2
+    assert diagnostic.message == "wrong call"
+    assert FrozenList(others) == (
+        ("one project/lib.py", Passed()),
+        ("two project/app.py", Passed()),
+        ("two project/lib.py", Passed()),
     )
 
 

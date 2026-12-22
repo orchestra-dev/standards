@@ -1,7 +1,7 @@
 from pathlib import Path, PurePosixPath
-from typing import Never
+from typing import Final, Never
 
-from standards_testkit.fakes import Spy
+from standards_testkit.fakes import Spy, Told
 from standards_testkit.runner import indexed, recorded, run_fake, write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.effect import Steps, do
@@ -13,9 +13,20 @@ from checks.plan.units import Matching, PerCase, Units
 from checks.runtime import pytest_audit
 lazy from checks.plan.declaration import Context
 
+INCOMPLETE: Final = 2
+
 
 def collected(path: PurePosixPath) -> bool:
     return path.name.startswith("test_")
+
+
+def assert_missing_audit(result: Told) -> None:
+    assert result.status == INCOMPLETE
+    (test,) = result.of("test")
+    assert test.status == "passed"
+    (problem,) = result.run.errors
+    assert test.scope in problem
+    assert "needs a complete passing audit" in problem
 
 
 def test_a_success_without_the_requested_read_trail_cannot_be_reused(
@@ -55,13 +66,13 @@ def test_a_success_without_the_requested_read_trail_cannot_be_reused(
         ),
         checkers=FrozenList(),
     )
-    assert run_fake(work, fake=(check,)).status == 0
+    assert_missing_audit(run_fake(work, fake=(check,)))
     assert not recorded(work)
     assert (
         run_fake(work, fake=(check,), selection=Selection(mode="verify")).status
         == 1
     )
-    assert run_fake(work, fake=(check,)).status == 0
+    assert run_fake(work, fake=(check,)).status == INCOMPLETE
     first, second = requests.seen()
     assert first == second
     assert first.startswith(f"python -m pytest -p {pytest_audit.PLUGIN}\n")

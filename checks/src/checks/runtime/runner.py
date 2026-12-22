@@ -13,8 +13,9 @@ lazy from collections.abc import (
 )
 lazy from contextlib import AbstractContextManager
 
+import librarian.shell.execution
 import std.files
-from librarian.core import verification
+from librarian.core import execution, verification
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
 from librarian.core.dependencies import (
@@ -23,6 +24,7 @@ from librarian.core.dependencies import (
     Reinstalled,
 )
 from librarian.core.hermetic import EnvironmentFailed
+from librarian.core.holds import Commit
 from librarian.core.keys import (
     GraphChanged,
     IndexBehind,
@@ -32,9 +34,11 @@ from librarian.core.keys import (
     Unlocked,
 )
 from librarian.core.packages import DuplicatePackage
+from librarian.core.receipts import Coverage, Step
 from librarian.core.tree import InvalidPath
 from librarian.core.verification import ScopeName
 from librarian.shell.infrastructure.notes import Outcomes
+from librarian.shell.interfaces.verification import Checks, Driver, Reply
 from std import blocking, runtime
 from std.collections import (
     FrozenList,
@@ -44,12 +48,15 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
+    duplicates,
 )
 from std.effect import Effect
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, raised
 lazy from librarian.core.hermetic import RunnerProfile, TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
+lazy from librarian.shell.interfaces.library import Keys
+lazy from librarian.shell.pytest_audit import PytestRun
 
 from checks.base.values import (
     Failed,
@@ -78,11 +85,13 @@ from checks.plan.budget import (
 )
 from checks.plan.command_checks import (
     CHECKS_TOML,
+    CommandCheck,
     argv,
     command_verdict,
     units_of,
 )
 from checks.plan.declaration import (
+    Check,
     Command,
     JobAllocation,
     MutationPrecision,
@@ -107,16 +116,22 @@ from checks.plan.results import (
 )
 from checks.plan.selection import (
     MUTATION,
+    Declaration,
     Evidence,
     Plan,
+    Planned,
+    Scoped,
     check_name,
     chosen_checks,
     chosen_command_checks,
     command_check_name,
     credited,
+    declared_check,
+    declared_name,
     declared_status,
     plan,
     selection_errors,
+    settled_results,
     unproven,
 )
 from checks.plan.stream import Indexing, RunResult, check_line
@@ -126,7 +141,6 @@ from checks.runtime import (
     durations,
     measurements,
     notes,
-    pool,
     process,
     pytest_audit,
     queue_evidence,
@@ -134,6 +148,7 @@ from checks.runtime import (
 )
 from checks.runtime.adapters import completed
 from checks.runtime.budget import bounded
+from checks.runtime.cache import workers
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
@@ -156,15 +171,16 @@ from checks.runtime.units import (
     Observing,
     Opened,
     RepositoryStandards,
+    Requests,
     Shipped,
     attributed,
     definitions_in,
     file_ids,
     keyed,
-    observe,
     observed,
     opened,
-    refreshed,
+    refused,
+    requests,
     shipped_version,
     test_scopes,
     version_of,
@@ -173,18 +189,16 @@ from checks.runtime.units import (
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Files, Side
-lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
-    Check,
     Context,
     Definition,
     Tools,
     WholeStep,
 )
-lazy from checks.plan.host import Clock, NoteFailure, Write
+lazy from checks.plan.host import Clock, NoteFailure, RunRoot, Write
 lazy from checks.plan.package import Run
 lazy from checks.plan.results import Status
-lazy from checks.plan.selection import Mode, Planned, Project, Scoped
+lazy from checks.plan.selection import Mode, Project
 lazy from checks.plan.units import Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
@@ -252,7 +266,7 @@ class Host:
     ceiling: int = CEILING
     profile: RunnerProfile | None = None
     accepted: FrozenOrderedSet[str] = FrozenOrderedSet()
-    journal: Path | None = None
+    journal: RunRoot | None = None
 
 
 @final
@@ -282,15 +296,22 @@ class Remote:
 class State:
     project: Project
     library: Opened | None
-    plan: verification.Plan | None
+    program: execution.Program[Declaration] | None
     errors: FrozenList[str]
     statuses: FrozenList[Status] = field(default_factory=FrozenList)
     written: FrozenList[str] = field(default_factory=FrozenList)
-    completed: FrozenOrderedSet[tuple[str, str]] = FrozenOrderedSet()
+    completed: FrozenList[execution.Completion] = FrozenList()
+    audit: PytestRun | None = None
+    reached: FrozenList[Reached] = FrozenList()
+    coverage: Coverage | None = None
     lasted: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict,
     )
     indexing: Indexing = field(default_factory=Indexing)
+
+    @property
+    def plan(self) -> verification.Plan | None:
+        return self.program.plan if self.program is not None else None
 
 
 @final
@@ -904,87 +925,45 @@ def changed_test_state(
             return None
 
 
-def remembered(
-    session: Session,
-    *,
+def rechecked(
     state: State,
-    reached: Reached,
-    ran: Ran,
-) -> State:
-    library, repository_at_run = state.library, session.repo
-    ran_units = FrozenList(
-        scoped.keyed for scoped in reached.scopes if scoped.keyed is not None
-    )
-    match library, repository_at_run:
-        case Opened(), Ok() if ran_units:
+    keys: Keys,
+    /,
+    *,
+    session: Session,
+) -> execution.Rechecked[State]:
+    commit = Commit(resolved(session.run.project, revision="HEAD") or "")
+    match state.library, state.program:
+        case Opened() as before, execution.Program() as program:
             pass
         case _:
-            return state
-    if message := changed_inputs(
-        session.run, expected=reached.checking.test_inputs
-    ):
-        _ = session.host.tell(f"{message}\n")
-        return replace(state, errors=state.errors + FrozenList((message,)))
-    if (
-        reached.manifest is None
-        and reached.shipped_version is None
-        and not any(each.key is not None for each in ran_units)
-    ):
-        return state
-    started = session.host.clock()
-    fresh = refreshed(library)
-    indexing = indexed(session, before=state.indexing, started=started)
-    match fresh:
-        case Opened():
-            pass
-        case failed:
-            return replace(
-                state,
-                errors=state.errors
-                + FrozenList((unopened(session.run.project, failed=failed),)),
-                indexing=indexing,
+            return execution.Rechecked(
+                state=state, requests=None, commit=commit
             )
-    refreshed_state = replace(state, library=fresh, indexing=indexing)
-    if changed := changed_test_state(
-        refreshed_state, reached=reached, before=library, fresh=fresh
-    ):
-        return changed
-    return retained(session, state=refreshed_state, reached=reached, ran=ran)
-
-
-def retained(
-    session: Session,
-    *,
-    state: State,
-    reached: Reached,
-    ran: Ran,
-) -> State:
-    match state.library, session.repo:
-        case Opened() as fresh, Ok(repo):
-            pass
-        case _:
-            return state
-    after = current_keys(
-        session, project=state.project, library=fresh, checking=reached.checking
+    fresh = replace(before, keys=keys)
+    updated = replace(state, library=fresh)
+    if message := changed_inputs(session.run, expected=session.test_inputs):
+        _ = session.host.tell(f"{message}\n")
+        failed = replace(updated, errors=state.errors + FrozenList((message,)))
+        return execution.Rechecked(state=failed, requests=None, commit=commit)
+    for reached in state.reached:
+        if changed := changed_test_state(
+            updated, reached=reached, before=before, fresh=fresh
+        ):
+            return execution.Rechecked(
+                state=changed, requests=None, commit=commit
+            )
+    chosen = inputs_of(
+        session,
+        project=state.project,
+        library=fresh,
+        declarations=program.checks,
     )
-    if after.unknown:
-        return replace(state, errors=state.errors + after.unknown)
-    commit = resolved(top(repo), revision="HEAD") or ""
-    if reached.audit is not None:
-        _ = reached.audit.finish(fresh, commit=commit)
-    planned = after.plan.checks.get(reached.checking.check, FrozenList())
-    execution = observing(reached, verdict=ran.verdict, after=planned)
-    kept = observe(
-        observed(execution, keys=fresh.keys, part=fresh.part),
-        keys=fresh.keys,
+    return execution.Rechecked(
+        state=replace(updated, errors=updated.errors + chosen.unknown),
+        requests=None if chosen.unknown else chosen.known,
         commit=commit,
-        local=(
-            Outcomes(repository=repo, local=queue_evidence.LOCAL)
-            if session.run.selection.mode == "queue"
-            else None
-        ),
     )
-    return replace(state, written=FrozenList((*state.written, *kept)))
 
 
 def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
@@ -1096,28 +1075,29 @@ def concluded(
     )
     if counts := charged.verdict.survivors:
         measurements.write(session.run, repo=session.repo, survivors=counts)
-    eligible = (
-        replace(
-            reached,
-            audit=None,
-            scopes=FrozenList(
-                scoped
-                for scoped in reached.scopes
-                if scoped.scope not in exceeded
-            ),
+    if state.library is None:
+        return told
+    answers = observed(
+        observing(reached, verdict=charged.verdict), part=state.library.part
+    )
+    completed = FrozenList(
+        execution.Completion(
+            scope=each.scope,
+            outcome=answers.get(each.scope)
+            if isinstance(each.decision, LoggedRun)
+            and each.scope not in charged.verdict.unrun
+            and each.scope not in exceeded
+            else None,
         )
-        if exceeded
-        else reached
+        for each in results
     )
-    completed_scopes = FrozenOrderedSet(
-        (reached.checking.check, result.scope)
-        for result in results
-        if isinstance(result.decision, LoggedRun)
-        and isinstance(result.decision.status, Passed | Flaky)
-    )
-    executed_state = replace(told, completed=told.completed | completed_scopes)
-    return remembered(
-        session, state=executed_state, reached=eligible, ran=charged
+    return replace(
+        told,
+        completed=told.completed + completed,
+        reached=told.reached + FrozenList((reached,)),
+        audit=reached.audit.result()
+        if reached.audit is not None and not exceeded
+        else None,
     )
 
 
@@ -1125,39 +1105,23 @@ def observing(
     reached: Reached,
     *,
     verdict: Verdict,
-    after: OrderedSequence[verification.Planned],
 ) -> Observing:
     return Observing(
         grain=reached.checking.units.grain,
         verdict=verdict,
         ran=FrozenList(stale_in(reached.scopes)),
-        after=FrozenList(after),
     )
 
 
 def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
     match state.library:
         case Opened(keys=keys, part=part):
-            execution = observing(
-                reached, verdict=ran.verdict, after=FrozenList()
-            )
+            attribution = observing(reached, verdict=ran.verdict)
             return replace(
-                ran, verdict=attributed(execution, keys=keys, part=part)
+                ran, verdict=attributed(attribution, keys=keys, part=part)
             )
         case _:
             return ran
-
-
-def planned_units(
-    state: State,
-    *,
-    check: str,
-) -> FrozenList[verification.Planned]:
-    return (
-        state.plan.checks.get(check, FrozenList())
-        if state.plan is not None
-        else FrozenList()
-    )
 
 
 def stale_in(scopes: Iterable[Scoped]) -> Iterator[verification.Planned]:
@@ -1238,18 +1202,6 @@ def estimated_work(
     return max(measured, 1)
 
 
-def current_keys(
-    session: Session,
-    *,
-    project: Project,
-    library: Opened,
-    checking: Checking,
-) -> Batch:
-    checkings = checkings_of(session, project=project)
-    growing = growing_of(session, library=library, checkings=checkings)
-    return keyed((checking,), growing=growing)
-
-
 def checked(
     state: State,
     planned: Planned[Check],
@@ -1266,9 +1218,8 @@ def checked(
     scopes = planned.scopes
     if not scopes:
         return told
-    slots = pool.slots(session.run.environment)
     claim = (
-        pool.granted(slots, owned=1)
+        workers(session.run.environment).expand()
         if check.options.jobs is JobAllocation.SHARED
         else nullcontext(1)
     )
@@ -1336,15 +1287,15 @@ def batch_context(
     session: Session,
     batching: Batching,
 ) -> Attempt:
+    pending = FrozenList(stale_in(scopes))
     audit = (
         pytest_audit.pending(
             state.library,
-            scopes=scopes,
-            planned=planned_units(state, check=batching.checking.check),
+            planned=pending,
             directory=session.run.logs,
             run=state.project.context.tools.run,
         )
-        if session.run.selection.mode == "run"
+        if session.run.selection.mode in {"run", "queue"}
         else None
     )
     context = replace(
@@ -1602,10 +1553,13 @@ def state_status(state: State) -> RunStatus:
     return run_status(state.statuses, errors=state.errors)
 
 
-def executed_checks(session: Session, *, state: State) -> State:
-    planned = surveyed(session, state=state)
-    if planned.errors:
-        return replace(state, errors=planned.errors)
+def unrecorded(session: Session, *, state: State) -> State:
+    planned = plan(
+        session.run.selection,
+        project=state.project,
+        checks=session.declared.checks,
+        evidence=None,
+    )
     after_checks = reduce(
         partial(checked, session=session), planned.checks, state
     )
@@ -1613,6 +1567,103 @@ def executed_checks(session: Session, *, state: State) -> State:
         partial(command_checked, session=session),
         planned.command_checks,
         after_checks,
+    )
+
+
+def presented(
+    state: State,
+    selection: execution.Selection[Declaration],
+    /,
+    *,
+    session: Session,
+    library: Opened,
+) -> State:
+    match check := selection.check:
+        case Check(run=Verdict() as verdict):
+            results = declared_check(
+                state.project, check=check, verdict=verdict
+            ).results
+        case _:
+            results = settled_results(
+                selection,
+                part=library.part,
+                language=state.project.language,
+            )
+    return reported(session, state=state, results=results)
+
+
+def executed_selection(
+    state: State,
+    selection: execution.Selection[Declaration],
+    /,
+    *,
+    session: Session,
+) -> Reply[State]:
+    scopes = FrozenList(Scoped(keyed=item) for item in selection.pending)
+    match check := selection.check:
+        case Check():
+            done = checked(
+                state,
+                Planned(declared=check, scopes=scopes, results=FrozenList()),
+                session=session,
+            )
+        case CommandCheck():
+            done = command_checked(
+                state,
+                Planned(declared=check, scopes=scopes, results=FrozenList()),
+                session=session,
+            )
+        case _:
+            assert_never(check)
+    return Reply(
+        state=replace(done, completed=FrozenList(), audit=None),
+        completed=done.completed,
+        audit=done.audit,
+    )
+
+
+def executed_checks(session: Session, *, state: State) -> State:
+    match state.library, state.program:
+        case Opened() as library, execution.Program() as program:
+            pass
+        case _:
+            return unrecorded(session, state=state)
+    store = (
+        Outcomes.private(session.repo.value, name=session.run.logs.parent.name)
+        if session.run.selection.mode == "queue"
+        and isinstance(session.repo, Ok)
+        else None
+    )
+    run = Checks(keys=library.keys, clock=session.host.clock).execute(
+        program,
+        initial=state,
+        driver=Driver[Declaration, State](
+            present=partial(presented, session=session, library=library),
+            execute=partial(executed_selection, session=session),
+            recheck=partial(rechecked, session=session),
+        ),
+        store=store,
+    )
+    previous = run.state.indexing
+    indexing = (
+        Indexing(
+            refreshes=previous.refreshes + 1,
+            seconds=previous.seconds + run.refresh_seconds,
+        )
+        if run.refresh_seconds is not None
+        else previous
+    )
+    errors = (
+        FrozenList(map(refused, run.refusals))
+        if state_status(run.state) == "passed"
+        else run.state.errors
+    )
+    return replace(
+        run.state,
+        written=FrozenList(run.written),
+        coverage=run.coverage,
+        indexing=indexing,
+        errors=errors,
     )
 
 
@@ -1667,11 +1718,6 @@ def unread(unfetched: NoteFailure | None, *, run: Run) -> FrozenList[str]:
     return FrozenList((UNFETCHED,))
 
 
-def executions(state: State) -> Iterator[str]:
-    if state.plan is not None:
-        yield from state.plan.completed(state.completed)
-
-
 def finished(session: Session, *, state: State) -> int:
     status = state_status(state)
     if (
@@ -1679,12 +1725,17 @@ def finished(session: Session, *, state: State) -> int:
         and session.run.selection.mode in {"run", "queue"}
         and session.host.journal is not None
     ):
-        receipts.recorded(
-            session.host.journal,
-            project=session.run.project,
-            stage=session.run.selection.stage,
-            executions=executions(state),
-        )
+        journal = session.host.journal
+        if state.coverage is not None:
+            librarian.shell.execution.record(
+                Step(
+                    project=session.run.project.as_posix(),
+                    stage=session.run.selection.stage,
+                ),
+                run=journal.run,
+                folder=journal.temp,
+                coverage=state.coverage,
+            )
     if (
         status == "passed"
         and session.run.selection.mode == "queue"
@@ -1712,24 +1763,24 @@ def finished(session: Session, *, state: State) -> int:
 def surveyed(session: Session, *, state: State) -> Plan:
     if state.errors:
         return Plan(errors=state.errors)
-    selection = session.run.selection
-    match state.library, state.plan:
-        case Opened(keys=keys, part=part), verification.Plan() as work:
-            purpose = (
-                verification.Verify(executions=session.host.accepted)
-                if selection.mode == "verify"
-                else verification.Execute()
+    match state.library, state.program:
+        case Opened() as library, execution.Program() as program:
+            inspected = Checks(keys=library.keys).verify(
+                program,
+                proof=verification.Verify(executions=session.host.accepted),
             )
+            if inspected.refusals:
+                return Plan(errors=FrozenList(map(refused, inspected.refusals)))
             evidence = Evidence(
-                part=part,
-                decisions=FrozenOrderedDict.of(
-                    keys.decisions(work, purpose=purpose)
+                part=library.part,
+                selections=FrozenOrderedDict(
+                    (item.name, item) for item in inspected.selections
                 ),
             )
         case _:
-            evidence = None
+            return Plan(errors=FrozenList((unverifiable(session.run.project),)))
     return plan(
-        selection,
+        session.run.selection,
         project=state.project,
         checks=session.declared.checks,
         evidence=evidence,
@@ -1738,6 +1789,13 @@ def surveyed(session: Session, *, state: State) -> Plan:
 
 def verified(session: Session, *, state: State) -> int:
     planned = surveyed(session, state=state)
+    journal = session.host.journal
+    if session.host.accepted and journal is not None and state.plan is not None:
+        receipts.write_expected(
+            receipts.projection(journal.temp, project=session.run.project),
+            coverage=state.plan.coverage(),
+            audited=state.plan.audited_keys(),
+        )
     every = (*planned.checks, *planned.command_checks)
     results = FrozenList(result for check in every for result in check.results)
     language = session.run.package.language
@@ -1788,11 +1846,111 @@ def library_of(
             return NoLibrarian(project=project)
 
 
+def inputs_of(
+    session: Session,
+    *,
+    project: Project,
+    library: Opened,
+    declarations: OrderedMapping[str, Declaration],
+) -> Requests:
+    every = FrozenList(checkings_of(session, project=project))
+    selected = chosen_checkings(session, project=project, every=every)
+    chosen = requests(
+        selected,
+        growing=growing_of(session, library=library, checkings=every),
+    )
+
+    def request_for(
+        name: str,
+        check: Declaration,
+    ) -> verification.Request | None:
+        match check:
+            case Check(run=Verdict()):
+                return FrozenList()
+            case _:
+                return chosen.known.get(name)
+
+    return replace(
+        chosen,
+        known=FrozenOrderedDict(
+            (name, request)
+            for name, check in declarations.items()
+            if (request := request_for(name, check)) is not None
+        ),
+    )
+
+
+def bindings(
+    session: Session,
+    *,
+    project: Project,
+) -> Result[FrozenOrderedDict[str, Declaration], FrozenList[str]]:
+    selection = session.run.selection
+    offered = FrozenList[Declaration]((
+        *session.declared.checks,
+        *project.command_checks.entries,
+    ))
+    names = (declared_name(project.language, check=check) for check in offered)
+    if repeated := duplicates(names, at_most=1):
+        return Err(
+            FrozenList(
+                f"duplicate check definition: {name}" for name in repeated
+            )
+        )
+    selected = FrozenList[Declaration]((
+        *chosen_checks(selection, checks=session.declared.checks),
+        *chosen_command_checks(
+            selection, command_checks=project.command_checks.entries
+        ),
+    ))
+    return Ok(
+        FrozenOrderedDict(
+            (declared_name(project.language, check=check), check)
+            for check in selected
+        )
+    )
+
+
+def definitions(
+    declarations: OrderedMapping[str, Declaration],
+    *,
+    selected: Requests,
+) -> OrderedMapping[str, execution.Definition[Declaration]]:
+    return FrozenOrderedDict(
+        (name, execution.Definition[Declaration](check=check, request=request))
+        for name, check in declarations.items()
+        if (request := selected.known.get(name)) is not None
+    )
+
+
 def initial(
     session: Session,
     *,
     project: Project,
     errors: OrderedSequence[str],
+) -> State:
+    match defined := bindings(session, project=project):
+        case Err(problems):
+            return State(
+                project=project,
+                library=None,
+                program=None,
+                errors=FrozenList((*errors, *problems)),
+            )
+        case Ok(named):
+            return bound_state(
+                session, project=project, errors=errors, named=named
+            )
+        case _:
+            assert_never(defined)
+
+
+def bound_state(
+    session: Session,
+    *,
+    project: Project,
+    errors: OrderedSequence[str],
+    named: OrderedMapping[str, Declaration],
 ) -> State:
     started = session.run
     mode = started.selection.mode
@@ -1808,16 +1966,23 @@ def initial(
                 if profile is not None
                 else opened_library
             )
-            every = FrozenList(checkings_of(session, project=project))
-            batch: Batch = keyed(
-                chosen_checkings(session, project=project, every=every),
-                growing=growing_of(session, library=library, checkings=every),
+            selected = inputs_of(
+                session, project=project, library=library, declarations=named
+            )
+            program = Checks(keys=library.keys).prepare(
+                definitions(named, selected=selected),
+                part=library.part,
+                enforced=library.enforced,
             )
             return State(
                 project=project,
                 library=library,
-                plan=batch.plan,
-                errors=FrozenList((*errors, *batch.unknown)),
+                program=program,
+                errors=FrozenList((
+                    *errors,
+                    *selected.unknown,
+                    *map(refused, program.plan.refusals),
+                )),
                 lasted=lasted,
                 indexing=indexing,
             )
@@ -1826,7 +1991,7 @@ def initial(
             return State(
                 project=project,
                 library=None,
-                plan=None,
+                program=None,
                 errors=FrozenList(errors),
                 lasted=lasted,
             )
@@ -1837,7 +2002,7 @@ def initial(
     return State(
         project=project,
         library=None,
-        plan=None,
+        program=None,
         errors=FrozenList((*errors, failed)),
         lasted=lasted,
     )
@@ -1903,7 +2068,8 @@ def aggregate_mutations(
 class PlanKeys:
     verification: FrozenOrderedSet[str]
     mutations: FrozenOrderedSet[str]
-    executions: FrozenOrderedSet[str]
+    coverage: Coverage
+    audited: FrozenOrderedSet[str]
 
 
 def plan_keys(
@@ -1936,7 +2102,8 @@ def plan_keys(
         return Err(mutations.unknown)
     plan = PlanKeys(
         verification=FrozenOrderedSet(work.keys()),
-        executions=FrozenOrderedSet(work.expected()),
+        coverage=work.coverage(),
+        audited=FrozenOrderedSet(work.audited_keys()),
         mutations=FrozenOrderedSet(mutations.plan.keys()),
     )
     return Ok(plan)
@@ -1968,7 +2135,7 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
             state=State(
                 project=project,
                 library=None,
-                plan=None,
+                program=None,
                 errors=errors + FrozenList((found.input_error,)),
             ),
         )

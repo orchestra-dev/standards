@@ -151,7 +151,7 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
         status="failed",
         errors=FrozenList(),
         logs=str(work / "logs"),
-        indexing=Indexing(refreshes=3, seconds=3.0),
+        indexing=Indexing(refreshes=2, seconds=2.0),
     )
     assert found.status == 1
     assert not found.stderr
@@ -490,7 +490,8 @@ def test_a_step_is_handed_the_members_and_an_edit_leaves_it_unrecorded(
     found = run_fake(work, fake=fake)
     assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert not recorded(work)
-    assert found.status == 0
+    assert found.status == 2
+    assert any("plan changed" in error for error in found.run.errors)
 
 
 @defer

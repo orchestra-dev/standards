@@ -10,7 +10,8 @@ import pytest
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
-from librarian.core.outcomes import Observed, Passed
+from librarian.core.outcomes import Evidence, Observed, Passed
+from librarian.core.receipts import Checkout, Coverage, Receipt
 from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
@@ -222,36 +223,48 @@ def test_receipt_must_match_the_attempt_size_and_digest(
         _ = queue.download(HEAD, repository=PROJECT, fetch=altered, limit=limit)
 
 
-PROOF: Final = receipts.Receipt(
+PROOF: Final = Receipt(
     run="github-91-2",
-    checkout=receipts.Checkout(
-        commit=HEAD.id, tree=HEAD.tree_id, index=HEAD.tree_id
+    checkout=Checkout(commit=HEAD.id, tree=HEAD.tree_id, index=HEAD.tree_id),
+    coverage=Coverage(
+        executions=FrozenList(("d" * 64,)), bindings=FrozenList(("a" * 64,))
     ),
-    executions=FrozenList(("d" * 64,)),
 )
 
 
-VALID: Final = receipts.Evidence(receipt=PROOF, keys=PLAN.keys)
+PLANNED: Final = receipts.Expected(
+    coverage=PROOF.coverage, audited=FrozenList()
+)
+VALID: Final = receipts.Evidence(
+    receipt=PROOF, passes=FrozenOrderedDict.of({str(KEY): Evidence.UNAUDITED})
+)
 
 
-def changed_receipts() -> FrozenList[receipts.Receipt]:
+def changed_receipts() -> FrozenList[Receipt]:
     wrong_commit = replace(PROOF.checkout, commit="f" * 40)
     wrong_tree = replace(PROOF.checkout, tree="a" * 40)
+    other_checks = replace(PROOF.coverage, executions=FrozenList(("e" * 64,)))
+    missing_binding = replace(PROOF.coverage, bindings=FrozenList())
     return FrozenList((
         replace(PROOF, checkout=wrong_commit),
         replace(PROOF, checkout=wrong_tree),
         replace(PROOF, run="github-90-2"),
         replace(PROOF, run="github-91-1"),
-        replace(PROOF, executions=FrozenList()),
-        replace(PROOF, executions=FrozenList(("e" * 64,))),
+        replace(PROOF, coverage=Coverage()),
+        replace(PROOF, coverage=other_checks),
+        replace(PROOF, coverage=missing_binding),
     ))
 
 
 def rejected_evidence() -> Iterator[receipts.Evidence]:
     for receipt in changed_receipts():
         yield replace(VALID, receipt=receipt)
-    yield replace(VALID, keys=FrozenList(("d" * 64,)))
-    yield replace(VALID, keys=FrozenList((KEY, KEY)))
+    yield replace(
+        VALID, passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED})
+    )
+    yield replace(
+        VALID, passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS})
+    )
 
 
 @pytest.mark.parametrize(
@@ -259,6 +272,7 @@ def rejected_evidence() -> Iterator[receipts.Evidence]:
     FrozenList((
         *(canonical(evidence) for evidence in rejected_evidence()),
         canonical(VALID).strip(),
+        canonical(VALID).replace(f'"{KEY}":', f'"{KEY}":"unaudited","{KEY}":'),
         plan_json(PLAN),
         "{}",
     )),
@@ -267,7 +281,23 @@ def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
     text: str,
 ) -> None:
     with pytest.raises(ResolutionError):
-        _ = queue.accepted(text, verification=PLAN, receipt=PROOF)
+        _ = queue.accepted(
+            text, verification=PLAN, receipt=PROOF, planned=PLANNED
+        )
+
+
+def test_retention_rejects_a_different_plan_even_with_the_same_fresh_checks() -> (
+    None
+):
+    coverage = replace(PROOF.coverage, bindings=FrozenList())
+    with pytest.raises(ResolutionError) as failure:
+        _ = queue.accepted(
+            canonical(VALID),
+            verification=PLAN,
+            receipt=PROOF,
+            planned=replace(PLANNED, coverage=coverage),
+        )
+    assert "different set of checks" in failure.value.message
 
 
 def write_plan(
@@ -275,20 +305,24 @@ def write_plan(
     *,
     verified: Path,
     main: OutcomePlan,
-    expected: receipts.Receipt,
+    expected: Receipt,
+    audited: OrderedSequence[str],
 ) -> None:
     _ = plan.write_text(plan_json(main), encoding="utf-8")
     _ = verified.write_text(plan_json(main), encoding="utf-8")
-    executions = raised(Json(FrozenList[str]).render(expected.executions))
+    projection = receipts.Expected(
+        coverage=expected.coverage, audited=FrozenList(audited)
+    )
+    executions = raised(Json(receipts.Expected).render(projection))
     _ = receipts.expected(verified).write_text(executions, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
-    "keys", FrozenList((FrozenList((KEY,)), FrozenList[Key]()))
+    "proof", FrozenList((Evidence.UNAUDITED, Evidence.PYTEST_READS, None))
 )
 def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
     tmp_path: Path,
-    keys: OrderedSequence[Key],
+    proof: Evidence | None,
 ) -> None:
     project = tmp_path / "main"
     revision = committed(
@@ -296,16 +330,26 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
     )
     repo = pygit2.Repository(project)
     tree = str(repo.head.peel(pygit2.Commit).tree_id)
-    head = queue.HeadCommit(id=Commit(revision), tree_id=TreeId(tree))
     expected = replace(
         PROOF,
-        checkout=receipts.Checkout(commit=revision, tree=tree, index=tree),
+        checkout=Checkout(commit=revision, tree=tree, index=tree),
     )
     plan, verified = tmp_path / "main.json", tmp_path / "verified.json"
     main = replace(PLAN, commit=revision)
-    write_plan(plan, verified=verified, main=main, expected=expected)
-    evidence = receipts.Evidence(receipt=expected, keys=FrozenList(keys))
-    fetch = responses(head, text=canonical(evidence))
+    audited = main.keys if proof is Evidence.PYTEST_READS else FrozenList[str]()
+    write_plan(
+        plan, verified=verified, main=main, expected=expected, audited=audited
+    )
+    passes = (
+        FrozenOrderedDict.of({str(KEY): proof})
+        if proof is not None
+        else FrozenOrderedDict[str, Evidence]()
+    )
+    evidence = receipts.Evidence(receipt=expected, passes=passes)
+    fetch = responses(
+        queue.HeadCommit(id=Commit(revision), tree_id=TreeId(tree)),
+        text=canonical(evidence),
+    )
     with pytest.raises(ResolutionError) as failure:
         _ = queue.stage(
             repo, plan=plan, verified=verified, repository=PROJECT, fetch=fetch
@@ -322,6 +366,17 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
         repo, environment=FrozenOrderedDict.of({OUTCOME_SCOPE: "main"})
     )
     value = (
-        Observed(outcome=Passed(), commit=Commit(revision)) if keys else None
+        Observed(outcome=Passed(), commit=Commit(revision), evidence=proof)
+        if proof is not None
+        else None
     )
     assert observations.noted((KEY,)).get(KEY) == value
+
+
+def test_queue_cannot_strip_a_required_audit() -> None:
+    audited = replace(PLANNED, audited=PLAN.keys)
+    with pytest.raises(ResolutionError) as failure:
+        _ = queue.accepted(
+            canonical(VALID), verification=PLAN, receipt=PROOF, planned=audited
+        )
+    assert "planned checks" in failure.value.message

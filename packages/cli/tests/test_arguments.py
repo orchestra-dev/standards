@@ -272,16 +272,12 @@ def test_global_options_and_nested_commands_decode_as_one_record() -> None:
 
 def test_parent_and_child_options_have_independent_destinations() -> None:
     parser = build(Request, program="demo")
-    assert parser.parse((
-        "--repo",
-        "one",
-        "inspect",
-        "--repo",
-        "two",
-    )) == Request(repo="one", task=Inspect(command="inspect", repo="two"))
-    assert parser.parse(("--repo", "one", "inspect")) == Request(
-        repo="one", task=Inspect(command="inspect")
-    )
+    explicit = parser.parse(("--repo", "one", "inspect", "--repo", "two"))
+    assert explicit.repo == "one"
+    assert explicit.task == Inspect(command="inspect", repo="two")
+    defaulted = parser.parse(("--repo", "one", "inspect"))
+    assert defaulted.repo == "one"
+    assert defaulted.task == Inspect(command="inspect")
 
 
 @pytest.mark.parametrize(

@@ -12,12 +12,11 @@ from librarian.core.grouping import group
 from librarian.core.hermetic import TRACKED_PYTEST, RunnerProfile
 from librarian.core.holds import (
     Aspect,
-    Commit,
     Read,
     read_digests,
 )
-from librarian.core.keys import Invocation, Key, Part, Version
-from librarian.core.outcomes import Failed, Finding, Observed, Passed
+from librarian.core.keys import Invocation, Part, Version
+from librarian.core.outcomes import Failed, Finding, Passed
 from librarian.core.python_bindings import ModuleName
 from librarian.core.recordings import file_cases
 from librarian.core.selection import (
@@ -93,7 +92,6 @@ lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
-lazy from librarian.shell.infrastructure.notes import Outcomes
 
 from checks.base import values
 from checks.plan import declaration
@@ -271,14 +269,6 @@ def opened(
                     return Opened(keys=found, part=part)
                 case invalid:
                     return invalid
-        case failed:
-            return failed
-
-
-def refreshed(found: Opened) -> Opened | KeyingRefused:
-    match found.keys.refreshed():
-        case Keys() as keys:
-            return replace(found, keys=keys)
         case failed:
             return failed
 
@@ -770,12 +760,22 @@ def mutated(
             )
 
 
-def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> RuleEntry:
+def rule_of(
+    rule: str,
+    *,
+    path: Path,
+    keys: Keys,
+    root: Path,
+) -> RuleEntry | None:
     found = repo_path(path, root=root)
     file = tracked(keys.tree, path=found) if found is not None else None
     if file is not None:
         return RuleFile(file=file)
-    return RuleTool(id=RuleId(f"{rule} {external_file(path)}"))
+    match external_file(path):
+        case "missing":
+            return None
+        case digest:
+            return RuleTool(id=RuleId(f"{rule} {digest}"))
 
 
 def ruled(
@@ -783,8 +783,19 @@ def ruled(
     *,
     checking: Checking,
     growing: Growing,
-) -> verification.FileScan | Unknown:
+) -> verification.FileScan | Unknown | Unavailable:
     keys = growing.keys
+    declared = grain.rules()
+    definitions = FrozenOrderedDict(
+        (name, rule_of(name, path=Path(path), keys=keys, root=growing.root))
+        for name, path in declared.items()
+    )
+    for name, definition in definitions.items():
+        if definition is None:
+            return Unavailable(
+                check=checking.check,
+                scope=ScopeName(f"{name} {declared.get(name)}"),
+            )
     match check_of(checking, reach=Local(), keys=keys, part=growing.part):
         case Unknown() as unknown:
             return unknown
@@ -798,16 +809,12 @@ def ruled(
                     (
                         RuleId(name),
                         verification.RuleSelection(
-                            definition=rule_of(
-                                name,
-                                path=Path(path),
-                                keys=keys,
-                                root=growing.root,
-                            ),
+                            definition=definition,
                             arguments=grain.arguments.get(name, FrozenList()),
                         ),
                     )
-                    for name, path in grain.rules().items()
+                    for name, definition in definitions.items()
+                    if definition is not None
                 ),
             )
 
@@ -1049,7 +1056,14 @@ def refused(refusal: verification.Refusal) -> str:
     )
 
 
-def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
+@final
+@record
+class Requests:
+    known: FrozenOrderedDict[str, verification.Request]
+    unknown: FrozenList[str]
+
+
+def requests(checkings: Iterable[Checking], *, growing: Growing) -> Requests:
     declarations = FrozenList(checkings)
     found = FrozenOrderedDict(
         (checking.check, requested(checking, growing=growing))
@@ -1060,18 +1074,14 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
         for check, request in found.items()
         if isinstance(request, FrozenList | verification.FileScan)
     )
-    plan = growing.keys.plan(
-        known, part=growing.part, enforced=growing.enforced
-    )
-    return Batch(
-        plan=plan,
+    return Requests(
+        known=known,
         unknown=FrozenList((
             *(
                 each.line()
                 for each in found.values()
                 if isinstance(each, Unknown | Unnamed | Unavailable)
             ),
-            *map(refused, plan.refusals),
             *(
                 error
                 for checking in declarations
@@ -1079,6 +1089,17 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
                 and (error := empty_plan(checking, growing=growing)) is not None
             ),
         )),
+    )
+
+
+def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
+    selected = requests(checkings, growing=growing)
+    plan = growing.keys.plan(
+        selected.known, part=growing.part, enforced=growing.enforced
+    )
+    return Batch(
+        plan=plan,
+        unknown=selected.unknown + FrozenList(map(refused, plan.refusals)),
     )
 
 
@@ -1140,7 +1161,6 @@ class Observing:
     grain: Grain
     verdict: values.Verdict
     ran: FrozenList[verification.Planned]
-    after: FrozenList[verification.Planned]
 
 
 def places(
@@ -1274,76 +1294,32 @@ def outcome_of(
             return Passed()
 
 
-def settled(
-    ran: Observing,
-    *,
-    part: Part,
-    found: OrderedMapping[str, FrozenList[values.Finding]],
-) -> Iterator[tuple[verification.Planned, Outcome | None]]:
-    before = FrozenOrderedDict(
-        (each.scope, each.fingerprint) for each in ran.ran
-    )
-    own = FrozenOrderedSet(place_of(each) for each in ran.ran)
-    recorded = isinstance(ran.grain, PerCase | PerTest)
-    for each in ran.after:
-        place = place_of(each)
-        unchanged = recorded or before.get(each.scope) == each.fingerprint
-        ran_here = place in own and each.scope not in ran.verdict.unrun
-        if not ran_here or not unchanged:
-            continue
-        findings = found.get(place, FrozenList())
-        yield (
-            each,
-            Passed()
-            if place in ran.verdict.passed
-            else outcome_of(findings, part=part),
-        )
-
-
 def observed(
     ran: Observing,
     *,
-    keys: Keys,
     part: Part,
-) -> OrderedMapping[verification.Planned, Outcome]:
-    found: OrderedMapping[str, FrozenList[values.Finding]]
-    match ran.verdict.status:
-        case values.Passed() | values.Flaky():
-            found = FrozenOrderedDict()
-        case values.Failed():
-            if not (charges := placed(ran, keys=keys, part=part)):
-                return FrozenOrderedDict()
-            found = charges
-        case values.Skipped():
-            return FrozenOrderedDict()
-        case _:
-            assert_never(ran.verdict.status)
+) -> OrderedMapping[ScopeName, Outcome | None]:
     return FrozenOrderedDict(
-        (each, outcome)
-        for each, outcome in settled(ran, part=part, found=found)
-        if outcome is not None
+        (each.scope, outcome_for(ran.verdict, place=place_of(each), part=part))
+        for each in ran.ran
     )
 
 
-def observe(
-    outcomes: OrderedMapping[verification.Planned, Outcome],
+def outcome_for(
+    verdict: values.Verdict,
     *,
-    keys: Keys,
-    commit: str,
-    local: Outcomes | None = None,
-) -> Iterator[Key]:
-    told = FrozenList(
-        (key, Observed(outcome=outcome, commit=Commit(commit)))
-        for each, outcome in outcomes.items()
-        if (key := each.key) is not None
-        if not isinstance(each.unit.subject, TestCase)
-    )
-    observations = FrozenOrderedDict(told)
-    if local is None:
-        keys.observe_all(observations)
-    else:
-        local.put(observations)
-    return (key for key, _ in told)
+    place: str,
+    part: Part,
+) -> Outcome | None:
+    match verdict.status:
+        case values.Passed() | values.Flaky():
+            return Passed()
+        case values.Failed() if place in verdict.passed:
+            return Passed()
+        case values.Failed() if findings := verdict.owned.get(place):
+            return outcome_of(findings, part=part)
+        case _:
+            return None
 
 
 def relative_to(part: Part, *, path: RepoPath) -> str:

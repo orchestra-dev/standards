@@ -3,7 +3,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
 
-from librarian.core import outcomes, tree, units, verification
+from librarian.core import execution, outcomes, tree, units, verification
 from librarian.core.holds import Commit
 from librarian.core.keys import Key, Part, Version
 from librarian.core.verification import ScopeName
@@ -27,12 +27,14 @@ from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
 from checks.plan.results import Kind, Status
 from checks.plan.selection import (
+    Declaration,
     Evidence,
     Plan,
     Project,
     Selection,
     chosen_checks,
     credited,
+    declared_name,
     plan,
     unproven,
 )
@@ -134,6 +136,44 @@ def passes(
     )
 
 
+def supplied(
+    proof: Proof,
+    *,
+    purpose: verification.Purpose,
+    offered: Iterable[Declaration],
+) -> Evidence:
+    named = FrozenOrderedDict(
+        (declared_name("rust", check=each), each) for each in offered
+    )
+    decisions = verification.decisions(
+        proof.declared, purpose=purpose, noted=proof.recorded
+    )
+    return Evidence(
+        part=proof.declared.part,
+        selections=FrozenOrderedDict(
+            (
+                name,
+                execution.Selection[Declaration](
+                    name=name,
+                    check=declared,
+                    settled=FrozenList(
+                        item
+                        for item in work
+                        if not isinstance(item.result, verification.Execute)
+                    ),
+                    pending=FrozenList(
+                        item.item
+                        for item in work
+                        if isinstance(item.result, verification.Execute)
+                    ),
+                ),
+            )
+            for name, work in decisions.items()
+            if (declared := named.get(name)) is not None
+        ),
+    )
+
+
 def planned(
     arguments: Selection,
     checks: Iterable[Check],
@@ -145,22 +185,21 @@ def planned(
         if arguments.mode == "verify"
         else verification.Execute()
     )
+    declared = within or project()
+    tests = FrozenList(checks)
+    offered = FrozenList[Declaration]((
+        *tests,
+        *declared.command_checks.entries,
+    ))
     evidence = (
-        Evidence(
-            part=proof.declared.part,
-            decisions=FrozenOrderedDict.of(
-                verification.decisions(
-                    proof.declared, purpose=purpose, noted=proof.recorded
-                )
-            ),
-        )
+        supplied(proof, purpose=purpose, offered=offered)
         if proof is not None
         else None
     )
     found = plan(
         arguments,
-        project=within or project(),
-        checks=FrozenList(checks),
+        project=declared,
+        checks=tests,
         evidence=evidence,
     )
     assert_lines_name_the_fix(found.errors)
