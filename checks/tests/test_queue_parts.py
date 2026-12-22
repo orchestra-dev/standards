@@ -4,11 +4,13 @@ import pygit2
 import pytest
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
+from librarian.core.outcomes import Evidence, Observed, Passed
+from librarian.shell.infrastructure.notes import Outcomes
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     plan_json,
 )
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.runtime import queue_evidence
 
@@ -26,5 +28,16 @@ def test_every_part_must_supply_a_pass_at_the_queue_commit(
     _ = missing.write_text(plan_json(plan))
     with pytest.raises(ValueError, match="different commit"):
         _ = queue_evidence.part_keys((missing,), commit="9" * 40)
+    queue = Outcomes.private(repo, name="queue")
     with pytest.raises(ValueError, match="unambiguous"):
-        _ = queue_evidence.confirmed(repo, commit=commit, keys=(key,))
+        _ = queue_evidence.confirmed(queue, commit=commit, keys=(key,))
+    passed = Observed(
+        commit=commit, outcome=Passed(), evidence=Evidence.PYTEST_READS
+    )
+    queue.put(FrozenOrderedDict(((key, passed),)))
+    assert queue_evidence.confirmed(
+        queue, commit=commit, keys=(key,)
+    ) == FrozenOrderedDict(((key, Evidence.PYTEST_READS),))
+    other = Outcomes.private(repo, name="another")
+    with pytest.raises(ValueError, match="unambiguous"):
+        _ = queue_evidence.confirmed(other, commit=commit, keys=(key,))

@@ -4,42 +4,36 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import std.files
+from librarian.core import outcomes
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
+from librarian.core.receipts import Checkout, Coverage, Receipt, Refused
+from librarian.shell.execution import collect
 from librarian.shell.infrastructure.notes import Outcomes
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     plan_json,
     read_plan,
 )
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, catching, raised
 from std.runtime import run
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.plan.receipts import (
-    Checkout,
     Evidence,
-    Receipt,
     artifact_name,
     evidence_text,
-    expected,
     run_name,
 )
 from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.outcome_plan import clean_commit
-lazy from checks.plan.host import Shell
+lazy from checks.plan.host import RunRoot, Shell
 lazy from checks.runtime.git import Repository
 
 DIRECTORY: Final = "STANDARDS_QUEUE_EVIDENCE"
-LOCAL: Final = "refs/worktree/standards/queue-outcomes"
-
-
-def write_expected(path: Path, *, executions: Iterable[str]) -> None:
-    receipts.write_executions(
-        expected(path), executions=sorted(executions), mode="replace"
-    )
 
 
 def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
@@ -65,13 +59,12 @@ def part_keys(files: Iterable[Path], *, commit: str) -> Iterator[Key]:
 
 
 def confirmed(
-    repo: Repository,
+    store: Outcomes,
     *,
     commit: str,
     keys: Iterable[Key],
-) -> Iterator[str]:
-    outcomes = Outcomes(repository=repo, sources=FrozenList((LOCAL,)))
-    seen = outcomes.noted(keys)
+) -> OrderedMapping[str, outcomes.Evidence]:
+    seen = store.noted(keys)
     for value in seen.values():
         match value:
             case Observed(commit=revision, outcome=Passed()) if (
@@ -83,18 +76,46 @@ def confirmed(
                     "a written key has no unambiguous queue pass at this commit"
                 )
                 raise ValueError(message)
-    return iter(seen)
+    return FrozenOrderedDict(
+        (key, note.evidence)
+        for key in sorted(seen)
+        if isinstance(note := seen.get(key), Observed)
+    )
 
 
 def confirmed_parts(
     repo: Repository,
     *,
-    root: Path,
+    root: RunRoot,
     projects: Iterable[Path],
     commit: str,
-) -> Iterator[str]:
-    files = (part_file(root, project=project) for project in projects)
-    return confirmed(repo, commit=commit, keys=part_keys(files, commit=commit))
+) -> OrderedMapping[str, outcomes.Evidence]:
+    files = (part_file(root.folder, project=project) for project in projects)
+    return confirmed(
+        Outcomes.private(repo, name=root.run),
+        commit=commit,
+        keys=part_keys(files, commit=commit),
+    )
+
+
+def coverage_of(
+    root: RunRoot,
+    *,
+    parts: OrderedSequence[Path],
+) -> Coverage:
+    if not parts:
+        return Coverage()
+    stages = FrozenList(("all",))
+    match collect(
+        root.temp,
+        run=root.run,
+        steps=receipts.steps(parts, stages=stages),
+    ):
+        case Refused():
+            message = "incomplete execution evidence for the merge group"
+            raise ValueError(message)
+        case coverage:
+            return coverage
 
 
 @catching(OSError, ValueError, pygit2.GitError)
@@ -117,18 +138,16 @@ def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
         raise ValueError(message)
     parts = FrozenList(projects)
     passed = confirmed_parts(
-        repo, root=shell.root.folder, projects=parts, commit=revision
+        repo, root=shell.root, projects=parts, commit=revision
     )
     tree = str(repo.head.peel(pygit2.Commit).tree_id)
     receipt = Receipt(
         run=run_name(identifier, attempt=attempt),
         checkout=Checkout(commit=revision, tree=tree, index=tree),
-        executions=receipts.collected(
-            shell.root.temp, projects=parts, stages=FrozenList(("all",))
-        ),
+        coverage=coverage_of(shell.root, parts=parts),
     )
-    keys = FrozenList(sorted(passed))
-    data = raised(evidence_text(Evidence(receipt=receipt, keys=keys)))
+    export = Evidence(receipt=receipt, passes=FrozenOrderedDict.of(passed))
+    data = raised(evidence_text(export))
     path = folder / artifact_name(tree, attempt=attempt)
     raised(data >> std.files.write(str, mode="exclusive") >> path > run)
 

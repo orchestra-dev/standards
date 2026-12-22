@@ -4,8 +4,7 @@ from functools import partial
 from pathlib import Path
 from typing import Final, Never, final
 
-from librarian.core.holds import Commit
-from librarian.core.units import TestCase
+from librarian.core.execution import audit_units
 from librarian.shell.pytest_audit import PytestRun
 from std.collections import FrozenList
 from std.effect import Steps, do
@@ -13,11 +12,10 @@ from std.record import stateful
 lazy from librarian.core.units import Unit
 lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys
-lazy from librarian.shell.pytest_audit import AuditResult, PytestAudit
+lazy from librarian.shell.pytest_audit import PytestAudit
 lazy from std.collections import OrderedSequence
 
 lazy from checks.plan.declaration import Finished, Invocation, Launch
-lazy from checks.plan.selection import Scoped
 lazy from checks.runtime.units import Opened
 
 PLUGIN: Final = "librarian.shell.interfaces.pytest_reads"
@@ -63,33 +61,20 @@ class Pending:
         )
         return done
 
-    def finish(self, library: Opened, *, commit: str) -> AuditResult | None:
-        if not self.execution.done():
-            return None
-        return library.keys.pytest.audit(
-            self.execution.result(),
-            commit=Commit(commit),
-            enforced=library.enforced,
-        )
+    def result(self) -> PytestRun | None:
+        return self.execution.result() if self.execution.done() else None
 
 
 def pending(
     library: Opened | None,
     *,
-    scopes: OrderedSequence[Scoped],
     planned: OrderedSequence[Planned],
     directory: Path,
     run: Launch,
 ) -> Pending | None:
-    if library is None or library.part.path.parts or not library.enforced:
+    if library is None:
         return None
-    if not scopes or FrozenList(each.keyed for each in scopes) != planned:
-        return None
-    audited = FrozenList(
-        each.unit
-        for each in planned
-        if each.key is not None and isinstance(each.unit.subject, TestCase)
-    )
+    audited = FrozenList(audit_units(planned))
     if not audited:
         return None
     return Pending(

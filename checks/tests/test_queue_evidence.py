@@ -7,6 +7,7 @@ import pytest
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
+from librarian.core.receipts import Receipt
 from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
 from librarian.shell.infrastructure.outcome_notes.plans import (
     read_plan,
@@ -78,10 +79,10 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert output.err.count("checks queue:") == 1
     assert "within the 300s target (report only)" in output.err
     exported = read_evidence(receipt(project, folder=directory))
-    assert not exported.keys
+    assert not exported.passes
     assert exported.receipt.checkout.commit == revision(project)
     assert exported.receipt.run == "github-91-2"
-    assert not exported.receipt.executions
+    assert not exported.receipt.coverage.executions
 
 
 def queued_change(project: Path, *, status: int) -> Shell:
@@ -108,7 +109,7 @@ def main_at(folder: Path) -> Shell:
 
 def executions_of(verified: Path) -> FrozenList[str]:
     expected = receipts.expected(verified).read_text()
-    return raised(Json(FrozenList[str]).parse(expected))
+    return raised(Json(receipts.Expected).parse(expected)).coverage.executions
 
 
 def retained(
@@ -142,12 +143,19 @@ def retained(
         assert evidence.receipt.checkout.tree == revision(
             main.folder, "HEAD^{tree}"
         )
-        assert evidence.receipt.executions == executions_of(verified)
-        assert all(key in read_plan(verified).keys for key in evidence.keys)
+        assert evidence.receipt.coverage.executions == executions_of(verified)
+        assert all(key in read_plan(verified).keys for key in evidence.passes)
         observations = outcomes_at(repo, environment=main.environment)
-        passed = Observed(outcome=Passed(), commit=Commit(commit))
         observations.put(
-            FrozenOrderedDict((Key(key), passed) for key in evidence.keys)
+            FrozenOrderedDict(
+                (
+                    Key(key),
+                    Observed(
+                        outcome=Passed(), commit=Commit(commit), evidence=kind
+                    ),
+                )
+                for key, kind in evidence.passes.items()
+            )
         )
     target = SnapshotRemote(repository=repo, remote="origin", environment=GIT)
     assert publish(target, request=MainPublication(path=plan))
@@ -178,8 +186,8 @@ def test_only_the_successful_queue_delta_reaches_retention(
         return
     artifact = receipt(project, folder=directory)
     exported = read_evidence(artifact)
-    assert len(exported.keys) == 1
-    assert not exported.receipt.executions
+    assert len(exported.passes) == 1
+    assert not exported.receipt.coverage.executions
     main = main_at(tmp_path / "retain")
     assert commanded(main, given=("verify",)) == 1
     retained(main, artifact=artifact)
@@ -203,8 +211,8 @@ def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishin
     ).exists()
     artifact = receipt(project, folder=directory)
     evidence = read_evidence(artifact)
-    assert not evidence.keys
-    assert len(evidence.receipt.executions) == 2
+    assert not evidence.passes
+    assert len(evidence.receipt.coverage.executions) == 2
     trusted = replace(main_at(tmp_path / "retain"), profile=None)
     matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
     retained(
@@ -228,9 +236,7 @@ def assert_retained(
         main.environment
         | matching
         | FrozenOrderedDict.of({
-            receipts.IMPORTED: raised(
-                Json(receipts.Receipt).render(evidence.receipt)
-            ),
+            receipts.IMPORTED: raised(Json(Receipt).render(evidence.receipt)),
             "GITHUB_EVENT_NAME": "push",
             "GITHUB_REF": "refs/heads/main",
             "GITHUB_SHA": evidence.receipt.checkout.commit,

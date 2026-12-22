@@ -25,6 +25,7 @@ class NoteFailure:
 @final
 @record
 class RunRoot:
+    run: str
     folder: Path
     temp: Path
 

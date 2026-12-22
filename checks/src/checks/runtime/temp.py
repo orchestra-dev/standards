@@ -65,7 +65,7 @@ def retained_logs(*, base: Path | None, prefix: str) -> Path:
 
 def made(base: Path) -> RunRoot:
     folder = retained_logs(prefix=f"{PREFIX}{getpid()}-", base=base)
-    root = RunRoot(folder=folder, temp=folder / TEMP)
+    root = RunRoot(run=folder.name, folder=folder, temp=folder / TEMP)
     root.temp.mkdir()
     return root
 

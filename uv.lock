@@ -142,7 +142,7 @@ requires-dist = [
     { name = "ast-grep-cli" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "grimp" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=07f04c528ef2e6b1e1d9d7f97401159697d42470" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=e57b6b3f987e503bdc1f901f30abd2be46dbc976" },
     { name = "markdown-it-py" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pydantic", specifier = ">=2.13" },
@@ -358,7 +358,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=07f04c528ef2e6b1e1d9d7f97401159697d42470#07f04c528ef2e6b1e1d9d7f97401159697d42470" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=e57b6b3f987e503bdc1f901f30abd2be46dbc976#e57b6b3f987e503bdc1f901f30abd2be46dbc976" }
 dependencies = [
     { name = "iniconfig" },
     { name = "packaging" },
@@ -812,7 +812,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=07f04c528ef2e6b1e1d9d7f97401159697d42470" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=e57b6b3f987e503bdc1f901f30abd2be46dbc976" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=50ce142beffea7df40938c1158c0246bf92f9a41" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
@@ -864,7 +864,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=07f04c528ef2e6b1e1d9d7f97401159697d42470" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=e57b6b3f987e503bdc1f901f30abd2be46dbc976" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "standards-cli", editable = "packages/cli" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=50ce142beffea7df40938c1158c0246bf92f9a41" },
