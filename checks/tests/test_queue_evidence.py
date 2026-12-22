@@ -8,15 +8,12 @@ from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
 from librarian.core.receipts import Receipt
-from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
-from librarian.shell.infrastructure.outcome_notes.plans import (
+from librarian.shell.outcome_plan import (
     read_plan,
 )
-from librarian.shell.infrastructure.outcome_notes.transport import (
-    SnapshotRemote,
-)
-from librarian.shell.outcome_publication import publish
 from librarian.shell.outcome_request import MainPublication
+from librarian.shell.outcome_scope import OUTCOME_SCOPE
+from librarian.shell.results import Results, outcomes_at
 from standards_testkit.helpers import GIT
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
@@ -157,8 +154,8 @@ def retained(
                 for key, kind in evidence.passes.items()
             )
         )
-    target = SnapshotRemote(repository=repo, remote="origin", environment=GIT)
-    assert publish(target, request=MainPublication(path=plan))
+    target = Results(repository=repo, environment=GIT)
+    assert target.publish(MainPublication(path=plan))
 
 
 @pytest.mark.parametrize("status", FrozenList((0, 1)))

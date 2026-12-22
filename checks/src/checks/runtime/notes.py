@@ -2,17 +2,9 @@ import re
 from typing import Final
 
 from librarian.core.observations import Refused
-from librarian.shell.infrastructure.notes import (
-    KINDS,
-    OUTCOME_REVISION,
-    OUTCOME_SCOPE,
-    RUNS,
-    fetched,
-    sync,
-)
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from librarian.core.observations import Kind, Synced
-lazy from std.collections import OrderedMapping, OrderedSequence
+from librarian.shell.results import Results
+lazy from librarian.core.observations import Synced
+lazy from std.collections import OrderedMapping
 
 from checks.plan.host import NoteFailure
 from checks.runtime.git import has_remote
@@ -35,24 +27,15 @@ def unrefused(found: Synced | Refused) -> NoteFailure | None:
             return None
 
 
-def received(
-    repo: Repository,
-    *,
-    kinds: OrderedSequence[Kind],
-    environment: OrderedMapping[str, str],
-) -> NoteFailure | None:
-    if not has_remote(repo, name=ORIGIN):
-        return None
-    found = fetched(repo, kinds=kinds, remote=ORIGIN, environment=environment)
-    return unrefused(found)
-
-
 def notes_fetched(
     repo: Repository,
     *,
     environment: OrderedMapping[str, str],
 ) -> NoteFailure | None:
-    return received(repo, kinds=FrozenList(KINDS), environment=environment)
+    if not has_remote(repo, name=ORIGIN):
+        return None
+    results = Results(repository=repo, remote=ORIGIN, environment=environment)
+    return unrefused(results.fetch())
 
 
 def runs_fetched(
@@ -60,12 +43,10 @@ def runs_fetched(
     *,
     environment: OrderedMapping[str, str],
 ) -> NoteFailure | None:
-    unscoped = FrozenOrderedDict(
-        (name, value)
-        for name, value in environment.items()
-        if name not in {OUTCOME_SCOPE, OUTCOME_REVISION}
-    )
-    return received(repo, kinds=FrozenList((RUNS,)), environment=unscoped)
+    if not has_remote(repo, name=ORIGIN):
+        return None
+    results = Results(repository=repo, remote=ORIGIN, environment=environment)
+    return unrefused(results.fetch_runs())
 
 
 def notes_shared(
@@ -75,5 +56,5 @@ def notes_shared(
 ) -> NoteFailure | None:
     if not has_remote(repo, name=ORIGIN):
         return None
-    shared = sync(repo, kinds=KINDS, remote=ORIGIN, environment=environment)
-    return unrefused(shared)
+    results = Results(repository=repo, remote=ORIGIN, environment=environment)
+    return unrefused(results.sync())

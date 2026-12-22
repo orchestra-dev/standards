@@ -11,7 +11,7 @@ import std.result
 from checks.base import imports
 from checks.base.modules import ModuleName, module_name
 from checks.languages.judging import readable_texts
-from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
+from librarian.shell.python_symbols import MissingTypeStubsError
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,

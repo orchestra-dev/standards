@@ -24,7 +24,7 @@ from librarian.core.hermetic import (
     PreparationFailure,
 )
 from librarian.core.indexers import SCIP_PYTHON
-from librarian.shell.infrastructure.index import indexer_cache
+from librarian.shell.execution import indexer_directory
 from std import blocking
 from std.collections import (
     FrozenList,
@@ -287,8 +287,9 @@ def link_directory(target: Path, *, source: Path) -> Steps[None, OSError]:
 
 @do
 def link_scip(tree: PythonTree) -> Steps[None, OSError]:
-    relative = Path(SCIP_PYTHON.name) / SCIP_PYTHON.version
-    source = indexer_cache(tree.context.environment) / relative
+    source = indexer_directory(
+        SCIP_PYTHON, environment=tree.context.environment
+    )
     if (
         yield from (source >> std.files.file_kind).merged()
     ) is not std.files.FileKind.DIRECTORY:
@@ -301,7 +302,9 @@ def link_scip(tree: PythonTree) -> Steps[None, OSError]:
         case _:
             missing = "HOME"
             raise KeyError(missing)
-    yield from link_directory(indexer_cache(cache) / relative, source=source)
+    yield from link_directory(
+        indexer_directory(SCIP_PYTHON, environment=cache), source=source
+    )
     return None
 
 

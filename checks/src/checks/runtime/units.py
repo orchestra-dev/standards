@@ -74,8 +74,8 @@ from librarian.core.units import (
     Whole,
 )
 from librarian.core.verification import ScopeName
-from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from librarian.shell.interfaces.library import Keys
+from librarian.shell.outcome_scope import OUTCOME_REVISION, OUTCOME_SCOPE
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,

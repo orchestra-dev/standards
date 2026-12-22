@@ -11,7 +11,7 @@ standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "ec27747999def928ce8abb192e983940399e2825" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "e57b6b3f987e503bdc1f901f30abd2be46dbc976" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "3ee9b180b6aac5a507dc6e3619cc44db0ab7d0f1" }
 
 [tool.librarian]
 data = [
@@ -23,6 +23,22 @@ data = [
 ]
 
 [tool.librarian.reads]
+"checks/tests/test_imports.py::test_standards_uses_librarian_without_importing_its_stores" = [
+    "checks/build_backend",
+    "checks/src",
+    "checks/tests",
+    "checks/tools",
+    "packages/cli/src",
+    "packages/cli/tests",
+    "packages/python/src",
+    "packages/python/tests",
+    "packages/rust/src",
+    "packages/rust/tests",
+    "packages/testkit/src",
+    "packages/testkit/tests",
+    "packages/typescript/src",
+    "packages/typescript/tests",
+]
 "checks/tests/test_snapshot.py::oracle" = ["checks/tests/data/git-snapshots.json"]
 "checks/tests/test_imports.py::test_language_checks_leave_std_runtime_to_the_runner" = [
     "checks/src/checks/languages",

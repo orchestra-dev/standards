@@ -37,8 +37,8 @@ from librarian.core.packages import DuplicatePackage
 from librarian.core.receipts import Coverage, Step
 from librarian.core.tree import InvalidPath
 from librarian.core.verification import ScopeName
-from librarian.shell.infrastructure.notes import Outcomes
 from librarian.shell.interfaces.verification import Checks, Driver, Reply
+from librarian.shell.results import private_outcomes
 from std import blocking, runtime
 from std.collections import (
     FrozenList,
@@ -1629,7 +1629,7 @@ def executed_checks(session: Session, *, state: State) -> State:
         case _:
             return unrecorded(session, state=state)
     store = (
-        Outcomes.private(session.repo.value, name=session.run.logs.parent.name)
+        private_outcomes(session.repo.value, name=session.run.logs.parent.name)
         if session.run.selection.mode == "queue"
         and isinstance(session.repo, Ok)
         else None

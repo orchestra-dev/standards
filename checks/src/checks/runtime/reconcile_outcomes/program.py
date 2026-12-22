@@ -6,11 +6,12 @@ from sys import executable, stderr
 from tempfile import TemporaryDirectory
 from typing import Final, TypedDict, final
 
+from librarian.shell.results import Results
 from std.codec import JsonValue
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList
 from std.record import record
-from std.result import Ok
-lazy from std.collections import OrderedSequence
+from std.result import Err, Ok
+lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.plan.queue import SHA, CommandError, ResolutionError
 from checks.runtime.git import repository, top
@@ -23,7 +24,6 @@ from checks.runtime.notes import redacted
 from checks.runtime.process import run
 from checks.runtime.reconcile_outcomes import queue
 
-PR_REF: Final = r"refs/notes/librarian-outcomes-pr/([1-9][0-9]*)"
 UV: Final = (
     "uv",
     "run",
@@ -69,23 +69,13 @@ def remote(*arguments: str) -> str:
     )
 
 
-def pull_number(line: str) -> int:
-    match line.split():
-        case [_, ref] if found := fullmatch(PR_REF, ref):
-            (number,) = found.groups()
-            return int(number)
-        case _:
-            raise ResolutionError(
-                message="GitHub returned an invalid outcome ref"
-            )
-
-
-def scopes() -> FrozenOrderedSet[int]:
-    refs = remote(
-        "ls-remote", "--refs", "origin", "refs/notes/librarian-outcomes-pr/*"
-    )
-    listed = refs.splitlines()
-    return FrozenOrderedSet(map(pull_number, listed))
+def scopes() -> OrderedSet[int]:
+    match repository(Path.cwd()):
+        case Err(error):
+            raise ResolutionError(message=error.message)
+        case opened:
+            repo = opened.value
+    return Results(repository=repo, environment=environ).pull_requests()
 
 
 def closed_pull(number: int, *, repository: str) -> ClosedPull | None:

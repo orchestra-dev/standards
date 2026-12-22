@@ -6,26 +6,20 @@ from sys import executable
 from tempfile import TemporaryDirectory
 from typing import Protocol, final
 
-from librarian.shell.infrastructure.notes import (
+from librarian.shell.outcome_plan import plan_json
+from librarian.shell.outcome_scope import (
     OUTCOME_REVISION,
     OUTCOME_SCOPE,
     outcome_scope,
-    staged_tip,
 )
-from librarian.shell.infrastructure.outcome_notes.plans import plan_json
-from librarian.shell.infrastructure.outcome_notes.transport import (
-    MAIN_BACKUP,
-    MAIN_REF,
-    SnapshotRemote,
-)
-from pygit2 import Oid
+from librarian.shell.results import Results, has_staged_outcomes
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 from std.result import Err, Ok, catching, value
-lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
+lazy from librarian.shell.outcome_plan import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
-from checks.plan.queue import MAIN, CommandError, ResolutionError
+from checks.plan.queue import CommandError, ResolutionError
 from checks.runtime.adapters import completed
 from checks.runtime.git import has_remote, repository, resolved
 from checks.runtime.merge_group_outcomes.program import open_number
@@ -92,23 +86,17 @@ def bounded_run(
     repo: Repository,
     origin: str,
 ) -> tuple[Shell, bool]:
-    remote = SnapshotRemote(
+    results = Results(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    match catching(OSError)(remote.refs)(
-        MAIN,
-        MAIN_REF,
-        MAIN_BACKUP,
-        "refs/notes/librarian-outcomes-pr/*",
-        "refs/librarian/outcome-leases/*",
-    ):
+    match catching(OSError)(results.publication_state)():
         case Err():
             return local_run(shell, mode=mode)
         case found:
-            refs = found.value
-    if not any(ref != MAIN for ref in refs):
+            state = found.value
+    if state is None:
         return shell, True
-    scope = selected_scope(shell, mode=mode, main=refs.get(MAIN), origin=origin)
+    scope = selected_scope(shell, mode=mode, main=state.main, origin=origin)
     if scope is None:
         return local_run(shell, mode=mode)
     return with_scope(shell, scope=scope), True
@@ -132,15 +120,13 @@ def selected_scope(
     shell: Shell,
     *,
     mode: Mode,
-    main: Oid | None,
+    main: str | None,
     origin: str,
 ) -> str | None:
     commit = resolved(shell.folder, revision="HEAD")
     if commit is None or mode == "mutate":
         return None
-    return (
-        "main" if commit == str(main) else inferred_scope(origin, commit=commit)
-    )
+    return "main" if commit == main else inferred_scope(origin, commit=commit)
 
 
 @catching(ValueError)
@@ -232,21 +218,18 @@ def publishing(
     unfetched: NoteFailure | None,
 ) -> int:
     status = launch(unfetched=unfetched)
-    match catching(ValueError)(Oid)(hex=found.commit):
+    match catching(ValueError)(has_staged_outcomes)(
+        found.repository, revision=found.commit, environment=shell.environment
+    ):
         case Err():
             _ = shell.tell(
                 "checks run: invalid starting revision. Outcomes remain local.\n"
             )
             return max(status, 2)
-        case parsed:
-            revision = parsed.value
-    if (
-        staged_tip(
-            found.repository, revision=revision, environment=shell.environment
-        )
-        is None
-    ):
-        return status
+        case Ok(value=False):
+            return status
+        case _:
+            pass
     if unfetched is not None or not has_remote(found.repository, name=ORIGIN):
         _ = shell.tell(
             "checks run: outcomes remain local because origin outcomes are unavailable\n"

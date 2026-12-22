@@ -13,13 +13,14 @@ from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
 from librarian.core.receipts import Checkout, Receipt
-from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
-from librarian.shell.infrastructure.outcome_notes.plans import (
+from librarian.shell.outcome_plan import (
     OutcomePlan,
     plan_is_attested,
     plan_json,
     read_plan,
 )
+from librarian.shell.outcome_scope import OUTCOME_SCOPE
+from librarian.shell.results import outcomes_at
 from std.capabilities import retry
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.command import executed

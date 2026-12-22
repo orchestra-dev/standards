@@ -10,15 +10,16 @@ from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
 from librarian.core.receipts import Checkout, Coverage, Receipt, Refused
 from librarian.shell.execution import collect
-from librarian.shell.infrastructure.notes import Outcomes
-from librarian.shell.infrastructure.outcome_notes.plans import (
+from librarian.shell.outcome_plan import (
     OutcomePlan,
     plan_json,
     read_plan,
 )
+from librarian.shell.results import private_outcomes
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, catching, raised
 from std.runtime import run
+lazy from librarian.shell.results import OutcomeStore
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.plan.receipts import (
@@ -59,7 +60,7 @@ def part_keys(files: Iterable[Path], *, commit: str) -> Iterator[Key]:
 
 
 def confirmed(
-    store: Outcomes,
+    store: OutcomeStore,
     *,
     commit: str,
     keys: Iterable[Key],
@@ -92,7 +93,7 @@ def confirmed_parts(
 ) -> OrderedMapping[str, outcomes.Evidence]:
     files = (part_file(root.folder, project=project) for project in projects)
     return confirmed(
-        Outcomes.private(repo, name=root.run),
+        private_outcomes(repo, name=root.run),
         commit=commit,
         keys=part_keys(files, commit=commit),
     )

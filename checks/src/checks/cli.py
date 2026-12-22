@@ -11,7 +11,7 @@ lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from librarian.core.receipts import coverage
 from librarian.shell.execution import Output, Task
-from librarian.shell.infrastructure.outcome_notes.plans import (
+from librarian.shell.outcome_plan import (
     OutcomePlan,
     attest_plan,
     plan_json,
@@ -658,7 +658,6 @@ def publish_complete(
         before is not None
         and after is not None
         and before.message == after.message
-        and queue_proof.exact_sources(before, shell=shell)
     ):
         match queue_proof.published(before):
             case Ok(value=True):
