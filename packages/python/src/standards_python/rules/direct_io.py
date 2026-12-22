@@ -19,6 +19,8 @@ from ast import (
     Global,
     Gt,
     If,
+    Import,
+    ImportFrom,
     Lambda,
     ListComp,
     Lt,
@@ -72,6 +74,8 @@ from standards_python.rules.catalog import (
     EFFECTS_ARE_COLLABORATORS,
     NESTED_EFFECT_RUN,
     RUN_ASYNC_ARGUMENT,
+    RUN_TERMINAL,
+    STD_CODECS,
 )
 from standards_python.rules.data_index import (
     PATH_TYPE,
@@ -103,6 +107,24 @@ COMPOSE: Final = Guided(
     ),
     topic=Topic.FUNCTIONS,
 )
+CODECS: Final = Guided(
+    note=(
+        "declare the input type and use `std.codec.Json(Record)` for JSON"
+        " or `std.codec.validated(value, Record)` for Python data. Keep scalar"
+        " types exact. Use `std.schema.TextForm` for domain types stored as text."
+        " Only std owns Pydantic validation and serialization"
+    ),
+    topic=Topic.TYPES,
+)
+TERMINAL: Final = Guided(
+    note=(
+        "compose the steps with `>>` and finish with `work > run`."
+        " Give configuration to the terminal, as in `source >> process > run(core_limit=1)`."
+        " In an external async host use `await (work > run_async)`"
+    ),
+    topic=Topic.FUNCTIONS,
+)
+SYNC_TERMINAL: Final = "std.runtime.run"
 ASYNC_TERMINAL: Final = "std.runtime.run_async"
 HOST_ENTRY: Final = Guided(
     note=(
@@ -161,6 +183,8 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
     NESTED_EFFECT_RUN: COMPOSE,
     RUN_ASYNC_ARGUMENT: HOST_ENTRY,
+    RUN_TERMINAL: TERMINAL,
+    STD_CODECS: CODECS,
     EFFECTS_ARE_COLLABORATORS: COLLABORATOR,
 })
 BUILTINS: Final = FrozenOrderedDict.of({
@@ -599,8 +623,9 @@ def supplied_work(call: Call) -> bool:
 def terminal_name(node: expr, *, bindings: Bindings) -> str:
     match node:
         case Call(func=configure) if not supplied_work(node):
-            if reference(configure, bindings=bindings) == ASYNC_TERMINAL:
-                return ASYNC_TERMINAL
+            name = reference(configure, bindings=bindings)
+            if name in {SYNC_TERMINAL, ASYNC_TERMINAL}:
+                return name
             return ""
         case _:
             return reference(node, bindings=bindings)
@@ -617,12 +642,14 @@ def nested_entry(node: Call | Compare, *, scope: Scope) -> str:
             )
         ) if (
             pool_value(pool, bindings=scope.bindings)
-            and reference(target, bindings=scope.bindings) == "std.runtime.run"
+            and reference(target, bindings=scope.bindings) == SYNC_TERMINAL
         ):
             return "waiting for a thread to call `std.runtime.run` starts a second runtime"
         case Call(func=runner):
             name = reference(runner, bindings=scope.bindings)
-            if name == ASYNC_TERMINAL and not supplied_work(node):
+            if name in {SYNC_TERMINAL, ASYNC_TERMINAL} and not supplied_work(
+                node
+            ):
                 return ""
         case (
             Compare(ops=[Gt()], comparators=[runner])
@@ -631,22 +658,35 @@ def nested_entry(node: Call | Compare, *, scope: Scope) -> str:
             name = terminal_name(runner, bindings=scope.bindings)
         case _:
             return ""
-    if (name == "std.runtime.run" and scope.execution) or (
+    if (name == SYNC_TERMINAL and scope.execution) or (
         name == ASYNC_TERMINAL and Execution.STD in scope.execution
     ):
         return f"`{name}` starts a runtime inside running work"
     return ""
 
 
-def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
+def validation_package(module: str) -> bool:
+    package, _, _ = module.partition(".")
+    return package in {"pydantic", "pydantic_core"}
+
+
+def imports_validation(node: AST) -> bool:
     match node:
-        case Call() | Compare() if message := nested_entry(node, scope=scope):
-            found = guided_finding(
-                node,
-                rule=NESTED_EFFECT_RUN,
-                message=message,
-                guide=COMPOSE,
-            )
+        case Import(names=imports):
+            return any(validation_package(name.name) for name in imports)
+        case ImportFrom(module=str() as module, level=0):
+            return validation_package(module)
+        case _:
+            return False
+
+
+def judge_boundary(
+    node: AST,
+    scope: Scope,
+    *,
+    role: ProjectRole | None = None,
+) -> Iterator[Finding]:
+    match node:
         case Call(func=runner) if (
             supplied_work(node)
             and reference(runner, bindings=scope.bindings) == ASYNC_TERMINAL
@@ -657,7 +697,55 @@ def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
                 message="`std.runtime.run_async` accepts configuration options only",
                 guide=HOST_ENTRY,
             )
+        case _ if role == "runtime":
+            return
+        case Import() | ImportFrom() if imports_validation(node):
+            found = guided_finding(
+                node,
+                rule=STD_CODECS,
+                message="direct Pydantic imports bypass std codecs",
+                guide=CODECS,
+            )
+        case Call(func=runner) if (
+            supplied_work(node)
+            and reference(runner, bindings=scope.bindings) == SYNC_TERMINAL
+        ):
+            found = guided_finding(
+                node,
+                rule=RUN_TERMINAL,
+                message="the final pipeline step passes work to `run`",
+                guide=TERMINAL,
+            )
+        case Compare(left=runner, ops=[Lt()]) if terminal_name(
+            runner, bindings=scope.bindings
+        ) in {SYNC_TERMINAL, ASYNC_TERMINAL}:
+            found = guided_finding(
+                node,
+                rule=RUN_TERMINAL,
+                message="put the runtime terminal after the pipeline",
+                guide=TERMINAL,
+            )
         case _:
+            return
+    yield replace(found, item=item_at(scope.names))
+
+
+def judge_runtime(
+    node: AST,
+    scope: Scope,
+    *,
+    role: ProjectRole | None,
+) -> Iterator[Finding]:
+    match node:
+        case Call() | Compare() if message := nested_entry(node, scope=scope):
+            found = guided_finding(
+                node,
+                rule=NESTED_EFFECT_RUN,
+                message=message,
+                guide=COMPOSE,
+            )
+        case _:
+            yield from judge_boundary(node, scope, role=role)
             return
     yield replace(found, item=item_at(scope.names))
 

@@ -254,7 +254,7 @@ def test_unreadable_document_has_no_digest_and_fails_the_check(
     check = repository_check("doc-links", given)
     grain = check.units.grain
     assert isinstance(grain, ProjectedPart)
-    assert runtime.run(grain.digest()) == Ok(None)
+    assert (grain.digest() > runtime.run) == Ok(None)
     result = ran(check, given=given)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None

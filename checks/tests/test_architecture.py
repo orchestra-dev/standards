@@ -29,9 +29,9 @@ def test_architecture_draws_importer_to_imported_and_collapses_core(
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example_app"\n',
     )
-    first = runtime.run(diagram(tmp_path))
+    first = diagram(tmp_path) > runtime.run
     assert isinstance(first, Ok)
-    assert first == runtime.run(diagram(tmp_path))
+    assert first == (diagram(tmp_path) > runtime.run)
     assert "subgraph interfaces" in first.value
     assert "subgraph application" in first.value
     assert (
@@ -49,7 +49,7 @@ def test_architecture_requires_a_valid_root_package(tmp_path: Path) -> None:
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example.invalid"\n'
     )
-    assert runtime.run(diagram(tmp_path)) == Err(
+    assert (diagram(tmp_path) > runtime.run) == Err(
         Malformed(
             message="architecture requires [tool.importlinter] root_package"
         )
@@ -63,7 +63,7 @@ def test_architecture_reports_a_sources_syntax_error(tmp_path: Path) -> None:
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example_app"\n'
     )
-    match runtime.run(diagram(tmp_path)):
+    match diagram(tmp_path) > runtime.run:
         case Err(Malformed(message=message)):
             assert message.startswith(
                 "architecture could not scan example_app:"
@@ -86,7 +86,7 @@ def test_a_broken_source_link_is_reported_before_trying_another_root(
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.importlinter]\nroot_package = "example"\n'
     )
-    match runtime.run(diagram(tmp_path)):
+    match diagram(tmp_path) > runtime.run:
         case Err(Malformed(message=message)):
             assert str(marker) in message
         case _:

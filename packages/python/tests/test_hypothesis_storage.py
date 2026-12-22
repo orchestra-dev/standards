@@ -44,7 +44,7 @@ def test_storage_is_private_to_the_tree_and_released_after_the_run(
         ),
     )
     work = observed(tree)
-    result = run(work, core_limit=1)
+    result = work > run(core_limit=1)
     assert isinstance(result, Ok)
     assert not result.value.exists()
     assert tmp_path.is_dir()

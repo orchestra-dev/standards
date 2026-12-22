@@ -839,7 +839,7 @@ def over(log: Path, *, seconds: float, told: str, timing: Timing) -> Ran:
 
 def noted(log: Path, *, line: str) -> None:
     append = f"{line}\n" >> std.files.write(str, mode="append") >> log
-    raised(runtime.run(append, core_limit=1))
+    raised(append > runtime.run(core_limit=1))
 
 
 def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:

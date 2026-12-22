@@ -62,7 +62,7 @@ reverse!(North, East, South);
     assert "lib.rs:28" in message
 
     inspection = analysed(real(tmp_path, tools=SUBPROCESSES))
-    result = ok(runtime.run(inspection, core_limit=1))
+    result = ok(inspection > runtime.run(core_limit=1))
     assert isinstance(result, FrozenList)
     assert all(
         finding.rule != "enum-pair"
@@ -74,7 +74,7 @@ reverse!(North, East, South);
 def pair_messages(project: Path) -> Iterator[str]:
     given = real(project, tools=SUBPROCESSES)
     inventory = analysed(given, mode=AnalysisMode.INVENTORY)
-    reports = ok(runtime.run(inventory, core_limit=1))
+    reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     assert (given.logs / "inventory.json").is_file()
     return (

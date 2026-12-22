@@ -10,7 +10,7 @@ lazy from std.effect import Effect, Scope
 
 
 def completed[T](work: Effect[T, Never, Scope | Environment]) -> T:
-    return value(runtime.run(work, core_limit=1))
+    return value(work > runtime.run(core_limit=1))
 
 
 def scratch_directory(

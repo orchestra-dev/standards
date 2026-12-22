@@ -15,7 +15,7 @@ from librarian.shell.application import (
     share_run,
 )
 from librarian.shell.interfaces.recorder import start_recording
-from pydantic import TypeAdapter
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
 from std.result import catching, raised
@@ -131,14 +131,10 @@ def recorded_cases(
 @catching(OSError, TypeError, ValueError)
 def write_recording(path: Path, *, document: TestRecording) -> None:
     raised(
-        run(
-            (
-                TypeAdapter(TestRecording).dump_json(document)
-                >> std.files.write(bytes)
-                >> path
-            ),
-            core_limit=1,
-        )
+        document
+        >> std.files.write(Json(TestRecording, preserve_type=False))
+        >> path
+        > run(core_limit=1)
     )
 
 

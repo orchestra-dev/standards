@@ -56,7 +56,7 @@ def folder(path: PurePosixPath) -> PurePosixPath:
 
 
 @final
-@record
+@record(unknown="ignore")
 class TargetPayload:
     name: str | None = None
     src_path: PurePosixPath
@@ -64,25 +64,25 @@ class TargetPayload:
 
 
 @final
-@record
+@record(unknown="ignore")
 class CargoDependency:
     path: PurePosixPath | None = None
 
 
 @final
-@record
+@record(unknown="ignore")
 class StandardsMetadata:
     layer: FrozenJsonValue = None
 
 
 @final
-@record
+@record(unknown="ignore")
 class PackageMetadata:
     standards: StandardsMetadata = StandardsMetadata()
 
 
 @final
-@record
+@record(unknown="ignore")
 class PackagePayload:
     name: str
     manifest_path: PurePosixPath
@@ -93,7 +93,7 @@ class PackagePayload:
 
 
 @final
-@record
+@record(unknown="ignore")
 class MetadataPayload:
     workspace_root: str = ""
     target_directory: str | None = None

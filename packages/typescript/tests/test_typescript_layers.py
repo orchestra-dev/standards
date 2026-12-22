@@ -1,12 +1,11 @@
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Annotated, Final, TypedDict
+from typing import Final, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.globs import Glob, declared_globs, parse_glob
+from checks.base.globs import Glob, declared_globs
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
-from pydantic import BeforeValidator
 from standards_testkit.helpers import (
     decode_json,
     entry,
@@ -21,6 +20,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.schema import TextForm
 
 from standards_typescript.languages.typescript import oxlint_templates
 from standards_typescript.rules import layering
@@ -197,18 +197,15 @@ ImportRules: Final = TypedDict(
 )
 
 
-type ConfigGlob = Annotated[Glob, BeforeValidator(parse_glob)]
-
-
 class ImportOverride(TypedDict, extra_items=JsonValue):
-    files: FrozenList[ConfigGlob]
-    excludeFiles: FrozenList[ConfigGlob]
+    files: FrozenList[TextForm[Glob]]
+    excludeFiles: FrozenList[TextForm[Glob]]
     rules: ImportRules
 
 
 class UiOverride(TypedDict, extra_items=JsonValue):
-    files: FrozenList[ConfigGlob]
-    excludeFiles: FrozenList[ConfigGlob]
+    files: FrozenList[TextForm[Glob]]
+    excludeFiles: FrozenList[TextForm[Glob]]
     rules: FrozenOrderedDict[str, FrozenList[JsonValue]]
 
 

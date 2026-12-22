@@ -85,8 +85,8 @@ def inventory_libraries(
 
 
 def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
-    match runtime.run(
-        analysed(context, mode=AnalysisMode.INVENTORY), core_limit=1
+    match analysed(context, mode=AnalysisMode.INVENTORY) > runtime.run(
+        core_limit=1
     ):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
@@ -94,7 +94,9 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
             return verdict
         case _:
             pass
-    match inventory := runtime.run(inventory_libraries(context), core_limit=1):
+    match inventory := (
+        inventory_libraries(context) > runtime.run(core_limit=1)
+    ):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(reports):

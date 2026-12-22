@@ -205,7 +205,7 @@ def accepted_sha(shell: Shell, *, head: Commit, repo: Repository) -> str | None:
         raise BaselineError(
             message="missing GITHUB_EVENT_PATH; fix: verify in the GitHub Actions checkout"
         )
-    raw = raised(run((Path(event_path) >> std.files.read(bytes)), core_limit=1))
+    raw = raised(Path(event_path) >> std.files.read(bytes) > run(core_limit=1))
     payload = raw.decode()
     if event == "merge_group":
         group = parsed(
@@ -388,8 +388,9 @@ def compared(trees: Trees, *, root: Path) -> Iterator[str]:
 def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
     candidate = file(tree, path=path)
     current = root / path
-    match result := run(
-        current >> std.files.file_stat(follow_symlinks=False), core_limit=1
+    match result := (
+        current >> std.files.file_stat(follow_symlinks=False)
+        > run(core_limit=1)
     ):
         case Err(FileNotFoundError() | NotADirectoryError()):
             return candidate is None
@@ -397,9 +398,7 @@ def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
             return (
                 candidate is not None
                 and S_ISREG(info.st_mode)
-                and raised(
-                    run((current >> std.files.read(bytes)), core_limit=1)
-                )
+                and raised(current >> std.files.read(bytes) > run(core_limit=1))
                 == candidate.data
             )
         case Err(problem):
@@ -428,10 +427,10 @@ def candidate_inputs(
 
 def uncommitted_declarations(folder: Path) -> FrozenList[str]:
     config = folder / CHECKS_TOML
-    match result := run(config >> file_kind, core_limit=1):
+    match result := (config >> file_kind > run(core_limit=1)):
         case Ok(FileKind.REGULAR):
             contents = raised(
-                run((config >> std.files.read(bytes)), core_limit=1)
+                config >> std.files.read(bytes) > run(core_limit=1)
             )
             return uncommitted_problem(contents.decode())
         case Err(FileNotFoundError() | NotADirectoryError()) | Ok():
