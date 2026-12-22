@@ -42,6 +42,9 @@ each site. Run the full inventory to include the `model-` review candidates.
 
 | Inventory check | Evidence to inspect |
 | --- | --- |
+| `model-ordered-priority` | An unguarded tuple match picks the first of at least three `contains` calls on one binding with distinct unit variants. Check for simultaneous actions and effects before using an ordered search. |
+| `model-shared-progression` | Two variants of one enum repeat the same chain through at least three named steps of an inner enum in a single match. Review the common progression and the distinct completions. |
+| `model-traversal` | A constant ending in `_ORDER` omits or repeats a member. Check whether it promises a full traversal, a subset or a repeating schedule. |
 | `model-keyed-record` | One function reads two map fields of the same owner with the same key binding. Review whether the values describe one configuration. |
 | `model-split-choice` | Different methods of one enum supply arguments to one call |
 | `model-parallel-sequences` | A record contains multiple growable lists |
@@ -64,7 +67,8 @@ and permits equal-length arrays and `Option::zip`.
 
 | Check | Evidence |
 | --- | --- |
-| `explicit-mapping` | A quantity supplies the index for `ALL.get(usize::from(value.get())).copied().unwrap_or(default)`. The local constant lists every unit variant exactly once. |
+| `exhaustive-traversal` | A constant named `ALL` or beginning with `ALL_BY_` omits or repeats a member of a closed unit enum. Check the evaluated array or slice against the variants, independent of order. |
+| `explicit-mapping` | A quantity supplies the index for `ALL.get(usize::from(value.get())).copied().unwrap_or(default)`. The local `ALL` or `ALL_BY_` list contains every unit variant once. |
 | `shared-payload` | An unguarded arm binds all the same named fields in two variants and uses the standard `matches!` to test one of them again on the same immutable input. |
 | `select-before-call` | Every unguarded arm calls the same method with the same generic arguments on one mutable receiver. One argument varies between literals, named constants or unit variants. Other arguments are identical constants or local bindings. |
 | `domain-arithmetic` | A method or qualified call to a standard local `Add` or `Sub` implementation, or multiplication, division, remainder or arithmetic assignment on that same ordered pair of concrete local operand types |
@@ -78,6 +82,11 @@ and permits equal-length arrays and `Option::zip`.
 | `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+Traversal checks use compiler values for non-generic constants, including
+associated constants, aliases and repeated elements. Use a separate test
+for generic or unevaluated lists, payload variants, open enums, other names
+and runtime construction. Verify the promised order independently.
 
 Inspect guards first, ambiguous declarations next and ordered collections last.
 The sequence inventory includes loops over vector fields, regardless of field name.

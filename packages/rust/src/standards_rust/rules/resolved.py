@@ -33,6 +33,18 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("model-ordered-priority"): Guided(
+        note="When the first eligible row wins, put keys and actions in priority order and select the first match. Keep separate steps when several actions can run or checking a key has effects.",
+        topic=Topic.CONTROL_FLOW,
+    ),
+    RuleId("model-shared-progression"): Guided(
+        note="When states share a progression, define the next step on the sequence type. Let each enclosing state decide what completion means. Preserve distinct paths that skip or reverse steps.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("exhaustive-traversal"): Guided(
+        note="Derive an exhaustive traversal from the type or verify that every member occurs once. The compiler checks unit enum lists named `ALL` or `ALL_BY_…`. Test meaningful order independently. Keep intentional subsets and repeating schedules separate.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("explicit-mapping"): Guided(
         note="Map a quantity to a different concept with an explicit match or a table named for the relationship. Use a list of all variants for traversal or for an actual position.",
         topic=Topic.CONTROL_FLOW,
@@ -99,6 +111,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "exhaustive-traversal",
     "explicit-mapping",
     "shared-payload",
     "select-before-call",

@@ -4,10 +4,9 @@ use rustc_hir::{
 };
 use rustc_middle::ty::{self, AdtDef};
 use rustc_span::{Symbol, sym};
-use std::collections::HashSet;
 
 use crate::analysis::Body;
-use crate::enums::{grouped, unit_enum, variant};
+use crate::enums::unit_enum;
 
 fn all_cases<'tcx>(
     body: &Body<'_, 'tcx>,
@@ -23,29 +22,18 @@ fn all_cases<'tcx>(
     else {
         return None;
     };
-    if tcx.item_name(id).as_str() != "ALL" {
+    if !crate::traversal::exhaustive(tcx.item_name(id).as_str())
+        || !id.is_local()
+        || output.variants().len() < 2
+    {
         return None;
     }
-    let source = tcx.hir_maybe_body_owned_by(id.as_local()?)?;
-    let ExprKind::Array(rows) = grouped(source.value).peel_borrows().kind
-    else {
-        return None;
-    };
-    if rows.len() != output.variants().len() || rows.len() < 2 {
-        return None;
+    let coverage = crate::traversal::coverage(tcx, id)?;
+    if coverage.adt == output && coverage.errors.is_empty() {
+        Some(())
+    } else {
+        None
     }
-    let checked = tcx.typeck_body(source.id());
-    let mut seen = HashSet::new();
-    for row in rows {
-        let ExprKind::Path(ref row_path) = row.kind else {
-            return None;
-        };
-        let resolved = checked.qpath_res(row_path, row.hir_id);
-        if !seen.insert(variant(tcx, output, resolved)?) {
-            return None;
-        }
-    }
-    Some(())
 }
 
 fn quantity<'tcx>(
@@ -103,6 +91,6 @@ pub(crate) fn expression<'tcx>(
         && all_cases(body, body.initialized(table), output).is_some()
     {
         let name = tcx.item_name(output.did());
-        body.record(expr.span, "explicit-mapping", format!("Indexing ALL makes the mapping from {input} depend on the order and count of {name} variants. Match the quantity or name a table for this mapping"));
+        body.record(expr.span, "explicit-mapping", format!("Indexing the exhaustive list makes the mapping from {input} depend on the order and count of {name} variants. Match the quantity or name a table for this mapping"));
     }
 }

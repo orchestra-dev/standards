@@ -94,6 +94,83 @@ A shared key alone gives no reason to combine independently owned maps.
 Check independent overrides and the encoded identity of saved rules.
 When storage has its own contract, a method can return the selected record.
 
+### Put first-match priority in the data
+
+When the first eligible row wins, put the input and action together
+in priority order. Use one search. Each row below binds a key to an action.
+
+```rust
+const PRIORITY: &[Binding] = &[
+    bind(Key::Accept, Action::Choose),
+    bind(Key::Up, Action::Move(Step::Up)),
+    bind(Key::Down, Action::Move(Step::Down)),
+    bind(Key::Cancel, Action::Back),
+];
+
+PRIORITY.iter()
+    .find(|row| pressed.contains(row.key))
+    .map(|row| row.action)
+    .unwrap_or(Action::Idle)
+```
+
+Press Accept and Up together and check that only Choose runs. Also test
+no eligible keys. Keep separate steps in a menu that moves before choosing
+the new item. A search stops early, so check that later tests have no
+required effects.
+
+### Let a sequence own its progression
+
+When several states advance through the same steps, give the step type
+one successor operation. Let each state choose its outcome at the end.
+
+```rust
+impl Step {
+    const fn next(self) -> Option<Self> {
+        match self {
+            Self::First => Some(Self::Middle),
+            Self::Middle => Some(Self::Last),
+            Self::Last => None,
+        }
+    }
+}
+
+match motion {
+    Motion::Rising(s) => s.next().map(Motion::Rising).unwrap_or(Motion::High),
+    Motion::Falling(s) => s.next().map(Motion::Falling).unwrap_or(Motion::Low),
+    Motion::High | Motion::Low => motion,
+}
+```
+
+Check an intermediate step and each distinct completion. Keep separate
+paths when a state skips or reverses steps or depends on another input.
+
+### Verify complete traversals
+
+When a traversal promises every member exactly once, derive the members
+from the closed type or verify coverage and uniqueness. A fixed length
+alone still allows a duplicate to replace a missing member. Use `ALL` or
+a name such as `ALL_BY_TURN` for a complete list of unit variants.
+
+```rust
+impl Group {
+    const ALL_BY_TURN: [Self; 3] = [Self::Main, Self::Side, Self::Last];
+}
+```
+
+For other representations, compare the list with an independent enumeration
+of the type. A derived `enum_map::Enum` implementation provides every key for this test.
+
+```rust
+let order = Group::IN_TURN_ORDER;
+let members = EnumMap::<Group, ()>::default();
+assert_eq!(order.len(), members.len());
+assert!(members.iter().all(|(key, ())| order.contains(&key)));
+```
+
+Check meaningful order separately. Swapping two groups preserves coverage
+and can change which group takes the last free resource. Keep deliberate
+subsets and schedules with repeated turns under their own names.
+
 ## Data and tests
 
 4. A test promising a sequence must decode a nonempty sequence of paired

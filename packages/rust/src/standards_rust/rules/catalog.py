@@ -66,6 +66,10 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="exhaustive-traversal",
+            statement="A complete traversal visits every member of a closed set exactly once.",
+        ),
+        Rule(
             kind="explicit-mapping",
             statement="An explicit match or a dedicated table maps a quantity to a different concept.",
         ),

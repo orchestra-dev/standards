@@ -22,11 +22,14 @@ mod numeric;
 mod operations;
 mod ordinals;
 mod payload;
+mod priority;
+mod progression;
 mod selection;
 mod sequences;
 mod serialized;
 mod storage;
 mod traits;
+mod traversal;
 mod wire;
 
 use std::{

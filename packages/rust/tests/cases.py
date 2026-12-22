@@ -315,6 +315,11 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
+        "exhaustive-traversal",
+        before="pub const ALL: [Key; 2] = [Key::A, Key::A];\npub enum Key { A, B }",
+        after="pub const ALL: [Key; 2] = [Key::B, Key::A];\npub enum Key { A, B }",
+    ),
+    *compiled_pair(
         "explicit-mapping",
         before="pub fn pace(n: Load) -> Pace { Pace::ALL.get(usize::from(n.get())).copied().unwrap_or(Pace::Walk) }\nstruct Load(u8); impl Load { fn get(self) -> u8 { self.0 } } #[derive(Clone, Copy)] enum Pace { Rest, Walk } impl Pace { const ALL: [Self; 2] = [Self::Rest, Self::Walk]; }",
         after="pub fn pace(n: Load) -> Pace { match n.get() { 0 => Pace::Rest, _ => Pace::Walk } }\nstruct Load(u8); impl Load { fn get(self) -> u8 { self.0 } } enum Pace { Rest, Walk }",

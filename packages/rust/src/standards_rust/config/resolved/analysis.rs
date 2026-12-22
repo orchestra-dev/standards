@@ -184,6 +184,7 @@ pub(crate) fn inspect(
             analysis: &mut analysis,
         };
         traits::body(&mut scan, owner);
+        crate::traversal::declaration(&mut scan);
         scan.visit_body(body);
     }
     Ok(Report {
@@ -388,6 +389,8 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::payload::expression(self, expr);
         if self.analysis.mode == Mode::Inventory {
             crate::keyed::expression(self, expr);
+            crate::priority::expression(self, expr);
+            crate::progression::expression(self, expr);
         }
         capabilities::expression(self, expr);
         storage::expression(self, expr);
