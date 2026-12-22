@@ -22,6 +22,8 @@ DIRECT_IO: Final = RuleId("direct-io")
 MCP_RUNTIME_ENTRY: Final = RuleId("mcp-runtime-entry")
 NESTED_CALLS: Final = RuleId("nested-calls")
 NESTED_EFFECT_RUN: Final = RuleId("nested-effect-run")
+STD_CODECS: Final = RuleId("std-codecs")
+RUN_TERMINAL: Final = RuleId("run-terminal")
 RUN_ASYNC_ARGUMENT: Final = RuleId("run-async-argument")
 THREAD_DISPATCH: Final = RuleId("asyncio-to-thread")
 ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
@@ -160,6 +162,8 @@ def python_rule_is_known(rule: str, *, defined: Iterable[RuleKey]) -> bool:
                     DIRECT_IO,
                     NESTED_EFFECT_RUN,
                     RUN_ASYNC_ARGUMENT,
+                    RUN_TERMINAL,
+                    STD_CODECS,
                     THREAD_DISPATCH,
                     EFFECTS_ARE_COLLABORATORS,
                     IMPORT_THE_NAME,

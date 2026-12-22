@@ -45,7 +45,9 @@ def module_report(arguments: OrderedSequence[str]) -> int:
     options = parser.parse(arguments)
     if options.min_children < MIN_CHILDREN:
         parser.program.error("--min-children must be at least 2")
-    match outcome := run(modules.project_report(options.project), core_limit=1):
+    match outcome := (
+        modules.project_report(options.project) > run(core_limit=1)
+    ):
         case Err(error):
             _ = sys.stderr.write(f"{error}\n")
             return 2
@@ -127,7 +129,7 @@ def run_inventory(arguments: OrderedSequence[str]) -> int:
         case _:
             pins = pinned.value
     work = inventory(request, home=home, pins=pins, tracer=printed())
-    match run(work, core_limit=1):
+    match work > run(core_limit=1):
         case Err(error):
             _ = sys.stderr.write(f"{error.message}\n")
             return 2

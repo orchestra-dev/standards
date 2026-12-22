@@ -1,8 +1,10 @@
 from typing import Final, final
 lazy from pathlib import Path
 
+from librarian.core import outcomes
+from librarian.core.receipts import Coverage, Receipt
 from std.codec import Json
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Steps, do
 lazy from std.schema import Malformed
@@ -14,25 +16,16 @@ IMPORTED: Final = "STANDARDS_VERIFIED_RECEIPT"
 
 @final
 @record
-class Checkout:
-    commit: str
-    tree: str
-    index: str
-
-
-@final
-@record
-class Receipt:
-    run: str
-    checkout: Checkout
-    executions: FrozenList[str]
+class Expected:
+    coverage: Coverage
+    audited: FrozenList[str]
 
 
 @final
 @record
 class Evidence:
     receipt: Receipt
-    keys: FrozenList[str]
+    passes: FrozenOrderedDict[str, outcomes.Evidence]
 
 
 @do

@@ -163,7 +163,7 @@ def issued(shell: Shell, *, command: options.Brief) -> Steps[None, Malformed]:
 
 
 def written(shell: Shell, *, command: options.Brief) -> int:
-    match run(issued(shell, command=command), core_limit=1):
+    match issued(shell, command=command) > run(core_limit=1):
         case Err(problem):
             _ = shell.tell(f"checks brief: {problem.message}\n")
             return 2

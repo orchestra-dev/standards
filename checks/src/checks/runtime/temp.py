@@ -60,12 +60,12 @@ def base_of(environment: OrderedMapping[str, str]) -> Path:
 
 def retained_logs(*, base: Path | None, prefix: str) -> Path:
     allocate = allocate_directory(prefix=prefix, inside=base)
-    return raised(run(allocate, core_limit=1))
+    return raised(allocate > run(core_limit=1))
 
 
 def made(base: Path) -> RunRoot:
     folder = retained_logs(prefix=f"{PREFIX}{getpid()}-", base=base)
-    root = RunRoot(folder=folder, temp=folder / TEMP)
+    root = RunRoot(run=folder.name, folder=folder, temp=folder / TEMP)
     root.temp.mkdir()
     return root
 

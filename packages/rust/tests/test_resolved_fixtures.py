@@ -511,14 +511,14 @@ def test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file(
     _ = (evidence / "b.json").write_text('{"id":1}')
     given = shells.context(tmp_path, logs=tmp_path)
     inventory = tmp_path / "inventory.json"
-    assert runtime.run(
-        inventory_written(given, scratch=tmp_path), core_limit=1
+    assert (
+        inventory_written(given, scratch=tmp_path) > runtime.run(core_limit=1)
     ) == Ok(None)
     before = inventory.read_text()
     assert before == '[{"id":1},{"id":2}]'
     _ = (evidence / "c.json").write_text("{")
-    result = runtime.run(
-        inventory_written(given, scratch=tmp_path), core_limit=1
+    result = inventory_written(given, scratch=tmp_path) > runtime.run(
+        core_limit=1
     )
     assert isinstance(result, Err)
     assert isinstance(result.error, Malformed)

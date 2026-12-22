@@ -5,8 +5,14 @@ from typing import Final
 
 import pygit2
 import pytest
+from librarian.core.receipts import Receipt
 from standards_testkit.helpers import GIT, decode_json
-from standards_testkit.runner import FakeLanguage, loadable, recorded_in
+from standards_testkit.runner import (
+    FakeLanguage,
+    controlled,
+    loadable,
+    recorded_in,
+)
 from standards_testkit.shells import (
     PINNED,
     cache_at,
@@ -20,17 +26,15 @@ from std.collections import FrozenList, FrozenOrderedDict
 from checks.cli import commanded
 from checks.plan import receipts
 from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.plan.units import PerRule, Units
+from checks.plan.units import PerRule, PerTest, Units
 lazy from checks.plan.host import Shell
 
 PART: Final = '[[part]]\nlanguage = "python"\npath = "."\ntest-env = ["MODE"]\n'
 
 
-def evidence(supplied: Shell) -> receipts.Receipt:
+def evidence(supplied: Shell) -> Receipt:
     folder = Path(pygit2.Repository(supplied.folder).path)
-    return decode_json(
-        (folder / receipts.RECEIPT).read_text(), schema=receipts.Receipt
-    )
+    return decode_json((folder / receipts.RECEIPT).read_text(), schema=Receipt)
 
 
 def example(folder: Path) -> Shell:
@@ -91,7 +95,7 @@ def test_a_receipt_verifies_the_last_full_run_without_ever_skipping_execution(
     assert commanded(supplied, given=("verify",)) == 1
     assert commanded(supplied, given=("run",)) == 0
     first = evidence(supplied)
-    assert len(first.executions) == 2
+    assert len(first.coverage.executions) == 2
     assert not recorded_in(supplied.folder)
     assert commanded(supplied, given=("verify",)) == 0
     assert evidence(supplied) == first
@@ -215,7 +219,7 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
         languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
     )
     assert commanded(scan, given=("run",)) == 0
-    (stamp,) = evidence(scan).executions
+    (stamp,) = evidence(scan).coverage.executions
     assert stamp
     _ = (base / "tests/sample-test.yml").write_text("invalid: []\n")
     assert commanded(scan, given=("verify",)) == 0
@@ -227,3 +231,90 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
         _ = path.write_text(original)
         assert commanded(scan, given=("verify",)) == 0
     assert (tmp_path / "executed").read_text() == "lint\n"
+
+
+def configured(supplied: Shell, *checks: Check) -> Shell:
+    fake = FakeLanguage(declared=FrozenList(checks))
+    return replace(
+        supplied,
+        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+    )
+
+
+def test_verification_rejects_receipt_entries_for_removed_checks(
+    tmp_path: Path,
+) -> None:
+    supplied = example(tmp_path)
+    assert commanded(supplied, given=("run",)) == 0
+    lint = Check(
+        name="lint",
+        run=Command(argv=FrozenList(("lint",))),
+        checkers=FrozenList(),
+    )
+    assert commanded(configured(supplied, lint), given=("verify",)) == 1
+    assert commanded(supplied, given=("verify",)) == 0
+    assert (tmp_path / "executed").read_text() == "lint\ntest\n"
+
+
+def test_duplicate_definitions_cannot_erase_a_selected_check(
+    tmp_path: Path,
+) -> None:
+    supplied = example(tmp_path)
+    lint = Check(
+        name="lint",
+        run=Command(argv=FrozenList(("lint",))),
+        checkers=FrozenList(),
+    )
+    duplicate = configured(supplied, lint, lint)
+    assert commanded(duplicate, given=("run",)) == 2
+    assert commanded(duplicate, given=("verify",)) == 2
+    assert not (tmp_path / "executed").exists()
+
+
+def test_a_missing_rule_definition_blocks_execution_and_verification(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    supplied = example(tmp_path)
+
+    def rules() -> FrozenOrderedDict[str, PurePosixPath]:
+        return FrozenOrderedDict.of({
+            "missing": PurePosixPath(tmp_path / "missing.yml")
+        })
+
+    check = Check(
+        name="rules",
+        run=Command(argv=FrozenList(("lint",))),
+        checkers=FrozenList(),
+        units=Units(grain=PerRule(rules=rules)),
+    )
+    scan = configured(supplied, check)
+    assert commanded(scan, given=("run",)) == 2
+    assert commanded(scan, given=("verify",)) == 2
+    assert "missing.yml" in capsys.readouterr().err
+    assert not (tmp_path / "executed").exists()
+
+
+def test_a_receipt_cannot_drop_a_reusable_check_from_a_mixed_plan(
+    tmp_path: Path,
+) -> None:
+    supplied = replace(example(tmp_path), profile=controlled("checks.toml"))
+    lint = Check(
+        name="lint",
+        run=Command(argv=FrozenList(("lint",))),
+        checkers=FrozenList(),
+    )
+    test = Check(
+        name="test",
+        run=Command(argv=FrozenList(("test",))),
+        checkers=FrozenList(),
+        units=Units(grain=PerTest()),
+    )
+    mixed = configured(supplied, lint, test)
+    assert commanded(mixed, given=("run",)) == 0
+    proof = evidence(mixed)
+    assert len(proof.coverage.executions) == 1
+    assert len(proof.coverage.bindings) == 1
+    assert commanded(mixed, given=("verify",)) == 0
+    assert commanded(configured(supplied, test), given=("verify",)) == 1
+    assert (tmp_path / "executed").read_text() == "lint\ntest\n"

@@ -29,7 +29,7 @@ pub fn usual(value: u16) -> usize { usize::from(value) }
     )
     given = real(tmp_path, tools=SUBPROCESSES)
     inventory = analysed(given, mode=AnalysisMode.INVENTORY)
-    reports = ok(runtime.run(inventory, core_limit=1))
+    reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(
         (row.rule, row.site.line)
@@ -79,7 +79,7 @@ pub fn valid(row: Row, n: u8) -> bool {
     )
     given = real(tmp_path, tools=SUBPROCESSES)
     inventory = analysed(given, mode=AnalysisMode.INVENTORY)
-    reports = ok(runtime.run(inventory, core_limit=1))
+    reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(
         (row.rule, row.site.line)

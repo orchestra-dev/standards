@@ -339,11 +339,11 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         line=5,
     )
     scanned = scanned_sources(tmp_path)
-    assert ok(run(scanned, core_limit=1)) == (
+    assert ok(scanned > run(core_limit=1)) == (
         PurePosixPath("mutants/src/app.py"),
     )
     filtered = filtered_sources(tmp_path, findings=(rejection,))
-    assert ok(run(filtered, core_limit=1)) == MutantFilterCounts(
+    assert ok(filtered > run(core_limit=1)) == MutantFilterCounts(
         killed_by_types=1, same_bytecode=1, remaining=1
     )
     stored = meta.read_text(encoding="utf-8")

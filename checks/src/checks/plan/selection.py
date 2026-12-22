@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
-from librarian.core import outcomes, verification
+from librarian.core import execution, outcomes, verification
 from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
@@ -60,11 +60,14 @@ class Project:
     context: Context
 
 
+type Declaration = Check | CommandCheck
+
+
 @final
-@record
+@stateful
 class Evidence:
     part: Part
-    decisions: FrozenOrderedDict[str, FrozenList[verification.Decision]]
+    selections: FrozenOrderedDict[str, execution.Selection[Declaration]]
 
 
 @final
@@ -88,7 +91,7 @@ class Scoped:
 class Planned[T: (Check, CommandCheck)]:
     declared: T
     scopes: FrozenList[Scoped]
-    results: FrozenList[CheckResult]
+    results: OrderedSequence[CheckResult]
 
 
 @final
@@ -247,29 +250,52 @@ def presented[T: (Check, CommandCheck)](
             results=FrozenList(),
         )
     name = declared_name(language, check=check)
-    decisions = evidence.decisions.get(name, FrozenList())
-    kind: Kind = "command" if isinstance(check, CommandCheck) else "check"
+    match evidence.selections.get(name):
+        case None:
+            return Planned(
+                declared=check, scopes=FrozenList(), results=FrozenList()
+            )
+        case selected:
+            return presentation(
+                check, language=language, part=evidence.part, selection=selected
+            )
+
+
+def presentation[T: (Check, CommandCheck)](
+    check: T,
+    *,
+    language: str,
+    part: Part,
+    selection: execution.Selection[Declaration],
+) -> Planned[T]:
     return Planned(
         declared=check,
-        scopes=FrozenList(
-            Scoped(keyed=choice.item)
-            for choice in decisions
-            if isinstance(choice.result, verification.Execute)
-        ),
-        results=FrozenList(
-            CheckResult(
-                language=language,
-                kind=kind,
-                check=check.name,
-                scope=choice.item.scope,
-                keys=Scoped(keyed=choice.item).keys,
-                decision=decision,
-                findings=findings,
-            )
-            for choice in decisions
-            if (result := settled(choice, part=evidence.part))
-            for decision, findings in (result,)
-        ),
+        scopes=FrozenList(Scoped(keyed=item) for item in selection.pending),
+        results=settled_results(selection, language=language, part=part),
+    )
+
+
+def settled_results(
+    selection: execution.Selection[Declaration],
+    *,
+    language: str,
+    part: Part,
+) -> OrderedSequence[CheckResult]:
+    check = selection.check
+    kind: Kind = "command" if isinstance(check, CommandCheck) else "check"
+    return FrozenList(
+        CheckResult(
+            language=language,
+            kind=kind,
+            check=check.name,
+            scope=choice.item.scope,
+            keys=Scoped(keyed=choice.item).keys,
+            decision=decision,
+            findings=findings,
+        )
+        for choice in selection.settled
+        if (result := settled(choice, part=part))
+        for decision, findings in (result,)
     )
 
 

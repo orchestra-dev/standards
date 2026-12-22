@@ -9,6 +9,8 @@ from time import monotonic
 from typing import Final, Literal, assert_never
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
+from librarian.core.receipts import coverage
+from librarian.shell.execution import Output, Task
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     attest_plan,
@@ -40,7 +42,7 @@ from checks.plan.declaration import Context
 from checks.plan.host import Shell
 from checks.plan.package import Loader, Package, Run
 from checks.plan.parts import failures
-from checks.plan.selection import Selection, stages_of
+from checks.plan.selection import CommandMode, Mode, Selection, Stage, stages_of
 from checks.plan.tools import probed, unused_pins
 from checks.runtime import (
     baselines,
@@ -53,8 +55,8 @@ from checks.runtime import (
     receipts,
     runner,
 )
+from checks.runtime.cache import workers
 from checks.runtime.fixing import fixes
-from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
 from checks.runtime.installed_tools import (
     RUNTIME,
@@ -90,9 +92,7 @@ lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.host import NoteFailure
 lazy from checks.plan.parts import Part, Parts
-lazy from checks.plan.selection import CommandMode, Mode, Stage
 lazy from checks.runtime.fixing import Fixed
-lazy from checks.runtime.forks import Task
 lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude, Prepared
 
@@ -122,7 +122,7 @@ def host(shell: Shell, *, pins: Pins) -> Host:
         interpreter=interpreter(shell, pins=pins),
         profile=shell.profile,
         accepted=shell.accepted,
-        journal=shell.root.temp if shell.root is not None else None,
+        journal=shell.root,
         clock=shell.clock,
         write=shell.write,
         tell=shell.tell,
@@ -427,80 +427,24 @@ def every(
     mode: CommandMode,
     given: OrderedSequence[str],
 ) -> int:
-    before = receipts.started(shell) if mode == "run" else None
-    parts = declared_parts(shell, given=given)
+    ledger = receipts.runs(shell) if mode == "run" else None
+    before = ledger.start() if ledger is not None else None
+    placed = (
+        replace(shell, root=replace(shell.root, run=before.run))
+        if before is not None and shell.root is not None
+        else shell
+    )
+    parts = declared_parts(placed, given=given)
     if parts is None:
         return 2
-    status = ratcheted_checks(shell, mode=mode, parts=parts)
-    if status or before is None or given or shell.run_scope != "full":
+    status = ratcheted_checks(placed, mode=mode, parts=parts)
+    if status or before is None or given or placed.run_scope != "full":
         return status
     return receipts.finished(
         before,
-        shell=shell,
-        projects=((shell.folder / part.path).resolve() for part in parts),
+        shell=placed,
+        projects=((placed.folder / part.path).resolve() for part in parts),
         stages=stages_of(mode),
-    )
-
-
-def part_checked(
-    shell: Shell,
-    *,
-    mode: Mode,
-    stage: Stage,
-    pins: Pins,
-    part: Part,
-) -> int:
-    selection = Selection(
-        mode=mode,
-        checks=part.checks or None,
-        stage=stage,
-    )
-    return checked(part, selection=selection, shell=shell, pins=pins)
-
-
-def tasks_of(
-    mode: Mode,
-    *,
-    stage: Stage,
-    pins: Pins,
-    parts: Iterable[Part],
-) -> Iterator[tuple[str, Task]]:
-    return (
-        (
-            str(part.path),
-            partial(
-                part_checked,
-                mode=mode,
-                stage=stage,
-                pins=pins,
-                part=part,
-            ),
-        )
-        for part in parts
-    )
-
-
-def stage_checked(
-    mode: Mode,
-    *,
-    stage: Stage,
-    parts: OrderedSequence[Part],
-    shell: Shell,
-    pins: Pins,
-) -> OrderedMapping[str, int]:
-    others = FrozenList(part for part in parts if part.path.parts)
-    roots = FrozenList(part for part in parts if not part.path.parts)
-    statuses = FrozenOrderedDict(
-        done
-        for group in (others, roots)
-        for done in concurrently(
-            tasks_of(mode, stage=stage, pins=pins, parts=group),
-            shell=shell,
-        ).items()
-    )
-    return FrozenOrderedDict(
-        (path, statuses.get(path, UNFINISHED))
-        for path in (str(part.path) for part in parts)
     )
 
 
@@ -511,33 +455,23 @@ def staged(
     shell: Shell,
     pins: Pins,
 ) -> OrderedMapping[str, int]:
-    return stages_checked(
-        mode,
+    def part_checked(stage: Stage, output: Output, *, part: Part) -> int:
+        selection = Selection(
+            mode=mode, checks=part.checks or None, stage=stage
+        )
+        placed = replace(shell, write=output.write, tell=output.tell)
+        return checked(part, selection=selection, shell=placed, pins=pins)
+
+    tasks = FrozenOrderedDict[str, Task[Stage]](
+        (str(part.path), partial(part_checked, part=part)) for part in parts
+    )
+    return workers(shell.environment).run(
+        tasks,
         stages=stages_of(mode, scope=shell.run_scope),
-        parts=parts,
-        shell=shell,
-        pins=pins,
-    )
-
-
-def stages_checked(
-    mode: Mode,
-    *,
-    stages: OrderedSequence[Stage],
-    parts: OrderedSequence[Part],
-    shell: Shell,
-    pins: Pins,
-) -> OrderedMapping[str, int]:
-    if not stages:
-        return FrozenOrderedDict()
-    stage, *later = stages
-    statuses = stage_checked(
-        mode, stage=stage, parts=parts, shell=shell, pins=pins
-    )
-    if any(statuses.values()) or not later:
-        return statuses
-    return stages_checked(
-        mode, stages=FrozenList(later), parts=parts, shell=shell, pins=pins
+        output=Output(write=shell.write, tell=shell.tell),
+        last=FrozenOrderedSet(
+            str(part.path) for part in parts if not part.path.parts
+        ),
     )
 
 
@@ -565,8 +499,7 @@ def concluded(
     warmed(
         shell.folder,
         prepare=Warmup.REACHABILITY
-        if mode == "verify"
-        and sum(1 for part in parts if part.path.parts) > ALONE
+        if mode == "verify" and sum(1 for part in parts if part.path.parts) > 1
         else Warmup.INDEX,
     )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
@@ -760,13 +693,24 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
 
 def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
     proof = receipts.accepted(shell)
-    if proof is None or not proof.executions:
+    if proof is None or not proof.coverage.executions:
         return ratcheted_checks(shell, mode="verify", parts=parts)
     _ = shell.tell(
         f"checks verify: confirming fresh results from {proof.run} for tree {proof.checkout.tree}\n"
     )
-    placed = replace(shell, accepted=FrozenOrderedSet(proof.executions))
+    placed = replace(
+        shell, accepted=FrozenOrderedSet(proof.coverage.executions)
+    )
     status = ratcheted_checks(placed, mode="verify", parts=parts)
+    if not status and not receipts.matches(
+        proof,
+        shell=shell,
+        projects=((shell.folder / part.path).resolve() for part in parts),
+    ):
+        _ = shell.tell(
+            "checks verify: the receipt covers a different set of checks\n"
+        )
+        return 1
     if not status and receipts.accepted(shell) != proof:
         _ = shell.tell(
             "checks verify: execution receipt changed during verification\n"
@@ -917,12 +861,10 @@ def queue_concluded(
     warmed(
         shell.folder,
         prepare=Warmup.REACHABILITY
-        if sum(1 for part in parts if part.path.parts) > ALONE
+        if sum(1 for part in parts if part.path.parts) > 1
         else Warmup.INDEX,
     )
-    statuses = stage_checked(
-        "queue", stage="all", parts=parts, shell=shell, pins=pins
-    )
+    statuses = staged("queue", parts=parts, shell=shell, pins=pins)
     status = max(statuses.values(), default=0)
     if status:
         _ = shell.tell("checks verify: merge queue checks failed\n")
@@ -966,7 +908,7 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
         ),
     )
     work = skills.wanted(found, context=skills_context(shell, pins=pins))
-    match runtime.run(work, core_limit=1):
+    match work > runtime.run(core_limit=1):
         case Err(error):
             complain((f"checks skills: {error.message}",))
             return 2
@@ -1080,7 +1022,7 @@ def plan_for(
         shell.folder,
         prepare=(
             Warmup.REACHABILITY
-            if sum(1 for part in parts if part.path.parts) > ALONE
+            if sum(1 for part in parts if part.path.parts) > 1
             else Warmup.INDEX
         ),
     )
@@ -1114,11 +1056,10 @@ def attested_batches(
     trusted = attested(shell, plan=plan)
     if trusted is not None and verification is not None:
         queue_evidence.write_keys(verification, commit=commit, keys=checked)
-        queue_evidence.write_expected(
+        receipts.write_expected(
             verification,
-            executions=(
-                stamp for batch in planned for stamp in batch.executions
-            ),
+            audited=(key for batch in planned for key in batch.audited),
+            coverage=coverage(batch.coverage for batch in planned),
         )
     return trusted
 
@@ -1194,7 +1135,7 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
 
 
 def generated(shell: Shell, *, name: str) -> int:
-    match runtime.run(generate(shell.folder, name=name), core_limit=1):
+    match generate(shell.folder, name=name) > runtime.run(core_limit=1):
         case Err(error):
             _ = shell.tell(f"checks generate: {error.message}\n")
             return 1

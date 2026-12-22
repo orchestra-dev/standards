@@ -13,7 +13,6 @@ dependencies = [
     "markdown-it-py",
     "standards-cli",
     "std[shell,yaml]",
-    "pydantic>=2.13",
     "pygit2>=1.21.0",
     "tomli-w>=1.2",
     "psutil>=7.2.2",

@@ -7,10 +7,12 @@ lazy from collections.abc import Callable
 
 import pygit2
 import std.files
+from librarian.core import outcomes
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
+from librarian.core.receipts import Checkout, Receipt
 from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcomes_at
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
@@ -30,9 +32,8 @@ lazy from std.effect import Effect
 
 from checks.plan.queue import MAIN, SHA, ResolutionError
 from checks.plan.receipts import (
-    Checkout,
     Evidence,
-    Receipt,
+    Expected,
     artifact_name,
     evidence_text,
     expected,
@@ -198,25 +199,50 @@ def download(
     return Download(run=run_name(run.id, attempt=run.run_attempt), text=text)
 
 
+def eligible(
+    exported: Evidence,
+    *,
+    verification: OutcomePlan,
+    planned: Expected,
+) -> bool:
+    keys = FrozenOrderedSet(exported.passes)
+    audited = FrozenOrderedSet(planned.audited)
+    supplied = FrozenOrderedSet(
+        key
+        for key, evidence in exported.passes.items()
+        if evidence is outcomes.Evidence.PYTEST_READS
+    )
+    available = FrozenOrderedSet(verification.keys)
+    return (
+        FrozenList(exported.passes) == FrozenList(sorted(keys))
+        and audited <= available
+        and supplied == keys & audited
+        and keys <= available
+    )
+
+
 def accepted(
     text: str,
     *,
     verification: OutcomePlan,
     receipt: Receipt,
+    planned: Expected,
 ) -> Evidence:
-    passes = decode(text, Evidence)
-    keys = FrozenOrderedSet(passes.keys)
+    exported = decode(text, Evidence)
+    if not receipt.coverage.valid() or receipt.coverage != planned.coverage:
+        raise ResolutionError(
+            message="the queue receipt covers a different set of checks"
+        )
     if (
-        passes.receipt != receipt
+        exported.receipt != receipt
         or receipt.checkout.commit != verification.commit
-        or raised(evidence_text(passes)) != text
-        or passes.keys != FrozenList(sorted(keys))
-        or not keys <= FrozenOrderedSet(verification.keys)
+        or raised(evidence_text(exported)) != text
+        or not eligible(exported, verification=verification, planned=planned)
     ):
         raise ResolutionError(
             message="the queue receipt must match the successful run, landed tree and planned checks"
         )
-    return passes
+    return exported
 
 
 def stage(
@@ -242,26 +268,38 @@ def stage(
         )
     tree = str(head.tree_id)
     fresh = receipts.read(expected(verified))
+    planned = decode(fresh, Expected)
     source = download(
         HeadCommit(id=Commit(main.commit), tree_id=TreeId(tree)),
         repository=repository,
-        limit=len(plan_json(verification).encode()) + len(fresh.encode()) + 512,
+        limit=2 * len(plan_json(verification).encode())
+        + len(fresh.encode())
+        + 512,
         fetch=fetch,
     )
     receipt = Receipt(
         run=source.run,
         checkout=Checkout(commit=main.commit, tree=tree, index=tree),
-        executions=decode(fresh, FrozenList[str]),
+        coverage=planned.coverage,
     )
-    passes = accepted(source.text, verification=verification, receipt=receipt)
-    if not passes.keys:
+    evidence = accepted(
+        source.text, verification=verification, receipt=receipt, planned=planned
+    )
+    if not evidence.passes:
         return receipt
     observations = outcomes_at(
         repo, environment=FrozenOrderedDict.of({OUTCOME_SCOPE: "main"})
     )
-    passed = Observed(outcome=Passed(), commit=Commit(main.commit))
     observations.put(
-        FrozenOrderedDict((Key(key), passed) for key in passes.keys)
+        FrozenOrderedDict(
+            (
+                Key(key),
+                Observed(
+                    outcome=Passed(), commit=Commit(main.commit), evidence=proof
+                ),
+            )
+            for key, proof in evidence.passes.items()
+        )
     )
     return receipt
 
@@ -338,4 +376,4 @@ def import_passes(plan: Path, *, verified: Path, revision: str) -> None:
     )
     target = Path(workflow_value("GITHUB_OUTPUT"))
     text = f"receipt={receipts.rendered(receipt)}\n"
-    raised(run(text >> std.files.write(str, mode="append") >> target))
+    raised(text >> std.files.write(str, mode="append") >> target > run)

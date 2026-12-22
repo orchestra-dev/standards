@@ -3,7 +3,6 @@ from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterable
 
-from pydantic import with_config
 from std.codec import JsonValue, Recoverable, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
 
@@ -70,7 +69,6 @@ class ExceptionFields(TypedDict, total=False, extra_items=TomlValue):
     allowance: Recoverable[BaselineAllowance]
 
 
-@with_config(strict=True)
 class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
     exception: FrozenList[Recoverable[ExceptionFields]]
 
@@ -126,7 +124,6 @@ PartFields: Final = TypedDict(
 )
 
 
-@with_config(strict=True)
 class PartDocument(TypedDict, total=False, extra_items=TomlValue):
     part: FrozenList[Recoverable[PartFields]]
     specs: Recoverable[str]
@@ -193,7 +190,6 @@ class EndToEndFields(TypedDict, total=False, extra_items=TomlValue):
     path: Recoverable[str]
 
 
-@with_config(strict=True)
 class ChecksDocument(TypedDict, total=False, extra_items=TomlValue):
     check: FrozenList[Recoverable[CommandCheckFields]]
     e2e: FrozenList[Recoverable[EndToEndFields]]

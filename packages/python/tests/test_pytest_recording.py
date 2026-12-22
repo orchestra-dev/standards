@@ -167,7 +167,7 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
         ),
     )
     coverage = recorded_coverage(begun, candidates)
-    found = ok(run(coverage, core_limit=1))
+    found = ok(coverage > run(core_limit=1))
     assert found is not None
     assert found.profile == "standards-full"
     assert found.collected == FrozenOrderedSet((
@@ -183,7 +183,7 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
     after_edit = recorded_coverage(
         context(project, environment=environment), candidates
     )
-    assert ok(run(after_edit, core_limit=1)) is None
+    assert ok(after_edit > run(core_limit=1)) is None
 
 
 def write_nested_property(project: Path) -> None:

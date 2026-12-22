@@ -622,17 +622,17 @@ def test_nested_run_recognizes_only_the_std_runner_in_its_own_scope() -> None:
         "from std.runtime import run\n"
         "from std.result import do as collect\n"
         "def main():\n"
-        "    return run(work)\n"
+        "    return work > run\n"
         "@collect\n"
         "def gather():\n"
-        "    return run(work)\n"
+        "    return work > run\n"
         "@do\n"
         "def steps(run):\n"
         "    yield from run(work)\n"
-        "async def process(default=run(work)):\n"
+        "async def process(default=work > run):\n"
         "    def entry():\n"
-        "        return run(work)\n"
-        "    callback = lambda: run(work)\n"
+        "        return work > run\n"
+        "    callback = lambda: work > run\n"
         "    return service.run(work)\n"
         "async def shadowed():\n"
         "    from .runtime import run\n"
@@ -649,9 +649,9 @@ def test_effect_steps_still_need_an_async_body_for_direct_io() -> None:
         "def steps():\n"
         "    print('message')\n"
         "    yield from work\n"
-        "    return run(other)\n"
+        "    return other > run\n"
         "async def deliver():\n"
-        "    return run(work)\n"
+        "    return work > run\n"
     )
     exceptions = entry(SOURCE.as_posix(), rule="nested-effect-run") + (
         'names = ["app.shell.example.steps"]\n'
@@ -782,7 +782,6 @@ from std.result import catching
 async def callback():
     configured = enter(core_limit=1)
     await (work > enter)
-    await (enter < work)
     await (work > enter(core_limit=2))
     await (work > configured)
     await unrelated.enter(work)
@@ -993,6 +992,10 @@ def test_async_hosts_use_the_terminal_in_a_pipeline(operation: str) -> None:
     assert "await (work > run_async)" in found.message
     assert "await (work > run_async(core_limit=1))" in found.message
     assert "inside running work" not in found.message
+    (tested,) = checked(
+        source, path=PurePosixPath("tests/test_entry.py")
+    ).findings
+    assert tested.rule == found.rule
 
 
 def test_a_runtime_argument_finding_can_be_waived_for_one_callback() -> None:
@@ -1168,3 +1171,67 @@ def test_entered_owns_only_its_returned_resource() -> None:
     (unmanaged,) = checked(source, scope=RuleScope(role="runtime")).findings
     assert unmanaged.rule == "acquire-in-with"
     assert "pathlib.Path.open" in unmanaged.message
+
+
+@pytest.mark.parametrize(
+    "path", FrozenList((SOURCE, PurePosixPath("tests/test_inputs.py")))
+)
+@pytest.mark.parametrize(
+    "statement",
+    FrozenList((
+        "import os, pydantic as pd",
+        "from pydantic.v1 import Field as option",
+        "from pydantic_core import core_schema",
+        "import pydantic_core.core_schema",
+    )),
+)
+def test_only_std_imports_validation_implementations(
+    path: PurePosixPath,
+    statement: str,
+) -> None:
+    (found,) = checked(statement, path=path).findings
+    assert found.rule == "std-codecs"
+    assert "std.codec.Json" in found.message
+    assert not checked(
+        statement, path=path, scope=RuleScope(role="runtime")
+    ).findings
+
+
+def test_std_validates_dynamic_input_and_relative_imports_are_local() -> None:
+    text = """from .pydantic import Settings
+import pydantic_tools
+from std.codec import validated
+def read(raw: object):
+    return validated(raw, Settings)
+"""
+    assert not checked(text).findings
+
+
+@pytest.mark.parametrize(
+    "expression",
+    FrozenList((
+        "execute(work)",
+        "rt.run(found=work)",
+        "rt.run(data >> process, core_limit=1)",
+        "execute < work",
+        "rt.run(core_limit=1) < work",
+        "rt.run_async < work",
+    )),
+)
+def test_the_final_step_passes_work_to_the_runner(expression: str) -> None:
+    text = f"from std.runtime import run as execute\nfrom std import runtime as rt\nresult = {expression}\n"
+    (found,) = checked(text).findings
+    assert found.rule == "run-terminal"
+    assert "work > run" in found.message
+
+
+def test_configuring_a_terminal_does_not_execute_the_pipeline() -> None:
+    text = """from std.runtime import run as execute
+def launch(data):
+    return data >> process > execute(core_limit=1)
+def using_callback(execute, data):
+    return execute(data)
+"""
+    assert not checked(text).findings
+    (found,) = checked(text.replace("def launch", "async def launch")).findings
+    assert found.rule == "nested-effect-run"

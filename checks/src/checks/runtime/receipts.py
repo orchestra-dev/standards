@@ -1,97 +1,53 @@
+from functools import partial
 from pathlib import Path
-from typing import Final, final
-lazy from collections.abc import Iterable
+from typing import assert_never
+lazy from collections.abc import Iterable, Iterator
 
+import librarian.core.receipts
 import std.files
-from librarian.core.digests import content_digest
+from librarian.core.receipts import (
+    Checkout,
+    Coverage,
+    Receipt,
+    Refused,
+    Started,
+    Step,
+)
+from librarian.shell.execution import Runs
 from pygit2 import GitError
 from std import runtime
 from std.codec import Json
 from std.collections import FrozenList
-from std.record import record
 from std.result import Ok, catching, raised, value
 lazy from std.collections import OrderedSequence
 
-from checks.plan.receipts import CURRENT, IMPORTED, RECEIPT, Checkout, Receipt
+from checks.plan.receipts import CURRENT, IMPORTED, RECEIPT, Expected, expected
 from checks.runtime.git import repository, resolved, top, worktree
 lazy from checks.plan.host import Shell
 lazy from checks.plan.selection import Stage
-
-EXECUTIONS: Final = Json(FrozenList[str])
-
-
-@final
-@record
-class Started:
-    folder: Path
-    run: str
-    checkout: Checkout
 
 
 def rendered(proof: Receipt) -> str:
     return raised(Json(Receipt).render(proof))
 
 
-def saved(path: Path, *, text: str) -> None:
-    raised(
-        runtime.run(
-            text >> std.files.write(str, mode="replace") >> path, core_limit=1
-        )
-    )
-
-
 def read(path: Path) -> str:
-    match runtime.run(path >> std.files.read(str), core_limit=1):
+    match path >> std.files.read(str) > runtime.run(core_limit=1):
         case Ok(text):
             return text
         case _:
             return ""
 
 
-def journal(folder: Path, *, project: Path, stage: Stage) -> Path:
-    return (
-        folder
-        / f"executed-{content_digest(project.as_posix().encode())}-{stage}.json"
-    )
-
-
-def recorded(
-    folder: Path,
-    *,
-    project: Path,
-    stage: Stage,
-    executions: Iterable[str],
-) -> None:
-    path = journal(folder, project=project, stage=stage)
-    write_executions(path, executions=executions, mode="exclusive")
-
-
-def write_executions(
-    path: Path,
-    *,
-    executions: Iterable[str],
-    mode: std.files.WriteMode,
-) -> None:
-    stamps = FrozenList(executions)
-    publish = Ok(stamps) >> std.files.write(EXECUTIONS, mode=mode) >> path
-    raised(runtime.run(publish, core_limit=1))
-
-
-def collected(
-    folder: Path,
-    *,
+def steps(
     projects: Iterable[Path],
+    *,
     stages: OrderedSequence[Stage],
-) -> FrozenList[str]:
-    groups = FrozenList(
-        read(journal(folder, project=project, stage=stage))
+) -> Iterator[Step]:
+    return (
+        Step(project=project.as_posix(), stage=stage)
         for project in projects
         for stage in stages
-    )
-    return FrozenList(
-        sorted(
-            stamp for text in groups for stamp in raised(EXECUTIONS.parse(text))
-        )
     )
 
 
@@ -121,18 +77,57 @@ def current(folder: Path) -> Checkout | None:
     return value(checkout(folder) | Ok(None))
 
 
-def started(shell: Shell) -> Started | None:
-    match storage(shell.folder), shell.root:
-        case Path() as folder, root if root is not None:
-            name = root.folder.name
-            saved(folder / CURRENT, text=name)
-        case _:
-            return None
-    match current(shell.folder):
-        case Checkout() as before:
-            return Started(folder=folder, run=name, checkout=before)
-        case _:
-            return None
+def runs(shell: Shell) -> Runs | None:
+    if folder := storage(shell.folder):
+        return Runs(
+            current=folder / CURRENT,
+            receipt=folder / RECEIPT,
+            checkout=partial(current, shell.folder),
+        )
+    return None
+
+
+def write_expected(
+    path: Path,
+    *,
+    coverage: Coverage,
+    audited: Iterable[str],
+) -> None:
+    plan = Expected(
+        coverage=coverage,
+        audited=FrozenList(sorted(audited)),
+    )
+    publish = (
+        plan
+        >> std.files.write(Json(Expected), mode="replace")
+        >> expected(path)
+    )
+    raised(publish > runtime.run(core_limit=1))
+
+
+def projection(folder: Path, *, project: Path) -> Path:
+    step = Step(project=project.as_posix(), stage="verify")
+    return folder / step.identity()
+
+
+def matches(
+    proof: Receipt,
+    *,
+    shell: Shell,
+    projects: Iterable[Path],
+) -> bool:
+    if shell.root is None:
+        return False
+    paths = (
+        expected(projection(shell.root.temp, project=project))
+        for project in projects
+    )
+    plans = FrozenList(Json(Expected).parse(read(path)) for path in paths)
+    return all(
+        isinstance(plan, Ok) for plan in plans
+    ) and proof.coverage == librarian.core.receipts.coverage(
+        plan.value.coverage for plan in plans if isinstance(plan, Ok)
+    )
 
 
 def finished(
@@ -142,60 +137,44 @@ def finished(
     projects: Iterable[Path],
     stages: OrderedSequence[Stage],
 ) -> int:
-    if shell.root is None or read(before.folder / CURRENT) != before.run:
-        _ = shell.tell(
-            "checks run: superseded by another run in this checkout\n"
-        )
-        return 2
-    if before.checkout != current(shell.folder):
-        _ = shell.tell(
-            "checks run: checkout changed during execution, run checks again\n"
-        )
-        return 2
-    executions = collected(shell.root.temp, projects=projects, stages=stages)
-    proof = Receipt(
-        run=before.run, checkout=before.checkout, executions=executions
-    )
-    saved(before.folder / RECEIPT, text=rendered(proof))
-    return 0
-
-
-def local(shell: Shell) -> Receipt | None:
-    folder = storage(shell.folder)
-    if folder is None:
-        return None
-    match Json(Receipt).parse(read(folder / RECEIPT)):
-        case Ok(proof) if proof.run and proof.run == read(folder / CURRENT):
-            return proof
+    match runs(shell), shell.root:
+        case Runs() as ledger, root if root is not None:
+            outcome = ledger.finish(
+                before,
+                folder=root.temp,
+                steps=steps(projects, stages=stages),
+            )
         case _:
-            return None
+            outcome = Refused.CHANGED
+    match outcome:
+        case Receipt():
+            return 0
+        case Refused.SUPERSEDED:
+            message = "superseded by another run in this checkout"
+        case Refused.CHANGED:
+            message = "checkout changed during execution, run checks again"
+        case Refused.INCOMPLETE:
+            message = "incomplete execution evidence, run checks again"
+        case _:
+            assert_never(outcome)
+    _ = shell.tell(f"checks run: {message}\n")
+    return 2
 
 
-def supplied(shell: Shell) -> Receipt | None:
+def accepted(shell: Shell) -> Receipt | None:
     env = shell.environment
-    if env.get("GITHUB_EVENT_NAME") == "merge_group":
+    ledger = runs(shell)
+    if ledger is None or env.get("GITHUB_EVENT_NAME") == "merge_group":
         return None
     if IMPORTED not in env:
-        return local(shell)
-    folder = storage(shell.folder)
+        return ledger.accepted()
     if (
-        folder is None
-        or (folder / CURRENT).exists()
-        or env.get("GITHUB_EVENT_NAME") != "push"
+        env.get("GITHUB_EVENT_NAME") != "push"
         or env.get("GITHUB_REF") != "refs/heads/main"
     ):
         return None
     match Json(Receipt).parse(env.get(IMPORTED, "")):
-        case Ok(proof) if (
-            proof.checkout.commit == env.get("GITHUB_SHA") and proof.run
-        ):
-            return proof
+        case Ok(proof) if proof.checkout.commit == env.get("GITHUB_SHA"):
+            return ledger.accepted(imported=proof)
         case _:
             return None
-
-
-def accepted(shell: Shell) -> Receipt | None:
-    proof = supplied(shell)
-    if proof is None or proof.checkout != current(shell.folder):
-        return None
-    return proof

@@ -1,10 +1,14 @@
+from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final
 
 import pygit2
 import pytest
+from librarian.core.keys import Key
+from librarian.core.outcomes import Observed
+from librarian.shell.infrastructure.notes import outcomes_at
 from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, controlled, loadable
@@ -21,6 +25,8 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.stream import CheckLine
+from checks.plan.units import PerPart, Units
 lazy from checks.plan.host import Shell
 
 SCOPE: Final = "LIBRARIAN_OUTCOME_SCOPE"
@@ -162,9 +168,7 @@ def references(origin: Path) -> OrderedMapping[str, str]:
     )
 
 
-@pytest.mark.parametrize(
-    "starting", FrozenList(("dirty", "dirtied", "head changed", "offline"))
-)
+@pytest.mark.parametrize("starting", FrozenList(("head changed", "offline")))
 def test_ineligible_runs_keep_observations_in_their_original_revision(
     tmp_path: Path,
     starting: str,
@@ -177,6 +181,59 @@ def test_ineligible_runs_keep_observations_in_their_original_revision(
     assert local == FrozenList((
         f"refs/worktree/librarian/outcomes/pr/27/local/{commit}",
     ))
+
+
+@pytest.mark.parametrize("starting", FrozenList(("dirty", "dirtied")))
+def test_changes_to_both_checks_leave_no_observations(
+    tmp_path: Path,
+    starting: str,
+) -> None:
+    project, _ = fixture_at(tmp_path, starting=starting)
+    given = checks_at(project, starting=starting, scope="pr/27")
+    assert commanded(given, given=("run", ".")) == REFUSED
+    assert not (tmp_path / "published.json").exists()
+    assert all("/local/" not in name for name in staged_here(project))
+
+
+def independently_scoped(given: Shell) -> Shell:
+    quick, slow = CHECKS
+    inputs = PerPart(reads=FrozenList((PurePosixPath("app.py"),)))
+    isolated = replace(quick, units=Units(grain=inputs))
+    fake = FakeLanguage(declared=FrozenList((isolated, slow)))
+    return replace(
+        given,
+        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+    )
+
+
+@pytest.mark.parametrize("starting", FrozenList(("dirty", "dirtied")))
+def test_only_the_unaffected_observation_stays_local_after_an_edit(
+    tmp_path: Path,
+    starting: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project, commit = fixture_at(tmp_path, starting=starting)
+    given = checks_at(project, starting=starting, scope="pr/27")
+    scoped = independently_scoped(given)
+    assert commanded(scoped, given=("run", ".")) == REFUSED
+    assert not (tmp_path / "published.json").exists()
+    assert (
+        f"refs/worktree/librarian/outcomes/pr/27/local/{commit}"
+        in staged_here(project)
+    )
+    first, second, _ = capsys.readouterr().out.splitlines()
+    quick = decode_json(first, schema=CheckLine)
+    slow = decode_json(second, schema=CheckLine)
+    assert quick.check == "quick"
+    assert quick.key is not None
+    assert slow.check == "slow"
+    assert slow.key is not None
+    store = outcomes_at(
+        pygit2.Repository(project), environment=given.environment
+    )
+    observations = store.noted((Key(quick.key), Key(slow.key)))
+    assert isinstance(observations.get(Key(quick.key)), Observed)
+    assert observations.get(Key(slow.key)) is None
 
 
 def test_verify_does_not_stage_or_publish_scoped_outcomes(

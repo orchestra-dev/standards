@@ -3,14 +3,14 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 from checks.runtime.markup import decode_xml
-from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
 )
-from std.result import Ok, Result, catching
+from std.result import Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
@@ -41,24 +41,11 @@ lazy from standards_rust.rules.layering import Layers
 DECODERS: Final = payloads.DECODERS
 
 
-CARGO_METADATA: Final = TypeAdapter[MetadataPayload](MetadataPayload)
-
-
-@catching(ValidationError)
-def cargo_report(text: str) -> MetadataPayload:
-    return CARGO_METADATA.validate_json(text, strict=True, extra="ignore")
-
-
-def malformed_metadata(error: ValidationError) -> Malformed:
-    return Malformed(message=str(error))
+CARGO_METADATA: Final = Json(MetadataPayload)
 
 
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
-    return (
-        cargo_report(text).failing_as(malformed_metadata)
-        if text is not None
-        else None
-    )
+    return CARGO_METADATA.parse(text) if text is not None else None
 
 
 def read_metadata(text: str | None) -> CargoMetadata:
