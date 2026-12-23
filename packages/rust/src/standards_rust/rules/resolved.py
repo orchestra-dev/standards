@@ -145,6 +145,13 @@ class Diagnostic:
 
 @final
 @record
+class PatternAssertion:
+    statement: Site
+    panic: Site
+
+
+@final
+@record
 class Report:
     target: Target
     package: str
@@ -152,6 +159,7 @@ class Report:
     files: FrozenList[PurePosixPath]
     findings: FrozenList[Diagnostic]
     allowed_macros: FrozenList[Site]
+    pattern_assertions: FrozenList[PatternAssertion] = FrozenList()
 
 
 def uncovered(

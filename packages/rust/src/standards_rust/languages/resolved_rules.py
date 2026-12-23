@@ -20,9 +20,11 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -35,8 +37,10 @@ from standards_rust.rules.resolved import (
     MACRO,
     RULES,
     Diagnostic,
+    PatternAssertion,
     Report,
     Site,
+    TargetKind,
     described,
     findings,
 )
@@ -44,6 +48,7 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+LET_ELSE: Final = "construct-stmt-let-else"
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -88,6 +93,84 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
         rule=diagnostic.rule,
         message=described(diagnostic),
         item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
+    )
+
+
+def is_nested_panic(pair: PatternAssertion) -> bool:
+    statement = pair.statement
+    panic = pair.panic
+    return statement.path == panic.path and (
+        statement.line,
+        statement.byte_column,
+    ) < (panic.line, panic.byte_column) < (
+        panic.end_line,
+        panic.end_byte_column,
+    ) <= (statement.end_line, statement.end_byte_column)
+
+
+def test_patterns(report: Report) -> OrderedSet[PatternAssertion]:
+    if report.target.profile != TargetKind.TEST:
+        return FrozenOrderedSet()
+    files = FrozenOrderedSet(report.files)
+    return FrozenOrderedSet(
+        pair
+        for pair in report.pattern_assertions
+        if pair.statement.path in files and is_nested_panic(pair)
+    )
+
+
+def confirmed_patterns(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[PatternAssertion]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    votes = tally(pair for report in reports for pair in test_patterns(report))
+    return FrozenOrderedSet(
+        pair
+        for pair, count in votes.items()
+        if count == coverage.get(pair.statement.path)
+    )
+
+
+def pattern_assertion_sites(
+    syntax: OrderedSequence[Match],
+    *,
+    reports: OrderedSequence[Report],
+    project: PurePosixPath,
+) -> OrderedSet[Match]:
+    rejected = FrozenOrderedSet(
+        (row.site.path, (row.site.line, row.site.column - 1), row.rule)
+        for report in reports
+        for row in report.findings
+        if row.rule in {LET_ELSE, MACRO}
+    )
+    sites = FrozenOrderedDict.of({
+        (project / row.path, point(row), row.rule): row
+        for row in syntax
+        if row.rule in {LET_ELSE, MACRO}
+        and (project / row.path, point(row), row.rule) not in rejected
+    })
+    return FrozenOrderedSet(
+        match
+        for pair in confirmed_patterns(reports)
+        if (
+            binding := sites.get((
+                pair.statement.path,
+                (pair.statement.line, pair.statement.column - 1),
+                LET_ELSE,
+            ))
+        )
+        is not None
+        if (
+            fallback := sites.get((
+                pair.panic.path,
+                (pair.panic.line, pair.panic.column - 1),
+                MACRO,
+            ))
+        )
+        is not None
+        for match in (binding, fallback)
     )
 
 
@@ -153,6 +236,7 @@ def adjusted(
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
     diagnostics = findings(reports, project=project)
+    patterns = pattern_assertion_sites(syntax, reports=reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
         for report in reports
@@ -170,7 +254,8 @@ def adjusted(
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if row not in patterns
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,

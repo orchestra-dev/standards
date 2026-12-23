@@ -55,6 +55,7 @@ pub(crate) struct Report {
     files: Vec<PathBuf>,
     findings: Vec<Finding>,
     allowed_macros: Vec<Site>,
+    pattern_assertions: Vec<PatternAssertion>,
 }
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -66,6 +67,12 @@ pub(crate) struct Site {
     end_line: usize,
     end_column: usize,
     end_byte_column: u32,
+}
+
+#[derive(Serialize)]
+pub(crate) struct PatternAssertion {
+    pub(crate) statement: Site,
+    pub(crate) panic: Site,
 }
 
 #[derive(Serialize)]
@@ -83,6 +90,7 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
     pub(crate) allowed_macros: Vec<Site>,
+    pub(crate) pattern_assertions: Vec<PatternAssertion>,
 }
 
 impl Analysis<'_> {
@@ -162,6 +170,7 @@ pub(crate) fn inspect(
         destinations,
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
+        pattern_assertions: Vec::new(),
     };
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
@@ -176,6 +185,11 @@ pub(crate) fn inspect(
             continue;
         }
         let body = tcx.hir_body_owned_by(owner);
+        crate::pattern_assertions::inspect(
+            &mut analysis,
+            body,
+            tcx.typeck_body(body.id()),
+        );
         let mut scan = Body {
             owner,
             checked: tcx.typeck_body(body.id()),
@@ -220,6 +234,7 @@ pub(crate) fn inspect(
         files,
         findings: analysis.findings.into_values().collect(),
         allowed_macros: analysis.allowed_macros,
+        pattern_assertions: analysis.pattern_assertions,
     })
 }
 

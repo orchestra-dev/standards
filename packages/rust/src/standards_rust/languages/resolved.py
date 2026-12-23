@@ -50,6 +50,7 @@ from standards_rust.rules.resolved import (
     CHECK,
     RULES,
     Diagnostic,
+    PatternAssertion,
     Report,
     Site,
     Target,
@@ -83,6 +84,11 @@ class DiagnosticFields(TypedDict, closed=True):
     message: str
 
 
+class PatternAssertionFields(TypedDict, closed=True):
+    statement: SiteFields
+    panic: SiteFields
+
+
 class ReportFields(TypedDict, closed=True):
     schema: Literal[2]
     source: Path
@@ -95,6 +101,7 @@ class ReportFields(TypedDict, closed=True):
     files: FrozenList[Path]
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
+    pattern_assertions: NotRequired[FrozenList[PatternAssertionFields]]
 
 
 CargoPackageId = NewType("CargoPackageId", str)
@@ -470,6 +477,17 @@ def diagnostic(
 
 
 @std.effect.do
+def pattern_assertion(
+    fields: PatternAssertionFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[PatternAssertion, Malformed]:
+    statement = yield from site(fields.get("statement"), project=project)
+    panic = yield from site(fields.get("panic"), project=project)
+    return PatternAssertion(statement=statement, panic=panic)
+
+
+@std.effect.do
 def report(
     fields: ReportFields,
     *,
@@ -496,6 +514,15 @@ def report(
     allowed = yield from (
         Ok(macros) >> each(partial(site, project=project), at_once=1)
     )
+    assertions = (
+        FrozenList[PatternAssertionFields]()
+        if selected
+        else fields.get("pattern_assertions", FrozenList())
+    )
+    proved = yield from (
+        Ok(assertions)
+        >> each(partial(pattern_assertion, project=project), at_once=1)
+    )
     features = fields.get("features")
     return Report(
         target=Target(
@@ -509,6 +536,7 @@ def report(
         files=loaded_files,
         findings=diagnostics,
         allowed_macros=allowed,
+        pattern_assertions=proved,
     )
 
 
