@@ -2,13 +2,13 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Failed, Reason, Verdict, reason_of
 from checks.languages.checkout import written_in
-from checks.languages.judging import checkers_of, readable_texts
+from checks.languages.judging import checkers_of, readable, readable_texts
 from checks.languages.scanning import ScanPolicy, scanned
 from checks.plan.declaration import (
     Check,
@@ -25,11 +25,13 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Scope, Steps, do
+from std.result import Ok, catching
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
 from standards_rust.languages import resolved, resolved_inputs
 from standards_rust.languages.units import CRATES
+from standards_rust.rules import fn_lines
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
     MACRO,
@@ -143,6 +145,47 @@ def kept_syntax(
     )
 
 
+read_candidate: Final = catching(OSError)(readable)
+
+
+def short_functions(
+    project: Path,
+    *,
+    paths: Iterable[PurePosixPath],
+) -> Iterator[tuple[PurePosixPath, tuple[int, int]]]:
+    for path in paths:
+        match read_candidate(project, path=path):
+            case Ok(str() as text):
+                yield from (
+                    (path, start) for start in fn_lines.within_limit(text)
+                )
+            case _:
+                pass
+
+
+def adjusted_body_rows(
+    matches: OrderedSequence[Match],
+    *,
+    project: Path,
+) -> OrderedSequence[Match]:
+    paths = FrozenOrderedSet(
+        row.path for row in matches if row.rule == fn_lines.RULE
+    )
+    short = FrozenOrderedSet(short_functions(project, paths=paths))
+    return FrozenList(
+        row
+        for row in matches
+        if row.rule != fn_lines.RULE or (row.path, point(row)) not in short
+    )
+
+
+def syntax_policy(project: Path) -> ScanPolicy:
+    return ScanPolicy(
+        allowed=allowed_macro,
+        adjust=partial(adjusted_body_rows, project=project),
+    )
+
+
 def adjusted(
     matches: OrderedSequence[Match],
     /,
@@ -151,7 +194,8 @@ def adjusted(
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
 ) -> FrozenList[Match]:
-    syntax = FrozenList((*matches, *codecs))
+    narrowed = adjusted_body_rows(matches, project=Path(project))
+    syntax = FrozenList((*narrowed, *codecs))
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
@@ -244,7 +288,7 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case policy:
             verdict = yield from scan(policy=policy)
             return verdict
-    syntax = yield from scan(policy=ScanPolicy(allowed=allowed_macro))
+    syntax = yield from scan(policy=syntax_policy(context.project))
     return incomplete(syntax, evidence=evidence)
 
 
@@ -263,8 +307,5 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         options=CheckOptions(toolchain=Toolchain.PINNED),
         shipped=check.shipped
         + resolved.source_paths()
-        + FrozenList((
-            str(Path(__file__).absolute()),
-            str(Path(resolved_inputs.__file__).absolute()),
-        )),
+        + FrozenList((str(Path(resolved_inputs.__file__).absolute()),)),
     )

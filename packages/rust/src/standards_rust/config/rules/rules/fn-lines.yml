@@ -1,8 +1,8 @@
 id: fn-lines
 language: rust
 severity: error
-message: "this fn runs past 40 lines, from its `fn` line to its closing brace"
-note: "split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const`"
+message: "this fn runs past 40 charged body rows"
+note: "limit a function to 40 body rows, excluding its signature, comments, blank rows, and rows that only close data, type, pattern, or expression layout; split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const`"
 metadata:
   topic: functions
 utils:

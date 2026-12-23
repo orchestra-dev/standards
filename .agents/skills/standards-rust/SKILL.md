@@ -83,7 +83,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - take a slice of the values (`construct-item-fn-variadic`)
 - write a function (`construct-item-macro-rules`)
 - call a function; report a failure as a `Result` rather than with `panic!` or `assert!` (`construct-macro`)
-- split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
+- limit a function to 40 body rows, excluding its signature, comments, blank rows, and rows that only close data, type, pattern, or expression layout; split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
 - split it into two methods, one that reads the value from `self` and one that takes it as a plain parameter, so each caller says which it means (`optional-param-self-getter-fallback`)
 - put `#[tokio::main]` only on the binary's `async fn main`, and call the other fn from it (`tokio-main`)
 

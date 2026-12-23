@@ -149,7 +149,7 @@ from standards_rust.rules.cargo_commands import (
     sources_below,
     wraps_sccache,
 )
-from standards_rust.rules.catalog import UNUSED_PUBLIC, allowed_macro
+from standards_rust.rules.catalog import UNUSED_PUBLIC
 from standards_rust.rules.clippy import ClippyScope, rendered
 from standards_rust.rules.config import (
     BANS,
@@ -1901,7 +1901,9 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
                 shared / "languages/tools.py",
                 shared / "runtime/payloads.py",
                 HOME / "languages/rust.py",
+                HOME / "languages/resolved_rules.py",
                 HOME / "rules/catalog.py",
+                HOME / "rules/fn_lines.py",
                 HOME / "rules/serde.py",
                 HOME / "rules/serde_paths.py",
                 HOME / "rules/sources.py",
@@ -1944,7 +1946,7 @@ def checks(context: Context) -> FrozenList[Check]:
     scan = partial(
         scanning.scanned,
         scans=rule_scans,
-        policy=scanning.ScanPolicy(allowed=allowed_macro),
+        policy=resolved_rules.syntax_policy(context.project),
     )
     declared = (
         *(
