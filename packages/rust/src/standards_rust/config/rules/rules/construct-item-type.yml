@@ -2,7 +2,14 @@ id: construct-item-type
 language: rust
 severity: error
 message: "a type alias, a second name that hides what the type is"
-note: "write the type out, or wrap it in a newtype of ours"
+note: >-
+  write the type out, or wrap it in a newtype of ours. For manual review of a test
+  configuration, require a parameter-free alias declared inside one `#[test]`
+  function. Verify that its target resolves to a fully specified concrete nominal
+  struct with explicit literal const arguments. Require at least two uses that
+  resolve to that alias, all in the same test body. Check that independent assertions
+  distinguish the selected dimensions. Keep shared, generic, single-use, unresolved,
+  and unproved aliases reported.
 metadata:
   topic: types
 rule:

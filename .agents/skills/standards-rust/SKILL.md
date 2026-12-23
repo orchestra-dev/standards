@@ -113,7 +113,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - name the fields in a struct with named fields; a struct of one unnamed field, a newtype, stays allowed (`construct-item-struct-tuple`)
 - make it a variant of an enum of ours, or a struct with named fields (`construct-item-struct-unit`)
 - write the behaviour as functions over an enum of ours, which a `match` dispatches. A reviewed `receiver-owned-trait` exception names the pure operation the receiving crate needs, its production implementation in another crate and the dependency an enum would introduce. Keep host operations in the shell. (`construct-item-trait`)
-- write the type out, or wrap it in a newtype of ours (`construct-item-type`)
+- write the type out, or wrap it in a newtype of ours. For manual review of a test configuration, require a parameter-free alias declared inside one `#[test]` function. Verify that its target resolves to a fully specified concrete nominal struct with explicit literal const arguments. Require at least two uses that resolve to that alias, all in the same test body. Check that independent assertions distinguish the selected dimensions. Keep shared, generic, single-use, unresolved, and unproved aliases reported. (`construct-item-type`)
 - write an enum with a variant per case (`construct-item-union`)
 - name the cases in an enum of ours and dispatch them with a `match` (`construct-type-fn-ptr`)
 - return the concrete type (`construct-type-impl-trait-ret`)
