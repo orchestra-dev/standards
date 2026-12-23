@@ -51,6 +51,8 @@ from standards_rust.rules.resolved import (
     RULES,
     Diagnostic,
     Report,
+    SerdeConversion,
+    SerdeDirection,
     Site,
     Target,
     TargetKind,
@@ -83,6 +85,21 @@ class DiagnosticFields(TypedDict, closed=True):
     message: str
 
 
+class SerdeConversionFields(TypedDict, closed=True):
+    implementation: SiteFields
+    method: SiteFields
+    error: SiteFields | None
+    derive: SiteFields
+    direction: Literal["from", "try_from", "into_via_from"]
+    source_type: str
+    target_type: str
+
+
+class SerdeSourceFields(TypedDict, closed=True):
+    path: Path
+    sha256: str
+
+
 class ReportFields(TypedDict, closed=True):
     schema: Literal[2]
     source: Path
@@ -95,6 +112,8 @@ class ReportFields(TypedDict, closed=True):
     files: FrozenList[Path]
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
+    serde_conversions: NotRequired[FrozenList[SerdeConversionFields]]
+    serde_sources: NotRequired[FrozenList[SerdeSourceFields]]
 
 
 CargoPackageId = NewType("CargoPackageId", str)
@@ -470,6 +489,42 @@ def diagnostic(
 
 
 @std.effect.do
+def serde_conversion(
+    fields: SerdeConversionFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[SerdeConversion, Malformed]:
+    implementation = yield from site(
+        fields.get("implementation"), project=project
+    )
+    method = yield from site(fields.get("method"), project=project)
+    derive = yield from site(fields.get("derive"), project=project)
+    error = fields.get("error")
+    resolved_error = (
+        (yield from site(error, project=project)) if error is not None else None
+    )
+    return SerdeConversion(
+        implementation=implementation,
+        method=method,
+        error=resolved_error,
+        derive=derive,
+        direction=SerdeDirection(fields.get("direction")),
+        source_type=fields.get("source_type"),
+        target_type=fields.get("target_type"),
+    )
+
+
+@std.effect.do
+def serde_source(
+    fields: SerdeSourceFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[tuple[PurePosixPath, str], Malformed]:
+    path = yield from absolute(fields.get("path"), project=project)
+    return path, fields.get("sha256")
+
+
+@std.effect.do
 def report(
     fields: ReportFields,
     *,
@@ -496,6 +551,19 @@ def report(
     allowed = yield from (
         Ok(macros) >> each(partial(site, project=project), at_once=1)
     )
+    conversions = yield from (
+        Ok(
+            FrozenList()
+            if selected
+            else fields.get("serde_conversions", FrozenList())
+        )
+        >> each(partial(serde_conversion, project=project), at_once=1)
+    )
+    digests = None if selected else fields.get("serde_sources")
+    local_sources = yield from (
+        Ok(digests or FrozenList())
+        >> each(partial(serde_source, project=project), at_once=1)
+    )
     features = fields.get("features")
     return Report(
         target=Target(
@@ -509,6 +577,10 @@ def report(
         files=loaded_files,
         findings=diagnostics,
         allowed_macros=allowed,
+        serde_conversions=conversions,
+        serde_sources=FrozenOrderedDict(local_sources)
+        if digests is not None
+        else None,
     )
 
 

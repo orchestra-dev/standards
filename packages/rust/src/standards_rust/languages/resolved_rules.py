@@ -1,7 +1,8 @@
 from dataclasses import replace
 from functools import partial
+from hashlib import sha256
 from pathlib import Path, PurePosixPath
-from typing import Final, Never
+from typing import Final, Never, assert_never
 lazy from collections.abc import Iterable
 
 from checks.base.ast_grep import Match
@@ -20,9 +21,12 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -36,12 +40,15 @@ from standards_rust.rules.resolved import (
     RULES,
     Diagnostic,
     Report,
+    SerdeConversion,
+    SerdeDirection,
     Site,
     described,
     findings,
 )
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
+NO_SOURCE_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 
@@ -143,6 +150,117 @@ def kept_syntax(
     )
 
 
+def serde_scope(report: Report) -> OrderedSet[PurePosixPath]:
+    return FrozenOrderedSet((*report.files, *(report.serde_sources or ())))
+
+
+def is_conversion(
+    proof: SerdeConversion,
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
+) -> bool:
+    if (
+        not proof.source_type
+        or not proof.target_type
+        or proof.source_type == proof.target_type
+    ):
+        return False
+    if (
+        proof.implementation.path not in sources
+        or proof.derive.path not in sources
+    ):
+        return False
+    if proof.method.path != proof.implementation.path:
+        return False
+    match proof.direction:
+        case SerdeDirection.TRY_FROM:
+            return (
+                proof.error is not None
+                and proof.error.path == proof.implementation.path
+            )
+        case SerdeDirection.FROM | SerdeDirection.INTO_VIA_FROM:
+            return proof.error is None
+        case _:
+            assert_never(proof.direction)
+
+
+def covered_conversions(
+    report: Report,
+    *,
+    project: PurePosixPath,
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> OrderedSet[SerdeConversion]:
+    sources = report.serde_sources
+    if sources is None or not all(
+        path.is_relative_to(project) and source_hashes.get(path) == digest
+        for path, digest in sources.items()
+    ):
+        return FrozenOrderedSet()
+    return FrozenOrderedSet(
+        proof
+        for proof in report.serde_conversions
+        if is_conversion(proof, sources=sources)
+    )
+
+
+def serde_conversion_sites(
+    reports: OrderedSequence[Report],
+    *,
+    project: PurePosixPath,
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> OrderedSet[tuple[str, Site]]:
+    coverage = tally(path for report in reports for path in serde_scope(report))
+    confirmed = tally(
+        proof
+        for report in reports
+        for proof in covered_conversions(
+            report, project=project, source_hashes=source_hashes
+        )
+    )
+    return FrozenOrderedSet(
+        site
+        for proof, count in confirmed.items()
+        if coverage.get(proof.implementation.path) == count
+        for site in (
+            (
+                ("impl-trait", proof.implementation),
+                ("construct-item-impl-type", proof.error),
+            )
+            if proof.error is not None
+            else (("impl-trait", proof.implementation),)
+        )
+    )
+
+
+def conversion_diagnostic(
+    row: Diagnostic,
+    *,
+    conversions: OrderedSet[tuple[str, Site]],
+) -> bool:
+    return any(
+        row.rule == rule
+        and row.site.path == site.path
+        and (site.line, site.byte_column)
+        <= (row.site.line, row.site.byte_column)
+        < (site.end_line, site.end_byte_column)
+        for rule, site in conversions
+    )
+
+
+def kept_diagnostic(
+    row: Diagnostic,
+    *,
+    conversions: OrderedSet[tuple[str, Site]],
+    matches: OrderedSequence[Match],
+    project: PurePosixPath,
+) -> bool:
+    return (
+        row.rule in RULES
+        and not conversion_diagnostic(row, conversions=conversions)
+        and not duplicates(row, matches=matches, project=project)
+    )
+
+
 def adjusted(
     matches: OrderedSequence[Match],
     /,
@@ -150,8 +268,12 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    source_hashes: OrderedMapping[PurePosixPath, str] = NO_SOURCE_HASHES,
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
+    conversions = serde_conversion_sites(
+        reports, project=project, source_hashes=source_hashes
+    )
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
@@ -170,6 +292,10 @@ def adjusted(
         *(
             row
             for row in syntax
+            if not any(
+                row.rule == rule and overlaps(row, site=site, project=project)
+                for rule, site in conversions
+            )
             if kept_syntax(
                 row,
                 macros=known,
@@ -181,8 +307,9 @@ def adjusted(
         *(
             policy_finding(row, project=project)
             for row in diagnostics
-            if row.rule in RULES
-            and not duplicates(row, matches=syntax, project=project)
+            if kept_diagnostic(
+                row, conversions=conversions, matches=syntax, project=project
+            )
         ),
     ))
 
@@ -205,6 +332,7 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -216,7 +344,14 @@ def compiler_policy(
             return ScanPolicy(
                 allowed=allowed_macro,
                 adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
+                    adjusted,
+                    reports=reports,
+                    project=project,
+                    codecs=codecs,
+                    source_hashes=FrozenOrderedDict(
+                        (project / path, sha256(text.encode()).hexdigest())
+                        for path, text in texts.items()
+                    ),
                 ),
                 additional_rules=RULES,
             )
@@ -236,7 +371,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, texts=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:

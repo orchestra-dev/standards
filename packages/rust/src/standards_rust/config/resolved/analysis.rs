@@ -55,6 +55,8 @@ pub(crate) struct Report {
     files: Vec<PathBuf>,
     findings: Vec<Finding>,
     allowed_macros: Vec<Site>,
+    serde_conversions: Vec<crate::serde_conversions::Evidence>,
+    serde_sources: Vec<crate::serde_conversions::Source>,
 }
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -83,6 +85,7 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
     pub(crate) allowed_macros: Vec<Site>,
+    pub(crate) serde_conversions: Vec<crate::serde_conversions::Evidence>,
 }
 
 impl Analysis<'_> {
@@ -162,6 +165,7 @@ pub(crate) fn inspect(
         destinations,
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
+        serde_conversions: Vec::new(),
     };
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
@@ -183,6 +187,7 @@ pub(crate) fn inspect(
             analysis: &mut analysis,
         };
         traits::body(&mut scan, owner);
+        crate::serde_conversions::inspect(scan.analysis, owner);
         scan.visit_body(body);
     }
     Ok(Report {
@@ -220,6 +225,8 @@ pub(crate) fn inspect(
         files,
         findings: analysis.findings.into_values().collect(),
         allowed_macros: analysis.allowed_macros,
+        serde_conversions: analysis.serde_conversions,
+        serde_sources: crate::serde_conversions::sources(tcx, &cwd),
     })
 }
 

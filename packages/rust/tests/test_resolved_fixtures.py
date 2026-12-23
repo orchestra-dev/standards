@@ -486,6 +486,70 @@ pub fn predicate<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Err
     assert all(rule != "serde-bool-codec" for rule, _ in sites(drift))
 
 
+def test_rules_require_the_exact_serde_conversion(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[derive(serde::Deserialize)]
+#[serde(try_from = "u16")]
+pub enum Checked { Byte(u8) }
+
+impl TryFrom<u16> for Checked {
+    type Error = &'static str;
+    fn try_from(raw: u16) -> Result<Self, Self::Error> {
+        Ok(Self::Byte(u8::try_from(raw).map_err(|_| "outside byte")?))
+    }
+}
+
+pub struct Other(pub u8);
+impl TryFrom<u16> for Other {
+    type Error = &'static str;
+    fn try_from(raw: u16) -> Result<Self, Self::Error> {
+        Ok(Self(u8::try_from(raw).map_err(|_| "outside byte")?))
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(into = "u16")]
+pub struct Encoded(pub u8);
+
+impl From<Encoded> for u16 {
+    fn from(value: Encoded) -> Self { u16::from(value.0) }
+}
+
+impl From<Encoded> for u32 {
+    fn from(value: Encoded) -> Self { u32::from(value.0) }
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(into = "u16")]
+pub struct Direct(pub u8);
+
+impl Into<u16> for Direct {
+    fn into(self) -> u16 { u16::from(self.0) }
+}
+""",
+    )
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'
+    )
+    given = real(project, tools=SUBPROCESSES)
+    verdict = shells.checked("rust", check="rules", given=given)
+    assert sorted(
+        (rule, line)
+        for rule, line in sites(verdict)
+        if rule in {"impl-trait", "construct-item-impl-type"}
+        and line is not None
+    ) == [
+        ("construct-item-impl-type", 14),
+        ("impl-trait", 13),
+        ("impl-trait", 28),
+        ("impl-trait", 36),
+    ]
+
+
 def test_compiler_work_starts_at_the_runner(tmp_path: Path) -> None:
     crate(tmp_path, source="pub fn count() -> u8 { 5 }")
     marker = tmp_path / "invoked"

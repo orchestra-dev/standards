@@ -143,6 +143,24 @@ class Diagnostic:
     message: str
 
 
+class SerdeDirection(Enum):
+    FROM = "from"
+    TRY_FROM = "try_from"
+    INTO_VIA_FROM = "into_via_from"
+
+
+@final
+@record
+class SerdeConversion:
+    implementation: Site
+    method: Site
+    error: Site | None
+    derive: Site
+    direction: SerdeDirection
+    source_type: str
+    target_type: str
+
+
 @final
 @record
 class Report:
@@ -152,6 +170,8 @@ class Report:
     files: FrozenList[PurePosixPath]
     findings: FrozenList[Diagnostic]
     allowed_macros: FrozenList[Site]
+    serde_conversions: FrozenList[SerdeConversion] = FrozenList()
+    serde_sources: FrozenOrderedDict[PurePosixPath, str] | None = None
 
 
 def uncovered(
