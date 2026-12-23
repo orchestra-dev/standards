@@ -23,6 +23,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -44,6 +45,7 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+ORDERED_RETURN: Final = "ordered-return-guard"
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -88,6 +90,28 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
         rule=diagnostic.rule,
         message=described(diagnostic),
         item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
+    )
+
+
+def ordered_returns(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[tuple[PurePosixPath, tuple[int, int]]]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    proven = tally(
+        position
+        for report in reports
+        for position in FrozenOrderedSet(
+            (row.site.path, (row.site.line, row.site.column - 1))
+            for row in report.findings
+            if row.rule == ORDERED_RETURN and row.site.path in report.files
+        )
+    )
+    return FrozenOrderedSet(
+        (path, point)
+        for (path, point), count in proven.items()
+        if coverage.get(path, 0) == count
     )
 
 
@@ -152,6 +176,7 @@ def adjusted(
     codecs: OrderedSequence[Match],
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
+    ordered = ordered_returns(reports)
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
@@ -170,7 +195,11 @@ def adjusted(
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if (
+                row.rule != "construct-expr-return"
+                or (project / row.path, point(row)) not in ordered
+            )
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,

@@ -38,7 +38,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - move the block into a function and leave it with its value, or branch with `match` (`construct-expr-block-labeled`)
 - skip the item in the iterator, with `filter` or `filter_map` (`construct-expr-continue`)
 - write a `match` with an arm per case; an `if let` with no `else` stays allowed. The number of branches then decides between `if let` and `match`, not taste, so a two-way decision is always a `match` with every arm written out. (`construct-expr-if-let`)
-- end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };` (`construct-expr-return`)
+- End with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`. A direct early exit may precede an independently checked sequence of work. (`construct-expr-return`)
 - iterate with an adapter chain or a `for` over an iterator (`construct-expr-while`)
 - iterate with an adapter chain or a `for` over an iterator (`construct-expr-while-let`)
 - name the value in a `const` item and match on the constant (`construct-pat-const`)

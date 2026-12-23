@@ -1,8 +1,10 @@
 id: construct-expr-return
 language: rust
 severity: error
-message: "a `return` outside a single-value let-else guard"
-note: "end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`"
+message: "an explicit `return` outside a checked guard"
+note: >-
+  End with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`.
+  A direct early exit may precede an independently checked sequence of work.
 metadata:
   topic: control-flow
 rule:

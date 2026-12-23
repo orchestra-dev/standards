@@ -244,6 +244,47 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_rules_keep_an_ordered_return_and_flag_propagation_and_trivial_tails(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "fn read(v: u8) -> Option<u8> { v.checked_add(1) }\n"
+            "pub fn guarded(stop: bool, v: u8) -> Option<u8> {\n"
+            "    if stop { return None; }\n"
+            "    let n = read(v)?; read(n)\n"
+            "}\n"
+            "pub fn exit(stop: bool, v: u8) -> Option<u8> {\n"
+            "    if stop { return None; }\n"
+            "    read(v)\n"
+            "}\n"
+            "pub fn propagate(v: Option<u8>) -> Option<u8> {\n"
+            "    if v.is_none() { return None; }\n"
+            "    let n = read(v?)?; read(n)\n"
+            "}\n"
+            "pub fn write(stop: bool, v: &mut u8) -> Option<u8> {\n"
+            "    if stop { return None; }\n"
+            "    *v = 1; read(*v)\n"
+            "}\n"
+            "pub fn mixed(stop: bool, v: u8) -> Option<u8> {\n"
+            "    if stop { return None; }\n"
+            "    #[cfg(test)] let n = v;\n"
+            "    #[cfg(not(test))] let n = read(v)?;\n"
+            "    read(n)\n"
+            "}\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    returns = FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-expr-return"
+    )
+    assert returns == (7, 11, 19)
+
+
 def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     tmp_path: Path,
 ) -> None:
