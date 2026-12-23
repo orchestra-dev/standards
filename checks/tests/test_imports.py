@@ -1,5 +1,7 @@
-from ast import If, ImportFrom, parse
+from ast import Attribute, If, ImportFrom, Name, parse, walk
 from pathlib import PurePosixPath
+lazy from ast import Module
+lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 from standards_testkit.helpers import STANDARDS
@@ -14,7 +16,7 @@ from checks.base.imports import (
     resolve,
     source,
 )
-from checks.base.modules import ModuleName, module_name
+from checks.base.modules import ModuleName, module_name, within
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:
@@ -110,7 +112,7 @@ def test_a_name_has_its_first_part_as_its_top() -> None:
 
 
 def test_language_checks_leave_std_runtime_to_the_runner() -> None:
-    runtime = module_name("std.runtime")
+    runtime = FrozenList((module_name("std.runtime"),))
     roots = (
         STANDARDS / "checks" / "src",
         *(STANDARDS / "packages").glob("*/src"),
@@ -118,29 +120,61 @@ def test_language_checks_leave_std_runtime_to_the_runner() -> None:
     files = FrozenList(
         path for root in roots for path in root.glob("*/languages/**/*.py")
     )
-    assert_no_imports(
-        files, forbidden=runtime, reason="must return its work to the runner"
-    )
+    for path, tree in parsed_sources(files):
+        assert_no_imports(
+            tree,
+            path=path,
+            forbidden=runtime,
+            reason="must return its work to the runner",
+        )
 
 
-def assert_no_imports(
+def parsed_sources(
     files: OrderedSequence[Path],
-    *,
-    forbidden: ModuleName,
-    reason: str,
-) -> None:
+) -> Iterator[tuple[PurePosixPath, Module]]:
     assert files
     for path in files:
         relative = PurePosixPath(path.relative_to(STANDARDS))
         tree = parse(path.read_text(encoding="utf-8"), filename=str(relative))
-        for line in imported(tree, origin=source(relative)):
-            assert not any(
-                name.within(forbidden) for name in (line.module, *line.members)
-            ), f"{relative}:{line.statement.lineno} {reason}"
+        yield relative, tree
+
+
+def assert_no_imports(
+    tree: Module,
+    *,
+    path: PurePosixPath,
+    forbidden: OrderedSequence[ModuleName],
+    reason: str,
+) -> None:
+    for line in imported(tree, origin=source(path)):
+        assert not any(
+            within(name, roots=forbidden)
+            for name in (line.module, *line.members)
+        ), f"{path}:{line.statement.lineno} {reason}"
 
 
 def test_standards_uses_librarian_without_importing_its_stores() -> None:
-    private = module_name("librarian.shell.infrastructure")
+    private = FrozenList(
+        map(
+            module_name,
+            (
+                "grimp",
+                "librarian.shell.infrastructure",
+                "librarian.core.closures",
+                "librarian.core.declared_reads",
+                "librarian.core.edges",
+                "librarian.core.fixtures",
+                "librarian.core.graph",
+                "librarian.core.holds.read_digests",
+                "librarian.core.imports",
+                "librarian.core.names",
+                "librarian.core.reaches",
+                "librarian.core.recordings.file_cases",
+                "librarian.core.selection.select",
+                "librarian.core.selection.used_symbols",
+            ),
+        )
+    )
     projects = (STANDARDS / "checks", *(STANDARDS / "packages").glob("*"))
     roots = (
         project / folder
@@ -148,6 +182,35 @@ def test_standards_uses_librarian_without_importing_its_stores() -> None:
         for folder in ("src", "tests", "tools", "build_backend")
     )
     files = FrozenList(path for root in roots for path in root.rglob("*.py"))
-    assert_no_imports(
-        files, forbidden=private, reason="must use Librarian's public API"
-    )
+    for path, tree in parsed_sources(files):
+        assert_no_imports(
+            tree,
+            path=path,
+            forbidden=private,
+            reason="must use Librarian's public API",
+        )
+        assert_public_queries(tree, path=path)
+
+
+def assert_public_queries(tree: Module, *, path: PurePosixPath) -> None:
+    for node in walk(tree):
+        match node:
+            case (
+                Attribute(
+                    value=Name(id="keys") | Attribute(attr="keys"),
+                    attr="session" | "application",
+                )
+                | Attribute(
+                    value=Name(id="codebase") | Attribute(attr="codebase"),
+                    attr="snapshot",
+                )
+                | Attribute(
+                    value=Name(id="librarian" | "library" | "session")
+                    | Attribute(attr="session"),
+                    attr="graph",
+                )
+            ):
+                message = f"{path}:{node.lineno} must query Librarian through its public API"
+                raise AssertionError(message)
+            case _:
+                pass

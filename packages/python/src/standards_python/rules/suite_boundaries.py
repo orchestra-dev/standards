@@ -6,18 +6,13 @@ from ast import (
     Constant,
     Expr,
     FunctionDef,
-    Import,
-    ImportFrom,
     Name,
     Store,
-    stmt,
-    unparse,
     walk,
 )
-from fnmatch import fnmatchcase
 from functools import partial
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.ast_grep import Match
@@ -26,44 +21,16 @@ from checks.base.guidance import Guided, Topic
 from checks.base.imports import parsed_module, source
 from checks.base.items import UNNAMED, item_at
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, EndToEndSuite, started
-from librarian.core.fixtures import (
-    FixtureRequest,
-    FixtureSites,
-    fixture_edges,
-    fixture_sites,
-)
-from librarian.core.grouping import group
-from librarian.core.imports import (
-    Anchor,
-    ImportedPath,
-    ModuleLayout,
-    UsedBy,
-    imported_paths,
-    module_layout,
-    search_roots,
-)
-from librarian.core.languages import parser_for
-from librarian.core.names import references
-from librarian.core.packages import NO_ROOTS
-from librarian.core.selection import conftests
-from librarian.core.symbols import TOPLEVEL, SymbolId, parsed_source
-from librarian.core.tree import (
-    FileTree,
-    RepoPath,
-    Role,
-    classify,
-    file_tree,
-    parse_path,
-)
+from librarian.core.python_tests import SuiteReach, suite_reach
+from librarian.core.symbols import TOPLEVEL
+from librarian.core.tree import RepoPath, Role, classify, parse_path
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    OrderedSequence,
     OrderedSet,
 )
-from std.record import record
 from std.result import Ok
 
 from standards_python.rules.catalog import SHELL_BOUNDARY
@@ -87,7 +54,6 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TESTS,
     ),
 })
-CONFTEST: Final = "conftest.py"
 PROCESS_APIS: Final = FrozenOrderedSet((*COMMAND_APIS, "shutil.which"))
 OS_PROCESS_PREFIXES: Final = (
     "os.spawn",
@@ -238,267 +204,8 @@ def test_sources(
                 pass
 
 
-@final
-@record
-class TestModule:
-    path: RepoPath
-    imports: FrozenList[ImportedPath]
-    fixtures: FixtureSites
-    calls: FrozenOrderedDict[SymbolId, FrozenOrderedSet[str]]
-    symbols: FrozenOrderedSet[SymbolId]
-
-    def top(self) -> SymbolId:
-        return SymbolId(path=self.path, qualname=TOPLEVEL)
-
-
-def test_module(path: RepoPath, *, text: str) -> TestModule | None:
-    if classify(path).role != Role.TEST:
-        return None
-    parsed = parsed_source(
-        path, source=fixture_source(path, text=text), parsers=parser_for
-    )
-    if parsed is None:
-        return None
-    sites = fixture_sites(parsed)
-    return TestModule(
-        path=path,
-        imports=FrozenList(imported_paths(parsed)),
-        fixtures=sites,
-        calls=FrozenOrderedDict.of(references(parsed)),
-        symbols=FrozenOrderedSet(parsed.symbols),
-    )
-
-
-def fixture_source(path: RepoPath, *, text: str) -> bytes:
-    match parsed_module(text, filename=str(path)):
-        case Ok(tree):
-            return "\n".join(map(indexed_statement, tree.body)).encode()
-        case _:
-            return text.encode()
-
-
-def indexed_statement(node: stmt) -> str:
-    match node:
-        case ImportFrom(module=module, level=level, names=aliases):
-            origin = "." * level + (module or "")
-            return "\n".join(
-                f"from {origin} import {unparse(alias)}" for alias in aliases
-            )
-        case Import():
-            return unparse(node).removeprefix("lazy ")
-        case _:
-            return unparse(node)
-
-
-def import_targets(
-    imported: ImportedPath,
-    *,
-    layout: ModuleLayout,
-    roots: OrderedSet[PurePosixPath],
-) -> Iterator[RepoPath]:
-    if imported.anchor == Anchor.REPO:
-        candidates = (
-            (imported.target,) if imported.target in layout.files else ()
-        )
-    else:
-        candidates = (
-            (root / imported.target).as_posix()
-            for root in roots
-            if root.as_posix() in layout.found_under.get(imported.target, ())
-        )
-    for candidate in candidates:
-        match parse_path(candidate):
-            case RepoPath() as path:
-                yield path
-            case _:
-                pass
-
-
-def module_imports(
-    module: TestModule,
-    *,
-    layout: ModuleLayout,
-    included: OrderedSet[RepoPath],
-) -> Iterator[tuple[SymbolId, SymbolId]]:
-    directories = search_roots(
-        str(module.path), layout=layout, python_roots=NO_ROOTS
-    )
-    roots = FrozenOrderedSet(map(PurePosixPath, directories))
-    for imported in module.imports:
-        owners = (
-            imported.users.symbols
-            if isinstance(imported.users, UsedBy)
-            else FrozenOrderedSet((module.top(),))
-        )
-        yield from (
-            (owner, SymbolId(path=target, qualname=TOPLEVEL))
-            for target in import_targets(imported, layout=layout, roots=roots)
-            if target in included and target != module.path
-            for owner in owners
-        )
-
-
-def called_helpers(module: TestModule) -> Iterator[tuple[SymbolId, SymbolId]]:
-    named = FrozenOrderedDict(
-        (str(symbol.name), symbol)
-        for symbol in module.calls
-        if len(symbol.qualname.parts) == 1
-    )
-    return (
-        (caller, callee)
-        for caller, names in module.calls.items()
-        for name in names
-        if (callee := named.get(name)) is not None
-    )
-
-
-@final
-@record
-class BoundaryGraph:
-    edges: FrozenOrderedDict[SymbolId, FrozenOrderedSet[SymbolId]]
-    shell: FrozenOrderedSet[SymbolId]
-
-
-def inherited_requests(
-    modules: OrderedMapping[RepoPath, TestModule],
-    *,
-    tree: FileTree,
-) -> Iterator[FixtureRequest]:
-    return (
-        request
-        for module in modules.values()
-        if is_suite(module.path)
-        for request in visible_requests(module, modules=modules, tree=tree)
-    )
-
-
-def visible_requests(
-    module: TestModule,
-    *,
-    modules: OrderedMapping[RepoPath, TestModule],
-    tree: FileTree,
-) -> Iterator[FixtureRequest]:
-    return (
-        FixtureRequest(requester=module.top(), name=request.name)
-        for setup in enclosing_modules(module.path, modules=modules, tree=tree)
-        for request in module_requests(setup)
-    )
-
-
-def module_requests(module: TestModule) -> Iterator[FixtureRequest]:
-    top = module.top()
-    return (
-        request
-        for request in module.fixtures.requests
-        if request.requester == top
-    )
-
-
-def enclosing_modules(
-    path: RepoPath,
-    *,
-    modules: OrderedMapping[RepoPath, TestModule],
-    tree: FileTree,
-) -> Iterator[TestModule]:
-    return (
-        setup
-        for config in conftests(classify(path), tree=tree)
-        if (setup := modules.get(config)) is not None
-    )
-
-
-def boundary_graph(
-    modules: OrderedMapping[RepoPath, TestModule],
-    *,
-    paths: OrderedSequence[RepoPath],
-    shell: OrderedSet[RepoPath],
-) -> BoundaryGraph:
-    layout = module_layout(map(str, paths))
-    included = FrozenOrderedSet((*modules, *shell))
-    tree = file_tree(paths)
-    fixtures = fixture_edges(
-        FrozenList((
-            *(
-                request
-                for module in modules.values()
-                for request in module.fixtures.requests
-            ),
-            *inherited_requests(modules, tree=tree),
-        )),
-        fixtures=FrozenList(
-            fixture
-            for module in modules.values()
-            for fixture in module.fixtures.fixtures
-        ),
-        tree=tree,
-    )
-    return BoundaryGraph(
-        shell=FrozenOrderedSet(
-            SymbolId(path=path, qualname=TOPLEVEL) for path in shell
-        ),
-        edges=FrozenOrderedDict.of(
-            group((
-                *((edge.src, edge.dst) for edge in fixtures),
-                *(
-                    edge
-                    for module in modules.values()
-                    for edge in called_helpers(module)
-                ),
-                *(
-                    edge
-                    for module in modules.values()
-                    for edge in module_imports(
-                        module, layout=layout, included=included
-                    )
-                ),
-                *(
-                    (module.top(), symbol)
-                    for path, module in modules.items()
-                    if path.name != CONFTEST
-                    for symbol in module.symbols
-                    if symbol != module.top()
-                ),
-            ))
-        ),
-    )
-
-
-type Routes = FrozenOrderedDict[SymbolId, FrozenList[SymbolId]]
-
-
-def expand_routes(
-    frontier: Routes,
-    *,
-    seen: Routes,
-    graph: BoundaryGraph,
-) -> Routes:
-    following = FrozenOrderedDict(
-        (target, FrozenList((*route, target)))
-        for node, route in reversed(frontier.items())
-        for target in graph.edges.get(node, ())
-        if target not in seen
-    )
-    return (
-        expand_routes(following, seen=seen | following, graph=graph)
-        if following
-        else seen
-    )
-
-
-def shell_findings(
-    module: TestModule,
-    *,
-    graph: BoundaryGraph,
-) -> Iterator[Finding]:
-    top = module.top()
-    roots = FrozenOrderedDict(((top, FrozenList((top,))),))
-    reached = expand_routes(roots, seen=roots, graph=graph)
-    shell = FrozenList(
-        route
-        for target, route in reached.items()
-        if target != top and target in graph.shell
-    )
-    for route in shell[1:]:
+def shell_findings(reach: SuiteReach) -> Iterator[Finding]:
+    for route in reach.routes[1:]:
         via = " -> ".join(
             str(node).removesuffix(f"::{TOPLEVEL}") for node in route
         )
@@ -510,12 +217,6 @@ def shell_findings(
             item=UNNAMED,
             message=f"the test reaches an additional shell module along {via}; fix: fake the collaborator",
         )
-
-
-def is_suite(path: RepoPath) -> bool:
-    return fnmatchcase(str(path.name), "test_*.py") or fnmatchcase(
-        str(path.name), "*_test.py"
-    )
 
 
 def has_module_code(path: RepoPath, *, text: str) -> bool:
@@ -549,15 +250,12 @@ def shell_violations(
     indexed = FrozenOrderedDict(
         (path, text) for path, text in paths if isinstance(path, RepoPath)
     )
-    modules = FrozenOrderedDict(
-        (path, module)
-        for path, text in indexed.items()
-        if (module := test_module(path, text=text)) is not None
-    )
-    graph = boundary_graph(
-        modules,
-        paths=FrozenList(indexed),
-        shell=FrozenOrderedSet(
+    reached = suite_reach(
+        indexed,
+        excluded=FrozenOrderedSet(
+            path for path in indexed if PurePosixPath(str(path)) in suites
+        ),
+        targets=FrozenOrderedSet(
             path
             for path, text in indexed.items()
             if PurePosixPath(str(path)) in shell
@@ -565,10 +263,9 @@ def shell_violations(
         ),
     )
     yield from (
-        (file, finding)
-        for path, module in modules.items()
-        if is_suite(path) and (file := PurePosixPath(str(path))) not in suites
-        for finding in shell_findings(module, graph=graph)
+        (PurePosixPath(str(reach.suite)), finding)
+        for reach in reached
+        for finding in shell_findings(reach)
     )
 
 

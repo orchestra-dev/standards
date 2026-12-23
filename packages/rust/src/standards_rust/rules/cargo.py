@@ -6,7 +6,8 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import FrozenJsonValue, Records, Schema, Wanted, decoded
-from checks.base.values import normalized, reach
+from checks.base.values import normalized
+from librarian.core.packages import PackageLinks
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -451,35 +452,25 @@ def owned(file: PurePosixPath, *, packages: Iterable[Package]) -> str:
     return package.name if package else ""
 
 
+def package_links(packages: Iterable[Package]) -> PackageLinks:
+    return PackageLinks.of(
+        (package.name, package.dependencies) for package in packages
+    )
+
+
 def dependencies(
     names: OrderedSet[str],
     *,
     packages: Iterable[Package],
-) -> FrozenOrderedSet[str]:
-    return reach(
-        names,
-        edges=FrozenOrderedDict(
-            (package.name, package.dependencies) for package in packages
-        ),
-    )
+) -> OrderedSet[str]:
+    links = package_links(packages)
+    return links.dependencies(names)
 
 
 def dependents(
     names: OrderedSet[str],
     *,
     packages: OrderedSequence[Package],
-) -> FrozenOrderedSet[str]:
-    return reach(
-        names,
-        edges=FrozenOrderedDict(
-            (
-                package.name,
-                FrozenList(
-                    other.name
-                    for other in packages
-                    if package.name in other.dependencies
-                ),
-            )
-            for package in packages
-        ),
-    )
+) -> OrderedSet[str]:
+    links = package_links(packages)
+    return links.dependents(names)

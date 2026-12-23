@@ -1,22 +1,10 @@
-from pathlib import PurePosixPath
-from typing import assert_never
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterator
 
-from librarian.core.declared_reads import Reach
-from librarian.core.edges import EdgeKind, of_kinds
-from librarian.core.reaches import candidates, keying
-from librarian.core.units import Mutant, NamedTest, TestCase
-from librarian.shell.application import Librarian
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-)
+from librarian.core.codebase import CoverageEvidence
+from librarian.core.units import Mutant
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+lazy from librarian.core.codebase import TestCoverage
 lazy from librarian.core.keys import Part
-lazy from librarian.core.recordings import Recording
-lazy from librarian.core.symbols import Symbol, SymbolId
-lazy from librarian.core.tree import RepoPath
 lazy from librarian.core.units import Unit
 lazy from librarian.shell.interfaces.library import Keys
 
@@ -25,68 +13,10 @@ from checks.runtime.units import test_id
 type TestPriority = tuple[str, int]
 
 
-def test_path(subject: NamedTest | TestCase) -> RepoPath:
-    match subject:
-        case NamedTest(file=file):
-            return file.path
-        case TestCase(test=test):
-            return test.id.path
-        case _:
-            assert_never(subject)
-
-
-def current_recording(path: RepoPath, *, keys: Keys) -> Recording | None:
-    match keys.application:
-        case Librarian(graph=graph):
-            shared = graph.shared_of(path)
-            recording = next(iter(shared), None)
-            return (
-                recording
-                if recording is not None
-                and keys.session.content(path) == recording.content
-                else None
-            )
-        case _:
-            return None
-
-
-def recorded_hit(
-    symbol: SymbolId,
-    *,
-    subject: NamedTest | TestCase,
-    recording: Recording | None,
-) -> bool:
-    if recording is None:
-        return False
-    return symbol in recording.module.symbols or any(
-        symbol in case.symbols
-        and (isinstance(subject, NamedTest) or case.test == subject.test.id)
-        for case in recording.cases
-    )
-
-
-def priority(
-    subject: NamedTest | TestCase,
-    *,
-    symbol: SymbolId,
-    keys: Keys,
-    recording: Recording | None,
-) -> int:
-    match subject:
-        case TestCase():
-            uses = keys.session.graph.uses.get(subject.test.id, ())
-            calls = of_kinds(
-                FrozenList(uses), kinds=FrozenList((EdgeKind.CALL,))
-            )
-            if any(edge.dst == symbol for edge in calls):
-                return 0
-        case NamedTest():
-            pass
-        case _:
-            assert_never(subject)
-    return (
-        1 if recorded_hit(symbol, subject=subject, recording=recording) else 2
-    )
+def priority(coverage: TestCoverage) -> int:
+    if CoverageEvidence.DIRECT_CALL in coverage.evidence:
+        return 0
+    return 1 if CoverageEvidence.RECORDED in coverage.evidence else 2
 
 
 def candidate_coverage(
@@ -101,34 +31,17 @@ def candidate_coverage(
         for name, unit in units.items()
         if isinstance(unit.subject, Mutant)
     )
-    indexed = keying(Reach(keys.session))
-    covering = FrozenOrderedDict(
-        (symbol, candidates(symbol, keying=indexed))
-        for symbol in FrozenOrderedSet(symbols.values())
-    )
-    recordings = FrozenOrderedDict(
-        (path, current_recording(path, keys=keys))
-        for path in FrozenOrderedSet(
-            test_path(subject)
-            for subjects in covering.values()
-            for subject in subjects
-            if in_part(test_path(subject), part=part)
-        )
-    )
+    covering = keys.analysis.test_coverage(symbols.values(), part=part)
     selected = FrozenOrderedDict(
         (
             symbol,
             FrozenList(
-                selections(
-                    symbol,
-                    subjects=subjects,
-                    keys=keys,
-                    part=part,
-                    recordings=recordings,
-                )
+                (node, priority(hit))
+                for hit in hits
+                if (node := test_id(hit.subject, part=part)) is not None
             ),
         )
-        for symbol, subjects in covering.items()
+        for symbol, hits in covering.items()
     )
     priorities = FrozenOrderedDict(
         (name, selected.get(symbol, FrozenList()))
@@ -160,31 +73,3 @@ def effective_ranking(
                 (node, test_rank(node, ranking=ranking)) for node in nodes
             ),
         )
-
-
-def in_part(path: RepoPath, *, part: Part) -> bool:
-    return PurePosixPath(str(path)).is_relative_to(str(part.path))
-
-
-def selections(
-    symbol: Symbol,
-    *,
-    subjects: Iterable[NamedTest | TestCase],
-    keys: Keys,
-    part: Part,
-    recordings: OrderedMapping[RepoPath, Recording | None],
-) -> Iterator[TestPriority]:
-    yield from (
-        (
-            found,
-            priority(
-                subject,
-                symbol=symbol.id,
-                keys=keys,
-                recording=recordings.get(path),
-            ),
-        )
-        for subject in subjects
-        if (path := test_path(subject)) in recordings
-        and (found := test_id(subject, part=part)) is not None
-    )

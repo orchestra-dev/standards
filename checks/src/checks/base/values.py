@@ -10,7 +10,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedSet,
 )
 from std.record import record
 lazy from std.collections import (
@@ -182,24 +181,6 @@ def listing(lines: Iterable[str]) -> Outcome:
 
 def text[P](texts: OrderedMapping[P, str], *, path: P) -> str:
     return texts.get(path, "")
-
-
-def reach[N: Iterable[str]](
-    names: OrderedSet[str],
-    *,
-    edges: OrderedMapping[str, N],
-) -> FrozenOrderedSet[str]:
-    more = FrozenOrderedSet(
-        other
-        for name in names
-        for other in edges.get(name, ())
-        if other not in names
-    )
-    return (
-        reach(FrozenOrderedSet((*names, *more)), edges=edges)
-        if more
-        else FrozenOrderedSet(names)
-    )
 
 
 def any_match(path: PurePosixPath, *, globs: Iterable[str]) -> bool:
