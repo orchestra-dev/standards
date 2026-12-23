@@ -22,6 +22,7 @@ mod ordinals;
 mod sequences;
 mod serialized;
 mod storage;
+mod tables;
 mod traits;
 mod wire;
 

@@ -21,6 +21,7 @@ from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -28,7 +29,8 @@ from std.effect import Scope, Steps, do
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
-from standards_rust.languages import resolved, resolved_inputs
+from standards_rust.languages import resolved, resolved_inputs, tuple_tables
+from standards_rust.languages.tuple_tables import Location, proved_tables
 from standards_rust.languages.units import CRATES
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
@@ -150,8 +152,14 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    source: OrderedMapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
+    tables = (
+        proved_tables(reports, project=project, source=source)
+        if source is not None
+        else FrozenOrderedSet()
+    )
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
@@ -170,7 +178,14 @@ def adjusted(
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if (
+                row.rule != "tuple-ours"
+                or Location(
+                    path=project / row.path, line=row.line, column=row.column
+                )
+                not in tables
+            )
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,
@@ -205,6 +220,7 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    source: OrderedMapping[PurePosixPath, str],
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -216,7 +232,11 @@ def compiler_policy(
             return ScanPolicy(
                 allowed=allowed_macro,
                 adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
+                    adjusted,
+                    reports=reports,
+                    project=project,
+                    codecs=codecs,
+                    source=source,
                 ),
                 additional_rules=RULES,
             )
@@ -236,7 +256,8 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    compiler = compiler_policy(context, codecs=codecs, source=loaded)
+    match (yield from compiler.merged()):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:
@@ -266,5 +287,6 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         + FrozenList((
             str(Path(__file__).absolute()),
             str(Path(resolved_inputs.__file__).absolute()),
+            str(Path(tuple_tables.__file__).absolute()),
         )),
     )

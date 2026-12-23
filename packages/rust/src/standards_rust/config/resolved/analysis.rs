@@ -171,6 +171,7 @@ pub(crate) fn inspect(
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
     macros::expansions(&mut analysis);
+    crate::tables::single_readers(&mut analysis);
     for owner in tcx.hir_body_owners() {
         if !tcx.has_typeck_results(owner) {
             continue;

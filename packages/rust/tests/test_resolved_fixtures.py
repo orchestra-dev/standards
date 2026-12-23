@@ -587,3 +587,43 @@ def test_malformed_unselected_diagnostic_still_refuses_the_report(
         selected=SELECTED,
     )
     assert isinstance(check > runtime.run, Err)
+
+
+def test_rules_admit_only_private_tuple_tables_with_one_direct_reader(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "pub enum Key { First, Second }\n"
+            "struct Action(u8);\n"
+            "fn apply(key: Key, action: Action) -> u8 {\n"
+            "    match key { Key::First => action.0, Key::Second => 0 }\n"
+            "}\n"
+            "const SINGLE: [(Key, Action); 1] = [(Key::First, Action(1))];\n"
+            "pub fn once() -> [u8; 1] {\n"
+            "    SINGLE.map(|(key, action)| apply(key, action))\n"
+            "}\n"
+            "const TWO: [(Key, Action); 1] = [(Key::First, Action(1))];\n"
+            "pub fn primary() -> [u8; 1] { TWO.map(|(key, action)| apply(key, action)) }\n"
+            "#[cfg(test)] pub fn second() -> [u8; 1] { TWO.map(|(key, action)| apply(key, action)) }\n"
+            "const SAME: [(u8, u16); 1] = [(1, 2)];\n"
+            "pub fn same() -> [u16; 1] { SAME.map(|(left, right)| u16::from(left) + right) }\n"
+            "pub const EXPORTED: [(Key, u8); 1] = [(Key::First, 1)];\n"
+            "pub fn exported() -> [u8; 1] { EXPORTED.map(|(key, action)| apply(key, Action(action))) }\n"
+            "const WILD: [(Key, Action); 1] = [(Key::First, Action(1))];\n"
+            "pub fn wild() -> [u8; 1] { WILD.map(|(_, action)| action.0) }\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    rule = "tuple-ours"
+    relevant = FrozenList(
+        line for observed, line in sites(verdict) if observed == rule
+    )
+    assert relevant == FrozenList((10, 10, 13, 13, 15, 15, 17, 17))
+    assert all(
+        not row.rule.startswith("private-table-") for row in verdict.findings
+    )
