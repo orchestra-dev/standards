@@ -193,6 +193,7 @@ pub(crate) fn inspect(
         };
         traits::body(&mut scan, owner);
         crate::traversal::declaration(&mut scan);
+        crate::capacity::constructor(&mut scan);
         scan.visit_body(body);
     }
     crate::constants::finish(&mut analysis);

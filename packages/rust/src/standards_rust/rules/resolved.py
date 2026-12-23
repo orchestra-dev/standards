@@ -33,6 +33,18 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("model-program-roles"): Guided(
+        note="Validate executable data for each role at construction and decode. Use checked types for distinct guarantees such as a finite sequence and a loop. Check empty programs, endings and jump targets. Share the interpreter.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-restored-progress"): Guided(
+        note="Derive redundant progress from the authoritative position or check agreement when restoring against the current program. Preserve saturation and wraparound. Test the next step and keep independent clocks separate.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("bounded-truncation"): Guided(
+        note="Reject excess authored input before bounded consumption. Read at most one extra element to detect overflow and use the checked constructor. Name deliberate truncation explicitly.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("model-single-winner"): Guided(
         note="When competing rules must pick one winner, check every reachable nonempty set of eligible rows for exactly one winner. Test ties, cycles and the empty fallback. Keep first-match priority and cumulative effects separate.",
         topic=Topic.CONTROL_FLOW,
@@ -139,6 +151,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "bounded-truncation",
     "threshold-order",
     "constant-fallback",
     "exhaustive-traversal",

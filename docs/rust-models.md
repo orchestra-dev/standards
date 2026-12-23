@@ -401,6 +401,74 @@ the production input wiring and keep expected outputs independent. Test
 simultaneous inputs and one-to-many results in order. Include cases that reach
 the final representable step, including one-shot events.
 
+### Check each program for the role it serves
+
+A pulse must repeat while a splash must finish. If both use the same
+instructions, keep one interpreter and check each program when constructing
+or decoding it. Give callers a type that promises the required behavior.
+
+```rust
+struct Effects {
+    pulse: LoopingClip,
+    splash: FiniteClip,
+}
+
+fn effects(pulse: Clip, splash: Clip) -> Result<Effects, InvalidClip> {
+    Ok(Effects {
+        pulse: LoopingClip::try_from(pulse)?,
+        splash: FiniteClip::try_from(splash)?,
+    })
+}
+```
+
+For a simple sequence, require at least one display step with positive
+duration, followed by a jump to the first step for a pulse or a stop for a
+splash. Reject early stops, bad targets and swapped endings. A richer
+instruction set may require checking all reachable paths. Keep general
+programs where callers accept either outcome. Allow an empty sequence
+only where the role defines what it does.
+
+### Restore one consistent position
+
+When a cursor determines elapsed time, derive the marker age from that
+cursor. If the saved format carries both, validate the cursor against the
+current program and check the age before resuming. For a finite sequence
+with a saturating marker, add completed durations to time in the current
+step using the same arithmetic as playback.
+
+```rust
+fn marker_age(completed: &[Hold], elapsed: u16) -> u16 {
+    completed.iter().fold(elapsed, |age, hold| age.saturating_add(hold.ticks))
+}
+```
+
+Change only the saved age and verify that restore rejects the mismatch.
+Compare the next step and its effects with uninterrupted playback. Check
+that the cursor can advance past saturation. For a wrapping marker, test
+the last value and zero. Keep a separate clock when the same position can
+have different ages, for example after a loop or a pause.
+
+### Reject excess input before collecting a bounded sequence
+
+Applying `take(MAX)` before checking length makes an oversized sequence
+indistinguishable from an exact fit. Pass a vector straight to the checked
+constructor. For an iterator, read at most one extra item to expose the
+excess even when the source is infinite.
+
+```rust
+impl<T, const MAX: usize> Batch<T, MAX> {
+    pub fn gather(items: impl IntoIterator<Item = T>) -> Option<Self> {
+        Self::new(items.into_iter().take(MAX.saturating_add(1)).collect())
+    }
+}
+```
+
+Have `new` reject lengths above `MAX`. Test zero capacity, an exact fit and
+one extra item through construction and decoding. If callers deliberately
+want a prefix, offer an explicit operation such as `gather_truncated`.
+Keep limits on rendering work and page size where partial results are
+part of the contract.
+
 ## Arithmetic
 
 Use standard Add and Sub for concrete local operands when the result has

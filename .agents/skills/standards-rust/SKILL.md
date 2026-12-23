@@ -135,6 +135,8 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity. (`integer-wrapper-range`)
 - leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands (`lifetime`)
 - take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands (`lifetime-param`)
+- Validate executable data for each role at construction and decode. Use checked types for distinct guarantees such as a finite sequence and a loop. Check empty programs, endings and jump targets. Share the interpreter. (`model-program-roles`)
+- Derive redundant progress from the authoritative position or check agreement when restoring against the current program. Preserve saturation and wraparound. Test the next step and keep independent clocks separate. (`model-restored-progress`)
 - When states share a progression, define the next step on the sequence type. Let each enclosing state decide what completion means. Preserve distinct paths that skip or reverse steps. (`model-shared-progression`)
 - When a transition fixes both a destination and a one-time effect, name the transition and construct both together. Keep independently variable effects separate. (`model-transition`)
 - Bound the counter or enumerate and convert each index with a checked conversion. (`narrow-zip-counter`)
@@ -183,6 +185,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Collections
 
+- Reject excess authored input before bounded consumption. Read at most one extra element to detect overflow and use the checked constructor. Name deliberate truncation explicitly. (`bounded-truncation`)
 - build the sequence with an iterator adapter chain (`construct-expr-gen`)
 - Use `get` for partial lookups. The compiler recognizes in-range array literals and named constants. An EnumMap key can use u8, bool or a derived Enum whose fields also have total key types. (`construct-expr-index`)
 - build the sequence with an iterator adapter chain (`construct-expr-yield`)

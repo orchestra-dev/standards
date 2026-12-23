@@ -42,6 +42,8 @@ each site. Run the full inventory to include the `model-` review candidates.
 
 | Inventory check | Evidence to inspect |
 | --- | --- |
+| `model-program-roles` | Two fields in a record use the same builder with different final instruction variants. Check whether each role requires a particular ending, nonempty steps and valid jump targets. |
+| `model-restored-progress` | A record advances a cursor and increments another field together. Check whether the restored values must agree and compare the next operation with uninterrupted playback. |
 | `model-single-winner` | A standard `find` rejects a candidate when `any` row from the same local collection beats it. Check all eligible sets for exactly one winner when nonempty. Include ties, cycles and the empty fallback. |
 | `model-threshold-boundaries` | A constant table has ordered integer limits. Check independent expectations for equality, the neighboring value across each change and the final fallback. |
 | `model-run-extent` | An inner loop assigns through a mutable item of `cursor.by_ref().take(run.count)`. The cursor comes from outside a loop over a raw array or slice. Check the entire plan against destination capacity and explicit gaps. |
@@ -68,6 +70,14 @@ evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
 
+Program review looks for calls returning the same single-field wrapper
+around a vector of the enum used for the last argument. Inspect the builder
+to see how it uses that argument. Progress review follows `Option::map`
+when a call advances one field and the closure rebuilds the same record
+with another field increased by one using saturating or wrapping arithmetic.
+Both bindings must come from the same pattern. Check other encodings,
+indirect calls and independent clocks separately.
+
 Winner review recognizes direct comparisons and calls using both row
 bindings. Run review follows direct writes and a field on the outer row.
 Check other selection helpers, iterator chains and bulk copies separately.
@@ -86,6 +96,7 @@ custom iterators and searches split across functions separately.
 
 | Check | Evidence |
 | --- | --- |
+| `bounded-truncation` | A public constructor collects a prefix directly into a vector wrapper. Another method in the same inherent `impl` rejects longer vectors of that type at the same limit. |
 | `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
 | `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
 | `exhaustive-traversal` | A constant named `ALL` or beginning with `ALL_BY_` omits or repeats a member of a closed unit enum. Check the evaluated array or slice against the variants, independent of order. |
@@ -103,6 +114,14 @@ custom iterators and searches split across functions separately.
 | `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+The truncation check follows a single vector or generic parameter through
+standard `take` and `collect`, with an optional `into_iter`. It pairs a direct
+length guard returning `None` or `Err` with the same constant, const parameter
+or integer literal. A function name containing `truncate`, `truncated` or
+`truncating` as a whole word separated by underscores makes the choice
+explicit. Review other spellings, computed limits, separate implementations
+and conversions through helpers separately.
 
 The threshold check follows standard `iter().find(...)` calls with one
 comparison between an integer field on the row and an immutable local

@@ -315,6 +315,11 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
+        "bounded-truncation",
+        before="impl Batch { pub fn gather(xs: Vec<u8>) -> Self { Self(xs.into_iter().take(4).collect()) }\nfn new(xs: Vec<u8>) -> Option<Self> { if xs.len() > 4 { None } else { Some(Self(xs)) } } }\npub struct Batch(Vec<u8>);",
+        after="impl Batch { pub fn gather(xs: Vec<u8>) -> Option<Self> { Self::new(xs) }\nfn new(xs: Vec<u8>) -> Option<Self> { if xs.len() > 4 { None } else { Some(Self(xs)) } } }\npub struct Batch(Vec<u8>);",
+    ),
+    *compiled_pair(
         "threshold-order",
         before="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(8), Band(4)];",
         after="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(4), Band(8)];",

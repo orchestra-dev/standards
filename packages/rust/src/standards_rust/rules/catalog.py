@@ -66,6 +66,10 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="bounded-truncation",
+            statement="Checked collections reject excess input unless the caller explicitly requests truncation.",
+        ),
+        Rule(
             kind="threshold-order",
             statement="First-match integer thresholds increase strictly for upper bounds and decrease strictly for lower bounds.",
         ),

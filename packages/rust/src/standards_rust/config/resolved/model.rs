@@ -417,6 +417,7 @@ pub(crate) fn expression<'tcx>(
         }
         if !expr.span.from_expansion() {
             optional_use(body, expr);
+            crate::programs::roles(body, expr);
         }
     }
     if let ExprKind::Cast(value, _) = expr.kind {
@@ -480,6 +481,7 @@ pub(crate) fn expression<'tcx>(
     if body.analysis.mode != Mode::Inventory {
         return;
     }
+    crate::progress::update(body, expr, &call);
     for (index, arg) in call.args.iter().enumerate() {
         if let Some((binding, first)) = projected(body, arg)
             && call
