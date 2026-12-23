@@ -502,6 +502,42 @@ def test_compiler_work_starts_at_the_runner(tmp_path: Path) -> None:
     assert "rustc -vV" in marker.read_text()
 
 
+def test_rules_admit_only_native_deref_comparison_operands(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "pub fn borrowed(entry: &String, choice: String) -> bool {\n"
+            "    (*entry) != choice\n"
+            "}\n"
+            "pub fn numeric(a: &u32, b: u32) -> bool { *a <= b }\n"
+            "pub fn nested(a: &&String, b: String) -> bool { **a == b }\n"
+            "pub fn sum(a: &u32, b: u32) -> bool { *a + 1 == b }\n"
+            "pub fn raw(a: *const u32, b: u32) -> bool { unsafe { *a == b } }\n"
+            "pub fn boxed(a: Box<u32>, b: u32) -> bool { *a == b }\n"
+            "#[cfg(not(test))] type Input = &'static u32;\n"
+            "#[cfg(test)] type Input = Box<u32>;\n"
+            "pub fn mixed(a: Input, b: u32) -> bool { *a == b }\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    rule = "construct-expr-unary-deref"
+    assert [line for observed, line in sites(verdict) if observed == rule] == [
+        5,
+        6,
+        7,
+        8,
+        11,
+    ]
+    assert not any(
+        row.rule == "native-deref-comparison" for row in verdict.findings
+    )
+
+
 def test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file(
     tmp_path: Path,
 ) -> None:
