@@ -23,6 +23,7 @@ mod sequences;
 mod serialized;
 mod storage;
 mod traits;
+mod visibility;
 mod wire;
 
 use std::{

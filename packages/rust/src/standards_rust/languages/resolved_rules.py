@@ -108,13 +108,26 @@ def kept_syntax(
             | "keyed-table"
         ):
             return path not in compiled
-        case "construct-expr-cast":
-            return not any(
-                row.rule == "const-widening"
-                and row.site.path == path
-                and (row.site.line, row.site.byte_column) == point(match)
+        case "vis-crate" | "construct-expr-cast":
+            visibility = match.rule == "vis-crate"
+            at_point = FrozenOrderedSet(
+                row.rule
                 for row in diagnostics
+                if row.site.path == path
+                and (
+                    row.site.line,
+                    row.site.column - 1 if visibility else row.site.byte_column,
+                )
+                == point(match)
             )
+            if visibility:
+                kept = (
+                    "vis-crate-ancestor" not in at_point
+                    or "vis-crate-root" in at_point
+                )
+            else:
+                kept = "const-widening" not in at_point
+            return kept
         case "serde-keys":
             required = "checked-serde"
         case "state-clone":

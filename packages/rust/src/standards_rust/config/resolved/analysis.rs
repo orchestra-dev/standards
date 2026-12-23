@@ -170,6 +170,7 @@ pub(crate) fn inspect(
     crate::wire::declarations(&mut analysis);
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
+    crate::visibility::declarations(&mut analysis);
     macros::expansions(&mut analysis);
     for owner in tcx.hir_body_owners() {
         if !tcx.has_typeck_results(owner) {

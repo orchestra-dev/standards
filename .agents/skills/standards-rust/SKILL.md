@@ -223,7 +223,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - embed the file once as `const NAME: &str = include_str!("file");` and read it through `NAME`. One constant then names the embedded input, with no file read at run time, and Cargo rebuilds the crate when the file changes. (`include-str`)
 - drop the field's `pub`, or make the struct `pub` if callers need it. A field's visibility then states its real reach, and `pub` keeps its one meaning: the item leaves the crate. (`pub-field-private-struct`)
 - make an item `pub` only when code outside its crate, other than tests, uses it, and narrow the rest to `pub(crate)` or less (`unused-public`)
-- write `pub(crate)` for an item other modules of the crate use, or leave it private to its module. Each reach then has one spelling, written on the item: `pub` for the crate's API and `pub(crate)` for sharing inside the crate, so a reader learns who uses an item without a trip to `lib.rs`. (`vis-crate`)
+- write `pub(crate)` for restrictions that resolve to the crate root. Keep narrower `pub(super)` or `pub(in ..)` restrictions so sharing stays within the chosen module. (`vis-crate`)
 
 ## In core modules
 
