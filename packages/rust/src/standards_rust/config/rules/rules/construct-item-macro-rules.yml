@@ -2,7 +2,17 @@ id: construct-item-macro-rules
 language: rust
 severity: error
 message: "a `macro_rules!` definition, which generates code that no type signature describes"
-note: "write a function"
+note: >-
+  Use a function for computation. A function cannot declare a distinct type.
+  Review a declaration generator and its uses together when several quantities
+  need the same checked representation but must remain distinct types.
+  Resolve each invocation to the reviewed definition and inspect its expansion
+  in every compiled configuration. Require a private payload, checked
+  construction and the same range check when restoring a value.
+  Verify that equal ranges still give distinct types, that valid values
+  round trip in the declared representation and that invalid values fail.
+  Keep the finding for manual review. Reject shadow definitions, unchecked
+  entry points, aliases and unrelated generated behavior.
 metadata:
   topic: functions
 rule:

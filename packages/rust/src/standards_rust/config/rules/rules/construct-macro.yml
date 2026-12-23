@@ -2,7 +2,13 @@ id: construct-macro
 language: rust
 severity: error
 message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`"
+note: >-
+  Call a function for computation and report a failure as a Result.
+  For a generated checked quantity, review the resolved definition and
+  the expanded type together. Confirm that it names a distinct unit with
+  a private payload and rejects out-of-range values during construction
+  and decoding. Keep the finding for manual review. A matching macro name
+  alone provides no evidence.
 metadata:
   topic: functions
 rule:
