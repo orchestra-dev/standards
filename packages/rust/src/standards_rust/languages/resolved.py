@@ -36,6 +36,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -95,6 +96,7 @@ class ReportFields(TypedDict, closed=True):
     files: FrozenList[Path]
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
+    serde_protocol_sources: NotRequired[FrozenOrderedDict[Path, str | None]]
 
 
 CargoPackageId = NewType("CargoPackageId", str)
@@ -141,7 +143,8 @@ class CargoArtifact(TypedDict, extra_items=JsonValue):
 
 
 def failed(message: str, *, fix: str | None = None) -> Verdict:
-    return Verdict(status=Failed(reason=Reason(text=message, fix=fix)))
+    reason = Reason(text=message, fix=fix)
+    return Verdict(status=Failed(reason=reason))
 
 
 def rustup(*argv: str) -> FrozenList[str]:
@@ -219,16 +222,17 @@ def build_driver(
 async def optional_file(path: Path) -> Result[bool, OSError]:
     match found := await (path >> file_kind):
         case Err(FileNotFoundError()):
-            return Ok(False)
+            exists = False
         case Err(error):
             return Err(error)
         case Ok(FileKind.REGULAR):
-            return Ok(True)
+            exists = True
         case Ok():
             error = OSError(str(path))
             return Err(error)
         case _:
             assert_never(found)
+    return Ok(exists)
 
 
 @std.effect.do
@@ -469,6 +473,19 @@ def diagnostic(
     )
 
 
+def protocol_sources(
+    stamps: OrderedMapping[Path, str | None] | None,
+    *,
+    project: Path,
+) -> FrozenOrderedDict[PurePosixPath, str | None]:
+    if stamps is None:
+        return FrozenOrderedDict()
+    sources = FrozenOrderedDict(
+        (PurePosixPath(project / path), stamp) for path, stamp in stamps.items()
+    )
+    return sources if len(sources) == len(stamps) else FrozenOrderedDict()
+
+
 @std.effect.do
 def report(
     fields: ReportFields,
@@ -496,6 +513,9 @@ def report(
     allowed = yield from (
         Ok(macros) >> each(partial(site, project=project), at_once=1)
     )
+    stamped = fields.get("serde_protocol_sources") if not selected else None
+    root = project.absolute()
+    sources = protocol_sources(stamped, project=root)
     features = fields.get("features")
     return Report(
         target=Target(
@@ -509,6 +529,7 @@ def report(
         files=loaded_files,
         findings=diagnostics,
         allowed_macros=allowed,
+        serde_protocol_sources=sources,
     )
 
 

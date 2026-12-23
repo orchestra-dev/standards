@@ -20,6 +20,7 @@ mod numeric;
 mod operations;
 mod ordinals;
 mod sequences;
+mod serde_protocol;
 mod serialized;
 mod storage;
 mod traits;

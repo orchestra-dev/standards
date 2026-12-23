@@ -1,3 +1,4 @@
+from dataclasses import field
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple, final
@@ -31,6 +32,7 @@ TRAIT_DEF: Final = "construct-item-trait"
 TRAIT_OBJECT: Final = "dyn"
 
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
+DERIVED_SERDE_PROTOCOL: Final = "derived-serde-protocol"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId("domain-arithmetic"): Guided(
@@ -133,6 +135,14 @@ class Site:
     end_column: int
     end_byte_column: int
 
+    @property
+    def byte_start(self) -> tuple[int, int]:
+        return self.line, self.byte_column
+
+    @property
+    def byte_end(self) -> tuple[int, int]:
+        return self.end_line, self.end_byte_column
+
 
 @final
 @record
@@ -152,6 +162,9 @@ class Report:
     files: FrozenList[PurePosixPath]
     findings: FrozenList[Diagnostic]
     allowed_macros: FrozenList[Site]
+    serde_protocol_sources: FrozenOrderedDict[PurePosixPath, str | None] = (
+        field(default_factory=FrozenOrderedDict)
+    )
 
 
 def uncovered(

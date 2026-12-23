@@ -20,7 +20,9 @@ use rustc_span::{
 use rustc_structures::CrateType;
 use serde::Serialize;
 
-use crate::{capabilities, macros, numeric, operations, storage, traits};
+use crate::{
+    capabilities, macros, numeric, operations, serde_protocol, storage, traits,
+};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Mode {
@@ -55,6 +57,8 @@ pub(crate) struct Report {
     files: Vec<PathBuf>,
     findings: Vec<Finding>,
     allowed_macros: Vec<Site>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    serde_protocol_sources: BTreeMap<PathBuf, Option<String>>,
 }
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -109,6 +113,12 @@ impl Analysis<'_> {
             end_column: end.col.0 + 1,
             end_byte_column: (span.hi() - end.file.line_begin_pos(span.hi())).0,
         })
+    }
+
+    pub(crate) fn has_derived_protocol(&self) -> bool {
+        self.findings
+            .values()
+            .any(|finding| finding.rule == serde_protocol::PROTOCOL)
     }
 
     pub(crate) fn record(
@@ -180,11 +190,13 @@ pub(crate) fn inspect(
             owner,
             checked: tcx.typeck_body(body.id()),
             initializers: initializers(body),
+            derived_protocol: serde_protocol::derived(tcx, owner),
             analysis: &mut analysis,
         };
         traits::body(&mut scan, owner);
         scan.visit_body(body);
     }
+    let serde_protocol_sources = serde_protocol::source_hashes(&analysis);
     Ok(Report {
         schema: 2,
         source,
@@ -220,6 +232,7 @@ pub(crate) fn inspect(
         files,
         findings: analysis.findings.into_values().collect(),
         allowed_macros: analysis.allowed_macros,
+        serde_protocol_sources,
     })
 }
 
@@ -227,6 +240,7 @@ pub(crate) struct Body<'a, 'tcx> {
     pub(crate) owner: LocalDefId,
     pub(crate) checked: &'tcx TypeckResults<'tcx>,
     initializers: HashMap<HirId, &'tcx Expr<'tcx>>,
+    pub(crate) derived_protocol: Option<serde_protocol::Derived>,
     pub(crate) analysis: &'a mut Analysis<'tcx>,
 }
 
@@ -360,6 +374,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         if let Some(call) = self.call(expr) {
             operations::inspect(self, expr, &call);
             numeric::operation(self, &call);
+            serde_protocol::inspect(self, expr, &call);
         }
         traits::arithmetic_expression(self, expr);
         crate::sequences::index(self, expr);

@@ -1,9 +1,13 @@
 from dataclasses import replace
 from functools import partial
+from hashlib import sha256
+from itertools import starmap
 from pathlib import Path, PurePosixPath
+from stat import S_ISREG
 from typing import Final, Never
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
+import std.files
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Failed, Reason, Verdict, reason_of
@@ -20,11 +24,15 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
-from std.effect import Scope, Steps, do
+from std.effect import Effect, Scope, Steps, collected, do
+from std.files import file_stat
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -32,6 +40,7 @@ from standards_rust.languages import resolved, resolved_inputs
 from standards_rust.languages.units import CRATES
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
+    DERIVED_SERDE_PROTOCOL,
     MACRO,
     RULES,
     Diagnostic,
@@ -51,10 +60,10 @@ def point(match: Match) -> tuple[int, int]:
 
 
 def overlaps(match: Match, *, site: Site, project: PurePosixPath) -> bool:
-    return project / match.path == site.path and (
-        site.line,
-        site.byte_column,
-    ) <= point(match) < (site.end_line, site.end_byte_column)
+    return (
+        project / match.path == site.path
+        and site.byte_start <= point(match) < site.byte_end
+    )
 
 
 def duplicates(
@@ -112,7 +121,7 @@ def kept_syntax(
             return not any(
                 row.rule == "const-widening"
                 and row.site.path == path
-                and (row.site.line, row.site.byte_column) == point(match)
+                and row.site.byte_start == point(match)
                 for row in diagnostics
             )
         case "serde-keys":
@@ -143,6 +152,134 @@ def kept_syntax(
     )
 
 
+def proved_protocol(protocol: Diagnostic) -> bool:
+    return (
+        protocol.rule == DERIVED_SERDE_PROTOCOL
+        and bool(protocol.owner)
+        and protocol.message in {"serialize", "deserialize"}
+        and protocol.site.byte_start < protocol.site.byte_end
+    )
+
+
+def local_rust_file(path: PurePosixPath, *, project: PurePosixPath) -> bool:
+    return path.is_relative_to(project) and path.suffix == ".rs"
+
+
+def current_profile(
+    report: Report,
+    *,
+    project: PurePosixPath,
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> bool:
+    stamps = report.serde_protocol_sources
+    files = FrozenOrderedSet(report.files)
+    return (
+        report.target.source in stamps
+        and stamps.keys() <= files
+        and all(
+            path in stamps
+            for path in files
+            if local_rust_file(path, project=project)
+        )
+        and all(
+            row.site.path in stamps
+            for row in report.findings
+            if row.rule == DERIVED_SERDE_PROTOCOL
+        )
+        and all(
+            stamp is not None and source_hashes.get(path) == stamp
+            for path, stamp in stamps.items()
+        )
+    )
+
+
+def proved_protocols(
+    reports: Iterable[Report],
+    *,
+    project: PurePosixPath,
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> Iterator[Diagnostic]:
+    for report in reports:
+        if current_profile(
+            report, project=project, source_hashes=source_hashes
+        ):
+            yield from FrozenOrderedSet(
+                filter(proved_protocol, report.findings)
+            )
+
+
+def protocol_files(report: Report) -> OrderedSet[PurePosixPath]:
+    mentioned = (
+        row.site.path
+        for row in report.findings
+        if row.rule == DERIVED_SERDE_PROTOCOL
+    )
+    return FrozenOrderedSet((
+        *report.files,
+        *report.serde_protocol_sources,
+        *mentioned,
+    ))
+
+
+def serde_protocols(
+    reports: OrderedSequence[Report],
+    *,
+    project: PurePosixPath,
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> Iterator[tuple[PurePosixPath, tuple[int, int]]]:
+    if not source_hashes or any(
+        report.target.source not in report.files for report in reports
+    ):
+        return
+    proved = tally(
+        proved_protocols(reports, project=project, source_hashes=source_hashes)
+    )
+    if not proved:
+        return
+    coverage = tally(
+        path for report in reports for path in protocol_files(report)
+    )
+    for row, count in proved.items():
+        if count == coverage.get(row.site.path):
+            yield row.site.path, row.site.byte_start
+
+
+@do
+def current_source_hash(path: Path) -> Steps[str | None, OSError | ValueError]:
+    resolve = partial(path.resolve, strict=True)
+    canonical = yield from blocking.call(
+        resolve, catching=(OSError, ValueError)
+    )
+    if canonical != path:
+        return None
+    metadata = yield from (path >> file_stat(follow_symlinks=False))
+    if not S_ISREG(metadata.st_mode):
+        return None
+    source = yield from (path >> std.files.read(bytes))
+    return digest(source)
+
+
+@do
+def current_source(
+    path: PurePosixPath,
+    stamp: str,
+) -> Steps[tuple[PurePosixPath, str | None], Never]:
+    file = Path(path)
+    observed = yield from current_source_hash(file).merged()
+    return path, stamp if observed == stamp else None
+
+
+@do
+def current_source_hashes(
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> Steps[FrozenOrderedDict[PurePosixPath, str], Never]:
+    checks = starmap(current_source, source_hashes.items())
+    checked = yield from collected(checks, at_once=1)
+    return FrozenOrderedDict(
+        (path, stamp) for path, stamp in checked if stamp is not None
+    )
+
+
 def adjusted(
     matches: OrderedSequence[Match],
     /,
@@ -150,16 +287,28 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    source_hashes: OrderedMapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Match]:
-    syntax = FrozenList((*matches, *codecs))
+    proved = serde_protocols(
+        reports,
+        project=project,
+        source_hashes=source_hashes or FrozenOrderedDict(),
+    )
+    protocols = FrozenOrderedSet(proved)
+    syntax = FrozenList(
+        row
+        for row in (*matches, *codecs)
+        if row.rule != "type-param"
+        or (project / row.path, point(row)) not in protocols
+    )
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
-        (site.path, (site.line, site.byte_column))
+        (site.path, site.byte_start)
         for report in reports
         for site in report.allowed_macros
     )
     known = allowed | FrozenOrderedSet(
-        (row.site.path, (row.site.line, row.site.byte_column))
+        (row.site.path, row.site.byte_start)
         for row in diagnostics
         if row.rule == MACRO
     )
@@ -200,12 +349,60 @@ def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
     return replace(syntax, status=Failed(reason=combined))
 
 
+def scanned_source_hashes(
+    texts: OrderedMapping[PurePosixPath, str],
+    *,
+    reports: OrderedSequence[Report],
+    project: PurePosixPath,
+) -> OrderedMapping[PurePosixPath, str]:
+    stamped = FrozenOrderedSet(
+        path
+        for report in reports
+        for path, stamp in report.serde_protocol_sources.items()
+        if stamp is not None
+    )
+    return FrozenOrderedDict(
+        (source, digest(text.encode()))
+        for path, text in texts.items()
+        if (source := project / path) in stamped
+        and source.is_relative_to(project)
+    )
+
+
+def digest(contents: bytes) -> str:
+    hashed = sha256(contents)
+    return hashed.hexdigest()
+
+
+@do
+def current_policy(
+    reports: OrderedSequence[Report],
+    *,
+    project: PurePosixPath,
+    codecs: OrderedSequence[Match],
+    source_hashes: OrderedMapping[PurePosixPath, str],
+) -> Steps[ScanPolicy, Never]:
+    current = yield from current_source_hashes(source_hashes)
+    return ScanPolicy(
+        allowed=allowed_macro,
+        adjust=partial(
+            adjusted,
+            reports=reports,
+            project=project,
+            codecs=codecs,
+            source_hashes=current,
+        ),
+        additional_rules=RULES,
+    )
+
+
 @do
 def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
-) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
+    texts: OrderedMapping[PurePosixPath, str],
+) -> Steps[Effect[ScanPolicy] | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
             return evidence
@@ -213,12 +410,11 @@ def compiler_policy(
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
-            return ScanPolicy(
-                allowed=allowed_macro,
-                adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
-                ),
-                additional_rules=RULES,
+            hashes = scanned_source_hashes(
+                texts, reports=reports, project=project
+            )
+            return current_policy(
+                reports, project=project, codecs=codecs, source_hashes=hashes
             )
 
 
@@ -236,7 +432,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, texts=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:
@@ -255,9 +455,10 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         config=FrozenList((*CRATES.config, *check.units.config)),
         configs=CRATES.configs | check.units.configs,
     )
+    run = partial(enforced, scans=scans)
     return replace(
         check,
-        run=Whole(run=partial(enforced, scans=scans)),
+        run=Whole(run=run),
         checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
         units=units,
         options=CheckOptions(toolchain=Toolchain.PINNED),

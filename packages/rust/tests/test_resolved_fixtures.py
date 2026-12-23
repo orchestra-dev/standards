@@ -587,3 +587,166 @@ def test_malformed_unselected_diagnostic_still_refuses_the_report(
         selected=SELECTED,
     )
     assert isinstance(check > runtime.run, Err)
+
+
+DERIVED_SERDE_SOURCE: Final = """\
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+fn receive<'de, D: Deserializer<'de>>(decoder: D) -> Result<u16, D::Error> {
+    u16::deserialize(decoder)
+}
+fn publish<S: Serializer>(value: &u16, writer: S) -> Result<S::Ok, S::Error> {
+    value.serialize(writer)
+}
+fn unused<'de, D: Deserializer<'de>>(decoder: D) -> Result<u16, D::Error> {
+    u16::deserialize(decoder)
+}
+fn ordinary<'de, D: Deserializer<'de>>(decoder: D) -> Result<u16, D::Error> {
+    receive(decoder)
+}
+fn generic_value<T: Serialize, S: Serializer>(
+    value: &T,
+    writer: S,
+) -> Result<S::Ok, S::Error> {
+    value.serialize(writer)
+}
+#[derive(Serialize, Deserialize)]
+struct Packet {
+    #[serde(serialize_with = "publish", deserialize_with = "receive")]
+    value: u16,
+}
+#[derive(Serialize)]
+struct Generic {
+    #[serde(serialize_with = "generic_value")]
+    value: u16,
+}
+
+fn manually_called<S: Serializer>(
+    value: &u16,
+    writer: S,
+) -> Result<S::Ok, S::Error> {
+    value.serialize(writer)
+}
+
+struct Manual(u16);
+
+impl Serialize for Manual {
+    fn serialize<S: Serializer>(&self, writer: S) -> Result<S::Ok, S::Error> {
+        manually_called(&self.0, writer)
+    }
+}
+
+fn shadowed<S: Serializer>(value: &u16, writer: S) -> Result<S::Ok, S::Error> {
+    value.serialize(writer)
+}
+
+use serde::Deserializer as ProtocolReader;
+
+struct Owner;
+
+impl Owner {
+    fn associated<'de, D: ProtocolReader<'de>>(
+        reader: D,
+    ) -> Result<u16, D::Error> {
+        u16::deserialize(reader)
+    }
+}
+
+#[derive(Deserialize)]
+struct Associated {
+    #[serde(deserialize_with = "Owner::associated")]
+    value: u16,
+}
+
+fn for_build<S: Serializer>(value: &u16, writer: S) -> Result<S::Ok, S::Error> {
+    value.serialize(writer)
+}
+
+#[cfg(not(feature = "alternate"))]
+#[derive(Serialize)]
+struct Conditional {
+    #[serde(serialize_with = "for_build")]
+    value: u16,
+}
+
+#[cfg(feature = "alternate")]
+#[derive(Serialize)]
+struct Conditional {
+    value: u16,
+}
+
+fn extra_bound<S: Serializer + Sized>(
+    value: &u16,
+    writer: S,
+) -> Result<S::Ok, S::Error> {
+    value.serialize(writer)
+}
+
+fn explicit_where<S: Serializer>(
+    value: &u16,
+    writer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: Sized,
+{
+    value.serialize(writer)
+}
+
+#[derive(Serialize)]
+struct Unsupported {
+    #[serde(serialize_with = "extra_bound")]
+    value: u16,
+    #[serde(serialize_with = "explicit_where")]
+    other: u16,
+}
+
+trait Protocol {
+    type Ok;
+    type Error;
+
+    fn emit(self, value: u16) -> Result<Self::Ok, Self::Error>;
+}
+
+impl<S: Serializer> Protocol for S {
+    type Ok = S::Ok;
+    type Error = S::Error;
+
+    fn emit(self, value: u16) -> Result<Self::Ok, Self::Error> {
+        value.serialize(self)
+    }
+}
+
+fn local_protocol<S: Protocol>(
+    value: &u16,
+    writer: S,
+) -> Result<S::Ok, S::Error> {
+    writer.emit(*value)
+}
+
+#[derive(Serialize)]
+struct LocalBound {
+    #[serde(serialize_with = "local_protocol")]
+    value: u16,
+}
+"""
+
+
+def test_derived_serde_hooks_keep_only_their_proven_protocol_bound(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source=DERIVED_SERDE_SOURCE)
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'
+        + "\n[features]\nalternate = []\n"
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert verdict.status == Failed()
+    assert sorted(
+        line if line is not None else 0
+        for rule, line in sites(verdict)
+        if rule == "type-param"
+    ) == [9, 12, 15, 32, 47, 69, 86, 93, 127]
