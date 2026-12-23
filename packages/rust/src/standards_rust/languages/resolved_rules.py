@@ -23,6 +23,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -43,6 +44,7 @@ from standards_rust.rules.resolved import (
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
+NATIVE_DEREF_WRITE: Final = "native-deref-write"
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 
 
@@ -88,6 +90,36 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
         rule=diagnostic.rule,
         message=described(diagnostic),
         item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
+    )
+
+
+def native_write_sites(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[tuple[PurePosixPath, tuple[int, int]]]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    confirmed = tally(
+        location for report in reports for location in native_writes(report)
+    )
+    return FrozenOrderedSet(
+        (path, position)
+        for (path, position), count in confirmed.items()
+        if coverage.get(path, 0) == count
+    )
+
+
+def native_writes(
+    report: Report,
+) -> OrderedSet[tuple[PurePosixPath, tuple[int, int]]]:
+    files = FrozenOrderedSet(report.files)
+    occurrences = tally(
+        (row.site.path, (row.site.line, row.site.column - 1))
+        for row in report.findings
+        if row.rule == NATIVE_DEREF_WRITE and row.site.path in files
+    )
+    return FrozenOrderedSet(
+        location for location, count in occurrences.items() if count == 1
     )
 
 
@@ -166,11 +198,16 @@ def adjusted(
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
+    writes = native_write_sites(reports)
     return FrozenList((
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if (
+                row.rule != "construct-expr-unary-deref"
+                or (project / row.path, point(row)) not in writes
+            )
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,

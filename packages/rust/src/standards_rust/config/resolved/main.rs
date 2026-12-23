@@ -24,6 +24,7 @@ mod serialized;
 mod storage;
 mod traits;
 mod wire;
+mod writes;
 
 use std::{
     env, fs, io,

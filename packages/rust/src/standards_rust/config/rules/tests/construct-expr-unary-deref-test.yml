@@ -5,4 +5,4 @@ valid:
   - "fn first(ports: &[u16]) -> Option<u16> { ports.first().copied() }"
 invalid:
   - "fn first(port: &u16) -> u16 { *port }"
-  - "fn reset(count: &mut u8) { *count = 0; }"
+  - "fn advance(count: &mut u8) { *count += 1; }"

@@ -244,6 +244,37 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_rules_admit_only_native_deref_assignment_destinations(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "pub fn direct(low: &mut u8, high: &mut u8, word: u16) {\n"
+            "    [*low, *high] = word.to_le_bytes();\n"
+            "    (*low) = *high;\n"
+            "    *low += 1;\n"
+            "}\n"
+            "pub fn nested(output: &mut &mut u8) { **output = 1; }\n"
+            "pub fn overloaded(mut output: Box<u8>) { *output = 1; }\n"
+            "pub fn raw(output: *mut u8) { unsafe { *output = 1; } }\n"
+            "#[cfg(not(test))] type Output = &'static mut u8;\n"
+            "#[cfg(test)] type Output = Box<u8>;\n"
+            "pub fn mixed(mut output: Output) { *output = 1; }\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    rule = "construct-expr-unary-deref"
+    findings = FrozenList(
+        line for observed, line in sites(verdict) if observed == rule
+    )
+    assert findings == (3, 4, 6, 7, 8, 11)
+    assert not any(row.rule == "native-deref-write" for row in verdict.findings)
+
+
 def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     tmp_path: Path,
 ) -> None:
