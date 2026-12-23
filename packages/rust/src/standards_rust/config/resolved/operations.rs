@@ -14,6 +14,7 @@ pub(crate) fn inspect<'tcx>(
     call: &Call<'tcx>,
 ) {
     let tcx = body.analysis.tcx;
+    comparison(body, expr, call);
     crate::traits::arithmetic_call(body, expr, call);
     crate::sequences::pairing(body, expr, call);
     crate::admission::operation(body, expr, call);
@@ -38,6 +39,32 @@ pub(crate) fn inspect<'tcx>(
     if result || option {
         body.record(expr.span, "discarded-result-error", "this default discards a Result error. Propagate it with `?` or handle `Err(error)` explicitly and return a named failure".into());
     }
+}
+
+fn comparison(body: &mut Body<'_, '_>, expr: &Expr<'_>, call: &Call<'_>) {
+    let tcx = body.analysis.tcx;
+    if expr.span.from_expansion() {
+        return;
+    }
+    let Some(name) = tcx.opt_item_name(call.def) else {
+        return;
+    };
+    let operation = name.as_str();
+    if !matches!(
+        operation.strip_prefix("is_").unwrap_or(operation),
+        "eq" | "ne" | "lt" | "le" | "gt" | "ge"
+    ) {
+        return;
+    }
+    let rule = if call.receiver.is_some()
+        && let Some(owner) = tcx.trait_of_assoc(call.def)
+        && tcx.is_diagnostic_item(sym::Iterator, owner)
+    {
+        "iterator-comparison"
+    } else {
+        "other-comparison"
+    };
+    body.record(expr.span, rule, operation.into());
 }
 
 fn boolean_wire(body: &Body<'_, '_>, expr: &Expr<'_>, call: &Call<'_>) -> bool {

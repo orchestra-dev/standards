@@ -244,6 +244,48 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_rules_keep_only_resolved_iterator_comparisons(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "pub fn same(a: &[u8], b: &[u8]) -> bool { a.iter().eq(b.iter()) }\n"
+            "pub fn less(a: &[u8], b: &[u8]) -> bool { a.iter().lt(b.iter()) }\n"
+            "pub fn value(a: u8, b: u8) -> bool { a.eq(&b) }\n"
+            "pub fn custom(a: Custom) -> bool { a.eq([]) }\n"
+            "pub struct Custom;\n"
+            "impl Custom { fn eq(self, _: [u8; 0]) -> bool { false } }\n"
+            "pub fn nested(a: &[u8]) -> bool { a.iter().eq(a.iter()).eq(&true) }\n"
+            "#[cfg(not(test))] type Item = std::ops::Range<u8>;\n"
+            "#[cfg(test)] type Item = Custom;\n"
+            "pub fn mixed(a: Item) -> bool { a.eq([]) }\n"
+            "pub fn accents(é: &[u8]) -> bool { é.iter().ne(é.iter()) }\n"
+            "pub fn ordered(a: u8, b: u8) -> bool { a.cmp(&b).is_lt() }\n"
+            "pub fn path(a: u8, b: u8) -> bool { PartialEq::eq(&a, &b) }\n"
+            "pub fn unavailable(a: u8, b: u8) -> bool { a.le(&b) }\n"
+            "#[cfg(test)] pub fn partial(a: &[u8]) -> bool { a.iter().eq(a.iter()) }\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert [line for rule, line in sites(verdict) if rule == "lift-eq"] == [
+        3,
+        4,
+        7,
+        7,
+        10,
+        12,
+        13,
+        14,
+        15,
+    ]
+    assert not any(
+        row.rule in {"iterator-comparison", "other-comparison"}
+        for row in verdict.findings
+    )
+
+
 def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     tmp_path: Path,
 ) -> None:

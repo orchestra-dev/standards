@@ -23,6 +23,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -143,6 +144,36 @@ def kept_syntax(
     )
 
 
+type ComparisonPoint = tuple[PurePosixPath, tuple[int, int]]
+
+
+def iterator_comparisons(report: Report) -> OrderedSet[ComparisonPoint]:
+    def positions(rule: str) -> OrderedSet[ComparisonPoint]:
+        return FrozenOrderedSet(
+            (row.site.path, (row.site.line, row.site.column - 1))
+            for row in report.findings
+            if row.rule == rule and row.site.path in report.files
+        )
+
+    return positions("iterator-comparison") - positions("other-comparison")
+
+
+def verified_comparisons(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[ComparisonPoint]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    observed = tally(
+        site for report in reports for site in iterator_comparisons(report)
+    )
+    return FrozenOrderedSet(
+        (path, position)
+        for (path, position), count in observed.items()
+        if coverage.get(path, 0) == count
+    )
+
+
 def adjusted(
     matches: OrderedSequence[Match],
     /,
@@ -151,7 +182,13 @@ def adjusted(
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
 ) -> FrozenList[Match]:
-    syntax = FrozenList((*matches, *codecs))
+    comparisons = verified_comparisons(reports)
+    syntax = FrozenList(
+        row
+        for row in (*matches, *codecs)
+        if row.rule != "lift-eq"
+        or (project / row.path, point(row)) not in comparisons
+    )
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
