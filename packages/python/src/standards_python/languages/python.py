@@ -2336,7 +2336,7 @@ def bool_rules_judged(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Steps[Outcome, Malformed]:
+) -> Steps[bool_rules.Scan, Malformed]:
     root = context.project.absolute()
     manifest = yield from pyproject_loaded(context.project)
     exceptions = yield from declared_exceptions(context)
@@ -2349,6 +2349,16 @@ def bool_rules_judged(
         exceptions=exceptions,
         index=project_index(root),
     )
+
+
+@do
+def bool_rules_outcome(
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
+) -> Steps[Outcome, Malformed]:
+    scan = yield from bool_rules_judged(context, files=files)
+    return scan.outcome()
 
 
 @std.effect.do
@@ -2521,7 +2531,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             tools=FrozenList(("BASEDPYRIGHT",)),
         ),
         "bool-rules": Rule[SourceJudge](
-            judge=judge_sources(bool_rules_judged), units=units.BOOLEAN_RULES
+            judge=judge_sources(bool_rules_outcome), units=units.BOOLEAN_RULES
         ),
         "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
         "structure": Rule[SourceJudge](

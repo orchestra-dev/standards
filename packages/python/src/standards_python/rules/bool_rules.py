@@ -17,12 +17,13 @@ from ast import (
 )
 from dataclasses import replace
 from enum import Enum
-from typing import Final
+from typing import Final, final
 lazy from ast import expr
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePath, PurePosixPath
 
 from checks.base import ast_grep
+from checks.base.comments import ParseStatus
 from checks.base.exceptions import RULES, Exceptions
 from checks.base.guidance import Guided, Topic
 from std.collections import (
@@ -32,6 +33,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
+from std.record import record
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -40,7 +42,7 @@ from standards_python.rules.catalog import (
     BOOL_PARAMETER,
     BOOLEAN_RULE_IDS,
 )
-from standards_python.rules.items import python_items
+from standards_python.rules.items import module_items
 from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import (
     Finding,
@@ -342,6 +344,29 @@ def findings(
                 pass
 
 
+@final
+@record
+class FileScan:
+    parse_status: ParseStatus
+    findings: FrozenList[Finding]
+
+
+@final
+@record
+class Scan:
+    files: FrozenOrderedDict[PurePosixPath, FileScan]
+    exceptions: Exceptions
+
+    def outcome(self) -> Outcome:
+        return completed(
+            RULES,
+            found=FrozenOrderedDict(
+                (path, scan.findings) for path, scan in self.files.items()
+            ),
+            exceptions=self.exceptions,
+        )
+
+
 def file_findings(
     root: PurePath,
     *,
@@ -349,23 +374,29 @@ def file_findings(
     text: str,
     index: IndexSymbols,
     excluded: OrderedSet[RecordForm],
-) -> Iterator[Finding]:
+) -> FileScan:
     tree = python_syntax(text)
     if tree is None:
-        return
+        return FileScan(parse_status=ParseStatus.PARTIAL, findings=FrozenList())
     kinds = index(tree, path)
     found = FrozenList(
         findings(tree, kinds=kinds, file=root / path, excluded=excluded)
     )
     if not found:
-        return
-    items = python_items(path, text=text)
-    for judged in found:
+        return FileScan(parse_status=ParseStatus.COMPLETE, findings=found)
+    items = FrozenList(module_items(path, tree=tree))
+
+    def located(judged: Finding) -> Finding:
         position = ast_grep.Position(line=judged.line, column=judged.column)
-        yield replace(
+        return replace(
             judged,
             item=ast_grep.item_at_position(path, start=position, items=items),
         )
+
+    return FileScan(
+        parse_status=ParseStatus.COMPLETE,
+        findings=FrozenList(map(located, found)),
+    )
 
 
 def run(
@@ -375,22 +406,19 @@ def run(
     shell: OrderedSet[PurePosixPath],
     exceptions: Exceptions,
     index: IndexSymbols,
-) -> Outcome:
-    return completed(
-        RULES,
-        found=FrozenOrderedDict(
+) -> Scan:
+    return Scan(
+        files=FrozenOrderedDict(
             (
                 path,
-                FrozenList(
-                    file_findings(
-                        root,
-                        path=path,
-                        text=text,
-                        index=index,
-                        excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,))
-                        if path in shell
-                        else NO_EXCLUSIONS,
-                    )
+                file_findings(
+                    root,
+                    path=path,
+                    text=text,
+                    index=index,
+                    excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,))
+                    if path in shell
+                    else NO_EXCLUSIONS,
                 ),
             )
             for path, text in sources.items()
