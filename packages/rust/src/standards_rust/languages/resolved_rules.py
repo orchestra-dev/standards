@@ -23,6 +23,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -44,6 +45,7 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+NATIVE_COPY_READ: Final = "native-copy-read"
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -88,6 +90,50 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
         rule=diagnostic.rule,
         message=described(diagnostic),
         item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
+    )
+
+
+def native_copy_sites(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[tuple[PurePosixPath, tuple[int, int]]]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    proofs = FrozenList(
+        (report, FrozenOrderedSet(report.files)) for report in reports
+    )
+    invalid = FrozenOrderedSet(
+        (row.site.path, (row.site.line, row.site.column - 1))
+        for report, files in proofs
+        for row in report.findings
+        if row.rule == NATIVE_COPY_READ
+        and (
+            row.site.path not in files
+            or row.site.end_line != row.site.line
+            or row.site.end_column != row.site.column + 1
+            or row.site.end_byte_column != row.site.byte_column + 1
+        )
+    )
+    confirmed = tally(
+        location for report in reports for location in native_copy_reads(report)
+    )
+    return FrozenOrderedSet(
+        (path, position)
+        for (path, position), count in confirmed.items()
+        if (path, position) not in invalid and coverage.get(path, 0) == count
+    )
+
+
+def native_copy_reads(
+    report: Report,
+) -> OrderedSet[tuple[PurePosixPath, tuple[int, int]]]:
+    occurrences = tally(
+        (row.site.path, (row.site.line, row.site.column - 1))
+        for row in report.findings
+        if row.rule == NATIVE_COPY_READ
+    )
+    return FrozenOrderedSet(
+        location for location, count in occurrences.items() if count == 1
     )
 
 
@@ -166,11 +212,16 @@ def adjusted(
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
+    copy_reads = native_copy_sites(reports)
     return FrozenList((
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if (
+                row.rule != "construct-expr-unary-deref"
+                or (project / row.path, point(row)) not in copy_reads
+            )
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,

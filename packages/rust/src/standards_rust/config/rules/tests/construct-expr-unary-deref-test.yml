@@ -6,3 +6,5 @@ valid:
 invalid:
   - "fn first(port: &u16) -> u16 { *port }"
   - "fn reset(count: &mut u8) { *count = 0; }"
+  - "fn first(port: Option<&u16>) -> Option<u16> { port.map(|value| *value) }"
+  - "fn first(port: &u16) -> &u16 { &*port }"

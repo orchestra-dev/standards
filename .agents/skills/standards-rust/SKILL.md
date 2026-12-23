@@ -101,7 +101,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Use `From` or `TryFrom`. A publicly reachable const helper can widen its single integer argument directly when the conversion is lossless on every target. Local macro expansions follow the same rule. Derive range sizes from the bounded type’s `COUNT`. (`construct-expr-cast`)
 - call the item through its type or trait path, `Type::item` or `Trait::item` (`construct-expr-path-qualified`)
 - borrow with `&` or `&mut` (`construct-expr-raw-addr`)
-- copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern (`construct-expr-unary-deref`)
+- use `.copied()` on an `Option` or `Result` of a reference, or bind the value with a `&` pattern where applicable (`construct-expr-unary-deref`)
 - write the concrete type, such as `std::vec::IntoIter<Row>` where `impl Iterator<Item = Row>` stood (`construct-generics-assoc-binding`)
 - pass an integer dimension or checked bound by name or literal. Pass ordinary choices as runtime arguments (`construct-generics-const-arg`)
 - use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments (`construct-generics-const-param`)

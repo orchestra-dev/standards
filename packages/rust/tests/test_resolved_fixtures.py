@@ -244,6 +244,36 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_rules_admit_only_resolved_native_copy_reads(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "#[derive(Clone, Copy)]\n"
+            "pub struct State(u8);\n"
+            "pub fn direct(state: &State) -> State { *state }\n"
+            "pub fn update(dst: &mut State, state: &u8) { (*dst).0 = *state; }\n"
+            "pub fn nested(state: &&State) -> State { **state }\n"
+            "pub fn shared(state: &State) -> &State { &*state }\n"
+            "pub unsafe fn comparison(state: *const u8) -> bool { unsafe { *state > 2 } }\n"
+            "pub fn wrapped(state: Option<&State>) -> Option<State> { state.map(|state| *state) }\n"
+            "pub fn extracted(state: Option<&State>) -> Option<State> { Some(*state?) }\n"
+            "pub fn unicode(é: &State) -> State { *é }\n"
+            "#[cfg(test)]\n"
+            "pub fn test_profile(state: &State) -> State { *state }\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    findings = FrozenList(
+        line
+        for rule, line in sites(verdict)
+        if rule == "construct-expr-unary-deref"
+    )
+    assert findings == (4, 5, 6, 7, 8, 9, 12)
+
+
 def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     tmp_path: Path,
 ) -> None:
