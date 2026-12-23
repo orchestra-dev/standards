@@ -2,7 +2,20 @@ id: construct-macro
 language: rust
 severity: error
 message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`"
+note: >-
+  Call a function. Report failure as a Result instead of panic! or assert!.
+  Prefer write! or writeln! when the caller owns the writer and operand evaluation,
+  writer acquisition, error handling and output routing stay the same.
+  Review a borrowed format_args! call when a forwarding function must acquire
+  the writer after evaluating the operands.
+  Require the compiler-resolved standard macro and at least one primitive numeric
+  or Boolean operand using standard non-Debug formatting.
+  Verify that all compiled variants immediately forward the arguments to a
+  fallible standard I/O writer without storing, returning or duplicating them.
+  Keep the finding when the macro, renderer, forwarding path or source identity
+  is unresolved or disagrees across profiles.
+  Keep literal-only, custom, Debug and nonprimitive cases under the rule.
+  Record qualifying cases for manual review. The hard finding remains.
 metadata:
   topic: functions
 rule:

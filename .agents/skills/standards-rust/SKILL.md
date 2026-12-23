@@ -82,7 +82,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write the function without `unsafe` (`construct-item-fn-unsafe`)
 - take a slice of the values (`construct-item-fn-variadic`)
 - write a function (`construct-item-macro-rules`)
-- call a function; report a failure as a `Result` rather than with `panic!` or `assert!` (`construct-macro`)
+- Call a function. Report failure as a Result instead of panic! or assert!. Prefer write! or writeln! when the caller owns the writer and operand evaluation, writer acquisition, error handling and output routing stay the same. Review a borrowed format_args! call when a forwarding function must acquire the writer after evaluating the operands. Require the compiler-resolved standard macro and at least one primitive numeric or Boolean operand using standard non-Debug formatting. Verify that all compiled variants immediately forward the arguments to a fallible standard I/O writer without storing, returning or duplicating them. Keep the finding when the macro, renderer, forwarding path or source identity is unresolved or disagrees across profiles. Keep literal-only, custom, Debug and nonprimitive cases under the rule. Record qualifying cases for manual review. The hard finding remains. (`construct-macro`)
 - split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
 - split it into two methods, one that reads the value from `self` and one that takes it as a plain parameter, so each caller says which it means (`optional-param-self-getter-fallback`)
 - put `#[tokio::main]` only on the binary's `async fn main`, and call the other fn from it (`tokio-main`)
