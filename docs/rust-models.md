@@ -118,6 +118,60 @@ no eligible keys. Keep separate steps in a menu that moves before choosing
 the new item. A search stops early, so check that later tests have no
 required effects.
 
+### Require one winner among competing rules
+
+When rows can defeat one another, every reachable nonempty set of eligible
+rows must have exactly one unbeaten row. An upper limit of one lets a cycle
+through. If A beats B, B beats C and C beats A, no row wins even though
+no pair defeats each other.
+
+In a test, enumerate reachable combinations when the input is finite and
+small enough. Collect all unbeaten rows before checking the choice.
+
+```rust
+let winners: Vec<_> = eligible.iter()
+    .filter(|row| !eligible.iter().any(|other| beats(other, row)))
+    .collect();
+if eligible.is_empty() {
+    assert_eq!(choice, fallback);
+} else {
+    assert_eq!(winners.len(), 1, "eligible {eligible:?}, winners {winners:?}");
+    assert_eq!(winners.first().map(|row| row.id), Some(choice));
+}
+```
+
+For larger inputs, show why the relation gives one winner and test overlaps,
+ties and cycles. Report the eligible rows even when the winners list is
+empty. Keep an explicit fallback for no eligible rows. A priority list can
+select the first matching row by design. Several matching rows can also
+contribute effects when the rules call for all of them.
+
+### Order thresholds and test the change at each limit
+
+A first-match search for an upper bound needs strictly increasing limits.
+For lower bounds, use strictly decreasing limits. Equal or reversed limits
+hide a row. General priority tables can have overlapping conditions.
+
+```rust
+fn step(value: u16) -> Option<i16> {
+    BANDS.iter().find(|band| value < band.below).map(|band| band.step)
+}
+
+#[test]
+fn steps_change_at_the_exclusive_limits() {
+    assert!(BANDS.is_sorted_by(|a, b| a.below < b.below));
+    assert_eq!(step(3071), Some(16));
+    assert_eq!(step(3072), Some(32));
+    assert_eq!(step(8191), Some(32));
+    assert_eq!(step(8192), None);
+}
+```
+
+Choose expected inputs and results independently of the table. A limit
+shifted by one can still pass the order check. For an inclusive upper bound
+test equality and the next representable value. Check the final fallback
+when reachable. Validate order on admission for tables loaded at runtime.
+
 ### Let a sequence own its progression
 
 When several states advance through the same steps, give the step type
@@ -261,6 +315,43 @@ independent of the transition code.
     input. Keep independently variable fields, external evidence and observed
     test expectations separate. Verify that changing a genuinely independent
     field survives a round trip.
+
+### Check the combined length before writing runs
+
+A shared iterator can stop early during `take(run.cells)`. Short runs can
+also leave old data in the destination. Validate the entire plan before
+the first write. Count explicit gaps and retained regions exactly once.
+
+For a fixed-size map with a retained suffix, a private plan constructor
+can subtract the suffix from the capacity and then subtract each run.
+
+```rust
+struct FillPlan(&'static [Run]);
+
+impl FillPlan {
+    const fn keeping_last(runs: &'static [Run], keep: usize) -> Option<Self> {
+        let Some(space) = MAP_CELLS.checked_sub(keep) else { return None };
+        if covers(runs, space) { Some(Self(runs)) } else { None }
+    }
+}
+
+const fn covers(runs: &[Run], remaining: usize) -> bool {
+    let Some((run, rest)) = runs.split_first() else { return remaining == 0 };
+    match remaining.checked_sub(run.cells) {
+        Some(space) => covers(rest, space),
+        None => false,
+    }
+}
+
+const PLAN: FillPlan = FillPlan::keeping_last(&RUNS, 1)
+    .expect("fill all but the last cell");
+```
+
+Have the writer accept the checked plan and a destination of the promised
+size. For long or variable input, use an iterative checked fold at admission.
+Test an exact fit, a shortfall, an excess, overflow and an impossible suffix.
+Verify retained cells stay unchanged. Keep intentional best-effort writes
+when partial progress is part of the contract.
 
 ### Reject invalid authored quantities during constant evaluation
 

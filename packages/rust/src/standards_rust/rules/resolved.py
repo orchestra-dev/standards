@@ -33,6 +33,22 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("model-single-winner"): Guided(
+        note="When competing rules must pick one winner, check every reachable nonempty set of eligible rows for exactly one winner. Test ties, cycles and the empty fallback. Keep first-match priority and cumulative effects separate.",
+        topic=Topic.CONTROL_FLOW,
+    ),
+    RuleId("threshold-order"): Guided(
+        note="Order first-match integer thresholds strictly. Increase upper bounds and decrease lower bounds. Preserve intentional overlaps in general priority tables.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-threshold-boundaries"): Guided(
+        note="Test both sides of each threshold, including equality and the final fallback. Use expected results independent of the table.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-run-extent"): Guided(
+        note="Check combined run lengths against the destination before writing. Account for every gap and retained region. Reject overflow, excess and shortfall. Preserve deliberate best-effort writes.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("constant-fallback"): Guided(
         note="Reject invalid authored quantities during constant evaluation. Pass checked values to constructors. Apply a specified default or saturation explicitly when reading the input.",
         topic=Topic.TYPES,
@@ -123,6 +139,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "threshold-order",
     "constant-fallback",
     "exhaustive-traversal",
     "explicit-mapping",

@@ -358,6 +358,16 @@ impl<'tcx> Body<'_, 'tcx> {
     }
 }
 
+pub(crate) fn iterator(body: &Body<'_, '_>, call: &Call<'_>) -> Option<Symbol> {
+    let tcx = body.analysis.tcx;
+    let owner = tcx.trait_of_assoc(call.def)?;
+    if tcx.is_diagnostic_item(sym::Iterator, owner) {
+        Some(tcx.item_name(call.def))
+    } else {
+        None
+    }
+}
+
 pub(crate) fn initializers<'tcx>(
     body: &'tcx rustc_hir::Body<'tcx>,
 ) -> HashMap<HirId, &'tcx Expr<'tcx>> {
@@ -391,6 +401,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         if let Some(call) = &resolved {
             operations::inspect(self, expr, call);
             numeric::operation(self, call);
+            crate::tables::search(self, expr, call);
         }
         if self.analysis.mode == Mode::Inventory
             && let Some(call) = &resolved
@@ -406,6 +417,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::mapping::expression(self, expr);
         crate::payload::expression(self, expr);
         if self.analysis.mode == Mode::Inventory {
+            crate::runs::write(self, expr);
             crate::keyed::expression(self, expr);
             crate::priority::expression(self, expr);
             crate::progression::expression(self, expr);

@@ -66,6 +66,10 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="threshold-order",
+            statement="First-match integer thresholds increase strictly for upper bounds and decrease strictly for lower bounds.",
+        ),
+        Rule(
             kind="constant-fallback",
             statement="Authored numeric constants satisfy domain constraints during constant evaluation.",
         ),

@@ -1,17 +1,6 @@
 use rustc_hir::Expr;
-use rustc_span::{Symbol, sym};
 
-use crate::analysis::{Body, Call};
-
-fn iterator(body: &Body<'_, '_>, call: &Call<'_>) -> Option<Symbol> {
-    let tcx = body.analysis.tcx;
-    let owner = tcx.trait_of_assoc(call.def)?;
-    if tcx.is_diagnostic_item(sym::Iterator, owner) {
-        Some(tcx.item_name(call.def))
-    } else {
-        None
-    }
-}
+use crate::analysis::{Body, Call, iterator};
 
 fn repeated<'tcx>(body: &Body<'_, 'tcx>, search: &Call<'tcx>) -> Option<()> {
     let mut input = search.first()?;

@@ -42,6 +42,9 @@ each site. Run the full inventory to include the `model-` review candidates.
 
 | Inventory check | Evidence to inspect |
 | --- | --- |
+| `model-single-winner` | A standard `find` rejects a candidate when `any` row from the same local collection beats it. Check all eligible sets for exactly one winner when nonempty. Include ties, cycles and the empty fallback. |
+| `model-threshold-boundaries` | A constant table has ordered integer limits. Check independent expectations for equality, the neighboring value across each change and the final fallback. |
+| `model-run-extent` | An inner loop assigns through a mutable item of `cursor.by_ref().take(run.count)`. The cursor comes from outside a loop over a raw array or slice. Check the entire plan against destination capacity and explicit gaps. |
 | `model-transition` | A local constructor returns a record with an enum parameter and another wrapped in `Some`. Direct callers supply at least two distinct one-to-one variant pairs. Check whether the destination and effect must travel together. |
 | `model-cycle-search` | An iterator search follows `cycle()` without an intervening bound. Check a missing match and whether the input type guarantees termination. |
 | `model-ordered-priority` | An unguarded tuple match picks the first of at least three `contains` calls on one binding with distinct unit variants. Check for simultaneous actions and effects before using an ordered search. |
@@ -65,6 +68,12 @@ evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
 
+Winner review recognizes direct comparisons and calls using both row
+bindings. Run review follows direct writes and a field on the outer row.
+Check other selection helpers, iterator chains and bulk copies separately.
+These findings cannot establish which combinations are reachable, which
+tests ran or whether a caller has already validated the data.
+
 Transition review follows direct local calls with known variants.
 An unknown argument or a pair that varies independently removes the
 candidate. Check callers in other crates and calls through function
@@ -77,6 +86,7 @@ custom iterators and searches split across functions separately.
 
 | Check | Evidence |
 | --- | --- |
+| `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
 | `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
 | `exhaustive-traversal` | A constant named `ALL` or beginning with `ALL_BY_` omits or repeats a member of a closed unit enum. Check the evaluated array or slice against the variants, independent of order. |
 | `explicit-mapping` | A quantity supplies the index for `ALL.get(usize::from(value.get())).copied().unwrap_or(default)`. The local `ALL` or `ALL_BY_` list contains every unit variant once. |
@@ -93,6 +103,13 @@ custom iterators and searches split across functions separately.
 | `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+The threshold check follows standard `iter().find(...)` calls with one
+comparison between an integer field on the row and an immutable local
+integer or a by-value `const fn get` on a single-field value. It uses
+compiler-evaluated values, including signed and target-sized integers.
+Review compound predicates, generic or unevaluated constants, other
+accessors and runtime tables separately.
 
 The constant check reports the fallback even if today's numbers fit.
 It covers unguarded two-arm matches on inherent constructors, including

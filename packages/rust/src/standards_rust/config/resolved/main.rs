@@ -26,13 +26,17 @@ mod ordinals;
 mod payload;
 mod priority;
 mod progression;
+mod runs;
 mod selection;
 mod sequences;
 mod serialized;
 mod storage;
+mod tables;
+mod thresholds;
 mod traits;
 mod transitions;
 mod traversal;
+mod winners;
 mod wire;
 
 use std::{

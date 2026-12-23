@@ -36,12 +36,11 @@ pub(crate) struct Coverage<'tcx> {
     pub(crate) errors: Vec<String>,
 }
 
-pub(crate) fn coverage(tcx: TyCtxt<'_>, id: DefId) -> Option<Coverage<'_>> {
-    if tcx.generics_of(id).count() != 0 {
-        return None;
-    }
-    let ty = tcx.type_of(id).instantiate_identity().skip_norm_wip();
-    let adt = members(ty)?;
+pub(crate) fn values<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    id: DefId,
+    ty: ty::Ty<'tcx>,
+) -> Option<&'tcx [ty::Const<'tcx>]> {
     let constant = GlobalId {
         instance: ty::Instance::mono(tcx, id),
         promoted: None,
@@ -51,9 +50,18 @@ pub(crate) fn coverage(tcx: TyCtxt<'_>, id: DefId) -> Option<Coverage<'_>> {
             ty::TypingEnv::fully_monomorphized().as_query_input(constant),
         )
         .ok()?;
-    let values = ty::Value { ty, valtree };
+    ty::Value { ty, valtree }.try_to_branch()
+}
+
+pub(crate) fn coverage(tcx: TyCtxt<'_>, id: DefId) -> Option<Coverage<'_>> {
+    if tcx.generics_of(id).count() != 0 {
+        return None;
+    }
+    let ty = tcx.type_of(id).instantiate_identity().skip_norm_wip();
+    let adt = members(ty)?;
+    let values = values(tcx, id, ty)?;
     let mut counts = vec![0_usize; adt.variants().len()];
-    for value in values.try_to_branch()? {
+    for value in values {
         let key = value.try_to_value()?.destructure_adt_const().variant;
         counts[key.as_usize()] += 1;
     }
