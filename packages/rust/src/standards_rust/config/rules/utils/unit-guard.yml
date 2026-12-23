@@ -1,0 +1,82 @@
+id: unit-guard
+language: Rust
+utils:
+  callable:
+    any:
+      - kind: function_item
+      - kind: closure_expression
+  return-boundary:
+    any:
+      - matches: callable
+      - kind: async_block
+      - kind: const_block
+      - kind: gen_block
+      - matches: attributed
+  comment:
+    any:
+      - kind: line_comment
+      - kind: block_comment
+  bare-return:
+    kind: return_expression
+    not: { has: { nthChild: { position: 1, ofRule: { not: { matches: comment } } } } }
+  work-expression:
+    any:
+      - kind: call_expression
+      - kind: macro_invocation
+      - kind: assignment_expression
+      - kind: compound_assignment_expr
+      - kind: await_expression
+      - kind: try_expression
+      - kind: if_expression
+      - kind: match_expression
+      - kind: for_expression
+      - kind: while_expression
+      - kind: loop_expression
+  transfer:
+    any:
+      - kind: return_expression
+      - kind: break_expression
+      - kind: continue_expression
+  attributed:
+    any:
+      - follows:
+          kind: attribute_item
+          stopBy: { not: { matches: comment } }
+      - has: { kind: inner_attribute_item }
+      - kind: match_arm
+        has: { kind: attribute_item }
+  continuation:
+    any:
+      - kind: let_declaration
+        has: { field: value, matches: work-expression }
+      - matches: work-expression
+      - kind: expression_statement
+        has: { matches: work-expression }
+    not: { matches: attributed }
+
+rule:
+  kind: block
+  not: { has: { nthChild: { position: 2, ofRule: { not: { matches: comment } } } } }
+  has:
+    any:
+      - matches: bare-return
+      - kind: expression_statement
+        has: { matches: bare-return }
+  inside:
+    kind: let_declaration
+    field: alternative
+    not: { matches: attributed }
+    precedes:
+      matches: continuation
+      stopBy:
+        any:
+          - matches: transfer
+          - kind: expression_statement
+            has: { matches: transfer }
+    inside:
+      stopBy: { matches: return-boundary }
+      matches: callable
+      not:
+        any:
+          - has: { field: return_type, not: { kind: unit_type } }
+          - has: { field: body, has: { kind: inner_attribute_item } }

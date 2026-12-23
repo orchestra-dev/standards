@@ -1,12 +1,14 @@
 id: construct-stmt-let-else
 language: rust
 severity: error
-message: "the else block does more or less than return one value"
-note: "use a single `return value` for a guard and a `match` for other branches"
+message: "the else block is not a single return allowed in a guard"
+note: >-
+  use a sole `return value` for a guard or a sole `return;` before later work in a unit-returning
+  function or closure. Use a `match` for other branches
 metadata:
   topic: control-flow
 rule:
   kind: let_declaration
   has: { field: alternative, pattern: $_ }
   not:
-    has: { field: alternative, matches: single-guard }
+    has: { field: alternative, any: [{ matches: single-guard }, { matches: unit-guard }] }

@@ -1,13 +1,17 @@
 id: construct-expr-return
 language: rust
 severity: error
-message: "a `return` outside a single-value let-else guard"
-note: "end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`"
+message: "a `return` outside an allowed let-else guard"
+note: >-
+  end with the value, propagate with `?`, or use a sole `return fallback` in a let-else guard.
+  A sole `return;` can guard later work in a unit-returning function or closure
 metadata:
   topic: control-flow
 rule:
   kind: return_expression
   not:
     any:
-      - inside: { matches: single-guard }
-      - inside: { kind: expression_statement, inside: { matches: single-guard } }
+      - inside: { any: [{ matches: single-guard }, { matches: unit-guard }] }
+      - inside:
+          kind: expression_statement
+          inside: { any: [{ matches: single-guard }, { matches: unit-guard }] }

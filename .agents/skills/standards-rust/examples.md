@@ -327,7 +327,7 @@ fn cancel(open: Option<Approval>) { if let Some(approval) = open { approval.canc
 Fails:
 
 ```rust
-fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }
+fn end(input: Option<u8>) { let Some(value) = input else { return; }; }
 ```
 
 Passes:
@@ -411,7 +411,7 @@ fn light(state: State) -> Light { match state { State::On => Light::Bright, Stat
 Fails:
 
 ```rust
-fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }
+fn end(input: Option<u8>) { let Some(value) = input else { return; }; }
 ```
 
 Passes:
