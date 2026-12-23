@@ -2,7 +2,7 @@ id: assign-field
 language: rust
 severity: error
 message: "this assignment changes something other than a field of `self` in a `&mut self` method"
-note: "bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log."
+note: "bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log. For manual review of a sampled-storage test, require a detached owned copy and an independent, unchanged reference. Keep the slot selection fixed. Require the unedited copy and an ignored-slot edit to pass, and a sampled-slot edit to produce the exact expected error. Prefer complete construction when it preserves that evidence and is clearer or cheaper."
 metadata:
   topic: immutability
 rule:
