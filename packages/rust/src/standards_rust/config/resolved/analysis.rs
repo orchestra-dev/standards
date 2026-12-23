@@ -366,6 +366,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::model::expression(self, expr);
         capabilities::expression(self, expr);
         storage::expression(self, expr);
+        crate::repeats::array(self, expr);
         numeric::expression(self, expr);
         intravisit::walk_expr(self, expr);
     }

@@ -244,6 +244,31 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_rules_require_ordinary_copy_repetition_in_every_profile(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source=(
+            "#[cfg(not(test))] type Seed = u8;\n"
+            "#[cfg(test)] type Seed = String;\n"
+            "const SEED: u8 = 4;\n"
+            "pub fn ordinary(seed: u8) -> [u8; 2] { [seed; 2] }\n"
+            "pub fn mixed(seed: Seed) -> [Seed; 1] { [seed; 1] }\n"
+            "pub fn inline_const() -> [u8; 2] { [const { 4 }; 2] }\n"
+            "pub fn const_item() -> [u8; 2] { [SEED; 2] }\n"
+        ),
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    repeats = FrozenList(
+        line for rule, line in sites(verdict) if rule == "repeat"
+    )
+    assert repeats == (5, 6, 7)
+
+
 def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     tmp_path: Path,
 ) -> None:

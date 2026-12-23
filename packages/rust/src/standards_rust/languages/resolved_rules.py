@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final, Never
+from typing import Final, Never, final
 lazy from collections.abc import Iterable
 
 from checks.base.ast_grep import Match
@@ -23,8 +23,10 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
+from std.record import record
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -43,6 +45,7 @@ from standards_rust.rules.resolved import (
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
+COPY_ARRAY_REPEAT: Final = "copy-array-repeat"
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 
 
@@ -91,10 +94,50 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
     )
 
 
+@final
+@record
+class SyntaxSite:
+    rule: str
+    path: PurePosixPath
+    position: tuple[int, int]
+
+
+def repeat_proofs(report: Report) -> OrderedSet[tuple[SyntaxSite, str]]:
+    return FrozenOrderedSet(
+        (
+            SyntaxSite(
+                rule="repeat",
+                path=row.site.path,
+                position=(row.site.line, row.site.column - 1),
+            ),
+            row.owner,
+        )
+        for row in report.findings
+        if row.rule == COPY_ARRAY_REPEAT and row.site.path in report.files
+    )
+
+
+def copy_array_repeats(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[SyntaxSite]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    proven = tally(
+        proof for report in reports for proof in repeat_proofs(report)
+    )
+    identities = tally(site for site, _ in proven)
+    return FrozenOrderedSet(
+        site
+        for (site, _), count in proven.items()
+        if count == coverage.get(site.path, 0) and identities.get(site) == 1
+    )
+
+
 def kept_syntax(
     match: Match,
     *,
-    macros: OrderedSet[tuple[PurePosixPath, tuple[int, int]]],
+    known: OrderedSet[SyntaxSite],
     compiled: OrderedSet[PurePosixPath],
     project: PurePosixPath,
     diagnostics: Iterable[Diagnostic],
@@ -121,8 +164,11 @@ def kept_syntax(
             required = "copy-state"
         case "tuple-ours":
             required = "tuple-arguments"
-        case "construct-macro":
-            return (path, point(match)) not in macros
+        case "construct-macro" | "repeat":
+            return (
+                SyntaxSite(rule=match.rule, path=path, position=point(match))
+                not in known
+            )
         case "impl-trait" | "construct-item-trait" | "dyn":
             return not any(
                 (
@@ -154,25 +200,34 @@ def adjusted(
     syntax = FrozenList((*matches, *codecs))
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
-        (site.path, (site.line, site.byte_column))
+        SyntaxSite(
+            rule="construct-macro",
+            path=site.path,
+            position=(site.line, site.byte_column),
+        )
         for report in reports
         for site in report.allowed_macros
     )
-    known = allowed | FrozenOrderedSet(
-        (row.site.path, (row.site.line, row.site.byte_column))
+    macros = allowed | FrozenOrderedSet(
+        SyntaxSite(
+            rule="construct-macro",
+            path=row.site.path,
+            position=(row.site.line, row.site.byte_column),
+        )
         for row in diagnostics
         if row.rule == MACRO
     )
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
+    known = macros | copy_array_repeats(reports)
     return FrozenList((
         *(
             row
             for row in syntax
             if kept_syntax(
                 row,
-                macros=known,
+                known=known,
                 compiled=compiled,
                 project=project,
                 diagnostics=diagnostics,

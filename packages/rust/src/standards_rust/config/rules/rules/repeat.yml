@@ -1,8 +1,8 @@
 id: repeat
 language: rust
 severity: error
-message: an array repeat copies a computed value into every element
-note: "repeat a literal, as in `[0u8; N]`; for a computed value, write the elements out or build the array with `std::array::from_fn`"
+message: this array repeat has a nonliteral seed without verified ordinary Copy repetition
+note: "Keep an ordinary Copy repeat to evaluate its seed once, even for length zero. An inline const or const-item seed is evaluated once per element, including zero times for an empty array. Use `std::array::from_fn` only when each element should be constructed independently."
 metadata:
   topic: collections
 rule:
