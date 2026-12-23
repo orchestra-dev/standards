@@ -852,3 +852,108 @@ def test_label_literal_must_be_written_at_its_source(tmp_path: Path) -> None:
     assert FrozenList(
         line for rule, line in sites(verdict) if rule == "static-str"
     ) == FrozenList((3, 4))
+
+
+def test_only_standard_vector_repetition_is_admitted(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+use std::vec as repeated;
+use std::vec as info;
+pub fn ordinary() -> Vec<u8> { vec![0; 3] }
+pub fn qualified() -> Vec<u8> { ::std::vec!({ let value = 7; value }; 2) }
+pub fn renamed() -> Vec<&'static str> { repeated![";"; 1] }
+pub fn list() -> Vec<u8> { repeated![{ let value = 7; value }] }
+pub fn empty() -> Vec<u8> { repeated![] }
+pub fn misleading_list() -> Vec<u8> { info![1] }
+pub fn misleading_empty() -> Vec<u8> { info![] }
+mod shadow {
+    macro_rules! vec { ($value:expr; $count:expr) => { ::std::vec![$value; $count] } }
+    use vec;
+    use self::vec as info;
+    pub fn bare() -> Vec<u8> { vec![0; 1] }
+    pub fn misleading() -> Vec<u8> { info![0; 1] }
+    pub fn qualified() -> Vec<u8> { self::vec![0; 1] }
+}
+#[cfg(test)] use std::vec as trace;
+#[cfg(not(test))] macro_rules! trace { ($value:expr; $count:expr) => { Vec::new() } }
+pub fn disputed() -> Vec<u8> { trace![0; 1] }
+macro_rules! forward { ($value:expr) => { $value } }
+pub fn forwarded() -> Vec<u8> { forward!(vec![0; 1]) }
+#[test]
+fn ordinary_test() {
+    let values = vec![0; 3];
+    assert_eq!(values, vec![0; 3]);
+    assert_ne!(values, vec![1; 3]);
+    let _: Vec<u8> = forward!(vec![0; 3]);
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        sorted(
+            line
+            for rule, line in sites(verdict)
+            if rule == "construct-macro" and line is not None
+        )
+    ) == FrozenList((6, 7, 8, 9, 14, 15, 16, 20, 22, 22, 28, 28))
+
+
+def test_vector_replacement_cannot_reuse_the_source_spans(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+use replacement::rewrite;
+#[rewrite]
+pub fn disguised() -> Vec<u8> { info![0; 3] }
+pub fn direct() -> Vec<u8> { vec![0; 3] }
+""",
+    )
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST + '\n[dependencies]\nreplacement = { path = "replacement" }\n'
+    )
+    provider = project / "replacement"
+    crate(
+        provider,
+        source="""\
+extern crate proc_macro;
+use proc_macro::{Group, Ident, TokenStream, TokenTree};
+
+#[proc_macro_attribute]
+pub fn rewrite(_: TokenStream, body: TokenStream) -> TokenStream {
+    replace(body)
+}
+
+fn replace(tokens: TokenStream) -> TokenStream {
+    tokens.into_iter().map(|token| match token {
+        TokenTree::Ident(name) if name.to_string() == "info" => {
+            TokenTree::Ident(Ident::new("vec", name.span()))
+        }
+        TokenTree::Group(group) => {
+            let mut rebuilt = Group::new(group.delimiter(), replace(group.stream()));
+            rebuilt.set_span(group.span());
+            TokenTree::Group(rebuilt)
+        }
+        token => token,
+    }).collect()
+}
+""",
+    )
+    _ = (provider / "Cargo.toml").write_text(
+        MANIFEST.replace("example", "replacement")
+        + "\n[lib]\nproc-macro = true\n"
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        (finding.path, finding.line)
+        for finding in verdict.findings
+        if finding.rule == "construct-macro"
+    ) == FrozenList(((Path("src/lib.rs"), 3),))

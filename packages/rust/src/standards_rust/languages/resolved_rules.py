@@ -184,6 +184,46 @@ def admitted(
     )
 
 
+def vector_observation(
+    row: Diagnostic,
+    *,
+    conflicts: OrderedSet[SourcePoint],
+    reported: OrderedSet[SourcePoint],
+) -> Diagnostic | None:
+    if row.rule != "vec-repetition":
+        return row
+    point = row.site.path, (row.site.line, row.site.byte_column)
+    if point in reported:
+        return None
+    return (
+        replace(
+            row,
+            rule=MACRO,
+            message="this invocation has conflicting macro definitions. Use the standard library's `::std::vec![value; count]`",
+        )
+        if point in conflicts
+        else row
+    )
+
+
+def vector_evidence(
+    diagnostics: OrderedSequence[Diagnostic],
+    *,
+    conflicts: OrderedSet[SourcePoint],
+) -> Iterator[Diagnostic]:
+    reported = FrozenOrderedSet(
+        (row.site.path, (row.site.line, row.site.byte_column))
+        for row in diagnostics
+        if row.rule == MACRO
+    )
+    for row in diagnostics:
+        observed = vector_observation(
+            row, conflicts=conflicts, reported=reported
+        )
+        if observed is not None:
+            yield observed
+
+
 def adjusted(
     matches: OrderedSequence[Match],
     /,
@@ -194,21 +234,21 @@ def adjusted(
     texts: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
-    diagnostics = findings(reports, project=project)
+    observations = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
         for report in reports
         for site in report.allowed_macros
     )
     predicates = admitted(
-        diagnostics,
+        observations,
         texts=texts,
         project=project,
         kind="macro_invocation",
     )
     labels = FrozenOrderedSet(
         admitted(
-            diagnostics,
+            observations,
             texts=texts,
             project=project,
             kind="reference_type",
@@ -216,8 +256,11 @@ def adjusted(
     )
     disputed = FrozenOrderedSet(
         (row.site.path, (row.site.line, row.site.byte_column))
-        for row in diagnostics
+        for row in observations
         if row.rule in {"test-assertion", "non-test-predicate"}
+    )
+    diagnostics = FrozenList(
+        vector_evidence(observations, conflicts=disputed | allowed)
     )
     known = (
         (allowed - disputed)
@@ -225,7 +268,7 @@ def adjusted(
         | FrozenOrderedSet(
             (row.site.path, (row.site.line, row.site.byte_column))
             for row in diagnostics
-            if row.rule == MACRO
+            if row.rule in {MACRO, "vec-repetition"}
         )
     )
     verified = FrozenOrderedDict[str, OrderedSet[SourcePoint]]((

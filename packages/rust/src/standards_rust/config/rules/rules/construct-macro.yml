@@ -1,8 +1,8 @@
 id: construct-macro
 language: rust
 severity: error
-message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and test assertions with `assert_eq!`, `assert_ne!` or a compiler-confirmed standard `assert!` on a predicate, so it expands to code the file doesn't show"
-note: "Call a function and return a `Result` for a runtime failure. In tests use `assert!(ready())` for a predicate. Use `assert_eq!` or `assert_ne!` for direct `==` and `!=` comparisons so failures show both values."
+message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, compiler-confirmed standard `vec![value; count]`, and test assertions with `assert_eq!`, `assert_ne!` or a compiler-confirmed standard `assert!` on a predicate, so it expands to code the file doesn't show"
+note: "Call a function and return a `Result` for a runtime failure. Use standard `vec![value; count]` for repetition and `Vec::new` for an empty vector. When replacing a list, check when its elements are evaluated and how storage is allocated. In tests use `assert!(ready())` for a predicate. Use `assert_eq!` or `assert_ne!` for direct `==` and `!=` comparisons so failures show both values."
 metadata:
   topic: functions
 rule:
