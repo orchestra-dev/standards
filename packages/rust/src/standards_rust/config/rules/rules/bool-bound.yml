@@ -2,7 +2,7 @@ id: bool-bound
 language: rust
 severity: error
 message: a boolean expression is bound, passed or returned here, outside a condition or a predicate
-note: "use it only as an `if` condition, a match guard, or the body of a predicate closure or fn; name the result in an enum of ours if it must travel. A comparison or `matches!` is a decision that isn't a `match`, so it stays where an `if`, a guard or an adapter is the branch, and its `bool` never becomes a binding, a field or a return value."
+note: "keep the expression in an `if` condition, a match guard, or a predicate body. A comparison may also be the direct result of a function declared `-> bool`, through a tail branch or an explicit return. Name the result in an enum of ours when it must be stored or passed."
 metadata:
   topic: control-flow
 utils:
@@ -37,10 +37,71 @@ utils:
         - kind: closure_expression
         - kind: function_item
           has: { field: return_type, regex: ^bool$ }
+  comparison:
+    kind: binary_expression
+    has: { field: operator, regex: ^(==|!=|<|<=|>|>=)$ }
+  bool-function:
+    kind: function_item
+    has: { field: return_type, kind: primitive_type, regex: ^bool$ }
+    not:
+      has: { kind: function_modifiers, regex: '\basync\b' }
+  branch-if:
+    kind: if_expression
+    has: { field: alternative, kind: else_clause }
+  result-edge:
+    any:
+      - inside: { matches: bool-function, field: body }
+      - inside: { kind: parenthesized_expression }
+      - inside: { kind: else_clause }
+      - inside: { matches: branch-if, field: consequence }
+      - inside: { kind: if_expression, field: alternative }
+      - inside: { kind: return_expression }
+      - inside: { kind: match_arm, field: value }
+      - inside: { kind: match_block }
+      - inside: { kind: match_expression, field: body }
+      - inside: { kind: expression_statement, not: { regex: ';\s*$' } }
+      - all:
+          - inside: { kind: block }
+          - nthChild:
+              position: 1
+              reverse: true
+              ofRule: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
+  explicit-return-path:
+    any:
+      - matches: result-edge
+      - inside: { kind: block }
+      - inside: { kind: expression_statement }
+      - inside: { kind: let_declaration, field: alternative }
+      - inside: { kind: if_expression, field: consequence }
+      - inside: { kind: for_expression, field: body }
+      - inside: { kind: while_expression, field: body }
+      - inside: { kind: loop_expression, field: body }
+  bool-return:
+    kind: return_expression
+    matches: explicit-return-path
+    inside:
+      matches: bool-function
+      stopBy:
+        not: { any: [{ matches: explicit-return-path }, { matches: bool-function }] }
+  comparison-result:
+    all:
+      - matches: comparison
+      - matches: result-edge
+      - any:
+          - inside:
+              matches: bool-function
+              stopBy:
+                not: { any: [{ matches: result-edge }, { matches: bool-function }] }
+          - inside:
+              matches: bool-return
+              stopBy:
+                not: { any: [{ matches: result-edge }, { matches: bool-return }] }
+
 rule:
   matches: boolean
   not:
     any:
+      - matches: comparison-result
       - inside:
           stopBy: { not: { kind: parenthesized_expression } }
           matches: operator
