@@ -73,3 +73,20 @@ def test_an_incomplete_cargo_description_cannot_key_a_pass(
     given = real(project, tools=Tools(run=missing, locate=installed))
     assert value(digest(given) > runtime.run) is None
     assert not (project / "Cargo.lock").exists()
+
+
+def test_whole_part_inputs_include_untracked_nested_configuration(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source="pub fn count() -> u8 { 5 }")
+    _ = (project / ".gitignore").write_text("src/.rustfmt.toml\n")
+    given = real(project, tools=SUBPROCESSES)
+    before = value(digest(given) > runtime.run)
+    assert before is not None
+    _ = (project / "src/.rustfmt.toml").write_text("max_width = 100\n")
+    changed = value(digest(given) > runtime.run)
+    assert changed is not None
+    assert changed != before
+    _ = (project / "src/.rustfmt.toml").write_text("max_width = 70\n")
+    assert value(digest(given) > runtime.run) != changed

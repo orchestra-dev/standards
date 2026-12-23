@@ -59,6 +59,8 @@ PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]]((
             "rustc",
             "rustdoc",
             "cargo-clippy",
+            "cargo-fmt",
+            "rustfmt",
             "clippy-driver",
             "rust-analyzer",
         )),

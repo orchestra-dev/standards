@@ -104,10 +104,16 @@ class DependencyFields(TypedDict, extra_items=JsonValue):
     path: NotRequired[Path | None]
 
 
+class CargoTarget(TypedDict, extra_items=JsonValue):
+    src_path: Path
+    edition: NotRequired[str]
+
+
 class PackageFields(TypedDict, extra_items=JsonValue):
     manifest_path: Path
     source: str | None
     dependencies: FrozenList[DependencyFields]
+    targets: NotRequired[FrozenList[CargoTarget]]
     id: CargoPackageId
     features: FrozenOrderedDict[str, FrozenList[str]]
 
@@ -120,10 +126,6 @@ class WorkspaceFields(TypedDict, extra_items=JsonValue):
 
 class CargoRecord(TypedDict, extra_items=JsonValue):
     reason: str
-
-
-class CargoTarget(TypedDict, extra_items=JsonValue):
-    src_path: Path
 
 
 class CargoProfile(TypedDict, extra_items=JsonValue):

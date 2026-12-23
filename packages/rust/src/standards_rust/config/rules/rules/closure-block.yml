@@ -2,7 +2,7 @@ id: closure-block
 language: rust
 severity: error
 message: "this closure passed to a method has a block body"
-note: "make the closure one expression, or move the block into a named function and pass that"
+note: "use one expression or pass a named function. A single expression may keep braces when the pinned formatter restores them exactly"
 metadata:
   topic: functions
 rule:

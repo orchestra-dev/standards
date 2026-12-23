@@ -21,6 +21,7 @@ from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -28,8 +29,9 @@ from std.effect import Scope, Steps, do
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
-from standards_rust.languages import resolved, resolved_inputs
+from standards_rust.languages import closure_format, resolved, resolved_inputs
 from standards_rust.languages.units import CRATES
+from standards_rust.rules import closure_blocks
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
     MACRO,
@@ -200,11 +202,22 @@ def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
     return replace(syntax, status=Failed(reason=combined))
 
 
+def permitted(
+    match: Match,
+    *,
+    restored: OrderedSet[closure_format.Location],
+) -> bool:
+    return allowed_macro(match) or (
+        match.rule == "closure-block" and (match.path, point(match)) in restored
+    )
+
+
 @do
 def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -213,8 +226,11 @@ def compiler_policy(
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
+            restored = yield from closure_format.restorations(
+                context, texts=texts, reports=reports, project=project
+            )
             return ScanPolicy(
-                allowed=allowed_macro,
+                allowed=partial(permitted, restored=restored),
                 adjust=partial(
                     adjusted, reports=reports, project=project, codecs=codecs
                 ),
@@ -236,7 +252,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, texts=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:
@@ -266,5 +286,8 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         + FrozenList((
             str(Path(__file__).absolute()),
             str(Path(resolved_inputs.__file__).absolute()),
+            str(Path(closure_format.__file__).absolute()),
+            str(Path(closure_blocks.__file__).absolute()),
+            str(closure_format.FALLBACK),
         )),
     )

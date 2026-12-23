@@ -8,6 +8,7 @@ lazy from collections.abc import Iterable, Iterator
 
 import std.effect
 import std.result
+from checks.base.git_index import project
 from checks.languages.judging import utf8
 from checks.plan.units import PartScope, ProjectedPart
 from checks.runtime.adapters import scratch_directory
@@ -36,9 +37,13 @@ from standards_rust.languages.resolved import (
     optional_file,
     rustup,
 )
+from standards_rust.languages.units import RUSTFMT_CONFIGS
 lazy from standards_rust.languages.resolved import WorkspaceFields
 
 ENVIRONMENT: Final = FrozenOrderedSet((
+    "RUSTFMT",
+    "RUSTFMT_CONFIG_PATH",
+    "RUSTFMT_LOG",
     "RUSTFLAGS",
     "CARGO_ENCODED_RUSTFLAGS",
     "RUSTC",
@@ -207,6 +212,8 @@ def compiler_inputs(
 ) -> Effect[FrozenList[Input], Malformed | UnicodeDecodeError]:
     commands = (
         rustup("rustc", "-vV"),
+        rustup("rustfmt", "--version"),
+        FrozenList((*cargo, "fmt", "--version")),
         rustup("cargo", "--version"),
         FrozenList((
             "rustup",
@@ -268,6 +275,35 @@ def key_in(
 
 
 @std.effect.do
+def present_config(path: Path) -> std.effect.Steps[Path | None, OSError]:
+    if (yield from optional_file(path)):
+        return path
+    return None
+
+
+@std.effect.do
+def formatter_configs(
+    context: Context,
+    *,
+    taken: Snapshot,
+) -> std.effect.Steps[FrozenList[Path], OSError]:
+    folders = FrozenOrderedSet((
+        context.project,
+        *(
+            context.project / folder
+            for entry in project(taken)
+            if entry.path.suffix == ".rs"
+            for folder in entry.path.parents
+        ),
+    ))
+    choices = FrozenList(
+        folder / name for folder in folders for name in RUSTFMT_CONFIGS
+    )
+    present = yield from (Ok(choices) >> each(present_config, at_once=1))
+    return FrozenList(path for path in present if path is not None)
+
+
+@std.effect.do
 def prepared(
     scratch: Path,
     *,
@@ -285,7 +321,9 @@ def prepared(
     configs = yield from (
         Ok(cargo_configuration(context)) >> each(config_folder, at_once=1)
     )
+    formatters = yield from formatter_configs(context, taken=taken)
     files = FrozenOrderedSet((
+        *formatters,
         *(path for group in external for path in group),
         *(path for path in configs if path is not None),
     ))
