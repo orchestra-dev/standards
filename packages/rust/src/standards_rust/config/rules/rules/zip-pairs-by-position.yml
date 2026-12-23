@@ -2,7 +2,19 @@ id: zip-pairs-by-position
 language: rust
 severity: error
 message: "`zip` pairs values by position, so they belong together only by their order"
-note: "Store related values together. The compiler permits `Option::zip` and arrays with the same static length through fresh iterators, copied, cloned and map. Test the intended order independently. For intentional truncation, document the limit in a reviewed exception."
+note: >-
+  Store related values together. The compiler permits `Option::zip` and arrays
+  with the same static length through fresh iterators, copied, cloned and map.
+  For a reviewed format-plane exception, resolve standard slice operations,
+  iterator zip and item construction. Prove one immutable format count controls
+  both complete checked windows, each using its exact element width, with
+  checked arithmetic or an equivalent range proof. Prove full chunk
+  consumption and equal cardinality before pairing, then build typed records
+  immediately from the two items using only total conversions. Keep reporting
+  independently sized lists, partial windows, shadowed operations, fallible
+  item conversions and cases with uncertain evidence. Test the intended order
+  independently. For intentional truncation, document the limit in a reviewed
+  exception.
 metadata:
   topic: collections
 rule:
