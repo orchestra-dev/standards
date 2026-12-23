@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final, Never
+from typing import Final, Never, final
 lazy from collections.abc import Iterable
 
 from checks.base.ast_grep import Match
@@ -20,11 +20,14 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    tally,
 )
 from std.effect import Scope, Steps, do
+from std.record import record
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -44,6 +47,20 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+
+CURSOR_PROOFS: Final = FrozenOrderedDict.of({
+    "cursor-impl-parameter": "lifetime-param",
+    "cursor-impl-argument": "lifetime",
+    "cursor-result-loan": "lifetime",
+})
+
+
+@final
+@record
+class CursorSite:
+    path: PurePosixPath
+    rule: str
+    position: tuple[int, int]
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -88,6 +105,52 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
         rule=diagnostic.rule,
         message=described(diagnostic),
         item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
+    )
+
+
+def written_region(site: Site) -> bool:
+    return (
+        site.line == site.end_line
+        and 0 < site.column < site.end_column
+        and 0 <= site.byte_column < site.end_byte_column
+    )
+
+
+def cursor_proofs(report: Report) -> OrderedSequence[tuple[Site, str]]:
+    files = FrozenOrderedSet(report.files)
+    candidates = FrozenList(
+        (row.site, row.rule)
+        for row in report.findings
+        if row.rule in CURSOR_PROOFS and row.site.path in files
+    )
+    occurrences = tally(
+        (site.path, (site.line, site.column)) for site, _ in candidates
+    )
+    return FrozenList(
+        (site, rule)
+        for site, rule in candidates
+        if written_region(site)
+        and occurrences.get((site.path, (site.line, site.column)), 0) == 1
+    )
+
+
+def cursor_loans(
+    reports: OrderedSequence[Report],
+) -> OrderedSet[CursorSite]:
+    coverage = tally(
+        path for report in reports for path in FrozenOrderedSet(report.files)
+    )
+    confirmed = tally(
+        proof for report in reports for proof in cursor_proofs(report)
+    )
+    return FrozenOrderedSet(
+        CursorSite(
+            path=site.path,
+            rule=CURSOR_PROOFS.get(rule, ""),
+            position=(site.line, site.column - 1),
+        )
+        for (site, rule), count in confirmed.items()
+        if count == coverage.get(site.path, 0)
     )
 
 
@@ -166,11 +229,19 @@ def adjusted(
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
+    loans = cursor_loans(reports)
     return FrozenList((
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if (
+                row.rule not in {"lifetime", "lifetime-param"}
+                or CursorSite(
+                    path=project / row.path, rule=row.rule, position=point(row)
+                )
+                not in loans
+            )
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,

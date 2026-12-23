@@ -182,6 +182,7 @@ pub(crate) fn inspect(
             initializers: initializers(body),
             analysis: &mut analysis,
         };
+        crate::cursors::method(&mut scan);
         traits::body(&mut scan, owner);
         scan.visit_body(body);
     }
