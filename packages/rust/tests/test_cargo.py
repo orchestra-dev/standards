@@ -3,7 +3,6 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Final
 
 import pytest
-from checks.base.values import reach
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -161,18 +160,6 @@ def test_owned_files_are_every_file_in_a_package_s_folder() -> None:
         == "home"
     )
     assert not owned(PurePosixPath("tools/check.sh"), packages=members())
-
-
-def test_reach_follows_edges_and_keeps_names_without_any() -> None:
-    edges = FrozenOrderedDict.of({"a": ("b",), "b": ("c", "a")})
-    assert reach(FrozenOrderedSet(("a",)), edges=edges) == FrozenOrderedSet((
-        "a",
-        "b",
-        "c",
-    ))
-    assert reach(FrozenOrderedSet(("x",)), edges=edges) == FrozenOrderedSet((
-        "x",
-    ))
 
 
 def test_relative_points_to_the_current_directory_at_root_and_is_whole_outside_it() -> (

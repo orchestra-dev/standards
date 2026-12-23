@@ -391,5 +391,4 @@ def record_calls(project: Path, *, traces: Iterable[Trace]) -> None:
         )
         message = f"incomplete recording for {locations}"
         raise ValueError(message)
-    library.graph.record("fixture", recordings=found.recordings)
-    application.share_run(library, run="fixture")
+    application.record_run(library, run="fixture", recordings=found.recordings)

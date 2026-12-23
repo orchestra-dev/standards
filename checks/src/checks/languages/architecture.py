@@ -1,31 +1,22 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
-from sys import executable, path, stderr, stdout
-from typing import Final, TypedDict, assert_never
+from typing import Final, TypedDict
 lazy from collections.abc import Iterator
 
-from grimp import ImportGraph, build_graph
-from grimp.exceptions import GrimpException
+from librarian.shell.python_symbols import package_imports
 from std import blocking
-from std.codec import Toml, TomlValue, Utf8
+from std.codec import Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
-from std.command import executed
 from std.effect import Steps, do, effect
 from std.files import FileKind, file_kind
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from librarian.core.python_bindings import ModuleImports
 
 from checks.languages.judging import readable
 
 TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
 PROJECT: Final = PurePosixPath("pyproject.toml")
-SCAN: Final = """\
-from sys import argv
-from checks.languages.architecture import main
-
-_, source, package = argv
-raise SystemExit(main(source, package=package))
-"""
 
 
 def within(module: str, prefix: str) -> bool:
@@ -66,11 +57,10 @@ def declarations(modules: OrderedSet[str], *, package: str) -> Iterator[str]:
         yield "  end"
 
 
-def edges(graph: ImportGraph, *, core: str) -> Iterator[str]:
+def edges(graph: ModuleImports, *, core: str) -> Iterator[str]:
     links = FrozenOrderedSet(
         (collapsed(importer, core=core), collapsed(imported, core=core))
-        for importer in graph.modules
-        for imported in graph.find_modules_directly_imported_by(importer)
+        for importer, imported in graph.links
     )
     yield from (
         f"  {node(importer)} --> {node(imported)}"
@@ -79,7 +69,7 @@ def edges(graph: ImportGraph, *, core: str) -> Iterator[str]:
     )
 
 
-def mermaid(graph: ImportGraph, *, package: str) -> str:
+def mermaid(graph: ModuleImports, *, package: str) -> str:
     core = f"{package}.core"
     modules = FrozenOrderedSet(
         sorted(collapsed(module, core=core) for module in graph.modules)
@@ -140,10 +130,6 @@ def failure(message: str) -> Malformed:
     return Malformed(message=message)
 
 
-def scanner_error(error: OSError) -> Malformed:
-    return failure(f"architecture could not launch scanner: {error}")
-
-
 @do
 def diagram(folder: Path) -> Steps[str, Malformed]:
     text = yield from blocking.call(partial(readable, folder, path=PROJECT))
@@ -156,46 +142,11 @@ def diagram(folder: Path) -> Steps[str, Malformed]:
 
 @effect
 async def render(source: Path, *, package: str) -> Result[str, Malformed]:
-    command = (executable, "-I", "-c", SCAN, str(source), package)
-    match await executed(command):
-        case Err(error):
-            return Err(scanner_error(error))
-        case result:
-            finished = result.value
-    if finished.status:
-        match Utf8.parse(finished.stderr):
-            case Err(error):
-                return Err(error)
-            case message:
-                return Err(
-                    failure(
-                        f"architecture could not scan {package}: {message.value.strip()}"
-                    )
-                )
-    match Utf8.parse(finished.stdout):
-        case Ok(text):
-            return Ok(normalized(text))
-        case malformed:
-            return Err(malformed.error)
-
-
-def normalized(text: str) -> str:
-    return text.replace("\r\n", "\n")
-
-
-@catching(GrimpException)
-def scan(package: str) -> ImportGraph:
-    return build_graph(package, cache_dir=None)
-
-
-def main(source: str, *, package: str) -> int:
-    path.insert(0, source)
-    match result := scan(package):
+    match await package_imports(source, package=package):
         case Ok(graph):
-            _ = stdout.write(mermaid(graph, package=package))
-            return 0
-        case Err(problem):
-            _ = stderr.write(f"{problem}\n")
-            return 1
-        case _:
-            assert_never(result)
+            return Ok(mermaid(graph, package=package))
+        case Err(SyntaxError() as error):
+            message = f"Syntax error {error}"
+        case failed:
+            message = str(failed.error)
+    return Err(failure(f"architecture could not scan {package}: {message}"))

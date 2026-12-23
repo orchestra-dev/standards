@@ -900,13 +900,12 @@ def changed_test_state(
     before: Opened,
     fresh: Opened,
 ) -> State | None:
-    if reached.manifest is not None and any(
-        before.keys.session.files.get(path)
-        != fresh.keys.session.files.get(path)
-        for path in (
+    if reached.manifest is not None and before.keys.codebase.changed(
+        fresh.keys.codebase,
+        paths=(
             within(before.part, path=CHECKS_TOML),
             within(before.part, path=reached.manifest),
-        )
+        ),
     ):
         message = "case declaration changed during execution; fix: restore the inputs and rerun"
         return replace(state, errors=state.errors + FrozenList((message,)))
@@ -917,8 +916,8 @@ def changed_test_state(
         message = "shipped test inputs changed during the run; fix: restore them and rerun"
         return replace(state, errors=state.errors + FrozenList((message,)))
     match reached.checking.units.grain:
-        case PerCase() | PerTest() if (
-            before.keys.session.files != fresh.keys.session.files
+        case PerCase() | PerTest() if before.keys.codebase.changed(
+            fresh.keys.codebase
         ):
             return state
         case _:

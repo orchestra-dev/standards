@@ -6,25 +6,16 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Literal, NamedTuple, assert_never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
-from librarian.core import declared_reads, selection, verification
+from librarian.core import verification
 from librarian.core.digests import blob_id
-from librarian.core.grouping import group
 from librarian.core.hermetic import TRACKED_PYTEST, RunnerProfile
-from librarian.core.holds import (
-    Aspect,
-    Read,
-    read_digests,
-)
 from librarian.core.keys import Invocation, Part, Version
 from librarian.core.outcomes import Failed, Finding, Passed
-from librarian.core.python_bindings import ModuleName
-from librarian.core.recordings import file_cases
 from librarian.core.selection import (
     Exactly,
     Minus,
     Settings,
     Under,
-    Union,
 )
 from librarian.core.symbols import (
     Alias,
@@ -33,10 +24,8 @@ from librarian.core.symbols import (
     Contract,
     Function,
     Position,
-    QualName,
     Span,
     kind_of,
-    parse_qualname,
 )
 from librarian.core.tree import (
     DEPENDENCIES,
@@ -279,13 +268,11 @@ class Warmup(Enum):
 
 
 def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
-    keys = Keys.at(folder)
-    if prepare is Warmup.REACHABILITY:
-        match keys:
-            case Keys():
-                _ = declared_reads.Reach(keys.session)
-            case _:
-                pass
+    match Keys.at(folder):
+        case Keys() as keys if prepare is Warmup.REACHABILITY:
+            keys.analysis.warm_reachability()
+        case _:
+            pass
 
 
 def part_at(project: Path, *, root: Path) -> Part | InvalidPath:
@@ -327,10 +314,7 @@ def shipped_file(path: Path, *, root: Path | None, keys: Keys) -> str:
     file = tracked(keys.tree, path=at) if at is not None else None
     if file is None:
         return external_file(path)
-    read = Read(selection=Exactly(file=file), aspect=Aspect.BODY)
-    digests = read_digests((read,), snapshot=keys.session)
-    (digest,) = digests.values()
-    return digest
+    return keys.codebase.body_digest(file)
 
 
 def shipped_entry(path: Path, *, shipped: Shipped, keys: Keys) -> ShippedEntry:
@@ -384,30 +368,6 @@ def tracked(tree: FileTree, *, path: RepoPath) -> File | None:
             return found
         case _:
             return None
-
-
-def wanted_in(path: RepoPath, *, part: Part, wanted: Wanted) -> bool:
-    depth = len(part.path.parts)
-    return path.parts[:depth] == part.path.parts and wanted(
-        PurePosixPath(*path.parts[depth:]),
-    )
-
-
-def kept(file: File, *, path: RepoPath, part: Part, wanted: Wanted) -> bool:
-    return file.role is not Role.DEPENDENCY and wanted_in(
-        path,
-        part=part,
-        wanted=wanted,
-    )
-
-
-def files_in(tree: FileTree, *, part: Part, wanted: Wanted) -> Iterator[File]:
-    yield from (
-        node
-        for path, node in tree.nodes.items()
-        if isinstance(node, File)
-        and kept(node, path=path, part=part, wanted=wanted)
-    )
 
 
 def repository_under(directory: Directory, *, tree: FileTree) -> Selection:
@@ -503,22 +463,6 @@ def settings_of(
     )
 
 
-def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
-    match parse_qualname(checker.qualname):
-        case QualName() as qualname:
-            found = selection.select(
-                selection.Named(
-                    module=ModuleName(str(checker.module)), qualname=qualname
-                ),
-                tree=keys.tree,
-                graph=keys.session.graph,
-            )
-            symbols = selection.symbols_of(found)
-            return next(iter(symbols), None)
-        case _:
-            return None
-
-
 def rules_of(
     checking: Checking,
     *,
@@ -533,7 +477,12 @@ def rules_of(
         case _:
             pass
     found = FrozenList(
-        (checker, checker_symbol(checker, keys=keys))
+        (
+            checker,
+            keys.codebase.symbol(
+                str(checker.module), qualname=checker.qualname
+            ),
+        )
         for checker in checking.checkers
     )
     missing = next((each for each, symbol in found if symbol is None), None)
@@ -630,23 +579,6 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
             return found
 
 
-def test_cases(file: File, *, keys: Keys) -> Iterator[Subject]:
-    graph = keys.session.graph
-    match file_cases(
-        file.path,
-        graph=graph,
-        collection=keys.session.collection.for_path(file.path),
-    ):
-        case None:
-            yield NamedTest(file=file, name=WHOLE_FILE)
-        case names:
-            yield from (
-                TestCase(test=test, case=None)
-                for name in names
-                if (test := graph.by_id.get(name.test)) is not None
-            )
-
-
 type By = Callable[[str], Checking | None]
 
 
@@ -665,23 +597,6 @@ def mutants_in(
     )
 
 
-def imports_of(file: File, *, keys: Keys) -> OrderedSet[File]:
-    own = Exactly(file=file)
-    imports = selection.Imports(of=own, within=Under(directory=keys.tree.root))
-    targets = selection.Reached(of=selection.Defines(of=own))
-    reached = selection.select(
-        Union(
-            parts=FrozenList((
-                selection.Closure(step=imports),
-                selection.DefinedIn(of=targets),
-            ))
-        ),
-        tree=keys.tree,
-        graph=keys.session.graph,
-    )
-    return selection.files_of(reached)
-
-
 def supporting_files(
     units: Units,
     *,
@@ -693,7 +608,7 @@ def supporting_files(
         for path in units.support
         if (file := tracked(keys.tree, path=within(part, path=path)))
         is not None
-        for item in (file, *imports_of(file, keys=keys))
+        for item in (file, *keys.codebase.dependencies_of(file))
     )
     yield from (RuleFile(file=dependency) for dependency in dependencies)
 
@@ -713,13 +628,17 @@ def importing_tests(
             )
         case _:
             return FrozenOrderedDict()
-    return group(
+    return FrozenOrderedDict(
         (
-            source.path,
-            Unit(check=tested, subject=NamedTest(file=test, name=WHOLE_FILE)),
+            path,
+            FrozenOrderedSet(
+                Unit(
+                    check=tested, subject=NamedTest(file=test, name=WHOLE_FILE)
+                )
+                for test in consumers
+            ),
         )
-        for test in tests
-        for source in imports_of(test, keys=growing.keys)
+        for path, consumers in growing.keys.codebase.consumers(tests).items()
     )
 
 
@@ -917,8 +836,11 @@ def files_of(
             wanted = wanted_of(
                 grain.files, otherwise=growing.otherwise(checking)
             )
-            yield from files_in(
-                growing.keys.tree, part=growing.part, wanted=wanted
+            depth = len(growing.part.path.parts)
+            yield from (
+                file
+                for file in growing.keys.codebase.files_in(growing.part)
+                if wanted(PurePosixPath(*file.path.parts[depth:]))
             )
 
 
@@ -935,7 +857,7 @@ def subjects_of(
             yield from (
                 subject
                 for file in files
-                for subject in test_cases(file, keys=growing.keys)
+                for subject in growing.keys.codebase.tests_in(file)
             )
         case PerTest():
             yield from (NamedTest(file=file, name=WHOLE_FILE) for file in files)

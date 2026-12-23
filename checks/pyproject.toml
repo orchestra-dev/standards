@@ -9,7 +9,6 @@ dependencies = [
     "ast-grep-cli",
     "shellcheck-py",
     "librarian",
-    "grimp",
     "markdown-it-py",
     "standards-cli",
     "std[shell,yaml]",

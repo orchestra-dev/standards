@@ -11,8 +11,8 @@ import std.files
 from librarian.shell.application import (
     Librarian,
     SessionRuns,
+    record_run,
     recorded,
-    share_run,
 )
 from librarian.shell.interfaces.recorder import start_recording
 from std.codec import Json
@@ -86,8 +86,7 @@ def save(
     )
     found = recorded(librarian, runs=located)
     run = output.parent.name
-    librarian.graph.record(run, recordings=found.recordings)
-    share_run(librarian, run=run)
+    record_run(librarian, run=run, recordings=found.recordings)
     project = config.rootpath.relative_to(tree.root)
     prefix = "" if project == Path() else f"{project.as_posix()}/"
     cases = FrozenOrderedDict(recorded_cases(found.recordings, prefix=prefix))
