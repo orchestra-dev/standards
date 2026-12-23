@@ -1,8 +1,8 @@
 id: closure
 language: rust
 severity: error
-message: "this closure is neither passed to a method or `std::iter::from_fn` nor bound by a `let` whose every use is a call of it, so it carries behaviour as an unnamed value"
-note: "bind the closure with `let row = |value| ..;` and only call it, as `row(value)`, or pass it to an adapter such as `map`; write a named fn for anything stored, returned or captured, and pass that fn to a library call that takes a closure, as `register(on_open)`. A local closure keeps a helper and all its uses in one block; a shape shared across functions stays a named fn, since copying it into each caller grew the code when measured."
+message: "this closure is neither passed to a method or `std::iter::from_fn` nor proven to be a direct fixed-array generator or a local helper used only in place, so it carries behaviour as an unnamed value"
+note: "bind the closure with `let row = |value| ..;` and only call it, as `row(value)`, or pass it to an adapter such as `map`. Pass a plain generator directly to standard `core::array::from_fn` or its `std` re-export to build a fixed array in index order. Write a named fn for anything stored, returned or captured, and pass that fn to a library call that takes a closure, as `register(on_open)`. A local closure keeps a helper and all its uses in one block; a shape shared across functions stays a named fn, since copying it into each caller grew the code when measured."
 metadata:
   topic: functions
 utils:

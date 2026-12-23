@@ -4,6 +4,7 @@ from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable
 
 from checks.base import stale
+from checks.base.ast_grep import ByteRange
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
@@ -145,6 +146,21 @@ class Diagnostic:
 
 @final
 @record
+class ArrayProducers:
+    path: PurePosixPath
+    sha256: str
+    closures: FrozenList[ByteRange]
+
+
+@final
+@record
+class ArrayProducerEvidence:
+    files: FrozenList[PurePosixPath]
+    sources: FrozenList[ArrayProducers]
+
+
+@final
+@record
 class Report:
     target: Target
     package: str
@@ -152,6 +168,7 @@ class Report:
     files: FrozenList[PurePosixPath]
     findings: FrozenList[Diagnostic]
     allowed_macros: FrozenList[Site]
+    array_producers: ArrayProducerEvidence | None = None
 
 
 def uncovered(

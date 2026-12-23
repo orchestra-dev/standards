@@ -55,6 +55,7 @@ pub(crate) struct Report {
     files: Vec<PathBuf>,
     findings: Vec<Finding>,
     allowed_macros: Vec<Site>,
+    array_producers: crate::array_producers::Evidence,
 }
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -83,6 +84,7 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
     pub(crate) allowed_macros: Vec<Site>,
+    pub(crate) array_producers: crate::array_producers::Recorded,
 }
 
 impl Analysis<'_> {
@@ -162,6 +164,7 @@ pub(crate) fn inspect(
         destinations,
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
+        array_producers: BTreeMap::new(),
     };
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
@@ -220,6 +223,11 @@ pub(crate) fn inspect(
         files,
         findings: analysis.findings.into_values().collect(),
         allowed_macros: analysis.allowed_macros,
+        array_producers: crate::array_producers::sources(
+            tcx,
+            &cwd,
+            analysis.array_producers,
+        ),
     })
 }
 
@@ -361,6 +369,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
             operations::inspect(self, expr, &call);
             numeric::operation(self, &call);
         }
+        crate::array_producers::inspect(self, expr);
         traits::arithmetic_expression(self, expr);
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);

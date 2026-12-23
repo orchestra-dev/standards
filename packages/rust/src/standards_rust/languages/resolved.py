@@ -18,6 +18,7 @@ lazy from collections.abc import Iterable, Iterator
 import std.effect
 import std.files
 import std.result
+from checks.base.ast_grep import ByteRange
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
@@ -49,6 +50,8 @@ from std.stream import each
 from standards_rust.rules.resolved import (
     CHECK,
     RULES,
+    ArrayProducerEvidence,
+    ArrayProducers,
     Diagnostic,
     Report,
     Site,
@@ -83,6 +86,17 @@ class DiagnosticFields(TypedDict, closed=True):
     message: str
 
 
+class ArrayProducerFields(TypedDict, closed=True):
+    path: Path
+    sha256: str
+    closures: FrozenList[ByteRange]
+
+
+class ArrayEvidenceFields(TypedDict, closed=True):
+    files: FrozenList[Path]
+    sources: FrozenList[ArrayProducerFields]
+
+
 class ReportFields(TypedDict, closed=True):
     schema: Literal[2]
     source: Path
@@ -95,6 +109,7 @@ class ReportFields(TypedDict, closed=True):
     files: FrozenList[Path]
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
+    array_producers: NotRequired[ArrayEvidenceFields]
 
 
 CargoPackageId = NewType("CargoPackageId", str)
@@ -470,6 +485,35 @@ def diagnostic(
 
 
 @std.effect.do
+def array_producers(
+    fields: ArrayProducerFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[ArrayProducers, Malformed]:
+    path = yield from absolute(fields.get("path"), project=project)
+    return ArrayProducers(
+        path=path, sha256=fields.get("sha256"), closures=fields.get("closures")
+    )
+
+
+@std.effect.do
+def array_evidence(
+    fields: ArrayEvidenceFields,
+    *,
+    project: Path,
+) -> std.effect.Steps[ArrayProducerEvidence, Malformed]:
+    files = yield from (
+        Ok(fields.get("files"))
+        >> each(partial(absolute, project=project), at_once=1)
+    )
+    sources = yield from (
+        Ok(fields.get("sources"))
+        >> each(partial(array_producers, project=project), at_once=1)
+    )
+    return ArrayProducerEvidence(files=files, sources=sources)
+
+
+@std.effect.do
 def report(
     fields: ReportFields,
     *,
@@ -496,6 +540,12 @@ def report(
     allowed = yield from (
         Ok(macros) >> each(partial(site, project=project), at_once=1)
     )
+    evidence = fields.get("array_producers")
+    producers = (
+        (yield from array_evidence(evidence, project=project))
+        if not selected and evidence is not None
+        else None
+    )
     features = fields.get("features")
     return Report(
         target=Target(
@@ -509,6 +559,7 @@ def report(
         files=loaded_files,
         findings=diagnostics,
         allowed_macros=allowed,
+        array_producers=producers,
     )
 
 

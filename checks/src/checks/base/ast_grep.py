@@ -40,6 +40,13 @@ class Span:
 
 
 @final
+@record(unknown="ignore")
+class ByteRange:
+    start: int
+    end: int
+
+
+@final
 @record
 class Match:
     path: PurePosixPath
@@ -50,6 +57,7 @@ class Match:
     item: FindingItem
     min_file_count: int = 0
     macro: str | None = None
+    byte_range: ByteRange | None = field(default=None, compare=False)
 
 
 @final
