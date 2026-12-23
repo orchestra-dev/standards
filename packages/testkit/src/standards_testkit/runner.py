@@ -27,6 +27,7 @@ from checks.runtime.runner import Host, Remote, defer, run, synced
 from checks.runtime.units import warmed
 from librarian.core import outcomes
 from librarian.core.hermetic import FixedInput, InputEffect, RunnerProfile
+from librarian.core.session_runs import CaseRun, Code, ModuleRun, SessionRuns
 from librarian.core.symbols import Function
 from librarian.core.tree import RepoPath, Segment
 from librarian.shell import application
@@ -310,14 +311,6 @@ def read_check(path: PurePosixPath, context: Context) -> Verdict:
 
 @final
 @record
-class Entered:
-    co_filename: str
-    co_name: str
-    co_firstlineno: int
-
-
-@final
-@record
 class Trace:
     path: Path
     test: str
@@ -330,12 +323,12 @@ def entered(
     *,
     path: Path,
     name: str,
-) -> Entered:
+) -> Code:
     relative = path.relative_to(library.checkout.root).as_posix()
     for item in library.symbols(relative):
         match item:
             case Function() if str(item.id.qualname) == name:
-                return Entered(
+                return Code(
                     co_filename=str(path),
                     co_name=name,
                     co_firstlineno=item.span.start.line,
@@ -350,10 +343,10 @@ def traced(
     library: application.Librarian,
     *,
     trace: Trace,
-) -> application.CaseRun:
+) -> CaseRun:
     test = entered(library, path=trace.path, name=trace.test)
     source = entered(library, path=trace.source, name=trace.function)
-    return application.CaseRun(
+    return CaseRun(
         path=trace.path,
         test=trace.test,
         case=None,
@@ -362,11 +355,9 @@ def traced(
     )
 
 
-def module_trace(path: Path) -> application.ModuleRun:
-    module = Entered(
-        co_filename=str(path), co_name="<module>", co_firstlineno=1
-    )
-    return application.ModuleRun(
+def module_trace(path: Path) -> ModuleRun:
+    module = Code(co_filename=str(path), co_name="<module>", co_firstlineno=1)
+    return ModuleRun(
         path=path, codes=FrozenList((module,)), opened=FrozenOrderedSet()
     )
 
@@ -381,7 +372,7 @@ def record_calls(project: Path, *, traces: Iterable[Trace]) -> None:
         message = "a test recording needs at least one case"
         raise ValueError(message)
     modules = FrozenList(module_trace(case.path) for case in cases)
-    runs = application.SessionRuns(modules=modules, cases=cases)
+    runs = SessionRuns(modules=modules, cases=cases)
     found = application.recorded(library, runs=runs)
     if found.unrecorded or len(found.recordings) != len(cases):
         locations = ", ".join(

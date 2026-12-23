@@ -8,20 +8,20 @@ lazy from collections.abc import Iterable, Iterator
 
 import pytest
 import std.files
+from librarian.core.session_runs import Code, SessionRuns
 from librarian.shell.application import (
     Librarian,
-    SessionRuns,
     record_run,
     recorded,
 )
 from librarian.shell.interfaces.recorder import start_recording
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, stateful
+from std.record import stateful
 from std.result import catching, raised
 from std.runtime import run
 lazy from librarian.core.recordings import CaseRecording, Recording, Unrecorded
-lazy from librarian.shell.application import CaseRun, Code, ModuleRun
+lazy from librarian.core.session_runs import CaseRun, ModuleRun
 
 from standards_python.languages.pytest_recording_data import (
     RECORDING_CHECKOUT,
@@ -32,14 +32,6 @@ from standards_python.languages.pytest_recording_data import (
 )
 
 COLLECTED: Final = pytest.StashKey[FrozenOrderedSet[str]]()
-
-
-@final
-@record
-class LocatedCode:
-    co_filename: str
-    co_name: str
-    co_firstlineno: int
 
 
 @final
@@ -55,13 +47,9 @@ class RecordedTree:
             else path
         )
 
-    def code(self, code: Code) -> LocatedCode:
+    def code(self, code: Code) -> Code:
         file = self.path(Path(code.co_filename))
-        return LocatedCode(
-            co_filename=str(file),
-            co_name=code.co_name,
-            co_firstlineno=code.co_firstlineno,
-        )
+        return replace(code, co_filename=str(file))
 
     def located[T: CaseRun | ModuleRun](self, entry: T) -> T:
         return replace(
