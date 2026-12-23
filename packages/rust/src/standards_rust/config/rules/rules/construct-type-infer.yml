@@ -1,8 +1,8 @@
 id: construct-type-infer
 language: rust
 severity: error
-message: "an `_` type, which leaves to inference a type the reader needs written"
-note: "write the type out"
+message: "an `_` type without compiler proof of an anchored item in an explicit standard collection"
+note: "Write the type out. Compiler-backed checks allow only an anchored item or unchanged error type in an explicit standard Vec, Option<Vec<T>> or Result<Vec<T>, E> collected directly by Iterator::collect."
 metadata:
   topic: types
 rule:

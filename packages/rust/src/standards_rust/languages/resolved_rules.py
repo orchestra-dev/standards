@@ -20,7 +20,9 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -28,7 +30,7 @@ from std.effect import Scope, Steps, do
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
-from standards_rust.languages import resolved, resolved_inputs
+from standards_rust.languages import collection, resolved, resolved_inputs
 from standards_rust.languages.units import CRATES
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
@@ -44,6 +46,7 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+NO_SOURCES: Final = FrozenOrderedDict[PurePosixPath, str]()
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -150,8 +153,20 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    sources: OrderedMapping[PurePosixPath, str] = NO_SOURCES,
 ) -> FrozenList[Match]:
-    syntax = FrozenList((*matches, *codecs))
+    inferred = collection.proven(
+        matches, reports=reports, project=project, sources=sources
+    )
+    syntax = FrozenList((
+        *(
+            row
+            for row in matches
+            if row.rule != collection.RULE
+            or collection.position(row) not in inferred
+        ),
+        *codecs,
+    ))
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
@@ -205,6 +220,7 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    sources: OrderedMapping[PurePosixPath, str] = NO_SOURCES,
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -213,10 +229,17 @@ def compiler_policy(
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
+            current = yield from collection.current_sources(
+                Path(project), reports=reports, sources=sources
+            )
             return ScanPolicy(
                 allowed=allowed_macro,
                 adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
+                    adjusted,
+                    reports=reports,
+                    project=project,
+                    codecs=codecs,
+                    sources=current,
                 ),
                 additional_rules=RULES,
             )
@@ -236,7 +259,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, sources=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:
@@ -265,6 +292,7 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         + resolved.source_paths()
         + FrozenList((
             str(Path(__file__).absolute()),
+            str(Path(collection.__file__).absolute()),
             str(Path(resolved_inputs.__file__).absolute()),
         )),
     )

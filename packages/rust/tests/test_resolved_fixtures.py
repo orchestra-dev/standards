@@ -244,6 +244,51 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_rules_admit_direct_anchored_standard_collection_items(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""pub struct Row(pub u8);
+pub fn rows(values: [Row; 1]) -> Vec<Row> {
+    values.into_iter().collect::<Vec<_>>()
+}
+pub fn optional(values: [Option<u8>; 1]) -> Option<Vec<u8>> {
+    let found: Option<Vec<_>> = values.into_iter().collect();
+    found
+}
+pub fn fallible(values: [Result<u8, u16>; 1]) -> Result<Vec<u8>, u16> {
+    values.into_iter().collect::<Result<Vec<_>, _>>()
+}
+pub fn ambiguous() -> Vec<u8> {
+    std::iter::empty().collect::<Vec<_>>()
+}
+pub fn hidden(values: [u8; 1]) -> Vec<u8> {
+    type Collection<T> = Vec<T>;
+    values.into_iter().collect::<Collection<_>>()
+}
+pub fn alternate(values: [u8; 1]) -> std::collections::VecDeque<u8> {
+    values.into_iter().collect::<std::collections::VecDeque<_>>()
+}
+pub fn implicit(values: [u8; 1]) -> Vec<u8> {
+    values.into_iter().collect::<_>()
+}
+#[cfg(test)] type Configured = u8;
+#[cfg(not(test))] type Configured = u16;
+pub fn configured(values: [Configured; 1]) -> Vec<Configured> {
+    values.into_iter().collect::<Vec<_>>()
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-type-infer"
+    ) == (13, 17, 20, 23, 28)
+
+
 def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
     tmp_path: Path,
 ) -> None:

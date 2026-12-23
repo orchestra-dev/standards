@@ -117,7 +117,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write an enum with a variant per case (`construct-item-union`)
 - name the cases in an enum of ours and dispatch them with a `match` (`construct-type-fn-ptr`)
 - return the concrete type (`construct-type-impl-trait-ret`)
-- write the type out (`construct-type-infer`)
+- Write the type out. Compiler-backed checks allow only an anchored item or unchanged error type in an explicit standard Vec, Option<Vec<T>> or Result<Vec<T>, E> collected directly by Iterator::collect. (`construct-type-infer`)
 - name the concrete type (`construct-type-path-qualified`)
 - use a reference, `&T` or `&mut T` (`construct-type-ptr`)
 - Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit. (`domain-arithmetic`)

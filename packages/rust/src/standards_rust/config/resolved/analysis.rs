@@ -13,7 +13,7 @@ use rustc_middle::ty::{
     self, Ty, TyCtxt, TypeckResults, print::with_no_trimmed_paths,
 };
 use rustc_span::{
-    Span, Symbol,
+    SourceFileHash, SourceFileHashAlgorithm, Span, StableSourceFileId, Symbol,
     def_id::{DefId, LocalDefId},
     sym,
 };
@@ -81,11 +81,36 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) mode: Mode,
     pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
+    source_hashes: HashMap<StableSourceFileId, SourceFileHash>,
     findings: BTreeMap<(Site, &'static str), Finding>,
     pub(crate) allowed_macros: Vec<Site>,
 }
 
 impl Analysis<'_> {
+    pub(crate) fn source_sha256(
+        &mut self,
+        span: Span,
+    ) -> Option<SourceFileHash> {
+        if span.from_expansion() || span.is_dummy() {
+            return None;
+        }
+        let file = self.tcx.sess.source_map().lookup_source_file(span.lo());
+        let text = file.src.as_ref()?;
+        if text.len() != file.unnormalized_source_len as usize
+            || !matches!(self.tcx.sess.source_map().span_to_snippet(span), Ok(snippet) if snippet == "_")
+        {
+            return None;
+        }
+        Some(
+            *self.source_hashes.entry(file.stable_id).or_insert_with(|| {
+                SourceFileHash::new_in_memory(
+                    SourceFileHashAlgorithm::Sha256,
+                    text.as_bytes(),
+                )
+            }),
+        )
+    }
+
     pub(crate) fn site(&self, location: Span) -> Option<Site> {
         let span = location.source_callsite();
         if span.is_dummy() {
@@ -160,6 +185,7 @@ pub(crate) fn inspect(
         mode,
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
+        source_hashes: HashMap::new(),
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
@@ -353,6 +379,9 @@ impl<'tcx> Visitor<'tcx> for Bindings<'tcx> {
 impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
     fn visit_local(&mut self, local: &'tcx LetStmt<'tcx>) {
         storage::binding(self, local);
+        if self.analysis.mode == Mode::Enforce {
+            crate::collection::binding(self, local);
+        }
         intravisit::walk_local(self, local);
     }
 
@@ -366,6 +395,9 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::model::expression(self, expr);
         capabilities::expression(self, expr);
         storage::expression(self, expr);
+        if self.analysis.mode == Mode::Enforce {
+            crate::collection::expression(self, expr);
+        }
         numeric::expression(self, expr);
         intravisit::walk_expr(self, expr);
     }

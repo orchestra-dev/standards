@@ -1388,7 +1388,7 @@ async fn ask(build: impl FnOnce(Reply) -> Request) -> Answer { send(build).await
 Fails:
 
 ```rust
-fn names(hosts: &[Host]) -> Vec<Name> { let names: Vec<_> = hosts.iter().map(Host::name).collect(); names }
+fn names(hosts: &[Host]) -> Vec<Name> { hosts.iter().map(Host::name).collect::<_>() }
 ```
 
 Passes:

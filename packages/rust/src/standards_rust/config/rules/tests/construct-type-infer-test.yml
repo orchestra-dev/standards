@@ -2,5 +2,6 @@ id: construct-type-infer
 valid:
   - "fn names(hosts: &[Host]) -> Vec<Name> { let names: Vec<Name> = hosts.iter().map(Host::name).collect(); names }"
 invalid:
-  - "fn names(hosts: &[Host]) -> Vec<Name> { let names: Vec<_> = hosts.iter().map(Host::name).collect(); names }"
-  - "fn names(hosts: &[Host]) -> Names { Names(hosts.iter().map(Host::name).collect::<Vec<_>>()) }"
+  - "fn names(hosts: &[Host]) -> Vec<Name> { hosts.iter().map(Host::name).collect::<_>() }"
+  - "fn names(hosts: &[Host]) -> BTreeSet<Name> { hosts.iter().map(Host::name).collect::<BTreeSet<_>>() }"
+  - "fn names(hosts: &[Host]) -> Vec<Name> { let names: Collection<_> = hosts.iter().map(Host::name).collect(); names }"
