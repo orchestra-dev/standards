@@ -2,7 +2,7 @@ id: cfg-predicate
 language: rust
 severity: error
 message: "this `cfg` builds the code only under a predicate other than `test`"
-note: "build the same code on every target, and branch at run time on `std::env::consts::OS` where behaviour differs by platform"
+note: "build the same code on every target and branch at run time on `std::env::consts::OS` where behaviour differs by platform. For doctest isolation, put `#![cfg(not(doctest))]` alone on the first line of a Cargo library root and set `doctest = false` explicitly in `[lib]`. The Rust rules check verifies that no other workspace target shares the root."
 metadata:
   topic: modules
 rule:

@@ -24,11 +24,12 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Scope, Steps, do
+from std.effect import Effect, Scope, Steps, do
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
+lazy from std.collections import OrderedMapping
 
-from standards_rust.languages import resolved, resolved_inputs
+from standards_rust.languages import doctest_guard, resolved, resolved_inputs
 from standards_rust.languages.units import CRATES
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
@@ -200,25 +201,77 @@ def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
     return replace(syntax, status=Failed(reason=combined))
 
 
+def workspace_adjusted(
+    matches: OrderedSequence[Match],
+    /,
+    *,
+    reports: OrderedSequence[Report],
+    project: PurePosixPath,
+    codecs: OrderedSequence[Match],
+    admitted: OrderedSet[PurePosixPath],
+) -> FrozenList[Match]:
+    kept = doctest_guard.kept_findings(matches, admitted=admitted)
+    return adjusted(
+        kept,
+        reports=reports,
+        project=project,
+        codecs=codecs,
+    )
+
+
+@do
+def current_policy(
+    context: Context,
+    *,
+    analysis: doctest_guard.WorkspaceAnalysis,
+    project: PurePosixPath,
+    codecs: OrderedSequence[Match],
+    paths: OrderedSet[PurePosixPath],
+) -> Steps[ScanPolicy, Never]:
+    admitted = yield from doctest_guard.verified_guards(
+        analysis=analysis,
+        project=Path(project),
+        snapshot=context.snapshot,
+        paths=paths,
+    )
+    return ScanPolicy(
+        allowed=allowed_macro,
+        adjust=partial(
+            workspace_adjusted,
+            reports=analysis.reports,
+            project=project,
+            codecs=codecs,
+            admitted=admitted,
+        ),
+        additional_rules=RULES,
+    )
+
+
 @do
 def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
-) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
-    match (yield from resolved.analysed(context)):
+    texts: OrderedMapping[PurePosixPath, str],
+) -> Steps[Effect[ScanPolicy] | Verdict, Malformed, Scope]:
+    match (yield from resolved.analysed_workspace(context)):
         case Verdict() as evidence:
             return evidence
-        case reports:
+        case analysis:
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
-            return ScanPolicy(
-                allowed=allowed_macro,
-                adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
-                ),
-                additional_rules=RULES,
+            paths = FrozenOrderedSet(
+                path
+                for path, text in texts.items()
+                if doctest_guard.leads_with_guard(text)
+            )
+            return current_policy(
+                context,
+                analysis=analysis,
+                project=project,
+                codecs=codecs,
+                paths=paths,
             )
 
 
@@ -236,7 +289,8 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    analysis = compiler_policy(context, codecs=codecs, texts=loaded)
+    match (yield from analysis.merged()):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:
@@ -266,5 +320,6 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         + FrozenList((
             str(Path(__file__).absolute()),
             str(Path(resolved_inputs.__file__).absolute()),
+            str(Path(doctest_guard.__file__).absolute()),
         )),
     )

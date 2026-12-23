@@ -7,8 +7,10 @@ from std.codec import JsonValue, Recoverable, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.ast_grep import (
+    ByteRange,
     Item,
     Match,
+    Position,
     Span,
     fixed,
     parse_item,
@@ -316,11 +318,18 @@ class ItemRecord(TypedDict, extra_items=JsonValue):
     metaVariables: ItemVariables
 
 
+class AstGrepRange(TypedDict, extra_items=JsonValue):
+    start: Position
+    end: Position
+    byteOffset: NotRequired[Recoverable[ByteRange]]
+
+
 class AstGrepRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: Span
+    range: AstGrepRange
     ruleId: str
     message: str
+    text: NotRequired[Recoverable[str]]
     note: NotRequired[str | None]
     severity: NotRequired[str]
     replacement: NotRequired[str]
@@ -338,12 +347,16 @@ def file_count(record: AstGrepRecord) -> int:
 
 def ast_grep_match(record: AstGrepRecord) -> Match:
     message = fixed(record.get("message"), note=record.get("note"))
-    match = parse_match(
+    bounds = record.get("range")
+    located = parse_match(
         file=record.get("file"),
-        span=record.get("range"),
+        span=Span(start=bounds.get("start"), end=bounds.get("end")),
         rule=record.get("ruleId"),
         message=message,
         min_file_count=file_count(record),
+    )
+    match = replace(
+        located, byte_range=bounds.get("byteOffset"), text=record.get("text")
     )
     match record.get("metaVariables"):
         case {"single": {"MACRO": {"text": str(macro)}}}:

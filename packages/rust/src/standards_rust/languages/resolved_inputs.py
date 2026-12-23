@@ -25,6 +25,7 @@ from std.stream import each
 lazy from checks.base.git_index import Snapshot
 lazy from checks.plan.declaration import Context
 
+from standards_rust.languages import doctest_guard
 from standards_rust.languages.resolved import (
     NIGHTLY,
     canonical,
@@ -36,7 +37,6 @@ from standards_rust.languages.resolved import (
     optional_file,
     rustup,
 )
-lazy from standards_rust.languages.resolved import WorkspaceFields
 
 ENVIRONMENT: Final = FrozenOrderedSet((
     "RUSTFLAGS",
@@ -85,7 +85,7 @@ def metadata(
     *,
     cargo: OrderedSequence[str],
     options: Iterable[str],
-) -> Effect[WorkspaceFields, Malformed]:
+) -> Effect[doctest_guard.WorkspaceFields, Malformed]:
     command = metadata_command(cargo, options=options)
     return invoked(context, argv=command) >> cargo_metadata
 
@@ -96,8 +96,8 @@ def external_dependencies(
     *,
     scratch: Path,
     cargo: OrderedSequence[str],
+    initial: doctest_guard.WorkspaceFields,
 ) -> std.effect.Steps[FrozenOrderedSet[Path], OSError | Malformed]:
-    initial = yield from metadata(context, cargo=cargo, options=("--no-deps",))
     locked = yield from cargo_lock(initial, scratch=scratch)
     complete = yield from metadata(
         context,
@@ -254,6 +254,7 @@ def key_in(
     taken: Snapshot,
     configs: OrderedSequence[Input],
     compiler: OrderedSequence[Input],
+    targets: Iterable[Input],
 ) -> Key:
     sources = (
         Input(
@@ -263,7 +264,13 @@ def key_in(
         )
         for entry in taken.worktree
     )
-    inputs = FrozenList((*sources, *environment(context), *compiler, *configs))
+    inputs = FrozenList((
+        *sources,
+        *environment(context),
+        *compiler,
+        *configs,
+        *targets,
+    ))
     return Key(input_digest(inputs))
 
 
@@ -275,8 +282,17 @@ def prepared(
     taken: Snapshot,
 ) -> std.effect.Steps[Key, Malformed | OSError | UnicodeError | ValueError]:
     cargo = yield from cargo_command(context)
+    initial = yield from metadata(context, cargo=cargo, options=("--no-deps",))
+    targets = yield from blocking.call(
+        partial(doctest_guard.cargo_targets, initial)
+    )
+    if targets is None:
+        unavailable = yield from Err(
+            Malformed(message="Cargo returned incomplete target metadata")
+        )
+        return unavailable
     dependencies = yield from external_dependencies(
-        context, scratch=scratch, cargo=cargo
+        context, scratch=scratch, cargo=cargo, initial=initial
     )
     external = yield from std.effect.collected(
         (external_files(path, root=taken.root) for path in dependencies),
@@ -292,8 +308,13 @@ def prepared(
     compiler = yield from compiler_inputs(context, cargo=cargo)
     describe = partial(config_input, root=taken.root, scratch=scratch)
     inputs = yield from std.effect.collected(map(describe, files), at_once=1)
+    root = yield from canonical(taken.root)
     key = yield from key_in(
-        context, taken=taken, configs=inputs, compiler=compiler
+        context,
+        taken=taken,
+        configs=inputs,
+        compiler=compiler,
+        targets=doctest_guard.key_inputs(targets, root=root),
     )
     return key
 

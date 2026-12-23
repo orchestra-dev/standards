@@ -11,3 +11,7 @@ invalid:
   - "#[cfg(target_family = \"wasm\")] mod web {}"
   - "#![cfg(unix)] fn replay() {}"
   - "#[cfg(any(test, unix))] mod fixtures;"
+  - "#![cfg(not(doctest))]\nfn library() {}"
+  - "#![cfg(doctest)] fn documented() {}"
+  - "#![cfg(any(not(doctest), unix))] fn mixed() {}"
+  - "mod nested { #![cfg(not(doctest))] fn guarded() {} }"

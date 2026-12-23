@@ -7,8 +7,6 @@ from typing import (
     Final,
     Literal,
     Never,
-    NewType,
-    NotRequired,
     TypedDict,
     assert_never,
     final,
@@ -31,7 +29,7 @@ from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
 from std import blocking
-from std.codec import Json, JsonValue, decode
+from std.codec import Json, decode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -46,9 +44,16 @@ from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 from std.stream import each
 
+from standards_rust.languages.doctest_guard import (
+    CargoArtifact,
+    CargoRecord,
+    WorkspaceAnalysis,
+    WorkspaceFields,
+)
 from standards_rust.rules.resolved import (
     CHECK,
     RULES,
+    ArtifactKind,
     Diagnostic,
     Report,
     Site,
@@ -95,49 +100,6 @@ class ReportFields(TypedDict, closed=True):
     files: FrozenList[Path]
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
-
-
-CargoPackageId = NewType("CargoPackageId", str)
-
-
-class DependencyFields(TypedDict, extra_items=JsonValue):
-    path: NotRequired[Path | None]
-
-
-class PackageFields(TypedDict, extra_items=JsonValue):
-    manifest_path: Path
-    source: str | None
-    dependencies: FrozenList[DependencyFields]
-    id: CargoPackageId
-    features: FrozenOrderedDict[str, FrozenList[str]]
-
-
-class WorkspaceFields(TypedDict, extra_items=JsonValue):
-    packages: FrozenList[PackageFields]
-    workspace_members: FrozenList[CargoPackageId]
-    workspace_root: Path
-
-
-class CargoRecord(TypedDict, extra_items=JsonValue):
-    reason: str
-
-
-class CargoTarget(TypedDict, extra_items=JsonValue):
-    src_path: Path
-
-
-class CargoProfile(TypedDict, extra_items=JsonValue):
-    test: bool
-
-
-class CargoArtifact(TypedDict, extra_items=JsonValue):
-    reason: Literal["compiler-artifact"]
-    package_id: CargoPackageId
-    manifest_path: Path
-    target: CargoTarget
-    profile: CargoProfile
-    fresh: Literal[False]
-    features: FrozenList[str]
 
 
 def failed(message: str, *, fix: str | None = None) -> Verdict:
@@ -509,6 +471,7 @@ def report(
         files=loaded_files,
         findings=diagnostics,
         allowed_macros=allowed,
+        artifact=ArtifactKind(fields.get("artifact")),
     )
 
 
@@ -582,13 +545,11 @@ def target_of(
 
 @std.effect.do
 def expected_targets(
-    text: str,
+    artifacts: Iterable[CargoArtifact | None],
     *,
     workspace: WorkspaceFields,
     project: Path,
 ) -> std.effect.Steps[FrozenList[Target], Malformed]:
-    lines = text.splitlines()
-    artifacts = yield from collected(map(artifact, lines))
     targets = yield from std.effect.collected(
         (
             target_of(entry, project=project)
@@ -609,7 +570,7 @@ def verified(
     features: OrderedSequence[str],
     directory: Path,
     workspace: WorkspaceFields,
-) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
+) -> std.effect.Steps[WorkspaceAnalysis | Verdict, Malformed]:
     yield from create_directory(directory / "evidence").failing_as(
         filesystem_error
     )
@@ -639,7 +600,7 @@ def checked_reports(
     finished: Finished,
     workspace: WorkspaceFields,
     selected: OrderedSet[str],
-) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
+) -> std.effect.Steps[WorkspaceAnalysis | Verdict, Malformed]:
     if finished.status:
         return failed(
             "Cargo could not complete resolved analysis; see resolved.log"
@@ -648,8 +609,10 @@ def checked_reports(
         directory, project=context.project, selected=selected
     )
     text = yield from utf8(finished.stdout).failing_as(invalid_utf8)
+    lines = text.splitlines()
+    artifacts = yield from collected(map(artifact, lines))
     expected = yield from expected_targets(
-        text, workspace=workspace, project=context.project
+        artifacts, workspace=workspace, project=context.project
     )
     if not expected or uncovered(
         expected, observed=(row.target for row in emitted)
@@ -657,7 +620,11 @@ def checked_reports(
         return failed(
             "Cargo target coverage differs from the compiler analysis; see resolved.log"
         )
-    return emitted
+    return WorkspaceAnalysis(
+        workspace=workspace,
+        reports=emitted,
+        artifacts=FrozenList(entry for entry in artifacts if entry is not None),
+    )
 
 
 @std.effect.do
@@ -668,7 +635,7 @@ def workspace_reports(
     cargo: OrderedSequence[str],
     scratch: Path,
     inspection: Inspection,
-) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
+) -> std.effect.Steps[WorkspaceAnalysis | Verdict, Malformed]:
     command = metadata_command(cargo, options=("--no-deps",))
     viewed = yield from logged(context, argv=command)
     workspace = yield from cargo_metadata(viewed)
@@ -700,11 +667,20 @@ def workspace_reports(
         )
     ) is not None:
         return failure
-    return FrozenList(
-        row
-        for result in reports
-        if not isinstance(result, Verdict)
-        for row in result
+    return WorkspaceAnalysis(
+        workspace=workspace,
+        reports=FrozenList(
+            row
+            for result in reports
+            if not isinstance(result, Verdict)
+            for row in result.reports
+        ),
+        artifacts=FrozenList(
+            target
+            for result in reports
+            if isinstance(result, WorkspaceAnalysis)
+            for target in result.artifacts
+        ),
     )
 
 
@@ -732,13 +708,13 @@ def inventory_written(
 
 
 @std.effect.do
-def analysed(
+def analysed_workspace(
     context: Context,
     *,
     mode: AnalysisMode = AnalysisMode.CHECK,
     selected: OrderedSet[str] = ALL_RULES,
     tracer: TracerPort | None = None,
-) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
+) -> std.effect.Steps[WorkspaceAnalysis | Verdict, Malformed, Scope]:
     scratch = yield from scratch_directory(
         context.environment, prefix="standards-rust-resolved-"
     ).failing_as(filesystem_error)
@@ -762,12 +738,30 @@ def analysed(
         inspection=inspection,
     )
     match result:
-        case FrozenList() if mode is AnalysisMode.INVENTORY:
+        case WorkspaceAnalysis() if mode is AnalysisMode.INVENTORY:
             write = inventory_written(context, scratch=scratch)
             _ = yield from inspection.measured(write, phase="resolved.write")
         case _:
             pass
     return result
+
+
+@std.effect.do
+def analysed(
+    context: Context,
+    *,
+    mode: AnalysisMode = AnalysisMode.CHECK,
+    selected: OrderedSet[str] = ALL_RULES,
+    tracer: TracerPort | None = None,
+) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
+    analysis = yield from analysed_workspace(
+        context, mode=mode, selected=selected, tracer=tracer
+    )
+    return (
+        analysis.reports
+        if isinstance(analysis, WorkspaceAnalysis)
+        else analysis
+    )
 
 
 @std.effect.do

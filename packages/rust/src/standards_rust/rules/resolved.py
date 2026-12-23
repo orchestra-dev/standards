@@ -143,6 +143,11 @@ class Diagnostic:
     message: str
 
 
+class ArtifactKind(Enum):
+    LIBRARY = "library"
+    OTHER = "other"
+
+
 @final
 @record
 class Report:
@@ -152,6 +157,7 @@ class Report:
     files: FrozenList[PurePosixPath]
     findings: FrozenList[Diagnostic]
     allowed_macros: FrozenList[Site]
+    artifact: ArtifactKind | None = None
 
 
 def uncovered(

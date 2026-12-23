@@ -514,7 +514,7 @@ def scanned(
     *,
     scans: Scans,
     selected: OrderedSequence[str],
-    policy: ScanPolicy = STANDARD_SCAN,
+    policy: ScanPolicy | std.effect.Effect[ScanPolicy] = STANDARD_SCAN,
 ) -> std.effect.Steps[Verdict, Never]:
     match end_to_end_at(context):
         case Err(error):
@@ -532,6 +532,9 @@ def scanned(
             return scan_failed(context, error=error)
         case judged:
             pass
+    effective = (
+        (yield from policy) if isinstance(policy, std.effect.Effect) else policy
+    )
 
     @do
     def scan_outcome() -> Steps[Outcome, Malformed]:
@@ -542,7 +545,7 @@ def scanned(
             exceptions=exceptions,
             records=known(DECODERS, wanted=required),
             suites=suites.suites,
-            policy=policy,
+            policy=effective,
         )
         return outcome
 

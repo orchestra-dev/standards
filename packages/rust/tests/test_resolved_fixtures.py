@@ -18,8 +18,7 @@ from std.result import Err, Ok
 from std.schema import Malformed
 
 from standards_rust.languages.resolved import (
-    CargoPackageId,
-    WorkspaceFields,
+    cargo_metadata,
     checked,
     checked_reports,
     inventory_written,
@@ -548,11 +547,12 @@ def test_partial_or_duplicate_coverage_cannot_pass_a_selected_rule(
     folder.mkdir()
     for index, text in enumerate(evidence):
         _ = (folder / f"{index}.json").write_text(text)
+    metadata = cargo_metadata(workspace(tmp_path))
     check = checked_reports(
         shells.context(tmp_path),
         directory=tmp_path,
         finished=Finished(status=0, stdout=ARTIFACT),
-        workspace=workspace(tmp_path),
+        workspace=ok(metadata),
         selected=SELECTED,
     )
     verdict = ok(check > runtime.run)
@@ -562,12 +562,17 @@ def test_partial_or_duplicate_coverage_cannot_pass_a_selected_rule(
     assert "target coverage" in verdict.status.reason.text
 
 
-def workspace(root: Path) -> WorkspaceFields:
-    return WorkspaceFields(
-        packages=FrozenList(),
-        workspace_root=root,
-        workspace_members=FrozenList((CargoPackageId("sample"),)),
+def workspace(root: Path) -> Finished:
+    manifest = root / "Cargo.toml"
+    package = (
+        '{"id":"sample","source":null,"dependencies":[],"features":{},'
+        f'"manifest_path":"{manifest.as_posix()}"}}'
     )
+    text = (
+        '{"workspace_members":["sample"],'
+        f'"workspace_root":"{root.as_posix()}","packages":[{package}]}}'
+    )
+    return Finished(status=0, stdout=text.encode())
 
 
 def test_malformed_unselected_diagnostic_still_refuses_the_report(
@@ -579,11 +584,12 @@ def test_malformed_unselected_diagnostic_still_refuses_the_report(
         '"findings":[]', '"findings":[{"rule":"drop-fn"}]'
     )
     _ = (folder / "answer.json").write_text(broken)
+    metadata = cargo_metadata(workspace(tmp_path))
     check = checked_reports(
         shells.context(tmp_path),
         directory=tmp_path,
         finished=Finished(status=0, stdout=ARTIFACT),
-        workspace=workspace(tmp_path),
+        workspace=ok(metadata),
         selected=SELECTED,
     )
     assert isinstance(check > runtime.run, Err)
