@@ -1,12 +1,12 @@
 use rustc_ast::LitKind;
-use rustc_hir::{
-    Expr, ExprKind,
-    def::{DefKind, Res},
-};
+use rustc_hir::{Expr, ExprKind};
 use rustc_middle::ty::{self, Ty, TyCtxt};
 use rustc_span::{Symbol, sym};
 
-use crate::analysis::{Body, Call};
+use crate::{
+    analysis::{Body, Call},
+    array_bounds::{self, IndexProof},
+};
 
 fn derived_key<'tcx>(tcx: TyCtxt<'tcx>, map: Ty<'tcx>, key: Ty<'tcx>) -> bool {
     let ty::Adt(container, args) = map.peel_refs().kind() else {
@@ -54,38 +54,19 @@ fn total_key<'tcx>(
         })
 }
 
-fn constant_index(
-    body: &Body<'_, '_>,
-    container: &Expr<'_>,
-    key: &Expr<'_>,
-) -> Option<bool> {
-    let tcx = body.analysis.tcx;
-    let ty::Array(_, length) = body.ty(container).peel_refs().kind() else {
-        return None;
+pub(crate) fn index<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
+    let ExprKind::Index(container, key, _) = expr.kind else {
+        return;
     };
-    let size = length.try_to_target_usize(tcx)?;
-    let index = if let ExprKind::Lit(literal) = key.kind
-        && let LitKind::Int(value, _) = literal.node
+    if expr.span.from_expansion()
+        || derived_key(body.analysis.tcx, body.ty(container), body.ty(key))
     {
-        u64::try_from(value.get()).ok()?
-    } else if let ExprKind::Path(ref path) = key.kind
-        && let Res::Def(DefKind::Const, id) =
-            body.checked.qpath_res(path, key.hir_id)
-    {
-        tcx.const_eval_poly(id).ok()?.try_to_target_usize(tcx)?
-    } else {
-        return None;
-    };
-    Some(index < size)
-}
-
-pub(crate) fn index(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
-    if let ExprKind::Index(container, key, _) = expr.kind
-        && !expr.span.from_expansion()
-        && constant_index(body, container, key) != Some(true)
-        && !derived_key(body.analysis.tcx, body.ty(container), body.ty(key))
-    {
-        body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap with a total key".into());
+        return;
+    }
+    match array_bounds::proof(body, expr) {
+        Some(IndexProof::Constant) => (),
+        Some(IndexProof::Layout(proved)) if body.analysis.agrees_on_array_bounds(expr.span, proved) => (),
+        Some(IndexProof::Layout(_)) | None => body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap with a total key".into()),
     }
 }
 

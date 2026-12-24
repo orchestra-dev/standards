@@ -118,3 +118,33 @@ pub fn indices(a: &[u8; 3], i: usize, s: &[u8]) {
         ("zip-pairs-by-position", 50),
         ("zip-pairs-by-position", 53),
     )
+
+
+def test_native_array_subscripts_need_exact_bounds(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""const SLOTS: [usize; 2] = [2, 4];
+pub fn prefix(data: &[u8; 4]) -> &[u8] { &data[..data.len() - 1] }
+pub fn selected(data: &[u8; 4]) -> u8 { data[SLOTS[0]] }
+pub fn invalid_slot(data: &[u8; 4]) -> u8 { data[SLOTS[1]] }
+pub fn past_end(data: &[u8; 4]) -> &[u8] { &data[..=data.len()] }
+pub fn underflow(data: &[u8; 0]) -> &[u8] { &data[..data.len() - 1] }
+pub fn partial(data: &[u8]) -> u8 { data[data.len() - 1] }
+pub fn symbolic<const N: usize>(data: &[u8; N]) -> u8 { data[data.len() - 1] }
+macro_rules! repeated {
+    ($data:ident, $lookup:expr) => {{
+        let $data = [0_u8; 4];
+        let _ = &$lookup;
+        let $data = [0_u8; 3];
+        let _ = &$lookup;
+    }};
+}
+pub fn conflict() {
+    repeated!(data, data[data.len() - 1]);
+}
+""",
+    )
+    verdict = compiler_verdict(tmp_path)
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-expr-index"
+    ) == (4, 5, 6, 7, 8, 18)

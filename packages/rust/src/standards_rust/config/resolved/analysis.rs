@@ -82,10 +82,28 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
+    array_bounds: BTreeMap<Site, crate::array_bounds::Bounds>,
     pub(crate) allowed_macros: Vec<Site>,
 }
 
 impl Analysis<'_> {
+    pub(crate) fn agrees_on_array_bounds(
+        &mut self,
+        span: Span,
+        proved: crate::array_bounds::Bounds,
+    ) -> bool {
+        let source = self.tcx.sess.source_map();
+        if span.is_empty()
+            || !source.lookup_source_file(span.lo()).contains(span.hi())
+        {
+            return false;
+        }
+        let Some(site) = self.site(span) else {
+            return false;
+        };
+        *self.array_bounds.entry(site).or_insert(proved) == proved
+    }
+
     pub(crate) fn site(&self, location: Span) -> Option<Site> {
         let span = location.source_callsite();
         if span.is_dummy() {
@@ -161,6 +179,7 @@ pub(crate) fn inspect(
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
         findings: BTreeMap::new(),
+        array_bounds: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
     crate::enums::pairs(&mut analysis);

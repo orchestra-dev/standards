@@ -12,6 +12,7 @@ extern crate serde_json;
 
 mod admission;
 mod analysis;
+mod array_bounds;
 mod capabilities;
 mod enums;
 mod macros;
