@@ -20,7 +20,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 ## Immutability
 
 - keep the array immutable: bind it with `let`, pass it by value or by `&`, and build a changed copy with `map` instead of writing into it. An immutable array keeps its count a fact the compiler checks, and a changed value flows forward as a new array. (`array-value`)
-- bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log. (`assign-field`)
+- Bind new values to new names or write through the state owner in its `&mut self` method. In manual review, keep a write when the compiler confirms that the path from `self` stays within directly owned inline fields and native arrays in every owning profile. Review key validity and data shape separately. Keep checking stored references, mutable aliases, overloaded projections and writes to caller-owned state. (`assign-field`)
 - write a `const` (`construct-item-static`)
 - write a `const`, and pass changing state as a value (`construct-item-static-mut`)
 - bind the whole value by name, `number @ 3`, and pass it on instead of changing it. An immutable binding keeps the matched value whole, so the arm passes it on without rebuilding or cloning it. (`ident-at`)

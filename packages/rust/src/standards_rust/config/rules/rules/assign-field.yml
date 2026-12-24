@@ -1,8 +1,8 @@
 id: assign-field
 language: rust
 severity: error
-message: "this assignment changes something other than a field of `self` in a `&mut self` method"
-note: "bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log."
+message: "check that this assignment stays within state owned by `self` in a `&mut self` method"
+note: "Bind new values to new names or write through the state owner in its `&mut self` method. In manual review, keep a write when the compiler confirms that the path from `self` stays within directly owned inline fields and native arrays in every owning profile. Review key validity and data shape separately. Keep checking stored references, mutable aliases, overloaded projections and writes to caller-owned state."
 metadata:
   topic: immutability
 rule:
