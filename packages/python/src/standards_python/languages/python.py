@@ -68,6 +68,7 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
+from librarian.shell.interfaces.verification import PythonCleanEnforcement
 from librarian.shell.python_symbols import MissingTypeStubsError
 from std import blocking
 from std.collections import (
@@ -94,7 +95,6 @@ lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import (
-    boolean_observations,
     boolean_scans,
     profiles,
     units,
@@ -2335,27 +2335,20 @@ def bool_rules_judged(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
+    enforced: PythonCleanEnforcement = PythonCleanEnforcement.UNENFORCED,
 ) -> Result[bool_rules.Scan, Malformed]:
     return boolean_scans.judge(
-        context, files=files, toolchain=toolchain(context)
+        context, files=files, toolchain=toolchain(context), enforced=enforced
     )
 
 
-@std.effect.do
+@do
 def bool_rules_outcome(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError]:
-    scan = yield from judge_sources(bool_rules_judged)(context, files=files)
-    destination = context.environment.get(boolean_observations.DESTINATION)
-    if scan.observations is not None and destination:
-        folder = Path(destination)
-        yield from kept(
-            folder / "boolean.jsonl",
-            text=scan.observations.encode(),
-            mode="exclusive",
-        )
+) -> Steps[Outcome, Malformed]:
+    scan = yield from bool_rules_judged(context, files=files)
     return scan.outcome()
 
 
@@ -2529,7 +2522,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             tools=FrozenList(("BASEDPYRIGHT",)),
         ),
         "bool-rules": Rule[SourceJudge](
-            judge=bool_rules_outcome, units=units.BOOLEAN_RULES
+            judge=judge_sources(bool_rules_outcome), units=units.BOOLEAN_RULES
         ),
         "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
         "structure": Rule[SourceJudge](

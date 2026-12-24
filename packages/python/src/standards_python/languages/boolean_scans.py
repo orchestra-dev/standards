@@ -1,6 +1,4 @@
-from dataclasses import replace
 from pathlib import Path
-from time import monotonic
 from typing import Final, final
 lazy from pathlib import PurePosixPath
 
@@ -9,9 +7,7 @@ import std
 from checks.base.comments import ParseStatus
 from checks.base.git_index import tracked
 from checks.languages.judging import decoded_text
-from checks.plan.receipts import IMPORTED
 from checks.runtime.keying import tracked_snapshot
-from checks.runtime.queue_evidence import DIRECTORY
 from librarian.shell.interfaces.verification import (
     PythonCleanEnforcement,
     PythonScanCompletion,
@@ -26,11 +22,6 @@ lazy from checks.plan.declaration import Context
 lazy from librarian.shell.interfaces.verification import PythonCleanPlan
 lazy from std.collections import OrderedSequence
 
-from standards_python.languages.boolean_observations import (
-    DESTINATION,
-    RUNNER,
-    observations,
-)
 from standards_python.languages.sourced import (
     declared_exceptions,
     module_index,
@@ -42,13 +33,6 @@ IMPLEMENTATIONS: Final = FrozenList((
     Path(__file__).parent.parent,
     Path(checks.__file__).parent,
     Path(std.__file__).parent,
-))
-SHARED: Final = FrozenOrderedSet((
-    "CI",
-    "GITHUB_ACTIONS",
-    "GITHUB_EVENT_NAME",
-    DIRECTORY,
-    IMPORTED,
 ))
 
 
@@ -75,19 +59,6 @@ def policy_of(
         ),
         exceptions=exceptions,
     )
-
-
-def enforcement(context: Context) -> PythonCleanEnforcement:
-    match context.snapshot:
-        case Ok() if (
-            context.mode == "run"
-            and not any(name in context.environment for name in SHARED)
-            and context.environment.get(DESTINATION)
-            and context.environment.get(RUNNER)
-        ):
-            return PythonCleanEnforcement.ENFORCED
-        case _:
-            return PythonCleanEnforcement.UNENFORCED
 
 
 def failed_read(error: OSError) -> Malformed:
@@ -143,11 +114,10 @@ def judge(
     *,
     files: OrderedSequence[PurePosixPath],
     toolchain: str,
+    enforced: PythonCleanEnforcement,
 ) -> Steps[bool_rules.Scan, Malformed]:
     root = context.project.absolute()
     policy = yield from policy_of(context, files=files)
-    enforced = enforcement(context)
-    started = monotonic()
     plan = python_clean_plan(
         root,
         files=policy.roles,
@@ -155,12 +125,10 @@ def judge(
         implementations=IMPLEMENTATIONS,
         enforced=enforced,
     )
-    planned = monotonic()
     found = yield from collected(
         check_file(root, plan=plan, path=path, role=role)
         for path, role in policy.roles.items()
     )
-    scanned = monotonic()
     if (
         enforced is PythonCleanEnforcement.ENFORCED
         and (
@@ -173,19 +141,10 @@ def judge(
             )
         )
         return failure
-    result = bool_rules.Scan(
+    return bool_rules.Scan(
         files=FrozenOrderedDict(found),
         reasons=FrozenOrderedDict(
             (path, decision.reason) for path, decision in plan.decisions.items()
         ),
         exceptions=policy.exceptions,
     )
-    if enforced is PythonCleanEnforcement.UNENFORCED:
-        return result
-    rows = observations(
-        context,
-        plan=plan,
-        scan=result,
-        validation_seconds=(planned - started) + (monotonic() - scanned),
-    )
-    return replace(result, observations="".join(rows))

@@ -6,10 +6,11 @@ lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus
 from checks.languages.judging import readable_texts
+from librarian.shell.interfaces.verification import PythonCleanEnforcement
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import dotted, entry, ok
 from standards_testkit.shells import context
-from standards_testkit.worktrees import commit_index, tracked_project, write
+from standards_testkit.worktrees import tracked_project, write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 from std.runtime import run
@@ -244,26 +245,17 @@ def test_fresh_boolean_scan_indexes_each_source_once(tmp_path: Path) -> None:
     assert next(expected, None) is None
 
 
-def evaluation(root: Path) -> Context:
-    destination = root.parent / f"{root.name}-observations"
-    destination.mkdir(exist_ok=True)
-    return replace(
-        context(root),
-        mode="run",
-        environment=FrozenOrderedDict.of({
-            "LIBRARIAN_PAIRED_EVIDENCE": str(destination),
-            "LIBRARIAN_PAIRED_RUNNER_REVISION": "a" * 40,
-        }),
-    )
-
-
 def evaluated(
     root: Path,
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> bool_rules.Scan:
-    given = evaluation(root)
-    return ok(bool_rules_judged(given, files=files))
+    given = context(root)
+    return ok(
+        bool_rules_judged(
+            given, files=files, enforced=PythonCleanEnforcement.ENFORCED
+        )
+    )
 
 
 def fresh_scan(
@@ -377,61 +369,54 @@ def test_reuse_keeps_waived_and_incomplete_scans_out_of_evidence(
     assert any("matches no finding" in line for line in stale.outcome().lines)
 
 
-def test_reuse_requires_a_local_run_and_the_current_toolchain(
+def test_only_enforced_scans_with_the_same_toolchain_can_reuse(
     tmp_path: Path,
 ) -> None:
     root = callers(tmp_path)
     write(root, files=FrozenOrderedDict.of({API: REQUIRED}))
-    given = evaluation(root)
-    first = ok(bool_rules_judged(given, files=FILES))
+    first = evaluated(root, files=FILES)
     assert FrozenList(visits(first)) == FILES
-    for restricted in (
-        replace(given, mode="queue"),
-        replace(given, mode="verify"),
-        replace(
-            given,
-            environment=given.environment
-            | FrozenOrderedDict.of({"CI": "true"}),
-        ),
-        replace(
-            given,
-            environment=given.environment
-            | FrozenOrderedDict.of({"STANDARDS_VERIFIED_RECEIPT": "untrusted"}),
-        ),
+    unchanged = evaluated(root, files=FILES)
+    assert not FrozenList(visits(unchanged))
+    given = context(root)
+    for environment in (
+        given.environment,
+        FrozenOrderedDict.of({"CI": "true"}),
+        FrozenOrderedDict.of({"STANDARDS_VERIFIED_RECEIPT": "untrusted"}),
     ):
+        restricted = replace(given, environment=environment)
         scan = ok(bool_rules_judged(restricted, files=FILES))
         assert FrozenList(visits(scan)) == FILES
         assert FrozenList(scan.reasons.values()) == ("unenforced",) * len(FILES)
     different = replace(given, pins=replace(given.pins, PYTHON="3.16"))
-    changed = ok(bool_rules_judged(different, files=FILES))
+    changed = ok(
+        bool_rules_judged(
+            different, files=FILES, enforced=PythonCleanEnforcement.ENFORCED
+        )
+    )
     assert FrozenList(visits(changed)) == FILES
     assert FrozenList(changed.reasons.values()) == ("context-changed",) * len(
         FILES
     )
 
 
-def test_registered_checker_reports_actual_visits_and_evidence(
+def test_registered_checker_scans_fresh_with_clean_proofs(
     tmp_path: Path,
 ) -> None:
     root = callers(tmp_path)
-    _ = commit_index(root)
-    given = evaluation(root)
-    rows = root.parent / f"{root.name}-observations" / "boolean.jsonl"
+    first = evaluated(root, files=FILES)
+    assert FrozenList(visits(first)) == FILES
+    second = evaluated(root, files=FILES)
+    assert FrozenList(visits(second)) == FILES[1:]
+    fresh = fresh_scan(root, files=FILES)
+    assert FrozenList(visits(fresh)) == FILES
+    assert fresh.files == first.files
+    given = context(root)
     rule = rules(given).get("bool-rules")
     assert rule is not None
-    first = ok(rule.judge(given, files=FILES) > run(core_limit=1))
-    assert first.status == 1
-    raw = rows.read_text(encoding="utf-8")
-    assert raw.count('"record":"visit"') == 3
-    assert raw.count('"rule":"bool-parameter"') == 2
-    rows.unlink()
-    assert ok(rule.judge(given, files=FILES) > run(core_limit=1)) == first
-    observed = rows.read_text(encoding="utf-8")
-    assert observed.count('"record":"visit"') == 2
-    assert observed.count('"record":"reuse"') == 1
-    assert observed.count('"reason":"proven"') == 1
-    assert '"context_sha256":"' in observed
-    assert '"validation_seconds":' in observed
+    outcome = ok(rule.judge(given, files=FILES) > run(core_limit=1))
+    assert outcome == fresh.outcome() == second.outcome()
+    assert len(outcome.findings) == 2
 
 
 def test_reuse_rebuilds_file_roles_and_checks_every_selected_path(
@@ -472,9 +457,11 @@ def test_snapshot_drift_refuses_the_verdict_and_the_new_proof(
 ) -> None:
     root = callers(tmp_path)
     write(root, files=FrozenOrderedDict.of({API: REQUIRED}))
-    given = evaluation(root)
+    given = context(root)
     write(root, files=FrozenOrderedDict.of({"second.py": "x = 1\n"}))
-    changed = bool_rules_judged(given, files=FILES)
+    changed = bool_rules_judged(
+        given, files=FILES, enforced=PythonCleanEnforcement.ENFORCED
+    )
     assert isinstance(changed, Err)
     assert "inputs changed" in changed.error.message
     current = evaluated(root, files=FILES)

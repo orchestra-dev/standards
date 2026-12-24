@@ -1,24 +1,36 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pygit2
 import pytest
+import std.effect
 from checks.cli import commanded
 from checks.plan import receipts
 from checks.plan.declaration import Check, Command
 from librarian.core.receipts import Receipt
+from librarian.shell.interfaces.verification import PythonCleanEnforcement
 from pygit2.enums import ResetMode
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable, recorded_in
 from standards_testkit.shells import cache_at, committed, shell
 from standards_testkit.worktrees import with_origin, write
+from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.values import Outcome
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.host import Shell
+lazy from std.collections import OrderedSequence
+lazy from std.schema import Malformed
 
-from standards_python.languages.python import rule_check, rules, sides_of
+from standards_python.languages.python import (
+    bool_rules_judged,
+    rule_check,
+    rules,
+    sides_of,
+)
+from standards_python.rules.bool_rules import FileScan
 
 PART: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
 SOURCES: Final = FrozenOrderedDict.of({
@@ -30,30 +42,62 @@ SOURCES: Final = FrozenOrderedDict.of({
 })
 
 
-def boolean_check(given: Context) -> Check:
+@std.effect.do
+def observed_scan(
+    given: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
+    trace: Path,
+) -> std.effect.Steps[Outcome, Malformed]:
+    scan = yield from blocking.call(
+        partial(
+            bool_rules_judged,
+            given,
+            files=files,
+            enforced=PythonCleanEnforcement.ENFORCED,
+        )
+    )
+    outcome = scan.outcome()
+    if outcome.status:
+        (finding,) = outcome.findings
+        assert (finding.path, finding.rule) == (
+            PurePosixPath("main.py"),
+            "bool-parameter",
+        )
+    assert FrozenList(scan.files) == files
+    visits = FrozenList(
+        str(path)
+        for path, entry in scan.files.items()
+        if isinstance(entry, FileScan)
+    )
+    _ = trace.write_text("\n".join(visits), encoding="utf-8")
+    return outcome
+
+
+def boolean_check(given: Context, *, trace: Path | None) -> Check:
     rule = rules(given).get("bool-rules")
     assert rule is not None
-    return rule_check("bool-rules", row=rule, found=sides_of(given))
+    selected = (
+        replace(rule, judge=partial(observed_scan, trace=trace))
+        if trace is not None
+        else rule
+    )
+    return rule_check("bool-rules", row=selected, found=sides_of(given))
 
 
-def command(root: Path, *, trace: Path) -> Shell:
+def command(root: Path, *, trace: Path | None = None) -> Shell:
     lint = Check(
         name="lint",
         run=Command(argv=FrozenList(("lint",))),
         checkers=FrozenList(),
     )
     language = FakeLanguage(
-        declared=FrozenList((lint,)), made=FrozenList((boolean_check,))
+        declared=FrozenList((lint,)),
+        made=FrozenList((partial(boolean_check, trace=trace),)),
     )
-    trace.mkdir()
     return shell(
         root,
-        environment=GIT
-        | cache_at(root.parent / "cache")
-        | FrozenOrderedDict.of({
-            "LIBRARIAN_PAIRED_EVIDENCE": str(trace),
-            "LIBRARIAN_PAIRED_RUNNER_REVISION": "a" * 40,
-        }),
+        environment=GIT | cache_at(root.parent / "cache"),
         known=FrozenOrderedDict.of({"python": partial(loadable, language)}),
     )
 
@@ -65,16 +109,13 @@ def receipt(root: Path) -> Receipt:
 
 def verified_run(supplied: Shell, *, trace: Path, visits: int) -> Receipt:
     assert commanded(supplied, given=("run",)) == 0
-    rows = trace / "boolean.jsonl"
-    recorded = rows.read_text(encoding="utf-8")
-    assert recorded.count('"record":"visit"') == visits
-    assert recorded.count('"record":"reuse"') == 3 - visits
-    rows.unlink()
+    assert len(trace.read_text(encoding="utf-8").splitlines()) == visits
+    trace.unlink()
     current = receipt(supplied.folder)
     assert len(current.coverage.executions) == 2
     assert not recorded_in(supplied.folder)
     assert commanded(supplied, given=("verify",)) == 0
-    assert not rows.exists()
+    assert not trace.exists()
     return current
 
 
@@ -113,7 +154,7 @@ def test_mixed_boolean_coverage_is_bound_to_the_run_and_checkout(
         }),
     )
     assert commanded(supplied, given=("run",)) == 1
-    assert '"rule":"bool-parameter"' in (trace / "boolean.jsonl").read_text()
+    assert "main.py" in trace.read_text(encoding="utf-8").splitlines()
     assert commanded(supplied, given=("verify",)) == 1
 
 
@@ -197,7 +238,7 @@ def test_run_rejects_provider_drift_after_inventory(tmp_path: Path) -> None:
     previous = private_record(root).read_bytes()
 
     def changed(given: Context) -> Check:
-        check = boolean_check(given)
+        check = boolean_check(given, trace=trace)
         _ = (root / "shared.py").write_text(
             "from builtins import str as Flag\n"
         )
@@ -210,7 +251,7 @@ def test_run_rejects_provider_drift_after_inventory(tmp_path: Path) -> None:
         known=FrozenOrderedDict.of({"python": partial(loadable, language)}),
     )
     assert commanded(interrupted, given=("run",)) != 0
-    assert not (trace / "boolean.jsonl").exists()
+    assert not trace.exists()
     assert private_record(root).read_bytes() == previous
     assert commanded(supplied, given=("verify",)) == 1
     _ = verified_run(supplied, trace=trace, visits=2)
@@ -243,11 +284,13 @@ def test_merge_group_executes_without_using_the_local_proof(
     root = tmp_path / "project"
     _ = committed(root, files=SOURCES)
     trace = tmp_path / "trace"
-    supplied = command(root, trace=trace)
-    _ = verified_run(supplied, trace=trace, visits=3)
-    _ = verified_run(supplied, trace=trace, visits=0)
+    _ = verified_run(command(root, trace=trace), trace=trace, visits=3)
     proof = private_record(root)
     old = proof.stat().st_mtime_ns
+    supplied = command(root)
+    assert commanded(supplied, given=("run",)) == 0
+    assert commanded(supplied, given=("verify",)) == 0
+    assert proof.stat().st_mtime_ns == old
     queue = replace(
         supplied,
         environment=supplied.environment
@@ -263,5 +306,5 @@ def test_merge_group_executes_without_using_the_local_proof(
     assert '"check":"bool-rules"' in observed
     assert '"check":"lint"' in observed
     assert "reused complete pass" not in observed
-    assert not (trace / "boolean.jsonl").exists()
+    assert not trace.exists()
     assert proof.stat().st_mtime_ns == old

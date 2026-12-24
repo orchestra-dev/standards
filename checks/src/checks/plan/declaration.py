@@ -184,7 +184,6 @@ class Context:
     pins: Pins
     snapshot: Taken
     logs: Path
-    mode: Mode | None = None
     jobs: int = 1
     tools: Tools = NO_TOOLS
     plan_mutations: PlanMutations | None = None

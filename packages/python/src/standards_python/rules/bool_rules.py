@@ -365,7 +365,6 @@ class Scan:
     files: FrozenOrderedDict[PurePosixPath, FileScan | Reused]
     reasons: FrozenOrderedDict[PurePosixPath, str]
     exceptions: Exceptions
-    observations: str | None = None
 
     def outcome(self) -> Outcome:
         return completed(

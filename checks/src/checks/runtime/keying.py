@@ -49,7 +49,6 @@ def tracked_snapshot(project: Path) -> std.result.Steps[Snapshot, GitFailure]:
 def context_of(run: Run) -> Context:
     return Context(
         project=run.project,
-        mode=run.selection.mode,
         standards=run.home,
         pins=run.pins,
         snapshot=tracked_snapshot(run.project),
