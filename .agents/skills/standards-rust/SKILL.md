@@ -82,7 +82,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write the function without `unsafe` (`construct-item-fn-unsafe`)
 - take a slice of the values (`construct-item-fn-variadic`)
 - write a function (`construct-item-macro-rules`)
-- call a function; report a failure as a `Result` rather than with `panic!` or `assert!` (`construct-macro`)
+- Call a function. Use a `Result` to report a failure. For manual review of `assert!(shown == expected, "comparison differs at cut {cut}")`, verify the standard test-only assertion in every owning profile. Use an independent expectation or a separately executed path. Allow a fixed literal template whose only captures identify the authored input by a known ordinal or fixed case name. Trace each capture to the input and verify ordinary implicit `Display` on a primitive integer or `str`. Keep dynamic messages, observed values, custom formatting, self-comparisons, shadow macros and incomplete or conflicting evidence under the rule. Retain the finding for review. (`construct-macro`)
 - split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
 - split it into two methods, one that reads the value from `self` and one that takes it as a plain parameter, so each caller says which it means (`optional-param-self-getter-fallback`)
 - put `#[tokio::main]` only on the binary's `async fn main`, and call the other fn from it (`tokio-main`)
