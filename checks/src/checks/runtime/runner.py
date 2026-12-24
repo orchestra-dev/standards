@@ -23,7 +23,7 @@ from librarian.core.dependencies import (
     DependencyUnindexed,
     Reinstalled,
 )
-from librarian.core.hermetic import EnvironmentFailed
+from librarian.core.hermetic import EnvironmentFailed, InstallationScope
 from librarian.core.holds import Commit
 from librarian.core.keys import (
     GraphChanged,
@@ -918,6 +918,35 @@ def changed_test_state(
             return None
 
 
+def local_checkout(session: Session) -> bool:
+    return (
+        session.host.profile is None
+        and session.run.selection.mode in {"run", "verify"}
+        and not any(
+            name in session.run.environment
+            for name in (
+                "CI",
+                "GITHUB_ACTIONS",
+                "GITHUB_EVENT_NAME",
+                IMPORTED,
+                queue_evidence.DIRECTORY,
+            )
+        )
+    )
+
+
+def installation_scope(check: Check, *, session: Session) -> InstallationScope:
+    if (
+        check.name == "test"
+        and check.options.workspace is Workspace.TRACKED_TREE
+        and session.run.package.language == "python"
+        and session.run.selection.mode == "run"
+        and local_checkout(session)
+    ):
+        return InstallationScope.CHECKOUT
+    return InstallationScope.RUN
+
+
 def local_scan(
     check: Check,
     *,
@@ -936,24 +965,9 @@ def local_scan(
             pass
         case _:
             return None
-    run = session.run
-    external = any(
-        name in run.environment
-        for name in (
-            "CI",
-            "GITHUB_ACTIONS",
-            "GITHUB_EVENT_NAME",
-            IMPORTED,
-            queue_evidence.DIRECTORY,
-        )
-    )
-    if (
-        external
-        or run.selection.mode not in {"run", "verify"}
-        or session.host.profile is not None
-    ):
+    if not local_checkout(session):
         return None
-    name = check_name(run.package.language, check=check.name)
+    name = check_name(session.run.package.language, check=check.name)
     return LocalScan(check=verification.LocalCheck(name))
 
 
@@ -1282,7 +1296,10 @@ def batch_context(
     return Attempt(
         context=context,
         audit=audit,
-        open_tree=state.library.keys.tree_run
+        open_tree=partial(
+            state.library.keys.tree_run,
+            installation=installation_scope(batching.check, session=session),
+        )
         if state.library is not None
         and batching.check.options.workspace is Workspace.TRACKED_TREE
         else None,

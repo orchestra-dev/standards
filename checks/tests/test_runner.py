@@ -13,6 +13,7 @@ import pytest
 import std.files
 from librarian.core.hermetic import (
     EnvironmentFailed,
+    InstallationScope,
     Scratch,
     TreeRun,
     tree_run,
@@ -70,21 +71,25 @@ from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import (
     Check,
     Checker,
+    CheckOptions,
     Command,
     Definition,
     Finished,
     Invocation,
+    Mode,
     PerDefinition,
     ProgramLookup,
     Tools,
     Whole,
+    Workspace,
 )
 from checks.plan.package import Package, Run
+from checks.plan.receipts import IMPORTED
 from checks.plan.results import Logged
 from checks.plan.selection import Selection
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
-from checks.runtime import runner
+from checks.runtime import queue_evidence, runner
 from checks.runtime.runner import defer, run, unkept, unverifiable
 from tests.runner_data import (
     FAIL,
@@ -95,7 +100,7 @@ from tests.runner_data import (
     reported_sync,
     unstaged,
 )
-lazy from checks.plan.declaration import Context, Mode
+lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
 EDIT: Final = Command(argv=FrozenList(("edit", "app.py")))
@@ -107,6 +112,61 @@ name = "scrub"
 command = ["scrub", "--check", "--at=$NODE"]
 tools = ["NODE"]
 """
+
+
+def test_only_local_python_tests_can_keep_a_checkout_installation(
+    work: Path,
+) -> None:
+    tracked = CheckOptions(workspace=Workspace.TRACKED_TREE)
+    test = replace(check("test"), options=tracked)
+    begun = started(work, fake=FakeLanguage(declared=FrozenList((test,))))
+    controlled = host(work)
+    local = replace(controlled, profile=None)
+    session = runner.prepared(begun, host=local).session
+    assert (
+        runner.installation_scope(test, session=session)
+        is InstallationScope.CHECKOUT
+    )
+    for other in (check("test"), replace(test, name="mutation")):
+        assert (
+            runner.installation_scope(other, session=session)
+            is InstallationScope.RUN
+        )
+    assert (
+        runner.installation_scope(
+            test, session=replace(session, host=controlled)
+        )
+        is InstallationScope.RUN
+    )
+    for mode in FrozenList[Mode](("queue", "verify")):
+        alternate = replace(begun, selection=Selection(mode=mode))
+        assert (
+            runner.installation_scope(
+                test, session=replace(session, run=alternate)
+            )
+            is InstallationScope.RUN
+        )
+    typescript = replace(begun.package, language="typescript")
+    other_run = replace(begun, package=typescript)
+    assert (
+        runner.installation_scope(test, session=replace(session, run=other_run))
+        is InstallationScope.RUN
+    )
+    for name in (
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITHUB_EVENT_NAME",
+        IMPORTED,
+        queue_evidence.DIRECTORY,
+    ):
+        environment = FrozenOrderedDict(((name, ""),))
+        external = replace(begun, environment=environment)
+        assert (
+            runner.installation_scope(
+                test, session=replace(session, run=external)
+            )
+            is InstallationScope.RUN
+        )
 
 
 def watched(work: Path) -> tuple[Tools, Spy[Invocation]]:
