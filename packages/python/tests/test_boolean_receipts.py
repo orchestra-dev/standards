@@ -1,0 +1,267 @@
+from dataclasses import replace
+from functools import partial
+from pathlib import Path
+from typing import Final
+
+import pygit2
+import pytest
+from checks.cli import commanded
+from checks.plan import receipts
+from checks.plan.declaration import Check, Command
+from librarian.core.receipts import Receipt
+from pygit2.enums import ResetMode
+from standards_testkit.helpers import GIT, decode_json
+from standards_testkit.runner import FakeLanguage, loadable, recorded_in
+from standards_testkit.shells import cache_at, committed, shell
+from standards_testkit.worktrees import with_origin, write
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.plan.declaration import Context
+lazy from checks.plan.host import Shell
+
+from standards_python.languages.python import rule_check, rules, sides_of
+
+PART: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
+SOURCES: Final = FrozenOrderedDict.of({
+    "checks.toml": PART,
+    "pyproject.toml": "",
+    "shared.py": "from builtins import int as Flag\n",
+    "main.py": "from shared import Flag\ndef use(value: Flag): ...\n",
+    "unrelated.py": "def run(name: str) -> str: return name\n",
+})
+
+
+def boolean_check(given: Context) -> Check:
+    rule = rules(given).get("bool-rules")
+    assert rule is not None
+    return rule_check("bool-rules", row=rule, found=sides_of(given))
+
+
+def command(root: Path, *, trace: Path) -> Shell:
+    lint = Check(
+        name="lint",
+        run=Command(argv=FrozenList(("lint",))),
+        checkers=FrozenList(),
+    )
+    language = FakeLanguage(
+        declared=FrozenList((lint,)), made=FrozenList((boolean_check,))
+    )
+    trace.mkdir()
+    return shell(
+        root,
+        environment=GIT
+        | cache_at(root.parent / "cache")
+        | FrozenOrderedDict.of({
+            "LIBRARIAN_PAIRED_EVIDENCE": str(trace),
+            "LIBRARIAN_PAIRED_RUNNER_REVISION": "a" * 40,
+        }),
+        known=FrozenOrderedDict.of({"python": partial(loadable, language)}),
+    )
+
+
+def receipt(root: Path) -> Receipt:
+    path = Path(pygit2.Repository(root).path) / receipts.RECEIPT
+    return decode_json(path.read_text(), schema=Receipt)
+
+
+def verified_run(supplied: Shell, *, trace: Path, visits: int) -> Receipt:
+    assert commanded(supplied, given=("run",)) == 0
+    rows = trace / "boolean.jsonl"
+    recorded = rows.read_text(encoding="utf-8")
+    assert recorded.count('"record":"visit"') == visits
+    assert recorded.count('"record":"reuse"') == 3 - visits
+    rows.unlink()
+    current = receipt(supplied.folder)
+    assert len(current.coverage.executions) == 2
+    assert not recorded_in(supplied.folder)
+    assert commanded(supplied, given=("verify",)) == 0
+    assert not rows.exists()
+    return current
+
+
+@pytest.mark.parametrize("remote", FrozenList(("local", "origin")))
+def test_mixed_boolean_coverage_is_bound_to_the_run_and_checkout(
+    tmp_path: Path,
+    remote: str,
+) -> None:
+    root = tmp_path / "project"
+    _ = committed(root, files=SOURCES)
+    if remote == "origin":
+        _ = with_origin(root)
+    trace = tmp_path / "trace"
+    supplied = command(root, trace=trace)
+    first = verified_run(supplied, trace=trace, visits=3)
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "shared.py": "from builtins import int as Flag\nx = 1\n",
+        }),
+    )
+    assert commanded(supplied, given=("verify",)) == 1
+    mixed = verified_run(supplied, trace=trace, visits=2)
+    assert mixed.run != first.run
+    assert mixed.checkout != first.checkout
+    queue = replace(
+        supplied,
+        environment=supplied.environment
+        | FrozenOrderedDict.of({"GITHUB_EVENT_NAME": "merge_group"}),
+    )
+    assert commanded(queue, given=("verify",)) == 1
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "shared.py": "from builtins import bool as Flag\n"
+        }),
+    )
+    assert commanded(supplied, given=("run",)) == 1
+    assert '"rule":"bool-parameter"' in (trace / "boolean.jsonl").read_text()
+    assert commanded(supplied, given=("verify",)) == 1
+
+
+def private_record(root: Path) -> Path:
+    folder = Path(pygit2.Repository(root).path)
+    (record,) = (folder / "librarian/python-clean-v1").glob("*.json")
+    return record
+
+
+def test_linked_worktree_rechecks_copied_or_missing_proofs(
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "project"
+    peer = tmp_path / "peer"
+    _ = committed(first, files=SOURCES)
+    _ = pygit2.Repository(first).add_worktree("peer", str(peer))
+    trace = tmp_path / "trace"
+    supplied = command(first, trace=trace)
+    _ = verified_run(supplied, trace=trace, visits=3)
+    _ = verified_run(supplied, trace=trace, visits=0)
+    separate = tmp_path / "peer-trace"
+    linked = command(peer, trace=separate)
+    assert commanded(linked, given=("verify",)) == 1
+    _ = verified_run(linked, trace=separate, visits=3)
+    target = private_record(peer)
+    _ = target.write_bytes(private_record(first).read_bytes())
+    _ = verified_run(linked, trace=separate, visits=3)
+    _ = verified_run(linked, trace=separate, visits=0)
+    target.unlink()
+    _ = verified_run(linked, trace=separate, visits=3)
+    _ = verified_run(supplied, trace=trace, visits=0)
+
+
+def shared_origin(root: Path, *, commit: str) -> Path:
+    origin = with_origin(root)
+    remote = pygit2.Repository(origin)
+    source = remote.remotes.create("source", str(root))
+    _ = source.fetch()
+    _ = remote.references.create("refs/heads/main", commit)
+    return origin
+
+
+def test_private_proof_never_enters_origin(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "project"
+    commit = committed(root, files=SOURCES)
+    origin = shared_origin(root, commit=commit)
+    trace = tmp_path / "trace"
+    supplied = command(root, trace=trace)
+    scoped = replace(
+        supplied,
+        environment=supplied.environment
+        | FrozenOrderedDict.of({"LIBRARIAN_OUTCOME_SCOPE": "main"}),
+    )
+    _ = verified_run(scoped, trace=trace, visits=3)
+    _ = verified_run(scoped, trace=trace, visits=0)
+    assert private_record(root).is_file()
+    assert not any(
+        ref.startswith(("refs/notes/", "refs/librarian/", "refs/worktree/"))
+        for ref in pygit2.Repository(origin).references
+    )
+    assert not (origin / "librarian/python-clean-v1").exists()
+    second = tmp_path / "clone"
+    fresh = pygit2.init_repository(second)
+    fetch = fresh.remotes.create("origin", str(origin))
+    _ = fetch.fetch()
+    fresh.reset(commit, ResetMode.HARD)
+    independent = tmp_path / "clone-trace"
+    clone = command(second, trace=independent)
+    assert commanded(clone, given=("verify",)) == 1
+    _ = verified_run(clone, trace=independent, visits=3)
+
+
+def test_run_rejects_provider_drift_after_inventory(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _ = committed(root, files=SOURCES)
+    trace = tmp_path / "trace"
+    supplied = command(root, trace=trace)
+    _ = verified_run(supplied, trace=trace, visits=3)
+    previous = private_record(root).read_bytes()
+
+    def changed(given: Context) -> Check:
+        check = boolean_check(given)
+        _ = (root / "shared.py").write_text(
+            "from builtins import str as Flag\n"
+        )
+        return check
+
+    language = FakeLanguage(declared=FrozenList(), made=FrozenList((changed,)))
+    interrupted = shell(
+        root,
+        environment=supplied.environment,
+        known=FrozenOrderedDict.of({"python": partial(loadable, language)}),
+    )
+    assert commanded(interrupted, given=("run",)) != 0
+    assert not (trace / "boolean.jsonl").exists()
+    assert private_record(root).read_bytes() == previous
+    assert commanded(supplied, given=("verify",)) == 1
+    _ = verified_run(supplied, trace=trace, visits=2)
+
+
+def test_mixed_run_rejects_an_index_change_and_partial_rerun(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "project"
+    _ = committed(root, files=SOURCES)
+    trace = tmp_path / "trace"
+    supplied = command(root, trace=trace)
+    _ = verified_run(supplied, trace=trace, visits=3)
+    target = root / "unrelated.py"
+    _ = target.write_text("answer = 1\n")
+    _ = verified_run(supplied, trace=trace, visits=1)
+    index = pygit2.Repository(root).index
+    index.add("unrelated.py")
+    index.write()
+    assert commanded(supplied, given=("verify",)) == 1
+    _ = verified_run(supplied, trace=trace, visits=0)
+    assert commanded(supplied, given=("run", "--static")) == 0
+    assert commanded(supplied, given=("verify",)) == 1
+
+
+def test_merge_group_executes_without_using_the_local_proof(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = tmp_path / "project"
+    _ = committed(root, files=SOURCES)
+    trace = tmp_path / "trace"
+    supplied = command(root, trace=trace)
+    _ = verified_run(supplied, trace=trace, visits=3)
+    _ = verified_run(supplied, trace=trace, visits=0)
+    proof = private_record(root)
+    old = proof.stat().st_mtime_ns
+    queue = replace(
+        supplied,
+        environment=supplied.environment
+        | FrozenOrderedDict.of({
+            "GITHUB_EVENT_NAME": "merge_group",
+            "CI": "true",
+        }),
+    )
+    assert commanded(queue, given=("verify",)) == 1
+    _ = capsys.readouterr()
+    assert commanded(queue, given=("verify", "--reuse-proof")) == 0
+    observed = capsys.readouterr().out
+    assert '"check":"bool-rules"' in observed
+    assert '"check":"lint"' in observed
+    assert "reused complete pass" not in observed
+    assert not (trace / "boolean.jsonl").exists()
+    assert proof.stat().st_mtime_ns == old
