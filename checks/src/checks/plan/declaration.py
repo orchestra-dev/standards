@@ -1,4 +1,3 @@
-from concurrent.futures import Future
 from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePath, PurePosixPath
@@ -11,7 +10,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import settled
 from std.record import record, stateful
 from std.result import Ok
-lazy from librarian.core.hermetic import TreeRun, Unrunnable
+lazy from librarian.core.hermetic import ProcessProfile, TreeRun, Unrunnable
 lazy from librarian.core.verification import LocalBinding, LocalCheck
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect, Scope
@@ -180,19 +179,6 @@ NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)
 
 @final
 @stateful
-class LocalScan:
-    check: LocalCheck
-    execution: Future[LocalBinding | None] = field(default_factory=Future)
-
-    def report(self, binding: LocalBinding | None) -> None:
-        self.execution.set_result(binding)
-
-    def binding(self) -> LocalBinding | None:
-        return self.execution.result() if self.execution.done() else None
-
-
-@final
-@stateful
 class Context:
     project: Path
     standards: Path
@@ -204,7 +190,8 @@ class Context:
     plan_mutations: PlanMutations | None = None
     test_tree: TreeRun | Unrunnable | None = None
     audit_pytest: Launch | None = None
-    local: LocalScan | None = None
+    local: LocalCheck | None = None
+    process: ProcessProfile | None = None
     test_environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -236,6 +223,11 @@ def program_path(command: Command) -> str:
 class Checker:
     module: ModuleName
     qualname: str
+
+
+class ValidateCheck(Protocol):
+    @staticmethod
+    def __call__(context: Context, /) -> LocalBinding | None: ...
 
 
 class ValidateFiles(Protocol):
@@ -279,7 +271,7 @@ class Check:
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
     fix: Command | Whole | None = None
-    validate: Callable[[Context], LocalBinding | None] | None = None
+    validate: ValidateCheck | None = None
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((

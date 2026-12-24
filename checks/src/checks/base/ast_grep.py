@@ -14,7 +14,7 @@ from std.collections import (
 from std.record import record
 from std.result import Result, Steps, collected, do
 from std.schema import Malformed
-lazy from std.collections import OrderedCollection
+lazy from std.collections import OrderedCollection, OrderedSet
 
 from checks.base import values
 from checks.base.items import UNNAMED, FindingItem, item_at
@@ -107,6 +107,67 @@ GRAMMARS: Final = FrozenOrderedDict.of({
 class Rules:
     configs: FrozenOrderedDict[PurePosixPath, PurePosixPath]
     reads: FrozenOrderedDict[PurePosixPath, FrozenList[PurePosixPath]]
+
+
+def inspected(
+    lines: OrderedSequence[str],
+    *,
+    kind: str,
+    field: str,
+    expected: OrderedSet[str],
+    counts: str,
+) -> bool:
+    summary = f"sg: summary|{kind}: "
+    totals = FrozenList(line for line in lines if line.startswith(summary))
+    if totals != (summary + counts,):
+        return False
+    prefix = f"sg: entity|{kind}|"
+
+    def entity(line: str) -> str:
+        name, separator, value = line.removeprefix(prefix).rpartition(
+            f": {field}="
+        )
+        return name if separator and value else ""
+
+    seen = FrozenList(entity(line) for line in lines if line.startswith(prefix))
+    return len(seen) == len(expected) and FrozenOrderedSet(seen) == expected
+
+
+@final
+@record
+class Inventory:
+    files: FrozenOrderedSet[PurePosixPath]
+    empty: FrozenOrderedSet[PurePosixPath]
+    shipped: FrozenOrderedSet[str]
+    selected: FrozenList[str]
+
+    def accounted(self, stderr: bytes) -> bool:
+        lines = FrozenList(stderr.decode(errors="replace").splitlines())
+        if any(line.startswith("ERROR:") for line in lines):
+            return False
+        item = FrozenOrderedSet[str]((ITEM,))
+        if self.selected == ONLY_ITEMS and ITEM not in self.shipped:
+            return False
+        rules = item if self.selected == ONLY_ITEMS else self.shipped - item
+        skipped = len(self.shipped) - len(rules)
+        visited = FrozenOrderedSet(map(str, self.files - self.empty))
+        return (
+            bool(rules)
+            and inspected(
+                lines,
+                kind="file",
+                field="language",
+                expected=visited,
+                counts=f"scannedFileCount={len(self.files)},skippedFileCount={len(self.empty)}",
+            )
+            and inspected(
+                lines,
+                kind="rule",
+                field="finalSeverity",
+                expected=rules,
+                counts=f"effectiveRuleCount={len(rules)},skippedRuleCount={skipped}",
+            )
+        )
 
 
 def case_of[P: PurePath](rule: P) -> P:

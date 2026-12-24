@@ -1,7 +1,7 @@
 from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePath, PurePosixPath
-from typing import final
+from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -17,6 +17,9 @@ from std.collections import (
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+
+COMPILER: Final = "tsconfig.json"
+TSGOLINT: Final = "checks-tsgolint"
 
 
 @final

@@ -31,12 +31,12 @@ from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
 from librarian.core.hermetic import (
-    TRACKED_PYTEST,
+    TRACKED_PROCESS,
     EnvironmentFailed,
     Isolation,
     PreparationFailure,
     TreeRun,
-    pytest_limitation,
+    process_limitation,
 )
 from librarian.core.verification import ScopeName
 from standards_testkit import shells, verdicts
@@ -267,10 +267,10 @@ def with_tree(given: Context) -> Context:
             "no:cacheprovider",
         )),
         environment=given.environment,
-        requested=TRACKED_PYTEST,
+        requested=TRACKED_PROCESS,
         isolation=Isolation.TRACKED_TREE,
-        limitation=pytest_limitation(
-            TRACKED_PYTEST, isolation=Isolation.TRACKED_TREE
+        limitation=process_limitation(
+            TRACKED_PROCESS, isolation=Isolation.TRACKED_TREE
         ),
     )
     return replace(given, test_tree=tree)

@@ -12,6 +12,7 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.record import record
+lazy from librarian.core.verification import LocalBinding
 lazy from std.collections import (
     OrderedCollection,
     OrderedMapping,
@@ -66,6 +67,7 @@ type StatusName = Literal["passed", "failed", "flaky", "skipped"]
 @final
 @record
 class Verdict:
+    local: LocalBinding | None = None
     survivors: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict
     )
@@ -112,6 +114,7 @@ def reason_of(status: Status) -> Reason | None:
 @final
 @record
 class Outcome:
+    local: LocalBinding | None = None
     survivors: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict
     )

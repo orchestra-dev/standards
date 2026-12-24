@@ -8,7 +8,7 @@ lazy from collections.abc import Callable, Iterable, Iterator
 
 from librarian.core import verification
 from librarian.core.digests import blob_id
-from librarian.core.hermetic import TRACKED_PYTEST, RunnerProfile
+from librarian.core.hermetic import TRACKED_PROCESS, RunnerProfile
 from librarian.core.keys import Invocation, Part, Version
 from librarian.core.outcomes import Failed, Finding, Passed
 from librarian.core.selection import (
@@ -542,7 +542,7 @@ def check_of(
         ),
     ))
     execution = (
-        TRACKED_PYTEST
+        TRACKED_PROCESS
         if checking.execution is None and units.tool == "pytest"
         else checking.execution
     )

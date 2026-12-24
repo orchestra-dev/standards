@@ -1,10 +1,10 @@
 from pathlib import Path, PurePosixPath
 
 from librarian.core.hermetic import (
-    TRACKED_PYTEST,
+    TRACKED_PROCESS,
     Isolation,
     TreeRun,
-    pytest_limitation,
+    process_limitation,
 )
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Scope, Steps, do
@@ -37,10 +37,10 @@ def test_storage_is_private_to_the_tree_and_released_after_the_run(
         root=PurePosixPath(tmp_path),
         command=FrozenList(("python", "-m", "pytest")),
         environment=environment,
-        requested=TRACKED_PYTEST,
+        requested=TRACKED_PROCESS,
         isolation=Isolation.TRACKED_TREE,
-        limitation=pytest_limitation(
-            TRACKED_PYTEST, isolation=Isolation.TRACKED_TREE
+        limitation=process_limitation(
+            TRACKED_PROCESS, isolation=Isolation.TRACKED_TREE
         ),
     )
     work = observed(tree)

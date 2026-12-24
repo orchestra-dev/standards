@@ -131,6 +131,64 @@ def match_at(line: int, column: int = 14) -> str:
     return record(range=spanned((line, column), (line, column + 5)))
 
 
+def test_a_scan_must_visit_each_nonempty_source_exactly_once() -> None:
+    files = FrozenOrderedSet(posix_paths(("a.rs", "b.rs", "empty.rs")))
+    empty = FrozenOrderedSet(posix_paths(("empty.rs",)))
+    first = b"sg: entity|file|a.rs: language=Rust,appliedRuleCount=2\n"
+    second = b"sg: entity|file|b.rs: language=Rust,appliedRuleCount=2\n"
+    counts = b"sg: summary|file: scannedFileCount=3,skippedFileCount=1\n"
+    rules = (
+        b"sg: entity|rule|one: finalSeverity=Error\n"
+        b"sg: entity|rule|two: finalSeverity=Error\n"
+        b"sg: summary|rule: effectiveRuleCount=2,skippedRuleCount=1\n"
+    )
+    complete = second + first + counts + rules
+    inventory = ast_grep.Inventory(
+        files=files,
+        empty=empty,
+        shipped=FrozenOrderedSet(("one", "two", "item")),
+        selected=ast_grep.WITHOUT_ITEMS,
+    )
+    assert inventory.accounted(complete)
+    for bad in (
+        b"",
+        counts,
+        first + counts + rules,
+        first + first + counts + rules,
+        complete + first,
+        complete + counts,
+        complete.replace(b"b.rs", b"c.rs"),
+        complete.replace(b"b.rs: language=", b"b.rs: "),
+        complete.replace(b"Count=1", b"Count=0"),
+        complete.replace(b"|two:", b"|one:"),
+        complete.replace(b"|two:", b"|three:"),
+        complete.replace(b"effectiveRuleCount=2", b"effectiveRuleCount=0"),
+        complete + rules,
+        complete + b"ERROR: unreadable\n",
+    ):
+        assert not inventory.accounted(bad)
+
+
+def test_item_scan_requires_only_the_item_rule() -> None:
+    inventory = ast_grep.Inventory(
+        files=FrozenOrderedSet(posix_paths(("a.rs",))),
+        empty=FrozenOrderedSet(),
+        shipped=FrozenOrderedSet(("one", "two", "item")),
+        selected=ast_grep.ONLY_ITEMS,
+    )
+    trace = (
+        b"sg: entity|rule|item: finalSeverity=Hint\n"
+        b"sg: entity|file|a.rs: language=Rust,appliedRuleCount=1\n"
+        b"sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
+        b"sg: summary|rule: effectiveRuleCount=1,skippedRuleCount=2\n"
+    )
+    assert inventory.accounted(trace)
+    assert not inventory.accounted(trace.replace(b"|item:", b"|one:"))
+    assert not inventory.accounted(
+        trace.replace(b"skippedRuleCount=2", b"skippedRuleCount=1")
+    )
+
+
 def test_ast_grep_keeps_positions_with_additional_offsets() -> None:
     report = record()
     offsets = report.replace('"line": 2', '"line": 2, "index": 82').replace(

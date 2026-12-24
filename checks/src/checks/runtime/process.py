@@ -272,15 +272,28 @@ def captured(
     log: Path,
     env: ProcessEnvironment | None = None,
 ) -> Steps[int, Never]:
-    done = yield from context.tools.run(
-        Invocation(
-            argv=FrozenList(argv),
-            cwd=context.project.as_posix(),
-            env=context.environment
-            | FrozenOrderedDict(env.items() if env is not None else ()),
-            output=str(output),
-        ),
+    invocation = Invocation(
+        argv=FrozenList(argv),
+        cwd=context.project.as_posix(),
+        env=context.environment
+        | FrozenOrderedDict(env.items() if env is not None else ()),
+        output=str(output),
     )
+    done = yield from reported(
+        context.tools, invocation=invocation, output=output, log=log
+    )
+    return done.status
+
+
+@do
+def reported(
+    tools: Tools,
+    *,
+    invocation: Invocation,
+    output: Path,
+    log: Path,
+) -> Steps[Finished, Never]:
+    done = yield from tools.run(invocation)
     yield from kept(output, text=done.stdout, mode="truncate")
     yield from kept(log, text=done.stderr)
-    return done.status
+    return done

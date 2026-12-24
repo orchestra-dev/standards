@@ -34,11 +34,12 @@ from checks.languages.judging import (
     undecoded,
 )
 from checks.languages.rule_files import beside, head_of, rule_files, writes_in
-from checks.languages.tools import NO_UVX, ast_grep_cli, logged_text
+from checks.languages.scan_process import RuleScan, run_scan
+from checks.languages.tools import NO_UVX, ast_grep_cli
 from checks.plan.end_to_end import SUITE_CONFIG, started
 from checks.plan.units import EXCEPTED, PerRule, Units, config_names
 from checks.plan.verdicts import FAILED, stopped
-from checks.runtime.process import appended, captured
+from checks.runtime.process import appended
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
 lazy from checks.base.exceptions import Exceptions
@@ -140,6 +141,7 @@ class Scan:
     config: Path
     files: FrozenOrderedSet[PurePosixPath]
     item_matching: ItemMatching
+    shipped: FrozenOrderedSet[str] | None = None
 
 
 type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
@@ -154,27 +156,23 @@ def scan_report(
     selected: Iterable[str],
 ) -> std.effect.Steps[str, Verdict]:
     output = context.logs / f"ast-grep-{report_suffix}.jsonl"
-    status = yield from captured(
-        context,
-        argv=(
-            *ast_grep_cli(context),
-            "scan",
-            "--config",
-            scan.config.as_posix(),
-            *selected,
-            "--json=stream",
-            "--include-metadata",
-            "--",
-            *map(str, scan.files),
-        ),
-        output=output,
-        log=log_of(context, name=RULES),
+    command = RuleScan(
+        config=scan.config,
+        files=scan.files,
+        selected=FrozenList(selected),
+        shipped=scan.shipped,
     )
-    stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
+    done = yield from run_scan(
+        context,
+        scan=command,
+        output=output,
+    )
+    if done.status < 0:
+        yield from Err(FAILED)
+    stop = stopped(done.status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
         yield from Err(stop)
-    text = yield from blocking.call(partial(logged_text, output))
-    return text
+    return done.stdout.decode(errors="replace")
 
 
 @std.effect.do
@@ -399,7 +397,17 @@ def with_project(
     if clashes := FrozenList(reused(applied, taken=taken)):
         return told(context, check=RULES, outcome=summarized(clashes))
     return FrozenList((
-        *scans,
+        *(
+            replace(
+                scan,
+                shipped=FrozenOrderedSet(
+                    rule.stem for rule in beside(scan.config)
+                ),
+            )
+            if context.process is not None
+            else scan
+            for scan in scans
+        ),
         *(
             Scan(
                 config=config,

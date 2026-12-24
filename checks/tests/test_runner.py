@@ -14,6 +14,8 @@ import std.files
 from librarian.core.hermetic import (
     EnvironmentFailed,
     InstallationScope,
+    Isolation,
+    ProcessProfile,
     Scratch,
     TreeRun,
     tree_run,
@@ -112,6 +114,37 @@ name = "scrub"
 command = ["scrub", "--check", "--at=$NODE"]
 tools = ["NODE"]
 """
+
+
+def test_process_isolation_is_only_requested_for_an_ordinary_local_run(
+    work: Path,
+) -> None:
+    begun = started(
+        work, fake=FakeLanguage(declared=FrozenList((check("rules"),)))
+    )
+    controlled = host(work)
+    session = runner.prepared(
+        begun, host=replace(controlled, profile=None)
+    ).session
+    for language in ("python", "typescript", "rust"):
+        package = replace(begun.package, language=language)
+        local = replace(session, run=replace(begun, package=package))
+        assert runner.local_process(local) == ProcessProfile(
+            isolation=Isolation.NAMESPACES
+        )
+    assert runner.local_process(replace(session, host=controlled)) is None
+    for mode in FrozenList[Mode](("queue", "verify", "mutate")):
+        alternate = replace(begun, selection=Selection(mode=mode))
+        assert runner.local_process(replace(session, run=alternate)) is None
+    for name in (
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITHUB_EVENT_NAME",
+        IMPORTED,
+        queue_evidence.DIRECTORY,
+    ):
+        external = replace(begun, environment=FrozenOrderedDict(((name, ""),)))
+        assert runner.local_process(replace(session, run=external)) is None
 
 
 def test_only_local_python_tests_can_keep_a_checkout_installation(

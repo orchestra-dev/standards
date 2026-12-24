@@ -6,7 +6,6 @@ lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus
 from checks.languages.judging import readable_texts
-from checks.plan.declaration import LocalScan
 from librarian.core.verification import LocalCheck
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import dotted, entry, ok
@@ -252,8 +251,7 @@ def local_context(
     *,
     check: str = "python bool-rules",
 ) -> Context:
-    local = LocalScan(check=LocalCheck(check))
-    return replace(given, local=local)
+    return replace(given, local=LocalCheck(check))
 
 
 def evaluated(
@@ -374,6 +372,25 @@ def test_reuse_keeps_waived_and_incomplete_scans_out_of_evidence(
     assert not FrozenList(visits(stale))
     assert stale.outcome().status == 1
     assert any("matches no finding" in line for line in stale.outcome().lines)
+
+
+def test_local_proof_is_a_result_of_each_completed_scan(tmp_path: Path) -> None:
+    root = callers(tmp_path)
+    write(root, files=FrozenOrderedDict.of({API: REQUIRED}))
+    given = context(root)
+    rule = rules(given).get("bool-rules")
+    assert rule is not None
+    assert rule.validate is not None
+    local = local_context(given)
+    first = ok(rule.judge(local, files=FILES) > run(core_limit=1))
+    assert first.local is not None
+    assert first.local == rule.validate(local, files=FILES)
+    again = ok(rule.judge(local, files=FILES) > run(core_limit=1))
+    assert again.local == first.local
+    assert again.lines != first.lines
+    for other in (given, local_context(given, check="python symbol-rules")):
+        fresh = ok(rule.judge(other, files=FILES) > run(core_limit=1))
+        assert fresh.local is None
 
 
 def test_only_local_scans_with_the_same_toolchain_can_reuse(

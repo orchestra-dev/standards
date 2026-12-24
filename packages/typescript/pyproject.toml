@@ -48,6 +48,12 @@ layers = ["__main__", "cli", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
+name = "the lint subprocess runs without loading the checks runtime"
+type = "forbidden"
+source_modules = ["standards_typescript.cli", "standards_typescript.languages.tsgolint"]
+forbidden_modules = ["standards_typescript.languages.typescript", "checks.languages", "checks.runtime", "checks.cli"]
+
+[[tool.importlinter.contracts]]
 name = "the rules import the core at the rules layer or below"
 type = "forbidden"
 source_modules = ["standards_typescript.rules"]

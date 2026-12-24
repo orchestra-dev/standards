@@ -132,6 +132,7 @@ def told(context: Context, *, check: str, outcome: Outcome) -> Verdict:
         _ = log.write("".join(f"{line}\n" for line in outcome.lines).encode())
     return replace(
         verdict_of(outcome.status, findings=outcome.findings),
+        local=outcome.local,
         survivors=outcome.survivors,
     )
 

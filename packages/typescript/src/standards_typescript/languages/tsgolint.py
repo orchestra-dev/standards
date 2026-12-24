@@ -19,8 +19,8 @@ from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
-from standards_typescript.languages.typescript import COMPILER
 from standards_typescript.rules.tsgolint import (
+    COMPILER,
     FileRules,
     Headless,
     Launch,

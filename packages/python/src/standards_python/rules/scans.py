@@ -1,6 +1,5 @@
 from pathlib import PurePosixPath
 from typing import Final, Protocol, final
-lazy from collections.abc import Callable
 
 from checks.base.exceptions import RULES
 from checks.base.values import summarized
@@ -9,6 +8,7 @@ from std.record import record, stateful
 lazy from checks.base.comments import ParseStatus
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from librarian.core.verification import LocalBinding
 lazy from std.collections import OrderedCollection
 
 from standards_python.rules.source import completed
@@ -40,6 +40,7 @@ class Scan:
     reasons: FrozenOrderedDict[PurePosixPath, str]
     exceptions: Exceptions
     problems: FrozenList[str] = FrozenList()
+    local: LocalBinding | None = None
 
     def outcome(self) -> Outcome:
         if self.problems:
@@ -63,10 +64,15 @@ class Inspect(Protocol):
     ) -> FileScan: ...
 
 
+class IndexForFile(Protocol):
+    @staticmethod
+    def __call__(path: PurePosixPath, /) -> IndexSymbols: ...
+
+
 @final
 @stateful
 class Selection:
-    index: Callable[[PurePosixPath], IndexSymbols]
+    index: IndexForFile
     reasons: FrozenOrderedDict[PurePosixPath, str] = FrozenOrderedDict()
     reusable: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet()
 

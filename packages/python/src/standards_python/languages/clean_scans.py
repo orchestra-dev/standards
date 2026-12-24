@@ -131,9 +131,7 @@ def plan_of(
         implementations=SYMBOL_IMPLEMENTATIONS
         if policy.symbols is not None
         else IMPLEMENTATIONS,
-        local=local.check
-        if local is not None and local.check == name
-        else None,
+        local=local if local == name else None,
     )
 
 
@@ -269,8 +267,7 @@ def judge(
             )
         )
         return failure
-    context.local.report(plan.binding)
-    return found
+    return replace(found, local=plan.binding)
 
 
 def result(scan: Scan, *, context: Context) -> Outcome:
@@ -280,7 +277,9 @@ def result(scan: Scan, *, context: Context) -> Outcome:
     visited = sum(isinstance(item, FileScan) for item in scan.files.values())
     reused = len(scan.files) - visited
     summary = f"Scanned {visited} files, reused {reused} verified clean files"
-    return replace(outcome, lines=FrozenList((summary, *outcome.lines)))
+    return replace(
+        outcome, local=scan.local, lines=FrozenList((summary, *outcome.lines))
+    )
 
 
 def validate(

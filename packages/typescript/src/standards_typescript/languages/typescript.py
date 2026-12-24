@@ -174,7 +174,12 @@ from standards_typescript.rules.tool_output import (
     OxlintDiagnostic,
     Span,
 )
-from standards_typescript.rules.tsgolint import Launch, merged
+from standards_typescript.rules.tsgolint import (
+    COMPILER,
+    TSGOLINT,
+    Launch,
+    merged,
+)
 from standards_typescript.rules.tsx import tsx_twin
 
 
@@ -261,7 +266,6 @@ LOCKS: Final = FrozenOrderedSet((
     "bun.lockb",
 ))
 REGULAR: Final = FrozenOrderedSet(("100644", "100755"))
-COMPILER: Final = "tsconfig.json"
 OXLINT: Final = "oxlint.config.ts"
 OXFMT_CONFIG: Final = ".oxfmtrc.json"
 RULES_FOLDER: Final = f"{CONFIG}/rules"
@@ -296,7 +300,6 @@ LINT_TOOLS: Final = FrozenList((
     "TYPESCRIPT",
     "EFFECT_TSGO",
 ))
-TSGOLINT: Final = "checks-tsgolint"
 TSGOLINT_PATH: Final = "OXLINT_TSGOLINT_PATH"
 RESOLVE_TSGOLINT: Final = (
     "require.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}"

@@ -23,7 +23,12 @@ from librarian.core.dependencies import (
     DependencyUnindexed,
     Reinstalled,
 )
-from librarian.core.hermetic import EnvironmentFailed, InstallationScope
+from librarian.core.hermetic import (
+    EnvironmentFailed,
+    InstallationScope,
+    Isolation,
+    ProcessProfile,
+)
 from librarian.core.holds import Commit
 from librarian.core.keys import (
     GraphChanged,
@@ -91,7 +96,6 @@ from checks.plan.declaration import (
     Check,
     Command,
     JobAllocation,
-    LocalScan,
     MutationPrecision,
     PerDefinition,
     ProgramLookup,
@@ -928,6 +932,12 @@ def local_checkout(session: Session) -> bool:
     )
 
 
+def local_process(session: Session) -> ProcessProfile | None:
+    if session.run.selection.mode == "run" and local_checkout(session):
+        return ProcessProfile(isolation=Isolation.NAMESPACES)
+    return None
+
+
 def installation_scope(check: Check, *, session: Session) -> InstallationScope:
     if (
         check.name == "test"
@@ -945,7 +955,7 @@ def local_scan(
     *,
     session: Session,
     state: State,
-) -> LocalScan | None:
+) -> verification.LocalCheck | None:
     match (
         check.run,
         state.library,
@@ -961,7 +971,7 @@ def local_scan(
     if not local_checkout(session):
         return None
     name = check_name(session.run.package.language, check=check.name)
-    return LocalScan(check=verification.LocalCheck(name))
+    return verification.LocalCheck(name)
 
 
 def local_bindings(
@@ -1281,6 +1291,9 @@ def batch_context(
         state.project.context,
         jobs=batching.jobs,
         local=local_scan(batching.check, session=session, state=state),
+        process=local_process(session)
+        if state.library is not None and state.program is not None
+        else None,
         test_environment=declared_test_environment(session.run)
         if batching.check.name in {"test", MUTATION}
         else FrozenOrderedDict(),
@@ -1359,8 +1372,10 @@ def batch_checked(
         scopes=FrozenList(scopes),
         kind="check",
         shipped_version=shipment,
-        local=attempt.context.local.binding()
+        local=ran.verdict.local
         if attempt.context.local is not None
+        and isinstance(ran, FinishedRun)
+        and not ran.verdict.unrun
         else None,
         audit=attempt.audit
         if isinstance(ran, FinishedRun) and not ran.verdict.unrun

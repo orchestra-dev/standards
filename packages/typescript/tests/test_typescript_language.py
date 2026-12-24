@@ -81,7 +81,6 @@ from standards_typescript.languages.typescript import (
     NO_SCRIPTS,
     NO_STRYKER,
     NO_VITEST,
-    TSGOLINT,
     TSGOLINT_PATH,
     checks,
     formatted_text,
@@ -91,6 +90,7 @@ from standards_typescript.languages.typescript import (
     tools_folder,
     vitest_verdict,
 )
+from standards_typescript.rules.tsgolint import TSGOLINT
 from tests.web_fixtures import web_fixture
 
 ORDER: Final = (

@@ -9,7 +9,7 @@ from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
 from standards_typescript.languages.tsgolint import requested
-from standards_typescript.languages.typescript import TSGOLINT
+from standards_typescript.rules.tsgolint import TSGOLINT
 
 
 def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:

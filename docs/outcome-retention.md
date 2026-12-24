@@ -14,6 +14,18 @@ The plan contains only keys Librarian allows the runner to reuse. A static finge
 
 A successful full `checks run` writes a receipt for checks that require fresh execution. Librarian gives each run a new ID and binds it to the commit, index, working tree and all selected checks. Run `checks verify` in the same checkout before editing or committing. Verification compares the receipt with the current plan.
 
+### Local rule processes
+
+On Linux, local `checks run` can run the built-in Python, Rust and TypeScript
+ast-grep scans in a private workspace with bubblewrap. The child gets the
+selected source bytes, rules and tool read-only, a fixed environment, private
+scratch space and no host network. The rules log records the isolation used
+and the inputs that still require execution.
+
+If preparation fails, Standards runs the check on the host. Once the scan
+starts, its result stands. Missing coverage fails the check. Project rules
+and rewrites use the checkout. Process isolation alone authorizes no reuse.
+
 ### Local Python scans
 
 In a local Git checkout, `bool-rules` and `symbol-rules` can reuse a file that parsed completely and had no findings before exceptions. Librarian checks the file, its role, policy, tools and import lookups, including missing providers and stub precedence. A changed or uncertain input sends the file back to the scanner. Standards checks exceptions and test boundaries across the part on every run. Each check log reports how many files it scanned and reused.
