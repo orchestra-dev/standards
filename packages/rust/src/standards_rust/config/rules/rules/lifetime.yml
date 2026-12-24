@@ -2,7 +2,7 @@ id: lifetime
 language: rust
 severity: error
 message: "this lifetime, written outside a trait impl, ties a borrow to another value, so every caller has to keep that value alive"
-note: "leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands"
+note: "Use elision if it ties the output to the intended input, or own the value. In manual review, keep the explicit name on one direct input reference and on its returned reference only when elision cannot express that origin. The return may be the direct reference, the direct payload of standard Option, or the direct success payload of standard Result. Verify the current input, output and standard type identities in every owning profile. Keep checking output aliases, custom wrappers, borrowed error payloads, conflicting lifetime uses, multiple source loans and stored borrows. A trait impl writes the lifetimes its trait demands."
 metadata:
   topic: types
 utils:

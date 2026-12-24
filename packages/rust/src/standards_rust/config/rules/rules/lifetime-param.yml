@@ -2,7 +2,7 @@ id: lifetime-param
 language: rust
 severity: error
 message: "this lifetime parameter, declared outside a trait impl, makes the item hold a borrow, so every caller has to keep the borrowed value alive"
-note: "take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands"
+note: "Take owned values or elide lifetimes. In manual review, keep a function-local lifetime parameter only when every owning profile confirms it ties a returned reference to exactly one direct input reference and elision cannot express that origin. The reference may be returned directly or as the direct payload of standard Option or direct success payload of standard Result. Verify the standard type identity and reject borrowed error payloads, competing or additional uses of the named lifetime, missing or conflicting proof, output aliases and stored borrows. A trait impl declares the lifetimes its trait demands."
 metadata:
   topic: types
 rule:
