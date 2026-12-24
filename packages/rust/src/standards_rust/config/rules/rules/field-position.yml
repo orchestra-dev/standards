@@ -2,7 +2,7 @@ id: field-position
 language: rust
 severity: error
 message: "a field is read by position, `.0`, outside the type's own methods"
-note: "read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field."
+note: "read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field. For exported const equality, review direct comparisons of complete scalar payloads only when the same one-field newtype uses built-in derived equality and that equality is unavailable in const code on the pinned compiler. Require fresh evidence for every owning build profile. The finding remains an error."
 metadata:
   topic: types
 rule:
