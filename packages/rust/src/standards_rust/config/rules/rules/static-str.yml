@@ -2,7 +2,7 @@ id: static-str
 language: rust
 severity: error
 message: "`&'static str` is written here, outside a row struct that a `const` table holds"
-note: "take a `&str` from the caller, return an owned `String`, or name the cases in an enum; `&'static str` stays only as a field of a struct that is the row type of a `const` table beside it, `const DEVICES: &[Row]`, and is built nowhere but in that table. A row then says everything about one item, where an enum would need one `match` per column."
+note: "take a `&str` from the caller, return an owned `String`, or name the cases in an enum; `&'static str` stays only as a field of a struct that is the row type of a `const` table beside it, `const DEVICES: &[Row]`, and is built nowhere but in that table. A row then says everything about one item, where an enum would need one `match` per column. For manual review, consider a private test-only named row with a literal wire name and an independently authored typed expectation. Keep the row in one immutable test table or local to one test that calls the reader directly. Keep a tiny inferred pair when its roles are already clear. Computed labels, application borrows, rows that escape the test, and expectations produced by the reader do not qualify."
 metadata:
   topic: text
 utils:
