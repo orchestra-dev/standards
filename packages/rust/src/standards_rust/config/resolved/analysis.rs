@@ -365,6 +365,9 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);
         capabilities::expression(self, expr);
+        if self.analysis.mode == Mode::Inventory {
+            crate::integer_masks::inspect(self, expr);
+        }
         storage::expression(self, expr);
         numeric::expression(self, expr);
         intravisit::walk_expr(self, expr);

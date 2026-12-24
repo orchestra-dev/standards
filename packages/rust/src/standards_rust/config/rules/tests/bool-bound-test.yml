@@ -24,3 +24,6 @@ invalid:
   - "fn same(a: Seq, b: Seq) -> Same { a == b }"
   - "fn any(events: &[Event]) -> Found { Found::from(events.iter().any(is_done)) }"
   - "fn live(path: &Path) -> Live { Live::from(is_live(path)) }"
+  - "fn flipped(word: u16) -> u16 { !word }"
+  - "fn stored(flag: bool) -> bool { let answer = !flag; answer }"
+  - "fn converted(word: CustomMask) -> u16 { !word }"

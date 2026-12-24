@@ -14,6 +14,7 @@ mod admission;
 mod analysis;
 mod capabilities;
 mod enums;
+mod integer_masks;
 mod macros;
 mod model;
 mod numeric;
@@ -54,6 +55,13 @@ impl Inspect {
 }
 
 impl Callbacks for Inspect {
+    fn config(&mut self, config: &mut rustc_interface::interface::Config) {
+        if self.mode == analysis::Mode::Inventory {
+            config.opts.unstable_opts.src_hash_algorithm =
+                Some(rustc_span::SourceFileHashAlgorithm::Sha256);
+        }
+    }
+
     fn after_analysis(&mut self, _: &Compiler, tcx: TyCtxt<'_>) -> Compilation {
         if let Err(error) = self.write_report(tcx) {
             let _ = tcx
