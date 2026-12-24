@@ -2,7 +2,7 @@ id: type-param
 language: rust
 severity: error
 message: "this type parameter has a bound or a default, so the code that runs depends on a type the caller picks"
-note: "write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. For a reviewed `receiver-owned-trait` exception use the same reason on the declaration, implementations and bounds."
+note: "Write unbounded type parameters for distinct data identities and use concrete types where behavior requires them. A trait implementation writes its trait's signature. In manual review, keep the sole inline standard Copy bound of a const function or inherent method when an exhaustive unguarded match on a concrete unit enum returns distinct direct fields of the same owned record, all of that parameter type. Verify that the record has no destructor and that removing Copy makes const evaluation unable to drop an unselected generic field. Keep checking borrowed inputs, general bounds, callbacks, repeated or indirect field choices, and user-defined destructors. For a reviewed receiver-owned trait exception use the same reason on the declaration, implementations and bounds."
 metadata:
   topic: types
 rule:
