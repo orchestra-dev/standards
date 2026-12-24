@@ -47,14 +47,14 @@ def test_finite_index_requires_exact_unanimous_current_facts() -> None:
 
 
 def test_native_bounds_require_exact_valid_decimal_endpoints() -> None:
-    for proof in (
+    for valid in (
         "loop|prefix|2|2",
         "map|scalar|0|1",
         "find|scalar|9|10",
         "loop|scalar|18446744073709551614|18446744073709551615",
     ):
-        assert finite_index_proof.admitted(f"{DIGEST}|{proof}", digest=DIGEST)
-    for proof in (
+        assert finite_index_proof.admitted(f"{DIGEST}|{valid}", digest=DIGEST)
+    for invalid in (
         "loop|scalar|2|2",
         "loop|prefix|3|2",
         "find|prefix|1|2",
@@ -65,5 +65,5 @@ def test_native_bounds_require_exact_valid_decimal_endpoints() -> None:
         "map|scalar||1",
     ):
         assert not finite_index_proof.admitted(
-            f"{DIGEST}|{proof}", digest=DIGEST
+            f"{DIGEST}|{invalid}", digest=DIGEST
         )
