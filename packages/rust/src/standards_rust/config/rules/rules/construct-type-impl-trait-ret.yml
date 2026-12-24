@@ -2,7 +2,7 @@ id: construct-type-impl-trait-ret
 language: rust
 severity: error
 message: "an `impl Trait` in a return type, which hides the type the function returns"
-note: "return the concrete type"
+note: "Return the concrete type when callers should have its capabilities. For manual review of a public `impl Iterator<Item = &Row>`, check that a private ordered field supplies the named rows directly through standard immutable slice iteration. Trace the borrow to the shared receiver. Document the promised order. Verify export reachability and actual callers in each owning profile. Use a separate caller to show which additional operations the concrete type would expose. Check auto traits and ordinary iterator methods. Keep intentional reverse or exact-size APIs, adapters, callbacks and incomplete evidence under the rule."
 metadata:
   topic: types
 rule:

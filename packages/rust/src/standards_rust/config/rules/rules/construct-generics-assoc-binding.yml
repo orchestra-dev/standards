@@ -2,7 +2,7 @@ id: construct-generics-assoc-binding
 language: rust
 severity: error
 message: "an associated item binding, such as `Trait<Item = T>`, which names a type only through a trait"
-note: "write the concrete type, such as `std::vec::IntoIter<Row>` where `impl Iterator<Item = Row>` stood"
+note: "Write the concrete type, such as `std::vec::IntoIter<Row>`, when callers should have its capabilities. Review `Item = &Row` together with a public forward traversal under `construct-type-impl-trait-ret`. Verify in each owning profile that this binding names the borrowed row from direct standard iteration over the private ordered field. Keep unrelated bindings, missing proof and conflicting evidence under the rule."
 metadata:
   topic: types
 rule:
