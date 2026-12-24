@@ -79,12 +79,22 @@ fn constant_index(
     Some(index < size)
 }
 
-pub(crate) fn index(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
-    if let ExprKind::Index(container, key, _) = expr.kind
-        && !expr.span.from_expansion()
+pub(crate) fn index<'tcx>(body: &mut Body<'_, 'tcx>, expr: &Expr<'tcx>) {
+    let ExprKind::Index(container, key, _) = expr.kind else {
+        return;
+    };
+    let checked = !expr.span.from_expansion()
         && constant_index(body, container, key) != Some(true)
-        && !derived_key(body.analysis.tcx, body.ty(container), body.ty(key))
-    {
+        && !derived_key(body.analysis.tcx, body.ty(container), body.ty(key));
+    if body.analysis.mode == crate::analysis::Mode::Enforce {
+        let proof = if checked {
+            crate::finite_indices::proven(body, expr, container, key)
+        } else {
+            None
+        };
+        body.analysis.index_visit(body.owner, expr.span, proof);
+    }
+    if checked {
         body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap with a total key".into());
     }
 }

@@ -14,6 +14,7 @@ mod admission;
 mod analysis;
 mod capabilities;
 mod enums;
+mod finite_indices;
 mod macros;
 mod model;
 mod numeric;
@@ -32,7 +33,7 @@ use std::{
 };
 
 use rustc_driver::{Callbacks, Compilation};
-use rustc_interface::interface::Compiler;
+use rustc_interface::interface::{Compiler, Config};
 use rustc_middle::ty::TyCtxt;
 
 struct Inspect {
@@ -54,6 +55,13 @@ impl Inspect {
 }
 
 impl Callbacks for Inspect {
+    fn config(&mut self, config: &mut Config) {
+        if self.mode == analysis::Mode::Enforce {
+            config.opts.unstable_opts.src_hash_algorithm =
+                Some(rustc_span::SourceFileHashAlgorithm::Sha256);
+        }
+    }
+
     fn after_analysis(&mut self, _: &Compiler, tcx: TyCtxt<'_>) -> Compilation {
         if let Err(error) = self.write_report(tcx) {
             let _ = tcx

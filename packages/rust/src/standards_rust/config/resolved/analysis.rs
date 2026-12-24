@@ -20,7 +20,9 @@ use rustc_span::{
 use rustc_structures::CrateType;
 use serde::Serialize;
 
-use crate::{capabilities, macros, numeric, operations, storage, traits};
+use crate::{
+    capabilities, finite_indices, macros, numeric, operations, storage, traits,
+};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Mode {
@@ -82,7 +84,15 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
+    index_proofs: BTreeMap<Site, Option<IndexProof>>,
+    index_sources: HashMap<PathBuf, Option<PathBuf>>,
     pub(crate) allowed_macros: Vec<Site>,
+}
+
+struct IndexProof {
+    owner: LocalDefId,
+    span: Span,
+    bounds: finite_indices::Witness,
 }
 
 impl Analysis<'_> {
@@ -109,6 +119,65 @@ impl Analysis<'_> {
             end_column: end.col.0 + 1,
             end_byte_column: (span.hi() - end.file.line_begin_pos(span.hi())).0,
         })
+    }
+
+    pub(crate) fn index_visit(
+        &mut self,
+        owner: LocalDefId,
+        span: Span,
+        bounds: Option<finite_indices::Witness>,
+    ) {
+        let Some(mut site) = self.site(span) else {
+            return;
+        };
+        let canonical = self
+            .index_sources
+            .entry(site.path.clone())
+            .or_insert_with(|| site.path.canonicalize().ok());
+        let Some(path) = canonical else { return };
+        site.path.clone_from(path);
+        let _ = self
+            .index_proofs
+            .entry(site)
+            .and_modify(|claim| *claim = None)
+            .or_insert_with(|| {
+                bounds.map(|witness| IndexProof {
+                    owner,
+                    span,
+                    bounds: witness,
+                })
+            });
+    }
+
+    fn proven_indices(&mut self) {
+        for proof in std::mem::take(&mut self.index_proofs)
+            .into_values()
+            .flatten()
+        {
+            self.record_index(proof);
+        }
+    }
+
+    fn record_index(
+        &mut self,
+        IndexProof {
+            owner,
+            span,
+            bounds,
+        }: IndexProof,
+    ) {
+        let source = self.tcx.sess.source_map().lookup_source_file(span.lo());
+        if source.cnum == rustc_span::def_id::LOCAL_CRATE
+            && source.src_hash.kind
+                == rustc_span::SourceFileHashAlgorithm::Sha256
+            && source.contains(span.hi())
+        {
+            self.record(
+                (owner, span),
+                finite_indices::PROOF,
+                bounds.evidence(source.src_hash),
+            );
+        }
     }
 
     pub(crate) fn record(
@@ -161,6 +230,8 @@ pub(crate) fn inspect(
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
         findings: BTreeMap::new(),
+        index_proofs: BTreeMap::new(),
+        index_sources: HashMap::new(),
         allowed_macros: Vec::new(),
     };
     crate::enums::pairs(&mut analysis);
@@ -185,6 +256,7 @@ pub(crate) fn inspect(
         traits::body(&mut scan, owner);
         scan.visit_body(body);
     }
+    analysis.proven_indices();
     Ok(Report {
         schema: 2,
         source,

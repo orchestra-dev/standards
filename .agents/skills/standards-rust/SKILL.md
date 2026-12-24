@@ -176,7 +176,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 ## Collections
 
 - build the sequence with an iterator adapter chain (`construct-expr-gen`)
-- Use `get` for partial lookups. The compiler recognizes in-range array literals and named constants. An EnumMap key can use u8, bool or a derived Enum whose fields also have total key types. (`construct-expr-index`)
+- Use `get` for partial lookups. The compiler recognizes in-range array literals and named constants. A finite ordinal can also use a read-only native array lookup when the compiler proves its complete key domain and the written extent in every owning profile. Keep quantities, rows and keys named for their roles. A bounds proof leaves the design checks in force. An EnumMap key can use u8, bool or a derived Enum whose fields also have total key types. (`construct-expr-index`)
 - build the sequence with an iterator adapter chain (`construct-expr-yield`)
 - count the matching items with `filter(|x| matches!(x, ..)).count()`. `filter(..).count()` is then the one counting idiom, and clippy's `unnecessary_filter_map` asks for the same. (`count`)
 - match the lookup and handle `None` in its own arm, `match names.get(&id) { Some(name) => greet(name), None => Greeting::Anonymous }` (`dict-get-empty-string-default`)

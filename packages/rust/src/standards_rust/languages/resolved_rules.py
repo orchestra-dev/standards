@@ -20,15 +20,21 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Scope, Steps, do
+from std.effect import Effect, Scope, Steps, do
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
-from standards_rust.languages import resolved, resolved_inputs
+from standards_rust.languages import (
+    finite_index_proof,
+    resolved,
+    resolved_inputs,
+)
 from standards_rust.languages.units import CRATES
 from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
@@ -44,6 +50,7 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+NO_INDEX_DIGESTS: Final[finite_index_proof.Digests] = FrozenOrderedDict()
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -150,9 +157,15 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    index_digests: finite_index_proof.Digests = NO_INDEX_DIGESTS,
 ) -> FrozenList[Match]:
     syntax = FrozenList((*matches, *codecs))
-    diagnostics = findings(reports, project=project)
+    admitted = finite_index_proof.confirmed(reports, digests=index_digests)
+    diagnostics = FrozenList(
+        row
+        for row in findings(reports, project=project)
+        if row.rule != finite_index_proof.INDEX or row.site not in admitted
+    )
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
         for report in reports
@@ -205,7 +218,8 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
-) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
+    sources: OrderedMapping[PurePosixPath, str],
+) -> Steps[Effect[ScanPolicy] | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
             return evidence
@@ -213,13 +227,42 @@ def compiler_policy(
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
-            return ScanPolicy(
-                allowed=allowed_macro,
-                adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
-                ),
-                additional_rules=RULES,
+            claimed = FrozenOrderedSet(
+                row.site.path
+                for report in reports
+                for row in report.findings
+                if row.rule == finite_index_proof.PROOF
             )
+            inputs = FrozenOrderedDict(
+                (project / path, text)
+                for path, text in sources.items()
+                if project / path in claimed
+            )
+            return current_policy(
+                reports, project=project, codecs=codecs, sources=inputs
+            )
+
+
+@do
+def current_policy(
+    reports: OrderedSequence[Report],
+    *,
+    project: PurePosixPath,
+    codecs: OrderedSequence[Match],
+    sources: OrderedMapping[PurePosixPath, str],
+) -> Steps[ScanPolicy, Never]:
+    index_digests = yield from finite_index_proof.current(sources)
+    return ScanPolicy(
+        allowed=allowed_macro,
+        adjust=partial(
+            adjusted,
+            reports=reports,
+            project=project,
+            codecs=codecs,
+            index_digests=index_digests,
+        ),
+        additional_rules=RULES,
+    )
 
 
 @do
@@ -236,7 +279,8 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    checks = compiler_policy(context, codecs=codecs, sources=loaded)
+    match (yield from checks.merged()):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:
@@ -266,5 +310,6 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         + FrozenList((
             str(Path(__file__).absolute()),
             str(Path(resolved_inputs.__file__).absolute()),
+            str(Path(finite_index_proof.__file__).absolute()),
         )),
     )
