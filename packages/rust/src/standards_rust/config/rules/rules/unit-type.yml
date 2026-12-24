@@ -2,7 +2,7 @@ id: unit-type
 language: rust
 severity: error
 message: "`()` is a type here, where it stands for a value that carries nothing"
-note: "drop the type, return nothing or `Result<(), E>`, or name the state in a type of ours; `()` stays only as a type argument of a type this file doesn't declare, such as `oneshot::Sender<()>`, or as `fn main`'s return type. `()` carries no state to name, so our own types don't hold it; `Result<(), E>` is std's failure-only result, and `?` works through it."
+note: "drop the type, return nothing or `Result<(), E>`, or name the state in a type of ours; `()` stays only as a type argument of a type this file doesn't declare, such as `oneshot::Sender<()>`, or as `fn main`'s return type. `()` carries no state to name, so our own types don't hold it; `Result<(), E>` is std's failure-only result, and `?` works through it. In manual review, keep unit as the child writer's associated success type only when the actual Serde serializer selects that writer and its own unit success type requires the same type on the child. Review the parent's choice separately. An unselected writer or an application field still needs its own review."
 metadata:
   topic: types
 utils:
