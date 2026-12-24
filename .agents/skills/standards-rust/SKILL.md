@@ -24,7 +24,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write a `const` (`construct-item-static`)
 - write a `const`, and pass changing state as a value (`construct-item-static-mut`)
 - bind the whole value by name, `number @ 3`, and pass it on instead of changing it. An immutable binding keeps the matched value whole, so the arm passes it on without rebuilding or cloning it. (`ident-at`)
-- build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String` (`let-mut`)
+- build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String`. Manually review a fresh private `Vec<u8>` filled once by standard `Read::read_to_end` on `Take<File>` for an admitted regular file. Prove that the maximum plus one fits both the read limit and the buffer length type. Require no aliases, no other mutation and no unchecked growth, and no publication until the read succeeds and excess bytes are rejected. Preserve error kind and ordering. A successful short read may be valid when a file shrinks. A reused buffer or an unbounded read still violates the rule. (`let-mut`)
 - match a shared reference, `&pat`, or bind by value; to change state, call a `&mut self` method on its owner. A shared borrow keeps the match read-only, so a value changes only through its owner's methods. (`shared-pattern`)
 - Keep a single live owner. A type that the compiler proves implements Copy can also derive Clone. A reviewed `transactional-copy` exception must name the private candidate, the commit after success and a failure test that compares every carried value. (`state-clone`)
 

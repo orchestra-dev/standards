@@ -2,7 +2,7 @@ id: let-mut
 language: rust
 severity: error
 message: "this `let mut` holds a std collection or `String`, which is then filled in place"
-note: "build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String`"
+note: "build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String`. Manually review a fresh private `Vec<u8>` filled once by standard `Read::read_to_end` on `Take<File>` for an admitted regular file. Prove that the maximum plus one fits both the read limit and the buffer length type. Require no aliases, no other mutation and no unchecked growth, and no publication until the read succeeds and excess bytes are rejected. Preserve error kind and ordering. A successful short read may be valid when a file shrinks. A reused buffer or an unbounded read still violates the rule."
 metadata:
   topic: immutability
 utils:
