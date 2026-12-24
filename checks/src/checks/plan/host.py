@@ -5,6 +5,7 @@ lazy from pathlib import Path
 from std.collections import FrozenOrderedSet
 from std.record import record, stateful
 lazy from librarian.core.hermetic import RunnerProfile
+lazy from librarian.shell.interfaces.library import CommandGraph
 lazy from std.collections import FrozenOrderedDict
 
 lazy from checks.plan.declaration import Tools
@@ -43,6 +44,7 @@ class Shell:
     tell: Write
     unfetched: NoteFailure | None = None
     root: RunRoot | None = None
+    graph: CommandGraph | None = None
     run_scope: RunScope = "full"
     profile: RunnerProfile | None = None
     accepted: FrozenOrderedSet[str] = FrozenOrderedSet()

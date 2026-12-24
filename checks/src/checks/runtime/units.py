@@ -63,7 +63,7 @@ from librarian.core.units import (
     Whole,
 )
 from librarian.core.verification import ScopeName
-from librarian.shell.interfaces.library import Keys
+from librarian.shell.interfaces.library import CommandGraph, Keys
 from librarian.shell.outcome_scope import OUTCOME_REVISION, OUTCOME_SCOPE
 from std.collections import (
     FrozenList,
@@ -244,12 +244,13 @@ def opened(
     project: Path,
     *,
     root: Path,
+    graph: CommandGraph | None = None,
     environment: OrderedMapping[str, str] | None = None,
 ) -> Opened | NoLibrarian | KeyingRefused:
     supplied = (
         outcome_environment(environment) if environment is not None else None
     )
-    match Keys.at(project, environment=supplied):
+    match Keys.at(project, environment=supplied, command=graph):
         case None:
             return NoLibrarian(project=project)
         case Keys() as found:
@@ -267,8 +268,13 @@ class Warmup(Enum):
     REACHABILITY = auto()
 
 
-def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
-    match Keys.at(folder):
+def warmed(
+    folder: Path,
+    *,
+    graph: CommandGraph | None = None,
+    prepare: Warmup = Warmup.INDEX,
+) -> None:
+    match Keys.at(folder, command=graph):
         case Keys() as keys if prepare is Warmup.REACHABILITY:
             keys.analysis.warm_reachability()
         case _:

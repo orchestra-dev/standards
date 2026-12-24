@@ -55,7 +55,7 @@ from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, raised
 lazy from librarian.core.hermetic import RunnerProfile, TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
-lazy from librarian.shell.interfaces.library import Keys
+lazy from librarian.shell.interfaces.library import CommandGraph, Keys
 lazy from librarian.shell.pytest_audit import PytestRun
 
 from checks.base.values import (
@@ -261,6 +261,7 @@ class Host:
     profile: RunnerProfile | None = None
     accepted: FrozenOrderedSet[str] = FrozenOrderedSet()
     journal: RunRoot | None = None
+    graph: CommandGraph | None = None
 
 
 @final
@@ -1721,6 +1722,7 @@ def carried(session: Session, *, state: State) -> State:
 def library_of(
     started: Run,
     *,
+    graph: CommandGraph | None,
     repo: Result[Repository, GitFailure],
 ) -> Opened | NoLibrarian | str:
     project = started.project
@@ -1729,6 +1731,7 @@ def library_of(
             match opened(
                 project,
                 root=top(found),
+                graph=graph,
                 environment=started.environment,
             ):
                 case Opened() | NoLibrarian() as library:
@@ -1849,7 +1852,7 @@ def bound_state(
     mode = started.selection.mode
     lasted = durations.remembered(session.durations)
     opening = session.host.clock()
-    found = library_of(started, repo=session.repo)
+    found = library_of(started, repo=session.repo, graph=session.host.graph)
     indexing = indexed(session, before=Indexing(), started=opening)
     match found:
         case Opened() as opened_library:

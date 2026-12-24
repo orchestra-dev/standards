@@ -11,6 +11,7 @@ lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from librarian.core.receipts import coverage
 from librarian.shell.execution import Output, Task
+from librarian.shell.interfaces.library import CommandGraph
 from librarian.shell.outcome_plan import (
     OutcomePlan,
     attest_plan,
@@ -123,6 +124,7 @@ def host(shell: Shell, *, pins: Pins) -> Host:
         profile=shell.profile,
         accepted=shell.accepted,
         journal=shell.root,
+        graph=shell.graph,
         clock=shell.clock,
         write=shell.write,
         tell=shell.tell,
@@ -520,12 +522,12 @@ def concluded(
     unfetched: NoteFailure | None,
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
-    warmed(
-        shell.folder,
-        prepare=Warmup.REACHABILITY
-        if mode == "verify" and sum(1 for part in parts if part.path.parts) > 1
-        else Warmup.INDEX,
-    )
+    if sum(1 for part in parts if part.path.parts) > 1:
+        warmed(
+            shell.folder,
+            graph=shell.graph,
+            prepare=Warmup.REACHABILITY if mode == "verify" else Warmup.INDEX,
+        )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
     complain(failures(mode, statuses=statuses))
     return max(statuses.values(), default=0)
@@ -879,12 +881,8 @@ def queue_concluded(
 ) -> int:
     if unfetched is not None:
         return 2
-    warmed(
-        shell.folder,
-        prepare=Warmup.REACHABILITY
-        if sum(1 for part in parts if part.path.parts) > 1
-        else Warmup.INDEX,
-    )
+    if sum(1 for part in parts if part.path.parts) > 1:
+        warmed(shell.folder, graph=shell.graph, prepare=Warmup.REACHABILITY)
     statuses = staged("queue", parts=parts, shell=shell, pins=pins)
     status = max(statuses.values(), default=0)
     if status:
@@ -1034,18 +1032,11 @@ def plan_for(
     placed = replace(shell, environment=shell.environment | selected(pins))
     planning = Host(
         interpreter=None,
+        graph=shell.graph,
         clock=shell.clock,
         write=shell.write,
         tell=shell.tell,
         profile=shell.profile,
-    )
-    warmed(
-        shell.folder,
-        prepare=(
-            Warmup.REACHABILITY
-            if sum(1 for part in parts if part.path.parts) > 1
-            else Warmup.INDEX
-        ),
     )
     match collected(
         keys_for(part, shell=placed, pins=pins, host=planning) for part in parts
@@ -1150,9 +1141,13 @@ def explored(
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
     with owned(base_of(shell.environment)) as root:
         temp = FrozenOrderedDict.of({TMPDIR: str(root.temp)})
-        return work(
-            replace(shell, root=root, environment=shell.environment | temp),
+        placed = replace(
+            shell,
+            root=root,
+            graph=CommandGraph(),
+            environment=shell.environment | temp,
         )
+        return work(placed)
 
 
 def generated(shell: Shell, *, name: str) -> int:

@@ -88,6 +88,29 @@ def subject(
     )
 
 
+def test_two_parts_and_both_stages_keep_separate_receipt_entries(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    _ = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": PART + PART.replace('path = "."', 'path = "viewer"'),
+            "main.py": "VALUE = 1\n",
+            "viewer/app.py": "VALUE = 2\n",
+        }),
+    )
+    supplied = subject(project)
+    assert commanded(supplied, given=("run",)) == 0
+    receipt = evidence(supplied)
+    assert len(receipt.coverage.executions) == 4
+    assert commanded(supplied, given=("verify",)) == 0
+    assert evidence(supplied) == receipt
+    assert (tmp_path / "executed").read_text() == "lint\nlint\ntest\ntest\n"
+    _ = (project / "viewer/app.py").write_text("VALUE = 3\n")
+    assert commanded(supplied, given=("verify",)) != 0
+
+
 def test_a_receipt_verifies_the_last_full_run_without_ever_skipping_execution(
     tmp_path: Path,
 ) -> None:
