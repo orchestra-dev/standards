@@ -2,7 +2,7 @@ id: closure
 language: rust
 severity: error
 message: "this closure is neither passed to a method or `std::iter::from_fn` nor bound by a `let` whose every use is a call of it, so it carries behaviour as an unnamed value"
-note: "bind the closure with `let row = |value| ..;` and only call it, as `row(value)`, or pass it to an adapter such as `map`; write a named fn for anything stored, returned or captured, and pass that fn to a library call that takes a closure, as `register(on_open)`. A local closure keeps a helper and all its uses in one block; a shape shared across functions stays a named fn, since copying it into each caller grew the code when measured."
+note: "Bind a local closure with `let row = |value| ..` and use it only for calls or an adapter such as `map`. Name a function when it is stored, returned, captured or shared across callers. This keeps the behavior in one definition. For manual review of `EnumMap::try_from_fn(|key| read_value(source, key))`, require one plain key binding passed directly to one named call returning the standard `Result`. In every owning profile, confirm the pinned synchronous builder, a concrete fieldless key with the actual `Enum` derive, and immediate consumption in key order. Check all reads through captured shared input, including transitive calls and interior mutability. The first error must stop later reads. Keep shadow builders, custom keys, stored or forwarded callbacks and mutation under the rule. Review the closure body and the data model separately. Keep the finding when evidence is missing, stale or inconsistent."
 metadata:
   topic: functions
 utils:
