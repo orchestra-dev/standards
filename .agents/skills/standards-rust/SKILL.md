@@ -82,7 +82,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write the function without `unsafe` (`construct-item-fn-unsafe`)
 - take a slice of the values (`construct-item-fn-variadic`)
 - write a function (`construct-item-macro-rules`)
-- call a function; report a failure as a `Result` rather than with `panic!` or `assert!` (`construct-macro`)
+- Call a function for computation and report a failure as a Result. Prefer an exhaustive mapping by named key when positions would hide distinct roles. Keep the macro finding for manual review. Verify the resolved enum_map! definition and dependency revision, the concrete key type and both index conversions. Check that the storage length equals the number of unit variants and that the two conversions are inverses at every index. Require one unguarded arm naming each unit variant directly. Reject wildcard arms, constant patterns in place of variants and unresolved or custom macros. Repeat the review in each compiled target and feature configuration. (`construct-macro`)
 - split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
 - split it into two methods, one that reads the value from `self` and one that takes it as a plain parameter, so each caller says which it means (`optional-param-self-getter-fallback`)
 - put `#[tokio::main]` only on the binary's `async fn main`, and call the other fn from it (`tokio-main`)

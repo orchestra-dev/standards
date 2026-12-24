@@ -2,7 +2,17 @@ id: construct-macro
 language: rust
 severity: error
 message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`"
+note: >-
+  Call a function for computation and report a failure as a Result.
+  Prefer an exhaustive mapping by named key when positions would hide
+  distinct roles. Keep the macro finding for manual review.
+  Verify the resolved enum_map! definition and dependency revision,
+  the concrete key type and both index conversions. Check that the
+  storage length equals the number of unit variants and that the two
+  conversions are inverses at every index. Require one unguarded arm
+  naming each unit variant directly. Reject wildcard arms, constant
+  patterns in place of variants and unresolved or custom macros.
+  Repeat the review in each compiled target and feature configuration.
 metadata:
   topic: functions
 rule:
