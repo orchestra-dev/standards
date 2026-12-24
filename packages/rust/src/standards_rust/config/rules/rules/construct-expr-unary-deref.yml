@@ -2,7 +2,7 @@ id: construct-expr-unary-deref
 language: rust
 severity: error
 message: "a `*` dereference, which copies or moves a value out of a reference without saying which"
-note: "copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern"
+note: "Copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern. Review a checked array store under `assign-field` only when a fresh element reference is used once to store an already selected value. Keep the dereference finding for review."
 metadata:
   topic: types
 rule:
