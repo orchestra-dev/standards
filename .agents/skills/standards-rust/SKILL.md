@@ -30,7 +30,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Control flow
 
-- use it only as an `if` condition, a match guard, or the body of a predicate closure or fn; name the result in an enum of ours if it must travel. A comparison or `matches!` is a decision that isn't a `match`, so it stays where an `if`, a guard or an adapter is the branch, and its `bool` never becomes a binding, a field or a return value. (`bool-bound`)
+- Use a Boolean decision directly as an if condition, a match guard, or the body of a predicate function or closure. Name travelling state in a domain enum. In manual review, keep a bare named predicate call as a match arm's direct answer when the compiler resolves the callee to a declared bool predicate and the enclosing tail expression returns that answer unchanged from a named bool predicate or a standard iterator's predicate closure. Check bindings, passed or transformed match results, custom callback consumers, function pointers and calls that only become bool through generic instantiation. (`bool-bound`)
 - end the actor `loop` with `break value`, its outcome; to run until the input ends, iterate it with `for item in list { .. }` or an adapter chain. The loop's outcome is then a value its caller can match, and every other iteration stays a `for` or an adapter chain. (`break`)
 - pass `unwrap_or` a literal, a constant or a path, `unwrap_or(Retry::FIRST)`; for a computed default write a `match` whose arm computes it (`choose-default`)
 - choose the value in the `if` and write the target once, `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };` (`conditional-same-target-subscript-assign`)
