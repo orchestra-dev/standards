@@ -66,18 +66,16 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
-from checks.plan.budget import OverBudgetError
+from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import (
     Check,
     Checker,
-    CheckOptions,
     Command,
     Definition,
     Finished,
     Invocation,
     PerDefinition,
     ProgramLookup,
-    Timing,
     Tools,
     Whole,
 )
@@ -951,10 +949,10 @@ def test_a_recorded_pass_needs_no_program_to_prove_it(work: Path) -> None:
 @defer
 def timed_out(context: Context) -> Verdict:
     appended("påbörjad\n", path=context.logs / "slow.log")
-    raise OverBudgetError(ended=FrozenList())
+    raise CheckTimeoutError(ended=FrozenList())
 
 
-def test_a_check_past_its_budget_fails_with_its_time_and_log(
+def test_a_timeout_fails_with_its_time_and_log(
     work: Path,
 ) -> None:
     slow = Check(name="slow", run=Whole(run=timed_out), checkers=FrozenList())
@@ -963,7 +961,7 @@ def test_a_check_past_its_budget_fails_with_its_time_and_log(
     assert result.status == "failed"
     log = str(work / "logs/slow.log")
     assert result.reason is not None
-    assert result.reason.text.startswith("over budget: ")
+    assert result.reason.text.startswith("timed out: ")
     assert result.reason.text.endswith(f"s of 1s; log: {log}")
     assert read(Path(log)) == f"påbörjad\n{result.reason.text}\n"
     assert not recorded(work)
@@ -971,7 +969,7 @@ def test_a_check_past_its_budget_fails_with_its_time_and_log(
 
 @defer
 def ended_before_its_log(_: Context) -> Verdict:
-    raise OverBudgetError(ended=FrozenList())
+    raise CheckTimeoutError(ended=FrozenList())
 
 
 def test_a_check_ended_before_it_logs_names_a_log_holding_its_reason(
@@ -989,11 +987,12 @@ def test_a_check_ended_before_it_logs_names_a_log_holding_its_reason(
     assert read(work / "logs/slow.log") == f"{result.reason.text}\n"
 
 
-@pytest.mark.parametrize("seconds", FrozenList((119, 120, 121)))
-def test_only_a_mutation_within_policy_leaves_a_reusable_pass(
+@pytest.mark.parametrize("name", FrozenList(("lint", "mutation")))
+def test_completed_checks_keep_their_timing_and_reusable_pass(
     work: Path,
-    seconds: int,
+    name: str,
 ) -> None:
+    seconds = 413
     ticks = count(step=seconds)
 
     def clock() -> float:
@@ -1001,38 +1000,29 @@ def test_only_a_mutation_within_policy_leaves_a_reusable_pass(
 
     begun = started(
         work,
-        fake=FakeLanguage(declared=FrozenList((check("mutation"),))),
-        selection=MUTATE,
+        fake=FakeLanguage(declared=FrozenList((check(name),))),
+        selection=MUTATE if name == "mutation" else Selection(),
     )
     timed = replace(host(work), clock=clock)
     found = told(work, status=synced_run(begun, kept=timed))
-    (result,) = found.of("mutation")
+    (result,) = found.of(name)
     assert result.logged == Logged(
-        log=str(work / "logs/mutation.log"), seconds=seconds
+        log=str(work / f"logs/{name}.log"), seconds=seconds
     )
-    if seconds <= 120:
-        assert result.status == "passed"
-        assert recorded(work) == ("passed",)
-    else:
-        assert result.status == "failed"
-        assert result.reason is not None
-        assert result.reason.text == (
-            f"mutation [.] over budget, took 121s with a 120s limit. Log {work / 'logs/mutation.log'}"
-        )
-        assert result.reason.fix
-        assert recorded(work) == ()
+    assert (found.status, result.status) == (0, "passed")
+    assert recorded(work) == ("passed",)
+    assert calls(work) == ("pass",)
     repeated = reported_sync(work, begun=begun)
-    (again,) = repeated.of("mutation")
-    assert again.status == ("recorded" if seconds <= 120 else "passed")
-    assert repeated.status == 0
+    (again,) = repeated.of(name)
+    assert (repeated.status, again.status) == (0, "recorded")
+    assert not calls(work)
 
 
-def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
+def test_an_interrupted_mutation_keeps_no_pass(work: Path) -> None:
     mutation = Check(
         name="mutation",
         run=Whole(run=ended_before_its_log),
         checkers=FrozenList(),
-        options=CheckOptions(timing=Timing.REPORT),
     )
     for _ in range(2):
         found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)

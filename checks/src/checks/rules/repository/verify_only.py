@@ -20,8 +20,8 @@ CONDITION: Final = re.compile(
     r"github\.event_name\s*(?P<sign>==|!=)\s*'(?P<event>[^']*)'",
 )
 FIX: Final = (
-    "fix: run `checks run` locally and push its passes, and have CI run only"
-    " `checks verify`"
+    "fix: use `checks verify` in CI"
+    " and `checks verify --reuse-proof` for merge groups"
 )
 PLACEHOLDER: Final = (
     "fix: put the pull request's placeholder in a workflow that triggers only"

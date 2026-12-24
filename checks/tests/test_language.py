@@ -31,7 +31,7 @@ from std.result import Err
 from std.schema import Malformed
 
 from checks.base.values import Failed, Reason, Skipped, Verdict
-from checks.cli import every
+from checks.cli import every, report_total
 from checks.plan.declaration import (
     Check,
     Command,
@@ -41,6 +41,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.verdicts import NOT_STARTED
+from tests.test_runner_telemetry import MetricRequest, attributes
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import CommandMode
 
@@ -50,9 +51,7 @@ LANGUAGES: Final[FrozenList[Language]] = FrozenList((
     "typescript",
 ))
 ABSENT: Final = FrozenList(("no-such-program-of-checks",))
-ELAPSED: Final = (
-    "checks run: 0.00s elapsed, within the 300s target (report only)\n"
-)
+ELAPSED: Final = "checks run: 0.00s elapsed\n"
 TOOLS: Final = faked(PINNED, *ABSENT)
 
 
@@ -339,3 +338,30 @@ def test_python_version_without_python_stops_the_run(
     )
     assert ".python-version" in told
     assert_names_the_fix(told)
+
+
+def test_elapsed_time_includes_failed_commands_and_preserves_precision(
+    work: Path,
+) -> None:
+    home = work / "home"
+    given = shell(
+        work / "project", environment=FrozenOrderedDict.of({"HOME": str(home)})
+    )
+    report_total(given, mode="run", started=-451.125, status=1, scope="full")
+    target = home / ".local/share/telemetry/standards"
+    (path,) = target.glob("metrics-*.jsonl")
+    request = decode_json(
+        path.read_text(encoding="utf-8"), schema=MetricRequest
+    )
+    (resource,) = request.resource_metrics
+    (scope,) = resource.scope_metrics
+    (reading,) = scope.metrics
+    assert reading.name == "checks.elapsed"
+    (point,) = reading.gauge.data_points
+    assert point.as_double == pytest.approx(451.125)
+    assert attributes(point) == FrozenOrderedDict.of({
+        "repo": "project",
+        "scope": "full",
+        "mode": "run",
+        "outcome": "failed",
+    })

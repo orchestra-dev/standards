@@ -93,7 +93,7 @@ def tool_lock() -> str:
 
 def fixture_files(parts: str) -> OrderedMapping[str, str]:
     pins = pin_files()
-    _, heading, policy = pins.get("checks.toml", "").partition("\n[budgets]\n")
+    _, heading, policy = pins.get("checks.toml", "").partition("\n[tools]\n")
     return FrozenOrderedDict.of({
         **pins,
         ".gitignore": ".venv\n",

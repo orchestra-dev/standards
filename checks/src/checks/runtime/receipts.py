@@ -152,9 +152,9 @@ def finished(
         case Refused.SUPERSEDED:
             message = "superseded by another run in this checkout"
         case Refused.CHANGED:
-            message = "checkout changed during execution, run checks again"
+            message = "checkout changed during execution"
         case Refused.INCOMPLETE:
-            message = "incomplete execution evidence, run checks again"
+            message = "incomplete execution evidence"
         case _:
             assert_never(outcome)
     _ = shell.tell(f"checks run: {message}\n")

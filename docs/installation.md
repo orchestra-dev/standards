@@ -33,8 +33,8 @@ Run `uv lock` and commit `uv.lock` with the configuration. Run the following com
 
 ## Run and verify
 
-- `checks run` runs every unit that needs fresh execution. Librarian allows reuse only when the runner enforces the declared inputs and the evidence agrees. Current pytest runs always need execution. Each successful full run writes a receipt in the checkout's Git directory.
 - `checks verify` reads eligible passes and the receipt for the last full run. It checks the commit, Git index, working tree, invocations and declared inputs without running checks. A new run retires the previous receipt, even if the new run fails or covers only part of the project.
+- If evidence is missing, use `checks run` and verify again. Standards runs every unit that needs fresh execution. Librarian allows reuse only when the runner enforces the declared inputs and the evidence agrees. Current pytest runs always need execution. Each successful full run writes a receipt in the checkout's Git directory.
 - `checks run [PART...]` selects parts. `checks run --static [PART...]` selects the fast stage. Neither selection issues a full receipt. A later full run can reuse eligible passes. Mutation has its own command.
 - A GitHub merge group runs `checks verify --reuse-proof` with read-only access. It checks eligibility again and runs units missing evidence, including every unit that requires fresh execution. [Trusted retention](outcome-retention.md) validates the queue receipt before verification on main.
 - `checks fix [PART...]` applies the pinned formatters and safe lint fixes and names every changed file.
@@ -67,13 +67,11 @@ File and directory variables may use absolute paths or paths relative to the par
 
 Standards declares Python compatibility in `requires-python`, its interpreter in `.python-version` and its uv version in `tool.uv.required-version`. Python tool versions come from its lockfile. TypeScript installs its npm tools from the shipped lockfile beside the [tools manifest](../packages/typescript/src/standards_typescript/config/tools/package.json), which specifies the Node version. A missing or mismatched standalone tool reports the install command declared under `[tools]` in Standards' `checks.toml`.
 
-Standards ships the time limits under `[budgets]` in its `checks.toml`. A measured unit may take up to 180 seconds for static checks, 300 seconds for tests and project commands, or 120 seconds for mutation. A slower unit fails and leaves no reusable pass. Reusing a pass costs no time against the limit.
-
-The runner uses individual timings from test reports when available. It never charges the full batch time to every unit. If a Stryker batch takes longer than the limit, the runner splits it to isolate slow functions. Local runs and the merge queue report elapsed wall time against a five-minute target. Exceeding that target alone does not fail the run.
+Standards reports elapsed wall time and the outcome of each command. A timeout interrupts the check and leaves its unfinished work unproven.
 
 `checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match. A timeout leaves incomplete work eligible for retry.
 
-Executed checks write spans under `~/.local/share/telemetry/standards`. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Import them with `tuner collect`. Verification uses Librarian outcomes independently of the telemetry files.
+Standards writes check spans and the `checks.elapsed` gauge under `~/.local/share/telemetry/standards`. When a runner reports individual durations, the span includes those readings. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Verification uses Librarian outcomes independently of the telemetry files.
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
 

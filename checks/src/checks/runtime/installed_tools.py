@@ -20,7 +20,7 @@ from checks.base.pin_files import (
     PYTHON_VERSION,
     STANDALONE,
 )
-from checks.base.pins import NPM_TOOLS, PYTHON_TOOLS, Budgets, Pins, is_pin
+from checks.base.pins import NPM_TOOLS, PYTHON_TOOLS, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation, ProgramLookup
 from checks.plan.tools import Availability, Tool, mismatch, probe
 from checks.runtime.adapters import completed
@@ -61,7 +61,6 @@ class StandaloneTool(TypedDict, closed=True):
 
 class StandaloneTools(TypedDict, extra_items=TomlValue):
     tools: FrozenOrderedDict[str, StandaloneTool]
-    budgets: Budgets
 
 
 def text(home: Path, name: str) -> str:
@@ -221,17 +220,15 @@ def pins_from(
             (name, tool.get("version")) for name, tool in tools.items()
         )
     )
-    return decode_pins(versions, tools=tools, budgets=standalone.get("budgets"))
+    return decode_pins(versions, tools=tools)
 
 
 def decode_pins(
     versions: OrderedMapping[str, str],
     *,
     tools: OrderedMapping[str, StandaloneTool],
-    budgets: Budgets,
 ) -> Result[Pins, Malformed]:
-    provided = FrozenOrderedDict.of({**versions, "budgets": budgets})
-    match parsed := validated(provided, Pins):
+    match parsed := validated(versions, Pins):
         case Err(error):
             return Err(
                 Malformed(

@@ -32,12 +32,14 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
     assert "integrator" in brief.markdown
     assert "r1" in brief.markdown
     assert "narrow checks" in brief.markdown
-    assert "limits" in brief.markdown
+    assert "checks verify" in brief.markdown
+    assert "Librarian" in brief.markdown
     assert "Stop at push" in brief.markdown
     assignment = replace(LANE, role="worker")
     worker = ok(rendered(assignment, ticket=TICKET, revision="r1"))
     assert worker.markdown != brief.markdown
     assert worker.name != brief.name
+    assert "checks verify" not in worker.markdown
 
 
 @pytest.mark.parametrize(

@@ -83,8 +83,8 @@ def test_ci_that_runs_the_checks_fails() -> None:
             rule="workflows/verify-only",
             message=(
                 "job `checks` runs `checks run`, so CI runs the checks"
-                " [workflows/verify-only]; fix: run `checks run` locally and"
-                " push its passes, and have CI run only `checks verify`, or,"
+                " [workflows/verify-only]; fix: use `checks verify` in CI"
+                " and `checks verify --reuse-proof` for merge groups, or,"
                 " if it can't apply, a `workflows/verify-only` exception with"
                 " its reason"
             ),

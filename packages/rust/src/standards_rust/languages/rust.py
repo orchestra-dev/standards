@@ -46,7 +46,6 @@ from checks.plan.declaration import (
     JobAllocation,
     ProgramLookup,
     Rule,
-    Timing,
     Toolchain,
     Whole,
 )
@@ -2028,7 +2027,6 @@ def checks(context: Context) -> FrozenList[Check]:
             ),
             options=CheckOptions(
                 jobs=JobAllocation.SHARED,
-                timing=Timing.REPORT,
                 toolchain=Toolchain.PINNED,
             ),
         ),

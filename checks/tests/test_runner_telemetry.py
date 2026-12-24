@@ -25,7 +25,7 @@ from std.record import record
 from std.schema import Pattern, camel, keyed
 
 from checks.base.values import Passed, Verdict
-from checks.plan.budget import OverBudgetError
+from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import Check, Definition, PerDefinition
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerMutant, Units
@@ -128,9 +128,10 @@ class TelemetryRequest:
 @final
 @keyed(camel)
 @record
-class SurvivorCount:
+class GaugePoint:
     attributes: FrozenList[TelemetryAttribute]
-    as_int: str
+    as_int: str | None = None
+    as_double: float | None = None
     time_unix_nano: str
 
 
@@ -138,7 +139,7 @@ class SurvivorCount:
 @keyed(camel)
 @record
 class Gauge:
-    data_points: FrozenList[SurvivorCount]
+    data_points: FrozenList[GaugePoint]
 
 
 @final
@@ -173,7 +174,7 @@ def attribute_value(item: TelemetryAttribute) -> str:
     return text
 
 
-def attributes(span: TelemetrySpan | SurvivorCount) -> OrderedMapping[str, str]:
+def attributes(span: TelemetrySpan | GaugePoint) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (item.key, attribute_value(item)) for item in span.attributes
     )
@@ -237,6 +238,10 @@ def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:
     (format_result,) = found.of("format")
     assert attributes(passed) == FrozenOrderedDict.of({
         "language": "python",
+        "repo": "project",
+        "part": ".",
+        "kind": "check",
+        "units": "1",
         "check": "format",
         "scope": ".",
         "key": format_result.key,
@@ -327,12 +332,12 @@ def split_on_timeout(
 ) -> Verdict:
     match definitions:
         case [_, _, *_]:
-            raise OverBudgetError(ended=FrozenList())
+            raise CheckTimeoutError(ended=FrozenList())
         case _:
             return Verdict(status=Passed())
 
 
-def test_a_long_scoped_batch_without_timings_measures_each_unit(
+def test_a_completed_batch_without_individual_timings_executes_once(
     work: Path,
 ) -> None:
     write_tested(work / "project")
@@ -348,11 +353,8 @@ def test_a_long_scoped_batch_without_timings_measures_each_unit(
         *,
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
-        match definitions:
-            case [one]:
-                elapsed.record(119 if one.scope == "lib.py::f" else 121)
-            case _:
-                elapsed.record(240)
+        assert len(definitions) == 2
+        elapsed.record(413)
         return Verdict(status=Passed())
 
     mutation = Check(
@@ -370,18 +372,12 @@ def test_a_long_scoped_batch_without_timings_measures_each_unit(
     )
     kept = replace(host(work), clock=clock)
     found = told(work, status=synced_run(begun, kept=kept))
-    assert elapsed.seen() == (240, 119, 121)
+    assert elapsed.seen() == (413,)
     assert FrozenList(found.statuses()) == (
         ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
+        ("mutation", "lib.py::g", "passed"),
     )
     assert not recorded(work)
-    again = told(work, status=synced_run(begun, kept=kept))
-    assert FrozenList(again.statuses()) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
-    )
-    assert elapsed.seen() == (240, 119, 121, 240, 119, 121)
 
 
 def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
@@ -408,3 +404,39 @@ def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
     assert attributes(combined).get("outcome") == "failed"
     assert attributes(first).get("outcome") == "passed"
     assert attributes(last).get("outcome") == "passed"
+
+
+def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
+    write_tested(work / "project")
+    recorded_tests(work / "project")
+
+    @defer
+    def measured(
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
+    ) -> Verdict:
+        first, _second = definitions
+        return Verdict(
+            status=Passed(),
+            duration_by_scope=FrozenOrderedDict(((first.scope, 413),)),
+        )
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=measured),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
+        ),
+    )
+    home = work / "home"
+    environment = FrozenOrderedDict.of({"HOME": str(home)})
+    found = run_fake(
+        work, fake=(mutation,), selection=MUTATE, environment=environment
+    )
+    assert found.status == 0
+    child, _ = telemetry_lines(home)
+    assert attributes(child).get("units") == "2"
+    assert attributes(child).get("scope_seconds") == '{"lib.py::f":413}'
+    assert attributes(child).get("outcome") == "passed"

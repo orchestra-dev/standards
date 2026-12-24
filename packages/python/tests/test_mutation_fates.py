@@ -21,7 +21,6 @@ from std.result import Err, Ok
 from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.mutation import EffectiveCoverage
-lazy from std.collections import OrderedSequence
 
 from standards_python.languages.mutation_fates import (
     MUTMUT_VERSION,
@@ -35,7 +34,6 @@ from standards_python.languages.mutation_fates import (
     reused,
     scanned_sources,
     verified_membership,
-    within_budget,
 )
 from standards_python.rules.mutmut import (
     MutmutMetadata,
@@ -253,23 +251,6 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             ),
         ),
     ))
-
-
-@pytest.mark.parametrize(
-    ("seconds", "expected"),
-    FrozenList(((119, (definition(),)), (120, (definition(),)), (121, ()))),
-)
-def test_an_overrun_cannot_leave_reusable_mutant_observations(
-    seconds: int,
-    expected: OrderedSequence[Definition],
-) -> None:
-    target = definition()
-    eligible = within_budget(
-        (target,),
-        durations=FrozenOrderedDict(((target.scope, seconds),)),
-        limit=120,
-    )
-    assert FrozenList(eligible) == expected
 
 
 def test_recorded_membership_never_proves_unseen_functions() -> None:

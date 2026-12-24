@@ -8,12 +8,7 @@ Use [uv](https://docs.astral.sh/uv/) to add `checks` and each language package a
 
 ## Running
 
-Run these commands at the project root.
-
-```bash
-uv run --locked checks run
-uv run --locked checks verify
-```
+At the project root, run `uv run --locked checks verify`. If evidence is missing, use `uv run --locked checks run` and verify again in the same checkout.
 
 Use `checks run --static [PART...]` for fast checks and `checks fix [PART...]` to apply safe fixes. [Configuration and commands](docs/installation.md) covers test inputs, exploration, telemetry and merge queues. See [baselines](docs/baselines.md) and [outcome retention](docs/outcome-retention.md) for verification policy.
 

@@ -58,8 +58,9 @@ test runner, linters and repository conventions.
   Migrate authored data and tests in lockstep. Preserve external formats where
   required, check both directions of a conversion and compare old and new cases
   by identity and meaning. Keep independently measured expectations separate.
-- Rerun the inventory, targeted negative tests and repository gates. For each
-  decision report the affected code, proof and remaining exceptions. Include
-  the exact failing step if any. Respect the scope of authorization for pushing,
-  merging and cleanup. Once a requested landing is confirmed, remove only the
-  landed worktrees and branches owned by the task and verify their removal.
+- Check the affected inventory and negative cases. Use the shared verification
+  procedure for the integrated revision. For each decision, report the affected
+  code, proof, remaining exceptions and any failing step. Respect the scope of
+  authorization for pushing, merging and cleanup. Once a requested landing is
+  confirmed, remove only the landed worktrees and branches owned by the task
+  and verify their removal.

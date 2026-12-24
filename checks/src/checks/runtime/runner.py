@@ -72,16 +72,13 @@ from checks.plan.budget import (
     LINE_SECONDS,
     MUTATION_BATCH_SECONDS,
     UNMEASURED,
-    OverBudgetError,
+    CheckTimeoutError,
     batch_room,
     batched,
     budget_of,
     lasted_after,
-    measured_seconds,
-    over_budget,
-    overrun,
     scaled_budget,
-    unit_limit,
+    timeout_message,
 )
 from checks.plan.command_checks import (
     CHECKS_TOML,
@@ -97,7 +94,6 @@ from checks.plan.declaration import (
     MutationPrecision,
     PerDefinition,
     ProgramLookup,
-    Timing,
     Toolchain,
     Whole,
     Workspace,
@@ -251,10 +247,7 @@ def unopened(project: Path, *, failed: KeyingRefused) -> str:
             fix = "correct the [tool.librarian] entry it names"
         case _:
             assert_never(failed)
-    return (
-        f"librarian could not key {project}: {failed}; fix: {fix},"
-        " then run the checks again"
-    )
+    return f"librarian could not key {project}: {failed}; fix: {fix}"
 
 
 @final
@@ -790,7 +783,7 @@ def pinned_command(
     )
 
 
-@catching(OverBudgetError)
+@catching(CheckTimeoutError)
 def bounded_attempt(attempt: Callable[[], Ran], *, budget: float) -> Ran:
     with bounded(budget):
         return attempt()
@@ -802,22 +795,21 @@ def budgeted(
     budget: float,
     log: Path,
     attempt: Callable[[], Ran],
-    timing: Timing = Timing.NORMAL,
 ) -> Ran:
     started = session.host.clock()
     if budget <= 0:
-        told = f"{UNMEASURED}: mutation run budget exhausted"
-        return over(log, seconds=0, told=told, timing=Timing.NORMAL)
+        told = f"{UNMEASURED}: mutation deadline reached"
+        return timed_out(log, seconds=0, told=told)
     opening = measurements.opening_check()
     match found := bounded_attempt(attempt, budget=budget):
         case Err():
             if opening is not None:
                 measurements.ended_check(opening, ending="timeout")
             seconds = session.host.clock() - started
-            told = over_budget(
+            told = timeout_message(
                 round(seconds), budget=ceil(budget), log=str(log)
             )
-            return over(log, seconds=seconds, told=told, timing=timing)
+            return timed_out(log, seconds=seconds, told=told)
         case Ok(value=ran):
             if opening is not None and ran.logged is not None:
                 measurements.ended_check(opening)
@@ -826,11 +818,8 @@ def budgeted(
             assert_never(found)
 
 
-def over(log: Path, *, seconds: float, told: str, timing: Timing) -> Ran:
+def timed_out(log: Path, *, seconds: float, told: str) -> TimedOutRun:
     logged = Logged(log=str(log), seconds=seconds)
-    if timing is Timing.REPORT:
-        noted(log, line=f"{UNMEASURED}: {told}")
-        return FinishedRun(verdict=Verdict(status=Passed()), logged=logged)
     noted(log, line=told)
     return TimedOutRun(
         verdict=Verdict(status=Failed(reason=Reason(text=told))),
@@ -988,62 +977,6 @@ def reported(
     )
 
 
-def overruns(
-    session: Session,
-    *,
-    reached: Reached,
-    ran: Ran,
-) -> OrderedMapping[ScopeName, Reason]:
-    if ran.logged is None:
-        return FrozenOrderedDict()
-    limit = unit_limit(
-        reached.name, kind=reached.kind, budgets=session.run.pins.budgets
-    )
-    count = len(reached.scopes)
-    elapsed = (
-        None
-        if isinstance(reached.checking.units.grain, PerTest)
-        else ran.logged.seconds
-    )
-    return FrozenOrderedDict(
-        (scoped.scope, problem)
-        for scoped in reached.scopes
-        if scoped.scope not in ran.verdict.unrun
-        if (
-            problem := overrun(
-                reached.name,
-                scope=scoped.scope,
-                elapsed=measured_seconds(
-                    scoped.scope,
-                    reported=ran.verdict.duration_by_scope,
-                    elapsed=elapsed,
-                    units=count,
-                ),
-                limit=limit,
-                log=ran.logged.log,
-            )
-        )
-        is not None
-    )
-
-
-def limited(
-    checked: CheckResult,
-    *,
-    exceeded: OrderedMapping[ScopeName, Reason],
-) -> CheckResult:
-    match checked.decision, exceeded.get(checked.scope):
-        case LoggedRun(
-            status=Passed() | Flaky(), logged=logged
-        ), Reason() as reason:
-            return replace(
-                checked,
-                decision=LoggedRun(status=Failed(reason=reason), logged=logged),
-            )
-        case _:
-            return checked
-
-
 def concluded(
     session: Session,
     *,
@@ -1052,21 +985,15 @@ def concluded(
     ran: Ran,
 ) -> State:
     charged = charged_of(state, reached=reached, ran=ran)
-    exceeded = overruns(session, reached=reached, ran=charged)
     results = FrozenList(
-        limited(
-            result(session, reached=reached, ran=charged, scoped=scoped),
-            exceeded=exceeded,
-        )
+        result(session, reached=reached, ran=charged, scoped=scoped)
         for scoped in reached.scopes
     )
     measurements.checked(
-        session.run,
+        kind=reached.kind,
         check=reached.name,
         scopes=reached.scopes,
-        verdict=replace(charged.verdict, status=Failed())
-        if exceeded
-        else charged.verdict,
+        verdict=charged.verdict,
     )
     told = reported(
         session,
@@ -1086,7 +1013,6 @@ def concluded(
             outcome=answers.get(each.scope)
             if isinstance(each.decision, LoggedRun)
             and each.scope not in charged.verdict.unrun
-            and each.scope not in exceeded
             else None,
         )
         for each in results
@@ -1095,9 +1021,7 @@ def concluded(
         told,
         completed=told.completed + completed,
         reached=told.reached + FrozenList((reached,)),
-        audit=reached.audit.result()
-        if reached.audit is not None and not exceeded
-        else None,
+        audit=reached.audit.result() if reached.audit is not None else None,
     )
 
 
@@ -1248,28 +1172,6 @@ def checked(
         )
 
 
-def split_needed(
-    ran: Ran,
-    *,
-    check: Check,
-    limit: int,
-    remaining: float,
-    budget: int,
-) -> bool:
-    match ran, check.run:
-        case TimedOutRun(), _:
-            return remaining > budget
-        case (
-            FinishedRun(
-                logged=Logged(seconds=seconds), verdict=Verdict(status=Passed())
-            ),
-            PerDefinition(mutation_selection=MutationPrecision.SCOPED),
-        ):
-            return seconds > limit and not ran.verdict.duration_by_scope
-        case _:
-            return False
-
-
 def test_shipment(checking: Checking, *, library: Opened | None) -> str | None:
     match checking.units.grain, library:
         case PerCase() | PerTest(), Opened(keys=keys) if (
@@ -1338,9 +1240,6 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=min(budget, remaining),
-        timing=check.options.timing
-        if check.name != MUTATION
-        else Timing.NORMAL,
         log=log_of(attempt.context, name=check.name),
         attempt=partial(
             executed,
@@ -1350,36 +1249,29 @@ def batch_checked(
             chosen=chosen,
         ),
     )
-    if (
-        deadline is not None
-        and len(scopes) > 1
-        and split_needed(
-            ran,
-            check=check,
-            limit=session.run.pins.budgets.mutation,
-            remaining=remaining,
-            budget=budget,
-        )
-    ):
-        measurements.checked(
-            session.run,
-            check=check.name,
-            scopes=scopes,
-            verdict=ran.verdict,
-        )
-        middle = len(scopes) // 2
-        first = batch_checked(
-            state,
-            FrozenList(scopes[:middle]),
-            session=session,
-            batching=batching,
-        )
-        return batch_checked(
-            first,
-            FrozenList(scopes[middle:]),
-            session=session,
-            batching=batching,
-        )
+    match ran:
+        case TimedOutRun() if len(scopes) > 1 and remaining > budget:
+            measurements.checked(
+                kind="check",
+                check=check.name,
+                scopes=scopes,
+                verdict=ran.verdict,
+            )
+            middle = len(scopes) // 2
+            first = batch_checked(
+                state,
+                FrozenList(scopes[:middle]),
+                session=session,
+                batching=batching,
+            )
+            return batch_checked(
+                first,
+                FrozenList(scopes[middle:]),
+                session=session,
+                batching=batching,
+            )
+        case _:
+            pass
     reached = Reached(
         name=check.name,
         checking=batching.checking,
@@ -1545,6 +1437,7 @@ def through(session: Session, *, state: State) -> State:
     return measurements.traced(
         partial(executed_checks, session, state=state),
         run=session.run,
+        repo=session.repo,
         status_of=state_status,
     )
 

@@ -8,7 +8,6 @@ from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
-from checks.base.pins import is_pin
 from checks.plan.tools import CachePlatform, Tool, at_pin, cache_parts, mismatch
 from checks.runtime.installed_tools import read_pins
 
@@ -95,47 +94,11 @@ def test_the_lock_owns_import_linter() -> None:
     assert ok(read_pins(STANDARDS)).IMPORT_LINTER == "2.17"
 
 
-def test_common_budgets_are_read_from_the_shipped_policy(
-    tmp_path: Path,
-) -> None:
-    files = pin_files()
-    checks = files.get("checks.toml", "").replace(
-        "mutation = 120", "mutation = 73"
-    )
-    write(
-        tmp_path, files=FrozenOrderedDict.of({**files, "checks.toml": checks})
-    )
+def test_shipped_tools_resolve_the_complete_set_of_pins(tmp_path: Path) -> None:
+    write(tmp_path, files=pin_files())
     pins = ok(read_pins(tmp_path))
-    assert pins.budgets.mutation == 73
-    assert pins.budgets.gate == 300
-    assert not is_pin("budgets")
     assert pins.versions() == PINS.versions()
-
-
-@pytest.mark.parametrize(
-    "assignment",
-    FrozenList((
-        "",
-        "fast = false",
-        "fast = 0",
-        "fast = -1",
-        "fast = 1.1",
-        'fast = "5"',
-        "extra = 3",
-    )),
-)
-def test_shipped_budgets_require_positive_integers(
-    tmp_path: Path,
-    assignment: str,
-) -> None:
-    files = pin_files()
-    checks = files.get("checks.toml", "").replace("fast = 180", assignment)
-    write(
-        tmp_path, files=FrozenOrderedDict.of({**files, "checks.toml": checks})
-    )
-    found = read_pins(tmp_path)
-    assert isinstance(found, Err)
-    assert "budgets" in found.error.message
+    assert pins.installs == PINS.installs
 
 
 def test_a_standalone_tool_cannot_duplicate_a_lock_pin(tmp_path: Path) -> None:

@@ -9,7 +9,7 @@ from std.collections import FrozenList
 from std.result import Err, Ok, catching
 lazy from std.collections import OrderedSequence
 
-from checks.plan.budget import OverBudgetError
+from checks.plan.budget import CheckTimeoutError
 
 
 class Child(Protocol):
@@ -36,9 +36,9 @@ def killed_descendants(*, find: Descendants | None = None) -> Iterator[int]:
 def ended(*_: object, find: Descendants | None) -> None:
     match result := killed_descendants(find=find):
         case Ok(pids):
-            raise OverBudgetError(ended=FrozenList(pids))
+            raise CheckTimeoutError(ended=FrozenList(pids))
         case Err(failure):
-            raise OverBudgetError(ended=FrozenList()) from failure
+            raise CheckTimeoutError(ended=FrozenList()) from failure
         case _:
             assert_never(result)
 

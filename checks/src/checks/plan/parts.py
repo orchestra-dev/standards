@@ -253,12 +253,6 @@ def coverage(
     )
 
 
-RERUN: Final = (
-    "checks verify: a check has no pass; fix: run `checks run` on this tree"
-    " and push"
-)
-
-
 def failures(
     mode: Mode,
     *,
@@ -268,4 +262,4 @@ def failures(
     if not failed:
         return FrozenList()
     told = f"checks {mode}: failed in {', '.join(failed)}"
-    return FrozenList((told, *((RERUN,) if mode == "verify" else ())))
+    return FrozenList((told,))

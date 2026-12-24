@@ -36,7 +36,6 @@ from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
 from checks.languages.documentation import generate
 from checks.languages.judging import exceptions_at, parent_exceptions_at
-from checks.plan.budget import total_time
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import CommandMode, Context, Mode
 from checks.plan.host import Shell
@@ -48,6 +47,7 @@ from checks.runtime import (
     baselines,
     briefs,
     exploration,
+    measurements,
     notes,
     options,
     queue_evidence,
@@ -427,6 +427,25 @@ def every(
     mode: CommandMode,
     given: OrderedSequence[str],
 ) -> int:
+    started = shell.clock()
+    status = run_parts(shell, mode=mode, given=given)
+    if mode != "verify":
+        report_total(
+            shell,
+            mode=mode,
+            started=started,
+            status=status,
+            scope="parts" if given else shell.run_scope,
+        )
+    return status
+
+
+def run_parts(
+    shell: Shell,
+    *,
+    mode: CommandMode,
+    given: OrderedSequence[str],
+) -> int:
     ledger = receipts.runs(shell) if mode == "run" else None
     before = ledger.start() if ledger is not None else None
     placed = (
@@ -480,11 +499,14 @@ def report_total(
     *,
     mode: Mode,
     started: float,
-    pins: Pins,
+    status: int,
+    scope: str,
 ) -> None:
     elapsed = shell.clock() - started
-    text = total_time(elapsed, target=pins.budgets.gate)
-    _ = shell.tell(f"checks {mode}: {text}\n")
+    _ = shell.tell(f"checks {mode}: {elapsed:.2f}s elapsed\n")
+    measurements.elapsed(
+        shell, mode=mode, scope=scope, seconds=elapsed, status=status
+    )
 
 
 def concluded(
@@ -513,7 +535,6 @@ def all_checked(
     mode: CommandMode,
     parts: OrderedSequence[Part],
 ) -> int:
-    started = shell.clock()
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
@@ -549,14 +570,11 @@ def all_checked(
         tools=shell.tools,
         tell=shell.tell,
     )
-    status = synced(
+    return synced(
         remote,
         launch=launch,
         share=Sharing.ALLOWED if share else Sharing.LOCAL_ONLY,
     )
-    if mode != "verify":
-        report_total(shell, mode=mode, started=started, pins=pins)
-    return status
 
 
 @do
@@ -730,7 +748,9 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
     )
     status = proof_checked(shell, parts=parts, mode=mode, pins=pins)
     if mode is ProofMode.QUEUE:
-        report_total(shell, mode="queue", started=started, pins=pins)
+        report_total(
+            shell, mode="queue", started=started, status=status, scope="full"
+        )
     return status
 
 

@@ -10,6 +10,8 @@ Lanes coordinate through librarian's holds. `.mcp.json` gives each session the l
 
 ## Merge queue
 
-Run `checks run` and then `checks verify` before committing. Ordinary verification reads eligible outcomes and the receipt for fresh executions from the last full run on that exact checkout. Every new run executes units that require fresh evidence.
+Workers run focused tests for their changes and affected callers. The build leader verifies the integrated commit once in the checkout used for review. Start with `checks verify`. If evidence is missing, run `checks run` in that checkout and verify again. Join any run already covering those inputs. Let Librarian determine which outcomes and receipts still apply.
+
+Keep the verdict and timing of every completed check. Investigate failures, timeouts and incomplete evidence before retrying.
 
 Under [#974](https://github.com/orchestra-dev/standards/issues/974), the GitHub merge group uses `checks verify --reuse-proof` with read-only repository access. It rechecks eligibility and executes every unit missing evidence. After landing, trusted retention checks the successful run, attempt, Git tree, artifact digest and plan. It publishes eligible passes and passes the receipt for fresh executions directly to verification of that main push.

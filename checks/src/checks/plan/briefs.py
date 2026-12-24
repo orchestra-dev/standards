@@ -8,11 +8,11 @@ from std.schema import Malformed
 IssueId = NewType("IssueId", str)
 type Role = Literal["integrator", "worker"]
 
-TEMPLATE: Final = "1"
+TEMPLATE: Final = "2"
 REQUIRED: Final = FrozenList(("Deletion target", "Acceptance"))
-STANDING: Final = """Run narrow checks for the units your change touches. Leave the full gate and the complete replay, witness and fault runs to landing.
+STANDING: Final = """Run narrow checks for the units you change and their affected callers. Keep the checkout and its Librarian evidence together.
 
-Keep the accepted limits and baselines. Report a regression with the failing unit and its inputs. Do not raise a limit to pass the check.
+Report regressions with the affected unit, inputs and elapsed time.
 
 Stop at push. Report the branch, commit, checks and any unresolved failures. The coordinator handles the merge queue and CI."""
 
@@ -89,7 +89,7 @@ def required(ticket: Ticket, *, name: str) -> bool:
 
 def scope(role: Role) -> str:
     return (
-        "Integrate the assigned changes and verify their shared boundaries. Report what was deleted against the target."
+        "Integrate the assigned changes. Run `checks verify` on the final revision. If evidence is missing, run `checks run` in that checkout and verify again. Report what you removed."
         if role == "integrator"
         else "Change only the assigned units. Report the checks you ran and what you removed against the target."
     )

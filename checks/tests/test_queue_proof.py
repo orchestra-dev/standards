@@ -162,9 +162,9 @@ def with_elapsed_time(supplied: Shell) -> Shell:
     return replace(supplied, clock=clock)
 
 
-def assert_above_target(output: str, *, mode: str) -> None:
+def assert_elapsed(output: str, *, mode: str) -> None:
     assert output.count(f"checks {mode}:") == 1
-    assert "above the 300s target (report only)" in output
+    assert output.rstrip().endswith("s elapsed")
 
 
 @pytest.mark.parametrize("status", FrozenList((0, 1)))
@@ -178,7 +178,7 @@ def test_queue_runs_only_the_units_with_changed_keys(
         origin_for(fresh).references.delete(ref)
     initial = delta_fixture(fresh, status=status)
     assert commanded(with_elapsed_time(initial), given=("run",)) == 0
-    assert_above_target(capsys.readouterr().err, mode="run")
+    assert_elapsed(capsys.readouterr().err, mode="run")
     calls = tmp_path / "calls"
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
@@ -205,7 +205,7 @@ def test_queue_runs_only_the_units_with_changed_keys(
         == status
     )
     assert calls.read_text(encoding="utf-8") == "quick\ntest\ntest\n"
-    assert_above_target(capsys.readouterr().err, mode="queue")
+    assert_elapsed(capsys.readouterr().err, mode="queue")
     assert remote_refs(fresh) == before
     if status == 0:
         assert any(
