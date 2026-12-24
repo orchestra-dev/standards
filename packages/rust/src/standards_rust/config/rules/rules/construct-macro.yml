@@ -2,7 +2,7 @@ id: construct-macro
 language: rust
 severity: error
 message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`"
+note: "Call a function. Use a `Result` to report a failure. For manual review of a test pattern in `let … else`, require a single standard `panic!` as the entire alternative. Its literal template can identify the failing input by one authored integer ordinal using ordinary `Display`. Require compiler proof across all owning targets that the code is test-only, the macro is standard, the ordinal comes from the authored input, and the success binding is used solely in assertions. Keep checking unused bindings, observed values, extra arguments, custom formatting, shadow macros and additional work."
 metadata:
   topic: functions
 rule:

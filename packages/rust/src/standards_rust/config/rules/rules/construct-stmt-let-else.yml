@@ -2,7 +2,7 @@ id: construct-stmt-let-else
 language: rust
 severity: error
 message: "the else block does more or less than return one value"
-note: "use a single `return value` for a guard and a `match` for other branches"
+note: "Use a single `return value` for a guard and a `match` for other branches. For manual review of a checked test pattern, verify in every owning target that the alternative is a single standard `panic!` and the code runs only in tests. Require a literal template with one authored integer ordinal using ordinary `Display`. Trace the ordinal to the input and the success binding to its uses in assertions. Keep checking missing proof, unused bindings, other uses, observed values, formatting options, shadow macros and additional work."
 metadata:
   topic: control-flow
 rule:
