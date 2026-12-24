@@ -2,7 +2,7 @@ id: construct-expr-return
 language: rust
 severity: error
 message: "a `return` outside a single-value let-else guard"
-note: "end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`"
+note: "End with the value, propagate with `?`, or use a guard with `let … else`. For manual review of a sequential guard, require fresh compiler evidence for the same callable, guard and return in every owning build. Verify at least two distinct operations after the guard with the same resolved identities, types and order in every build. Count only substantive work. Allow extra operations only at explicit `#[cfg(test)]` sites. Keep checking changed calls, a single tail, work confined to tests, and incomplete or conflicting evidence."
 metadata:
   topic: control-flow
 rule:
