@@ -2,7 +2,7 @@ id: construct-item-impl-type
 language: rust
 severity: error
 message: "an associated type in an impl, which callers reach only through the trait"
-note: "implement a trait without associated types, or write the methods on an inherent impl"
+note: "prefer inherent methods when no trait contract is needed. For an existing trait impl, retain an associated type only when the resolved member has no trait default or inherited implementation and must be defined for this impl in every owning build profile. Review the trait design and impl separately. Defaulted overrides and inherent associated types remain checked."
 metadata:
   topic: types
 rule:

@@ -108,7 +108,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - call the named fn of ours directly in place of the parameter the bound constrains, and pass it owned values (`construct-generics-hrtb`)
 - take the concrete type in place of the bounded parameter, `fn show(value: Code)`, so no bound is needed (`construct-generics-where`)
 - drop the `= value` and map the variant to its value in a `match` (`construct-item-enum-discriminant`)
-- implement a trait without associated types, or write the methods on an inherent impl (`construct-item-impl-type`)
+- prefer inherent methods when no trait contract is needed. For an existing trait impl, retain an associated type only when the resolved member has no trait default or inherited implementation and must be defined for this impl in every owning build profile. Review the trait design and impl separately. Defaulted overrides and inherent associated types remain checked. (`construct-item-impl-type`)
 - implement only traits that are safe to implement (`construct-item-impl-unsafe`)
 - name the fields in a struct with named fields; a struct of one unnamed field, a newtype, stays allowed (`construct-item-struct-tuple`)
 - make it a variant of an enum of ours, or a struct with named fields (`construct-item-struct-unit`)
