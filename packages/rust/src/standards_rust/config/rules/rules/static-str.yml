@@ -2,7 +2,7 @@ id: static-str
 language: rust
 severity: error
 message: "`&'static str` is written here, outside a row struct that a `const` table holds"
-note: "take a `&str` from the caller, return an owned `String`, or name the cases in an enum; `&'static str` stays only as a field of a struct that is the row type of a `const` table beside it, `const DEVICES: &[Row]`, and is built nowhere but in that table. A row then says everything about one item, where an enum would need one `match` per column."
+note: "Take a `&str` from the caller, return an owned `String`, or name the cases in an enum. A row of a `const` table may store a literal label when the row type is declared beside the table and constructed only there. Each row keeps the fields of one item together. In manual review, trace a returned `&'static str` to a unique literal in an immutable constant registry. Only review its storage, private constructor input, checked lookup and direct forwarding by the typed key. Verify every construction path and owning profile. Reject duplicates and counts outside the key range. Check both lookup directions and declaration order at the first, last and invalid keys. Show why the label must outlive a local registry copy. Keep runtime, interned or leaked strings, arbitrary inputs, mutable tables, ordinary stored borrows and unproved key mappings under the rule. Keep the finding when evidence is missing, stale or inconsistent."
 metadata:
   topic: text
 utils:
