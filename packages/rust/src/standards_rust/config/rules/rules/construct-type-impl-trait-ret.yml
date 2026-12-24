@@ -2,7 +2,7 @@ id: construct-type-impl-trait-ret
 language: rust
 severity: error
 message: "an `impl Trait` in a return type, which hides the type the function returns"
-note: "return the concrete type"
+note: "Return the concrete type when it can be named. In manual review, keep `impl Iterator<Item = Row>` when the compiler confirms a standard iterator adapter holds an unnameable closure or function item in a callback slot in every owning profile. Avoid introducing a function pointer or allocation to spell the return type. Check nameable iterators, custom adapters and extra behavioral bounds separately."
 metadata:
   topic: types
 rule:
