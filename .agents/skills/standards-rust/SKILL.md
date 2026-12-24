@@ -9,7 +9,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Naming
 
-- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. (`bool-literal`)
+- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. A binary format can require a direct false literal in the Serde Serializer::is_human_readable or Deserializer::is_human_readable trait slot. Review the resolved definition, authenticated Serde dependency, and every owning compiler profile for that case. Keep the finding until that evidence is complete. (`bool-literal`)
 - name the value in a `const` item (`construct-expr-const-block`)
 - bind the value with `let _ =`, or name it (`construct-expr-infer`)
 - discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)

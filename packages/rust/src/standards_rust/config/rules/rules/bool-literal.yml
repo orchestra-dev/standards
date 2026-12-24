@@ -2,7 +2,7 @@ id: bool-literal
 language: rust
 severity: error
 message: "`true` or `false` stands here as a bare flag"
-note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`."
+note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. A binary format can require a direct false literal in the Serde Serializer::is_human_readable or Deserializer::is_human_readable trait slot. Review the resolved definition, authenticated Serde dependency, and every owning compiler profile for that case. Keep the finding until that evidence is complete."
 metadata:
   topic: naming
 rule:
