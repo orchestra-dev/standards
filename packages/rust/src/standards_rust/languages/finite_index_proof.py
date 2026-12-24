@@ -20,6 +20,7 @@ from standards_rust.rules.resolved import Diagnostic, Report, Site, Target
 
 INDEX: Final = "construct-expr-index"
 PROOF: Final = "finite-native-index-proof"
+MAX_DIGITS: Final = 20
 type Digests = OrderedMapping[PurePosixPath, str]
 
 
@@ -30,10 +31,14 @@ class Coverage(NamedTuple):
     candidates: OrderedMapping[Site, FrozenList[Diagnostic]]
 
 
+def location(entry: Diagnostic) -> Site:
+    return entry.site
+
+
 def covered(report: Report) -> Coverage:
     candidates = grouped(
-        (entry for entry in report.findings if entry.rule in (INDEX, PROOF)),
-        by=lambda entry: entry.site,
+        (entry for entry in report.findings if entry.rule in {INDEX, PROOF}),
+        by=location,
     )
     return Coverage(
         target=report.target,
@@ -58,26 +63,24 @@ def claim(profile: Coverage, site: Site) -> Diagnostic | None:
             return None
 
 
+def decimal(text: str) -> bool:
+    return 1 <= len(text) <= MAX_DIGITS and text.isascii() and text.isdecimal()
+
+
 def admitted(message: str, *, digest: str) -> bool:
     match message.split("|"):
-        case [stamp, producer, access, largest, width] if stamp == digest:
-            pass
+        case [stamp, producer, access, largest, width] if (
+            stamp == digest and decimal(largest) and decimal(width)
+        ):
+            limit = int(largest)
+            extent = int(width)
         case _:
             return False
-    if not all(
-        1 <= len(n) <= 20 and n.isascii() and n.isdecimal()
-        for n in (largest, width)
-    ):
-        return False
-    limit = int(largest)
-    extent = int(width)
-    if extent > 2**64 - 1:
-        return False
     match (producer, access):
         case ("map" | "find" | "loop", "scalar"):
-            return limit < extent
+            return limit < extent <= 2**64 - 1
         case ("loop", "prefix"):
-            return limit <= extent
+            return limit <= extent <= 2**64 - 1
         case _:
             return False
 
@@ -107,7 +110,9 @@ def unanimous(
 
 
 def confirmed(
-    reports: OrderedSequence[Report], *, digests: Digests
+    reports: OrderedSequence[Report],
+    *,
+    digests: Digests,
 ) -> OrderedSet[Site]:
     if not digests:
         return FrozenOrderedSet()
@@ -140,7 +145,8 @@ def current_digest(path: Path) -> Steps[str | None, OSError]:
 
 @do
 def unchanged(
-    path: PurePosixPath, text: str
+    path: PurePosixPath,
+    text: str,
 ) -> Steps[tuple[PurePosixPath, str | None], Never]:
     expected = "sha256=" + sha256(text.encode()).hexdigest()
     actual = yield from current_digest(Path(path)).merged()

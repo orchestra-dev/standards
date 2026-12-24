@@ -1,67 +1,11 @@
 from dataclasses import replace
-from hashlib import sha256
-from pathlib import Path, PurePosixPath
-from typing import Final
+from pathlib import PurePosixPath
 
-from checks.base.ast_grep import Match
-from checks.base.items import UNNAMED
-from std import runtime
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_rust.languages import finite_index_proof
-from standards_rust.languages.resolved_rules import adjusted, current_policy
-from standards_rust.rules.resolved import (
-    Diagnostic,
-    Report,
-    Site,
-    Target,
-    TargetKind,
-)
-
-SOURCE: Final = "fn sample(a: [u8; 2], k: usize) -> u8 { a[k] }\n"
-DIGEST: Final = "sha256=" + sha256(SOURCE.encode()).hexdigest()
-
-
-def index_at(path: PurePosixPath) -> Site:
-    first = SOURCE.index("a[k]")
-    return Site(
-        path=path,
-        line=1,
-        column=first + 1,
-        byte_column=first,
-        end_line=1,
-        end_column=first + 5,
-        end_byte_column=first + 4,
-    )
-
-
-def evidence(site: Site, *, profile: TargetKind) -> Report:
-    fallback = Diagnostic(
-        site=site,
-        rule=finite_index_proof.INDEX,
-        owner="sample",
-        message="partial",
-    )
-    proof = Diagnostic(
-        site=site,
-        rule=finite_index_proof.PROOF,
-        owner="sample",
-        message=f"{DIGEST}|map|scalar|1|2",
-    )
-    return Report(
-        target=Target(
-            manifest=site.path.parent / "Cargo.toml",
-            source=site.path,
-            profile=profile,
-            features=FrozenList(),
-        ),
-        package="sample",
-        platform="native",
-        files=FrozenList((site.path,)),
-        findings=FrozenList((fallback, proof)),
-        allowed_macros=FrozenList(),
-    )
+from standards_rust.rules.resolved import TargetKind
+from tests.index_reports import DIGEST, evidence, index_at
 
 
 def test_finite_index_requires_exact_unanimous_current_facts() -> None:
@@ -70,9 +14,9 @@ def test_finite_index_requires_exact_unanimous_current_facts() -> None:
     test = evidence(site, profile=TargetKind.TEST)
     digests = FrozenOrderedDict(((site.path, DIGEST),))
     fallback, proof = test.findings
-    assert set(
-        finite_index_proof.confirmed(FrozenList((build, test)), digests=digests)
-    ) == {site}
+    profiles = FrozenList((build, test))
+    expected = FrozenOrderedSet((site,))
+    assert finite_index_proof.confirmed(profiles, digests=digests) == expected
 
     invalid = (
         FrozenList((fallback,)),
@@ -102,41 +46,24 @@ def test_finite_index_requires_exact_unanimous_current_facts() -> None:
     )
 
 
-def test_finite_index_keeps_other_checks_and_rejects_changed_source(
-    tmp_path: Path,
-) -> None:
-    file = tmp_path / "lib.rs"
-    _ = file.write_text(SOURCE)
-    site = index_at(PurePosixPath(file))
-    report = evidence(site, profile=TargetKind.BUILD)
-    project = PurePosixPath(tmp_path)
-    unrelated = Match(
-        path=PurePosixPath("lib.rs"),
-        line=1,
-        column=0,
-        rule="field-position",
-        message="name the position",
-        item=UNNAMED,
-    )
-    rows = FrozenList((unrelated,))
-    fresh = adjusted(
-        rows,
-        reports=FrozenList((report,)),
-        project=project,
-        codecs=FrozenList(),
-        index_digests=FrozenOrderedDict(((site.path, DIGEST),)),
-    )
-    assert fresh == rows
-    policy = current_policy(
-        FrozenList((report,)),
-        project=project,
-        codecs=FrozenList(),
-        sources=FrozenOrderedDict(((site.path, SOURCE),)),
-    )
-    _ = file.write_text(SOURCE + "\n")
-    changed = policy > runtime.run(core_limit=1)
-    assert isinstance(changed, Ok)
-    assert {row.rule for row in changed.value.adjusted(rows)} == {
-        unrelated.rule,
-        finite_index_proof.INDEX,
-    }
+def test_native_bounds_require_exact_valid_decimal_endpoints() -> None:
+    for proof in (
+        "loop|prefix|2|2",
+        "map|scalar|0|1",
+        "find|scalar|9|10",
+        "loop|scalar|18446744073709551614|18446744073709551615",
+    ):
+        assert finite_index_proof.admitted(f"{DIGEST}|{proof}", digest=DIGEST)
+    for proof in (
+        "loop|scalar|2|2",
+        "loop|prefix|3|2",
+        "find|prefix|1|2",
+        "map|scalar|-1|2",
+        "loop|scalar|0|18446744073709551616",
+        "loop|scalar|0|100000000000000000000",
+        "map|scalar|\u0660|1",
+        "map|scalar||1",
+    ):
+        assert not finite_index_proof.admitted(
+            f"{DIGEST}|{proof}", digest=DIGEST
+        )
