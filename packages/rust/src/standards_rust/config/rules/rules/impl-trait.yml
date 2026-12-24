@@ -2,7 +2,7 @@ id: impl-trait
 language: rust
 severity: error
 message: "this impl of a trait other than `Drop`, `Debug` or `Default` puts behaviour behind a trait method, so a call through the trait doesn't show which code runs"
-note: "Prefer an inherent method or a free function. Derive serialization and error traits. Standard Add and Sub can express total operations on concrete local domain operands. For a reviewed `receiver-owned-trait` exception, name the receiving crate, production implementation and dependency it keeps out. Test doubles alone do not qualify."
+note: "Prefer an inherent method or a free function. Derive serialization and error traits. Standard Add and Sub can express total operations on concrete local domain operands. For a reviewed `receiver-owned-trait` exception, name the receiving crate, production implementation and dependency it keeps out. Test doubles alone do not qualify. Consider manual review when the compiler selects the standard From implementation for ? to wrap a narrow read error in a single variant of a private protocol error. Require the full typed payload and failure reason to survive unchanged and keep the input API as narrow as before. A conversion that rebuilds the error from display text or accepts an ordinary forwarded argument does not qualify."
 metadata:
   topic: types
 rule:
