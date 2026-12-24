@@ -5,11 +5,29 @@ message: "this assignment changes something other than a field of `self` in a `&
 note: "bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log."
 metadata:
   topic: immutability
-rule:
-  any:
-    - kind: assignment_expression
-    - kind: compound_assignment_expr
-  not:
+utils:
+  incomplete:
+    has:
+      stopBy: end
+      any:
+        - kind: ERROR
+        - regex: '^$'
+  wildcard-discard:
+    kind: assignment_expression
+    all:
+      - has: { field: left, kind: identifier, regex: '^_$' }
+      - has: { field: right, regex: '\S' }
+    not: { matches: incomplete }
+  inclusive-slice:
+    kind: assignment_expression
+    regex: '^\.\.='
+    all:
+      - has: { field: left, kind: range_expression, regex: '^\.\.$' }
+      - has: { field: right, regex: '\S' }
+      - inside:
+          kind: index_expression
+          not: { matches: incomplete }
+  receiver-field:
     all:
       - has:
           field: left
@@ -21,3 +39,12 @@ rule:
           has:
             field: parameters
             has: { kind: self_parameter, regex: '^&\s*(''\w+\s+)?mut\b' }
+rule:
+  any:
+    - kind: assignment_expression
+    - kind: compound_assignment_expr
+  not:
+    any:
+      - matches: receiver-field
+      - matches: wildcard-discard
+      - matches: inclusive-slice

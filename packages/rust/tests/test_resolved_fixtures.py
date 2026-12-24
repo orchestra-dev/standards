@@ -38,17 +38,30 @@ def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
         tmp_path,
         source=(
             "use std::mem::drop as discard;\n"
-            "type Input = Result<u32, u32>;\n"
+            "type Input = std::result::Result<u32, u32>;\n"
             "pub fn direct(input: Input) -> u32 { Input::unwrap_or_default(input) }\n"
             "pub fn intermediate(input: Input) -> u32 {\n"
             "    let value = Input::ok(input);\n"
             "    value.unwrap_or_default()\n"
             "}\n"
-            "pub fn callback(input: Input) -> Result<(), u32> { input.map(discard) }\n"
+            "pub fn callback(input: Input) -> std::result::Result<(), u32> { input.map(discard) }\n"
             "pub fn local(drop: u32) -> u32 { std::convert::identity(drop) }\n"
             "pub fn release(value: String) { discard(value); }\n"
             "pub fn optional(value: Option<u32>) -> u32 { value.unwrap_or_default() }\n"
             "pub fn checked(input: Input) -> Input { Ok(input?) }\n"
+            "pub struct Picture;\n"
+            "pub enum Result { Err(u8) }\n"
+            "fn fallible() -> Input { Err(1) }\n"
+            "pub fn discard_result() { _ = fallible(); }\n"
+            "pub fn discard_alias(value: Input) { _ = value; }\n"
+            "pub fn discard_core() { _ = ::core::result::Result::<(), u8>::Err(1); }\n"
+            "pub fn discard_success() -> Input { _ = fallible()?; Ok(0) }\n"
+            "pub fn discard_picture() { _ = Picture; }\n"
+            "pub fn discard_custom() { _ = Result::Err(1); }\n"
+            "pub fn discard_binding() { let _ = fallible(); }\n"
+            "pub fn discard_tuple() { (_,) = (fallible(),); }\n"
+            "pub fn discard_nested() { _ = { _ = fallible(); Picture }; }\n"
+            "pub fn discard_regrouped() { (_) = fallible(); }\n"
         ),
     )
     verdict = compiler_verdict(tmp_path)
@@ -58,6 +71,10 @@ def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
         ("discarded-result-error", 3),
         ("discarded-result-error", 6),
         ("drop-fn", 8),
+        ("discarded-result-error", 16),
+        ("discarded-result-error", 17),
+        ("discarded-result-error", 18),
+        ("discarded-result-error", 24),
     ))
 
 

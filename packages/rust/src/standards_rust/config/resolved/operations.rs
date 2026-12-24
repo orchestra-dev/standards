@@ -1,4 +1,4 @@
-use rustc_hir::{Expr, ExprKind};
+use rustc_hir::{Expr, ExprKind, LetStmt, LocalSource, PatKind};
 use rustc_middle::ty;
 use rustc_span::{
     Symbol,
@@ -7,6 +7,26 @@ use rustc_span::{
 };
 
 use crate::analysis::{Body, Call};
+
+pub(crate) fn discard<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    local: &'tcx LetStmt<'tcx>,
+) {
+    if matches!(local.source, LocalSource::AssignDesugar)
+        && matches!(local.pat.kind, PatKind::Wild)
+        && !local.span.from_expansion()
+        && local.pat.span.lo() == local.span.lo()
+        && let Some(value) = local.init
+        && let ty::Adt(adt, _) = body.ty(value).kind()
+        && body.analysis.tcx.is_diagnostic_item(sym::Result, adt.did())
+    {
+        body.record(
+            local.pat.span,
+            "discarded-result-error",
+            "this assignment discards a Result. Propagate it with `?` or handle `Err(error)` explicitly and return a named failure".into(),
+        );
+    }
+}
 
 pub(crate) fn inspect<'tcx>(
     body: &mut Body<'_, 'tcx>,

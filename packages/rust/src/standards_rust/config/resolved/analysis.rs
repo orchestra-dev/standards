@@ -352,6 +352,7 @@ impl<'tcx> Visitor<'tcx> for Bindings<'tcx> {
 
 impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
     fn visit_local(&mut self, local: &'tcx LetStmt<'tcx>) {
+        operations::discard(self, local);
         storage::binding(self, local);
         intravisit::walk_local(self, local);
     }
