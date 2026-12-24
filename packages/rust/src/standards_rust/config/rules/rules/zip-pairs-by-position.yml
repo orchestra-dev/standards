@@ -2,7 +2,7 @@ id: zip-pairs-by-position
 language: rust
 severity: error
 message: "`zip` pairs values by position, so they belong together only by their order"
-note: "Store related values together. The compiler permits `Option::zip` and arrays with the same static length through fresh iterators, copied, cloned and map. Test the intended order independently. For intentional truncation, document the limit in a reviewed exception."
+note: "Store related values together. The compiler permits `Option::zip` and arrays with the same static length through fresh iterators, copied, cloned and map. Test the intended order independently. For intentional truncation, document the limit in a reviewed exception. For manual review of a typed ordinal assigned to each private registry row, verify standard `zip`, native row iteration and a fresh zero-based range in every owning profile. All construction, restore and update paths must keep the row count within the valid ordinals. Test maximum length, excess rejection and exclusion of reserved sentinels. Keep public or growing vectors, independent columns, advanced or custom iterators and unproved ranges under the rule. Keep the finding when evidence is missing, stale or inconsistent."
 metadata:
   topic: collections
 rule:
