@@ -228,6 +228,16 @@ def project_sources(
             yield source
 
 
+def formatters_of(
+    packages: OrderedMapping[Language, Enabled],
+) -> Iterator[Formatter]:
+    return (
+        each.package.formatter
+        for each in packages.values()
+        if each.package.formatter is not None
+    )
+
+
 def taught(
     folder: Path,
     *,
@@ -248,11 +258,7 @@ def taught(
         for language, each in packages.items()
     )
     settings = core_settings(folder, found=packages)
-    formatters = FrozenList(
-        each.package.formatter
-        for each in packages.values()
-        if each.package.formatter is not None
-    )
+    formatters = FrozenList(formatters_of(packages))
     off = disabled(exceptions)
     local = project_rules(folder, paths=paths, found=found)
     return Taught(
@@ -485,12 +491,13 @@ def skills_check(
     loaders: OrderedMapping[str, Loader],
 ) -> Check:
     tools: FrozenList[PinName]
-    match skills_taught(context, loaders=loaders):
+    match exceptions_at(context.project):
         case Err():
             tools = FrozenList()
-        case loaded:
+        case Ok():
+            packages = enabled(context.project, loaders=loaders)
             tools = FrozenList(
-                formatter.pin for formatter in loaded.value.formatters
+                formatter.pin for formatter in formatters_of(packages)
             )
     return Check(
         name=SKILLS_CHECK,

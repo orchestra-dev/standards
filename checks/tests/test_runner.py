@@ -531,6 +531,33 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
 
 
 @defer
+def changing_modes(
+    context: Context,
+    *,
+    selected: OrderedSequence[str],
+) -> Verdict:
+    assert not selected
+    pygit2.Repository(context.project).config.set_multivar(
+        "core.filemode", "^", "false"
+    )
+    return Verdict(status=Passed())
+
+
+def test_changing_file_mode_tracking_during_a_check_invalidates_the_plan(
+    work: Path,
+) -> None:
+    pygit2.Repository(work / "project").config.set_multivar(
+        "core.filemode", "^", "true"
+    )
+    found = run_fake(
+        work, fake=(batch("lint", step=changing_modes), check("format"))
+    )
+    assert found.status == 2
+    assert any("plan changed" in error for error in found.run.errors)
+    assert not recorded(work)
+
+
+@defer
 def editing(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     assert FrozenList(selected) == ("a", "b")
     appended("# edited\n", path=context.project / "a/lib.py")

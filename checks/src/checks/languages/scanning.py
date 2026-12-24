@@ -77,7 +77,7 @@ def rules_in(
         ),
     ))
     return FrozenOrderedDict(
-        (head.get("id"), rule)
+        (head.id, rule)
         for rule in found
         if (head := head_of(text_of(rule))) is not None
     )
@@ -338,7 +338,7 @@ def rules_fixed(
 
 def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
-        (head.get("id"), rule.as_posix())
+        (head.id, rule.as_posix())
         for scan in scans
         for rule in beside(scan.config)
         if (head := head_of(text_of(rule))) is not None
@@ -365,7 +365,7 @@ def applying(
 ) -> OrderedSequence[ProjectRule]:
     suffixes = FrozenOrderedSet(path.suffix for path in files)
     return FrozenList(
-        ProjectRule(path=rule, config=config, id=head.get("id"))
+        ProjectRule(path=rule, config=config, id=head.id)
         for rule, config in foreign_rules(context, scans=scans)
         if (head := head_of(text_at(context.project, path=rule))) is not None
         and writes_in(head, suffixes=suffixes)

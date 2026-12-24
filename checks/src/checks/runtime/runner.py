@@ -1,7 +1,7 @@
 from contextlib import ExitStack, nullcontext
 from dataclasses import field, replace
 from enum import Enum, auto
-from functools import partial, reduce, wraps
+from functools import cached_property, partial, reduce, wraps
 from math import ceil
 from os import pathsep
 from pathlib import Path, PurePosixPath
@@ -369,28 +369,6 @@ def outside_commit(*, root: Path | None, home: Path) -> str | None:
             return None
 
 
-def pinned(
-    tools: OrderedCollection[str],
-    *,
-    session: Session,
-    toolchain: Toolchain,
-) -> FrozenOrderedDict[str, str]:
-    chosen = FrozenList(
-        (str(tool), version)
-        for tool, version in session.run.pins.versions().items()
-        if tool in tools
-    )
-    chain = (
-        (("toolchain", session.declared.toolchain),)
-        if toolchain is Toolchain.PINNED
-        else ()
-    )
-    root = repository_root(session)
-    tracked = root is None or tracks_modes(root)
-    modes = () if tracked else (("filemode", "off"),)
-    return FrozenOrderedDict((*chosen, *chain, *modes))
-
-
 def argument_identity(
     argument: str,
     *,
@@ -438,66 +416,6 @@ def arguments_of(check: Check, *, root: Path | None) -> FrozenList[str]:
             return FrozenList()
 
 
-def checking_of(check: Check, *, session: Session, language: str) -> Checking:
-    standards: Path = session.run.home
-    home = standards.resolve()
-    root = repository_root(session)
-    outside = session.installed_standards
-    revision = (
-        outside if outside is not None else outside_commit(root=root, home=home)
-    )
-    tools = pinned(
-        check.tools, session=session, toolchain=check.options.toolchain
-    )
-    policy = (
-        (("mutation-policy", MUTATION_POLICY),)
-        if check.name == MUTATION
-        else ()
-    )
-    versions = FrozenOrderedDict((*tools.items(), *policy))
-    return Checking(
-        check=check_name(language, check=check.name),
-        units=check.units,
-        execution=session.host.profile,
-        arguments=arguments_of(check, root=root),
-        checkers=check.checkers,
-        version=version_of(versions, outside=revision),
-        shipped=(
-            Shipped(
-                paths=FrozenList(Path(path) for path in check.shipped),
-                home=home,
-                root=root,
-            )
-            if check.shipped
-            else None
-        ),
-        standards_source=ExternalStandards()
-        if revision is not None
-        else RepositoryStandards(),
-        side=check.side,
-        test_inputs=session.test_inputs if check.name == "test" else None,
-    )
-
-
-def command_checking(
-    check: CommandCheck,
-    *,
-    session: Session,
-    language: str,
-) -> Checking:
-    return Checking(
-        check=command_check_name(language, check=check),
-        units=units_of(check),
-        execution=session.host.profile,
-        arguments=FrozenList(argv(check, pins=session.run.pins)),
-        checkers=FrozenList(),
-        version=version_of(
-            pinned(check.tools, session=session, toolchain=Toolchain.SYSTEM),
-            outside=None,
-        ),
-    )
-
-
 def covered(path: PurePosixPath, /, *, files: Files, side: Side | None) -> bool:
     return files.side(path) == side if side is not None else files.holds(path)
 
@@ -537,38 +455,113 @@ def growing_of(
     )
 
 
-def checkings_of(session: Session, *, project: Project) -> Iterator[Checking]:
-    language = project.language
-    yield from (
-        checking_of(check, session=session, language=language)
-        for check in session.declared.checks
-        if not isinstance(check.run, Verdict)
-        and (session.run.selection.mode == "mutate" or check.name != MUTATION)
-    )
+@final
+class Checkings:
+    def __init__(self, session: Session, *, project: Project) -> None:
+        self.session = session
+        self.project = project
+        self.root = repository_root(session)
+        self.versions = session.run.pins.versions()
+        tracked = self.root is None or tracks_modes(self.root)
+        self.modes = () if tracked else (("filemode", "off"),)
 
+    @cached_property
+    def home(self) -> Path:
+        return self.session.run.home.resolve()
 
-def chosen_checkings(
-    session: Session,
-    *,
-    project: Project,
-    every: Iterable[Checking],
-) -> FrozenList[Checking]:
-    language = project.language
-    selection = session.run.selection
-    chosen = FrozenOrderedSet(
-        check_name(language, check=check.name)
-        for check in chosen_checks(selection, checks=session.declared.checks)
-    )
-    return FrozenList((
-        *(each for each in every if each.check in chosen),
-        *(
-            command_checking(check, session=session, language=language)
-            for check in chosen_command_checks(
-                selection,
-                command_checks=project.command_checks.entries,
-            )
-        ),
-    ))
+    @cached_property
+    def revision(self) -> str | None:
+        installed = self.session.installed_standards
+        if installed is not None:
+            return installed
+        return outside_commit(root=self.root, home=self.home)
+
+    def pinned(
+        self,
+        tools: OrderedCollection[str],
+        *,
+        toolchain: Toolchain,
+    ) -> FrozenOrderedDict[str, str]:
+        chosen = FrozenList(
+            (str(tool), version)
+            for tool, version in self.versions.items()
+            if tool in tools
+        )
+        chain = (
+            (("toolchain", self.session.declared.toolchain),)
+            if toolchain is Toolchain.PINNED
+            else ()
+        )
+        return FrozenOrderedDict((*chosen, *chain, *self.modes))
+
+    def check(self, check: Check) -> Checking:
+        tools = self.pinned(check.tools, toolchain=check.options.toolchain)
+        policy = (
+            (("mutation-policy", MUTATION_POLICY),)
+            if check.name == MUTATION
+            else ()
+        )
+        versions = FrozenOrderedDict((*tools.items(), *policy))
+        return Checking(
+            check=check_name(self.project.language, check=check.name),
+            units=check.units,
+            execution=self.session.host.profile,
+            arguments=arguments_of(check, root=self.root),
+            checkers=check.checkers,
+            version=version_of(versions, outside=self.revision),
+            shipped=(
+                Shipped(
+                    paths=FrozenList(Path(path) for path in check.shipped),
+                    home=self.home,
+                    root=self.root,
+                )
+                if check.shipped
+                else None
+            ),
+            standards_source=ExternalStandards()
+            if self.revision is not None
+            else RepositoryStandards(),
+            side=check.side,
+            test_inputs=self.session.test_inputs
+            if check.name == "test"
+            else None,
+        )
+
+    def command(self, check: CommandCheck) -> Checking:
+        tools = self.pinned(check.tools, toolchain=Toolchain.SYSTEM)
+        return Checking(
+            check=command_check_name(self.project.language, check=check),
+            units=units_of(check),
+            execution=self.session.host.profile,
+            arguments=FrozenList(argv(check, pins=self.session.run.pins)),
+            checkers=FrozenList(),
+            version=version_of(tools, outside=None),
+        )
+
+    def offered(self) -> Iterator[Checking]:
+        mode = self.session.run.selection.mode
+        yield from (
+            self.check(check)
+            for check in self.session.declared.checks
+            if not isinstance(check.run, Verdict)
+            and (mode == "mutate" or check.name != MUTATION)
+        )
+
+    def chosen(self, every: Iterable[Checking]) -> FrozenList[Checking]:
+        selection = self.session.run.selection
+        checks = self.session.declared.checks
+        names = FrozenOrderedSet(
+            check_name(self.project.language, check=check.name)
+            for check in chosen_checks(selection, checks=checks)
+        )
+        commands = chosen_command_checks(
+            selection,
+            command_checks=self.project.command_checks.entries,
+        )
+        return FrozenList((
+            *(each for each in every if each.check in names),
+            *(self.command(check) for check in commands),
+        ))
 
 
 def log_of(context: Context, *, name: str) -> Path:
@@ -1220,13 +1213,12 @@ def checked(
     if session.run.selection.mode == "queue" and state.errors:
         return state
     check = planned.declared
-    checking = checking_of(
-        check, session=session, language=state.project.language
-    )
     told = reported(session, state=state, results=planned.results)
     scopes = planned.scopes
     if not scopes:
         return told
+    checkings = Checkings(session, project=state.project)
+    checking = checkings.check(check)
     claim = (
         workers(session.run.environment).expand()
         if check.options.jobs is JobAllocation.SHARED
@@ -1490,15 +1482,12 @@ def command_checked(
     ):
         return state
     project = state.project
-    checking = command_checking(
-        check,
-        session=session,
-        language=project.language,
-    )
     told = reported(session, state=state, results=planned.results)
     scopes = planned.scopes
     if not scopes:
         return told
+    checkings = Checkings(session, project=project)
+    checking = checkings.command(check)
     command = pinned_command(session.host, context=project.context, check=check)
     budget = budget_of(
         told.lasted.get(check.name), ceiling=session.host.ceiling
@@ -1841,8 +1830,9 @@ def inputs_of(
     library: Opened,
     declarations: OrderedMapping[str, Declaration],
 ) -> Requests:
-    every = FrozenList(checkings_of(session, project=project))
-    selected = chosen_checkings(session, project=project, every=every)
+    checkings = Checkings(session, project=project)
+    every = FrozenList(checkings.offered())
+    selected = checkings.chosen(every)
     chosen = requests(
         selected,
         growing=growing_of(session, library=library, checkings=every),
@@ -2044,9 +2034,10 @@ def aggregate_mutations(
     mutation = replace(
         session, run=replace(session.run, selection=selection), test_inputs=None
     )
-    every = FrozenList(checkings_of(mutation, project=project))
+    checkings = Checkings(mutation, project=project)
+    every = FrozenList(checkings.offered())
     return keyed(
-        chosen_checkings(mutation, project=project, every=every),
+        checkings.chosen(every),
         growing=growing_of(mutation, library=library, checkings=every),
     )
 

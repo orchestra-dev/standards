@@ -1,8 +1,11 @@
 from dataclasses import replace
+from functools import partial
 from pathlib import Path, PurePosixPath
+from typing import Never
 
 import pytest
 from standards_testkit.helpers import entry, load, ok
+from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
 from std import runtime
@@ -29,6 +32,27 @@ from tests.skill_data import (
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     return skill_project(tmp_path)
+
+
+def _unexpected_teaching(_standards: str) -> Never:
+    message = "declaring the formatter tools read the teaching material"
+    raise AssertionError(message)
+
+
+def test_the_skills_check_declares_only_enabled_formatters_before_teaching(
+    project: Path,
+) -> None:
+    language = FakeLanguage(
+        declared=FrozenList(),
+        formatter=BRACKETED,
+        teaching=_unexpected_teaching,
+    )
+    known = FrozenOrderedDict.of({
+        "python": partial(loadable, language),
+        "rust": partial(loadable, replace(language, language="rust")),
+    })
+    check = skills.skills_check(context(project), loaders=known)
+    assert check.tools == (BRACKETED.pin,)
 
 
 def wanted(
