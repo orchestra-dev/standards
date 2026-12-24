@@ -2,7 +2,7 @@ id: impl-trait
 language: rust
 severity: error
 message: "this impl of a trait other than `Drop`, `Debug` or `Default` puts behaviour behind a trait method, so a call through the trait doesn't show which code runs"
-note: "Prefer an inherent method or a free function. Derive serialization and error traits. Standard Add and Sub can express total operations on concrete local domain operands. For a reviewed `receiver-owned-trait` exception, name the receiving crate, production implementation and dependency it keeps out. Test doubles alone do not qualify."
+note: "Prefer an inherent method or a free function. Derive serialization and error traits. Standard Add and Sub can express total operations on concrete local domain operands. For a reviewed `receiver-owned-trait` exception, name the receiving crate, production implementation and dependency it keeps out. Test doubles alone do not qualify. Manually review a private Serde format writer or reader only when the compiler proves the exact Serde trait and resolves the actual format call or required associated type to that implementation in every active profile. Review the data format, counts, ordering and first failure separately. Unrelated impls, field hooks, same-named traits and unused carriers remain checked."
 metadata:
   topic: types
 rule:
