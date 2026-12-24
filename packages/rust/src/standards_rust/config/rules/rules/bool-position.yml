@@ -2,7 +2,7 @@ id: bool-position
 language: rust
 severity: error
 message: "`bool` is a type here, where it leaves the state it holds unnamed"
-note: "name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures."
+note: "name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures. Keep the required primitive parameter in the authenticated Serde Serializer trait only when the compiler resolves the serialize_bool slot and the implementation directly refuses both inputs before any output or other side effect. Require independent tests for true and false. Keep the finding for missing proof, successful serialization, similar methods, other protocol slots and Boolean domain data."
 metadata:
   topic: types
 rule:
