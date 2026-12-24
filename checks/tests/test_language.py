@@ -41,7 +41,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.verdicts import NOT_STARTED
-from tests.test_runner_telemetry import MetricRequest, attributes
+from tests.telemetry_data import MetricRequest, attributes
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import CommandMode
 

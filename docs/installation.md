@@ -71,7 +71,7 @@ Standards reports elapsed wall time and the outcome of each command. A timeout i
 
 `checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match. A timeout leaves incomplete work eligible for retry.
 
-Standards writes check spans and the `checks.elapsed` gauge under `~/.local/share/telemetry/standards`. When a runner reports individual durations, the span includes those readings. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Verification uses Librarian outcomes independently of the telemetry files.
+Standards writes check spans and the checks.elapsed gauge under `~/.local/share/telemetry/standards`. When a runner reports individual durations, the span includes those readings. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Verification uses Librarian outcomes independently of the telemetry files.
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
 

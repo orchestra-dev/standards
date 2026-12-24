@@ -89,7 +89,7 @@ def required(ticket: Ticket, *, name: str) -> bool:
 
 def scope(role: Role) -> str:
     return (
-        "Integrate the assigned changes. Run `checks verify` on the final revision. If evidence is missing, run `checks run` in that checkout and verify again. Report what you removed."
+        "Integrate the assigned changes. Use `checks verify` when existing evidence may suffice. For missing proof, use `checks run` once and verify the result in the same checkout. Report what you removed."
         if role == "integrator"
         else "Change only the assigned units. Report the checks you ran and what you removed against the target."
     )

@@ -1,6 +1,5 @@
 from dataclasses import replace
 from pathlib import Path
-from typing import Annotated, final
 lazy from collections.abc import Iterator
 
 from standards_testkit.fakes import Spy, check
@@ -18,11 +17,8 @@ from standards_testkit.runner import (
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
-from std.schema import Pattern, camel, keyed
 
 from checks.base.values import Passed, Verdict
 from checks.plan.budget import CheckTimeoutError
@@ -38,7 +34,9 @@ from tests.runner_data import (
     recorded_tests,
     write_tested,
 )
+from tests.telemetry_data import MetricRequest, TelemetryRequest, attributes
 lazy from checks.plan.declaration import Context
+lazy from tests.telemetry_data import TelemetryResource, TelemetrySpan
 
 
 def telemetry_lines(home: Path) -> Iterator[TelemetrySpan]:
@@ -69,115 +67,6 @@ def spans_in(line: str) -> Iterator[TelemetrySpan]:
 
 def resource_spans(resource: TelemetryResource) -> Iterator[TelemetrySpan]:
     return (span for scope in resource.scope_spans for span in scope.spans)
-
-
-@final
-@record
-class TelemetryAttribute:
-    key: str
-    value: FrozenOrderedDict[str, str]
-
-
-@final
-@record
-class TelemetryStatus:
-    code: int
-
-
-type TraceId = Annotated[str, Pattern(regex=r"^[0-9a-f]{32}$")]
-
-
-type SpanId = Annotated[str, Pattern(regex=r"^[0-9a-f]{16}$")]
-
-
-@final
-@keyed(camel)
-@record
-class TelemetrySpan:
-    name: str
-    trace_id: TraceId
-    span_id: SpanId
-    parent_span_id: SpanId | None = None
-    start_time_unix_nano: str
-    end_time_unix_nano: str
-    attributes: FrozenList[TelemetryAttribute]
-    status: TelemetryStatus
-
-
-@final
-@record
-class TelemetryScope:
-    spans: FrozenList[TelemetrySpan]
-
-
-@final
-@keyed(camel)
-@record
-class TelemetryResource:
-    resource: FrozenOrderedDict[str, FrozenList[TelemetryAttribute]]
-    scope_spans: FrozenList[TelemetryScope]
-
-
-@final
-@keyed(camel)
-@record
-class TelemetryRequest:
-    resource_spans: FrozenList[TelemetryResource]
-
-
-@final
-@keyed(camel)
-@record
-class GaugePoint:
-    attributes: FrozenList[TelemetryAttribute]
-    as_int: str | None = None
-    as_double: float | None = None
-    time_unix_nano: str
-
-
-@final
-@keyed(camel)
-@record
-class Gauge:
-    data_points: FrozenList[GaugePoint]
-
-
-@final
-@record
-class NamedGauge:
-    name: str
-    gauge: Gauge
-
-
-@final
-@record
-class MetricScope:
-    metrics: FrozenList[NamedGauge]
-
-
-@final
-@keyed(camel)
-@record(unknown="ignore")
-class MetricResource:
-    scope_metrics: FrozenList[MetricScope]
-
-
-@final
-@keyed(camel)
-@record
-class MetricRequest:
-    resource_metrics: FrozenList[MetricResource]
-
-
-def attribute_value(item: TelemetryAttribute) -> str:
-    (text,) = item.value.values()
-    return text
-
-
-def attributes(span: TelemetrySpan | GaugePoint) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
-        (item.key, attribute_value(item)) for item in span.attributes
-    )
 
 
 def test_survivor_gauges_keep_the_function_and_zero_counts(work: Path) -> None:
@@ -416,10 +305,9 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
         *,
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
-        first, _second = definitions
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict(((first.scope, 413),)),
+            duration_by_scope=FrozenOrderedDict(((definitions[0].scope, 413),)),
         )
 
     mutation = Check(
