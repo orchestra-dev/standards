@@ -15,7 +15,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)
 - discard a value with `let _ = value;`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-fn`)
 - name the one thing it holds or does in at most 3 words, `retry_delay` or `RetryDelay`; split a name joined by `and` or `or` into one definition per part (`name-words`)
-- name a predicate fn with `is_`, `has_`, `can_` or `should_` and the question it answers, such as `is_empty` (`predicate-name`)
+- name a predicate fn with `is_`, `has_`, `can_` or `should_` and the question it answers, such as `is_empty`. Keep `contains` on a typed collection when it only tests membership for one typed key or coordinate. Keep `intersects` when it only tests for common members with one collection of the same type. Verify the receiver, operand and that the implementation only reads. Keep commands under this check even when they write through a shared reference. The check also applies to other verb prefixes and to methods with these names that answer a different question. (`predicate-name`)
 
 ## Immutability
 

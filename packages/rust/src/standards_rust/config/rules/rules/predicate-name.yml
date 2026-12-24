@@ -2,7 +2,7 @@ id: predicate-name
 language: rust
 severity: error
 message: "this fn returns `bool` under a name that doesn't ask a question"
-note: "name a predicate fn with `is_`, `has_`, `can_` or `should_` and the question it answers, such as `is_empty`"
+note: "name a predicate fn with `is_`, `has_`, `can_` or `should_` and the question it answers, such as `is_empty`. Keep `contains` on a typed collection when it only tests membership for one typed key or coordinate. Keep `intersects` when it only tests for common members with one collection of the same type. Verify the receiver, operand and that the implementation only reads. Keep commands under this check even when they write through a shared reference. The check also applies to other verb prefixes and to methods with these names that answer a different question."
 metadata:
   topic: naming
 rule:
