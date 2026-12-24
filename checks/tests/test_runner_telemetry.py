@@ -307,7 +307,11 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     ) -> Verdict:
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict(((definitions[0].scope, 413),)),
+            duration_by_scope=FrozenOrderedDict(
+                (item.scope, 413)
+                for item in definitions
+                if item.scope == "lib.py::f"
+            ),
         )
 
     mutation = Check(
