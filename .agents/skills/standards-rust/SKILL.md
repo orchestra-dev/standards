@@ -9,7 +9,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Naming
 
-- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. (`bool-literal`)
+- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. For manual review, keep direct primitive Boolean inputs in a test only when both literals are passed directly to the actual encoder and the standard assertion macro checks that each call returns a rejection and the test fails if either value is accepted. Check both values for each encoder. An ordinary flag or a success test still needs review. A custom assertion or an indirect call still needs review. (`bool-literal`)
 - name the value in a `const` item (`construct-expr-const-block`)
 - bind the value with `let _ =`, or name it (`construct-expr-infer`)
 - discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)

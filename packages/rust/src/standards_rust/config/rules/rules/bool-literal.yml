@@ -2,7 +2,7 @@ id: bool-literal
 language: rust
 severity: error
 message: "`true` or `false` stands here as a bare flag"
-note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`."
+note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. For manual review, keep direct primitive Boolean inputs in a test only when both literals are passed directly to the actual encoder and the standard assertion macro checks that each call returns a rejection and the test fails if either value is accepted. Check both values for each encoder. An ordinary flag or a success test still needs review. A custom assertion or an indirect call still needs review."
 metadata:
   topic: naming
 rule:
