@@ -429,6 +429,8 @@ def every(
 ) -> int:
     started = shell.clock()
     status = run_parts(shell, mode=mode, given=given)
+    if status is None:
+        return 2
     if mode != "verify":
         report_total(
             shell,
@@ -445,7 +447,7 @@ def run_parts(
     *,
     mode: CommandMode,
     given: OrderedSequence[str],
-) -> int:
+) -> int | None:
     ledger = receipts.runs(shell) if mode == "run" else None
     before = ledger.start() if ledger is not None else None
     placed = (
@@ -455,7 +457,7 @@ def run_parts(
     )
     parts = declared_parts(placed, given=given)
     if parts is None:
-        return 2
+        return None
     status = ratcheted_checks(placed, mode=mode, parts=parts)
     if status or before is None or given or placed.run_scope != "full":
         return status
