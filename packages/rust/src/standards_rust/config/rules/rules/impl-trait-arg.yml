@@ -2,7 +2,7 @@ id: impl-trait-arg
 language: rust
 severity: error
 message: "`impl Trait` as an argument's type makes the function generic, so the caller's type decides which code runs"
-note: "take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds."
+note: "take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds. In manual review of a field serialization hook, consider only the payload’s single `impl Borrow<Field>` bound. Require compiler proof that every call comes directly from a genuine Serde `Serialize` derive passing `&Field` of the exact declared concrete type before coercion. Require the parameter's sole immediate use to resolve to standard `Borrow::borrow`, with the standard implementation for that shared reference. In every owning profile, require the direct `&Field` trial to fail configured `trivially_copy_pass_by_ref` or `ref_option` at the payload and the lint's suggested signature to fail at the generated call. Use the direct reference when it passes. Keep other generic bounds, manual or indirect calls, extra parameter uses, custom traits or callbacks, and stale, incomplete or conflicting evidence subject to the hard finding."
 metadata:
   topic: types
 rule:
