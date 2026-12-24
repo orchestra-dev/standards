@@ -170,7 +170,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 - list the crate in `Cargo.toml` and import with `use` (`construct-item-extern-crate`)
 - import each name the file uses (`construct-item-use-glob`)
-- import the name as it is, or name it by its module path, `module::Name` (`construct-item-use-rename`)
+- import the name as it is, or name it by its module path, `module::Name`. In manual review, keep `use std::fmt::Write as _` beside `use std::io::Write as _` only when they resolve to the two standard traits, both traits supply methods used in the same scope, and importing both by name there would collide. Keep checking named aliases and anonymous imports of custom or unused traits, or pairs without proof of both method uses. (`construct-item-use-rename`)
 - write the full path `std::iter::from_fn` at its one call, the receiver drain `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(..)` (`receiver-import`)
 
 ## Collections

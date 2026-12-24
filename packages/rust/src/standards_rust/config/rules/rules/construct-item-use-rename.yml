@@ -2,7 +2,7 @@ id: construct-item-use-rename
 language: rust
 severity: error
 message: "an import renamed with `as`, which gives one item two names"
-note: "import the name as it is, or name it by its module path, `module::Name`"
+note: "import the name as it is, or name it by its module path, `module::Name`. In manual review, keep `use std::fmt::Write as _` beside `use std::io::Write as _` only when they resolve to the two standard traits, both traits supply methods used in the same scope, and importing both by name there would collide. Keep checking named aliases and anonymous imports of custom or unused traits, or pairs without proof of both method uses."
 metadata:
   topic: imports
 rule:
