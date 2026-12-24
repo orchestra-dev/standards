@@ -9,8 +9,8 @@ import std.effect
 from checks.cli import commanded
 from checks.plan import receipts
 from checks.plan.declaration import Check, Command
+from checks.plan.stream import CheckLine
 from librarian.core.receipts import Receipt
-from librarian.shell.interfaces.verification import PythonCleanEnforcement
 from pygit2.enums import ResetMode
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable, recorded_in
@@ -30,7 +30,7 @@ from standards_python.languages.python import (
     rules,
     sides_of,
 )
-from standards_python.rules.bool_rules import FileScan
+from standards_python.rules.scans import FileScan
 
 PART: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
 SOURCES: Final = FrozenOrderedDict.of({
@@ -54,7 +54,6 @@ def observed_scan(
             bool_rules_judged,
             given,
             files=files,
-            enforced=PythonCleanEnforcement.ENFORCED,
         )
     )
     outcome = scan.outcome()
@@ -113,6 +112,7 @@ def verified_run(supplied: Shell, *, trace: Path, visits: int) -> Receipt:
     trace.unlink()
     current = receipt(supplied.folder)
     assert len(current.coverage.executions) == 2
+    assert len(current.coverage.bindings) == 1
     assert not recorded_in(supplied.folder)
     assert commanded(supplied, given=("verify",)) == 0
     assert not trace.exists()
@@ -287,10 +287,13 @@ def test_merge_group_executes_without_using_the_local_proof(
     _ = verified_run(command(root, trace=trace), trace=trace, visits=3)
     proof = private_record(root)
     old = proof.stat().st_mtime_ns
-    supplied = command(root)
+    local = command(root)
+    supplied = replace(
+        local,
+        environment=local.environment | FrozenOrderedDict.of({"CI": "true"}),
+    )
     assert commanded(supplied, given=("run",)) == 0
     assert commanded(supplied, given=("verify",)) == 0
-    assert proof.stat().st_mtime_ns == old
     queue = replace(
         supplied,
         environment=supplied.environment
@@ -307,4 +310,115 @@ def test_merge_group_executes_without_using_the_local_proof(
     assert '"check":"lint"' in observed
     assert "reused complete pass" not in observed
     assert not trace.exists()
+    assert proof.stat().st_mtime_ns == old
+
+
+def declared_rule(given: Context, *, name: str) -> Check:
+    rule = rules(given).get(name)
+    assert rule is not None
+    return rule_check(name, row=rule, found=sides_of(given))
+
+
+def local_rules(root: Path) -> Shell:
+    language = FakeLanguage(
+        declared=FrozenList(),
+        made=FrozenList(
+            partial(declared_rule, name=name)
+            for name in ("bool-rules", "symbol-rules")
+        ),
+    )
+    return shell(
+        root,
+        environment=GIT | cache_at(root.parent / "cache"),
+        known=FrozenOrderedDict.of({"python": partial(loadable, language)}),
+    )
+
+
+def checked_logs(
+    supplied: Shell,
+    *,
+    capsys: pytest.CaptureFixture[str],
+    expected: str,
+) -> Receipt:
+    _ = capsys.readouterr()
+    assert commanded(supplied, given=("run",)) == 0
+    lines = capsys.readouterr().out.splitlines()
+    checks = FrozenList(
+        decode_json(line, schema=CheckLine)
+        for line in lines
+        if '"record":"check"' in line
+    )
+    assert FrozenList(row.check for row in checks) == (
+        "bool-rules",
+        "symbol-rules",
+    )
+    for row in checks:
+        assert row.logged is not None
+        assert expected in Path(row.logged.log).read_text(encoding="utf-8")
+    current = receipt(supplied.folder)
+    assert len(current.coverage.bindings) == 2
+    assert len(current.coverage.executions) == 2
+    assert not recorded_in(supplied.folder)
+    assert commanded(supplied, given=("verify",)) == 0
+    return current
+
+
+def test_regular_local_command_validates_each_private_scan(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = tmp_path / "project"
+    _ = committed(root, files=SOURCES)
+    supplied = local_rules(root)
+    cold = checked_logs(
+        supplied, capsys=capsys, expected="Scanned 3 files, reused 0"
+    )
+    warm = checked_logs(
+        supplied, capsys=capsys, expected="Scanned 0 files, reused 3"
+    )
+    assert cold.coverage == warm.coverage
+    write(root, files=FrozenOrderedDict.of({"unrelated.py": "answer = 1\n"}))
+    mixed = checked_logs(
+        supplied, capsys=capsys, expected="Scanned 1 files, reused 2"
+    )
+    assert mixed.coverage.bindings != warm.coverage.bindings
+    private = Path(pygit2.Repository(root).path) / "librarian/python-clean-v1"
+    first, second = private.glob("*.json")
+    first.unlink()
+    assert commanded(supplied, given=("verify",)) == 1
+    assert not first.exists()
+    assert second.is_file()
+    assert commanded(supplied, given=("run",)) == 0
+    assert commanded(supplied, given=("verify",)) == 0
+
+
+@pytest.mark.parametrize(
+    "variable",
+    FrozenList((
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITHUB_EVENT_NAME",
+        "STANDARDS_QUEUE_EVIDENCE",
+    )),
+)
+def test_nonlocal_runs_do_not_read_or_replace_checkout_proofs(
+    tmp_path: Path,
+    variable: str,
+) -> None:
+    root = tmp_path / "project"
+    _ = committed(root, files=SOURCES)
+    trace = tmp_path / "trace"
+    supplied = command(root, trace=trace)
+    _ = verified_run(supplied, trace=trace, visits=3)
+    proof = private_record(root)
+    old = proof.stat().st_mtime_ns
+    remote = replace(
+        supplied,
+        environment=supplied.environment
+        | FrozenOrderedDict.of({variable: "push"}),
+    )
+    assert commanded(remote, given=("verify",)) == 1
+    assert commanded(remote, given=("run",)) == 0
+    assert len(trace.read_text(encoding="utf-8").splitlines()) == 3
+    assert not receipt(root).coverage.bindings
     assert proof.stat().st_mtime_ns == old

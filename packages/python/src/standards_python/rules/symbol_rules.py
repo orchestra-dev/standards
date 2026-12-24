@@ -7,7 +7,8 @@ lazy from collections.abc import Callable, Iterator
 lazy from pathlib import PurePath
 
 from checks.base import ast_grep
-from checks.base.exceptions import RULES, Exceptions
+from checks.base.comments import ParseStatus
+from checks.base.exceptions import Exceptions
 from checks.base.imports import parsed_module
 from librarian.core.grouping import group
 from std.collections import (
@@ -16,9 +17,8 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record
+from std.record import record, stateful
 from std.result import Ok
-lazy from checks.base.values import Outcome
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -64,7 +64,9 @@ from standards_python.rules import (
 from standards_python.rules.catalog import PYTHON_CODE, SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
 from standards_python.rules.local_values import LocalValues
-from standards_python.rules.source import Finding, completed, for_rules
+from standards_python.rules.scans import FileScan
+from standards_python.rules.source import Finding, for_rules
+lazy from standards_python.rules.scans import Scan, Selection
 lazy from standards_python.rules.type_applications import IndexSymbols
 
 
@@ -125,11 +127,11 @@ def read_enum_keys(
 
 
 @final
-@record
+@stateful
 class Declarations:
     provided: FrozenOrderedSet[str]
     files: FrozenOrderedSet[PurePath]
-    single_parameters: FrozenOrderedDict[SymbolFact, str]
+    parameter_of: Callable[[SymbolFact], str | None]
 
 
 def schema_findings(
@@ -233,7 +235,7 @@ def file_findings(
         *command_pipeline.findings(tree, kinds=kinds),
         *collection_pipeline.findings(tree, kinds=kinds),
         *single_argument.findings(
-            tree, kinds=kinds, parameters=declarations.single_parameters
+            tree, kinds=kinds, parameter_of=declarations.parameter_of
         ),
         *specialise.findings(tree, kinds=kinds),
         *chained_get.findings(tree, kinds=kinds, decorators=decorators),
@@ -265,38 +267,53 @@ class Policy:
 DEFAULT: Final = Policy()
 
 
+def parameters_in(
+    file: PurePath,
+    *,
+    root: PurePath,
+    prepared: Prepare,
+) -> FrozenOrderedDict[SymbolFact, str]:
+    if file.is_relative_to(root):
+        path = PurePosixPath(file.relative_to(root))
+        if source := prepared(path):
+            return FrozenOrderedDict(
+                single_argument.parameters(source.tree, kinds=source.kinds)
+            )
+    return FrozenOrderedDict()
+
+
 def run(
     root: PurePath,
     *,
     sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
-    index: IndexSymbols,
+    selection: Selection,
     policy: Policy = DEFAULT,
-) -> Outcome:
-    prepared = cache(partial(prepare, root=root, sources=sources, index=index))
-    declarations = Declarations(
-        provided=policy.provided,
-        files=FrozenOrderedSet(root / path for path in sources),
-        single_parameters=FrozenOrderedDict(
-            entry
-            for path in sources
-            if (source := prepared(path)) is not None
-            for entry in single_argument.parameters(
-                source.tree, kinds=source.kinds
-            )
-        ),
-    )
-    enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
-
+) -> Scan:
+    files = FrozenOrderedSet(root / path for path in sources)
     boundaries = group(
         suite_boundaries.shell_violations(
             sources, shell=policy.shell, suites=policy.suites
         )
     )
 
-    def findings_at(path: PurePosixPath) -> FrozenList[Finding]:
+    def inspect(path: PurePosixPath, *, index: IndexSymbols) -> FileScan:
+        prepared = cache(
+            partial(prepare, root=root, sources=sources, index=index)
+        )
         source = prepared(path)
-        return FrozenList((
+        parameters = cache(partial(parameters_in, root=root, prepared=prepared))
+
+        def parameter_of(fact: SymbolFact) -> str | None:
+            return parameters(fact.file).get(fact)
+
+        declarations = Declarations(
+            provided=policy.provided,
+            files=files,
+            parameter_of=parameter_of,
+        )
+        enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
+        findings = FrozenList((
             *file_findings(
                 path,
                 source=source,
@@ -306,9 +323,16 @@ def run(
             ),
             *boundaries.get(path, ()),
         ))
+        return FileScan(
+            parse_status=ParseStatus.COMPLETE
+            if source is not None
+            else ParseStatus.PARTIAL,
+            findings=findings,
+        )
 
-    return completed(
-        RULES,
-        found=FrozenOrderedDict((path, findings_at(path)) for path in sources),
+    return selection.scan(
+        FrozenList(sources),
+        inspect=inspect,
         exceptions=for_rules(exceptions, rules=SYMBOL_RULE_IDS),
+        required=FrozenOrderedSet(boundaries),
     )

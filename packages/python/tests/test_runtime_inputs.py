@@ -13,6 +13,7 @@ lazy from std.collections import OrderedSequence
 from standards_python.languages.sourced import indexed
 from standards_python.rules import runtime_inputs
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 COMMAND: Final = "command-environment"
 DIRECTORY: Final = "scratch-directory"
@@ -85,8 +86,8 @@ def reports(
             PurePosixPath("app.py"): IMPORTS + source
         }),
         exceptions=load(exceptions),
-        index=partial(indexed, root=root),
-    )
+        selection=in_memory(root),
+    ).outcome()
     return FrozenList(
         report.rule
         for report in outcome.findings

@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -7,8 +6,8 @@ from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 CONVERSION: Final = "nested-frozen-collection-conversion"
 PREFIX: Final = (
@@ -53,8 +52,8 @@ def test_diagnoses_the_outer_conversion(
             PurePosixPath("app.py"): PREFIX + source
         }),
         exceptions=load(None),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert (
         FrozenList(
             start
@@ -89,8 +88,8 @@ reason = "SequenceMatcher indexes the first-seen unique paths."
         tmp_path,
         sources=FrozenOrderedDict.of({file: source}),
         exceptions=exceptions,
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert FrozenList(
         (finding.rule, finding.line) for finding in outcome.findings
     ) == (("nested-calls", 5), (CONVERSION, 7))

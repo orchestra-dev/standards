@@ -1,5 +1,4 @@
 from ast import parse
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -10,6 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from standards_python.languages.sourced import indexed
 from standards_python.rules.host_paths import findings
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 HEADER: Final = """\
 import io
@@ -184,8 +184,8 @@ def missing(name: PurePosixPath):
         tmp_path,
         sources=FrozenOrderedDict.of({file: source}),
         exceptions=load(exception + 'names = ["supplied"]\n'),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert FrozenList(
         (found.path, found.line, found.rule) for found in outcome.findings
     ) == ((file, 10, "host-filesystem-path"),)

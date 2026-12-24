@@ -16,7 +16,7 @@ from ast import (
 )
 from typing import Final
 lazy from ast import Module, stmt
-lazy from collections.abc import Iterator
+lazy from collections.abc import Callable, Iterator
 
 from checks.base.guidance import Guided, Topic
 from std.collections import (
@@ -27,7 +27,6 @@ from std.collections import (
 )
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
-lazy from std.collections import OrderedMapping
 
 from standards_python.rules.catalog import POSITIONAL_SINGLE_ARGUMENT
 from standards_python.rules.source import Finding, guided_finding
@@ -137,7 +136,7 @@ def findings(
     tree: Module,
     *,
     kinds: SymbolKinds,
-    parameters: OrderedMapping[SymbolFact, str],
+    parameter_of: Callable[[SymbolFact], str | None],
 ) -> Iterator[Finding]:
     for node in walk(tree):
         match node:
@@ -145,7 +144,7 @@ def findings(
                 func=callee, args=[], keywords=[keyword(arg=str() as name)]
             ):
                 target = kinds.resolve(callee)
-                if target is not None and parameters.get(target) == name:
+                if target is not None and parameter_of(target) == name:
                     yield guided_finding(
                         node,
                         rule=POSITIONAL_SINGLE_ARGUMENT,

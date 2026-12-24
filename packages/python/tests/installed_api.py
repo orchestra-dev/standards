@@ -8,8 +8,9 @@ from standards_testkit.worktrees import write
 from std.collections import FrozenOrderedDict
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages.sourced import available, project_index
+from standards_python.languages.sourced import available
 from standards_python.rules import std_api, symbol_rules
+from tests.symbols import in_memory
 
 FILE: Final = PurePosixPath("src/app/reader.py")
 PACKAGE: Final = FrozenOrderedDict.of({
@@ -34,7 +35,7 @@ def diagnostics(
         root,
         sources=FrozenOrderedDict.of({FILE: source}),
         exceptions=load(exceptions),
-        index=project_index(root),
+        selection=in_memory(root),
         policy=symbol_rules.Policy(provided=provided),
-    )
+    ).outcome()
     return (item.message for item in outcome.findings if item.rule == rule)

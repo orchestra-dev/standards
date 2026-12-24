@@ -91,6 +91,7 @@ from checks.plan.declaration import (
     Check,
     Command,
     JobAllocation,
+    LocalScan,
     MutationPrecision,
     PerDefinition,
     ProgramLookup,
@@ -99,6 +100,7 @@ from checks.plan.declaration import (
     Workspace,
     program_path,
 )
+from checks.plan.receipts import IMPORTED
 from checks.plan.results import (
     CheckResult,
     Judged,
@@ -336,6 +338,7 @@ class Reached:
     shipped_version: str | None = None
     manifest: PurePosixPath | None = None
     audit: pytest_audit.Pending | None = None
+    local: verification.LocalBinding | None = None
 
 
 @final
@@ -915,6 +918,71 @@ def changed_test_state(
             return None
 
 
+def local_scan(
+    check: Check,
+    *,
+    session: Session,
+    state: State,
+) -> LocalScan | None:
+    match (
+        check.run,
+        state.library,
+        state.program,
+        state.project.context.snapshot,
+    ):
+        case Whole(), Opened(), execution.Program(), Ok() if (
+            check.validate is not None
+        ):
+            pass
+        case _:
+            return None
+    run = session.run
+    external = any(
+        name in run.environment
+        for name in (
+            "CI",
+            "GITHUB_ACTIONS",
+            "GITHUB_EVENT_NAME",
+            IMPORTED,
+            queue_evidence.DIRECTORY,
+        )
+    )
+    if (
+        external
+        or run.selection.mode not in {"run", "verify"}
+        or session.host.profile is not None
+    ):
+        return None
+    name = check_name(run.package.language, check=check.name)
+    return LocalScan(check=verification.LocalCheck(name))
+
+
+def local_bindings(
+    session: Session,
+    *,
+    state: State,
+) -> OrderedMapping[str, verification.LocalBinding]:
+    def validated(check: Declaration) -> verification.LocalBinding | None:
+        match check:
+            case Check() if check.validate is not None:
+                local = local_scan(check, session=session, state=state)
+                if local is not None:
+                    return check.validate(
+                        replace(state.project.context, local=local)
+                    )
+                return None
+            case _:
+                return None
+
+    if state.program is None:
+        return verification.NO_LOCAL_BINDINGS
+    return FrozenOrderedDict(
+        (name, binding)
+        for name, check in state.program.checks.items()
+        if (binding := validated(check)) is not None
+    )
+
+
 def rechecked(
     state: State,
     keys: Keys,
@@ -953,6 +1021,7 @@ def rechecked(
         state=replace(updated, errors=updated.errors + chosen.unknown),
         requests=None if chosen.unknown else chosen.known,
         commit=commit,
+        local=local_bindings(session, state=updated),
     )
 
 
@@ -1011,6 +1080,7 @@ def concluded(
     completed = FrozenList(
         execution.Completion(
             scope=each.scope,
+            local=reached.local,
             outcome=answers.get(each.scope)
             if isinstance(each.decision, LoggedRun)
             and each.scope not in charged.verdict.unrun
@@ -1204,6 +1274,7 @@ def batch_context(
     context = replace(
         state.project.context,
         jobs=batching.jobs,
+        local=local_scan(batching.check, session=session, state=state),
         test_environment=declared_test_environment(session.run)
         if batching.check.name in {"test", MUTATION}
         else FrozenOrderedDict(),
@@ -1279,6 +1350,9 @@ def batch_checked(
         scopes=FrozenList(scopes),
         kind="check",
         shipped_version=shipment,
+        local=attempt.context.local.binding()
+        if attempt.context.local is not None
+        else None,
         audit=attempt.audit
         if isinstance(ran, FinishedRun) and not ran.verdict.unrun
         else None,
@@ -1685,9 +1759,10 @@ def verified(session: Session, *, state: State) -> int:
     planned = surveyed(session, state=state)
     journal = session.host.journal
     if session.host.accepted and journal is not None and state.plan is not None:
+        local = local_bindings(session, state=state)
         receipts.write_expected(
             receipts.projection(journal.temp, project=session.run.project),
-            coverage=state.plan.coverage(),
+            coverage=state.plan.coverage(local=local),
             audited=state.plan.audited_keys(),
         )
     every = (*planned.checks, *planned.command_checks)

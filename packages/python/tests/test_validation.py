@@ -8,8 +8,9 @@ from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.languages.sourced import available, project_index
+from standards_python.languages.sourced import available
 from standards_python.rules import std_api, symbol_rules
+from tests.symbols import in_memory
 
 FILE: Final = PurePosixPath("src/app/shell/settings.py")
 IMPORTS: Final = """\
@@ -86,9 +87,9 @@ def findings(
         root,
         sources=FrozenOrderedDict.of({path: IMPORTS + body}),
         exceptions=load(exceptions),
-        index=project_index(root),
+        selection=in_memory(root),
         policy=symbol_rules.Policy(provided=provided),
-    )
+    ).outcome()
     return (f.line or 0 for f in outcome.findings if f.rule == RULE)
 
 

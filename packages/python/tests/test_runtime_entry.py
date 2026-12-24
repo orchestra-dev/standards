@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -9,8 +8,8 @@ from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 PROGRAM: Final = PurePosixPath("app.py")
 RULE: Final = "mcp-runtime-entry"
@@ -31,8 +30,8 @@ def reported(
         root,
         sources=FrozenOrderedDict.of({path: text}),
         exceptions=load(exceptions),
-        index=partial(indexed, root=root),
-    )
+        selection=in_memory(root),
+    ).outcome()
     return FrozenList(item for item in judgment.findings if item.rule == RULE)
 
 

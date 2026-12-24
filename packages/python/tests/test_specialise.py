@@ -1,5 +1,4 @@
 from ast import parse
-from functools import partial
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -7,10 +6,10 @@ from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.specialise import findings
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 
 @pytest.mark.parametrize(
@@ -61,8 +60,12 @@ def test_the_named_rule_exception_covers_specialising_a_call() -> None:
         ): "from asyncio import Queue\nheld: Queue[int] = Queue()\n",
     })
     root = Path.cwd()
-    index = partial(indexed, root=root)
-    found = run(root, sources=sources, exceptions=load(None), index=index)
+    found = run(
+        root,
+        sources=sources,
+        exceptions=load(None),
+        selection=in_memory(root),
+    ).outcome()
     (finding,) = found.findings
     assert finding.rule == SPECIALISE_THE_CALL
     exceptions = load(entry("m.py", rule=SPECIALISE_THE_CALL))
@@ -70,6 +73,6 @@ def test_the_named_rule_exception_covers_specialising_a_call() -> None:
         root,
         sources=sources,
         exceptions=exceptions,
-        index=index,
-    )
+        selection=in_memory(root),
+    ).outcome()
     assert waived.status == 0

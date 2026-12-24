@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -9,8 +8,8 @@ from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 PREFIX: Final = (
     "import std.collections as frozen\n"
@@ -97,8 +96,8 @@ def test_resolved_collection_calls(
             PurePosixPath("app.py"): PREFIX + source
         }),
         exceptions=load(None),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert (
         FrozenList(
             finding.line for finding in outcome.findings if finding.rule == rule
@@ -129,8 +128,8 @@ reason = "The fixture intentionally demonstrates both forms."
         tmp_path,
         sources=FrozenOrderedDict.of({PurePosixPath("app.py"): source}),
         exceptions=exceptions,
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert FrozenList(
         (finding.rule, finding.line) for finding in outcome.findings
     ) == ((DISCARDED, 8),)
@@ -166,8 +165,8 @@ def duplicate_uses(
             PurePosixPath("app.py"): REPEATS + source
         }),
         exceptions=load(exceptions),
-        index=partial(indexed, root=folder),
-    )
+        selection=in_memory(folder),
+    ).outcome()
     return FrozenList(
         finding
         for finding in outcome.findings

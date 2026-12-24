@@ -8,8 +8,9 @@ from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.languages.sourced import available, project_index
+from standards_python.languages.sourced import available
 from standards_python.rules import std_api, symbol_rules
+from tests.symbols import in_memory
 
 FILE: Final = PurePosixPath("src/app/runner.py")
 ROUTES: Final = """\
@@ -42,9 +43,9 @@ def reports(
         root,
         sources=FrozenOrderedDict.of({FILE: text}),
         exceptions=load(exceptions),
-        index=project_index(root),
+        selection=in_memory(root),
         policy=symbol_rules.Policy(provided=features),
-    )
+    ).outcome()
     return (f.message for f in outcome.findings if f.rule == "logged-command")
 
 

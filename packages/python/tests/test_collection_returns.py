@@ -15,6 +15,7 @@ from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 PREFIX: Final = (
     "from collections.abc import Iterable, Iterator\n"
@@ -254,15 +255,12 @@ def test_collection_return_contract(
     text: str,
     expected: str,
 ) -> None:
-    def indexed(tree: Module, path: PurePosixPath) -> SymbolKinds:
-        return symbol_kinds(tree, file=tmp_path / path, root=tmp_path)
-
     outcome = run(
         tmp_path,
         sources=FrozenOrderedDict.of({PurePosixPath("app.py"): PREFIX + text}),
         exceptions=load(None),
-        index=indexed,
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     found = FrozenList(
         item.message
         for item in outcome.findings

@@ -12,7 +12,15 @@ On an origin with bounded outcomes, `checks run` and `checks verify` select the 
 
 The plan contains only keys Librarian allows the runner to reuse. A static fingerprint can help explain what changed. It cannot authorize publication. A pytest pass also needs an audit of every case for that function. A rejected read invalidates the pass across checkouts after sync. A mutation kill needs one audited witness. A survivor needs every candidate and the same membership and execution settings.
 
-A successful full `checks run` writes a separate receipt for checks that require fresh execution. Librarian gives each run a new ID. The receipt binds it to the commit, index, working tree and all selected checks, including checks with reusable outcomes. Run `checks verify` in the same checkout before editing or committing. Verification checks the receipt against the current plan. Each new run executes these checks again.
+A successful full `checks run` writes a receipt for checks that require fresh execution. Librarian gives each run a new ID and binds it to the commit, index, working tree and all selected checks. Run `checks verify` in the same checkout before editing or committing. Verification compares the receipt with the current plan.
+
+### Local Python scans
+
+In a local Git checkout, `bool-rules` and `symbol-rules` can reuse a file that parsed completely and had no findings before exceptions. Librarian checks the file, its role, policy, tools and import lookups, including missing providers and stub precedence. A changed or uncertain input sends the file back to the scanner. Standards checks exceptions and test boundaries across the part on every run. Each check log reports how many files it scanned and reused.
+
+The evidence stays in that worktree. If it changes or disappears, `checks verify` rejects a receipt that depended on it. Run `checks run` again to rebuild the evidence. CI and the merge queue scan these files independently.
+
+### Publishing a pass
 
 For plans with only reusable outcomes, `checks verify --publish-proof` with `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` can publish a complete proof. It requires a clean checkout and verifies the current origin evidence in read-only merge scope. Local execution receipts stay private. The queue rechecks eligibility, rejected reads and the exception counts against its base. On a proof miss it runs every unit that lacks an eligible outcome.
 

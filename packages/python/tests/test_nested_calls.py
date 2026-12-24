@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -9,8 +8,8 @@ from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 RULE: Final = "nested-calls"
 FILE: Final = PurePosixPath("consumer.py")
@@ -27,8 +26,8 @@ def violations(
         project,
         sources=FrozenOrderedDict.of({FILE: code}),
         exceptions=load(exceptions),
-        index=partial(indexed, root=project),
-    )
+        selection=in_memory(project),
+    ).outcome()
     return FrozenList(found for found in result.findings if found.rule == RULE)
 
 

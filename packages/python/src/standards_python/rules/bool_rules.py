@@ -17,14 +17,13 @@ from ast import (
 )
 from dataclasses import replace
 from enum import Enum
-from typing import Final, final
+from typing import Final
 lazy from ast import expr
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePath, PurePosixPath
 
 from checks.base import ast_grep
 from checks.base.comments import ParseStatus
-from checks.base.exceptions import RULES, Exceptions
 from checks.base.guidance import Guided, Topic
 from std.collections import (
     FrozenList,
@@ -33,23 +32,19 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
-from std.record import record
-lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import (
     BOOL_FIELD,
     BOOL_PARAMETER,
-    BOOLEAN_RULE_IDS,
 )
 from standards_python.rules.items import module_items
 from standards_python.rules.policy import python_syntax
+from standards_python.rules.scans import FileScan
 from standards_python.rules.source import (
     Finding,
-    completed,
     dictionary_items,
     dotted,
-    for_rules,
     guided_finding,
     parameters,
     unquoted,
@@ -342,38 +337,6 @@ def findings(
                 )
             case _:
                 pass
-
-
-@final
-@record
-class FileScan:
-    parse_status: ParseStatus
-    findings: FrozenList[Finding]
-
-
-@final
-@record
-class Reused:
-    @property
-    def findings(self) -> FrozenList[Finding]:
-        return FrozenList()
-
-
-@final
-@record
-class Scan:
-    files: FrozenOrderedDict[PurePosixPath, FileScan | Reused]
-    reasons: FrozenOrderedDict[PurePosixPath, str]
-    exceptions: Exceptions
-
-    def outcome(self) -> Outcome:
-        return completed(
-            RULES,
-            found=FrozenOrderedDict(
-                (path, scan.findings) for path, scan in self.files.items()
-            ),
-            exceptions=for_rules(self.exceptions, rules=BOOLEAN_RULE_IDS),
-        )
 
 
 def file_findings(

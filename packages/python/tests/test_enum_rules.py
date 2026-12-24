@@ -1,5 +1,4 @@
 from ast import parse
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -9,7 +8,6 @@ from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
     ENUM_MEMBER_SET,
@@ -18,6 +16,7 @@ from standards_python.rules.catalog import (
 )
 from standards_python.rules.enum_rules import findings
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 
 @pytest.mark.parametrize(
@@ -178,8 +177,8 @@ SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
             PurePosixPath("capabilities.py"): source,
         }),
         exceptions=load(None),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     (finding,) = outcome.findings
     assert finding.path == PurePosixPath("capabilities.py")
     assert finding.rule == "enum-member-set"
@@ -246,8 +245,8 @@ class Labels:
             PurePosixPath("queries.pyw"): source,
         }),
         exceptions=load(None),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert (
         FrozenList(item.rule for item in outcome.findings)
         == ("enum-member-set",) * matches
@@ -266,8 +265,8 @@ def test_test_inputs_and_foreign_enums_do_not_need_domain_metadata(
             PurePosixPath("app.py"): "from vendor import Language\n" + source,
         }),
         exceptions=load(None),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     assert not outcome.findings
 
 
@@ -289,8 +288,8 @@ rule = "enum-member-set"
 names = ["REQUEST"]
 reason = "The external API asks for these two languages together."
 """),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     (finding,) = outcome.findings
     assert finding.rule == "enum-member-set"
     assert "SCRIPTS" in finding.message
@@ -551,8 +550,8 @@ rule = "record-tagged-union-discriminator"
 names = ["Request"]
 reason = "The remote API owns the request layout."
 """),
-        index=partial(indexed, root=tmp_path),
-    )
+        selection=in_memory(tmp_path),
+    ).outcome()
     (finding,) = outcome.findings
     assert finding.rule == "record-tagged-union-discriminator"
     assert "`note`" in finding.message

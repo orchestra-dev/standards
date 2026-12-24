@@ -17,10 +17,10 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_python.languages.sourced import (
     available,
-    project_index,
     source_with_stubs,
 )
 from standards_python.rules import std_api, symbol_rules
+from tests.symbols import in_memory
 
 FILE: Final = PurePosixPath("src/client.py")
 CODEC: Final = """\
@@ -88,9 +88,9 @@ def diagnostics(
         root,
         sources=FrozenOrderedDict.of({path: IMPORTS + code}),
         exceptions=load(exceptions),
-        index=project_index(root),
+        selection=in_memory(root),
         policy=symbol_rules.Policy(provided=provided),
-    )
+    ).outcome()
     messages = (f for f in outcome.findings if f.rule == "protobuf-input")
     return (f.line or 0 for f in messages)
 
@@ -260,9 +260,9 @@ def test_namespace_stub_and_generated_module_must_share_an_installation(
         tmp_path,
         sources=FrozenOrderedDict.of({FILE: source}),
         exceptions=load(None),
-        index=project_index(tmp_path),
+        selection=in_memory(tmp_path),
         policy=symbol_rules.Policy(provided=std_api.DECODERS),
-    )
+    ).outcome()
     assert FrozenList(f.rule for f in result.findings) == ("protobuf-input",)
     write(
         tmp_path,
@@ -276,7 +276,7 @@ def test_namespace_stub_and_generated_module_must_share_an_installation(
         tmp_path,
         sources=FrozenOrderedDict.of({FILE: source}),
         exceptions=load(None),
-        index=project_index(tmp_path),
+        selection=in_memory(tmp_path),
         policy=symbol_rules.Policy(provided=std_api.DECODERS),
-    )
+    ).outcome()
     assert not shadowed.findings

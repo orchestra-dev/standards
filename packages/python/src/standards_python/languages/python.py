@@ -68,7 +68,6 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import defer, log_of
 from checks.runtime.temp import TMPDIR
-from librarian.shell.interfaces.verification import PythonCleanEnforcement
 from librarian.shell.python_symbols import MissingTypeStubsError
 from std import blocking
 from std.collections import (
@@ -95,7 +94,7 @@ lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import (
-    boolean_scans,
+    clean_scans,
     profiles,
     units,
     unused,
@@ -227,6 +226,7 @@ from standards_python.rules import (
     runtime_entry,
     runtime_inputs,
     runtime_mechanisms,
+    scans,
     shared_cpus,
     shell_architecture,
     single_argument,
@@ -237,7 +237,6 @@ from standards_python.rules import (
     structure,
     structured_fields,
     suite_boundaries,
-    symbol_rules,
     thread_dispatch,
     toml_schemas,
     utf8_json,
@@ -2213,35 +2212,27 @@ def banned_judged(
     )
 
 
+def symbol_scan(
+    context: Context,
+    *,
+    files: Iterable[PurePosixPath],
+) -> Result[scans.Scan, Malformed]:
+    return clean_scans.judge(
+        context,
+        files=FrozenList(files),
+        toolchain=toolchain(context),
+        family=clean_scans.Family.SYMBOL,
+    )
+
+
 @do
 def symbol_rules_judged(
     context: Context,
     *,
     files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
-    manifest = yield from pyproject_loaded(context.project)
-    root = context.project
-    exceptions = yield from exceptions_at(context.project)
-    sources = yield from readable_texts(context.project, paths=files)
-    suites = yield from end_to_end_at(context)
-    if suites.problems:
-        return summarized(suites.problems)
-    shell = FrozenOrderedSet(purity.shell_paths(manifest, paths=sources))
-    role = yield from project_role(context, part=manifest)
-    return symbol_rules.run(
-        root.absolute(),
-        sources=sources,
-        exceptions=exceptions,
-        index=project_index(root),
-        policy=symbol_rules.Policy(
-            provided=available(
-                context, role=role, requested=std_api.SYMBOL_APIS
-            ),
-            decorators=manifest.tools.record_decorators,
-            shell=shell,
-            suites=FrozenOrderedSet(item.path for item in suites.suites),
-        ),
-    )
+    scan = yield from symbol_scan(context, files=files)
+    return clean_scans.result(scan, context=context)
 
 
 @std.effect.do
@@ -2335,10 +2326,12 @@ def bool_rules_judged(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-    enforced: PythonCleanEnforcement = PythonCleanEnforcement.UNENFORCED,
-) -> Result[bool_rules.Scan, Malformed]:
-    return boolean_scans.judge(
-        context, files=files, toolchain=toolchain(context), enforced=enforced
+) -> Result[scans.Scan, Malformed]:
+    return clean_scans.judge(
+        context,
+        files=files,
+        toolchain=toolchain(context),
+        family=clean_scans.Family.BOOLEAN,
     )
 
 
@@ -2349,7 +2342,7 @@ def bool_rules_outcome(
     files: OrderedSequence[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     scan = yield from bool_rules_judged(context, files=files)
-    return scan.outcome()
+    return clean_scans.result(scan, context=context)
 
 
 @std.effect.do
@@ -2514,7 +2507,13 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             units=units.RECORD_RULES,
         ),
         "symbol-rules": Rule[SourceJudge](
-            judge=judge_sources(symbol_rules_judged), units=units.SYMBOL_RULES
+            judge=judge_sources(symbol_rules_judged),
+            units=units.SYMBOL_RULES,
+            validate=partial(
+                clean_scans.validate,
+                family=clean_scans.Family.SYMBOL,
+                toolchain=toolchain,
+            ),
         ),
         FAILURE_OVERLAP: Rule[SourceJudge](
             judge=failure_overlap_judged,
@@ -2522,7 +2521,13 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             tools=FrozenList(("BASEDPYRIGHT",)),
         ),
         "bool-rules": Rule[SourceJudge](
-            judge=judge_sources(bool_rules_outcome), units=units.BOOLEAN_RULES
+            judge=judge_sources(bool_rules_outcome),
+            units=units.BOOLEAN_RULES,
+            validate=partial(
+                clean_scans.validate,
+                family=clean_scans.Family.BOOLEAN,
+                toolchain=toolchain,
+            ),
         ),
         "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
         "structure": Rule[SourceJudge](
@@ -2560,6 +2565,9 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
         units=row.units,
         tools=row.tools,
         side=row.side,
+        validate=partial(row.validate, files=found.files())
+        if row.validate is not None
+        else None,
     )
 
 

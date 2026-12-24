@@ -6,12 +6,13 @@ lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus
 from checks.languages.judging import readable_texts
-from librarian.shell.interfaces.verification import PythonCleanEnforcement
+from checks.plan.declaration import LocalScan
+from librarian.core.verification import LocalCheck
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import dotted, entry, ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import tracked_project, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err
 from std.runtime import run
 lazy from checks.plan.declaration import Context
@@ -22,8 +23,9 @@ from standards_python.languages.python import (
     bool_rules_judged,
     rules,
     symbol_rules_judged,
+    symbol_scan,
 )
-from standards_python.rules import bool_rules
+from standards_python.rules import bool_rules, scans
 
 API: Final = "shared.py"
 LOOSE: Final = (
@@ -66,8 +68,8 @@ def test_only_a_parsed_file_can_have_a_clean_boolean_scan(
         scan = ok(bool_rules_judged(given, files=selected))
         assert FrozenList(scan.files) == selected
         clean, broken = scan.files.values()
-        assert isinstance(clean, bool_rules.FileScan)
-        assert isinstance(broken, bool_rules.FileScan)
+        assert isinstance(clean, scans.FileScan)
+        assert isinstance(broken, scans.FileScan)
         assert clean.parse_status is ParseStatus.COMPLETE
         assert broken.parse_status is ParseStatus.PARTIAL
         assert not clean.findings
@@ -141,7 +143,7 @@ def test_waived_boolean_parameters_keep_each_item_and_position(
     for scan in (first, second):
         assert scan.outcome().status == 0
         (raw,) = scan.files.values()
-        assert isinstance(raw, bool_rules.FileScan)
+        assert isinstance(raw, scans.FileScan)
         assert raw.parse_status is ParseStatus.COMPLETE
         assert FrozenList(
             (item.item, item.line, item.column) for item in raw.findings
@@ -245,33 +247,38 @@ def test_fresh_boolean_scan_indexes_each_source_once(tmp_path: Path) -> None:
     assert next(expected, None) is None
 
 
+def local_context(
+    given: Context,
+    *,
+    check: str = "python bool-rules",
+) -> Context:
+    local = LocalScan(check=LocalCheck(check))
+    return replace(given, local=local)
+
+
 def evaluated(
     root: Path,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> bool_rules.Scan:
-    given = context(root)
-    return ok(
-        bool_rules_judged(
-            given, files=files, enforced=PythonCleanEnforcement.ENFORCED
-        )
-    )
+) -> scans.Scan:
+    given = local_context(context(root))
+    return ok(bool_rules_judged(given, files=files))
 
 
 def fresh_scan(
     root: Path,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> bool_rules.Scan:
+) -> scans.Scan:
     given = context(root)
     return ok(bool_rules_judged(given, files=files))
 
 
-def visits(scan: bool_rules.Scan) -> Iterator[PurePosixPath]:
+def visits(scan: scans.Scan) -> Iterator[PurePosixPath]:
     return (
         path
         for path, result in scan.files.items()
-        if isinstance(result, bool_rules.FileScan)
+        if isinstance(result, scans.FileScan)
     )
 
 
@@ -369,7 +376,7 @@ def test_reuse_keeps_waived_and_incomplete_scans_out_of_evidence(
     assert any("matches no finding" in line for line in stale.outcome().lines)
 
 
-def test_only_enforced_scans_with_the_same_toolchain_can_reuse(
+def test_only_local_scans_with_the_same_toolchain_can_reuse(
     tmp_path: Path,
 ) -> None:
     root = callers(tmp_path)
@@ -389,11 +396,8 @@ def test_only_enforced_scans_with_the_same_toolchain_can_reuse(
         assert FrozenList(visits(scan)) == FILES
         assert FrozenList(scan.reasons.values()) == ("unenforced",) * len(FILES)
     different = replace(given, pins=replace(given.pins, PYTHON="3.16"))
-    changed = ok(
-        bool_rules_judged(
-            different, files=FILES, enforced=PythonCleanEnforcement.ENFORCED
-        )
-    )
+    local = local_context(different)
+    changed = ok(bool_rules_judged(local, files=FILES))
     assert FrozenList(visits(changed)) == FILES
     assert FrozenList(changed.reasons.values()) == ("context-changed",) * len(
         FILES
@@ -459,9 +463,7 @@ def test_snapshot_drift_refuses_the_verdict_and_the_new_proof(
     write(root, files=FrozenOrderedDict.of({API: REQUIRED}))
     given = context(root)
     write(root, files=FrozenOrderedDict.of({"second.py": "x = 1\n"}))
-    changed = bool_rules_judged(
-        given, files=FILES, enforced=PythonCleanEnforcement.ENFORCED
-    )
+    changed = bool_rules_judged(local_context(given), files=FILES)
     assert isinstance(changed, Err)
     assert "inputs changed" in changed.error.message
     current = evaluated(root, files=FILES)
@@ -517,3 +519,142 @@ def test_broken_package_preserves_the_child_finding_without_proving_absence(
         clean = evaluated(root, files=files)
         assert clean.outcome().status == 0
         assert FrozenList(visits(clean)) == files
+
+
+def symbols(
+    root: Path,
+    *,
+    files: OrderedSequence[PurePosixPath] = FILES,
+) -> scans.Scan:
+    given = local_context(context(root), check="python symbol-rules")
+    checked = symbol_scan(given, files=files)
+    result = ok(checked)
+    plain = context(root)
+    fresh = ok(symbol_rules_judged(plain, files=files))
+    assert result.outcome() == fresh
+    return result
+
+
+def test_symbol_callers_follow_parameter_changes_and_source_membership(
+    tmp_path: Path,
+) -> None:
+    root = callers(tmp_path)
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            API: REQUIRED,
+            "second.py": "def show(value: str) -> str: return value\n",
+        }),
+    )
+    _ = evaluated(root, files=FILES)
+    first = symbols(root)
+    assert FrozenList(visits(first)) == FILES
+    warm = symbols(root)
+    assert not FrozenList(visits(warm))
+    write(root, files=FrozenOrderedDict.of({API: LOOSE}))
+    changed = symbols(root)
+    assert FrozenList(visits(changed)) == FILES[:2]
+    (finding,) = changed.outcome().findings
+    assert finding.rule == "positional-single-argument"
+    assert finding.path == PurePosixPath("first.py")
+    subset = symbols(root, files=FILES[1:])
+    assert not subset.outcome().findings
+    same = symbols(root, files=FILES[1:])
+    assert not FrozenList(visits(same))
+    restored = symbols(root)
+    assert restored.outcome() == changed.outcome()
+
+
+def test_symbol_scan_rechecks_enum_bases_and_reexports(tmp_path: Path) -> None:
+    base = "from enum import Enum as Base\n"
+    root = callers(tmp_path)
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "base.py": base,
+            API: "from base import Base\nclass Op(Base):\n    A = 'a'\n    B = 'b'\n",
+            "first.py": (
+                "from shared import Op\n"
+                "def route(op, value):\n"
+                "    match op:\n"
+                "        case Op.A: return alpha(value)\n"
+                "        case Op.B: return beta(value)\n"
+            ),
+            "second.py": "x = 3\n",
+        }),
+    )
+    cold = symbols(root)
+    assert not cold.outcome().findings
+    warm = symbols(root)
+    assert not FrozenList(visits(warm))
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "base.py": "from enum import StrEnum as Base\n"
+        }),
+    )
+    changed = symbols(root)
+    (finding,) = changed.outcome().findings
+    assert finding.rule == "match-string-dispatch"
+    assert finding.path in FrozenList(visits(changed))
+    write(root, files=FrozenOrderedDict.of({"base.py": "from enum import (\n"}))
+    _ = symbols(root)
+    broken = symbols(root)
+    assert PurePosixPath("first.py") in FrozenList(visits(broken))
+
+
+def test_symbol_scan_keeps_suite_boundaries_current_across_helpers(
+    tmp_path: Path,
+) -> None:
+    declared = FrozenOrderedDict.of({
+        "src/app/__init__.py": "",
+        "src/app/shell/__init__.py": "",
+        "src/app/shell/db.py": "VALUE = 1\n",
+        "src/app/shell/fs.py": "VALUE = 2\n",
+        "tests/helper.py": "from app.shell import db\n",
+        "tests/test_store.py": "import helper\n",
+    })
+    root = tracked_project(
+        tmp_path,
+        files=declared
+        | FrozenOrderedDict.of({
+            "pyproject.toml": (
+                '[tool.importlinter]\nroot_package = "app"\n'
+                '[[tool.importlinter.contracts]]\nname = "Layers"\ntype = "layers"\n'
+                'containers = ["app"]\nlayers = ["shell", "core"]\n'
+            )
+        }),
+    )
+    paths = FrozenList(map(PurePosixPath, declared))
+    initial = symbols(root, files=paths)
+    assert not initial.outcome().findings
+    warm = symbols(root, files=paths)
+    assert not FrozenList(visits(warm))
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "tests/helper.py": "from app.shell import db, fs\n"
+        }),
+    )
+    changed = symbols(root, files=paths)
+    (finding,) = changed.outcome().findings
+    assert finding.path == PurePosixPath("tests/test_store.py")
+    assert finding.path in FrozenList(visits(changed))
+
+
+def test_symbol_scan_never_proves_waived_or_unparsed_files(
+    tmp_path: Path,
+) -> None:
+    waiver = entry("first.py", rule="positional-single-argument")
+    root = callers(tmp_path, exceptions=waiver)
+    write(root, files=FrozenOrderedDict.of({"second.py": "def broken(\n"}))
+    for _ in range(2):
+        scan = symbols(root)
+        assert scan.outcome().status == 0
+        assert FrozenOrderedSet(FILES[1:]) <= FrozenOrderedSet(visits(scan))
+    write(root, files=FrozenOrderedDict.of({API: REQUIRED, "second.py": USE}))
+    _ = symbols(root)
+    stale = symbols(root)
+    assert not FrozenList(visits(stale))
+    assert stale.outcome().status == 1
+    assert any("matches no finding" in line for line in stale.outcome().lines)

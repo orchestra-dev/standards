@@ -1,5 +1,4 @@
 from ast import parse
-from functools import partial
 from pathlib import Path, PurePath, PurePosixPath
 from textwrap import indent
 from typing import Final
@@ -10,10 +9,10 @@ from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedSequence
 
-from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import MATCH_STRING_DISPATCH
 from standards_python.rules.string_dispatch import EnumKeys, findings
 from standards_python.rules.symbol_rules import run
+from tests.symbols import in_memory
 
 REPORTED: Final = FrozenList((MATCH_STRING_DISPATCH,))
 CLEAR: Final = FrozenList[str]()
@@ -108,15 +107,19 @@ def test_match_string_dispatch_resolves_imported_enum_members(
         "        case Op.A: return alpha(value)\n"
         f"        case {pattern}: return beta(value)\n"
     )
-    found = run(
-        tmp_path,
-        sources=FrozenOrderedDict.of({
-            PurePosixPath("operations.py"): module,
-            PurePosixPath("app.py"): text,
-        }),
-        exceptions=load(None),
-        index=partial(indexed, root=tmp_path),
-    ).findings
+    found = (
+        run(
+            tmp_path,
+            sources=FrozenOrderedDict.of({
+                PurePosixPath("operations.py"): module,
+                PurePosixPath("app.py"): text,
+            }),
+            exceptions=load(None),
+            selection=in_memory(tmp_path),
+        )
+        .outcome()
+        .findings
+    )
     assert FrozenList(finding.rule for finding in found) == expected
 
 
