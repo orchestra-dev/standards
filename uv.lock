@@ -142,7 +142,7 @@ requires-dist = [
     { name = "actionlint-py" },
     { name = "ast-grep-cli" },
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=ac577b3ad793b139a5dcfc3754d0f344aa693ac4" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=87d5bfb2b79c76cd1e8bdb8f9a23f566712a265a" },
     { name = "markdown-it-py" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -357,7 +357,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=ac577b3ad793b139a5dcfc3754d0f344aa693ac4#ac577b3ad793b139a5dcfc3754d0f344aa693ac4" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=87d5bfb2b79c76cd1e8bdb8f9a23f566712a265a#87d5bfb2b79c76cd1e8bdb8f9a23f566712a265a" }
 dependencies = [
     { name = "iniconfig" },
     { name = "packaging" },
@@ -799,7 +799,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=ac577b3ad793b139a5dcfc3754d0f344aa693ac4" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=87d5bfb2b79c76cd1e8bdb8f9a23f566712a265a" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=ec27747999def928ce8abb192e983940399e2825" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-css", specifier = ">=0.25.0" },
@@ -849,7 +849,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=ac577b3ad793b139a5dcfc3754d0f344aa693ac4" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=87d5bfb2b79c76cd1e8bdb8f9a23f566712a265a" },
     { name = "standards-cli", editable = "packages/cli" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=ec27747999def928ce8abb192e983940399e2825" },
     { name = "tomli-w", specifier = ">=1.2" },
