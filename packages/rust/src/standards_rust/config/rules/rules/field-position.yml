@@ -2,7 +2,7 @@ id: field-position
 language: rust
 severity: error
 message: "a field is read by position, `.0`, outside the type's own methods"
-note: "read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field."
+note: "read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field. In manual review, verify that a nominal ordinal key has exactly one field and that its sole use extracts that field, converts it losslessly to usize and passes it directly to a checked lookup in the table owner. Establish independently that the selected table is the one the key addresses through its type or a reviewed construction and storage invariant. A successful bounds check does not establish table identity. Keep raw tuples, arithmetic and operator indexing under the existing rules."
 metadata:
   topic: types
 rule:
