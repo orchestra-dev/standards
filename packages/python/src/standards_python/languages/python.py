@@ -94,7 +94,14 @@ lazy from checks.plan.tools import Tool
 lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.schemas import Decoders
 
-from standards_python.languages import profiles, units, unused, vendor_fixes
+from standards_python.languages import (
+    boolean_observations,
+    boolean_scans,
+    profiles,
+    units,
+    unused,
+    vendor_fixes,
+)
 from standards_python.languages.coverage_context import (
     HYPOTHESIS_PLUGIN,
     TEST_PLUGINS,
@@ -2331,33 +2338,31 @@ def failure_overlap_judged(
     )
 
 
-@do
 def bool_rules_judged(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Steps[bool_rules.Scan, Malformed]:
-    root = context.project.absolute()
-    manifest = yield from pyproject_loaded(context.project)
-    exceptions = yield from declared_exceptions(context)
-    sources = yield from readable_texts(context.project, paths=files)
-    shell = FrozenOrderedSet(purity.shell_paths(manifest, paths=files))
-    return bool_rules.run(
-        root,
-        sources=sources,
-        shell=shell,
-        exceptions=exceptions,
-        index=project_index(root),
+) -> Result[bool_rules.Scan, Malformed]:
+    return boolean_scans.judge(
+        context, files=files, toolchain=toolchain(context)
     )
 
 
-@do
+@std.effect.do
 def bool_rules_outcome(
     context: Context,
     *,
     files: OrderedSequence[PurePosixPath],
-) -> Steps[Outcome, Malformed]:
-    scan = yield from bool_rules_judged(context, files=files)
+) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError]:
+    scan = yield from judge_sources(bool_rules_judged)(context, files=files)
+    destination = context.environment.get(boolean_observations.DESTINATION)
+    if scan.observations is not None and destination:
+        folder = Path(destination)
+        yield from kept(
+            folder / "boolean.jsonl",
+            text=scan.observations.encode(),
+            mode="exclusive",
+        )
     return scan.outcome()
 
 
@@ -2531,7 +2536,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             tools=FrozenList(("BASEDPYRIGHT",)),
         ),
         "bool-rules": Rule[SourceJudge](
-            judge=judge_sources(bool_rules_outcome), units=units.BOOLEAN_RULES
+            judge=bool_rules_outcome, units=units.BOOLEAN_RULES
         ),
         "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
         "structure": Rule[SourceJudge](

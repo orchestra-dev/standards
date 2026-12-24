@@ -353,9 +353,19 @@ class FileScan:
 
 @final
 @record
+class Reused:
+    @property
+    def findings(self) -> FrozenList[Finding]:
+        return FrozenList()
+
+
+@final
+@record
 class Scan:
-    files: FrozenOrderedDict[PurePosixPath, FileScan]
+    files: FrozenOrderedDict[PurePosixPath, FileScan | Reused]
+    reasons: FrozenOrderedDict[PurePosixPath, str]
     exceptions: Exceptions
+    observations: str | None = None
 
     def outcome(self) -> Outcome:
         return completed(
@@ -363,7 +373,7 @@ class Scan:
             found=FrozenOrderedDict(
                 (path, scan.findings) for path, scan in self.files.items()
             ),
-            exceptions=self.exceptions,
+            exceptions=for_rules(self.exceptions, rules=BOOLEAN_RULE_IDS),
         )
 
 
@@ -396,32 +406,4 @@ def file_findings(
     return FileScan(
         parse_status=ParseStatus.COMPLETE,
         findings=FrozenList(map(located, found)),
-    )
-
-
-def run(
-    root: PurePath,
-    *,
-    sources: OrderedMapping[PurePosixPath, str],
-    shell: OrderedSet[PurePosixPath],
-    exceptions: Exceptions,
-    index: IndexSymbols,
-) -> Scan:
-    return Scan(
-        files=FrozenOrderedDict(
-            (
-                path,
-                file_findings(
-                    root,
-                    path=path,
-                    text=text,
-                    index=index,
-                    excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,))
-                    if path in shell
-                    else NO_EXCLUSIONS,
-                ),
-            )
-            for path, text in sources.items()
-        ),
-        exceptions=for_rules(exceptions, rules=BOOLEAN_RULE_IDS),
     )

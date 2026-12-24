@@ -124,7 +124,7 @@ def exported(api: str, *, root: PurePath, read: ReadModule) -> bool:
     if api == RESERVATION:
         return shared_slots(root=root, read=read)
     module, _, name = api.rpartition(".")
-    source = read(module)
+    source = read(module).source
     if source is None or not source.file.is_relative_to(root):
         return False
     kinds = SymbolKinds(source, read=read)
@@ -230,7 +230,7 @@ def shared_path(folder: FunctionDef, *, values: LocalValues) -> bool:
 
 
 def shared_slots(*, root: PurePath, read: ReadModule) -> bool:
-    match read("std.runtime"), read("std._cores"):
+    match read("std.runtime").source, read("std._cores").source:
         case runtime, cores if (
             runtime is not None
             and cores is not None

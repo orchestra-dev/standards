@@ -20,7 +20,7 @@ from checks.base.values import (
     Verdict,
 )
 from checks.plan.command_checks import CommandCheck, CommandChecks
-from checks.plan.declaration import Check, Context
+from checks.plan.declaration import Check, Context, Mode
 from checks.plan.results import (
     CheckResult,
     Decision,
@@ -32,8 +32,6 @@ from checks.plan.results import (
     Unproven,
 )
 
-type CommandMode = Literal["run", "verify", "mutate"]
-type Mode = CommandMode | Literal["queue"]
 type Stage = Literal["fast", "slow", "all"]
 type RunScope = Literal["static", "full"]
 

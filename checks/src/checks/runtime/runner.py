@@ -192,13 +192,14 @@ lazy from checks.base.sides import Files, Side
 lazy from checks.plan.declaration import (
     Context,
     Definition,
+    Mode,
     Tools,
     WholeStep,
 )
 lazy from checks.plan.host import Clock, NoteFailure, RunRoot, Write
 lazy from checks.plan.package import Run
 lazy from checks.plan.results import Status
-lazy from checks.plan.selection import Mode, Project
+lazy from checks.plan.selection import Project
 lazy from checks.plan.units import Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared

@@ -97,8 +97,7 @@ from tests.runner_data import (
     reported_sync,
     unstaged,
 )
-lazy from checks.plan.declaration import Context
-lazy from checks.plan.selection import Mode
+lazy from checks.plan.declaration import Context, Mode
 lazy from checks.plan.tools import Tool
 
 EDIT: Final = Command(argv=FrozenList(("edit", "app.py")))

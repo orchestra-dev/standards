@@ -24,7 +24,7 @@ from checks.rules.repository import part_coverage
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.part_coverage import Covering
 lazy from checks.base.exceptions import Exceptions
-lazy from checks.plan.selection import Mode
+lazy from checks.plan.declaration import Mode
 
 TEST_ENV: Final = "test-env"
 TEST_FILES: Final = "test-files"

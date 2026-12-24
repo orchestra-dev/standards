@@ -25,8 +25,8 @@ from checks.runtime.git import has_remote, repository, resolved
 from checks.runtime.merge_group_outcomes.program import open_number
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
+lazy from checks.plan.declaration import Mode
 lazy from checks.plan.host import NoteFailure, Shell
-lazy from checks.plan.selection import Mode
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.runner import Conclude
 

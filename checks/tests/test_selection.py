@@ -39,7 +39,8 @@ from checks.plan.selection import (
     unproven,
 )
 from checks.plan.stream import CheckLine, check_line
-lazy from checks.plan.selection import Mode, Stage
+lazy from checks.plan.declaration import Mode
+lazy from checks.plan.selection import Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
 COMMIT: Final = Selection()

@@ -1,7 +1,7 @@
 from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePath, PurePosixPath
-from typing import Final, Never, Protocol, final, override
+from typing import Final, Literal, Never, Protocol, final, override
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
@@ -23,6 +23,9 @@ lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
 lazy from checks.plan.units import Units
+
+type CommandMode = Literal["run", "verify", "mutate"]
+type Mode = CommandMode | Literal["queue"]
 
 
 class MutationPrecision(Enum):
@@ -186,6 +189,7 @@ class Context:
     pins: Pins
     snapshot: Taken
     logs: Path
+    mode: Mode | None = None
     jobs: int = 1
     tools: Tools = NO_TOOLS
     plan_mutations: PlanMutations | None = None

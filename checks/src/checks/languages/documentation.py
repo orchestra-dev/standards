@@ -8,7 +8,13 @@ import std.effect
 import std.files
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
-from librarian.core.python_bindings import ModuleName, ModuleSource
+from librarian.core.python_bindings import (
+    FoundModule,
+    MissingModule,
+    ModuleName,
+    ModuleSearch,
+    ModuleSource,
+)
 from std import blocking
 from std.collections import (
     FrozenList,
@@ -108,12 +114,15 @@ def referenced(
     paths = symbols.modules(scope)
 
     @cache
-    def read(name: str) -> ModuleSource | None:
+    def read(name: str) -> FoundModule | MissingModule:
         match paths.get(name):
             case None:
-                return None
+                return MissingModule(search=ModuleSearch())
             case [path]:
-                return python_module(root, name=name, path=path)
+                return FoundModule(
+                    source=python_module(root, name=name, path=path),
+                    search=ModuleSearch(),
+                )
             case choices:
                 paths_found = ", ".join(map(str, choices))
                 raise SymbolIndexError(

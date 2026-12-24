@@ -42,7 +42,7 @@ from checks.plan.declaration import (
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.sides import Language
-lazy from checks.plan.selection import CommandMode
+lazy from checks.plan.declaration import CommandMode
 
 LANGUAGES: Final[FrozenList[Language]] = FrozenList((
     "python",

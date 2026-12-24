@@ -4,12 +4,22 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
+from librarian.core.python_bindings import (
+    FoundModule,
+    LookupFailure,
+    UnknownModule,
+)
+from librarian.shell.python_symbols import source_reader
 from standards_testkit.helpers import entry, load
 from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from standards_python.languages.sourced import available, project_index
+from standards_python.languages.sourced import (
+    available,
+    project_index,
+    source_with_stubs,
+)
 from standards_python.rules import std_api, symbol_rules
 
 FILE: Final = PurePosixPath("src/client.py")
@@ -189,6 +199,40 @@ def test_protobuf_exception_names_the_input_site(tmp_path: Path) -> None:
         tmp_path, source, exceptions=exception + 'names = ["permitted"]\n'
     )
     assert FrozenList(lines) == (6,)
+
+
+def test_protobuf_lookup_retains_both_providers_and_incomplete_searches(
+    tmp_path: Path,
+) -> None:
+    name = "google.protobuf.wrappers_pb2"
+    module = "google/protobuf/wrappers_pb2.py"
+    stub = "google-stubs/protobuf/wrappers_pb2.pyi"
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            module: "DESCRIPTOR = build()\n",
+            stub: "class StringValue: ...\n",
+            "google/__init__.py": "",
+            "google/protobuf/__init__.py": "",
+            "google-stubs/protobuf/__init__.pyi": "",
+        }),
+    )
+    found = source_with_stubs(name, read=source_reader(tmp_path))
+    assert isinstance(found, FoundModule)
+    assert found.source.module == name
+    assert found.source.file == tmp_path / stub
+    paths = FrozenOrderedSet(
+        provider.path for provider in found.search.providers
+    )
+    assert tmp_path / module in paths
+    assert tmp_path / stub in paths
+    write(tmp_path, files=FrozenOrderedDict.of({stub: "class StringValue("}))
+    broken = source_with_stubs(name, read=source_reader(tmp_path))
+    assert isinstance(broken, UnknownModule)
+    assert broken.reason is LookupFailure.PARSE
+    assert broken.path == tmp_path / stub
+    assert broken.source is not None
+    assert broken.source.file == tmp_path / module
 
 
 def test_namespace_stub_and_generated_module_must_share_an_installation(

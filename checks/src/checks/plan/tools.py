@@ -10,8 +10,8 @@ lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 from checks.base.pins import PinName, Pins
 from checks.plan.selection import chosen_checks, chosen_command_checks
 lazy from checks.plan.command_checks import CommandCheck
-lazy from checks.plan.declaration import Check
-lazy from checks.plan.selection import Mode, Selection
+lazy from checks.plan.declaration import Check, Mode
+lazy from checks.plan.selection import Selection
 
 PLACEHOLDER: Final = "{}"
 MUTATION_ONLY: Final = FrozenOrderedSet(("CARGO_MUTANTS", "STRYKER"))

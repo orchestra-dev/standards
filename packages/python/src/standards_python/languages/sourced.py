@@ -16,6 +16,11 @@ from checks.languages.judging import (
     readable_texts,
     told,
 )
+from librarian.core.python_bindings import (
+    FoundModule,
+    ModuleSearch,
+    UnknownModule,
+)
 from librarian.core.symbol_kinds import SymbolKinds
 from librarian.shell.python_symbols import (
     MissingTypeStubsError,
@@ -34,7 +39,7 @@ from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
-lazy from librarian.core.python_bindings import ModuleSource
+lazy from librarian.core.python_bindings import ModuleLookup
 lazy from librarian.core.symbol_kinds import ReadModule
 lazy from std.collections import OrderedSet
 
@@ -163,33 +168,56 @@ def available(
     return FrozenOrderedSet(std_api.provided(requested, root=root, read=read))
 
 
-def source_with_stubs(name: str, *, read: ReadModule) -> ModuleSource | None:
-    source = read(name)
+def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
+    generated = read(name)
+    source = generated.source
     if (
         source is None
         or not name.startswith("google.protobuf.")
         or not name.endswith("_pb2")
         or source.file.suffix != ".py"
     ):
-        return source
+        return generated
     namespace = source.file.parent.parent
     if namespace.name != "google":
-        return source
+        return generated
     expected = (
         namespace.with_name("google-stubs")
         / "protobuf"
         / f"{source.file.stem}.pyi"
     )
     stub = read(name.replace("google.", "google-stubs.", 1))
-    if stub is not None and stub.file == expected:
-        return replace(stub, module=source.module)
-    return source
+    search = ModuleSearch(
+        roots=FrozenList((*generated.search.roots, *stub.search.roots)),
+        candidates=FrozenList((
+            *generated.search.candidates,
+            *stub.search.candidates,
+        )),
+        providers=FrozenList((
+            *generated.search.providers,
+            *stub.search.providers,
+        )),
+    )
+    selected = (
+        replace(stub.source, module=source.module)
+        if stub.source is not None and stub.source.file == expected
+        else source
+    )
+    match generated, stub:
+        case (UnknownModule() as failure, _) | (_, UnknownModule() as failure):
+            return replace(failure, search=search, source=selected)
+        case _:
+            return FoundModule(search=search, source=selected)
 
 
 def project_index(root: Path) -> IndexSymbols:
     absolute = root.absolute()
-    modules = source_reader(absolute)
-    read = cache(partial(source_with_stubs, read=modules))
+    modules = cache(source_reader(absolute))
+    return module_index(absolute, modules=modules)
+
+
+def module_index(absolute: Path, *, modules: ReadModule) -> IndexSymbols:
+    read = partial(source_with_stubs, read=modules)
 
     def index(tree: Module, path: PurePosixPath) -> SymbolKinds:
         return symbol_kinds(
@@ -203,14 +231,14 @@ def indexed(tree: Module, path: PurePosixPath, *, root: Path) -> SymbolKinds:
     return project_index(root)(tree, path)
 
 
-def judge_sources[**P](
-    judge: Callable[P, Result[Outcome, Malformed]],
-) -> Callable[P, Effect[Outcome, Malformed | MissingTypeStubsError]]:
+def judge_sources[T, **P](
+    judge: Callable[P, Result[T, Malformed]],
+) -> Callable[P, Effect[T, Malformed | MissingTypeStubsError]]:
     @wraps(judge)
     def pending(
         *args: P.args,
         **kwargs: P.kwargs,
-    ) -> Effect[Outcome, Malformed | MissingTypeStubsError]:
+    ) -> Effect[T, Malformed | MissingTypeStubsError]:
         inspect_source = partial(judge, *args, **kwargs)
         return blocking.call(
             std.result.catching(MissingTypeStubsError)(inspect_source)

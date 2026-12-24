@@ -19,7 +19,13 @@ lazy from pathlib import PurePosixPath
 from checks.base.exceptions import RULES, RuleId
 from checks.base.imports import parsed_module, source
 from checks.base.items import item_at
-from librarian.core.python_bindings import ModuleName, ModuleSource
+from librarian.core.python_bindings import (
+    FoundModule,
+    MissingModule,
+    ModuleName,
+    ModuleSearch,
+    ModuleSource,
+)
 from librarian.core.symbol_kinds import SymbolKinds
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -220,11 +226,17 @@ def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
         for path, text in sorted(sources.items())
         if (module := parsed(path, text=text)) is not None
     )
+
+    def read(name: str) -> FoundModule | MissingModule:
+        if (source_module := modules.get(name)) is not None:
+            return FoundModule(source=source_module, search=ModuleSearch())
+        return MissingModule(search=ModuleSearch())
+
     indexes = FrozenList(
         (
             PurePosixPath(module.file),
             module,
-            SymbolKinds(module, read=modules.get),
+            SymbolKinds(module, read=read),
         )
         for module in modules.values()
     )

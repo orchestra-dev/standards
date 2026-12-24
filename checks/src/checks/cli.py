@@ -38,11 +38,11 @@ from checks.languages.documentation import generate
 from checks.languages.judging import exceptions_at, parent_exceptions_at
 from checks.plan.budget import total_time
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import Context
+from checks.plan.declaration import CommandMode, Context, Mode
 from checks.plan.host import Shell
 from checks.plan.package import Loader, Package, Run
 from checks.plan.parts import failures
-from checks.plan.selection import CommandMode, Mode, Selection, Stage, stages_of
+from checks.plan.selection import Selection, Stage, stages_of
 from checks.plan.tools import probed, unused_pins
 from checks.runtime import (
     baselines,
