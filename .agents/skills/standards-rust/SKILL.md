@@ -104,7 +104,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern (`construct-expr-unary-deref`)
 - write the concrete type, such as `std::vec::IntoIter<Row>` where `impl Iterator<Item = Row>` stood (`construct-generics-assoc-binding`)
 - pass an integer dimension or checked bound by name or literal. Pass ordinary choices as runtime arguments (`construct-generics-const-arg`)
-- use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments (`construct-generics-const-param`)
+- Use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments. Review a named coordinate extent or collection capacity when it makes a bound part of the type. In every owning profile, check all constructors, updates, generated conversions and restore paths. Validate each coordinate against its own extent and verify that consumers reject a different dimension or capacity. A complete collection must reject excess input. Test separately that a prefix operation stops reading at its limit. Keep unused, unchecked, bypassable and tuning-only parameters under the rule. Keep the finding when evidence is missing, stale or inconsistent. (`construct-generics-const-param`)
 - call the named fn of ours directly in place of the parameter the bound constrains, and pass it owned values (`construct-generics-hrtb`)
 - take the concrete type in place of the bounded parameter, `fn show(value: Code)`, so no bound is needed (`construct-generics-where`)
 - drop the `= value` and map the variant to its value in a `match` (`construct-item-enum-discriminant`)

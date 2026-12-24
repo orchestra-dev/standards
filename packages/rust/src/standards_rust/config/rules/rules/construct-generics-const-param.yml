@@ -2,7 +2,7 @@ id: construct-generics-const-param
 language: rust
 severity: error
 message: "this parameter selects behaviour or data without proving a bound or sizing a type"
-note: "use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments"
+note: "Use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments. Review a named coordinate extent or collection capacity when it makes a bound part of the type. In every owning profile, check all constructors, updates, generated conversions and restore paths. Validate each coordinate against its own extent and verify that consumers reject a different dimension or capacity. A complete collection must reject excess input. Test separately that a prefix operation stops reading at its limit. Keep unused, unchecked, bypassable and tuning-only parameters under the rule. Keep the finding when evidence is missing, stale or inconsistent."
 metadata:
   topic: types
 rule:
