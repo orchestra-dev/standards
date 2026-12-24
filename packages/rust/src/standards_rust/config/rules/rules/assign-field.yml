@@ -2,7 +2,7 @@ id: assign-field
 language: rust
 severity: error
 message: "this assignment changes something other than a field of `self` in a `&mut self` method"
-note: "bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log."
+note: "Bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log. For manual review of a single store in an `&mut self` method, select the key and value from immutable data before committing `self.lines[key] = value`. Verify the path crosses only owned fields to an inline `EnumMap`. In every owning profile, confirm the pinned map and `IndexMut`, the actual `Enum` derive, and a total finite mapping for the concrete fieldless key. Check current source and procedural inputs and preserve drop order. Keep repeated or compound writes, generic keys or storage, manual keys, aliases, borrowed storage and custom indexing under the rule. Keep the finding when evidence is missing, stale or inconsistent."
 metadata:
   topic: immutability
 rule:
