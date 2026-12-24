@@ -2,7 +2,7 @@ id: field-position
 language: rust
 severity: error
 message: "a field is read by position, `.0`, outside the type's own methods"
-note: "read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field."
+note: "Read self.0 inside the newtype and give callers a named method or a whole-value operation such as a.cmp(&b). Give a tuple's parts names. In manual review, keep a direct value read from the standard integer Wrapping only where the compiler confirms in every owning profile that a distinct primitive integer operation requires it. Review standard From or TryFrom conversions to a different primitive integer type and inherent same-width cast_signed or cast_unsigned. For byte encoding, counting set bits or rotating bits, require an explicit format or bit contract and proof that the whole wrapper lacks an available equivalent. Keep checking ordinary extraction, comparisons, identity conversions, raw casts, arithmetic projections, writes, borrows and lookalike types. Model domain overflow explicitly with a bounded quantity and a typed carry."
 metadata:
   topic: types
 rule:
