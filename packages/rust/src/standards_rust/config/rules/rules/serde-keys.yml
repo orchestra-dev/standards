@@ -2,7 +2,7 @@ id: serde-keys
 language: rust
 severity: error
 message: "this `#[serde]` attribute sets a key outside the wire format's shared set"
-note: "Use the shared wire attributes. A standalone `try_from` can delegate to an explicit checked conversion into private state. A private lookup index may use `skip` when the decoder rebuilds it from the input on every successful path. Keep unrelated mapping logic beside the wire type."
+note: "Use the shared wire attributes. A standalone `try_from` can delegate to an explicit checked conversion into private state. A private lookup index may use `skip` when the decoder rebuilds it from the input on every successful path. Keep unrelated mapping logic beside the wire type. In manual review of a genuine Serde `Deserialize` derive, consider one explicit container predicate `T: Deserialize<'de>` at the derive's input lifetime when the only field using that parameter is a standard `Vec<T>` with a plain field `#[serde(default)]`. Require fresh compiler evidence in every owning profile that the generated reader defaults the vector to empty on omission and still deserializes present elements. Remove just the predicate in a trial and require the derive to add `T: Default`, breaking an actual reader's concrete non-Default element type. Preserve all other attribute keys and validation, including `deny_unknown_fields` where present. Keep extra predicates, direct element defaults, custom collection or default logic, and stale, incomplete or conflicting evidence subject to the hard finding."
 metadata:
   topic: types
 utils:
