@@ -258,13 +258,12 @@ def fixes_with_imports(
     report = yield from scan_report(
         context,
         report_suffix="python-fix",
-        scan=scan,
-        selected=("--filter", f"^(?:{BINDING_RULES})$"),
+        scan=scan.command(("--filter", f"^(?:{BINDING_RULES})$")),
     )
-    if not report:
+    if not report.text:
         return None
     texts = yield from read_sources(context.project, files=scan.files)
-    changed = yield from changes(report, texts=texts, allowed=allowed)
+    changed = yield from changes(report.text, texts=texts, allowed=allowed)
     _ = yield from write_changes(
         context.project, originals=texts, changes=changed
     )

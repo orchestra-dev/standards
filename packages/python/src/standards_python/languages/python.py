@@ -92,6 +92,7 @@ lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
 lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.schemas import Decoders
+lazy from librarian.core.verification import LocalBinding
 
 from standards_python.languages import (
     clean_scans,
@@ -2017,6 +2018,14 @@ def rule_project(
     return project, role
 
 
+def declared_scans(context: Context) -> FrozenList[scanning.Scan] | Verdict:
+    match rule_project(context):
+        case Ok((project, _)):
+            return rule_scans(sides_of(context).files(), declared=project)
+        case failure:
+            return undecoded(context, check="rules", error=failure.error)
+
+
 @std.effect.do
 def scanned(
     context: Context,
@@ -2042,8 +2051,8 @@ def scanned(
             pass
     report = yield from scanning.ast_grep_report(context, scans=scans).merged()
     match report:
-        case Verdict() as verdict:
-            return verdict
+        case Verdict() | Malformed() as error:
+            return scanning.scan_failed(context, error=error)
         case _:
             pass
     policy = banned.RuleScope(
@@ -2058,7 +2067,7 @@ def scanned(
     judge = partial(
         banned_judged,
         context,
-        report=report,
+        report=report.report,
         files=chosen,
         owned=owned,
         policy=policy,
@@ -2066,7 +2075,7 @@ def scanned(
     verdict = yield from blocking.call(
         partial(ruled, context, check="rules", judge=judge)
     )
-    return verdict
+    return replace(verdict, local=report.local)
 
 
 @std.effect.do
@@ -2558,6 +2567,20 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
 
 def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
     judged = partial(checked, check=check, judge=row.judge, files=found.files())
+
+    @std.effect.do
+    def validate(
+        context: Context,
+        /,
+        *,
+        selected: OrderedSequence[str],
+    ) -> std.effect.Steps[LocalBinding | None, Never]:
+        if selected or row.validate is None:
+            return None
+        proof = partial(row.validate, context, files=found.files())
+        binding = yield from blocking.call(proof)
+        return binding
+
     return Check(
         name=check,
         run=Whole(run=judged),
@@ -2565,9 +2588,7 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
         units=row.units,
         tools=row.tools,
         side=row.side,
-        validate=partial(row.validate, files=found.files())
-        if row.validate is not None
-        else None,
+        validate=validate if row.validate is not None else None,
     )
 
 
@@ -2677,6 +2698,14 @@ def declared_checks(
         standard=STANDARD_POLICY,
     )
     scan = partial(scanned, files=paths)
+    inputs = scanning.RuleInputs(
+        scans=declared_scans,
+        config=FrozenList((
+            nearest(PYPROJECT.as_posix()),
+            units.ROLE,
+            units.PART_ROLE,
+        )),
+    )
     return FrozenList((
         *(
             rewriting(check, files=paths)
@@ -2684,11 +2713,7 @@ def declared_checks(
                 context,
                 policy=policy,
                 scan=scan,
-                rule_config=FrozenList((
-                    nearest(PYPROJECT.as_posix()),
-                    units.ROLE,
-                    units.PART_ROLE,
-                )),
+                inputs=inputs,
                 shipped=policies.shipped_standards(
                     STANDARD_POLICY.configuration,
                     standards=HOME,

@@ -1,8 +1,7 @@
 from functools import partial
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path, PurePosixPath
-from shutil import copyfile
-from stat import S_ISDIR
+from stat import S_ISDIR, S_ISREG
 from typing import Final, Never, NotRequired, TypedDict, final
 lazy from collections.abc import Iterable
 lazy from pathlib import PurePath
@@ -10,41 +9,41 @@ lazy from pathlib import PurePath
 import std.files
 from librarian.core.digests import blob_id
 from librarian.core.hermetic import Isolation, ProcessProfile
-from librarian.shell.isolation import Namespace
+from librarian.shell.process_inputs import InputTree, ProcessInputs
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Steps, do, effect
 from std.record import record
 from std.result import Err, Ok, catching
-lazy from std.collections import OrderedSet
+lazy from librarian.core.process_inputs import ProcessEvidence
+lazy from std.collections import OrderedMapping, OrderedSet
 lazy from std.result import Result
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES
 from checks.languages.judging import utf8
 from checks.languages.tools import ast_grep_cli
-from checks.plan.declaration import Finished, Invocation
+from checks.plan.declaration import Invocation
 from checks.plan.verdicts import FAILED
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.isolation import (
-    Linkage,
+    ENVIRONMENT,
+    ProcessResult,
+    ProjectCommand,
     ProjectProcess,
-    ToolProcess,
-    regular_bytes,
     sources,
 )
+from checks.runtime.native import available, linked
 from checks.runtime.process import kept, reported
 from checks.runtime.runner import log_of
 lazy from checks.base.values import Verdict
-lazy from checks.plan.declaration import Context, Tools
-lazy from checks.runtime.isolation import ProjectCommand, WorkingDirectory
+lazy from checks.plan.declaration import Context
 
 EMPTY: Final = blob_id(b"")
 INSPECT: Final = FrozenList(("--inspect=entity",))
 WORK: Final = PurePosixPath("/work")
 TOOL: Final = PurePosixPath("/tools/ast-grep")
 RULES_ROOT: Final = PurePosixPath("/rules")
-LINKAGE: Final = Linkage.GLIBC
 
 
 class TestDirectory(TypedDict, closed=True):
@@ -94,85 +93,58 @@ def configuration(data: bytes) -> FrozenList[str] | None:
 
 
 @effect
-async def copied_directory(
+async def rule_directory(
     source: Path,
     *,
-    destination: Path,
     expected: OrderedSet[str] | None,
 ) -> Result[bool, OSError]:
     entries = source.iterdir
-    placed = destination.iterdir
-    copy = partial(copyfile, follow_symlinks=False)
 
     @catching(OSError)
     def batch() -> bool:
         files = FrozenList(entries())
         if (
             expected is not None
-            and FrozenOrderedSet(file.stem for file in files) != expected
+            and FrozenOrderedSet(path.stem for path in files) != expected
         ):
             return False
-        for file in files:
-            if file.suffix != ".yml" or not file.info.is_file(
-                follow_symlinks=False
-            ):
-                return False
-            _ = copy(file, destination / file.name)
         return all(
-            file.info.is_file(follow_symlinks=False) for file in placed()
+            path.suffix == ".yml" and path.info.is_file(follow_symlinks=False)
+            for path in files
         )
 
     return await blocking.call(batch)
 
 
 @do
-def staged_config(
+def rule_inputs(
     config: Path,
     *,
-    folder: Path,
-) -> Steps[FrozenList[str] | None, OSError]:
-    resolved = yield from (config >> std.files.resolved_path)
-    if config.name not in ast_grep.CONFIGS or resolved != config:
-        return None
-    match (yield from regular_bytes(config)):
-        case bytes() as data:
-            pass
-        case _:
-            return None
-    directories = configuration(data)
-    if directories is None:
-        return None
-    yield from (folder >> std.files.ensured_directory)
-    target = folder / config.name
-    yield from (data >> std.files.write(bytes, mode="exclusive") >> target)
-    return directories
-
-
-@do
-def staged_rules(
-    config: Path,
-    *,
-    folder: Path,
     expected: OrderedSet[str],
-) -> Steps[Path | None, OSError]:
-    directories = yield from staged_config(config, folder=folder)
+) -> Steps[InputTree | None, OSError]:
+    info = yield from (config >> std.files.file_stat(follow_symlinks=False))
+    if config.name not in ast_grep.CONFIGS or not S_ISREG(info.st_mode):
+        return None
+    data = yield from (config >> std.files.read(bytes))
+    directories = configuration(data)
     if directories is None:
         return None
     for directory in directories:
         source = config.parent / directory
-        info = yield from (source >> std.files.file_stat(follow_symlinks=False))
-        if not S_ISDIR(info.st_mode):
+        stat = yield from (source >> std.files.file_stat(follow_symlinks=False))
+        if not S_ISDIR(stat.st_mode):
             return None
-        destination = folder / directory
-        yield from (destination >> std.files.ensured_directory)
-        copied = yield from copied_directory(
-            source,
-            destination=destination,
-            expected=expected if directory == "rules" else None,
+        valid = yield from rule_directory(
+            source, expected=expected if directory == "rules" else None
         )
-        if not copied:
+        if not valid:
             return None
-    return folder / config.name
+    trees = FrozenOrderedSet(map(PurePosixPath, directories))
+    return InputTree(
+        root=config.parent,
+        files=FrozenOrderedDict(((PurePosixPath(config.name), blob_id(data)),)),
+        trees=trees,
+    )
 
 
 @final
@@ -217,44 +189,26 @@ class RuleScan:
         )
 
     @do
-    def tool(
-        self,
-        private: WorkingDirectory,
-        *,
-        binary: Path,
-        expected: OrderedSet[str],
-        version: str,
-    ) -> Steps[ToolProcess | None, OSError]:
-        copied = yield from staged_rules(
-            self.config, folder=private.resources, expected=expected
-        )
-        if copied is None:
-            return None
-        config = RULES_ROOT / copied.name
-        mounts = FrozenOrderedDict((
-            (TOOL, PurePosixPath(binary)),
-            (WORK, PurePosixPath(private.project)),
-            (RULES_ROOT, PurePosixPath(private.resources)),
-        ))
-        arguments = self.arguments(config, inspect=INSPECT)
-        return ToolProcess(
-            namespace=Namespace(directory=WORK, readonly=mounts),
-            program=TOOL,
-            linkage=LINKAGE,
-            arguments=arguments,
-            probe=FrozenList(("--version",)),
-            expected=f"ast-grep {version}".encode(),
-        )
-
-    @do
     def declared(
         self,
-        version: str,
+        context: Context,
         *,
-        tools: Tools,
+        inputs: OrderedMapping[PurePosixPath, str],
     ) -> Steps[ProjectCommand | None, Never]:
-        if self.shipped is None or not LINKAGE.available(tools):
+        tools = context.tools
+        if (
+            self.shipped is None
+            or not inputs
+            or not available(tools, environment=ENVIRONMENT)
+        ):
             return None
+        resources = rule_inputs(self.config, expected=self.shipped)
+        match (yield from resources.merged()):
+            case InputTree() as rules:
+                pass
+            case _:
+                return None
+        version = context.pins.AST_GREP
         match (yield from blocking.call(partial(installed, version)).merged()):
             case Path() as binary:
                 path = yield from (binary >> std.files.resolved_path).merged()
@@ -262,14 +216,46 @@ class RuleScan:
                 return None
         match path:
             case Path() as source:
-                return partial(
-                    self.tool,
-                    binary=source,
-                    expected=self.shipped,
-                    version=version,
+                libraries = yield from linked(
+                    source, tools=tools, environment=ENVIRONMENT
                 )
             case _:
                 return None
+        if libraries is None:
+            return None
+        project = InputTree(
+            root=context.project, files=FrozenOrderedDict.of(inputs)
+        )
+        mounts = FrozenOrderedDict[PurePosixPath, Path | InputTree]((
+            (TOOL, source),
+            (WORK, project),
+            (RULES_ROOT, rules),
+            *libraries.items(),
+        ))
+        config = RULES_ROOT / self.config.name
+        return ProjectCommand(
+            inputs=ProcessInputs(
+                directory=WORK,
+                program=TOOL,
+                readonly=mounts,
+                arguments=self.arguments(config, inspect=INSPECT),
+                environment=ENVIRONMENT,
+            ),
+            probe=FrozenList(("--version",)),
+            expected=f"ast-grep {version}".encode(),
+        )
+
+    @do
+    def dependencies(
+        self,
+        context: Context,
+    ) -> Steps[ProcessEvidence | None, Never]:
+        inputs = sources(context, files=self.files)
+        command = yield from self.declared(context, inputs=inputs)
+        if command is None:
+            return None
+        current = yield from command.captured(None)
+        return current.evidence if current is not None else None
 
 
 @do
@@ -278,7 +264,7 @@ def run_scan(
     *,
     scan: RuleScan,
     output: Path,
-) -> Steps[Finished, Verdict]:
+) -> Steps[ProcessResult, Verdict]:
     log = log_of(context, name=RULES)
     match context.process, scan.shipped:
         case ProcessProfile(
@@ -290,7 +276,7 @@ def run_scan(
             unscoped = yield from reported(
                 context.tools, invocation=ordinary, output=output, log=log
             )
-            return unscoped
+            return ProcessResult(finished=unscoped)
     job = ProjectProcess(
         context=context,
         host=scan.host(context, output=output, inspect=INSPECT),
@@ -299,14 +285,13 @@ def run_scan(
         requested=requested,
     )
     inputs = sources(context, files=scan.files)
-    command = yield from scan.declared(
-        context.pins.AST_GREP, tools=context.tools
-    )
-    done = yield from job.run(inputs=inputs, command=command)
+    command = yield from scan.declared(context, inputs=inputs)
+    result = yield from job.run(command=command)
+    done = result.finished
     if done.status == 1 and not done.stdout.strip():
         yield from Err(FAILED)
     if done.status not in {0, 1}:
-        return done
+        return result
     empty = FrozenOrderedSet(
         path for path, digest in inputs.items() if digest == EMPTY
     )
@@ -314,7 +299,7 @@ def run_scan(
         files=scan.files, empty=empty, shipped=shipped, selected=scan.selected
     )
     if inventory.accounted(done.stderr):
-        return done
+        return result
     yield from kept(
         log,
         text=b"ast-grep did not account for the requested sources and rules\n",

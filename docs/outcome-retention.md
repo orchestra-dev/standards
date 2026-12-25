@@ -16,19 +16,29 @@ A successful full `checks run` writes a receipt for checks that require fresh ex
 
 ### Local rule processes
 
-On Linux, local `checks run` can run the built-in Python, Rust and TypeScript
-ast-grep scans in a private workspace with bubblewrap. Standards copies the
-selected sources, configuration, rules and utilities before launching the
-tool. The child gets these inputs read-only, a fixed environment, private
-scratch space and no host network. In a separate workspace without project
-files, the glibc loader lists the program's shared libraries. The version
-probe and scan see only those libraries and the loader from the system.
-The rules log records the isolation used and the inputs that still require
-execution. Native dependencies can change between runs.
+On Linux, Standards can run the built-in Python, Rust and TypeScript ast-grep
+scans under bubblewrap. Standards asks the glibc loader to identify shared
+libraries in a separate workspace without project files. Librarian copies
+the binary, loader, libraries, rules, utilities, configuration and selected
+sources into a private workspace. The version probe and scan see the same
+read-only inputs, fixed environment and private scratch space. Neither can
+reach the host network.
 
-If preparation fails, Standards runs the check on the host. Once the scan
-starts, its result stands. Missing coverage fails the check. Project rules
-and rewrites use the checkout. Process isolation alone authorizes no reuse.
+For each scan, Librarian records the command, environment and visible paths
+by digest, including file contents and executable modes. Standards checks
+which rules and sources the scanner visited. A changed private copy or
+missing coverage fails the check. When all the scans for one local execution
+have evidence, the receipt covers them in order, including any extra scans
+for named exceptions. Standards reconstructs the inputs before publication
+and on `checks verify`. A replaced library or an added utility can invalidate
+the receipt even when the checkout and reported tool version stay the same.
+
+If preparation fails, Standards runs the scan once on the host. Project rules
+and rewrites use the checkout. A group that includes a host scan has no
+process proof. The rules log lists the inputs that still require execution.
+These scans run on every invocation. The proof covers the syntax scan only.
+Rust compiler analysis, build scripts, generated files and tests still need
+their own input controls.
 
 ### Local Python scans
 

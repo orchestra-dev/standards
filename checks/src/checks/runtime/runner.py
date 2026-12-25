@@ -956,22 +956,22 @@ def local_scan(
     session: Session,
     state: State,
 ) -> verification.LocalCheck | None:
-    match (
-        check.run,
-        state.library,
-        state.program,
-        state.project.context.snapshot,
-    ):
-        case Whole(), Opened(), execution.Program(), Ok() if (
-            check.validate is not None
-        ):
+    name = check_name(session.run.package.language, check=check.name)
+    if check.validate is None or not local_checkout(session):
+        return None
+    match state.library, state.program, state.project.context.snapshot:
+        case Opened(), execution.Program() as program, Ok():
             pass
         case _:
             return None
-    if not local_checkout(session):
-        return None
-    name = check_name(session.run.package.language, check=check.name)
-    return verification.LocalCheck(name)
+    match program.plan.checks.get(name):
+        case [planned] if planned.key is None and (
+            isinstance(check.run, Whole)
+            or isinstance(check.units.grain, PerRule)
+        ):
+            return verification.LocalCheck(name)
+        case _:
+            return None
 
 
 def local_bindings(
@@ -979,20 +979,30 @@ def local_bindings(
     *,
     state: State,
 ) -> OrderedMapping[str, verification.LocalBinding]:
+    if state.program is None:
+        return verification.NO_LOCAL_BINDINGS
+    plan = state.program.plan
+
     def validated(check: Declaration) -> verification.LocalBinding | None:
         match check:
             case Check() if check.validate is not None:
-                local = local_scan(check, session=session, state=state)
-                if local is not None:
-                    return check.validate(
-                        replace(state.project.context, local=local)
-                    )
-                return None
+                pass
             case _:
                 return None
+        local = local_scan(check, session=session, state=state)
+        if local is None:
+            return None
+        scopes = plan.checks.get(local, FrozenList())
+        selected = (
+            FrozenList(file_ids(scopes, part=plan.part))
+            if isinstance(check.units.grain, PerRule)
+            else FrozenList[str]()
+        )
+        work = check.validate(
+            replace(state.project.context, local=local), selected=selected
+        )
+        return completed(work)
 
-    if state.program is None:
-        return verification.NO_LOCAL_BINDINGS
     return FrozenOrderedDict(
         (name, binding)
         for name, check in state.program.checks.items()

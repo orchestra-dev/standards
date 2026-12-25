@@ -1,3 +1,4 @@
+from functools import partial
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
@@ -7,12 +8,12 @@ from checks.languages import documentation, tracked_files
 from checks.languages.automation import workflow
 from checks.languages.judging import checkers_of
 from checks.languages.rule_cases import rule_cases
-from checks.languages.scanning import rule_inputs, rules_units
+from checks.languages.scanning import rule_inputs, rules_units, validate_scans
 from checks.languages.skills import skills_check
 from checks.plan.declaration import Check, Whole
 from checks.runtime.package import languages
+lazy from checks.languages.scanning import RuleInputs
 lazy from checks.plan.declaration import Context, Step, WholeStep
-lazy from checks.plan.units import Config
 
 
 def repository_checks(
@@ -20,7 +21,7 @@ def repository_checks(
     *,
     policy: WholeStep,
     scan: Step,
-    rule_config: Iterable[Config] = (),
+    inputs: RuleInputs | None = None,
     shipped: Iterable[str] = (),
 ) -> FrozenList[Check]:
     shipped_paths = FrozenList(shipped)
@@ -34,10 +35,15 @@ def repository_checks(
         Check(
             name=RULES,
             run=scan,
+            validate=partial(validate_scans, scans=inputs.scans)
+            if inputs is not None
+            else None,
             checkers=checkers_of(scan),
             shipped=FrozenList(rule_inputs(context, shipped=shipped_paths)),
             units=rules_units(
-                context, shipped=shipped_paths, config=rule_config
+                context,
+                shipped=shipped_paths,
+                config=inputs.config if inputs is not None else (),
             ),
             tools=FrozenList(("AST_GREP",)),
         ),

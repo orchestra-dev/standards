@@ -1945,6 +1945,11 @@ def checks(context: Context) -> FrozenList[Check]:
         scans=rule_scans,
         policy=scanning.ScanPolicy(allowed=allowed_macro),
     )
+    manifest = nearest(MANIFEST.as_posix())
+    inputs = scanning.RuleInputs(
+        scans=rule_scans,
+        config=FrozenList((manifest,)),
+    )
     declared = (
         *(
             keyed_rules(check, context=context)
@@ -1952,7 +1957,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 context,
                 policy=policy,
                 scan=scan,
-                rule_config=FrozenList((nearest(MANIFEST.as_posix()),)),
+                inputs=inputs,
                 shipped=policies.shipped_standards(
                     STANDARD_POLICY.configuration,
                     standards=context.standards,

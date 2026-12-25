@@ -7,6 +7,7 @@ from typing import Final, Never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import std.effect
+from librarian.shell.process_inputs import process_store
 from std import blocking
 from std.collections import (
     FrozenList,
@@ -16,8 +17,10 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, Steps, do
+from std.result import Err, Ok, Result, Steps, catching, do
 from std.schema import Malformed
+lazy from librarian.core.process_inputs import ProcessEvidence
+lazy from librarian.core.verification import LocalBinding
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, RuleId
@@ -143,8 +146,30 @@ class Scan:
     item_matching: ItemMatching
     shipped: FrozenOrderedSet[str] | None = None
 
+    def command(self, selected: Iterable[str]) -> RuleScan:
+        return RuleScan(
+            config=self.config,
+            files=self.files,
+            selected=FrozenList(selected),
+            shipped=self.shipped,
+        )
+
 
 type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
+
+
+@final
+@stateful
+class RuleInputs:
+    scans: Scans
+    config: FrozenList[Config] = FrozenList()
+
+
+@final
+@stateful
+class ScanReport:
+    text: str
+    dependencies: ProcessEvidence | None
 
 
 @std.effect.do
@@ -152,84 +177,109 @@ def scan_report(
     context: Context,
     *,
     report_suffix: str,
-    scan: Scan,
-    selected: Iterable[str],
-) -> std.effect.Steps[str, Verdict]:
+    scan: RuleScan,
+) -> std.effect.Steps[ScanReport, Verdict]:
     output = context.logs / f"ast-grep-{report_suffix}.jsonl"
-    command = RuleScan(
-        config=scan.config,
-        files=scan.files,
-        selected=FrozenList(selected),
-        shipped=scan.shipped,
-    )
-    done = yield from run_scan(
-        context,
-        scan=command,
-        output=output,
-    )
+    result = yield from run_scan(context, scan=scan, output=output)
+    done = result.finished
     if done.status < 0:
         yield from Err(FAILED)
     stop = stopped(done.status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
         yield from Err(stop)
-    return done.stdout.decode(errors="replace")
+    return ScanReport(
+        text=done.stdout.decode(errors="replace"),
+        dependencies=result.dependencies,
+    )
+
+
+def commands(
+    scans: OrderedSequence[Scan],
+    *,
+    exceptions: Exceptions | None,
+) -> Iterator[tuple[str, RuleScan]]:
+    yield from (
+        (str(number), scan.command(ast_grep.WITHOUT_ITEMS))
+        for number, scan in enumerate(scans)
+        if scan.files
+    )
+    if exceptions is None:
+        return
+    named = (scan for scan in scans if scan.item_matching is ItemMatching.NAMED)
+    for number, scan in enumerate(named):
+        files = ast_grep.named_files(scan.files, exceptions=exceptions)
+        items = replace(scan, files=FrozenOrderedSet(files))
+        if items.files:
+            yield f"items-{number}", items.command(ast_grep.ONLY_ITEMS)
+
+
+@do
+def planned_scans(
+    context: Context,
+    *,
+    scans: OrderedSequence[Scan],
+) -> Steps[FrozenOrderedDict[str, RuleScan], Malformed]:
+    if any(scan.item_matching is ItemMatching.NAMED for scan in scans):
+        exceptions = yield from exceptions_at(context.project)
+    else:
+        exceptions = None
+    return FrozenOrderedDict(commands(scans, exceptions=exceptions))
+
+
+def recorded(
+    context: Context,
+    *,
+    reports: OrderedSequence[ScanReport],
+) -> Result[LocalBinding | None, Malformed]:
+    if context.local is None:
+        return Ok(None)
+    store = process_store(context.project, check=context.local)
+    evidence = FrozenList(report.dependencies for report in reports)
+    if store is not None:
+        match store.save(evidence):
+            case Ok(binding) if binding is not None:
+                return Ok(binding)
+            case _:
+                pass
+    if not evidence or None in evidence:
+        return Ok(None)
+    return Err(
+        Malformed(message="could not save the local rule process inputs")
+    )
 
 
 @std.effect.do
 def ast_grep_report(
     context: Context,
     *,
-    scans: Iterable[Scan],
-) -> std.effect.Steps[str, Verdict]:
-    reports = std.effect.collected(
+    scans: OrderedSequence[Scan],
+) -> std.effect.Steps[ast_grep.Scanned, Verdict | Malformed]:
+    planned = yield from blocking.call(
+        partial(planned_scans, context, scans=scans)
+    )
+    reports = yield from std.effect.collected(
         (
-            scan_report(
-                context,
-                report_suffix=str(number),
-                scan=scan,
-                selected=ast_grep.WITHOUT_ITEMS,
-            )
-            for number, scan in enumerate(scans)
-            if scan.files
+            scan_report(context, report_suffix=suffix, scan=scan)
+            for suffix, scan in planned.items()
         ),
         at_once=1,
     )
-    return "".join((yield from reports))
-
-
-@std.effect.do
-def item_report(
-    context: Context,
-    *,
-    scans: Iterable[Scan],
-) -> std.effect.Steps[str, Verdict | Malformed]:
-    exceptions = yield from blocking.call(
-        partial(exceptions_at, context.project)
+    regular = sum(
+        command.selected == ast_grep.WITHOUT_ITEMS
+        for command in planned.values()
     )
-
-    def named_scan(scan: Scan) -> Scan:
-        files = ast_grep.named_files(scan.files, exceptions=exceptions)
-        return replace(scan, files=FrozenOrderedSet(files))
-
-    named = (
-        named_scan(scan)
-        for scan in scans
-        if scan.item_matching is ItemMatching.NAMED
+    binding = yield from blocking.call(
+        partial(recorded, context, reports=reports)
     )
-    reports = std.effect.collected(
-        (
-            scan_report(
-                context,
-                report_suffix=f"items-{number}",
-                scan=scan,
-                selected=ast_grep.ONLY_ITEMS,
-            )
-            for number, scan in enumerate(named)
-            if scan.files
+    return ast_grep.Scanned(
+        report="".join(found.text for found in reports[:regular]),
+        items="".join(found.text for found in reports[regular:]),
+        local=binding,
+        files=FrozenList(path for scan in scans for path in scan.files),
+        rules=FrozenOrderedSet(
+            rule.stem for scan in scans for rule in beside(scan.config)
         ),
-        at_once=1,
     )
-    return "".join((yield from reports))
 
 
 def unexcepted(
@@ -406,7 +456,7 @@ def with_project(
                     rule.stem for rule in beside(scan.config)
                 ),
             )
-            if context.process is not None
+            if context.process is not None or context.local is not None
             else scan
             for scan in scans
         ),
@@ -471,16 +521,52 @@ def scan_reports(
     found = yield from as_scan_result(
         selected_scans(context, scans=scans, selected=selected)
     )
-    report = yield from ast_grep_report(context, scans=found)
-    items = yield from item_report(context, scans=found)
-    return ast_grep.Scanned(
-        report=report,
-        files=FrozenList(path for scan in found for path in scan.files),
-        rules=FrozenOrderedSet(
-            rule.stem for scan in found for rule in beside(scan.config)
-        ),
-        items=items,
+    result = yield from ast_grep_report(context, scans=found)
+    return result
+
+
+@catching(OSError, ValueError, RuntimeError)
+def replanned(
+    context: Context,
+    *,
+    scans: Scans,
+    selected: OrderedSequence[str],
+) -> FrozenOrderedDict[str, RuleScan] | None:
+    match selected_scans(context, scans=scans, selected=selected):
+        case Verdict():
+            return None
+        case found:
+            pass
+    match planned_scans(context, scans=found):
+        case Ok(planned):
+            return planned
+        case _:
+            return None
+
+
+@std.effect.do
+def validate_scans(
+    context: Context,
+    *,
+    scans: Scans,
+    selected: OrderedSequence[str],
+) -> std.effect.Steps[LocalBinding | None, Never]:
+    lookup = partial(process_store, context.project, check=context.local)
+    store = yield from blocking.call(lookup)
+    if store is None:
+        return None
+    plan = partial(replanned, context, scans=scans, selected=selected)
+    match (yield from blocking.call(plan).merged()):
+        case FrozenOrderedDict() as planned:
+            pass
+        case _:
+            return None
+    evidence = yield from std.effect.collected(
+        (command.dependencies(context) for command in planned.values()),
+        at_once=1,
     )
+    current = yield from blocking.call(partial(store.confirmed, evidence))
+    return current
 
 
 def scan_failed(context: Context, *, error: Verdict | Malformed) -> Verdict:
@@ -559,7 +645,7 @@ def scanned(
     verdict = yield from blocking.call(
         partial(ruled, context, check=RULES, judge=scan_outcome)
     )
-    return verdict
+    return replace(verdict, local=judged.local)
 
 
 @do

@@ -16,6 +16,7 @@ from std.collections import (
 from std.record import record
 from std.result import Result, Steps, collected, do
 from std.schema import Malformed
+lazy from librarian.core.verification import LocalBinding
 lazy from std.collections import OrderedCollection, OrderedSet
 
 from checks.base import values
@@ -69,6 +70,7 @@ class Scanned:
     files: FrozenList[PurePosixPath]
     rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet[str])
     items: str = ""
+    local: LocalBinding | None = None
 
 
 AST_GREP_RECORD: Final[Schema[Match]] = Schema(name="AstGrepRecord")

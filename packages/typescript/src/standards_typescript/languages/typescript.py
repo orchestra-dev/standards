@@ -2734,6 +2734,7 @@ def checks(context: Context) -> FrozenList[Check]:
         context,
         policy=excepted,
         scan=scan,
+        inputs=scanning.RuleInputs(scans=rule_scans),
         shipped=policies.shipped_standards(
             STANDARD_POLICY.configuration, standards=context.standards
         ),

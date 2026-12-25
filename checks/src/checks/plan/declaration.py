@@ -164,6 +164,7 @@ class Finished:
 class Tools:
     run: Launch
     locate: Locate
+    system_root: PurePosixPath = PurePosixPath("/")
 
 
 def unlocated(_lookup: ProgramLookup) -> None:
@@ -227,7 +228,12 @@ class Checker:
 
 class ValidateCheck(Protocol):
     @staticmethod
-    def __call__(context: Context, /) -> LocalBinding | None: ...
+    def __call__(
+        context: Context,
+        /,
+        *,
+        selected: OrderedSequence[str],
+    ) -> Effect[LocalBinding | None]: ...
 
 
 class ValidateFiles(Protocol):

@@ -3,16 +3,18 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
-from librarian.core.digests import blob_id
 from librarian.core.hermetic import Isolation, ProcessProfile
+from librarian.core.verification import LocalCheck
 from librarian.shell.isolation import LAUNCHER
+from librarian.shell.process_inputs import process_store
 from standards_testkit.fakes import Spy
-from standards_testkit.helpers import PINS
+from standards_testkit.helpers import PINS, entry, ok
 from standards_testkit.shells import context, faked, log
 from standards_testkit.worktrees import repository, tracked, write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
+lazy from librarian.core.verification import LocalBinding
 lazy from std.collections import OrderedSequence, OrderedSet
 lazy from std.result import Result
 
@@ -21,10 +23,11 @@ from checks.languages.scanning import (
     ItemMatching,
     Scan,
     scan_report,
+    scanned,
+    validate_scans,
 )
 from checks.plan.declaration import SEPARATE_STREAMS, Finished
 from checks.plan.verdicts import FAILED, NOT_STARTED
-from checks.runtime.isolation import project_sources
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context, Invocation
 
@@ -71,6 +74,8 @@ def given(tmp_path: Path) -> Context:
     write(
         tmp_path,
         files=FrozenOrderedDict.of({
+            "system/lib/example/libc.so.6": "library",
+            "system/usr/bin/ld.so": "loader",
             "sgconfig.yml": CONFIG,
             "rules/one.yml": "id: one\n",
             "rules/item.yml": "id: item\n",
@@ -91,15 +96,17 @@ def result(
         item_matching=ItemMatching.NAMED,
         shipped=FrozenOrderedSet(shipped) if shipped is not None else None,
     )
-    return (
-        scan_report(
-            given,
-            report_suffix="one",
-            scan=scan,
-            selected=ast_grep.WITHOUT_ITEMS,
-        )
-        > runtime.run
+    command = scan.command(ast_grep.WITHOUT_ITEMS)
+    checked = replace(
+        given,
+        tools=replace(given.tools, system_root=given.project.parent / "system"),
     )
+    output = scan_report(checked, report_suffix="one", scan=command)
+    match output > runtime.run:
+        case Ok(report):
+            return Ok(report.text)
+        case failure:
+            return Err(failure.error)
 
 
 def projected(
@@ -129,6 +136,14 @@ def assert_private(request: Invocation) -> None:
     assert "/lib64" not in request.argv
     assert "/lib/example/libc.so.6" in request.argv
     assert "/lib64/ld-linux-x86-64.so.2" in request.argv
+    library = projected(request.argv, target="/lib/example/libc.so.6")
+    assert library.read_text() == "library"
+    assert (
+        projected(
+            request.argv, target="/lib64/ld-linux-x86-64.so.2"
+        ).read_text()
+        == "loader"
+    )
     root = projected(request.argv)
     assert (root / TARGET).read_text() == SOURCE
     assert not (root / "outside.ts").exists()
@@ -205,6 +220,8 @@ def test_only_the_planned_file_reaches_the_child_and_is_removed_after_use(
     discovery, probe, started = calls.seen()
     assert_launch(discovery, probe, started)
     assert str(given.project) not in discovery.argv
+    assert "process inputs " in log(checked, check="rules")
+    assert "native_inputs" not in log(checked, check="rules")
     assert "process namespaces" in log(checked, check="rules")
     assert "clock" in log(checked, check="rules")
 
@@ -303,6 +320,9 @@ def test_failed_child_never_runs_again_on_the_host(
 
 
 def host_scan(request: Invocation) -> Finished:
+    if "--list" in request.argv:
+        assert_discovery(request)
+        return LINKED
     program, *_ = request.argv
     assert program == "uvx"
     assert request.env == HOST
@@ -346,66 +366,6 @@ def test_unplanned_rule_file_prevents_projection(given: Context) -> None:
     checked = replace(given, tools=faked(host_scan))
     assert result(checked) == Ok("")
     assert "process host" in log(checked, check="rules")
-
-
-def test_workspace_copies_only_verified_files_under_real_directories(
-    given: Context,
-) -> None:
-    inside = PurePosixPath("src/nested/empty.ts")
-    outside = PurePosixPath("outside.ts")
-    source = given.project / inside
-    source.parent.mkdir()
-    _ = source.write_bytes(b"")
-    expected = FrozenOrderedDict[PurePosixPath, str]((
-        (TARGET, blob_id(SOURCE.encode())),
-        (inside, blob_id(b"")),
-        (outside, blob_id(b"other\n")),
-    ))
-    folder = given.project.parent / "private"
-
-    def project() -> Result[bool, OSError]:
-        return (
-            project_sources(given.project, folder=folder, expected=expected)
-            > runtime.run
-        )
-
-    assert project() == Ok(True)
-    assert (folder / TARGET).read_text() == SOURCE
-    assert (folder / inside).read_bytes() == b""
-    assert (folder / outside).read_text() == "other\n"
-    assert not (folder / "empty.ts").exists()
-    assert not (folder / ".git").exists()
-    _ = (folder / TARGET).write_text("owned\n")
-    assert isinstance(project(), Err)
-    assert (folder / TARGET).read_text() == "owned\n"
-
-
-@pytest.mark.parametrize(
-    "path",
-    FrozenList((
-        PurePosixPath("../outside.ts"),
-        PurePosixPath("/outside.ts"),
-        PurePosixPath(),
-    )),
-)
-def test_workspace_rejects_paths_outside_the_project(
-    given: Context,
-    path: PurePosixPath,
-) -> None:
-    folder = given.project.parent / "private"
-    requested = FrozenOrderedDict[PurePosixPath, str]((
-        (path, blob_id(b"other\n")),
-    ))
-    result = (
-        project_sources(
-            given.project,
-            folder=folder,
-            expected=requested,
-        )
-        > runtime.run
-    )
-    assert result == Ok(False)
-    assert not folder.exists()
 
 
 def test_workspace_refuses_linked_sources_even_when_their_bytes_match(
@@ -481,3 +441,149 @@ def test_empty_tracked_file_can_be_reported_as_empty(given: Context) -> None:
     checked = replace(given, tools=faked(command))
     assert result(checked, path=PurePosixPath("empty.ts")) == Ok("")
     assert result(checked) == Err(FAILED)
+
+
+def declared(given: Context) -> FrozenList[Scan]:
+    return FrozenList((
+        Scan(
+            config=given.project.parent / "sgconfig.yml",
+            files=FrozenOrderedSet((TARGET,)),
+            item_matching=ItemMatching.NAMED,
+        ),
+    ))
+
+
+def local_context(given: Context) -> Context:
+    def command(request: Invocation) -> Finished:
+        if "--list" in request.argv:
+            return LINKED
+        if "--version" in request.argv:
+            return VERSION
+        if "--filter" in request.argv:
+            return Finished(status=0, stderr=TRACE.replace(b"|one:", b"|item:"))
+        return Finished(status=0, stderr=TRACE)
+
+    root = given.project.parent / "system"
+    tools = replace(faked(command), system_root=root)
+    return replace(
+        given,
+        local=LocalCheck("typescript rules"),
+        tools=tools,
+    )
+
+
+def validated(given: Context) -> LocalBinding | None:
+    def discover(request: Invocation) -> Finished:
+        assert_discovery(request)
+        return LINKED
+
+    tools = replace(faked(discover), system_root=given.tools.system_root)
+    verify = replace(given, process=None, tools=tools)
+    work = validate_scans(verify, scans=declared, selected=FrozenList())
+    return ok(work > runtime.run)
+
+
+def test_verification_rechecks_tool_resources_without_running_the_scan(
+    given: Context,
+) -> None:
+    root = given.project.parent
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "sgconfig.yml": CONFIG + "utilDirs: [utils]\n",
+            "utils/helper.yml": "id: helper\n",
+        }),
+    )
+    local = local_context(given)
+    work = scanned(local, scans=declared, selected=FrozenList())
+    verdict = ok(work > runtime.run)
+    assert verdict.local is not None
+    assert validated(local) == verdict.local
+    _ = (root / "unrelated.ts").write_text("change")
+    assert validated(local) == verdict.local
+    for name in (
+        "system/lib/example/libc.so.6",
+        "system/usr/bin/ld.so",
+        "rules/one.yml",
+        "utils/helper.yml",
+    ):
+        path = root / name
+        original = path.read_bytes()
+        _ = path.write_bytes(b"x" * len(original))
+        assert validated(local) is None
+        _ = path.write_bytes(original)
+        assert validated(local) == verdict.local
+    _ = (root / "utils/new.yml").write_text("id: new\n")
+    assert validated(local) is None
+    (root / "utils/new.yml").unlink()
+    assert validated(local) == verdict.local
+
+
+def test_damaged_evidence_invalidates_an_unchanged_scan(given: Context) -> None:
+    local = local_context(given)
+    work = scanned(local, scans=declared, selected=FrozenList())
+    verdict = ok(work > runtime.run)
+    assert verdict.local is not None
+    assert validated(local) == verdict.local
+    store = process_store(given.project, check=local.local)
+    assert store is not None
+    _ = store.location.path.write_bytes(b"broken")
+    assert validated(local) is None
+
+
+def test_named_exception_requires_both_scans_and_no_host_fallback(
+    given: Context,
+) -> None:
+    path = given.project / "exceptions.toml"
+    text = entry(str(TARGET), rule="one") + "names = ['apply']\n"
+    _ = path.write_text(text)
+    tracked(given.project)
+    local = local_context(given)
+    work = scanned(local, scans=declared, selected=FrozenList())
+    verdict = ok(work > runtime.run)
+    assert verdict.local is not None
+    assert log(local, check="rules").count("process inputs ") == 2
+    assert validated(local) == verdict.local
+    _ = path.write_text("")
+    assert validated(local) is None
+    _ = path.write_text(text)
+    assert validated(local) == verdict.local
+    fresh = replace(local, tools=faked(host_scan), process=None)
+    unbound = scanned(fresh, scans=declared, selected=FrozenList())
+    assert ok(unbound > runtime.run).local is None
+    assert validated(local) is None
+
+
+def test_a_change_to_the_private_copy_invalidates_the_scan_without_retry(
+    given: Context,
+) -> None:
+    calls = Spy[str]()
+
+    def command(request: Invocation) -> Finished:
+        if "--list" in request.argv:
+            return LINKED
+        if "--version" in request.argv:
+            return VERSION
+        program, *_ = request.argv
+        calls.record(program)
+        _ = (projected(request.argv) / "late.ts").write_text("injected")
+        return Finished(status=0, stderr=TRACE)
+
+    checked = replace(given, tools=faked(command))
+    assert result(checked) == Err(FAILED)
+    assert calls.seen() == (str(LAUNCHER),)
+    assert "private process inputs changed" in log(checked, check="rules")
+
+
+def test_a_sealed_scan_cannot_pass_with_an_unwritable_proof(
+    given: Context,
+) -> None:
+    local = local_context(given)
+    store = process_store(local.project, check=local.local)
+    assert store is not None
+    store.location.path.mkdir(parents=True)
+    work = scanned(local, scans=declared, selected=FrozenList())
+    assert ok(work > runtime.run).local is None
+    assert "could not save the local rule process inputs" in log(
+        local, check="rules"
+    )
