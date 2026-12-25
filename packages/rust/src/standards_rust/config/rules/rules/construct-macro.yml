@@ -2,7 +2,7 @@ id: construct-macro
 language: rust
 severity: error
 message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`"
+note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`. A private associated constant may use Rust's standard `assert!` with a fixed diagnostic when compiler evidence proves that every path to the dependent generic operation forces that constant first in every build profile. A declared but unused constant leaves invalid capacities unchecked. Runtime assertions and shadow macros remain subject to this rule."
 metadata:
   topic: functions
 rule:
