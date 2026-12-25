@@ -16,14 +16,16 @@ from librarian.core.hermetic import (
     process_limitation,
 )
 from librarian.shell.isolation import LAUNCHER
+from std import blocking
 from std.capabilities import capability
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.effect import Steps, collected, do
+from std.effect import Steps, do, effect
 from std.record import record, stateful
-from std.result import Ok
+from std.result import Ok, catching
 lazy from librarian.shell.isolation import Namespace
 lazy from std.collections import OrderedMapping, OrderedSet
 lazy from std.effect import Effect
+lazy from std.result import Result
 
 from checks.base.git_index import project
 from checks.base.native import LOADER
@@ -67,33 +69,51 @@ def regular_bytes(source: Path) -> Steps[bytes | None, OSError]:
     return data
 
 
-@do
-def _projected(
-    path: PurePosixPath,
-    *,
+@effect
+async def project_sources(
     root: Path,
+    *,
     folder: Path,
     expected: OrderedMapping[PurePosixPath, str],
-) -> Steps[PurePosixPath | None, OSError]:
-    digest = expected.get(path)
-    if (
-        digest is None
-        or path.is_absolute()
-        or ".." in path.parts
-        or not path.parts
+) -> Result[bool, OSError]:
+    if not expected or any(
+        path.is_absolute() or ".." in path.parts or not path.parts
+        for path in expected
     ):
-        return None
-    source = root / path
-    resolved = yield from (source >> std.files.resolved_path)
-    if resolved != source:
-        return None
-    data = yield from regular_bytes(source)
-    if data is None or blob_id(data) != digest:
-        return None
-    destination = folder / path
-    yield from (destination.parent >> std.files.ensured_directory)
-    yield from (data >> std.files.write(bytes, mode="exclusive") >> destination)
-    return path
+        return Ok(False)
+    if await (root >> std.files.resolved_path) != Ok(root):
+        return Ok(False)
+    parents = FrozenOrderedSet(
+        parent for path in expected for parent in reversed(path.parents)
+    )
+    mkdir = Path.mkdir
+    read = Path.read_bytes
+    create = partial(Path.open, mode="xb")
+
+    def copy(path: PurePosixPath, *, digest: str) -> bool:
+        source = root / path
+        if (
+            not source.info.is_file(follow_symlinks=False)
+            or blob_id(data := read(source)) != digest
+        ):
+            return False
+        with create(folder / path) as output:
+            return output.write(data) == len(data)
+
+    @catching(OSError)
+    def batch() -> bool:
+        if any(
+            not (root / parent).info.is_dir(follow_symlinks=False)
+            for parent in parents
+        ):
+            return False
+        for parent in parents:
+            mkdir(folder / parent)
+        return all(
+            copy(path, digest=digest) for path, digest in expected.items()
+        )
+
+    return await blocking.call(batch)
 
 
 def sources(
@@ -266,14 +286,10 @@ class ProjectProcess:
         private = WorkingDirectory(
             project=folder / "project", resources=folder / "resources"
         )
-        project_file = partial(
-            _projected,
-            root=self.context.project,
-            folder=private.project,
-            expected=inputs,
+        copied = yield from project_sources(
+            self.context.project, folder=private.project, expected=inputs
         )
-        copied = yield from collected(map(project_file, inputs), at_once=1)
-        if None in copied:
+        if not copied:
             return None
         tool = yield from command(private)
         if tool is None:

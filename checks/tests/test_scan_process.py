@@ -3,6 +3,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from librarian.core.digests import blob_id
 from librarian.core.hermetic import Isolation, ProcessProfile
 from librarian.shell.isolation import LAUNCHER
 from standards_testkit.fakes import Spy
@@ -23,6 +24,7 @@ from checks.languages.scanning import (
 )
 from checks.plan.declaration import SEPARATE_STREAMS, Finished
 from checks.plan.verdicts import FAILED, NOT_STARTED
+from checks.runtime.isolation import project_sources
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context, Invocation
 
@@ -344,6 +346,77 @@ def test_unplanned_rule_file_prevents_projection(given: Context) -> None:
     checked = replace(given, tools=faked(host_scan))
     assert result(checked) == Ok("")
     assert "process host" in log(checked, check="rules")
+
+
+def test_workspace_copies_only_verified_files_under_real_directories(
+    given: Context,
+) -> None:
+    inside = PurePosixPath("src/nested/empty.ts")
+    outside = PurePosixPath("outside.ts")
+    source = given.project / inside
+    source.parent.mkdir()
+    _ = source.write_bytes(b"")
+    expected = FrozenOrderedDict[PurePosixPath, str]((
+        (TARGET, blob_id(SOURCE.encode())),
+        (inside, blob_id(b"")),
+        (outside, blob_id(b"other\n")),
+    ))
+    folder = given.project.parent / "private"
+
+    def project() -> Result[bool, OSError]:
+        return (
+            project_sources(given.project, folder=folder, expected=expected)
+            > runtime.run
+        )
+
+    assert project() == Ok(True)
+    assert (folder / TARGET).read_text() == SOURCE
+    assert (folder / inside).read_bytes() == b""
+    assert (folder / outside).read_text() == "other\n"
+    assert not (folder / "empty.ts").exists()
+    assert not (folder / ".git").exists()
+    _ = (folder / TARGET).write_text("owned\n")
+    assert isinstance(project(), Err)
+    assert (folder / TARGET).read_text() == "owned\n"
+
+
+@pytest.mark.parametrize(
+    "path",
+    FrozenList((
+        PurePosixPath("../outside.ts"),
+        PurePosixPath("/outside.ts"),
+        PurePosixPath(),
+    )),
+)
+def test_workspace_rejects_paths_outside_the_project(
+    given: Context,
+    path: PurePosixPath,
+) -> None:
+    folder = given.project.parent / "private"
+    requested = FrozenOrderedDict[PurePosixPath, str]((
+        (path, blob_id(b"other\n")),
+    ))
+    result = (
+        project_sources(
+            given.project,
+            folder=folder,
+            expected=requested,
+        )
+        > runtime.run
+    )
+    assert result == Ok(False)
+    assert not folder.exists()
+
+
+def test_workspace_refuses_linked_sources_even_when_their_bytes_match(
+    given: Context,
+) -> None:
+    source = given.project / TARGET
+    real = source.rename(given.project / "renamed.ts")
+    source.symlink_to(real)
+    checked = replace(given, tools=faked(host_scan))
+    assert result(checked) == Ok("")
+    assert log(checked, check="rules").count("process host") == 1
 
 
 def test_source_drift_and_symlinked_parents_are_never_projected(
