@@ -66,10 +66,6 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
-            kind="bounded-truncation",
-            statement="Checked collections reject excess input unless the caller explicitly requests truncation.",
-        ),
-        Rule(
             kind="threshold-order",
             statement="First-match integer thresholds increase strictly for upper bounds and decrease strictly for lower bounds.",
         ),
@@ -82,16 +78,8 @@ RUST_RULES: Final = catalog(
             statement="A complete traversal visits every member of a closed set exactly once.",
         ),
         Rule(
-            kind="explicit-mapping",
-            statement="An explicit match or a dedicated table maps a quantity to a different concept.",
-        ),
-        Rule(
-            kind="shared-payload",
-            statement="Variants with the same payload and processing steps carry the distinction in a named mode.",
-        ),
-        Rule(
             kind="select-before-call",
-            statement="A match selects the changing constant argument before a shared method call.",
+            statement="A match on a plain local value selects the varying constant Copy argument before a shared method call.",
         ),
         Rule(
             kind="core-host-capability",

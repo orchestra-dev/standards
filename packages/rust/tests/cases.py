@@ -315,11 +315,6 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
-        "bounded-truncation",
-        before="impl Batch { pub fn gather(xs: Vec<u8>) -> Self { Self(xs.into_iter().take(4).collect()) }\nfn new(xs: Vec<u8>) -> Option<Self> { if xs.len() > 4 { None } else { Some(Self(xs)) } } }\npub struct Batch(Vec<u8>);",
-        after="impl Batch { pub fn gather(xs: Vec<u8>) -> Option<Self> { Self::new(xs) }\nfn new(xs: Vec<u8>) -> Option<Self> { if xs.len() > 4 { None } else { Some(Self(xs)) } } }\npub struct Batch(Vec<u8>);",
-    ),
-    *compiled_pair(
         "threshold-order",
         before="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(8), Band(4)];",
         after="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(4), Band(8)];",
@@ -333,16 +328,6 @@ CASES: Final = FrozenList((
         "exhaustive-traversal",
         before="pub const ALL: [Key; 2] = [Key::A, Key::A];\npub enum Key { A, B }",
         after="pub const ALL: [Key; 2] = [Key::B, Key::A];\npub enum Key { A, B }",
-    ),
-    *compiled_pair(
-        "explicit-mapping",
-        before="pub fn pace(n: Load) -> Pace { Pace::ALL.get(usize::from(n.get())).copied().unwrap_or(Pace::Walk) }\nstruct Load(u8); impl Load { fn get(self) -> u8 { self.0 } } #[derive(Clone, Copy)] enum Pace { Rest, Walk } impl Pace { const ALL: [Self; 2] = [Self::Rest, Self::Walk]; }",
-        after="pub fn pace(n: Load) -> Pace { match n.get() { 0 => Pace::Rest, _ => Pace::Walk } }\nstruct Load(u8); impl Load { fn get(self) -> u8 { self.0 } } enum Pace { Rest, Walk }",
-    ),
-    *compiled_pair(
-        "shared-payload",
-        before="pub fn wait(s: Step) -> u8 { match s { Step::Send { n } | Step::Hold { n } => if matches!(s, Step::Hold { .. }) { n } else { 0 } } }\nenum Step { Send { n: u8 }, Hold { n: u8 } }",
-        after="pub fn wait(s: Step) -> u8 { match s.mode { Mode::Hold => s.n, Mode::Send => 0 } }\nstruct Step { n: u8, mode: Mode } enum Mode { Send, Hold }",
     ),
     *compiled_pair(
         "select-before-call",

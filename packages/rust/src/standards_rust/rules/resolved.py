@@ -41,7 +41,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         note="Derive redundant progress from the authoritative position or check agreement when restoring against the current program. Preserve saturation and wraparound. Test the next step and keep independent clocks separate.",
         topic=Topic.TYPES,
     ),
-    RuleId("bounded-truncation"): Guided(
+    RuleId("model-bounded-truncation"): Guided(
         note="Reject excess authored input before bounded consumption. Read at most one extra element to detect overflow and use the checked constructor. Name deliberate truncation explicitly.",
         topic=Topic.COLLECTIONS,
     ),
@@ -85,11 +85,11 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         note="Derive an exhaustive traversal from the type or verify that every member occurs once. The compiler checks unit enum lists named `ALL` or `ALL_BY_…`. Test meaningful order independently. Keep intentional subsets and repeating schedules separate.",
         topic=Topic.COLLECTIONS,
     ),
-    RuleId("explicit-mapping"): Guided(
+    RuleId("model-explicit-mapping"): Guided(
         note="Map a quantity to a different concept with an explicit match or a table named for the relationship. Use a list of all variants for traversal or for an actual position.",
         topic=Topic.CONTROL_FLOW,
     ),
-    RuleId("shared-payload"): Guided(
+    RuleId("model-shared-payload"): Guided(
         note="When variants share a payload and processing steps, carry their distinction in a named mode field. Keep separate cases when their invariants or operations differ.",
         topic=Topic.TYPES,
     ),
@@ -98,7 +98,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.COLLECTIONS,
     ),
     RuleId("select-before-call"): Guided(
-        note="When every arm updates the same receiver with the same method and only one constant argument varies, match on the input to select that argument. Call the method once after the match.",
+        note="When a plain local choice selects one constant Copy argument for the same method on the same receiver, select the argument first and call once. Preserve evaluation order and the lifetime of the matched value.",
         topic=Topic.CONTROL_FLOW,
     ),
     RuleId("domain-arithmetic"): Guided(
@@ -151,12 +151,9 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
-    "bounded-truncation",
     "threshold-order",
     "constant-fallback",
     "exhaustive-traversal",
-    "explicit-mapping",
-    "shared-payload",
     "select-before-call",
     "domain-arithmetic",
     "construct-expr-index",

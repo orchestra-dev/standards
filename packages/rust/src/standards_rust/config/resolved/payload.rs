@@ -147,7 +147,7 @@ pub(crate) fn expression<'tcx>(
             && place(body, subject) == Some(target)
             && shared(body, subject, arm.pat, tested).is_some()
         {
-            body.record(arm.pat.span, "shared-payload", "This arm binds the same fields and then tests the variant again. Store the distinction in a named mode field on one variant".into());
+            body.record(arm.pat.span, "model-shared-payload", "This arm binds the same fields and tests the variant again. Use a named mode for shared steps or separate arms for distinct operations".into());
             break;
         }
     }

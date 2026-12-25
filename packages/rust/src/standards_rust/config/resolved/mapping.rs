@@ -36,7 +36,7 @@ fn all_cases<'tcx>(
     }
 }
 
-fn quantity<'tcx>(
+fn index_source<'tcx>(
     body: &Body<'_, 'tcx>,
     index: &'tcx Expr<'tcx>,
 ) -> Option<Symbol> {
@@ -87,10 +87,10 @@ pub(crate) fn expression<'tcx>(
         && tcx.crate_name(lookup.def.krate).as_str() == "core"
         && tcx.item_name(lookup.def).as_str() == "get"
         && let (Some(table), [index]) = (lookup.receiver, lookup.args)
-        && let Some(input) = quantity(body, index)
+        && let Some(input) = index_source(body, index)
         && all_cases(body, body.initialized(table), output).is_some()
     {
         let name = tcx.item_name(output.did());
-        body.record(expr.span, "explicit-mapping", format!("Indexing the exhaustive list makes the mapping from {input} depend on the order and count of {name} variants. Match the quantity or name a table for this mapping"));
+        body.record(expr.span, "model-explicit-mapping", format!("{input} indexes a complete list of {name} variants. Keep a genuine position. For a quantity, use a match or a table named for the mapping"));
     }
 }

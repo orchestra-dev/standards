@@ -101,6 +101,58 @@ pub fn play(rows: &mut Rows, other: &mut Rows, part: Part, input: &[u8]) {
     ) == (16, 21, 22, 23, 24, 25)
 
 
+def test_selection_preserves_the_lifetime_of_the_match_input(
+    tmp_path: Path,
+) -> None:
+    crate(
+        tmp_path,
+        source="""use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+struct Queue(Receiver<u8>);
+impl Queue {
+    fn poll(&mut self, delay: u8) -> Option<u8> {
+        match self.0.try_recv() {
+            Ok(item) => Some(item),
+            Err(TryRecvError::Empty) => Some(delay),
+            Err(TryRecvError::Disconnected) => None,
+        }
+    }
+}
+fn pending(queue: &mut Queue, sender: Sender<u8>, priority: u8) -> Option<u8> {
+    match (sender, priority) {
+        (_, 0) => queue.poll(5),
+        _ => queue.poll(1),
+    }
+}
+fn timed(queue: &mut Queue, priority: u8) -> Option<u8> {
+    match priority { 0 => queue.poll(5), _ => queue.poll(1) }
+}
+fn computed(queue: &mut Queue, priority: u8) -> Option<u8> {
+    match priority.saturating_sub(1) { 0 => queue.poll(5), _ => queue.poll(1) }
+}
+enum Priority { Normal, Urgent }
+impl Drop for Priority { fn drop(&mut self) {} }
+fn owned(queue: &mut Queue, priority: Priority) -> Option<u8> {
+    match priority { Priority::Normal => queue.poll(5), _ => queue.poll(1) }
+}
+const NORMAL: Priority = Priority::Normal;
+const URGENT: Priority = Priority::Urgent;
+fn enqueue(out: &mut Vec<Priority>, tag: u8) {
+    match tag { 0 => out.push(NORMAL), _ => out.push(URGENT) }
+}
+fn adjusted(out: &mut Vec<&[u8]>, tag: u8) {
+    const FIRST: &[u8; 1] = &[1];
+    const SECOND: &[u8; 1] = &[2];
+    match tag { 0 => out.push(FIRST), _ => out.push(SECOND) }
+}
+""",
+    )
+    assert FrozenList(
+        line
+        for rule, line in sites(compiler_verdict(tmp_path))
+        if rule == "select-before-call"
+    ) == (19,)
+
+
 def test_discarded_records_and_counters(tmp_path: Path) -> None:
     crate(
         tmp_path,

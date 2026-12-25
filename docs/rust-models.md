@@ -23,8 +23,9 @@ loses that independence.
 
 ### Select data before a shared call
 
-When every arm of a match calls the same method on the same receiver
-and only one constant argument changes, select the argument first.
+When a local value selects one constant argument to a shared call, name
+the selected value. Check that moving the call preserves evaluation order
+and the lifetime of every value the call observes.
 
 ```rust
 let mask = match part {
@@ -38,7 +39,10 @@ rows.admit(borrowed, mask);
 The match states which mask each part uses. The call states what happens
 for every part. Keep separate calls when one case skips the update, uses
 another receiver or needs a different operation. A constructor such as
-`Point::new(3, 5)` can stay in an arm that supplies a value.
+`Point::new(3, 5)` can stay in an arm that supplies a value. Keep the call
+inside the match when it needs a temporary to stay alive. For example,
+matching a tuple that owns the last sender can close a channel before a
+subsequent receive.
 
 ### Map different concepts explicitly
 
@@ -64,6 +68,8 @@ access when the input is a position, such as the next step in a sequence.
 When two variants bind the same payload, run the same steps and differ only
 in a mode, put that mode in the payload. A caller can bind the mode in the
 first match. Keep separate variants when they require different checks or steps.
+If one arm bills a member and another revokes access, match those cases
+separately even when both carry the same account ID.
 
 ```rust
 enum Mode { Ordinary, Held }
@@ -129,8 +135,8 @@ In a test, enumerate reachable combinations when the input is finite and
 small enough. Collect all unbeaten rows before checking the choice.
 
 ```rust
-let winners: Vec<_> = eligible.iter()
-    .filter(|row| !eligible.iter().any(|other| beats(other, row)))
+let winners: Vec<&Contender> = eligible.iter()
+    .filter(|row| !eligible.iter().any(|other| can_defeat(other, row)))
     .collect();
 if eligible.is_empty() {
     assert_eq!(choice, fallback);
@@ -159,7 +165,7 @@ fn step(value: u16) -> Option<i16> {
 
 #[test]
 fn steps_change_at_the_exclusive_limits() {
-    assert!(BANDS.is_sorted_by(|a, b| a.below < b.below));
+    assert_eq!(BANDS.map(|band| band.below), [3072, 8192]);
     assert_eq!(step(3071), Some(16));
     assert_eq!(step(3072), Some(32));
     assert_eq!(step(8191), Some(32));
@@ -218,7 +224,10 @@ of the type. A derived `enum_map::Enum` implementation provides every key for th
 let order = Group::IN_TURN_ORDER;
 let members = EnumMap::<Group, ()>::default();
 assert_eq!(order.len(), members.len());
-assert!(members.iter().all(|(key, ())| order.contains(&key)));
+let missing = members.iter()
+    .map(|(key, ())| key)
+    .find(|key| !order.contains(key));
+assert_eq!(missing, None);
 ```
 
 Check meaningful order separately. Swapping two groups preserves coverage
@@ -276,6 +285,13 @@ Check each resulting state and effect together. On the next turn, check
 that remaining in the state does not repeat the effect. Preserve independently
 chosen effects and test their combinations. Keep measured expectations
 independent of the transition code.
+
+### Keep predicate answers local
+
+Use a predicate to answer a question at the point of decision. A guard
+can return early and a final match arm can combine conditions with
+`&&` or `||`. Preserve the order and skipped evaluations. When a choice
+travels to another operation or survives a turn, give its cases names.
 
 ## Data and tests
 
@@ -394,6 +410,13 @@ observations independent and follow each genuine external format. Exercise
 each current codec and check the next operation after restoration. Make
 different binary purposes distinct Rust types. Use ordered keys for canonical
 output and explicit optional values in positional records.
+
+When an external integer represents both a count and a special case,
+decode it into a named enum. A countdown might accept 0 through 32,768
+as a bounded count and 65,535 as `ExpiredFromZero`. Reject 32,769 and
+every other unused code. Check that each admitted code encodes unchanged
+and each state survives encoding and decoding. Test the transition from
+zero separately from restoration of the expired state.
 
 For fixtures, require an explicit expectation and compare every supplied field
 at the promised precision. Use Debug formatting for failure messages. Share

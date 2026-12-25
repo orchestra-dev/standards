@@ -3,7 +3,6 @@ from pathlib import Path
 from std.collections import FrozenList
 
 from tests.crates import crate
-from tests.test_resolved_fixtures import compiler_verdict, sites
 from tests.test_traversal import check_review
 
 
@@ -83,7 +82,7 @@ fn independent(a: State, b: State) -> Option<State> {
     )
 
 
-def test_bounded_constructors_must_reject_excess_or_name_truncation(
+def test_matching_limits_prompt_review_of_admission_and_paging(
     tmp_path: Path,
 ) -> None:
     crate(
@@ -131,6 +130,7 @@ impl Batch {
     pub fn load(xs: Vec<u8>) -> Self { Self(xs.into_iter().take(LIMIT).collect()) }
     pub fn sample(xs: Fake) -> Self { Self(xs.take(LIMIT).collect()) }
     pub fn small(xs: Vec<u8>) -> Self { Self(xs.into_iter().take(1).collect()) }
+    pub fn preview(xs: Vec<u8>) -> Self { Self(xs.into_iter().take(LIMIT).collect()) }
 }
 pub struct Fake;
 impl Fake { fn take(self, _: usize) -> std::vec::IntoIter<u8> { vec![].into_iter() } }
@@ -158,8 +158,8 @@ impl Unchecked {
 }
 """,
     )
-    assert FrozenList(
-        line
-        for rule, line in sites(compiler_verdict(tmp_path))
-        if rule == "bounded-truncation"
-    ) == (8, 23, 41)
+    check_review(
+        tmp_path,
+        rule="model-bounded-truncation",
+        lines=FrozenList((8, 14, 23, 41, 44)),
+    )

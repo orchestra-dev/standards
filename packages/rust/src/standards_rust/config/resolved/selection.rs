@@ -7,7 +7,24 @@ use rustc_middle::ty::{self, GenericArgs};
 use rustc_span::def_id::DefId;
 
 use crate::analysis::Body;
-use crate::enums::grouped;
+use crate::enums::{grouped, unit_enum};
+
+fn copy_value<'tcx>(body: &Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) -> bool {
+    let tcx = body.analysis.tcx;
+    tcx.type_is_copy_modulo_regions(
+        ty::TypingEnv::non_body_analysis(tcx, body.owner),
+        body.ty(expr),
+    )
+}
+
+fn plain_choice<'tcx>(body: &Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) -> bool {
+    let ty = body.ty(expr);
+    !expr.span.from_expansion()
+        && body.immutable_local(expr).is_some()
+        && (ty.is_integral()
+            || matches!(ty.kind(), ty::Bool | ty::Char)
+            || unit_enum(ty).is_some() && copy_value(body, expr))
+}
 
 #[derive(PartialEq)]
 enum Input<'tcx> {
@@ -118,6 +135,9 @@ fn compare<'tcx>(
         if matches!(original, Input::Local(_))
             || matches!(candidate, Input::Local(_))
             || body.ty(left) != body.ty(right)
+            || body.ty(left) != body.checked.expr_ty_adjusted(left)
+            || body.ty(right) != body.checked.expr_ty_adjusted(right)
+            || !copy_value(body, left)
             || matches!(*changed, Some(prior) if prior != index)
         {
             return None;
@@ -146,7 +166,8 @@ pub(crate) fn expression<'tcx>(
     expr: &'tcx Expr<'tcx>,
 ) {
     if !expr.span.from_expansion()
-        && let ExprKind::Match(_, arms, MatchSource::Normal) = expr.kind
+        && let ExprKind::Match(subject, arms, MatchSource::Normal) = expr.kind
+        && plain_choice(body, subject)
         && let Some((method, index)) = selected(body, arms)
     {
         let name = body.analysis.tcx.item_name(method);

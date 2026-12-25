@@ -6,7 +6,7 @@ use rustc_hir::{
 use rustc_middle::ty::{self, Ty, TyCtxt, TypeckResults};
 use rustc_span::{def_id::DefId, sym};
 
-use crate::analysis::{Body, Call, iterator};
+use crate::analysis::{Body, Call, Mode, iterator};
 use crate::enums::grouped;
 
 #[derive(PartialEq, Eq)]
@@ -207,14 +207,10 @@ fn truncated<'tcx>(
 pub(crate) fn constructor(body: &mut Body<'_, '_>) {
     let tcx = body.analysis.tcx;
     let id = body.owner.to_def_id();
-    if tcx.def_kind(id) != DefKind::AssocFn
+    if body.analysis.mode != Mode::Inventory
+        || tcx.def_kind(id) != DefKind::AssocFn
         || !tcx.visibility(id).is_public()
         || tcx.def_span(id).from_expansion()
-        || tcx
-            .item_name(id)
-            .as_str()
-            .split('_')
-            .any(|part| matches!(part, "truncated" | "truncate" | "truncating"))
     {
         return;
     }
@@ -236,6 +232,6 @@ pub(crate) fn constructor(body: &mut Body<'_, '_>) {
                     == Some(&capacity)
             })
     {
-        body.record(expr.span, "bounded-truncation", "This constructor silently discards input past the limit another constructor checks. Read one extra item and reject excess through the checked constructor. Name deliberate truncation explicitly".into());
+        body.record(expr.span, "model-bounded-truncation", "This constructor collects a prefix at a limit another constructor checks. Reject excess during admission. Keep a prefix when the caller requests one".into());
     }
 }

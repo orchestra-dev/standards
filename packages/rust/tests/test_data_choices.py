@@ -1,22 +1,14 @@
 from pathlib import Path
 
-from checks.runtime.process import SUBPROCESSES
-from standards_testkit import shells
-from standards_testkit.helpers import ok
-from standards_testkit.shells import real
-from standards_testkit.worktrees import repository
-from std import runtime
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList
 
-from standards_rust.languages.resolved import AnalysisMode, analysed
 from tests.crates import crate
-from tests.test_resolved_fixtures import compiler_verdict, sites
+from tests.test_traversal import check_review
 
 
 def test_quantity_mapping_and_positional_access(tmp_path: Path) -> None:
-    project = repository(tmp_path)
     crate(
-        project,
+        tmp_path,
         source="""#[derive(Clone, Copy)]
 pub enum Pace { Rest, Walk, Run }
 impl Pace {
@@ -38,20 +30,23 @@ pub fn choose(n: Load, position: usize) {
 }
 const ALL: [Pace; 3] = [Pace::Rest, Pace::Rest, Pace::Run];
 pub fn repeated(n: Load) -> Pace { ALL.get(usize::from(n.get())).copied().unwrap_or(DEFAULT) }
+struct Position(u8);
+impl Position { fn get(self) -> u8 { self.0 } }
+pub fn resume(at: Position) -> Pace {
+    Pace::ALL.get(usize::from(at.get())).copied().unwrap_or(DEFAULT)
+}
 """,
     )
-    verdict = shells.checked(
-        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    check_review(
+        tmp_path,
+        rule="model-explicit-mapping",
+        lines=FrozenList((12, 13, 25)),
     )
-    assert FrozenList(
-        line for rule, line in sites(verdict) if rule == "explicit-mapping"
-    ) == (12, 13)
 
 
 def test_grouped_payload_and_distinct_variants(tmp_path: Path) -> None:
-    project = repository(tmp_path)
     crate(
-        project,
+        tmp_path,
         source="""#[derive(Clone, Copy)]
 pub enum Step {
     Send { before: u8, after: u8 },
@@ -121,14 +116,23 @@ pub fn change(mut step: Step) {
         _ => {}
     }
 }
+enum Access { Guest { id: u32 }, Member { id: u32 } }
+fn bill(_: u32) {}
+fn revoke(_: u32) {}
+fn execute(access: Access) {
+    match access {
+        Access::Guest { id } | Access::Member { id } => {
+            if matches!(access, Access::Member { .. }) { bill(id) } else { revoke(id) }
+        }
+    }
+}
 """,
     )
-    verdict = shells.checked(
-        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    check_review(
+        tmp_path,
+        rule="model-shared-payload",
+        lines=FrozenList((12, 27, 75)),
     )
-    assert FrozenList(
-        line for rule, line in sites(verdict) if rule == "shared-payload"
-    ) == (12, 27)
 
 
 def test_keyed_record_review_tracks_owner_and_key(tmp_path: Path) -> None:
@@ -176,17 +180,4 @@ pub fn unrelated(pair: &Pair, key: u8) {
 }
 """,
     )
-    given = real(tmp_path, tools=SUBPROCESSES)
-    inventory = analysed(given, mode=AnalysisMode.INVENTORY)
-    reports = ok(inventory > runtime.run(core_limit=1))
-    assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
-        row.site.line
-        for report in reports
-        for row in report.findings
-        if row.rule == "model-keyed-record"
-    ) == FrozenOrderedSet((6, 17))
-    assert all(
-        rule != "model-keyed-record"
-        for rule, _ in sites(compiler_verdict(tmp_path))
-    )
+    check_review(tmp_path, rule="model-keyed-record", lines=FrozenList((6, 17)))
