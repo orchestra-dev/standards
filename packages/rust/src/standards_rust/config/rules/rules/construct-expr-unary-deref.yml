@@ -2,7 +2,7 @@ id: construct-expr-unary-deref
 language: rust
 severity: error
 message: "a `*` dereference, which copies or moves a value out of a reference without saying which"
-note: "copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern"
+note: "copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern. For manual review, require compiler proof in every active profile that an exhaustive enum match directly dereferences one native shared input reference once and copies only selected fields that each implement Copy. Keep checking raw pointers, stored borrows, custom dereference, moves of non-Copy fields, indirect inputs and repeated reads. Keep the diagnostic for any guarded match, even when it returns a Copy value."
 metadata:
   topic: types
 rule:
