@@ -12,6 +12,7 @@ from librarian.core.digests import (
 )
 from librarian.core.process_inputs import FileCalls
 from librarian.shell.process_inputs import InputTree
+from librarian.shell.python_clean import ParserEnvironment, parser_environment
 from std import blocking
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -32,12 +33,14 @@ lazy from checks.plan.declaration import Context
 type Contents = OrderedMapping[PurePosixPath, bytes]
 HOME: Final = Path(__file__).parent
 ADAPTERS: Final = FrozenList((
+    HOME / "judging.py",
     HOME / "scan_process.py",
     HOME / "scanning.py",
     HOME / "syntax.py",
     HOME / "syntax_inputs.py",
     HOME / "syntax_report.py",
     HOME.parent / "base" / "ast_grep.py",
+    HOME.parent / "runtime" / "decoder.py",
     HOME.parent / "runtime" / "payloads.py",
 ))
 
@@ -244,6 +247,42 @@ def batch(
             return None
 
 
+def python_chunks(
+    runtime: Digest,
+    *,
+    parser: ParserEnvironment,
+) -> Iterator[bytes]:
+    yield from source_chunks("runtime", data=runtime.encode())
+    yield from source_chunks("python-parser", data=parser.settings.encode())
+    for path in (HOME.parent / "base" / "imports.py", *parser.files):
+        yield from source_chunks(str(path), data=path.read_bytes())
+
+
+@catching(OSError)
+def python_runtime(runtime: Digest) -> Digest | None:
+    match parser_environment():
+        case Ok(ParserEnvironment() as parser):
+            return chunks_digest(python_chunks(runtime, parser=parser))
+        case _:
+            return None
+
+
+@do
+def python_identity(
+    runtime: Digest,
+    *,
+    planned: OrderedMapping[str, RuleScan],
+) -> Steps[Digest | None, Never]:
+    if not any(scan.grammar == "python" for scan in planned.values()):
+        return runtime
+    digest = partial(python_runtime, runtime)
+    match (yield from blocking.call(digest).merged()):
+        case OSError():
+            return None
+        case identity:
+            return identity
+
+
 @do
 def plan(
     context: Context,
@@ -263,13 +302,17 @@ def plan(
             pass
         case _:
             return None
+    python = yield from python_identity(runtime.identity, planned=planned)
+    if python is None:
+        return None
 
     @do
     def named(
         name: str,
         scan: RuleScan,
     ) -> Steps[tuple[str, Batch | None], Never]:
-        part = yield from batch(context, scan=scan, runtime=runtime.identity)
+        program = python if scan.grammar == "python" else runtime.identity
+        part = yield from batch(context, scan=scan, runtime=program)
         return name, part
 
     declarations = starmap(named, planned.items())

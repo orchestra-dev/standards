@@ -73,9 +73,7 @@ def installed(version: str) -> Path | None:
             return None
 
 
-def supported(document: RuleConfig, *, grammar: RuleGrammar | None) -> bool:
-    if grammar is None:
-        return True
+def supported(document: RuleConfig, *, grammar: RuleGrammar) -> bool:
     match document.get("testConfigs"):
         case None | [{"testDir": "tests"}]:
             pass
@@ -106,7 +104,7 @@ def configuration(
             pass
         case _:
             return None
-    if not supported(document, grammar=grammar):
+    if grammar is not None and not supported(document, grammar=grammar):
         return None
     match document.get("utilDirs", FrozenList[str]()):
         case []:

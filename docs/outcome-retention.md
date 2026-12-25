@@ -31,7 +31,10 @@ replace a call in the same Git worktree. A file with findings runs again.
 A parser recovery also requires a new scan. Python additionally checks the
 source with its own parser. It recognizes the pinned grammar's recovery on
 valid Python 3.15 lazy imports only when every error is an import modifier
-and Python accepts the whole file.
+and Python accepts the whole file. Python proofs include the interpreter,
+parser files, integer conversion and recursion limits, and warning policy.
+If a thread can override that policy without exposing its current filters,
+Standards scans Python files fresh.
 
 Standards reconstructs the ordered calls before publishing a local receipt
 and on `checks verify`, including separate passes for named exceptions.
