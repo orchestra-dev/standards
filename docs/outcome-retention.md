@@ -106,6 +106,25 @@ a runtime or remove a proof. Confirm the affected calls run again and
 
 In a local Git checkout, `bool-rules` and `symbol-rules` can reuse a file that parsed completely and had no findings before exceptions. Librarian checks the file, its role, policy, tools and import lookups, including missing providers and stub precedence. A changed or uncertain input sends the file back to the scanner. Standards checks exceptions and test boundaries across the part on every run. Each check log reports how many files it scanned and reused.
 
+For example, renaming a local variable inside a top-level Python function
+can leave an importer's result valid. Librarian reparses the changed
+provider and compares the declarations, signatures, source positions,
+class bodies and import search order that the importer could see. Reading
+the module directly or inspecting a function's definition requires the
+complete file. Stubs and package parents also keep their full content
+checks. Before accepting a result, Librarian rechecks the exact files it
+used, including the new bytes of a provider whose declarations matched.
+
+Adding a file to the scan also matters when a rule checks whether its
+provider belongs to the selected files. Librarian records that answer for
+each import. Standards still checks test boundaries across the whole part.
+
+Some Python rules depend on which APIs a project provides. Standards
+queries those APIs once. Librarian records the answer and the complete
+import searches behind it. If a provider changes, Standards repeats the
+query. An unchanged answer preserves clean results for files whose other
+inputs still match. An incomplete query requires a fresh scan.
+
 The evidence stays in that worktree. If it changes or disappears, `checks verify` rejects a receipt that depended on it. Run `checks run` again to rebuild the evidence. CI and the merge queue scan these files independently.
 
 ### Publishing a pass

@@ -69,10 +69,16 @@ class IndexForFile(Protocol):
     def __call__(path: PurePosixPath, /) -> IndexSymbols: ...
 
 
+class RequireSource(Protocol):
+    @staticmethod
+    def __call__(path: PurePosixPath, /, *, source: PurePosixPath) -> None: ...
+
+
 @final
 @stateful
 class Selection:
     index: IndexForFile
+    require_source: RequireSource | None = None
     reasons: FrozenOrderedDict[PurePosixPath, str] = FrozenOrderedDict()
     reusable: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet()
 

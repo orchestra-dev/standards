@@ -22,6 +22,7 @@ from librarian.core.python_bindings import (
     UnknownModule,
 )
 from librarian.core.symbol_kinds import SymbolKinds
+from librarian.shell.interfaces.verification import PythonFeatureQuery
 from librarian.shell.python_symbols import (
     MissingTypeStubsError,
     source_reader,
@@ -150,33 +151,48 @@ def sourced(
     return judge(sources, exceptions=declared)
 
 
+def api_query(
+    context: Context,
+    *,
+    role: ProjectRole | None,
+    requested: OrderedSet[str],
+) -> PythonFeatureQuery | None:
+    if role == "runtime":
+        return None
+    match context.snapshot:
+        case Ok(snapshot):
+            root = snapshot.root.absolute()
+        case _:
+            root = context.project.absolute()
+
+    def evaluate(read: ReadModule) -> FrozenOrderedSet[str]:
+        return FrozenOrderedSet(
+            std_api.provided(requested, root=root, read=read)
+        )
+
+    return PythonFeatureQuery(key=repr((root, requested)), evaluate=evaluate)
+
+
 def available(
     context: Context,
     *,
     role: ProjectRole | None,
     requested: OrderedSet[str],
 ) -> FrozenOrderedSet[str]:
-    if role == "runtime":
+    query = api_query(context, role=role, requested=requested)
+    if query is None:
         return std_api.MISSING
-    match context.snapshot:
-        case Ok(snapshot):
-            root = snapshot.root.absolute()
-        case _:
-            root = context.project.absolute()
     project = context.project.absolute()
     read = cache(source_reader(project))
-    return FrozenOrderedSet(std_api.provided(requested, root=root, read=read))
+    return FrozenOrderedSet(query.evaluate(read))
 
 
-def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
+def stub_overlay(name: str, *, read: ReadModule) -> ModuleLookup | None:
+    if not name.startswith("google.protobuf.") or not name.endswith("_pb2"):
+        return None
     generated = read(name)
     source = generated.source
-    if (
-        source is None
-        or not name.startswith("google.protobuf.")
-        or not name.endswith("_pb2")
-        or source.file.suffix != ".py"
-    ):
+    if source is None or source.file.suffix != ".py":
         return generated
     namespace = source.file.parent.parent
     if namespace.name != "google":
@@ -210,13 +226,13 @@ def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
             return FoundModule(search=search, source=selected)
 
 
+def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
+    return stub_overlay(name, read=read) or read(name)
+
+
 def project_index(root: Path) -> IndexSymbols:
     absolute = root.absolute()
     modules = cache(source_reader(absolute))
-    return module_index(absolute, modules=modules)
-
-
-def module_index(absolute: Path, *, modules: ReadModule) -> IndexSymbols:
     read = partial(source_with_stubs, read=modules)
 
     def index(tree: Module, path: PurePosixPath) -> SymbolKinds:

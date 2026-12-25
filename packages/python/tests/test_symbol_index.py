@@ -552,6 +552,108 @@ def symbols(
     return result
 
 
+def test_local_body_edit_keeps_callers_that_only_need_the_imported_flag(
+    tmp_path: Path,
+) -> None:
+    root = callers(tmp_path)
+    write(root, files=FrozenOrderedDict.of({API: REQUIRED}))
+    cold = evaluated(root, files=FILES)
+    assert FrozenList(visits(cold)) == FILES
+    edited = REQUIRED.replace("strip", "lower")
+    write(root, files=FrozenOrderedDict.of({API: edited}))
+    booleans = evaluated(root, files=FILES)
+    assert FrozenList(visits(booleans)) == FILES[:1]
+    assert booleans.outcome() == fresh_scan(root, files=FILES).outcome()
+    write(
+        root, files=FrozenOrderedDict.of({API: edited.replace("int", "bool")})
+    )
+    changed = evaluated(root, files=FILES)
+    assert FrozenList(visits(changed)) == FILES
+    verdict = changed.outcome()
+    assert verdict == fresh_scan(root, files=FILES).outcome()
+    assert (
+        FrozenList(
+            item.path
+            for item in verdict.findings
+            if item.rule == "bool-parameter"
+        )
+        == FILES[1:]
+    )
+
+
+def test_symbol_scan_requires_the_file_it_opens_for_parameters(
+    tmp_path: Path,
+) -> None:
+    root = callers(tmp_path)
+    write(root, files=FrozenOrderedDict.of({API: REQUIRED}))
+    cold = symbols(root)
+    assert FrozenList(visits(cold)) == FILES
+    warm = symbols(root)
+    assert not FrozenList(visits(warm))
+    edited = REQUIRED.replace("strip", "lower")
+    write(root, files=FrozenOrderedDict.of({API: edited}))
+    changed = symbols(root)
+    assert FrozenList(visits(changed)) == FILES
+    assert changed.outcome() == cold.outcome()
+
+
+def test_source_membership_invalidates_only_its_readers(tmp_path: Path) -> None:
+    root = callers(tmp_path)
+    extra = PurePosixPath("other.py")
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            API: REQUIRED,
+            "second.py": "def show(value: str) -> str: return value\n",
+            str(extra): "name = 'unrelated'\n",
+        }),
+    )
+    cold = symbols(root)
+    assert FrozenList(visits(cold)) == FILES
+    expanded = symbols(root, files=FrozenList((*FILES, extra)))
+    assert FrozenList(visits(expanded)) == (extra,)
+    reduced = symbols(root, files=FILES[1:])
+    assert FrozenList(visits(reduced)) == (PurePosixPath("first.py"),)
+    restored = symbols(root)
+    assert FrozenList(visits(restored)) == FILES[:2]
+    assert restored.outcome() == cold.outcome()
+
+
+def test_symbol_policy_rechecks_the_apis_that_control_findings(
+    tmp_path: Path,
+) -> None:
+    routes = (
+        "def executed(argv, **options): ...\n"
+        "class ToFile: ...\n"
+        "MERGED = sentinel()\n"
+        "checked = step(success)\n"
+    )
+    file = PurePosixPath("src/runner.py")
+    files = FrozenList((file,))
+    root = tracked_project(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": "",
+            "std/__init__.py": "",
+            "std/command.py": routes
+            + "def command_logged(argv, **opts): ...\n",
+            str(
+                file
+            ): "from std.command import command_logged\ncommand_logged(argv, log=out)\n",
+        }),
+    )
+    cold = symbols(root, files=files)
+    assert not cold.outcome().findings
+    warm = symbols(root, files=files)
+    assert not FrozenList(visits(warm))
+    write(root, files=FrozenOrderedDict.of({"std/command.py": routes}))
+    changed = symbols(root, files=files)
+    assert FrozenList(visits(changed)) == files
+    assert changed.reasons.get(file) == "context-changed"
+    (finding,) = changed.outcome().findings
+    assert finding.rule == "logged-command"
+
+
 def test_symbol_callers_follow_parameter_changes_and_source_membership(
     tmp_path: Path,
 ) -> None:

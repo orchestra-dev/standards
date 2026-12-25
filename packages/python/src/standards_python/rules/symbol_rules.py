@@ -298,9 +298,16 @@ def run(
     )
 
     def inspect(path: PurePosixPath, *, index: IndexSymbols) -> FileScan:
-        prepared = cache(
-            partial(prepare, root=root, sources=sources, index=index)
-        )
+        @cache
+        def prepared(file: PurePosixPath) -> Indexed | None:
+            if (
+                file != path
+                and file in sources
+                and selection.require_source is not None
+            ):
+                selection.require_source(path, source=file)
+            return prepare(file, root=root, sources=sources, index=index)
+
         source = prepared(path)
         parameters = cache(partial(parameters_in, root=root, prepared=prepared))
 

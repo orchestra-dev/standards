@@ -1,5 +1,6 @@
 from dataclasses import replace
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import Final, assert_never, final
 lazy from collections.abc import Callable
@@ -18,6 +19,7 @@ from checks.plan.selection import check_name
 from checks.runtime.keying import tracked_snapshot
 from librarian.shell.interfaces.verification import (
     PythonScanCompletion,
+    PythonScanPolicy,
     python_clean_plan,
 )
 from librarian.shell.python_symbols import MissingTypeStubsError
@@ -33,16 +35,17 @@ lazy from librarian.shell.interfaces.verification import PythonCleanPlan
 lazy from std.collections import OrderedSequence
 
 from standards_python.languages.sourced import (
-    available,
+    api_query,
     declared_exceptions,
-    module_index,
     project_role,
     pyproject_loaded,
+    stub_overlay,
 )
 from standards_python.rules import bool_rules, purity, std_api, symbol_rules
 from standards_python.rules.catalog import BOOLEAN_RULE_IDS
 from standards_python.rules.scans import FileScan, Reused, Scan, Selection
 from standards_python.rules.source import for_rules
+lazy from standards_python.rules.pyproject import ProjectRole
 lazy from standards_python.rules.type_applications import IndexSymbols
 
 IMPLEMENTATIONS: Final = FrozenList((
@@ -70,12 +73,15 @@ class Policy:
     roles: FrozenOrderedDict[PurePosixPath, str]
     exceptions: Exceptions
     symbols: symbol_rules.Policy | None = None
+    role: ProjectRole | None = None
     problems: FrozenList[str] = FrozenList()
 
     def fingerprint(self, toolchain: str) -> str:
         skipped = FrozenList(sorted(self.exceptions.skipped))
-        inventory = FrozenList(self.roles) if self.symbols is not None else None
-        return repr((toolchain, skipped, inventory, self.symbols))
+        decorators = (
+            self.symbols.decorators if self.symbols is not None else None
+        )
+        return repr((toolchain, skipped, decorators, self.role))
 
 
 @do
@@ -104,10 +110,8 @@ def policy_of(
     return Policy(
         roles=roles,
         exceptions=exceptions,
+        role=role,
         symbols=symbol_rules.Policy(
-            provided=available(
-                context, role=role, requested=std_api.SYMBOL_APIS
-            ),
             decorators=manifest.tools.record_decorators,
             shell=shell,
             suites=FrozenOrderedSet(item.path for item in suites.suites),
@@ -124,13 +128,21 @@ def plan_of(
     family = Family.SYMBOL if policy.symbols is not None else Family.BOOLEAN
     name = check_name("python", check=family.value)
     local = context.local
-    return python_clean_plan(
-        context.project.absolute(),
-        files=policy.roles,
-        policy=policy.fingerprint(toolchain),
+    scan_policy = PythonScanPolicy(
+        key=policy.fingerprint(toolchain),
         implementations=SYMBOL_IMPLEMENTATIONS
         if policy.symbols is not None
         else IMPLEMENTATIONS,
+        query=api_query(
+            context, role=policy.role, requested=std_api.SYMBOL_APIS
+        )
+        if policy.symbols is not None
+        else None,
+    )
+    return python_clean_plan(
+        context.project.absolute(),
+        files=policy.roles,
+        policy=scan_policy,
         local=local if local == name else None,
     )
 
@@ -166,10 +178,14 @@ def inspect_sources(
     policy: Policy,
 ) -> Steps[Scan, Malformed]:
     def index_of(path: PurePosixPath) -> IndexSymbols:
-        return module_index(root, modules=plan.reader(path))
+        return partial(plan.reader(path).symbols, overlay=stub_overlay)
+
+    def require_source(path: PurePosixPath, *, source: PurePosixPath) -> None:
+        plan.reader(path).require_source(source)
 
     selection = Selection(
         index=index_of,
+        require_source=require_source,
         reasons=FrozenOrderedDict(
             (path, decision.reason) for path, decision in plan.decisions.items()
         ),
@@ -189,7 +205,7 @@ def inspect_sources(
             sources=sources,
             exceptions=policy.exceptions,
             selection=selection,
-            policy=policy.symbols,
+            policy=replace(policy.symbols, provided=plan.provided),
         )
 
     def inspect(path: PurePosixPath, *, index: IndexSymbols) -> FileScan:
