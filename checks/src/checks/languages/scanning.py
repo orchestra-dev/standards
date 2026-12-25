@@ -393,9 +393,11 @@ def with_project(
 ) -> FrozenList[Scan] | Verdict:
     files = FrozenOrderedSet(path for scan in scans for path in scan.files)
     applied = applying(context, scans=scans, files=files)
-    taken = standards_ids(scans)
-    if clashes := FrozenList(reused(applied, taken=taken)):
-        return told(context, check=RULES, outcome=summarized(clashes))
+    if applied:
+        taken = standards_ids(scans)
+        clashes = FrozenList(reused(applied, taken=taken))
+        if clashes:
+            return told(context, check=RULES, outcome=summarized(clashes))
     return FrozenList((
         *(
             replace(

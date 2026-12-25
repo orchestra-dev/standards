@@ -1,7 +1,9 @@
+import re
 from dataclasses import field, replace
 from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
+lazy from re import Pattern
 
 import std.result
 from std.collections import (
@@ -75,6 +77,12 @@ ITEM: Final = "item"
 WITHOUT_ITEMS: Final = FrozenList((f"--off={ITEM}",))
 ONLY_ITEMS: Final = FrozenList(("--filter", f"^{ITEM}$"))
 CONFIGS: Final = FrozenOrderedSet(("sgconfig.yml", "sgconfig.yaml"))
+FILE_DETAILS: Final = re.compile(
+    r"(.+): language=[A-Za-z][A-Za-z0-9]*,appliedRuleCount=[0-9]+"
+)
+RULE_DETAILS: Final = re.compile(
+    r"(.+): finalSeverity=(?:Error|Warning|Info|Hint)"
+)
 
 
 @final
@@ -113,7 +121,7 @@ def inspected(
     lines: OrderedSequence[str],
     *,
     kind: str,
-    field: str,
+    details: Pattern[str],
     expected: OrderedSet[str],
     counts: str,
 ) -> bool:
@@ -124,10 +132,8 @@ def inspected(
     prefix = f"sg: entity|{kind}|"
 
     def entity(line: str) -> str:
-        name, separator, value = line.removeprefix(prefix).rpartition(
-            f": {field}="
-        )
-        return name if separator and value else ""
+        found = details.fullmatch(line.removeprefix(prefix))
+        return found.group(1) if found is not None else ""
 
     seen = FrozenList(entity(line) for line in lines if line.startswith(prefix))
     return len(seen) == len(expected) and FrozenOrderedSet(seen) == expected
@@ -142,6 +148,8 @@ class Inventory:
     selected: FrozenList[str]
 
     def accounted(self, stderr: bytes) -> bool:
+        if self.selected not in {ONLY_ITEMS, WITHOUT_ITEMS}:
+            return False
         lines = FrozenList(stderr.decode(errors="replace").splitlines())
         if any(line.startswith("ERROR:") for line in lines):
             return False
@@ -156,14 +164,14 @@ class Inventory:
             and inspected(
                 lines,
                 kind="file",
-                field="language",
+                details=FILE_DETAILS,
                 expected=visited,
                 counts=f"scannedFileCount={len(self.files)},skippedFileCount={len(self.empty)}",
             )
             and inspected(
                 lines,
                 kind="rule",
-                field="finalSeverity",
+                details=RULE_DETAILS,
                 expected=rules,
                 counts=f"effectiveRuleCount={len(rules)},skippedRuleCount={skipped}",
             )

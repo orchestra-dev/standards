@@ -44,6 +44,14 @@ PROFILE: Final = ProcessProfile(isolation=Isolation.NAMESPACES)
 VERSION: Final = Finished(
     status=0, stdout=f"ast-grep {PINS.AST_GREP}\n".encode()
 )
+LINKED: Final = Finished(
+    status=0,
+    stdout=(
+        b"\tlinux-vdso.so.1 (0xabc)\n"
+        b"\tlibc.so.6 => /lib/example/libc.so.6 (0xdef)\n"
+        b"\t/lib64/ld-linux-x86-64.so.2 => /usr/bin/ld.so (0x123)\n"
+    ),
+)
 
 
 @pytest.fixture
@@ -63,6 +71,7 @@ def given(tmp_path: Path) -> Context:
         files=FrozenOrderedDict.of({
             "sgconfig.yml": CONFIG,
             "rules/one.yml": "id: one\n",
+            "rules/item.yml": "id: item\n",
         }),
     )
     return replace(context(root, environment=HOST), process=PROFILE)
@@ -91,13 +100,17 @@ def result(
     )
 
 
-def projected(arguments: OrderedSequence[str]) -> Path:
+def projected(
+    arguments: OrderedSequence[str],
+    *,
+    target: str = "/work",
+) -> Path:
     after = iter(arguments)
     for flag in after:
         if flag != "--ro-bind":
             continue
         source = next(after)
-        if next(after) == "/work":
+        if next(after) == target:
             return Path(source)
     message = "the command needs a private project"
     raise AssertionError(message)
@@ -110,10 +123,60 @@ def assert_private(request: Invocation) -> None:
     assert request.streams == SEPARATE_STREAMS
     assert "--unshare-all" in request.argv
     assert "--bind" not in request.argv
+    assert "/lib" not in request.argv
+    assert "/lib64" not in request.argv
+    assert "/lib/example/libc.so.6" in request.argv
+    assert "/lib64/ld-linux-x86-64.so.2" in request.argv
     root = projected(request.argv)
     assert (root / TARGET).read_text() == SOURCE
     assert not (root / "outside.ts").exists()
     assert not (root / ".git").exists()
+    assert not (root / "resources").exists()
+
+
+def assert_rules(request: Invocation) -> None:
+    rules = projected(request.argv, target="/rules")
+    assert (rules / "sgconfig.yml").read_text() == CONFIG
+    assert (rules / "rules/one.yml").read_text() == "id: one\n"
+    assert not (rules / "rules/other.yml").exists()
+    assert not (rules / "utils").exists()
+    assert not (rules / "project").exists()
+
+
+def assert_discovery(request: Invocation) -> None:
+    assert request.argv[-4:] == (
+        "/usr/bin/ld.so",
+        "--inhibit-cache",
+        "--list",
+        "/tools/program",
+    )
+    assert request.cwd == "/"
+    assert "LOCAL_SETTING" not in request.env
+    assert request.output is None
+    assert "--unshare-all" in request.argv
+    assert "/work" not in request.argv
+    assert not any(path.startswith("/rules") for path in request.argv)
+
+
+def change_inputs(project: Path) -> None:
+    _ = (project / TARGET).write_text("editing\n")
+    _ = (project.parent / "rules/one.yml").write_text("changed\n")
+    _ = (project.parent / "rules/other.yml").write_text("more\n")
+    _ = (project.parent / "sgconfig.yml").write_text("changed\n")
+
+
+def assert_launch(
+    discovery: Invocation,
+    probe: Invocation,
+    started: Invocation,
+) -> None:
+    assert_discovery(discovery)
+    assert discovery.env == probe.env == started.env
+    assert str(projected(started.argv)) not in discovery.argv
+    assert str(projected(started.argv, target="/rules")) not in discovery.argv
+    assert probe.argv[:-2] == started.argv[: len(probe.argv) - 2]
+    assert not projected(started.argv).exists()
+    assert not projected(started.argv, target="/rules").exists()
 
 
 def test_only_the_planned_file_reaches_the_child_and_is_removed_after_use(
@@ -123,9 +186,12 @@ def test_only_the_planned_file_reaches_the_child_and_is_removed_after_use(
 
     def command(request: Invocation) -> Finished:
         calls.record(request)
+        if "--list" in request.argv:
+            return LINKED
         assert_private(request)
+        assert_rules(request)
         if "--version" in request.argv:
-            _ = (given.project / TARGET).write_text("editing\n")
+            change_inputs(given.project)
             return VERSION
         assert "--inspect=entity" in request.argv
         assert "/rules/sgconfig.yml" in request.argv
@@ -134,11 +200,39 @@ def test_only_the_planned_file_reaches_the_child_and_is_removed_after_use(
 
     checked = replace(given, tools=faked(command))
     assert result(checked) == Ok("finding\n")
-    probe, started = calls.seen()
-    assert probe.argv[:-2] == started.argv[: len(probe.argv) - 2]
-    assert not projected(started.argv).exists()
+    discovery, probe, started = calls.seen()
+    assert_launch(discovery, probe, started)
+    assert str(given.project) not in discovery.argv
     assert "process namespaces" in log(checked, check="rules")
     assert "clock" in log(checked, check="rules")
+
+
+@pytest.mark.parametrize(
+    "loader",
+    FrozenList((
+        Finished(status=NOT_STARTED),
+        replace(LINKED, status=1),
+        replace(LINKED, stderr=b"warning"),
+        Finished(status=0, stdout=b"libc.so.6 => not found\n"),
+    )),
+)
+def test_discovery_failure_leaves_one_fresh_host_invocation(
+    given: Context,
+    loader: Finished,
+) -> None:
+    calls = Spy[str]()
+
+    def command(request: Invocation) -> Finished:
+        program, *_ = request.argv
+        calls.record(program)
+        if "--list" in request.argv:
+            return loader
+        return host_scan(request)
+
+    checked = replace(given, tools=faked(command))
+    assert result(checked) == Ok("")
+    assert calls.seen() == (str(LAUNCHER), "uvx")
+    assert "process host" in log(checked, check="rules")
 
 
 @pytest.mark.parametrize(
@@ -158,6 +252,8 @@ def test_failed_probe_leaves_one_fresh_host_invocation(
     def command(request: Invocation) -> Finished:
         program, *_ = request.argv
         calls.record(program)
+        if "--list" in request.argv:
+            return LINKED
         if program == str(LAUNCHER):
             assert "--version" in request.argv
             return refusal
@@ -166,7 +262,7 @@ def test_failed_probe_leaves_one_fresh_host_invocation(
 
     checked = replace(given, tools=faked(command))
     assert result(checked) == Ok("")
-    assert calls.seen() == (str(LAUNCHER), "uvx")
+    assert calls.seen() == (str(LAUNCHER), str(LAUNCHER), "uvx")
     message = log(checked, check="rules")
     assert "namespace isolation is unavailable" in message
     assert "environment" in message
@@ -195,11 +291,13 @@ def test_failed_child_never_runs_again_on_the_host(
     def command(request: Invocation) -> Finished:
         program, *_ = request.argv
         calls.record(program)
+        if "--list" in request.argv:
+            return LINKED
         return VERSION if "--version" in request.argv else failure
 
     checked = replace(given, tools=faked(command))
     assert result(checked) == Err(FAILED)
-    assert calls.seen() == (str(LAUNCHER), str(LAUNCHER))
+    assert calls.seen() == (str(LAUNCHER), str(LAUNCHER), str(LAUNCHER))
 
 
 def host_scan(request: Invocation) -> Finished:
@@ -207,6 +305,45 @@ def host_scan(request: Invocation) -> Finished:
     assert program == "uvx"
     assert request.env == HOST
     return Finished(status=0, stderr=TRACE)
+
+
+@pytest.mark.parametrize(
+    "missing", FrozenList(("/usr/bin/bwrap", "/usr/bin/ld.so"))
+)
+def test_missing_launcher_or_loader_needs_no_probe(
+    given: Context,
+    missing: str,
+) -> None:
+    checked = replace(given, tools=faked(host_scan, missing))
+    assert result(checked) == Ok("")
+    assert "process host" in log(checked, check="rules")
+
+
+@pytest.mark.parametrize(
+    "relative",
+    FrozenList(("sgconfig.yml", "rules", "rules/one.yml", "utils/helper.yml")),
+)
+def test_linked_rule_inputs_use_one_fresh_host_scan(
+    given: Context,
+    relative: str,
+) -> None:
+    root = given.project.parent
+    _ = (root / "sgconfig.yml").write_text(CONFIG + "utilDirs: [utils]\n")
+    (root / "utils").mkdir()
+    _ = (root / "utils/helper.yml").write_text("id: helper\n")
+    original = root / relative
+    moved = original.rename(root / "linked")
+    original.symlink_to(moved, target_is_directory=moved.is_dir())
+    checked = replace(given, tools=faked(host_scan))
+    assert result(checked) == Ok("")
+    assert log(checked, check="rules").count("process host") == 1
+
+
+def test_unplanned_rule_file_prevents_projection(given: Context) -> None:
+    _ = (given.project.parent / "rules/other.yml").write_text("id: other\n")
+    checked = replace(given, tools=faked(host_scan))
+    assert result(checked) == Ok("")
+    assert "process host" in log(checked, check="rules")
 
 
 def test_source_drift_and_symlinked_parents_are_never_projected(
@@ -258,6 +395,8 @@ def test_unknown_rule_config_and_other_tool_versions_execute_fresh(
 
 def test_empty_tracked_file_can_be_reported_as_empty(given: Context) -> None:
     def command(request: Invocation) -> Finished:
+        if "--list" in request.argv:
+            return LINKED
         if "--version" in request.argv:
             return VERSION
         return Finished(

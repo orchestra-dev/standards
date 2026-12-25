@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
 from stat import S_ISREG
@@ -14,6 +15,7 @@ from librarian.core.hermetic import (
     RequiresExecution,
     process_limitation,
 )
+from librarian.shell.isolation import LAUNCHER
 from std.capabilities import capability
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Steps, collected, do
@@ -21,16 +23,27 @@ from std.record import record, stateful
 from std.result import Ok
 lazy from librarian.shell.isolation import Namespace
 lazy from std.collections import OrderedMapping, OrderedSet
+lazy from std.effect import Effect
 
 from checks.base.git_index import project
-from checks.plan.declaration import SEPARATE_STREAMS, Finished, Invocation
+from checks.base.native import LOADER
+from checks.plan.declaration import (
+    SEPARATE_STREAMS,
+    Finished,
+    Invocation,
+    ProgramLookup,
+)
 from checks.runtime.adapters import scratch_directory
+from checks.runtime.native import linked
 from checks.runtime.process import kept, reported
 lazy from checks.plan.declaration import Context, Tools
 
 
 @final
-class WorkingDirectory: ...
+@record
+class WorkingDirectory:
+    project: Path
+    resources: Path
 
 
 WORKSPACE: Final = capability(WorkingDirectory, Path)
@@ -43,6 +56,15 @@ ENVIRONMENT: Final = FrozenOrderedDict[str, str]((
     ("TZ", "UTC"),
 ))
 REGULAR: Final = FrozenOrderedSet(("100644", "100755"))
+
+
+@do
+def regular_bytes(source: Path) -> Steps[bytes | None, OSError]:
+    info = yield from (source >> std.files.file_stat(follow_symlinks=False))
+    if not S_ISREG(info.st_mode):
+        return None
+    data = yield from (source >> std.files.read(bytes))
+    return data
 
 
 @do
@@ -65,11 +87,8 @@ def _projected(
     resolved = yield from (source >> std.files.resolved_path)
     if resolved != source:
         return None
-    info = yield from (source >> std.files.file_stat(follow_symlinks=False))
-    if not S_ISREG(info.st_mode):
-        return None
-    data = yield from (source >> std.files.read(bytes))
-    if blob_id(data) != digest:
+    data = yield from regular_bytes(source)
+    if data is None or blob_id(data) != digest:
         return None
     destination = folder / path
     yield from (destination.parent >> std.files.ensured_directory)
@@ -103,6 +122,21 @@ def sources(
     return selected if len(selected) == len(files) else FrozenOrderedDict()
 
 
+class Linkage(Enum):
+    DECLARED = auto()
+    GLIBC = auto()
+
+    def available(self, tools: Tools) -> bool:
+        required = (LAUNCHER, LOADER) if self is Linkage.GLIBC else (LAUNCHER,)
+        return all(
+            tools.locate(
+                ProgramLookup(program=str(path), environment=ENVIRONMENT)
+            )
+            is not None
+            for path in required
+        )
+
+
 @final
 @stateful
 class ToolProcess:
@@ -111,7 +145,31 @@ class ToolProcess:
     arguments: FrozenList[str]
     probe: FrozenList[str]
     expected: bytes
+    linkage: Linkage = Linkage.DECLARED
     settings: FrozenOrderedDict[str, str] = FrozenOrderedDict()
+
+    @do
+    def command(self, tools: Tools) -> Steps[FrozenList[str] | None, Never]:
+        binary = self.namespace.readonly.get(self.program)
+        if binary is None or any(key in ENVIRONMENT for key in self.settings):
+            return None
+        if self.linkage is Linkage.GLIBC:
+            namespace = yield from linked(
+                self.namespace,
+                binary=binary,
+                tools=tools,
+                environment=ENVIRONMENT,
+            )
+        else:
+            namespace = self.namespace
+        if namespace is None:
+            return None
+        prefix = namespace.prefix()
+        return (
+            FrozenList((*prefix, str(self.program)))
+            if prefix is not None
+            else None
+        )
 
 
 @final
@@ -142,14 +200,11 @@ def prepared_process(
         requested.isolation is not Isolation.NAMESPACES
         or tool is None
         or host.streams != SEPARATE_STREAMS
-        or tool.program not in tool.namespace.readonly
-        or any(key in ENVIRONMENT for key in tool.settings)
     ):
         return fresh
-    prefix = tool.namespace.prefix()
-    if prefix is None:
+    command = yield from tool.command(tools)
+    if command is None:
         return fresh
-    command = (*prefix, str(tool.program))
     probe = Invocation(
         argv=FrozenList((*command, *tool.probe)),
         cwd=host.cwd,
@@ -169,6 +224,11 @@ def prepared_process(
             requested, isolation=Isolation.NAMESPACES
         ),
     )
+
+
+type ProjectCommand = Callable[
+    [WorkingDirectory], Effect[ToolProcess | None, OSError]
+]
 
 
 @final
@@ -201,18 +261,24 @@ class ProjectProcess:
         folder: Path,
         *,
         inputs: OrderedMapping[PurePosixPath, str],
-        command: Callable[[Path], ToolProcess],
+        command: ProjectCommand,
     ) -> Steps[Finished | None, OSError]:
+        private = WorkingDirectory(
+            project=folder / "project", resources=folder / "resources"
+        )
         project_file = partial(
             _projected,
             root=self.context.project,
-            folder=folder,
+            folder=private.project,
             expected=inputs,
         )
         copied = yield from collected(map(project_file, inputs), at_once=1)
         if None in copied:
             return None
-        done = yield from self._execute(command(folder))
+        tool = yield from command(private)
+        if tool is None:
+            return None
+        done = yield from self._execute(tool)
         return done
 
     @do
@@ -220,7 +286,7 @@ class ProjectProcess:
         self,
         *,
         inputs: OrderedMapping[PurePosixPath, str],
-        command: Callable[[Path], ToolProcess] | None,
+        command: ProjectCommand | None,
     ) -> Steps[Finished, Never]:
         if command is not None and inputs:
             work = partial(self._inside, inputs=inputs, command=command)

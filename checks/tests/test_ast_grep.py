@@ -1,3 +1,4 @@
+from dataclasses import replace
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
@@ -159,6 +160,9 @@ def test_a_scan_must_visit_each_nonempty_source_exactly_once() -> None:
         complete + counts,
         complete.replace(b"b.rs", b"c.rs"),
         complete.replace(b"b.rs: language=", b"b.rs: "),
+        complete.replace(b"Rust,appliedRuleCount=2", b"Rust"),
+        complete.replace(b"appliedRuleCount=2", b"appliedRuleCount=?"),
+        complete.replace(b"finalSeverity=Error", b"finalSeverity=Off"),
         complete.replace(b"Count=1", b"Count=0"),
         complete.replace(b"|two:", b"|one:"),
         complete.replace(b"|two:", b"|three:"),
@@ -183,6 +187,10 @@ def test_item_scan_requires_only_the_item_rule() -> None:
         b"sg: summary|rule: effectiveRuleCount=1,skippedRuleCount=2\n"
     )
     assert inventory.accounted(trace)
+    assert inventory.accounted(
+        trace.replace(b"appliedRuleCount=1", b"appliedRuleCount=0")
+    )
+    assert not replace(inventory, selected=FrozenList()).accounted(trace)
     assert not inventory.accounted(trace.replace(b"|item:", b"|one:"))
     assert not inventory.accounted(
         trace.replace(b"skippedRuleCount=2", b"skippedRuleCount=1")
