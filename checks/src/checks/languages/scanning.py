@@ -7,6 +7,7 @@ from typing import Final, Never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import std.effect
+from librarian.core.hermetic import Isolation
 from librarian.shell.process_inputs import process_store
 from std import blocking
 from std.collections import (
@@ -37,7 +38,7 @@ from checks.languages.judging import (
     undecoded,
 )
 from checks.languages.rule_files import beside, head_of, rule_files, writes_in
-from checks.languages.scan_process import RuleScan, run_scan
+from checks.languages.scan_process import RuleScan, declared_commands, run_scan
 from checks.languages.tools import NO_UVX, ast_grep_cli
 from checks.plan.end_to_end import SUITE_CONFIG, started
 from checks.plan.units import EXCEPTED, PerRule, Units, config_names
@@ -50,6 +51,7 @@ lazy from checks.base.schema import Records
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.end_to_end import EndToEndSuite
 lazy from checks.plan.units import Config
+lazy from checks.runtime.isolation import ToolProcess
 
 
 @final
@@ -173,14 +175,15 @@ class ScanReport:
 
 
 @std.effect.do
-def scan_report(
+def checked_scan(
     context: Context,
     *,
     report_suffix: str,
     scan: RuleScan,
+    tool: ToolProcess | None,
 ) -> std.effect.Steps[ScanReport, Verdict]:
     output = context.logs / f"ast-grep-{report_suffix}.jsonl"
-    result = yield from run_scan(context, scan=scan, output=output)
+    result = yield from run_scan(context, scan=scan, output=output, tool=tool)
     done = result.finished
     if done.status < 0:
         yield from Err(FAILED)
@@ -191,6 +194,52 @@ def scan_report(
         text=done.stdout.decode(errors="replace"),
         dependencies=result.dependencies,
     )
+
+
+@std.effect.do
+def executed_scans(
+    context: Context,
+    *,
+    planned: OrderedMapping[str, RuleScan],
+) -> std.effect.Steps[FrozenList[ScanReport], Verdict]:
+    def execute(
+        tools: OrderedMapping[str, ToolProcess],
+    ) -> std.effect.Effect[FrozenList[ScanReport], Verdict]:
+        return std.effect.collected(
+            (
+                checked_scan(
+                    context, report_suffix=name, scan=scan, tool=tools.get(name)
+                )
+                for name, scan in planned.items()
+            ),
+            at_once=1,
+        )
+
+    group = (
+        (yield from declared_commands(context, planned=planned))
+        if context.process is not None
+        and context.process.isolation is Isolation.NAMESPACES
+        else None
+    )
+    if group is None:
+        ordinary = yield from execute(FrozenOrderedDict())
+        return ordinary
+    reports = yield from group.run(
+        context, log=log_of(context, name=RULES), execute=execute
+    )
+    return reports
+
+
+@std.effect.do
+def scan_report(
+    context: Context,
+    *,
+    report_suffix: str,
+    scan: RuleScan,
+) -> std.effect.Steps[ScanReport, Verdict]:
+    planned = FrozenOrderedDict(((report_suffix, scan),))
+    (report,) = yield from executed_scans(context, planned=planned)
+    return report
 
 
 def commands(
@@ -257,13 +306,7 @@ def ast_grep_report(
     planned = yield from blocking.call(
         partial(planned_scans, context, scans=scans)
     )
-    reports = yield from std.effect.collected(
-        (
-            scan_report(context, report_suffix=suffix, scan=scan)
-            for suffix, scan in planned.items()
-        ),
-        at_once=1,
-    )
+    reports = yield from executed_scans(context, planned=planned)
     regular = sum(
         command.selected == ast_grep.WITHOUT_ITEMS
         for command in planned.values()
@@ -561,10 +604,13 @@ def validate_scans(
             pass
         case _:
             return None
-    evidence = yield from std.effect.collected(
-        (command.dependencies(context) for command in planned.values()),
-        at_once=1,
-    )
+    commands = yield from declared_commands(context, planned=planned)
+    if commands is None or len(commands.inputs) != len(planned):
+        return None
+    group = yield from commands.captured(None)
+    if group is None:
+        return None
+    evidence = FrozenList(group.evidence())
     current = yield from blocking.call(partial(store.confirmed, evidence))
     return current
 

@@ -20,9 +20,10 @@ On Linux, Standards can run the built-in Python, Rust and TypeScript ast-grep
 scans under bubblewrap. Standards asks the glibc loader to identify shared
 libraries in a separate workspace without project files. Librarian copies
 the binary, loader, libraries, rules, utilities, configuration and selected
-sources into a private workspace. The version probe and scan see the same
-read-only inputs, fixed environment and private scratch space. Neither can
-reach the host network.
+sources into a private workspace. Scans in a group share identical inputs
+while each scan sees only its own selection. The version probe and scan see
+the same read-only inputs and fixed environment. Each gets private scratch
+space and neither can reach the host network.
 
 For each scan, Librarian records the command, environment and visible paths
 by digest, including file contents and executable modes. Standards checks
@@ -39,6 +40,14 @@ process proof. The rules log lists the inputs that still require execution.
 These scans run on every invocation. The proof covers the syntax scan only.
 Rust compiler analysis, build scripts, generated files and tests still need
 their own input controls.
+
+To check a new language adapter, compare the fresh and isolated commands on
+the same files. Match their exit status, diagnostics and coverage. Then keep
+the source fixed and change only the search results. Add a Python module or
+TypeScript declaration earlier in the search order, or add `data.rs` beside
+`data/mod.rs` in Rust. Both commands must see the change and the old proof
+must fail. Remove the added file and check that both commands and the proof
+return to their original values.
 
 ### Local Python scans
 

@@ -12,10 +12,9 @@ from librarian.core.hermetic import Isolation, ProcessProfile
 from librarian.shell.process_inputs import InputTree, ProcessInputs
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.effect import Steps, do, effect
+from std.effect import Steps, collected, do, effect
 from std.record import record
 from std.result import Err, Ok, catching
-lazy from librarian.core.process_inputs import ProcessEvidence
 lazy from std.collections import OrderedMapping, OrderedSet
 lazy from std.result import Result
 
@@ -29,7 +28,7 @@ from checks.runtime.decoder import decode_yaml
 from checks.runtime.isolation import (
     ENVIRONMENT,
     ProcessResult,
-    ProjectCommand,
+    ProjectCommands,
     ProjectProcess,
     sources,
 )
@@ -38,6 +37,7 @@ from checks.runtime.process import kept, reported
 from checks.runtime.runner import log_of
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
+lazy from checks.runtime.isolation import ToolProcess
 
 EMPTY: Final = blob_id(b"")
 INSPECT: Final = FrozenList(("--inspect=entity",))
@@ -193,14 +193,10 @@ class RuleScan:
         self,
         context: Context,
         *,
-        inputs: OrderedMapping[PurePosixPath, str],
-    ) -> Steps[ProjectCommand | None, Never]:
-        tools = context.tools
-        if (
-            self.shipped is None
-            or not inputs
-            or not available(tools, environment=ENVIRONMENT)
-        ):
+        runtime: OrderedMapping[PurePosixPath, Path],
+    ) -> Steps[ProcessInputs | None, Never]:
+        inputs = sources(context, files=self.files)
+        if self.shipped is None or not inputs:
             return None
         resources = rule_inputs(self.config, expected=self.shipped)
         match (yield from resources.merged()):
@@ -208,54 +204,91 @@ class RuleScan:
                 pass
             case _:
                 return None
-        version = context.pins.AST_GREP
-        match (yield from blocking.call(partial(installed, version)).merged()):
-            case Path() as binary:
-                path = yield from (binary >> std.files.resolved_path).merged()
-            case _:
-                return None
-        match path:
-            case Path() as source:
-                libraries = yield from linked(
-                    source, tools=tools, environment=ENVIRONMENT
-                )
-            case _:
-                return None
-        if libraries is None:
-            return None
-        project = InputTree(
-            root=context.project, files=FrozenOrderedDict.of(inputs)
-        )
+        project = InputTree(root=context.project, files=inputs)
         mounts = FrozenOrderedDict[PurePosixPath, Path | InputTree]((
-            (TOOL, source),
+            *runtime.items(),
             (WORK, project),
             (RULES_ROOT, rules),
-            *libraries.items(),
         ))
         config = RULES_ROOT / self.config.name
-        return ProjectCommand(
-            inputs=ProcessInputs(
-                directory=WORK,
-                program=TOOL,
-                readonly=mounts,
-                arguments=self.arguments(config, inspect=INSPECT),
-                environment=ENVIRONMENT,
-            ),
-            probe=FrozenList(("--version",)),
-            expected=f"ast-grep {version}".encode(),
+        return ProcessInputs(
+            directory=WORK,
+            program=TOOL,
+            readonly=mounts,
+            arguments=self.arguments(config, inspect=INSPECT),
+            environment=ENVIRONMENT,
         )
 
-    @do
-    def dependencies(
-        self,
-        context: Context,
-    ) -> Steps[ProcessEvidence | None, Never]:
-        inputs = sources(context, files=self.files)
-        command = yield from self.declared(context, inputs=inputs)
-        if command is None:
+
+@do
+def runtime_files(
+    context: Context,
+) -> Steps[FrozenOrderedDict[PurePosixPath, Path] | None, Never]:
+    tools = context.tools
+    if not available(tools, environment=ENVIRONMENT):
+        return None
+    version = context.pins.AST_GREP
+    match (yield from blocking.call(partial(installed, version)).merged()):
+        case Path() as binary:
+            path = yield from (binary >> std.files.resolved_path).merged()
+        case _:
             return None
-        current = yield from command.captured(None)
-        return current.evidence if current is not None else None
+    match path:
+        case Path() as source:
+            libraries = yield from linked(
+                source, tools=tools, environment=ENVIRONMENT
+            )
+        case _:
+            return None
+    return (
+        FrozenOrderedDict(((TOOL, source), *libraries.items()))
+        if libraries is not None
+        else None
+    )
+
+
+@do
+def declared_commands(
+    context: Context,
+    *,
+    planned: OrderedMapping[str, RuleScan],
+) -> Steps[ProjectCommands | None, Never]:
+    if not any(scan.shipped is not None for scan in planned.values()):
+        return None
+    runtime = yield from runtime_files(context)
+    if runtime is None:
+        return None
+
+    @do
+    def declare(
+        name: str,
+        scan: RuleScan,
+    ) -> Steps[tuple[str, ProcessInputs | None], Never]:
+        inputs = yield from scan.declared(context, runtime=runtime)
+        return name, inputs
+
+    available_commands = yield from collected(
+        (
+            declare(name, scan)
+            for name, scan in planned.items()
+            if scan.shipped is not None
+        ),
+        at_once=1,
+    )
+    commands = FrozenOrderedDict(
+        (name, inputs)
+        for name, inputs in available_commands
+        if inputs is not None
+    )
+    return (
+        ProjectCommands(
+            inputs=commands,
+            probe=FrozenList(("--version",)),
+            expected=f"ast-grep {context.pins.AST_GREP}".encode(),
+        )
+        if commands
+        else None
+    )
 
 
 @do
@@ -263,6 +296,7 @@ def run_scan(
     context: Context,
     *,
     scan: RuleScan,
+    tool: ToolProcess | None,
     output: Path,
 ) -> Steps[ProcessResult, Verdict]:
     log = log_of(context, name=RULES)
@@ -285,8 +319,7 @@ def run_scan(
         requested=requested,
     )
     inputs = sources(context, files=scan.files)
-    command = yield from scan.declared(context, inputs=inputs)
-    result = yield from job.run(command=command)
+    result = yield from job.run(tool)
     done = result.finished
     if done.status == 1 and not done.stdout.strip():
         yield from Err(FAILED)

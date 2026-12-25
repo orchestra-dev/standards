@@ -19,6 +19,7 @@ lazy from std.collections import OrderedSequence, OrderedSet
 lazy from std.result import Result
 
 from checks.base import ast_grep
+from checks.base.values import Failed
 from checks.languages.scanning import (
     ItemMatching,
     Scan,
@@ -394,6 +395,24 @@ def test_source_drift_and_symlinked_parents_are_never_projected(
     assert log(checked, check="rules").count("process host") == 2
 
 
+@pytest.mark.parametrize(
+    "mode", FrozenList((Isolation.HOST, Isolation.TRACKED_TREE))
+)
+def test_an_unisolated_scan_never_probes_the_installed_runtime(
+    given: Context,
+    mode: Isolation,
+) -> None:
+    def command(request: Invocation) -> Finished:
+        assert "--list" not in request.argv
+        assert "--version" not in request.argv
+        assert "--inspect=entity" not in request.argv
+        return host_scan(request)
+
+    profile = ProcessProfile(isolation=mode)
+    checked = replace(given, tools=faked(command), process=profile)
+    assert result(checked) == Ok("")
+
+
 def test_a_project_rule_and_an_external_run_keep_the_original_invocation(
     given: Context,
 ) -> None:
@@ -531,14 +550,20 @@ def test_damaged_evidence_invalidates_an_unchanged_scan(given: Context) -> None:
     assert validated(local) is None
 
 
-def test_named_exception_requires_both_scans_and_no_host_fallback(
-    given: Context,
-) -> None:
+def with_named_exception(given: Context) -> Context:
     path = given.project / "exceptions.toml"
     text = entry(str(TARGET), rule="one") + "names = ['apply']\n"
     _ = path.write_text(text)
     tracked(given.project)
-    local = local_context(given)
+    return local_context(given)
+
+
+def test_named_exception_requires_both_scans_and_no_host_fallback(
+    given: Context,
+) -> None:
+    local = with_named_exception(given)
+    path = local.project / "exceptions.toml"
+    text = path.read_text()
     work = scanned(local, scans=declared, selected=FrozenList())
     verdict = ok(work > runtime.run)
     assert verdict.local is not None
@@ -583,7 +608,42 @@ def test_a_sealed_scan_cannot_pass_with_an_unwritable_proof(
     assert store is not None
     store.location.path.mkdir(parents=True)
     work = scanned(local, scans=declared, selected=FrozenList())
-    assert ok(work > runtime.run).local is None
+    verdict = ok(work > runtime.run)
+    assert isinstance(verdict.status, Failed)
+    assert verdict.local is None
     assert "could not save the local rule process inputs" in log(
         local, check="rules"
     )
+
+
+def test_two_scans_share_the_runtime_and_validate_it_after_the_last_scan(
+    given: Context,
+) -> None:
+    calls = Spy[Path]()
+    discoveries = Spy[Invocation]()
+
+    def command(request: Invocation) -> Finished:
+        if "--list" in request.argv:
+            discoveries.record(request)
+            return LINKED
+        if "--version" in request.argv:
+            return VERSION
+        source = projected(request.argv, target="/tools/ast-grep")
+        calls.record(source)
+        if "--filter" in request.argv:
+            source.unlink()
+            return Finished(status=0, stderr=TRACE.replace(b"|one:", b"|item:"))
+        return Finished(status=0, stderr=TRACE)
+
+    local = with_named_exception(given)
+    tools = replace(faked(command), system_root=local.tools.system_root)
+    work = scanned(
+        replace(local, tools=tools), scans=declared, selected=FrozenList()
+    )
+    verdict = ok(work > runtime.run)
+    assert isinstance(verdict.status, Failed)
+    assert verdict.local is None
+    assert len(discoveries.seen()) == 1
+    standard, named = calls.seen()
+    assert standard == named
+    assert "private process inputs changed" in log(local, check="rules")

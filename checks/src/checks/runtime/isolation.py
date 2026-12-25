@@ -1,7 +1,7 @@
 from dataclasses import replace
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, final
+lazy from collections.abc import Callable
 
 from librarian.core.hermetic import (
     LOCALE,
@@ -10,23 +10,27 @@ from librarian.core.hermetic import (
     RequiresExecution,
     process_limitation,
 )
-from librarian.core.process_inputs import ProcessEvidence
 from librarian.shell.process_inputs import (
     PreparedInputs,
+    ProcessGroup,
     ProcessInputs,
-    process_inputs,
+    process_group,
 )
 from std.capabilities import capability
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Steps, do
 from std.record import stateful
-from std.result import Ok
-lazy from std.collections import OrderedSet
+from std.result import Err, Ok
+lazy from librarian.core.process_inputs import ProcessEvidence
+lazy from std.collections import OrderedMapping, OrderedSet
+lazy from std.effect import Effect
 
 from checks.base.git_index import project
 from checks.plan.declaration import SEPARATE_STREAMS, Finished, Invocation
+from checks.plan.verdicts import FAILED
 from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import kept, reported
+lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context, Tools
 
 
@@ -149,10 +153,15 @@ def prepared_process(
     )
 
 
+type RunGroup[T] = Callable[
+    [OrderedMapping[str, ToolProcess]], Effect[T, Verdict]
+]
+
+
 @final
 @stateful
-class ProjectCommand:
-    inputs: ProcessInputs
+class ProjectCommands:
+    inputs: FrozenOrderedDict[str, ProcessInputs]
     probe: FrozenList[str]
     expected: bytes
 
@@ -160,19 +169,56 @@ class ProjectCommand:
     def captured(
         self,
         folder: Path | None,
-    ) -> Steps[PreparedInputs | None, Never]:
-        match (yield from process_inputs(self.inputs, folder=folder).merged()):
-            case PreparedInputs() as captured:
-                return captured
+    ) -> Steps[ProcessGroup | None, Never]:
+        match (yield from process_group(self.inputs, folder=folder).merged()):
+            case ProcessGroup() as group:
+                return group
             case _:
                 return None
 
-    def tool(self, captured: PreparedInputs) -> ToolProcess:
-        return ToolProcess(
-            captured=captured,
-            probe=self.probe,
-            expected=self.expected,
+    @do
+    def run[T](
+        self,
+        context: Context,
+        *,
+        log: Path,
+        execute: RunGroup[T],
+    ) -> Steps[T, Verdict]:
+        @do
+        def inside(folder: Path) -> Steps[T, Verdict]:
+            staged = yield from self.captured(folder / "inputs")
+            if staged is None:
+                fresh = yield from execute(FrozenOrderedDict())
+                return fresh
+            tools = FrozenOrderedDict(
+                (
+                    name,
+                    ToolProcess(
+                        captured=member,
+                        probe=self.probe,
+                        expected=self.expected,
+                    ),
+                )
+                for name, member in staged.members.items()
+            )
+            done = yield from execute(tools)
+            if not (yield from staged.intact()):
+                yield from kept(
+                    log,
+                    text=b"private process inputs changed during execution\n",
+                )
+                yield from Err(FAILED)
+            return done
+
+        scratch = scratch_directory(
+            context.environment, prefix="checks-inputs-"
         )
+        during = WORKSPACE.built_by(scratch)
+        isolated = during(WORKSPACE >> inside)
+        reports = yield from (
+            isolated.on(OSError) | execute(FrozenOrderedDict())
+        )
+        return reports
 
 
 @final
@@ -192,7 +238,7 @@ class ProjectProcess:
     requested: ProcessProfile
 
     @do
-    def _execute(
+    def run(
         self,
         tool: ToolProcess | None,
     ) -> Steps[ProcessResult, Never]:
@@ -211,43 +257,3 @@ class ProjectProcess:
             log=self.log,
         )
         return ProcessResult(finished=done, dependencies=process.dependencies)
-
-    @do
-    def _inside(
-        self,
-        folder: Path,
-        *,
-        command: ProjectCommand,
-    ) -> Steps[ProcessResult | None, Never]:
-        captured = yield from command.captured(folder / "inputs")
-        if captured is None:
-            return None
-        done = yield from self._execute(command.tool(captured))
-        if done.dependencies is not None and not (yield from captured.intact()):
-            yield from kept(
-                self.log,
-                text=b"private process inputs changed during execution\n",
-            )
-            return ProcessResult(finished=Finished(status=-1))
-        return done
-
-    @do
-    def run(
-        self,
-        *,
-        command: ProjectCommand | None,
-    ) -> Steps[ProcessResult, Never]:
-        if command is not None:
-            work = partial(self._inside, command=command)
-            during = WORKSPACE.built_by(
-                scratch_directory(
-                    self.context.environment, prefix="checks-inputs-"
-                )
-            )
-            match (yield from during(WORKSPACE >> work).merged()):
-                case ProcessResult() as done:
-                    return done
-                case _:
-                    pass
-        fresh = yield from self._execute(None)
-        return fresh
