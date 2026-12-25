@@ -32,7 +32,7 @@ CONSTRUCTS: Final = FrozenOrderedDict.of({
         " { match bytes { [ref remaining @ ..] => Tail::from(remaining) } }"
     ),
     "lifetime": (
-        "pub fn shows(f: &mut fmt::Formatter<'_>) -> fmt::Result"
+        "pub fn shows(f: &mut fmt::Formatter<'static>) -> fmt::Result"
         ' { f.write_str("guard") }'
     ),
 })

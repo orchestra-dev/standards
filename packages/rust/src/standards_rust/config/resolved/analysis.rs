@@ -1,11 +1,11 @@
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     io,
     path::PathBuf,
 };
 
 use rustc_hir::{
-    Expr, ExprKind, HirId, LetStmt, PatKind,
+    Expr, ExprKind, HirId, LetStmt, Node, PatKind,
     def::Res,
     intravisit::{self, Visitor},
 };
@@ -79,9 +79,12 @@ pub(crate) struct Finding {
 pub(crate) struct Analysis<'tcx> {
     pub(crate) tcx: TyCtxt<'tcx>,
     pub(crate) mode: Mode,
+    pub(crate) construction: crate::constants::Construction,
+    pub(crate) transitions: crate::transitions::Constructors,
     pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
+    observations: BTreeSet<(Site, &'static str)>,
     pub(crate) allowed_macros: Vec<Site>,
 }
 
@@ -109,6 +112,23 @@ impl Analysis<'_> {
             end_column: end.col.0 + 1,
             end_byte_column: (span.hi() - end.file.line_begin_pos(span.hi())).0,
         })
+    }
+
+    pub(crate) fn record_unique(
+        &mut self,
+        location: (LocalDefId, Span),
+        rule: &'static str,
+        message: Option<String>,
+    ) {
+        let Some(site) = self.site(location.1) else {
+            return;
+        };
+        let key = (site, rule);
+        if !self.observations.insert(key.clone()) {
+            let _ = self.findings.remove(&key);
+        } else if let Some(text) = message {
+            self.record(location, rule, text);
+        }
     }
 
     pub(crate) fn record(
@@ -148,6 +168,7 @@ pub(crate) fn inspect(
         .source_map()
         .files()
         .iter()
+        .filter(|file| file.cnum == rustc_span::def_id::LOCAL_CRATE)
         .filter_map(|file| file.name.clone().into_local_path())
         .map(|file| cwd.join(file))
         .collect();
@@ -158,9 +179,16 @@ pub(crate) fn inspect(
     let mut analysis = Analysis {
         tcx,
         mode,
+        construction: crate::constants::Construction::default(),
+        transitions: if mode == Mode::Inventory {
+            crate::transitions::constructors(tcx)
+        } else {
+            HashMap::new()
+        },
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
         findings: BTreeMap::new(),
+        observations: BTreeSet::new(),
         allowed_macros: Vec::new(),
     };
     crate::enums::pairs(&mut analysis);
@@ -170,6 +198,7 @@ pub(crate) fn inspect(
     crate::wire::declarations(&mut analysis);
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
+    crate::visibility::declarations(&mut analysis);
     macros::expansions(&mut analysis);
     for owner in tcx.hir_body_owners() {
         if !tcx.has_typeck_results(owner) {
@@ -180,11 +209,16 @@ pub(crate) fn inspect(
             owner,
             checked: tcx.typeck_body(body.id()),
             initializers: initializers(body),
+            reads: HashMap::new(),
             analysis: &mut analysis,
         };
         traits::body(&mut scan, owner);
+        crate::traversal::declaration(&mut scan);
+        crate::capacity::constructor(&mut scan);
         scan.visit_body(body);
     }
+    crate::constants::finish(&mut analysis);
+    crate::transitions::finish(&mut analysis);
     Ok(Report {
         schema: 2,
         source,
@@ -226,6 +260,7 @@ pub(crate) fn inspect(
 pub(crate) struct Body<'a, 'tcx> {
     pub(crate) owner: LocalDefId,
     pub(crate) checked: &'tcx TypeckResults<'tcx>,
+    pub(crate) reads: HashMap<(HirId, HirId, Ty<'tcx>), Symbol>,
     initializers: HashMap<HirId, &'tcx Expr<'tcx>>,
     pub(crate) analysis: &'a mut Analysis<'tcx>,
 }
@@ -302,6 +337,23 @@ impl<'tcx> Body<'_, 'tcx> {
         self.checked.expr_ty(expr)
     }
 
+    pub(crate) fn immutable_local(&self, value: &Expr<'tcx>) -> Option<HirId> {
+        let ExprKind::Path(ref path) = value.kind else {
+            return None;
+        };
+        let Res::Local(id) = self.checked.qpath_res(path, value.hir_id) else {
+            return None;
+        };
+        if let Node::Pat(pat) = self.analysis.tcx.hir_node(id)
+            && let PatKind::Binding(mode, _, _, _) = pat.kind
+            && !mode.1.is_mut()
+        {
+            Some(id)
+        } else {
+            None
+        }
+    }
+
     fn initializer(&self, expr: &Expr<'tcx>) -> Option<&'tcx Expr<'tcx>> {
         let ExprKind::Path(ref path) = expr.kind else {
             return None;
@@ -325,6 +377,16 @@ impl<'tcx> Body<'_, 'tcx> {
 
     pub(crate) fn call(&self, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
         Call::resolved(self.checked, expr)
+    }
+}
+
+pub(crate) fn iterator(body: &Body<'_, '_>, call: &Call<'_>) -> Option<Symbol> {
+    let tcx = body.analysis.tcx;
+    let owner = tcx.trait_of_assoc(call.def)?;
+    if tcx.is_diagnostic_item(sym::Iterator, owner) {
+        Some(tcx.item_name(call.def))
+    } else {
+        None
     }
 }
 
@@ -357,13 +419,31 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
     }
 
     fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
-        if let Some(call) = self.call(expr) {
-            operations::inspect(self, expr, &call);
-            numeric::operation(self, &call);
+        let resolved = self.call(expr);
+        if let Some(call) = &resolved {
+            operations::inspect(self, expr, call);
+            numeric::operation(self, call);
+            crate::tables::search(self, expr, call);
+        }
+        if self.analysis.mode == Mode::Inventory
+            && let Some(call) = &resolved
+        {
+            crate::cycles::search(self, expr, call);
+            crate::transitions::observe(self, call);
         }
         traits::arithmetic_expression(self, expr);
         crate::sequences::index(self, expr);
         crate::model::expression(self, expr);
+        crate::constants::expression(self, expr);
+        crate::selection::expression(self, expr);
+        if self.analysis.mode == Mode::Inventory {
+            crate::mapping::expression(self, expr);
+            crate::payload::expression(self, expr);
+            crate::runs::write(self, expr);
+            crate::keyed::expression(self, expr);
+            crate::priority::expression(self, expr);
+            crate::progression::expression(self, expr);
+        }
         capabilities::expression(self, expr);
         storage::expression(self, expr);
         numeric::expression(self, expr);

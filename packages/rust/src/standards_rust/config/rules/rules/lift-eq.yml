@@ -1,8 +1,8 @@
 id: lift-eq
 language: rust
 severity: error
-message: a comparison is spelled as a method call, which hides the operator
-note: "write the operator, `a == b` for `a.eq(&b)`, `a < b` for `a.lt(&b)` or `a.cmp(&b).is_lt()`. The operator, or a guard on a `match` arm, is then the one form for comparing two values, in place of lifts such as `a.eq(b).then_some(x)`."
+message: "this call uses a comparison method name"
+note: "Use the operator when it compares the same operands through the same trait. For example, compare two u8 values with `a == b`. Preserve borrowing and iterator consumption. Give a distinct operation a name that states what it tests."
 metadata:
   topic: control-flow
 rule:
@@ -14,16 +14,3 @@ rule:
 constraints:
   M: { regex: '^(is_)?(eq|ne|lt|le|gt|ge)$' }
   T: { regex: ^(PartialEq|PartialOrd|Ord)$ }
-transform:
-  NAME: { replace: { source: $M, replace: ^is_, by: "" } }
-  EQ: { replace: { source: $NAME, replace: ^eq$, by: "==" } }
-  NE: { replace: { source: $EQ, replace: ^ne$, by: "!=" } }
-  LT: { replace: { source: $NE, replace: ^lt$, by: "<" } }
-  LE: { replace: { source: $LT, replace: ^le$, by: "<=" } }
-  GT: { replace: { source: $LE, replace: ^gt$, by: ">" } }
-  OP: { replace: { source: $GT, replace: ^ge$, by: ">=" } }
-  RIGHT: { replace: { source: $R, replace: ^, by: "*" } }
-  RIGHT_PLACE: { replace: { source: $RIGHT, replace: ^\*&, by: "" } }
-  LEFT: { replace: { source: $P, replace: ^, by: "*" } }
-  LEFT_PLACE: { replace: { source: $LEFT, replace: ^\*&, by: "" } }
-fix: ($L$LEFT_PLACE $OP $RIGHT_PLACE)

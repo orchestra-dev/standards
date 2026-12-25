@@ -355,17 +355,19 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
         let def = id.to_def_id();
         let adt = tcx.adt_def(id);
         let ty = tcx.type_of(id).instantiate_identity().skip_norm_wip();
-        if tcx.type_is_copy_modulo_regions(
+        let proof = if tcx.type_is_copy_modulo_regions(
             ty::TypingEnv::non_body_analysis(tcx, id),
             ty,
-        ) && let Node::Item(item) = tcx.hir_node_by_def_id(id)
-        {
-            analysis.record(
-                (id, item.span),
-                "copy-state",
+        ) {
+            Some(
                 "This type implements Copy for all of its declared parameters"
                     .into(),
-            );
+            )
+        } else {
+            None
+        };
+        if let Node::Item(item) = tcx.hir_node_by_def_id(id) {
+            analysis.record_unique((id, item.span), "copy-state", proof);
         }
         if !adt.is_struct() {
             continue;
@@ -425,19 +427,8 @@ fn rebuilt_index(
         .type_of(field.did)
         .instantiate_identity()
         .skip_norm_wip();
-    let ty::Adt(adt, _) = value.kind() else {
-        return None;
-    };
-    let id = adt.did();
-    let map = tcx.is_diagnostic_item(sym::HashMap, id)
-        || matches!(
-            (
-                tcx.crate_name(id.krate).as_str(),
-                tcx.item_name(id).as_str()
-            ),
-            ("alloc", "BTreeMap") | ("enum_map", "EnumMap")
-        );
-    if !map || tcx.visibility(field.did).is_public() {
+    let _ = crate::keyed::map_key(tcx, value)?;
+    if tcx.visibility(field.did).is_public() {
         return None;
     }
     let (site, _) =

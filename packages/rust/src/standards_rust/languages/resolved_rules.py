@@ -20,9 +20,11 @@ from checks.plan.declaration import (
 from std import blocking
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
+    grouped,
 )
 from std.effect import Scope, Steps, do
 from std.schema import Malformed
@@ -44,6 +46,12 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+EXACT_PROOF: Final = FrozenOrderedDict.of({
+    "construct-expr-infer": "discarded-result-error",
+    "assign-field": "discarded-result-error",
+    "vis-crate": "vis-crate-ancestor",
+    "construct-expr-cast": "const-widening",
+})
 
 
 def point(match: Match) -> tuple[int, int]:
@@ -97,9 +105,19 @@ def kept_syntax(
     macros: OrderedSet[tuple[PurePosixPath, tuple[int, int]]],
     compiled: OrderedSet[PurePosixPath],
     project: PurePosixPath,
-    diagnostics: Iterable[Diagnostic],
+    diagnostics: OrderedSequence[Diagnostic],
 ) -> bool:
     path = project / match.path
+    if proof := EXACT_PROOF.get(match.rule):
+        at_point = FrozenOrderedSet(
+            row.rule
+            for row in diagnostics
+            if row.site.path == path
+            and (row.site.line, row.site.column - 1) == point(match)
+        )
+        return proof not in at_point or (
+            match.rule == "vis-crate" and "vis-crate-root" in at_point
+        )
     match match.rule:
         case (
             "drop-fn"
@@ -108,13 +126,6 @@ def kept_syntax(
             | "keyed-table"
         ):
             return path not in compiled
-        case "construct-expr-cast":
-            return not any(
-                row.rule == "const-widening"
-                and row.site.path == path
-                and (row.site.line, row.site.byte_column) == point(match)
-                for row in diagnostics
-            )
         case "serde-keys":
             required = "checked-serde"
         case "state-clone":
@@ -151,8 +162,18 @@ def adjusted(
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
 ) -> FrozenList[Match]:
+    def source(row: Diagnostic) -> PurePosixPath:
+        return row.site.path
+
     syntax = FrozenList((*matches, *codecs))
+    private_fields = FrozenOrderedSet(
+        (row.path, point(row))
+        for row in syntax
+        if row.rule == "pub-field-private-struct"
+    )
     diagnostics = findings(reports, project=project)
+    by_source = grouped(diagnostics, by=source)
+    no_diagnostics = FrozenList[Diagnostic]()
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
         for report in reports
@@ -170,12 +191,16 @@ def adjusted(
         *(
             row
             for row in syntax
-            if kept_syntax(
+            if (
+                row.rule != "vis-crate"
+                or (row.path, point(row)) not in private_fields
+            )
+            and kept_syntax(
                 row,
                 macros=known,
                 compiled=compiled,
                 project=project,
-                diagnostics=diagnostics,
+                diagnostics=by_source.get(project / row.path, no_diagnostics),
             )
         ),
         *(

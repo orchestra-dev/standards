@@ -2,7 +2,7 @@ id: construct-expr-infer
 language: rust
 severity: error
 message: "an `_` in expression position, an assignment that drops the value without naming it"
-note: "bind the value with `let _ =`, or name it"
+note: "Name the value or use `let _ =` for an unused infallible result. Propagate errors first, as in `let _ = save()?;`."
 metadata:
   topic: naming
 rule:

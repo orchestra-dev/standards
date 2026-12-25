@@ -1,4 +1,6 @@
-use rustc_hir::{Expr, ExprKind, LetStmt, Node, PatKind, def::DefKind};
+use rustc_hir::{
+    Expr, ExprKind, LetStmt, LocalSource, Node, PatKind, def::DefKind,
+};
 use rustc_middle::ty::{self, Ty};
 use rustc_span::{Span, Symbol, sym};
 
@@ -134,10 +136,36 @@ fn empty_collection<'tcx>(
         .any(|family| call.inherent(body.analysis.tcx, family, sym::new))
 }
 
+fn discarded_result<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    local: &'tcx LetStmt<'tcx>,
+) {
+    let tcx = body.analysis.tcx;
+    if matches!(
+        local.source,
+        LocalSource::Normal | LocalSource::AssignDesugar
+    ) && matches!(local.pat.kind, PatKind::Wild)
+        && !local.pat.span.from_expansion()
+        && let Some(value) = local.init
+        && !value.span.from_expansion()
+        && matches!(value.kind, ExprKind::MethodCall(..) | ExprKind::Call(..))
+        && let ty::Adt(adt, _) = body.ty(value).kind()
+        && tcx.is_diagnostic_item(sym::Result, adt.did())
+        && !matches!(body.call(value), Some(call) if tcx.opt_parent(call.def) == tcx.lang_items().result_ok_variant())
+    {
+        body.record(
+            local.pat.span,
+            "discarded-result-error",
+            "This wildcard discards a Result. Propagate the error with `?` or handle it explicitly before discarding the success value".into(),
+        );
+    }
+}
+
 pub(crate) fn binding<'tcx>(
     body: &mut Body<'_, 'tcx>,
     local: &'tcx LetStmt<'tcx>,
 ) {
+    discarded_result(body, local);
     let Some(value) = body.checked.node_type_opt(local.pat.hir_id) else {
         return;
     };

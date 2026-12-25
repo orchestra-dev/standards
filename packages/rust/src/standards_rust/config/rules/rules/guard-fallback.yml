@@ -1,8 +1,8 @@
 id: guard-fallback
 language: rust
 severity: error
-message: "this guarded arm has no later unguarded arm with its pattern, `_` or a binding, so the case where the guard fails is not written out"
-note: "end the guarded cases with an unguarded arm whose pattern is `_`, a binding or the guarded pattern itself, `Some(seq) if seq > last => Label::New, _ => Label::Old`. Rust's exhaustiveness check ignores guards, so the case where the guard fails is written out as an arm of its own."
+message: "the later unguarded arms use different patterns from this guarded arm"
+note: "Make the fallback explicit with the same pattern, a binding or `_`. Preserve distinct outcomes such as a rejected value and an absent value. When those outcomes differ, match the outer cases and decide inside each arm."
 metadata:
   topic: control-flow
 rule:

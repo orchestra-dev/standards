@@ -38,10 +38,24 @@ its evidence and writing the report.
 ## Data review
 
 See [Rust data guarantees](rust-models.md) for the decisions to make at
-each site. Select any of the following compiler findings with `--check`.
+each site. Run the full inventory to include the `model-` review candidates.
 
 | Inventory check | Evidence to inspect |
 | --- | --- |
+| `model-bounded-truncation` | A public constructor collects a prefix at the same limit another constructor checks. Verify whether callers expect strict admission or a partial result such as a page. |
+| `model-explicit-mapping` | A one-field type supplies an integer index through `get()` into a complete list of unit variants. Check whether the input is a position or an independent quantity. |
+| `model-shared-payload` | An arm binds the same fields in two variants and tests a variant again. Keep distinct actions in separate arms. Use a named mode when the steps are shared. |
+| `model-program-roles` | Two fields in a record use the same builder with different final instruction variants. Check whether each role requires a particular ending, nonempty steps and valid jump targets. |
+| `model-restored-progress` | A record advances a cursor and increments another field together. Check whether the restored values must agree and compare the next operation with uninterrupted playback. |
+| `model-single-winner` | A standard `find` rejects a candidate when `any` row from the same local collection beats it. Check all eligible sets for exactly one winner when nonempty. Include ties, cycles and the empty fallback. |
+| `model-threshold-boundaries` | A constant table has ordered integer limits. Check independent expectations for equality, the neighboring value across each change and the final fallback. |
+| `model-run-extent` | An inner loop assigns through a mutable item of `cursor.by_ref().take(run.count)`. The cursor comes from outside a loop over a raw array or slice. Check the entire plan against destination capacity and explicit gaps. |
+| `model-transition` | A local constructor returns a record with an enum parameter and another wrapped in `Some`. Direct callers supply at least two distinct one-to-one variant pairs. Check whether the destination and effect must travel together. |
+| `model-cycle-search` | An iterator search follows `cycle()` without an intervening bound. Check a missing match and whether the input type guarantees termination. |
+| `model-ordered-priority` | An unguarded tuple match picks the first of at least three `contains` calls on one binding with distinct unit variants. Check for simultaneous actions and effects before using an ordered search. |
+| `model-shared-progression` | Two variants of one enum repeat the same chain through at least three named steps of an inner enum in a single match. Review the common progression and the distinct completions. |
+| `model-traversal` | A constant ending in `_ORDER` omits or repeats a member. Check whether it promises a full traversal, a subset or a repeating schedule. |
+| `model-keyed-record` | One function reads two map fields of the same owner with the same key binding. Review whether the values describe one configuration. |
 | `model-split-choice` | Different methods of one enum supply arguments to one call |
 | `model-parallel-sequences` | A record contains multiple growable lists |
 | `model-enum-search` | An iterator searches by equality on an enum |
@@ -59,10 +73,43 @@ evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
 
+Program review looks for calls returning the same single-field wrapper
+around a vector of the enum used for the last argument. Inspect the builder
+to see how it uses that argument. Progress review follows `Option::map`
+when a call advances one field and the closure rebuilds the same record
+with another field increased by one using saturating or wrapping arithmetic.
+Both bindings must come from the same pattern. Check other encodings,
+indirect calls and independent clocks separately.
+
+Winner review recognizes direct comparisons and calls using both row
+bindings. Run review follows direct writes and a field on the outer row.
+Check other selection helpers, iterator chains and bulk copies separately.
+These findings cannot establish which combinations are reachable, which
+tests ran or whether a caller has already validated the data.
+
+Transition review follows direct local calls with known variants.
+An unknown argument or a pair that varies independently removes the
+candidate. Check callers in other crates and calls through function
+pointers separately. Cycle review follows standard iterator methods
+`find`, `find_map`, `position`, `any`, `all` and `skip_while` through
+immutable bindings and simple steps such as `copied` and `map`. Check
+custom iterators and searches split across functions separately.
+
+Prefix review follows a single vector or generic parameter through
+standard `take` and `collect`, with an optional `into_iter`. It pairs a direct
+length guard returning `None` or `Err` in the same implementation with the
+same constant, const parameter or integer literal. Check the contract at
+the caller even when the method name mentions truncation.
+
 ## Admission checks
 
 | Check | Evidence |
 | --- | --- |
+| `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
+| `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
+| `exhaustive-traversal` | A constant named `ALL` or beginning with `ALL_BY_` omits or repeats a member of a closed unit enum. Check the evaluated array or slice against the variants, independent of order. |
+| `select-before-call` | An immutable local integer, Boolean, character or fieldless Copy enum selects one constant Copy argument. All unguarded arms call the same inherent method on the same mutable receiver with the same generic arguments and other inputs. Methods that observe the caller's location are excluded. |
+| `discarded-result-error` | A default loses an error, or `_ = call()` or `let _ = call()` discards a fresh Result from a directly written function or method call. Handle the failure before discarding the successful value. Check macro expansions separately. |
 | `domain-arithmetic` | A method or qualified call to a standard local `Add` or `Sub` implementation, or multiplication, division, remainder or arithmetic assignment on that same ordered pair of concrete local operand types |
 | `keyed-table` | A direct equality search by parameter over a constant table with each local enum key exactly once and derived equality |
 | `duplicate-fixture-enum` | Two unit enums in a test build have matching derived decoders, order, names and exhaustive two-way conversions |
@@ -74,6 +121,29 @@ and permits equal-length arrays and `Option::zip`.
 | `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+Call selection, Copy state and lossless constant widening require one
+observation at the written site per compiler report and agreement from
+all targets compiling that file. Importing a dependency does not make
+the importing target responsible for the dependency's sources.
+
+The threshold check follows standard `iter().find(...)` calls with one
+comparison between an integer field on the row and an immutable local
+integer or a by-value `const fn get` on a single-field value. It uses
+compiler-evaluated values, including signed and target-sized integers.
+Review compound predicates, generic or unevaluated constants, other
+accessors and runtime tables separately.
+
+The constant check reports the fallback even if today's numbers fit.
+It covers unguarded two-arm matches on inherent constructors, including
+in static and associated constants. Check deeper call chains, other
+constructor names and computed replacements separately. Runtime use
+alone does not trigger the check.
+
+Traversal checks use compiler values for non-generic constants, including
+associated constants, aliases and repeated elements. Use a separate test
+for generic or unevaluated lists, payload variants, open enums, other names
+and runtime construction. Verify the promised order independently.
 
 Inspect guards first, ambiguous declarations next and ordered collections last.
 The sequence inventory includes loops over vector fields, regardless of field name.
