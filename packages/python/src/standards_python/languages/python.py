@@ -1998,11 +1998,13 @@ def rule_scans(
     return FrozenList((
         scanning.Scan(
             config=HOME / RULES_CONFIG,
+            grammar="python",
             files=FrozenOrderedSet(files),
             item_matching=scanning.ItemMatching.UNNAMED,
         ),
         scanning.Scan(
             config=HOME / RULES_CORE_CONFIG,
+            grammar="python",
             files=FrozenOrderedSet(purity.core_paths(declared, paths=files)),
             item_matching=scanning.ItemMatching.UNNAMED,
         ),

@@ -75,6 +75,26 @@ Standards writes check spans and the checks.elapsed gauge under `~/.local/share/
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
 
+## Rebuild the syntax scanner
+
+The checks wheel includes the WebAssembly scanner and its license notices.
+Running syntax checks uses the packaged module. Only rebuilding it requires
+a Rust toolchain, Clang and WASI headers.
+
+Use the Rust toolchain in [checks.toml](../checks.toml) with the
+`wasm32-wasip1` target and the `rust-docs` component. On Ubuntu 24.04
+install `clang-18`, `llvm-18` and `wasi-libc`. Set `WASI_SYSROOT` if the
+headers are outside `/usr`. From the [checks package](../checks), run
+`uv run --frozen python -m tools.build_syntax --check` to compile the locked
+sources and compare the module and notices with the packaged copies.
+
+After editing the [scanner](../syntax/src/lib.rs), run the same command
+without `--check` and update the reported digest in
+[wasm_assets.py](../checks/src/checks/runtime/wasm_assets.py). Keep the
+ast-grep crates at the CLI release. When dependencies change, review the
+notices in [LICENSES](../syntax/LICENSES) and update the lockfile digest
+there. Rebuild and check the wheel before shipping.
+
 ## Build a Python CLI
 
 The `standards-cli` wheel depends on std. A project can use the parser without installing the checks runner. Declare the fields on frozen command records and call `build` in the CLI module.

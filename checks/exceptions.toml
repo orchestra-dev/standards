@@ -75,3 +75,14 @@ path = "src/checks/cli.py"
 rule = "no-monkeypatch"
 names = ["without_queue_tokens"]
 reason = "The merge queue fetches notes with a read token. In-process checks and tools may inspect the process environment directly. Remove both credentials for that scope and restore them on exit."
+
+[[exception]]
+path = "src/checks/runtime/wasm.py"
+rule = "unused"
+names = [
+    "compiled.wasm_threads",
+    "compiled.wasm_relaxed_simd",
+    "compiled.wasm_simd",
+    "compiled.cranelift_nan_canonicalization",
+]
+reason = "Wasmtime consumes these write-only properties when constructing the engine. They disable shared memory and SIMD and canonicalize floating-point NaNs."

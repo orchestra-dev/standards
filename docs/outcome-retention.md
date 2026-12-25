@@ -14,42 +14,56 @@ The plan contains only keys Librarian allows the runner to reuse. A static finge
 
 A successful full `checks run` writes a receipt for checks that require fresh execution. Librarian gives each run a new ID and binds it to the commit, index, working tree and all selected checks. Run `checks verify` in the same checkout before editing or committing. Verification compares the receipt with the current plan.
 
-### Local rule processes
+### Local syntax scans
 
-On Linux, Standards can run the built-in Python, Rust and TypeScript ast-grep
-scans under bubblewrap. Standards asks the glibc loader to identify shared
-libraries in a separate workspace without project files. Librarian copies
-the binary, loader, libraries, rules, utilities, configuration and selected
-sources into a private workspace. Scans in a group share identical inputs
-while each scan sees only its own selection. The version probe and scan see
-the same read-only inputs and fixed environment. Each gets private scratch
-space and neither can reach the host network.
+Standards runs its built-in Python, Rust, TypeScript and TSX syntax rules in
+a fresh WebAssembly instance per file on eligible local runs. Each instance
+uses the same pinned ast-grep libraries as the command line scanner. It
+receives the effective rules and utilities, the source path and the source
+text. It has private memory, a fixed hash seed and one response channel.
+Requests for a clock, files, environment variables, network access, processes
+or additional randomness trap. A trap or an invalid response fails the scan.
 
-For each scan, Librarian records the command, environment and visible paths
-by digest, including file contents and executable modes. Standards checks
-which rules and sources the scanner visited. A changed private copy or
-missing coverage fails the check. When all the scans for one local execution
-have evidence, the receipt covers them in order, including any extra scans
-for named exceptions. Standards reconstructs the inputs before publication
-and on `checks verify`. Librarian includes the evidence in the execution
-stamp for that check. If a library changes or a utility appears, verification
-reports the affected check as `unproven` even when the checkout and tool
-version stay the same.
+Librarian identifies each call by the runtime, host code, module, configuration,
+grammar, rule selection and exact file argument. It records the result before
+Standards applies exceptions. Only a complete scan with no raw findings can
+replace a call in the same Git worktree. A file with findings runs again.
+A parser recovery also requires a new scan. Python additionally checks the
+source with its own parser. It recognizes the pinned grammar's recovery on
+valid Python 3.15 lazy imports only when every error is an import modifier
+and Python accepts the whole file.
 
-If preparation fails, Standards runs the scan once on the host. Project rules
-and rewrites use the checkout. A group that includes a host scan has no
-process proof. The rules log lists the inputs that still require execution.
-These scans run on every invocation. The proof covers the syntax scan only.
-Rust compiler analysis, build scripts, generated files and tests still need
-their own input controls.
+Standards reconstructs the ordered calls before publishing a local receipt
+and on `checks verify`, including separate passes for named exceptions.
+A change to a rule, utility or execution input invalidates the affected
+proof. A missing or corrupt proof cannot confirm the receipt. The rules log
+lists the files scanned and reused. CI, merge groups and other checkouts
+cannot consume these local results.
 
-To check a new language adapter, compare the fresh and isolated commands on
-the same files. Match their exit status, diagnostics and coverage. Then keep
-the source fixed and change only the search results. Add a Python module or
-TypeScript declaration earlier in the search order, or add `data.rs` beside
-`data/mod.rs` in Rust. Both commands must see the change and the old proof
-must fail. Remove the added file and check that both commands and the proof
-return to their original values.
+When a group contains project rules, unknown inputs or an unsupported
+configuration, Standards runs fresh scans. On Linux it can isolate the
+native scanner under bubblewrap. Librarian tracks the binary, loader, shared
+libraries, command, environment and visible files. The version probe and scan
+see the same read-only inputs. A changed private copy or missing coverage
+fails the check. If preparation fails, Standards uses the host and records
+no process proof. These native scans always run.
+
+### Adding a language
+
+Identify the smallest check whose result depends entirely on its request.
+Keep the implementation in Standards and give Librarian the complete call
+identity and outcome. Keep configuration, path selection and any global
+judgment such as exceptions outside the per-file reuse decision. For a
+check that follows imports, include each search result and every earlier
+candidate that was absent. Generated files, build scripts and tests need
+their own evidence.
+
+Compare fresh, isolated and reused findings on identical edits, including
+locations, rule IDs, named exceptions and per-file coverage. Change one
+input at a time. Add an earlier module provider, change a utility, change
+a runtime or remove a proof. Confirm the affected calls run again and
+`checks verify` rejects the old receipt. Finally time the full local
+`checks run` after an edit and report initial execution separately.
 
 ### Local Python scans
 

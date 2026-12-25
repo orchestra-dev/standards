@@ -35,6 +35,7 @@ from checks.runtime.isolation import (
 from checks.runtime.native import available, linked
 from checks.runtime.process import kept, reported
 from checks.runtime.runner import log_of
+lazy from checks.base.ast_grep import RuleGrammar
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from checks.runtime.isolation import ToolProcess
@@ -72,7 +73,29 @@ def installed(version: str) -> Path | None:
             return None
 
 
-def configuration(data: bytes) -> FrozenList[str] | None:
+def supported(document: RuleConfig, *, grammar: RuleGrammar | None) -> bool:
+    if grammar is None:
+        return True
+    match document.get("testConfigs"):
+        case None | [{"testDir": "tests"}]:
+            pass
+        case _:
+            return False
+    globs = document.get("languageGlobs")
+    if grammar != "python":
+        return not globs
+    match globs:
+        case {"Python": ["*.pyw"]}:
+            return len(globs) == 1
+        case _:
+            return False
+
+
+def configuration(
+    data: bytes,
+    *,
+    grammar: RuleGrammar | None = None,
+) -> FrozenList[str] | None:
     match utf8(data):
         case Ok(text):
             pass
@@ -83,6 +106,8 @@ def configuration(data: bytes) -> FrozenList[str] | None:
             pass
         case _:
             return None
+    if not supported(document, grammar=grammar):
+        return None
     match document.get("utilDirs", FrozenList[str]()):
         case []:
             return FrozenList(("rules",))
@@ -121,12 +146,13 @@ def rule_inputs(
     config: Path,
     *,
     expected: OrderedSet[str],
+    grammar: RuleGrammar | None = None,
 ) -> Steps[InputTree | None, OSError]:
     info = yield from (config >> std.files.file_stat(follow_symlinks=False))
     if config.name not in ast_grep.CONFIGS or not S_ISREG(info.st_mode):
         return None
     data = yield from (config >> std.files.read(bytes))
-    directories = configuration(data)
+    directories = configuration(data, grammar=grammar)
     if directories is None:
         return None
     for directory in directories:
@@ -154,6 +180,7 @@ class RuleScan:
     files: FrozenOrderedSet[PurePosixPath]
     selected: FrozenList[str]
     shipped: FrozenOrderedSet[str] | None
+    grammar: RuleGrammar | None = None
 
     def arguments(
         self,

@@ -30,6 +30,11 @@ path = "packages/rust/src/standards_rust/config/resolved"
 checks = ["format", "lint"]
 
 [[part]]
+language = "rust"
+path = "syntax"
+checks = ["format", "lint", "test"]
+
+[[part]]
 language = "typescript"
 path = "packages/typescript/src/standards_typescript/config"
 

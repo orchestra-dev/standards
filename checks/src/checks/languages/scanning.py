@@ -20,13 +20,14 @@ from std.collections import (
 from std.record import record, stateful
 from std.result import Err, Ok, Result, Steps, catching, do
 from std.schema import Malformed
-lazy from librarian.core.process_inputs import ProcessEvidence
+lazy from librarian.core.process_inputs import ExecutionEvidence
 lazy from librarian.core.verification import LocalBinding
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, RuleId
 from checks.base.items import UNNAMED
 from checks.base.values import Outcome, Passed, Verdict, summarized
+from checks.languages import syntax, syntax_inputs
 from checks.languages.checkout import tracked_paths
 from checks.languages.judging import (
     end_to_end_at,
@@ -46,6 +47,7 @@ from checks.plan.verdicts import FAILED, stopped
 from checks.runtime.process import appended
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
+lazy from checks.base.ast_grep import RuleGrammar
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
 lazy from checks.plan.declaration import Context
@@ -147,6 +149,7 @@ class Scan:
     files: FrozenOrderedSet[PurePosixPath]
     item_matching: ItemMatching
     shipped: FrozenOrderedSet[str] | None = None
+    grammar: RuleGrammar | None = None
 
     def command(self, selected: Iterable[str]) -> RuleScan:
         return RuleScan(
@@ -154,6 +157,7 @@ class Scan:
             files=self.files,
             selected=FrozenList(selected),
             shipped=self.shipped,
+            grammar=self.grammar,
         )
 
 
@@ -171,7 +175,7 @@ class RuleInputs:
 @stateful
 class ScanReport:
     text: str
-    dependencies: ProcessEvidence | None
+    dependencies: ExecutionEvidence | None
 
 
 @std.effect.do
@@ -202,6 +206,18 @@ def executed_scans(
     *,
     planned: OrderedMapping[str, RuleScan],
 ) -> std.effect.Steps[FrozenList[ScanReport], Verdict]:
+    if (
+        context.process is not None
+        and context.process.isolation is Isolation.NAMESPACES
+    ):
+        prepared = yield from syntax_inputs.plan(context, planned=planned)
+        if prepared is not None:
+            results = yield from syntax.reports(context, plan=prepared)
+            return FrozenList(
+                ScanReport(text=result.text, dependencies=result.evidence)
+                for result in results
+            )
+
     def execute(
         tools: OrderedMapping[str, ToolProcess],
     ) -> std.effect.Effect[FrozenList[ScanReport], Verdict]:
@@ -604,6 +620,11 @@ def validate_scans(
             pass
         case _:
             return None
+    prepared = yield from syntax_inputs.plan(context, planned=planned)
+    if prepared is not None:
+        inputs = prepared.inputs()
+        binding = yield from blocking.call(partial(store.confirmed, inputs))
+        return binding
     commands = yield from declared_commands(context, planned=planned)
     if commands is None or len(commands.inputs) != len(planned):
         return None

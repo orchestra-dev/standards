@@ -1386,11 +1386,13 @@ def rule_scans(context: Context) -> FrozenList[scanning.Scan]:
     return FrozenList((
         scanning.Scan(
             config=HOME / RULES_FOLDER / SGCONFIG,
+            grammar="typescript",
             files=scripts,
             item_matching=scanning.ItemMatching.NAMED,
         ),
         scanning.Scan(
             config=tsx_config(context),
+            grammar="tsx",
             files=FrozenOrderedSet(
                 path for path in scripts if path.suffix == ".tsx"
             ),

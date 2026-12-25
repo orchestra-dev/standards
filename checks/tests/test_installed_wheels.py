@@ -44,6 +44,13 @@ def test_the_wheels_include_the_shipped_configuration(tmp_path: Path) -> None:
         "checks",
         sources=(
             ("checks/jscpd.json", STANDARDS / "checks/src/checks/jscpd.json"),
+            *(
+                (
+                    f"checks/runtime/{name}",
+                    STANDARDS / "checks/src/checks/runtime" / name,
+                )
+                for name in ("syntax.wasm.gz", "syntax.licenses.gz")
+            ),
             *((f"checks/pins/{name}", STANDARDS / name) for name in PIN_FILES),
         ),
     )

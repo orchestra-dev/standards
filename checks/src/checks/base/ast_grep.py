@@ -1,7 +1,7 @@
 import re
 from dataclasses import field, replace
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
+from typing import Final, Literal, final
 lazy from collections.abc import Iterable, Iterator
 lazy from re import Pattern
 
@@ -75,6 +75,7 @@ class Scanned:
 
 AST_GREP_RECORD: Final[Schema[Match]] = Schema(name="AstGrepRecord")
 ITEM_RECORD: Final[Schema[Item]] = Schema(name="ItemRecord")
+type RuleGrammar = Literal["python", "typescript", "tsx", "rust"]
 ITEM: Final = "item"
 WITHOUT_ITEMS: Final = FrozenList((f"--off={ITEM}",))
 ONLY_ITEMS: Final = FrozenList(("--filter", f"^{ITEM}$"))
@@ -149,16 +150,19 @@ class Inventory:
     shipped: FrozenOrderedSet[str]
     selected: FrozenList[str]
 
-    def accounted(self, stderr: bytes) -> bool:
+    def requested(self) -> FrozenOrderedSet[str]:
         if self.selected not in {ONLY_ITEMS, WITHOUT_ITEMS}:
-            return False
+            return FrozenOrderedSet()
+        item = FrozenOrderedSet[str]((ITEM,))
+        if self.selected == ONLY_ITEMS and ITEM not in self.shipped:
+            return FrozenOrderedSet()
+        return item if self.selected == ONLY_ITEMS else self.shipped - item
+
+    def accounted(self, stderr: bytes) -> bool:
         lines = FrozenList(stderr.decode(errors="replace").splitlines())
         if any(line.startswith("ERROR:") for line in lines):
             return False
-        item = FrozenOrderedSet[str]((ITEM,))
-        if self.selected == ONLY_ITEMS and ITEM not in self.shipped:
-            return False
-        rules = item if self.selected == ONLY_ITEMS else self.shipped - item
+        rules = self.requested()
         skipped = len(self.shipped) - len(rules)
         visited = FrozenOrderedSet(map(str, self.files - self.empty))
         return (

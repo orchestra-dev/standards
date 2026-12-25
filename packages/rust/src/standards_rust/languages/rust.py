@@ -1843,6 +1843,7 @@ def core_scan(
             libraries = core_crates.libraries(metadata.value)
             return scanning.Scan(
                 config=RULES_CORE_CONFIG,
+                grammar="rust",
                 files=FrozenOrderedSet(
                     core_crates.core_files(libraries, files=files)
                 ),
@@ -1859,6 +1860,7 @@ def rule_scans(context: Context) -> FrozenList[scanning.Scan] | Verdict:
             return FrozenList((
                 scanning.Scan(
                     config=RULES_CONFIG,
+                    grammar="rust",
                     files=files,
                     item_matching=scanning.ItemMatching.NAMED,
                 ),
