@@ -31,8 +31,10 @@ which rules and sources the scanner visited. A changed private copy or
 missing coverage fails the check. When all the scans for one local execution
 have evidence, the receipt covers them in order, including any extra scans
 for named exceptions. Standards reconstructs the inputs before publication
-and on `checks verify`. A replaced library or an added utility can invalidate
-the receipt even when the checkout and reported tool version stay the same.
+and on `checks verify`. Librarian includes the evidence in the execution
+stamp for that check. If a library changes or a utility appears, verification
+reports the affected check as `unproven` even when the checkout and tool
+version stay the same.
 
 If preparation fails, Standards runs the scan once on the host. Project rules
 and rewrites use the checkout. A group that includes a host scan has no

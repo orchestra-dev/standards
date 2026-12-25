@@ -24,6 +24,7 @@ lazy from checks.plan.host import Shell
 lazy from std.collections import OrderedSequence
 lazy from std.schema import Malformed
 
+from standards_python.languages import clean_scans
 from standards_python.languages.python import (
     bool_rules_judged,
     rule_check,
@@ -56,7 +57,7 @@ def observed_scan(
             files=files,
         )
     )
-    outcome = scan.outcome()
+    outcome = clean_scans.result(scan, context=given)
     if outcome.status:
         (finding,) = outcome.findings
         assert (finding.path, finding.rule) == (
@@ -112,7 +113,7 @@ def verified_run(supplied: Shell, *, trace: Path, visits: int) -> Receipt:
     trace.unlink()
     current = receipt(supplied.folder)
     assert len(current.coverage.executions) == 2
-    assert len(current.coverage.bindings) == 1
+    assert not current.coverage.bindings
     assert not recorded_in(supplied.folder)
     assert commanded(supplied, given=("verify",)) == 0
     assert not trace.exists()
@@ -334,6 +335,17 @@ def local_rules(root: Path) -> Shell:
     )
 
 
+def reported_checks(
+    capsys: pytest.CaptureFixture[str],
+) -> OrderedSequence[CheckLine]:
+    lines = capsys.readouterr().out.splitlines()
+    return FrozenList(
+        decode_json(line, schema=CheckLine)
+        for line in lines
+        if '"record":"check"' in line
+    )
+
+
 def checked_logs(
     supplied: Shell,
     *,
@@ -342,12 +354,7 @@ def checked_logs(
 ) -> Receipt:
     _ = capsys.readouterr()
     assert commanded(supplied, given=("run",)) == 0
-    lines = capsys.readouterr().out.splitlines()
-    checks = FrozenList(
-        decode_json(line, schema=CheckLine)
-        for line in lines
-        if '"record":"check"' in line
-    )
+    checks = reported_checks(capsys)
     assert FrozenList(row.check for row in checks) == (
         "bool-rules",
         "symbol-rules",
@@ -356,7 +363,7 @@ def checked_logs(
         assert row.logged is not None
         assert expected in Path(row.logged.log).read_text(encoding="utf-8")
     current = receipt(supplied.folder)
-    assert len(current.coverage.bindings) == 2
+    assert not current.coverage.bindings
     assert len(current.coverage.executions) == 2
     assert not recorded_in(supplied.folder)
     assert commanded(supplied, given=("verify",)) == 0
@@ -381,11 +388,14 @@ def test_regular_local_command_validates_each_private_scan(
     mixed = checked_logs(
         supplied, capsys=capsys, expected="Scanned 1 files, reused 2"
     )
-    assert mixed.coverage.bindings != warm.coverage.bindings
+    assert mixed.coverage.executions != warm.coverage.executions
     private = Path(pygit2.Repository(root).path) / "librarian/python-clean-v1"
     first, second = private.glob("*.json")
     first.unlink()
+    _ = capsys.readouterr()
     assert commanded(supplied, given=("verify",)) == 1
+    checks = reported_checks(capsys)
+    assert sorted(row.status for row in checks) == ["recorded", "unproven"]
     assert not first.exists()
     assert second.is_file()
     assert commanded(supplied, given=("run",)) == 0
@@ -409,7 +419,7 @@ def test_nonlocal_runs_do_not_read_or_replace_checkout_proofs(
     _ = committed(root, files=SOURCES)
     trace = tmp_path / "trace"
     supplied = command(root, trace=trace)
-    _ = verified_run(supplied, trace=trace, visits=3)
+    local = verified_run(supplied, trace=trace, visits=3)
     proof = private_record(root)
     old = proof.stat().st_mtime_ns
     remote = replace(
@@ -420,5 +430,7 @@ def test_nonlocal_runs_do_not_read_or_replace_checkout_proofs(
     assert commanded(remote, given=("verify",)) == 1
     assert commanded(remote, given=("run",)) == 0
     assert len(trace.read_text(encoding="utf-8").splitlines()) == 3
-    assert not receipt(root).coverage.bindings
+    fresh = receipt(root)
+    assert not fresh.coverage.bindings
+    assert fresh.coverage.executions != local.coverage.executions
     assert proof.stat().st_mtime_ns == old

@@ -1759,15 +1759,17 @@ def finished(session: Session, *, state: State) -> int:
     return exit_code(status)
 
 
-def surveyed(session: Session, *, state: State) -> Plan:
+def surveyed(
+    session: Session,
+    *,
+    state: State,
+    proof: verification.Verify,
+) -> Plan:
     if state.errors:
         return Plan(errors=state.errors)
     match state.library, state.program:
         case Opened() as library, execution.Program() as program:
-            inspected = Checks(keys=library.keys).verify(
-                program,
-                proof=verification.Verify(executions=session.host.accepted),
-            )
+            inspected = Checks(keys=library.keys).verify(program, proof=proof)
             if inspected.refusals:
                 return Plan(errors=FrozenList(map(refused, inspected.refusals)))
             evidence = Evidence(
@@ -1787,13 +1789,22 @@ def surveyed(session: Session, *, state: State) -> Plan:
 
 
 def verified(session: Session, *, state: State) -> int:
-    planned = surveyed(session, state=state)
+    accepted = session.host.accepted
+    local = (
+        local_bindings(session, state=state)
+        if accepted
+        else verification.NO_LOCAL_BINDINGS
+    )
+    proof = verification.Verify(
+        executions=accepted,
+        local=FrozenOrderedDict.of(local),
+    )
+    planned = surveyed(session, state=state, proof=proof)
     journal = session.host.journal
-    if session.host.accepted and journal is not None and state.plan is not None:
-        local = local_bindings(session, state=state)
+    if accepted and journal is not None and state.plan is not None:
         receipts.write_expected(
             receipts.projection(journal.temp, project=session.run.project),
-            coverage=state.plan.coverage(local=local),
+            coverage=state.plan.coverage(local=proof.local),
             audited=state.plan.audited_keys(),
         )
     every = (*planned.checks, *planned.command_checks)
