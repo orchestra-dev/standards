@@ -1,8 +1,8 @@
 id: pub-field-private-struct
 language: rust
 severity: error
-message: a `pub` field on a private struct reaches no further than the struct
-note: "drop the field's `pub`, or make the struct `pub` if callers need it. A field's visibility then states its real reach, and `pub` keeps its one meaning: the item leaves the crate."
+message: "this field declares visibility on a private struct"
+note: "Keep fields private when their struct is private. Check whether a macro uses field visibility to generate an external interface before removing it. Record an imposed interface under the existing `third-party-shape` allowance."
 metadata:
   topic: modules
 rule:
@@ -15,4 +15,3 @@ rule:
         kind: struct_item
         not:
           has: { kind: visibility_modifier }
-fix: ""

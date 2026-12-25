@@ -66,6 +66,22 @@ RUST_RULES: Final = catalog(
             statement="Data fields retain the named cases of a choice.",
         ),
         Rule(
+            kind="threshold-order",
+            statement="First-match integer thresholds increase strictly for upper bounds and decrease strictly for lower bounds.",
+        ),
+        Rule(
+            kind="constant-fallback",
+            statement="Authored numeric constants satisfy domain constraints during constant evaluation.",
+        ),
+        Rule(
+            kind="exhaustive-traversal",
+            statement="A complete traversal visits every member of a closed set exactly once.",
+        ),
+        Rule(
+            kind="select-before-call",
+            statement="A match on a plain local value selects the varying constant Copy argument before a shared method call.",
+        ),
+        Rule(
             kind="core-host-capability",
             statement="The shell performs host operations.",
         ),

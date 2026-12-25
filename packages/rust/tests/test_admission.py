@@ -40,6 +40,281 @@ pub fn find(k: Key) {
     ) == (7, 8)
 
 
+def test_select_data_before_a_shared_call(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""#[derive(Clone, Copy)]
+pub enum Part { Opening, Delivery, Ending }
+const BORROWED: &[u8] = &[0];
+const TITLE: &[u8] = &[1];
+const STORY: &[u8] = &[2];
+const END: &[u8] = &[3];
+use TITLE as SAME;
+pub struct Rows;
+impl Rows {
+    fn admit(&mut self, input: &[u8], mask: &[u8]) {}
+    fn omit(&mut self, input: &[u8], mask: &[u8]) {}
+    fn mark<T>(&mut self, value: T) {}
+    fn read(&self, key: u8) -> u8 { key }
+}
+pub fn play(rows: &mut Rows, other: &mut Rows, part: Part, input: &[u8]) {
+    match part {
+        Part::Opening => rows.admit(BORROWED, TITLE),
+        Part::Delivery => rows.admit(BORROWED, STORY),
+        Part::Ending => rows.admit(BORROWED, END),
+    }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.admit(input, STORY) }
+    match part { Part::Opening => rows.mark(1), _ => rows.mark(2) }
+    match part { Part::Opening => rows.mark(Part::Ending), _ => rows.mark(Part::Delivery) }
+    match part { Part::Opening => { rows.mark(-1); }, _ => { rows.mark(2); } }
+    match part { Part::Opening => rows.mark(u16::MIN), _ => rows.mark(u16::MAX) }
+    let mask = match part { Part::Opening => TITLE, _ => STORY };
+    rows.admit(BORROWED, mask);
+    match part { Part::Opening => rows.admit(input, TITLE), _ => other.admit(input, STORY) }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.omit(input, STORY) }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.admit(input, SAME) }
+    match part { Part::Opening => rows.admit(TITLE, TITLE), _ => rows.admit(STORY, END) }
+    match part { Part::Opening => rows.admit(input, TITLE), _ => rows.admit(input, mask) }
+    match part { Part::Opening => rows.mark(1u16), _ => rows.mark(2u32) }
+    match part { Part::Opening if input.is_empty() => rows.mark(1), _ => rows.mark(2) }
+    match part { Part::Opening => { other.mark(0); rows.mark(1) }, _ => rows.mark(2) }
+    let _ = match part { Part::Opening => rows.read(1), _ => rows.read(2) };
+    let _ = match part { Part::Opening => Some(1), _ => Some(2) };
+    match part { Part::Opening => rows.mark(1), Part::Delivery => rows.mark(2), _ => () }
+    match part { Part::Opening => rows.mark(input.len()), _ => rows.mark(2) }
+    match part { Part::Opening => rows.mark(1), _ => rows.mark(1) }
+    match part { Part::Opening => rows.mark(1), _ => rows.mark(line!()) }
+    match part {
+        Part::Opening => rows.admit(TITLE, TITLE),
+        Part::Delivery => rows.admit(TITLE, STORY),
+        Part::Ending => rows.admit(END, TITLE),
+    }
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "select-before-call"
+    ) == (16, 21, 22, 23, 24, 25)
+
+
+def test_selection_preserves_the_lifetime_of_the_match_input(
+    tmp_path: Path,
+) -> None:
+    crate(
+        tmp_path,
+        source="""use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+struct Queue(Receiver<u8>);
+impl Queue {
+    fn poll(&mut self, delay: u8) -> Option<u8> {
+        match self.0.try_recv() {
+            Ok(item) => Some(item),
+            Err(TryRecvError::Empty) => Some(delay),
+            Err(TryRecvError::Disconnected) => None,
+        }
+    }
+}
+fn pending(queue: &mut Queue, sender: Sender<u8>, priority: u8) -> Option<u8> {
+    match (sender, priority) {
+        (_, 0) => queue.poll(5),
+        _ => queue.poll(1),
+    }
+}
+fn timed(queue: &mut Queue, priority: u8) -> Option<u8> {
+    match priority { 0 => queue.poll(5), _ => queue.poll(1) }
+}
+fn computed(queue: &mut Queue, priority: u8) -> Option<u8> {
+    match priority.saturating_sub(1) { 0 => queue.poll(5), _ => queue.poll(1) }
+}
+enum Priority { Normal, Urgent }
+impl Drop for Priority { fn drop(&mut self) {} }
+fn owned(queue: &mut Queue, priority: Priority) -> Option<u8> {
+    match priority { Priority::Normal => queue.poll(5), _ => queue.poll(1) }
+}
+const NORMAL: Priority = Priority::Normal;
+const URGENT: Priority = Priority::Urgent;
+fn enqueue(out: &mut Vec<Priority>, tag: u8) {
+    match tag { 0 => out.push(NORMAL), _ => out.push(URGENT) }
+}
+fn adjusted(out: &mut Vec<&[u8]>, tag: u8) {
+    const FIRST: &[u8; 1] = &[1];
+    const SECOND: &[u8; 1] = &[2];
+    match tag { 0 => out.push(FIRST), _ => out.push(SECOND) }
+}
+""",
+    )
+    assert FrozenList(
+        line
+        for rule, line in sites(compiler_verdict(tmp_path))
+        if rule == "select-before-call"
+    ) == (19,)
+
+
+def test_selection_preserves_observable_call_sites(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""pub struct Rows;
+impl Rows {
+    #[track_caller]
+    fn record(&mut self, value: u8) -> u32 { std::panic::Location::caller().line() }
+}
+fn apply(rows: &mut Rows, tag: u8) -> u32 {
+    match tag { 0 => rows.record(1), _ => rows.record(2) }
+}
+fn plain(rows: &mut Vec<u8>, tag: u8) {
+    match tag { 0 => rows.push(1), _ => rows.push(2) }
+}
+""",
+    )
+    assert sites(compiler_verdict(tmp_path)) == (("select-before-call", 10),)
+
+
+def test_shared_sites_require_one_meaning_in_every_module(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source="mod simple;\n")
+    src = project / "src"
+    include = '#[path = "shared.rs"] mod rows;\n'
+    _ = (src / "simple.rs").write_text(
+        include
+        + "#[derive(Clone, Copy)] pub enum Tag { First, Next }\n"
+        + "type Payload = u8;\nimpl Copy for rows::State {}\n"
+    )
+    _ = (src / "owned.rs").write_text(
+        include
+        + "pub enum Tag { First, Next(std::sync::mpsc::Sender<u8>) }\n"
+        + "type Payload = String;\n"
+    )
+    _ = (src / "shared.rs").write_text(
+        """use super::{Payload, Tag};
+#[derive(Clone)]
+pub struct State { payload: Payload }
+impl State {
+    fn replace(&mut self, value: Payload) { self.payload = value; }
+}
+fn append(rows: &mut Vec<u8>, tag: Tag) {
+    match tag { Tag::First => rows.push(1), other => rows.push(2) }
+}
+"""
+    )
+    for modules, expected in (
+        ("mod simple;", "select-before-call"),
+        ("mod owned;", "state-clone"),
+        ("mod simple; mod owned;", "state-clone"),
+        ("mod owned; mod simple;", "state-clone"),
+    ):
+        _ = (src / "lib.rs").write_text(modules)
+        verdict = shells.checked(
+            "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+        )
+        assert FrozenList(
+            rule
+            for rule, _ in sites(verdict)
+            if rule in {"select-before-call", "state-clone"}
+        ) == (expected,)
+
+
+def test_selection_requires_agreement_on_the_argument(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""struct Rows;
+impl Rows { fn put(&mut self, left: u8, right: u8) {} }
+const FIRST: u8 = 1;
+const SECOND: u8 = 2;
+#[cfg(test)] use FIRST as LEFT;
+#[cfg(not(test))] use SECOND as LEFT;
+#[cfg(test)] use SECOND as RIGHT;
+#[cfg(not(test))] use FIRST as RIGHT;
+fn place(rows: &mut Rows, tag: u8) {
+    match tag { 0 => rows.put(FIRST, FIRST), _ => rows.put(LEFT, RIGHT) }
+}
+fn plain(rows: &mut Rows, tag: u8) {
+    match tag { 0 => rows.put(FIRST, FIRST), _ => rows.put(FIRST, SECOND) }
+}
+""",
+    )
+    assert sites(compiler_verdict(tmp_path)) == (("select-before-call", 13),)
+
+
+def test_cast_proof_matches_character_columns(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""pub const fn widen(é: u8) -> u16 { é as u16 }
+pub const fn narrow(é: u16) -> u8 { é as u8 }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "construct-expr-cast"
+    ) == (2,)
+
+
+def test_private_field_has_one_visibility_decision(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""struct State { pub(in crate) number: u8 }
+pub struct Port { pub(in crate) number: u8 }
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenOrderedSet(
+        (rule, line)
+        for rule, line in sites(verdict)
+        if rule in {"pub-field-private-struct", "vis-crate"}
+    ) == FrozenOrderedSet((("pub-field-private-struct", 1), ("vis-crate", 2)))
+
+
+def test_discarded_results_keep_the_error_visible(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""type Saved = Result<u8, u8>;
+fn save() -> Saved { Err(4) }
+fn lost() { _ = save(); }
+fn ignored() { let _ = save(); }
+fn kept() -> Saved { let _ = save()?; Ok(2) }
+fn value() { _ = 3; }
+fn count() { let _ = 4; }
+fn observed(result: Saved) -> Saved { let _ = result; result }
+fn success() { let _ = Saved::Ok(1); }
+struct Store;
+impl Store { fn save(&self) -> Saved { Err(4) } }
+fn method(store: &Store) { let _ = store.save(); }
+fn format_message(text: &mut String) {
+    use std::fmt::Write as _;
+    let _ = writeln!(text, "done");
+}
+fn write_message(out: &mut impl std::io::Write) {
+    let _ = out.write_all(b"done");
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenOrderedSet(
+        (rule, line)
+        for rule, line in sites(verdict)
+        if rule in {"discarded-result-error", "construct-expr-infer"}
+    ) == FrozenOrderedSet((
+        ("discarded-result-error", 3),
+        ("discarded-result-error", 4),
+        ("discarded-result-error", 12),
+        ("discarded-result-error", 18),
+        ("construct-expr-infer", 6),
+    ))
+
+
 def test_discarded_records_and_counters(tmp_path: Path) -> None:
     crate(
         tmp_path,
@@ -59,6 +334,9 @@ def test_discarded_records_and_counters(tmp_path: Path) -> None:
     let _ = (0..300).map(u8::try_from).collect::<Result<Vec<_>,_>>();
     let _ = bytes.as_chunks::<2>().0.get(3);
 }
+pub fn checked() -> Result<Vec<u8>, std::num::TryFromIntError> {
+    (0..300).map(u8::try_from).collect()
+}
 """,
     )
     assert FrozenList(
@@ -72,6 +350,7 @@ def test_discarded_records_and_counters(tmp_path: Path) -> None:
         ("narrow-zip-counter", 8),
         ("filter-map-conversion", 11),
         ("filter-map-conversion", 12),
+        ("discarded-result-error", 14),
     )
 
 

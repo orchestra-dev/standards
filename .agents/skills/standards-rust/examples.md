@@ -39,7 +39,7 @@ fn drain(mut rx: Inbox) { _ = rx.try_recv(); }
 Passes:
 
 ```rust
-fn drain(mut rx: Inbox) { let _ = rx.try_recv(); }
+fn drain(mut rx: Inbox) -> Result<(), Closed> { let _ = rx.try_recv()?; Ok(()) }
 ```
 
 ## `drop-discard`
@@ -1500,7 +1500,7 @@ struct Turns<const N: u8>(u8); impl<const N: u8> Other<N> { fn new(n: u8) -> Opt
 Fails:
 
 ```rust
-fn first<'a>(name: &'a str) -> &'a str { name }
+fn show<'_name>(f: &mut fmt::Formatter<'_name>) -> fmt::Result { f.write_str("guard") }
 ```
 
 Passes:

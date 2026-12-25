@@ -1,8 +1,8 @@
 id: conditional-same-target-subscript-assign
 language: rust
 severity: error
-message: "both branches of this `if` write the same target, and only the value differs"
-note: "choose the value in the `if` and write the target once, `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };`"
+message: "both branches repeat the same destination expression"
+note: "For a fixed destination, select the value and write once, as in `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };`. Preserve the order of the condition, receiver, key and value. Name separate steps when any of them has effects."
 metadata:
   topic: control-flow
 rule:

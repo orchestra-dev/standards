@@ -315,6 +315,26 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
+        "threshold-order",
+        before="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(8), Band(4)];",
+        after="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(4), Band(8)];",
+    ),
+    *compiled_pair(
+        "constant-fallback",
+        before="pub const HOLD: Frames = match Frames::new(0) { Some(n) => n, None => Frames::MIN };\nuse core::num::NonZeroU16 as Frames;",
+        after="pub const HOLD: Frames = Frames::MIN;\nuse core::num::NonZeroU16 as Frames;",
+    ),
+    *compiled_pair(
+        "exhaustive-traversal",
+        before="pub const ALL: [Key; 2] = [Key::A, Key::A];\npub enum Key { A, B }",
+        after="pub const ALL: [Key; 2] = [Key::B, Key::A];\npub enum Key { A, B }",
+    ),
+    *compiled_pair(
+        "select-before-call",
+        before="pub fn append(out: &mut Vec<u8>, tag: u8) { match tag { 0 => out.push(10), _ => out.push(20) } }",
+        after="pub fn append(out: &mut Vec<u8>, tag: u8) { let value = match tag { 0 => 10, _ => 20 }; out.push(value); }",
+    ),
+    *compiled_pair(
         "tuple-arguments",
         before="pub fn draw(a: u8, b: u8, c: u8, at: (u8, u8)) {}",
         after="pub struct Point { x: u8, y: u8 } pub fn draw(a: u8, b: u8, c: u8, at: Point) {}",

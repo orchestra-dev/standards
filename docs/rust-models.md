@@ -21,6 +21,279 @@ loses that independence.
    Reject duplicate or missing keys during admission. Preserve ordered search
    for genuine priority and test the outcome when two entries qualify.
 
+### Select data before a shared call
+
+When a local value selects one constant argument to a shared call, name
+the selected value. Check that moving the call preserves evaluation order
+and the lifetime of every value the call observes.
+
+```rust
+let mask = match part {
+    Part::Opening => OPENING_MASK,
+    Part::Delivery | Part::Flashback => STORY_MASK,
+    Part::Ending => END_MASK,
+};
+rows.admit(borrowed, mask);
+```
+
+The match states which mask each part uses. The call states what happens
+for every part. Keep separate calls when one case skips the update, uses
+another receiver or needs a different operation. A constructor such as
+`Point::new(3, 5)` can stay in an arm that supplies a value. Keep the call
+inside the match when it needs a temporary to stay alive. For example,
+moving a receive after a match on a tuple that owns the last sender
+can close the channel before the receive. Preserve individual call
+sites when a method observes its caller's location.
+
+### Map different concepts explicitly
+
+A count of waiting requests selects a pace. Give that relationship its own
+match or named table. Indexing a list of every pace lets a new variant change
+the answer for an existing count.
+
+```rust
+match waiting.get() {
+    0 => Pace::Rest,
+    1 => Pace::Walk,
+    2 => Pace::Run,
+    3 | 5.. => Pace::Jog,
+    4 => Pace::Sprint,
+}
+```
+
+Check the last special case and the first count beyond it. Keep positional
+access when the input is a position, such as the next step in a sequence.
+
+### Name the mode of a shared operation
+
+When two variants bind the same payload, run the same steps and differ only
+in a mode, put that mode in the payload. A caller can bind the mode in the
+first match. Keep separate variants when they require different checks or steps.
+If one arm bills a member and another revokes access, match those cases
+separately even when both carry the same account ID.
+
+```rust
+enum Mode { Ordinary, Held }
+
+enum Cadence {
+    AroundService { before: Turns, mode: Mode, after: Turns },
+    WithoutService(Turns),
+}
+```
+
+The caller runs the first turns, resolves the mode against the resulting
+state, services the request and runs the remaining turns. Without service
+there is no mode. Exercise both modes and the case without service.
+
+### Group a configuration by key
+
+When callers select related settings with the same key, prefer a single
+record for each key. For example, store `EnumMap<Axis, Slide>` with a length
+and speed in each `Slide`. Read the record once.
+
+```rust
+let slide = rules.slides[axis];
+let speed = arrival.speed.unwrap_or(slide.speed);
+advance(slide.length, speed);
+```
+
+A shared key alone gives no reason to combine independently owned maps.
+Check independent overrides and the encoded identity of saved rules.
+When storage has its own contract, a method can return the selected record.
+
+### Put first-match priority in the data
+
+When the first eligible row wins, put the input and action together
+in priority order. Use one search. Each row below binds a key to an action.
+
+```rust
+const PRIORITY: &[Binding] = &[
+    bind(Key::Accept, Action::Choose),
+    bind(Key::Up, Action::Move(Step::Up)),
+    bind(Key::Down, Action::Move(Step::Down)),
+    bind(Key::Cancel, Action::Back),
+];
+
+PRIORITY.iter()
+    .find(|row| pressed.contains(row.key))
+    .map(|row| row.action)
+    .unwrap_or(Action::Idle)
+```
+
+Press Accept and Up together and check that only Choose runs. Also test
+no eligible keys. Keep separate steps in a menu that moves before choosing
+the new item. A search stops early, so check that later tests have no
+required effects.
+
+### Require one winner among competing rules
+
+When rows can defeat one another, every reachable nonempty set of eligible
+rows must have exactly one unbeaten row. An upper limit of one lets a cycle
+through. If A beats B, B beats C and C beats A, no row wins even though
+no pair defeats each other.
+
+In a test, enumerate reachable combinations when the input is finite and
+small enough. Collect all unbeaten rows before checking the choice.
+
+```rust
+let winners: Vec<&Contender> = eligible.iter()
+    .filter(|row| !eligible.iter().any(|other| can_defeat(other, row)))
+    .collect();
+if eligible.is_empty() {
+    assert_eq!(choice, fallback);
+} else {
+    assert_eq!(winners.len(), 1, "eligible {eligible:?}, winners {winners:?}");
+    assert_eq!(winners.first().map(|row| row.id), Some(choice));
+}
+```
+
+For larger inputs, show why the relation gives one winner and test overlaps,
+ties and cycles. Report the eligible rows even when the winners list is
+empty. Keep an explicit fallback for no eligible rows. A priority list can
+select the first matching row by design. Several matching rows can also
+contribute effects when the rules call for all of them.
+
+### Order thresholds and test the change at each limit
+
+A first-match search for an upper bound needs strictly increasing limits.
+For lower bounds, use strictly decreasing limits. Equal or reversed limits
+hide a row. General priority tables can have overlapping conditions.
+
+```rust
+fn step(value: u16) -> Option<i16> {
+    BANDS.iter().find(|band| value < band.below).map(|band| band.step)
+}
+
+#[test]
+fn steps_change_at_the_exclusive_limits() {
+    assert_eq!(BANDS.map(|band| band.below), [3072, 8192]);
+    assert_eq!(step(3071), Some(16));
+    assert_eq!(step(3072), Some(32));
+    assert_eq!(step(8191), Some(32));
+    assert_eq!(step(8192), None);
+}
+```
+
+Choose expected inputs and results independently of the table. A limit
+shifted by one can still pass the order check. For an inclusive upper bound
+test equality and the next representable value. Check the final fallback
+when reachable. Validate order on admission for tables loaded at runtime.
+
+### Let a sequence own its progression
+
+When several states advance through the same steps, give the step type
+one successor operation. Let each state choose its outcome at the end.
+
+```rust
+impl Step {
+    const fn next(self) -> Option<Self> {
+        match self {
+            Self::First => Some(Self::Middle),
+            Self::Middle => Some(Self::Last),
+            Self::Last => None,
+        }
+    }
+}
+
+match motion {
+    Motion::Rising(s) => s.next().map(Motion::Rising).unwrap_or(Motion::High),
+    Motion::Falling(s) => s.next().map(Motion::Falling).unwrap_or(Motion::Low),
+    Motion::High | Motion::Low => motion,
+}
+```
+
+Check an intermediate step and each distinct completion. Keep separate
+paths when a state skips or reverses steps or depends on another input.
+
+### Verify complete traversals
+
+When a traversal promises every member exactly once, derive the members
+from the closed type or verify coverage and uniqueness. A fixed length
+alone still allows a duplicate to replace a missing member. Use `ALL` or
+a name such as `ALL_BY_TURN` for a complete list of unit variants.
+
+```rust
+impl Group {
+    const ALL_BY_TURN: [Self; 3] = [Self::Main, Self::Side, Self::Last];
+}
+```
+
+For other representations, compare the list with an independent enumeration
+of the type. A derived `enum_map::Enum` implementation provides every key for this test.
+
+```rust
+let order = Group::IN_TURN_ORDER;
+let members = EnumMap::<Group, ()>::default();
+assert_eq!(order.len(), members.len());
+let missing = members.iter()
+    .map(|(key, ())| key)
+    .find(|key| !order.contains(key));
+assert_eq!(missing, None);
+```
+
+Check meaningful order separately. Swapping two groups preserves coverage
+and can change which group takes the last free resource. Keep deliberate
+subsets and schedules with repeated turns under their own names.
+
+### Bound searches over repeating data
+
+A search over a repeating sequence needs a finite bound or a type that
+guarantees the search will stop. To find the next item in a finite order,
+append the first item once. A cursor at the end then reaches the first
+item. A missing cursor reaches the fallback.
+
+```rust
+let wrap = order.clone().take(1);
+order.chain(wrap)
+    .skip_while(|&&item| item != from)
+    .nth(1)
+    .copied()
+    .unwrap_or(from)
+```
+
+Check empty and single-item lists, a missing cursor in a nonempty list and
+wraparound in both directions. With `cycle().skip_while(...).take(1)` the
+limit applies only after the search finds a match. Keep deliberate streams
+and bounded repetitions such as `cycle().take(count)`.
+
+### Construct the consequences of a transition together
+
+When a transition determines both the next state and a one-time effect,
+have the caller select one transition. For example, a caller issues
+`Finish::Lock.issue()`. Only the transition decides which effect goes with
+the destination.
+
+```rust
+enum Finish { Lock, Release }
+
+impl Finish {
+    fn issue(self) -> Turn {
+        match self {
+            Self::Lock => Turn {
+                phase: Phase::Locked,
+                effect: Some(Effect::Stand),
+            },
+            Self::Release => Turn {
+                phase: Phase::Released,
+                effect: Some(Effect::Release),
+            },
+        }
+    }
+}
+```
+
+Check each resulting state and effect together. On the next turn, check
+that remaining in the state does not repeat the effect. Preserve independently
+chosen effects and test their combinations. Keep measured expectations
+independent of the transition code.
+
+### Keep predicate answers local
+
+Use a predicate to answer a question at the point of decision. A guard
+can return early and a final match arm can combine conditions with
+`&&` or `||`. Preserve the order and skipped evaluations. When a choice
+travels to another operation or survives a turn, give its cases names.
+
 ## Data and tests
 
 4. A test promising a sequence must decode a nonempty sequence of paired
@@ -60,7 +333,69 @@ loses that independence.
     test expectations separate. Verify that changing a genuinely independent
     field survives a round trip.
 
+### Check the combined length before writing runs
+
+A shared iterator can stop early during `take(run.cells)`. Short runs can
+also leave old data in the destination. Validate the entire plan before
+the first write. Count explicit gaps and retained regions exactly once.
+
+For a fixed-size map with a retained suffix, a private plan constructor
+can subtract the suffix from the capacity and then subtract each run.
+
+```rust
+struct FillPlan(&'static [Run]);
+
+impl FillPlan {
+    const fn keeping_last(runs: &'static [Run], keep: usize) -> Option<Self> {
+        let Some(space) = MAP_CELLS.checked_sub(keep) else { return None };
+        if covers(runs, space) { Some(Self(runs)) } else { None }
+    }
+}
+
+const fn covers(runs: &[Run], remaining: usize) -> bool {
+    let Some((run, rest)) = runs.split_first() else { return remaining == 0 };
+    match remaining.checked_sub(run.cells) {
+        Some(space) => covers(rest, space),
+        None => false,
+    }
+}
+
+const PLAN: FillPlan = FillPlan::keeping_last(&RUNS, 1)
+    .expect("fill all but the last cell");
+```
+
+Have the writer accept the checked plan and a destination of the promised
+size. For long or variable input, use an iterative checked fold at admission.
+Test an exact fit, a shortfall, an excess, overflow and an impossible suffix.
+Verify retained cells stay unchanged. Keep intentional best-effort writes
+when partial progress is part of the contract.
+
+### Reject invalid authored quantities during constant evaluation
+
+Construct checked quantities where the data is written. A fallback on
+constructor failure can turn a mistyped zero into a valid one-frame delay.
+The helper that receives a duration can accept the checked type directly.
+
+```rust
+use core::num::NonZeroU16;
+
+const AT_ONCE: NonZeroU16 = NonZeroU16::MIN;
+const LATER: NonZeroU16 = NonZeroU16::new(16).expect("positive delay");
+const DELAYS: [NonZeroU16; 2] = [AT_ONCE, LATER];
+```
+
+Use the quantity's checked constant constructor when it has one. Compile
+the minimum and maximum and check that an out-of-range value fails to
+compile. If an input format assigns zero a special meaning, decode that
+case explicitly before validation. Preserve specified saturation and
+defaults for omitted input.
+
 ## Admission and restoration
+
+Keep the failure of a fallible call visible. When the caller only needs
+to know whether a write succeeded, use `let _ = save()?;` to propagate
+the error and discard the success value. If the failure needs context,
+return a named error that identifies the failed operation.
 
 Validate each input path, including synthetic inputs, before admitting a value.
 Require unique declarations even when the repeated values agree. Preserve
@@ -82,11 +417,86 @@ each current codec and check the next operation after restoration. Make
 different binary purposes distinct Rust types. Use ordered keys for canonical
 output and explicit optional values in positional records.
 
+When an external integer represents both a count and a special case,
+decode it into a named enum. A countdown might accept 0 through 32,768
+as a bounded count and 65,535 as `ExpiredFromZero`. Reject 32,769 and
+every other unused code. Check that each admitted code encodes unchanged
+and each state survives encoding and decoding. Test the transition from
+zero separately from restoration of the expired state.
+
 For fixtures, require an explicit expectation and compare every supplied field
 at the promised precision. Use Debug formatting for failure messages. Share
 the production input wiring and keep expected outputs independent. Test
 simultaneous inputs and one-to-many results in order. Include cases that reach
 the final representable step, including one-shot events.
+
+### Check each program for the role it serves
+
+A pulse must repeat while a splash must finish. If both use the same
+instructions, keep one interpreter and check each program when constructing
+or decoding it. Give callers a type that promises the required behavior.
+
+```rust
+struct Effects {
+    pulse: LoopingClip,
+    splash: FiniteClip,
+}
+
+fn effects(pulse: Clip, splash: Clip) -> Result<Effects, InvalidClip> {
+    Ok(Effects {
+        pulse: LoopingClip::try_from(pulse)?,
+        splash: FiniteClip::try_from(splash)?,
+    })
+}
+```
+
+For a simple sequence, require at least one display step with positive
+duration, followed by a jump to the first step for a pulse or a stop for a
+splash. Reject early stops, bad targets and swapped endings. A richer
+instruction set may require checking all reachable paths. Keep general
+programs where callers accept either outcome. Allow an empty sequence
+only where the role defines what it does.
+
+### Restore one consistent position
+
+When a cursor determines elapsed time, derive the marker age from that
+cursor. If the saved format carries both, validate the cursor against the
+current program and check the age before resuming. For a finite sequence
+with a saturating marker, add completed durations to time in the current
+step using the same arithmetic as playback.
+
+```rust
+fn marker_age(completed: &[Hold], elapsed: u16) -> u16 {
+    completed.iter().fold(elapsed, |age, hold| age.saturating_add(hold.ticks))
+}
+```
+
+Change only the saved age and verify that restore rejects the mismatch.
+Compare the next step and its effects with uninterrupted playback. Check
+that the cursor can advance past saturation. For a wrapping marker, test
+the last value and zero. Keep a separate clock when the same position can
+have different ages, for example after a loop or a pause.
+
+### Reject excess input before collecting a bounded sequence
+
+Applying `take(MAX)` before checking length makes an oversized sequence
+indistinguishable from an exact fit. Pass a vector straight to the checked
+constructor. For an iterator, read at most one extra item to expose the
+excess even when the source is infinite.
+
+```rust
+impl<T, const MAX: usize> Batch<T, MAX> {
+    pub fn gather(items: impl IntoIterator<Item = T>) -> Option<Self> {
+        Self::new(items.into_iter().take(MAX.saturating_add(1)).collect())
+    }
+}
+```
+
+Have `new` reject lengths above `MAX`. Test zero capacity, an exact fit and
+one extra item through construction and decoding. If callers deliberately
+want a prefix, offer an explicit operation such as `gather_truncated`.
+Keep limits on rendering work and page size where partial results are
+part of the contract.
 
 ## Arithmetic
 

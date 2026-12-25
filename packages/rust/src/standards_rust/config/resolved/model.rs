@@ -417,21 +417,30 @@ pub(crate) fn expression<'tcx>(
         }
         if !expr.span.from_expansion() {
             optional_use(body, expr);
+            crate::programs::roles(body, expr);
         }
     }
     if let ExprKind::Cast(value, _) = expr.kind {
         let Some(site) = cast_site(body, expr) else {
             return;
         };
-        if shared_widening(body, expr, value) {
-            body.record(
-                expr.span,
-                "const-widening",
+        let lossless = shared_widening(body, expr, value);
+        let proof = if lossless {
+            Some(
                 "Direct lossless integer widening in a shared constant helper"
                     .into(),
-            );
-        } else if body.analysis.mode == Mode::Inventory
-            || expr.span.from_expansion()
+            )
+        } else {
+            None
+        };
+        body.analysis.record_unique(
+            (body.owner, expr.span),
+            "const-widening",
+            proof,
+        );
+        if !lossless
+            && (body.analysis.mode == Mode::Inventory
+                || expr.span.from_expansion())
         {
             body.record(site, "construct-expr-cast", "Use From or TryFrom. A shared public const helper can directly widen its sole integer parameter without loss".into());
         }
@@ -480,6 +489,7 @@ pub(crate) fn expression<'tcx>(
     if body.analysis.mode != Mode::Inventory {
         return;
     }
+    crate::progress::update(body, expr, &call);
     for (index, arg) in call.args.iter().enumerate() {
         if let Some((binding, first)) = projected(body, arg)
             && call

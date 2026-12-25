@@ -31,8 +31,82 @@ TRAIT_DEF: Final = "construct-item-trait"
 TRAIT_OBJECT: Final = "dyn"
 
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
+REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
+    "select-before-call",
+    "copy-state",
+    "const-widening",
+    "vis-crate-ancestor",
+))
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("model-program-roles"): Guided(
+        note="Validate executable data for each role at construction and decode. Use checked types for distinct guarantees such as a finite sequence and a loop. Check empty programs, endings and jump targets. Share the interpreter.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-restored-progress"): Guided(
+        note="Derive redundant progress from the authoritative position or check agreement when restoring against the current program. Preserve saturation and wraparound. Test the next step and keep independent clocks separate.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-bounded-truncation"): Guided(
+        note="Reject excess authored input before bounded consumption. Read at most one extra element to detect overflow and use the checked constructor. Name deliberate truncation explicitly.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-single-winner"): Guided(
+        note="When competing rules must pick one winner, check every reachable nonempty set of eligible rows for exactly one winner. Test ties, cycles and the empty fallback. Keep first-match priority and cumulative effects separate.",
+        topic=Topic.CONTROL_FLOW,
+    ),
+    RuleId("threshold-order"): Guided(
+        note="Order first-match integer thresholds strictly. Increase upper bounds and decrease lower bounds. Preserve intentional overlaps in general priority tables.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-threshold-boundaries"): Guided(
+        note="Test both sides of each threshold, including equality and the final fallback. Use expected results independent of the table.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-run-extent"): Guided(
+        note="Check combined run lengths against the destination before writing. Account for every gap and retained region. Reject overflow, excess and shortfall. Preserve deliberate best-effort writes.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("constant-fallback"): Guided(
+        note="Reject invalid authored quantities during constant evaluation. Pass checked values to constructors. Apply a specified default or saturation explicitly when reading the input.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-transition"): Guided(
+        note="When a transition fixes both a destination and a one-time effect, name the transition and construct both together. Keep independently variable effects separate.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-cycle-search"): Guided(
+        note="Bound a repeating iterator before a search or use a type that guarantees termination. Test an absent match and wraparound. Keep bounded repetition and deliberate streams.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-ordered-priority"): Guided(
+        note="When the first eligible row wins, put keys and actions in priority order and select the first match. Keep separate steps when several actions can run or checking a key has effects.",
+        topic=Topic.CONTROL_FLOW,
+    ),
+    RuleId("model-shared-progression"): Guided(
+        note="When states share a progression, define the next step on the sequence type. Let each enclosing state decide what completion means. Preserve distinct paths that skip or reverse steps.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("exhaustive-traversal"): Guided(
+        note="Derive an exhaustive traversal from the type or verify that every member occurs once. The compiler checks unit enum lists named `ALL` or `ALL_BY_…`. Test meaningful order independently. Keep intentional subsets and repeating schedules separate.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-explicit-mapping"): Guided(
+        note="Map a quantity to a different concept with an explicit match or a table named for the relationship. Use a list of all variants for traversal or for an actual position.",
+        topic=Topic.CONTROL_FLOW,
+    ),
+    RuleId("model-shared-payload"): Guided(
+        note="When variants share a payload and processing steps, carry their distinction in a named mode field. Keep separate cases when their invariants or operations differ.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-keyed-record"): Guided(
+        note="Review map fields read together with the same key. Group related settings in one record per key. Keep independent collections separate and check any change to serialized data.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("select-before-call"): Guided(
+        note="When a plain local choice selects one constant Copy argument for the same method on the same receiver, select the argument first and call once. Preserve evaluation order and the lifetime of the matched value.",
+        topic=Topic.CONTROL_FLOW,
+    ),
     RuleId("domain-arithmetic"): Guided(
         note="Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit.",
         topic=Topic.TYPES,
@@ -83,6 +157,10 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "threshold-order",
+    "constant-fallback",
+    "exhaustive-traversal",
+    "select-before-call",
     "domain-arithmetic",
     "construct-expr-index",
     "construct-expr-cast",
@@ -173,11 +251,25 @@ def findings(
     *,
     project: PurePosixPath,
 ) -> OrderedSequence[Diagnostic]:
+    compiled = FrozenList(reports)
+    owners = tally(
+        path for report in compiled for path in FrozenOrderedSet(report.files)
+    )
+    agreed = tally(
+        row
+        for report in compiled
+        for row in FrozenOrderedSet(report.findings)
+        if row.rule in REQUIRE_AGREEMENT and row.site.path in report.files
+    )
     diagnostics = FrozenOrderedSet(
         diagnostic
-        for report in reports
+        for report in compiled
         for diagnostic in report.findings
         if diagnostic.site.path.is_relative_to(project)
+        and (
+            diagnostic.rule not in REQUIRE_AGREEMENT
+            or agreed.get(diagnostic, 0) == owners.get(diagnostic.site.path)
+        )
     )
     return FrozenList(
         sorted(

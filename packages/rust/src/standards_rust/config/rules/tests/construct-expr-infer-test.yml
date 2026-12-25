@@ -1,6 +1,6 @@
 id: construct-expr-infer
 valid:
-  - "fn drain(mut rx: Inbox) { let _ = rx.try_recv(); }"
+  - "fn drain(mut rx: Inbox) -> Result<(), Closed> { let _ = rx.try_recv()?; Ok(()) }"
   - "fn kind(value: u8) -> Kind { match value { 0 => Kind::Zero, _ => Kind::Other } }"
   - "use std::io::Write as _;"
   - "fn all(value: Mode) -> bool { matches!(value, _) }"
