@@ -97,7 +97,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Expose slices so callers can replace elements while the owner preserves its checked length. (`checked-vector-escape`)
 - return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours (`choose-unit`)
 - Serialize the vector newtype directly. Keep the fallible conversion on decode. (`cloned-wire-vector`)
-- derive only those traits, and write any other behaviour as a function of ours (`construct-derive`)
+- derive only those traits, and write any other behaviour as a function of ours. Review the actual `enum_map::Enum` derive on a fieldless enum when compiler evidence in every active profile confirms a typed `EnumMap` lookup keyed by that enum. A raw ordinal table or an enum with payloads stays under the rule. (`construct-derive`)
 - Use `From` or `TryFrom`. A publicly reachable const helper can widen its single integer argument directly when the conversion is lossless on every target. Local macro expansions follow the same rule. Derive range sizes from the bounded type’s `COUNT`. (`construct-expr-cast`)
 - call the item through its type or trait path, `Type::item` or `Trait::item` (`construct-expr-path-qualified`)
 - borrow with `&` or `&mut` (`construct-expr-raw-addr`)
