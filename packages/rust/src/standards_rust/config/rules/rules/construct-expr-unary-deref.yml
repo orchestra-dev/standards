@@ -2,7 +2,7 @@ id: construct-expr-unary-deref
 language: rust
 severity: error
 message: "a `*` dereference, which copies or moves a value out of a reference without saying which"
-note: "copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern"
+note: "copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern. Review the direct base of a record update with named replacements only when the compiler confirms one built-in dereference of the direct shared input to the exact Copy record in every active profile. Require plain Copy fields, an unchanged source and no intervening effects. Keep checking writes, borrowed fields and bases reached through nested or custom dereferences or indirect values."
 metadata:
   topic: types
 rule:
