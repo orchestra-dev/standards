@@ -15,7 +15,13 @@ from checks.plan.command_checks import CommandCheckScope, WholeProject
 from checks.plan.skills import Formatter, Teaching
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
-lazy from checks.plan.declaration import Check, Command, Context, Tools
+lazy from checks.plan.declaration import (
+    AdapterSource,
+    Check,
+    Command,
+    Context,
+    Tools,
+)
 lazy from checks.plan.selection import Selection
 lazy from checks.plan.skills import CoreSettings
 lazy from checks.plan.tools import Tool
@@ -93,6 +99,7 @@ class Package:
     cores: Cores = coreless
     formatter: Formatter | None = None
     explore: Explore | None = None
+    source: AdapterSource | None = None
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((
@@ -108,6 +115,7 @@ class Package:
             self.cores,
             self.formatter,
             self.explore,
+            self.source,
         ))
 
     @override

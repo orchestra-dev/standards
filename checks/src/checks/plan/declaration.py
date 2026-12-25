@@ -265,6 +265,25 @@ class CheckOptions:
     workspace: Workspace = Workspace.CHECKOUT
 
 
+class RuleUse(Enum):
+    NONE = auto()
+    DEFINITIONS = auto()
+    SCAN = auto()
+
+
+@final
+@record
+class AdapterSource:
+    root: Path
+    catalogs: FrozenList[Path]
+
+
+@final
+@record
+class GuidanceSources:
+    sources: FrozenList[AdapterSource | None]
+
+
 @final
 @stateful
 class Check:
@@ -278,6 +297,7 @@ class Check:
     side: Side | None = None
     fix: Command | Whole | None = None
     validate: ValidateCheck | None = None
+    rule_use: RuleUse | GuidanceSources = RuleUse.NONE
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((
@@ -291,6 +311,7 @@ class Check:
             self.side,
             self.fix,
             self.validate,
+            self.rule_use,
         ))
 
     @override

@@ -6,11 +6,12 @@ from typing import Final
 import pygit2
 import pytest
 from librarian.core.receipts import Receipt
-from standards_testkit.helpers import GIT, decode_json
+from standards_testkit.helpers import GIT, decode_json, pin_files
 from standards_testkit.runner import (
     FakeLanguage,
     controlled,
     loadable,
+    packaged,
     recorded_in,
 )
 from standards_testkit.shells import (
@@ -20,12 +21,20 @@ from standards_testkit.shells import (
     faked,
     shell,
 )
-from standards_testkit.worktrees import write
+from standards_testkit.worktrees import commit_index, track, write
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
 
 from checks.cli import commanded
 from checks.plan import receipts
-from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.declaration import (
+    AdapterSource,
+    Check,
+    Command,
+    Finished,
+    Invocation,
+    RuleUse,
+)
 from checks.plan.units import PerRule, PerTest, Units
 lazy from checks.plan.host import Shell
 
@@ -262,6 +271,98 @@ def configured(supplied: Shell, *checks: Check) -> Shell:
         supplied,
         languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
     )
+
+
+def local_adapter(supplied: Shell, *, root: Path) -> Shell:
+    config = root / "sgconfig.yml"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "sgconfig.yml": "ruleDirs: [rules]\n",
+            "rules/sample.yml": "id: sample\n",
+            "tests/sample-test.yml": "valid: []\n",
+        }),
+    )
+    command = Command(argv=FrozenList(("lint",)))
+    first = Check(name="lint", run=command, checkers=FrozenList())
+    second = replace(first, name="policy", rule_use=RuleUse.DEFINITIONS)
+    language = FakeLanguage(declared=FrozenList((first, second)))
+    source = AdapterSource(root=root, catalogs=FrozenList((config,)))
+    adapter = replace(packaged(language), source=source)
+    return replace(
+        supplied,
+        languages=FrozenOrderedDict.of({"python": partial(Ok, adapter)}),
+    )
+
+
+@pytest.mark.parametrize("mode", FrozenList(("local", "ci", "controlled")))
+def test_only_local_receipts_survive_an_unrelated_standards_commit(
+    tmp_path: Path,
+    mode: str,
+) -> None:
+    home = tmp_path / "external"
+    first = committed(home, files=pin_files())
+    supplied = local_adapter(example(tmp_path), root=home / "adapter")
+    added = (
+        FrozenOrderedDict.of({"CI": "true"})
+        if mode == "ci"
+        else FrozenOrderedDict[str, str]()
+    )
+    chosen = replace(
+        supplied,
+        home=home,
+        environment=supplied.environment | added,
+        profile=controlled("main.py") if mode == "controlled" else None,
+    )
+    assert commanded(chosen, given=("run",)) == 0
+    assert commanded(chosen, given=("verify",)) == 0
+    readme = home / "README.md"
+    _ = readme.write_text("documentation\n")
+    track(readme)
+    assert commit_index(home) != first
+    assert commanded(chosen, given=("verify",)) == int(mode != "local")
+
+
+def test_dirty_policy_edits_change_only_the_dependent_receipt_entry(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "adapter"
+    supplied = local_adapter(example(tmp_path), root=base)
+    assert commanded(supplied, given=("run",)) == 0
+    before = evidence(supplied).coverage.executions
+    assert len(before) == 2
+    _ = (base / "tests/sample-test.yml").write_text("invalid: []\n")
+    assert commanded(supplied, given=("verify",)) == 0
+    definition = base / "rules/sample.yml"
+    _ = definition.write_text("id: changed\n")
+    assert commanded(supplied, given=("verify",)) == 1
+    _ = definition.write_text("id: sample\n")
+    assert commanded(supplied, given=("verify",)) == 0
+    _ = definition.write_text("id: changed\n")
+    assert commanded(supplied, given=("run",)) == 0
+    after = evidence(supplied).coverage.executions
+    assert len(after) == 2
+    assert sum(stamp in after for stamp in before) == 1
+    assert commanded(supplied, given=("verify",)) == 0
+    assert (tmp_path / "executed").read_text() == "lint\n" * 4
+
+
+def test_an_adapter_edit_during_execution_cannot_produce_a_receipt(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "adapter"
+    supplied = local_adapter(example(tmp_path), root=base)
+
+    def edit(invocation: Invocation) -> Finished:
+        if invocation.argv == ("lint",):
+            _ = (base / "implementation.py").write_text("revision = 2\n")
+            return Finished(status=0)
+        return PINNED(invocation)
+
+    changed = replace(supplied, tools=faked(edit))
+    assert commanded(changed, given=("run",)) != 0
+    folder = Path(pygit2.Repository(supplied.folder).path)
+    assert not (folder / receipts.RECEIPT).exists()
 
 
 def test_verification_rejects_receipt_entries_for_removed_checks(

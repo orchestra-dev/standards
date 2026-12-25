@@ -164,7 +164,7 @@ def local_clone(folder: Path) -> Context:
     return local(project)
 
 
-def test_policy_and_resource_changes_invalidate_the_whole_pass(
+def test_verification_requires_the_current_rules_and_shared_resources(
     checked: Context,
 ) -> None:
     first = scan(checked)
@@ -187,6 +187,65 @@ def test_policy_and_resource_changes_invalidate_the_whole_pass(
     assert result.local != first.local
     assert isinstance(result.status, Failed)
     assert report(checked).count("fresh=2 reused=0") == 2
+
+
+def test_rule_addition_and_file_edit_select_different_work_in_one_pass(
+    checked: Context,
+) -> None:
+    assert scan(checked).local
+    root = checked.project
+    extra = root.parent / "rules/extra.yml"
+    _ = extra.write_text(RULE.replace("id: debug", "id: extra"))
+    _ = (root / LEFT).write_bytes((DATA / "finding.ts").read_bytes())
+    edited = local(root)
+    assert validated(edited) is None
+    result = scan(edited)
+    assert isinstance(result.status, Failed)
+    assert result.local is not None
+    assert result.local == validated(edited)
+    assert FrozenOrderedSet(
+        item.rule for item in result.findings
+    ) == FrozenOrderedSet(("debug", "extra"))
+    assert "evaluated_rules=3 retained_rules=1" in report(edited)
+    assert scan(edited).findings == result.findings
+    assert "fresh=1 reused=1 evaluated_rules=2 retained_rules=2" in report(
+        edited
+    )
+
+
+def test_removing_a_rule_keeps_complete_clean_results(
+    checked: Context,
+) -> None:
+    extra = checked.project.parent / "rules/extra.yml"
+    _ = extra.write_text(RULE.replace("id: debug", "id: extra"))
+    original = scan(checked)
+    assert original.local is not None
+    extra.unlink()
+    assert validated(checked) is None
+    removed = scan(checked)
+    assert isinstance(removed.status, Passed)
+    assert removed.local is not None
+    assert removed.local != original.local
+    assert removed.local == validated(checked)
+    assert "fresh=0 reused=2 evaluated_rules=0 retained_rules=2" in report(
+        checked
+    )
+
+
+def test_a_changed_rule_must_still_compile_on_clean_files(
+    checked: Context,
+) -> None:
+    root = checked.project.parent
+    _ = (root / "rules/extra.yml").write_text(
+        RULE.replace("id: debug", "id: extra")
+    )
+    assert scan(checked).local
+    _ = (root / "rules/debug.yml").write_text("id: [")
+    assert validated(checked) is None
+    failed = scan(checked)
+    assert isinstance(failed.status, Failed)
+    assert failed.local is None
+    assert "syntax execution failed" in report(checked)
 
 
 def test_named_exceptions_keep_the_item_pass_and_recheck_raw_matches(

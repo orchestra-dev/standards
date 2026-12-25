@@ -35,7 +35,7 @@ from checks.languages.rule_files import (
 )
 from checks.plan import skills
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import Check
+from checks.plan.declaration import Check, GuidanceSources
 from checks.plan.parts import load
 from checks.plan.skills import (
     REPOSITORY,
@@ -49,7 +49,6 @@ from checks.plan.units import WHOLE
 from checks.rules.repository.guidance import GUIDED
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
-lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.package import Loader, Package
 lazy from checks.plan.skills import Formatter, Profile, Teaching
@@ -490,15 +489,11 @@ def skills_check(
     *,
     loaders: OrderedMapping[str, Loader],
 ) -> Check:
-    tools: FrozenList[PinName]
-    match exceptions_at(context.project):
-        case Err():
-            tools = FrozenList()
-        case Ok():
-            packages = enabled(context.project, loaders=loaders)
-            tools = FrozenList(
-                formatter.pin for formatter in formatters_of(packages)
-            )
+    packages = (
+        FrozenOrderedDict[Language, Enabled]()
+        if isinstance(exceptions_at(context.project), Err)
+        else enabled(context.project, loaders=loaders)
+    )
     return Check(
         name=SKILLS_CHECK,
         run=worktree_step(
@@ -506,6 +501,13 @@ def skills_check(
             step=partial(skills_drifted, loaders=loaders),
         ),
         checkers=checkers_of(skills_drifted),
+        rule_use=GuidanceSources(
+            sources=FrozenList(
+                each.package.source for each in packages.values()
+            )
+        ),
         units=WHOLE,
-        tools=tools,
+        tools=FrozenList(
+            formatter.pin for formatter in formatters_of(packages)
+        ),
     )

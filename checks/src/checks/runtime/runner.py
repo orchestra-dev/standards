@@ -162,7 +162,11 @@ from checks.runtime.keying import (
     test_inputs_of,
 )
 from checks.runtime.mutation import plan_mutations
-from checks.runtime.standards_source import installed_identity
+from checks.runtime.standards_source import (
+    LocalSources,
+    installed_identity,
+    local_sources,
+)
 from checks.runtime.stream import emit
 from checks.runtime.units import (
     Batch,
@@ -205,6 +209,7 @@ lazy from checks.plan.selection import Project
 lazy from checks.plan.units import Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
+lazy from checks.runtime.standards_source import CommandSources
 
 MUTATION_POLICY: Final = "mutation-outcomes-v2"
 UNSTORED: Final = "outcomes not shared"
@@ -268,6 +273,7 @@ class Host:
     accepted: FrozenOrderedSet[str] = FrozenOrderedSet()
     journal: RunRoot | None = None
     graph: CommandGraph | None = None
+    sources: CommandSources | None = None
 
 
 @final
@@ -279,7 +285,7 @@ class Session:
     repo: Result[Repository, GitFailure]
     durations: Path
     test_inputs: str | None = None
-    installed_standards: str | None = None
+    standards: LocalSources | str | None = None
 
 
 @final
@@ -473,12 +479,12 @@ class Checkings:
     def home(self) -> Path:
         return self.session.run.home.resolve()
 
-    @cached_property
-    def revision(self) -> str | None:
-        installed = self.session.installed_standards
-        if installed is not None:
-            return installed
-        return outside_commit(root=self.root, home=self.home)
+    def revision(self, check: Check) -> str | None:
+        match self.session.standards:
+            case LocalSources() as local:
+                return local.identity(check)
+            case revision:
+                return revision
 
     def pinned(
         self,
@@ -512,7 +518,7 @@ class Checkings:
             execution=self.session.host.profile,
             arguments=arguments_of(check, root=self.root),
             checkers=check.checkers,
-            version=version_of(versions, outside=self.revision),
+            version=version_of(versions, outside=self.revision(check)),
             shipped=(
                 Shipped(
                     paths=FrozenList(Path(path) for path in check.shipped),
@@ -523,7 +529,7 @@ class Checkings:
                 else None
             ),
             standards_source=ExternalStandards()
-            if self.revision is not None
+            if self.session.standards is not None
             else RepositoryStandards(),
             side=check.side,
             test_inputs=self.session.test_inputs
@@ -941,6 +947,39 @@ def local_checkout(session: Session) -> bool:
     )
 
 
+def standards_of(session: Session) -> Result[LocalSources | str | None, str]:
+    root = repository_root(session)
+    if root is None:
+        return Ok(None)
+    started = session.run
+    packaged = started.home == packaged_pins()
+    revision = (
+        None if packaged else outside_commit(root=root, home=started.home)
+    )
+    if not packaged and revision is None:
+        return Ok(None)
+    adapter = started.package.source
+    if adapter is None or not local_checkout(session):
+        if packaged:
+            return Ok(
+                installed_identity(root, language=started.package.language)
+            )
+        return Ok(revision)
+    match sources := local_sources(
+        started.home,
+        languages=started.languages,
+        adapter=adapter,
+        checks=session.declared.checks,
+        command=session.host.sources,
+    ):
+        case Err(error):
+            return Err(
+                f"could not identify the local Standards inputs: {error}"
+            )
+        case _:
+            return Ok(sources.value)
+
+
 def local_process(session: Session) -> ProcessProfile | None:
     if session.run.selection.mode == "run" and local_checkout(session):
         return ProcessProfile(isolation=Isolation.NAMESPACES)
@@ -1047,8 +1086,19 @@ def rechecked(
             return execution.Rechecked(
                 state=changed, requests=None, commit=commit
             )
+    match sources := standards_of(session):
+        case Err(error):
+            _ = session.host.tell(f"{error}\n")
+            unavailable = replace(
+                updated, errors=updated.errors + FrozenList((error,))
+            )
+            return execution.Rechecked(
+                state=unavailable, requests=None, commit=commit
+            )
+        case _:
+            current = replace(session, standards=sources.value)
     chosen = inputs_of(
-        session,
+        current,
         project=state.project,
         library=fresh,
         declarations=program.checks,
@@ -2056,16 +2106,17 @@ def prepared(started: Run, *, host: Host) -> Prepared:
         repo=repo,
         durations=durations.location(repo, run=started),
         test_inputs=inputs.value if isinstance(inputs, Ok) else None,
-        installed_standards=installed_identity(
-            top(repo.value), language=started.package.language
-        )
-        if isinstance(repo, Ok) and started.home == packaged_pins()
-        else None,
     )
+    source = standards_of(session)
     return Prepared(
-        session=session,
+        session=replace(session, standards=source.value)
+        if isinstance(source, Ok)
+        else session,
         project=project_of(started, context=context),
-        input_error=inputs.error if isinstance(inputs, Err) else None,
+        input_error=next(
+            (item.error for item in (inputs, source) if isinstance(item, Err)),
+            None,
+        ),
     )
 
 

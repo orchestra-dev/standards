@@ -4,14 +4,13 @@ lazy from pathlib import PurePosixPath
 
 import std.effect
 from librarian.core.process_inputs import CallOutcome, Evaluated
-from librarian.shell.process_inputs import clean_calls
+from librarian.shell.process_inputs import prior_evaluations
 from std import blocking
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from librarian.core.digests import Digest
-lazy from std.collections import OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.exceptions import RULES
 from checks.languages.syntax_report import Answer, decoded
@@ -19,7 +18,7 @@ from checks.plan.verdicts import FAILED
 from checks.runtime.process import kept
 from checks.runtime.runner import log_of
 lazy from checks.base.values import Verdict
-lazy from checks.languages.syntax_inputs import Batch, Plan
+lazy from checks.languages.syntax_inputs import Batch, Plan, Selection
 lazy from checks.languages.syntax_report import Request
 lazy from checks.plan.declaration import Context
 lazy from checks.runtime import wasm
@@ -36,14 +35,16 @@ def evaluated(
     path: PurePosixPath,
     *,
     request: Request,
-    batch: Batch,
+    selection: Selection,
     module: wasm.Module,
 ) -> Result[Answer, Malformed]:
-    prefix = len(batch.policy).to_bytes(4, "big")
-    frame = prefix + batch.policy + request.argument
+    prefix = len(selection.policy).to_bytes(4, "big")
+    frame = prefix + selection.policy + request.argument
     match module.evaluate("scan", argument=frame):
         case Ok(data):
-            return decoded(data, path=path, request=request, rules=batch.rules)
+            return decoded(
+                data, path=path, request=request, rules=selection.rules
+            )
         case failed:
             return Err(
                 Malformed(message=f"syntax execution failed: {failed.error}")
@@ -56,10 +57,12 @@ def run_file(
     *,
     path: PurePosixPath,
     request: Request,
-    batch: Batch,
+    selection: Selection,
     module: wasm.Module,
 ) -> std.effect.Steps[tuple[PurePosixPath, Answer], Verdict]:
-    run = partial(evaluated, path, request=request, batch=batch, module=module)
+    run = partial(
+        evaluated, path, request=request, selection=selection, module=module
+    )
     match (yield from blocking.call(run).merged()):
         case Answer() as answer:
             return path, answer
@@ -76,10 +79,16 @@ def scanned(
     *,
     plan: Plan,
     batch: Batch,
-    reused: OrderedSet[PurePosixPath],
+    pending: OrderedMapping[PurePosixPath, FrozenOrderedSet[str]],
 ) -> std.effect.Steps[FrozenOrderedDict[PurePosixPath, Answer], Verdict]:
-    if len(reused) == len(batch.requests):
+    groups = FrozenOrderedSet(rules for rules in pending.values() if rules)
+    if not groups:
         return FrozenOrderedDict()
+    selections = FrozenOrderedDict(
+        (group, batch.select(group)) for group in groups
+    )
+    if None in selections.values():
+        yield from Err(FAILED)
     compile_module = partial(
         wasm.compiled, plan.runtime.program, _runtime=plan.runtime.identity
     )
@@ -96,10 +105,15 @@ def scanned(
     fresh = yield from std.effect.collected(
         (
             run_file(
-                context, path=path, request=request, batch=batch, module=module
+                context,
+                path=path,
+                request=request,
+                selection=selection,
+                module=module,
             )
             for path, request in batch.requests.items()
-            if path not in reused
+            if (rules := pending.get(path))
+            and (selection := selections.get(rules)) is not None
         ),
         at_once=context.jobs,
     )
@@ -113,10 +127,15 @@ def execute(
     name: str,
     plan: Plan,
     batch: Batch,
-    previous: OrderedSet[Digest],
+    previous: OrderedSequence[Evaluated],
 ) -> std.effect.Steps[ResultReport, Verdict]:
-    reused = batch.calls.reusable(previous)
-    answers = yield from scanned(context, plan=plan, batch=batch, reused=reused)
+    pending = batch.calls.remaining(previous)
+    reused = FrozenOrderedSet(
+        path for path, rules in pending.items() if not rules
+    )
+    answers = yield from scanned(
+        context, plan=plan, batch=batch, pending=pending
+    )
     outcomes = FrozenOrderedDict(
         (path, answer.outcome if answer is not None else CallOutcome.CLEAN)
         for path in batch.requests
@@ -126,7 +145,9 @@ def execute(
     if not evidence.covered():
         yield from Err(FAILED)
     text = "".join(answer.text for answer in answers.values())
-    summary = f"syntax {name} program={batch.calls.program} fresh={len(answers)} reused={len(reused)}\n"
+    executions = sum(len(rules) for rules in pending.values())
+    total = len(batch.calls.operations) * len(pending)
+    summary = f"syntax {name} program={batch.calls.program()} fresh={len(answers)} reused={len(reused)} evaluated_rules={executions} retained_rules={total - executions}\n"
     decisions = "".join(
         f"syntax {name} {'reuse' if path in reused else 'scan'} {outcome.value} {path}\n"
         for path, outcome in outcomes.items()
@@ -147,7 +168,7 @@ def reports(
     if context.local is None:
         failed = yield from Err(FAILED)
         return failed
-    lookup = partial(clean_calls, context.project, check=context.local)
+    lookup = partial(prior_evaluations, context.project, check=context.local)
     previous = yield from blocking.call(lookup)
     found = yield from std.effect.collected(
         (

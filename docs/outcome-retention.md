@@ -14,6 +14,27 @@ The plan contains only keys Librarian allows the runner to reuse. A static finge
 
 A successful full `checks run` writes a receipt for checks that require fresh execution. Librarian gives each run a new ID and binds it to the commit, index, working tree and all selected checks. Run `checks verify` in the same checkout before editing or committing. Verification compares the receipt with the current plan.
 
+### Changes to Standards
+
+When Standards runs from a separate checkout or an installed package, local
+receipts track what each built-in check reads. An edit to a Python rule
+affects the Python scan, exception validation and any generated guidance
+that includes Python. A scanner utility affects the scan alone. An example
+affects guidance alone. A new commit that changes only the Standards docs
+leaves the receipt valid.
+
+Each language adapter declares its package directory and rule catalogs.
+Standards selects the catalogs each check uses. Librarian records relative
+paths, file contents, executable modes and directory membership. Changes to
+unclassified files affect the whole adapter. Changes to the shared runner
+or its pins affect every adapter. Workers share the initial snapshot.
+Standards checks it again before accepting the command.
+
+If an execution stamp changes, `checks verify` reports the affected checks
+as unproven and rejects the receipt. A matching stamp confirms the previous
+execution. Skipping work on the next `checks run` requires a separate proof.
+CI and shared results retain their existing revision checks.
+
 ### Local syntax scans
 
 Standards runs its built-in Python, Rust, TypeScript and TSX syntax rules in
@@ -24,12 +45,23 @@ text. It has private memory, a fixed hash seed and one response channel.
 Requests for a clock, files, environment variables, network access, processes
 or additional randomness trap. A trap or an invalid response fails the scan.
 
-Librarian identifies each call by the runtime, host code, module, configuration,
-grammar, rule selection and exact file argument. It records the result before
-Standards applies exceptions. Only a complete scan with no raw findings can
-replace a call in the same Git worktree. A file with findings runs again.
-A parser recovery also requires a new scan. Python additionally checks the
-source with its own parser. It recognizes the pinned grammar's recovery on
+Librarian records the exact file argument and the ordered set of rule IDs
+and contents. The pinned scanner matches each rule independently against
+the same syntax tree. When a rule changes, Standards sends only new and
+changed rules for files that previously parsed completely and had no raw
+findings in this Git worktree. Removing a rule changes the receipt without
+requiring another scan of the remaining clean rules. A changed file, a
+parser recovery or any raw finding requires all rules for that file.
+Standards applies exceptions after collecting the results.
+
+The runtime, host code, module, configuration, grammar, utilities and pass
+selection are shared inputs. Changing one requires the entire pass to run.
+Rules outside the pass stay in the request for registry validation.
+Standards checks that the scanner reports every requested rule for each
+file before combining new results with earlier clean results.
+
+Python also checks the source with its own parser. It recognizes the
+pinned grammar's recovery on
 valid Python 3.15 lazy imports only when every error is an import modifier
 and Python accepts the whole file. Python proofs include the interpreter,
 parser files, integer conversion and recursion limits, and warning policy.
@@ -38,10 +70,10 @@ Standards scans Python files fresh.
 
 Standards reconstructs the ordered calls before publishing a local receipt
 and on `checks verify`, including separate passes for named exceptions.
-A change to a rule, utility or execution input invalidates the affected
-proof. A missing or corrupt proof cannot confirm the receipt. The rules log
-lists the files scanned and reused. CI, merge groups and other checkouts
-cannot consume these local results.
+A missing or corrupt proof cannot confirm the receipt. The rules log
+lists the files scanned and reused and counts rule and file pairs sent
+to the scanner or retained from the previous pass. CI, merge groups and
+other checkouts cannot consume these local results.
 
 When a group contains project rules, unknown inputs or an unsupported
 configuration, Standards runs fresh scans. On Linux it can isolate the
@@ -57,7 +89,9 @@ Identify the smallest check whose result depends entirely on its request.
 Keep the implementation in Standards and give Librarian the complete call
 identity and outcome. Keep configuration, path selection and any global
 judgment such as exceptions outside the per-file reuse decision. For a
-check that follows imports, include each search result and every earlier
+check that combines rules, split them only if each rule gives the same
+result alone as in the group. Otherwise keep the group as one operation.
+For a check that follows imports, include each search result and every earlier
 candidate that was absent. Generated files, build scripts and tests need
 their own evidence.
 

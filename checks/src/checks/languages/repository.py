@@ -10,7 +10,7 @@ from checks.languages.judging import checkers_of
 from checks.languages.rule_cases import rule_cases
 from checks.languages.scanning import rule_inputs, rules_units, validate_scans
 from checks.languages.skills import skills_check
-from checks.plan.declaration import Check, Whole
+from checks.plan.declaration import Check, RuleUse, Whole
 from checks.runtime.package import languages
 lazy from checks.languages.scanning import RuleInputs
 lazy from checks.plan.declaration import Context, Step, WholeStep
@@ -30,6 +30,7 @@ def repository_checks(
             name="exceptions",
             run=Whole(run=policy),
             checkers=checkers_of(policy),
+            rule_use=RuleUse.DEFINITIONS,
             shipped=shipped_paths,
         ),
         Check(
@@ -39,6 +40,7 @@ def repository_checks(
             if inputs is not None
             else None,
             checkers=checkers_of(scan),
+            rule_use=RuleUse.SCAN,
             shipped=FrozenList(rule_inputs(context, shipped=shipped_paths)),
             units=rules_units(
                 context,

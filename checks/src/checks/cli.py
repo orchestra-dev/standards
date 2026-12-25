@@ -56,6 +56,7 @@ from checks.runtime import (
     queue_proof,
     receipts,
     runner,
+    standards_source,
 )
 from checks.runtime.cache import workers
 from checks.runtime.fixing import fixes
@@ -63,6 +64,7 @@ from checks.runtime.git import repository, worktree
 from checks.runtime.installed_tools import (
     RUNTIME,
     interpreter,
+    packaged_pins,
     read_pins,
     selected,
     standards,
@@ -92,11 +94,13 @@ from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
 from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
+lazy from checks.plan.declaration import AdapterSource
 lazy from checks.plan.host import NoteFailure
 lazy from checks.plan.parts import Part, Parts
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude, Prepared
+lazy from checks.runtime.standards_source import CommandSources
 
 type Verb = (
     CommandMode
@@ -119,13 +123,19 @@ def complain(lines: Iterable[str]) -> None:
     _ = sys.stderr.write("".join(f"{line}\n" for line in lines))
 
 
-def host(shell: Shell, *, pins: Pins) -> Host:
+def host(
+    shell: Shell,
+    *,
+    pins: Pins,
+    sources: CommandSources | None = None,
+) -> Host:
     return Host(
         interpreter=interpreter(shell, pins=pins),
         profile=shell.profile,
         accepted=shell.accepted,
         journal=shell.root,
         graph=shell.graph,
+        sources=sources,
         clock=shell.clock,
         write=shell.write,
         tell=shell.tell,
@@ -206,27 +216,6 @@ def started_run(
     )
 
 
-def launched(
-    found: Package,
-    *,
-    part: Part,
-    selection: Selection,
-    shell: Shell,
-    pins: Pins,
-) -> int:
-    started = started_run(
-        found,
-        part=part,
-        selection=selection,
-        shell=shell,
-        pins=pins,
-    )
-    ready = runner.prepared(started, host=host(shell, pins=pins))
-    if blocked(ready, part=part, shell=shell):
-        return 2
-    return run_prepared(ready, unfetched=shell.unfetched)
-
-
 def package_at(part: Part, *, shell: Shell) -> Package | None:
     match shell.languages.get(part.language):
         case None:
@@ -249,17 +238,24 @@ def checked(
     selection: Selection,
     shell: Shell,
     pins: Pins,
+    sources: CommandSources | None = None,
 ) -> int:
     found = package_at(part, shell=shell)
     if found is None:
         return 2
-    return launched(
+    started = started_run(
         found,
         part=part,
         selection=selection,
         shell=shell,
         pins=pins,
     )
+    ready = runner.prepared(
+        started, host=host(shell, pins=pins, sources=sources)
+    )
+    if blocked(ready, part=part, shell=shell):
+        return 2
+    return run_prepared(ready, unfetched=shell.unfetched)
 
 
 def fix_lines(part: Part, *, done: Fixed) -> FrozenList[str]:
@@ -478,13 +474,16 @@ def staged(
     parts: OrderedSequence[Part],
     shell: Shell,
     pins: Pins,
+    sources: CommandSources | None = None,
 ) -> OrderedMapping[str, int]:
     def part_checked(stage: Stage, output: Output, *, part: Part) -> int:
         selection = Selection(
             mode=mode, checks=part.checks or None, stage=stage
         )
         placed = replace(shell, write=output.write, tell=output.tell)
-        return checked(part, selection=selection, shell=placed, pins=pins)
+        return checked(
+            part, selection=selection, shell=placed, pins=pins, sources=sources
+        )
 
     tasks = FrozenOrderedDict[str, Task[Stage]](
         (str(part.path), partial(part_checked, part=part)) for part in parts
@@ -514,6 +513,53 @@ def report_total(
     )
 
 
+def adapter_sources(
+    shell: Shell,
+    *,
+    parts: OrderedSequence[Part],
+) -> Iterator[AdapterSource]:
+    for part in parts:
+        match package_at(part, shell=shell):
+            case Package(source=source) if source is not None:
+                yield source
+            case _:
+                continue
+        project = shell.folder / part.path
+        enabled = skills.enabled(project, loaders=shell.languages)
+        yield from (
+            each.package.source
+            for each in enabled.values()
+            if each.package.source is not None
+        )
+
+
+def command_inputs(
+    shell: Shell,
+    *,
+    mode: Mode,
+    parts: OrderedSequence[Part],
+) -> Result[CommandSources | None, str]:
+    if mode not in {"run", "verify"} or not runner.local_environment(
+        shell.environment, profile=shell.profile
+    ):
+        return Ok(None)
+    if (
+        shell.home != packaged_pins()
+        and runner.outside_commit(root=shell.folder, home=shell.home) is None
+    ):
+        return Ok(None)
+    adapters = FrozenOrderedSet(adapter_sources(shell, parts=parts))
+    if not adapters:
+        return Ok(None)
+    match standards_source.command_sources(shell.home, adapters=adapters):
+        case Err(error):
+            return Err(
+                f"could not identify the local Standards inputs: {error}"
+            )
+        case found:
+            return Ok(found.value)
+
+
 def concluded(
     mode: Mode,
     *,
@@ -529,9 +575,25 @@ def concluded(
             graph=shell.graph,
             prepare=Warmup.REACHABILITY if mode == "verify" else Warmup.INDEX,
         )
-    statuses = staged(mode, parts=parts, shell=placed, pins=pins)
+    match command_inputs(placed, mode=mode, parts=parts):
+        case Err(error):
+            _ = shell.tell(f"checks {mode}: {error}\n")
+            return 2
+        case captured:
+            sources = captured.value
+    statuses = staged(
+        mode, parts=parts, shell=placed, pins=pins, sources=sources
+    )
     complain(failures(mode, statuses=statuses))
-    return max(statuses.values(), default=0)
+    result = max(statuses.values(), default=0)
+    if result or sources is None:
+        return result
+    if command_inputs(placed, mode=mode, parts=parts) != captured:
+        _ = shell.tell(
+            f"checks {mode}: Standards inputs changed during the command\n"
+        )
+        return 2
+    return 0
 
 
 def all_checked(

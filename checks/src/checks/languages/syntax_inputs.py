@@ -1,3 +1,4 @@
+from dataclasses import replace
 from functools import partial
 from itertools import starmap
 from pathlib import Path, PurePosixPath
@@ -19,7 +20,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Steps, collected, do
 from std.record import record, stateful
 from std.result import Ok, catching
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from checks.base import ast_grep
 from checks.base.ast_grep import RuleGrammar
@@ -71,12 +72,37 @@ class Policy:
 
 
 @final
-@stateful
-class Batch:
+@record
+class Selection:
     policy: bytes
     rules: FrozenOrderedSet[str]
+
+
+@final
+@stateful
+class Batch:
+    policy: Policy
     requests: FrozenOrderedDict[PurePosixPath, Request]
     calls: FileCalls
+
+    def select(self, rules: OrderedSet[str]) -> Selection | None:
+        if not rules or any(
+            name not in self.calls.operations for name in rules
+        ):
+            return None
+        chosen = FrozenOrderedDict(
+            (name, data)
+            for name, data in self.policy.rules.items()
+            if name in rules or name not in self.calls.operations
+        )
+        policy = replace(self.policy, rules=chosen)
+        match Json(Policy, preserve_type=False).render(policy):
+            case Ok(text):
+                return Selection(
+                    policy=text.encode(), rules=FrozenOrderedSet(rules)
+                )
+            case _:
+                return None
 
 
 @final
@@ -89,16 +115,20 @@ class Plan:
         return FrozenList(batch.calls for batch in self.batches.values())
 
 
-def program_chunks(
+def shared_chunks(
     runtime: Digest,
     *,
     resources: Contents,
-    policy: bytes,
+    policy: Policy,
+    selected: OrderedSet[str],
 ) -> Iterator[bytes]:
     yield from source_chunks("runtime", data=runtime.encode())
+    yield from source_chunks("grammar", data=policy.grammar.encode())
+    yield from source_chunks("selection", data=policy.selection.encode())
     for path, data in resources.items():
+        if path.parent.name == "rules" and path.stem in selected:
+            continue
         yield from source_chunks(path.as_posix(), data=data)
-    yield from source_chunks("policy", data=policy)
 
 
 def request(
@@ -118,12 +148,12 @@ def request(
             return None
 
 
-def policy_bytes(
+def policy_of(
     scan: RuleScan,
     *,
     grammar: RuleGrammar,
     resources: Contents,
-) -> bytes | None:
+) -> Policy | None:
     for path in resources:
         match path.parts:
             case (name,) if name == scan.config.name:
@@ -144,17 +174,12 @@ def policy_bytes(
         for path, data in resources.items()
         if path.parent.name == "utils"
     )
-    policy = Policy(
+    return Policy(
         grammar=grammar,
         selection="items" if scan.selected == ast_grep.ONLY_ITEMS else "rules",
         rules=rules,
         utilities=utilities,
     )
-    match Json(Policy, preserve_type=False).render(policy):
-        case Ok(text):
-            return text.encode()
-        case _:
-            return None
 
 
 @catching(UnicodeError)
@@ -186,7 +211,7 @@ def captured(
             pass
         case _:
             return None
-    policy = policy_bytes(scan, grammar=scan.grammar, resources=documents)
+    policy = policy_of(scan, grammar=scan.grammar, resources=documents)
     if policy is None:
         return None
     requests = FrozenOrderedDict(
@@ -196,10 +221,20 @@ def captured(
         and (invocation := request(path, grammar=scan.grammar, data=data))
         is not None
     )
-    if len(requests) != len(scan.files):
+    operations = FrozenOrderedDict(
+        (path.stem, content_digest(data))
+        for path, data in documents.items()
+        if path.parent.name == "rules" and path.stem in rules
+    )
+    if (
+        len(requests) != len(scan.files)
+        or FrozenOrderedSet(operations) != rules
+    ):
         return None
-    program = chunks_digest(
-        program_chunks(runtime, resources=documents, policy=policy)
+    shared = chunks_digest(
+        shared_chunks(
+            runtime, resources=documents, policy=policy, selected=rules
+        )
     )
     arguments = FrozenOrderedDict(
         (path, content_digest(invocation.argument))
@@ -207,9 +242,10 @@ def captured(
     )
     return Batch(
         policy=policy,
-        rules=rules,
         requests=requests,
-        calls=FileCalls(program=program, arguments=arguments),
+        calls=FileCalls(
+            context=shared, operations=operations, arguments=arguments
+        ),
     )
 
 

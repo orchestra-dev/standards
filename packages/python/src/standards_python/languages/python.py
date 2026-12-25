@@ -46,6 +46,7 @@ from checks.languages.judging import (
 from checks.languages.repository import repository_checks
 from checks.languages.tools import NO_UVX, into, logged_text, piped
 from checks.plan.declaration import (
+    AdapterSource,
     Check,
     CheckOptions,
     Command,
@@ -2855,6 +2856,10 @@ def exploration(
 
 LANGUAGE: Final = Package(
     language="python",
+    source=AdapterSource(
+        root=HOME,
+        catalogs=FrozenList((HOME / RULES_CONFIG, HOME / RULES_CORE_CONFIG)),
+    ),
     files=PYTHON_CODE,
     tools=tools,
     checks=checks,

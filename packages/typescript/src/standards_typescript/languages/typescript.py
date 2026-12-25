@@ -58,6 +58,7 @@ from checks.languages.judging import (
 from checks.languages.repository import repository_checks
 from checks.languages.tools import into, piped
 from checks.plan.declaration import (
+    AdapterSource,
     Check,
     CheckOptions,
     Command,
@@ -2810,6 +2811,10 @@ def taught(_standards: str) -> Teaching:
 
 LANGUAGE: Final = Package(
     language="typescript",
+    source=AdapterSource(
+        root=HOME,
+        catalogs=FrozenList((HOME / RULES_FOLDER / SGCONFIG,)),
+    ),
     files=TYPESCRIPT_CODE,
     tools=tools,
     checks=defer(checks),

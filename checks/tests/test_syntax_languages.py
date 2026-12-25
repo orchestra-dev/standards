@@ -32,6 +32,12 @@ metadata: {{ min_file_count: 1 }}
 rule:
   pattern: report($ARG)
 """
+GRAMMARS: Final = FrozenList((
+    ("python", "py"),
+    ("typescript", "ts"),
+    ("tsx", "tsx"),
+    ("rust", "rs"),
+))
 
 
 def prepare(
@@ -112,15 +118,7 @@ def sources(grammar: RuleGrammar, *, suffix: str) -> tuple[str, str]:
             assert_never(grammar)
 
 
-@pytest.mark.parametrize(
-    ("grammar", "suffix"),
-    FrozenList((
-        ("python", "py"),
-        ("typescript", "ts"),
-        ("tsx", "tsx"),
-        ("rust", "rs"),
-    )),
-)
+@pytest.mark.parametrize(("grammar", "suffix"), GRAMMARS)
 def test_native_and_repeated_local_results_agree(
     tmp_path: Path,
     grammar: RuleGrammar,
@@ -147,6 +145,59 @@ def test_native_and_repeated_local_results_agree(
     assert decisions.count(f"scan incomplete incomplete.{suffix}") == 2
     assert decisions.count(f"scan clean safe.{suffix}") == 1
     assert decisions.count(f"reuse clean safe.{suffix}") == 1
+
+
+def paired_rules(
+    folder: Path,
+    *,
+    grammar: RuleGrammar,
+    suffix: str,
+) -> tuple[Context, Scan]:
+    clean, finding = sources(grammar, suffix=suffix)
+    given, scan = prepare(
+        folder,
+        grammar=grammar,
+        files=FrozenOrderedDict.of({
+            f"safe.{suffix}": clean,
+            f"flagged.{suffix}": finding,
+        }),
+    )
+    before = RULE.format(grammar=grammar).replace("report(", "absent(")
+    write(
+        folder,
+        files=FrozenOrderedDict.of({
+            "rules/diagnostic.yml": before,
+            "rules/stable.yml": before.replace("id: diagnostic", "id: stable"),
+        }),
+    )
+    return given, replace(
+        scan, shipped=FrozenOrderedSet(("diagnostic", "stable"))
+    )
+
+
+@pytest.mark.parametrize(("grammar", "suffix"), GRAMMARS)
+def test_editing_one_rule_matches_a_fresh_native_scan(
+    tmp_path: Path,
+    grammar: RuleGrammar,
+    suffix: str,
+) -> None:
+    given, scan = paired_rules(tmp_path, grammar=grammar, suffix=suffix)
+    first = local(given, scan=scan)
+    assert not first.report
+    definition = tmp_path / "rules/diagnostic.yml"
+    _ = definition.write_text(RULE.format(grammar=grammar))
+    changed = local(given, scan=scan)
+    expected = matches(native(given, scan=scan))
+    assert len(expected) == 1
+    assert changed.local != first.local
+    assert matches(changed.report) == expected
+    repeated = local(given, scan=scan)
+    assert repeated.local == changed.local
+    assert matches(repeated.report) == expected
+    decisions = log(given, check="rules")
+    assert "fresh=2 reused=0 evaluated_rules=4 retained_rules=0" in decisions
+    assert "fresh=2 reused=0 evaluated_rules=2 retained_rules=2" in decisions
+    assert "fresh=1 reused=1 evaluated_rules=2 retained_rules=2" in decisions
 
 
 def test_a_changed_python_parser_limit_requires_a_fresh_scan(

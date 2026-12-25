@@ -40,6 +40,7 @@ from checks.languages.repository import repository_checks
 from checks.languages.tools import logged_text
 from checks.plan.command_checks import NamedPackages
 from checks.plan.declaration import (
+    AdapterSource,
     Check,
     CheckOptions,
     Command,
@@ -2142,6 +2143,10 @@ def exploration(
 
 LANGUAGE: Final = Package(
     language="rust",
+    source=AdapterSource(
+        root=HOME,
+        catalogs=FrozenList((RULES_CONFIG, RULES_CORE_CONFIG)),
+    ),
     files=RUST_CODE,
     tools=tools,
     checks=defer(checks),

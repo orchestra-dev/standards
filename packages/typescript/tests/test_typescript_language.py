@@ -1640,7 +1640,8 @@ def check_keys(
     )
     workspace = replace(host(project.parent), profile=None)
     found = prepared(started, host=workspace)
-    session = replace(found.session, installed_standards="fixture")
+    assert found.input_error is None
+    session = found.session
     current = initial(session, project=found.project, errors=FrozenList())
     assert not current.errors
     assert current.library is not None
