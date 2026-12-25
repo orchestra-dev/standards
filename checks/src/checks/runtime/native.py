@@ -1,18 +1,16 @@
 from itertools import starmap
 from pathlib import Path, PurePosixPath
-from typing import Final, Never
+from typing import Never
 
 import std.files
-from librarian.shell.isolation import LAUNCHER, Namespace
-from std.collections import FrozenList, FrozenOrderedDict
+from librarian.core.native import LOADER, shared_objects
+from librarian.shell.isolation import LAUNCHER, library_probe
+from std.collections import FrozenOrderedDict
 from std.effect import Steps, collected, do
 lazy from std.collections import OrderedMapping
 
-from checks.base.native import LIB, LOADER, shared_objects
 from checks.plan.declaration import Invocation, ProgramLookup
 lazy from checks.plan.declaration import Tools
-
-PROGRAM: Final = PurePosixPath("/tools/program")
 
 
 def available(
@@ -26,10 +24,6 @@ def available(
         is not None
         for path in (LAUNCHER, LOADER)
     )
-
-
-def native_path(path: PurePosixPath, *, root: PurePosixPath) -> PurePosixPath:
-    return root / path.relative_to("/")
 
 
 @do
@@ -60,25 +54,11 @@ def linked(
     environment: OrderedMapping[str, str],
 ) -> Steps[FrozenOrderedDict[PurePosixPath, Path] | None, Never]:
     root = tools.system_root
-    discovery = Namespace(
-        directory=PROGRAM.parent,
-        readonly=FrozenOrderedDict((
-            (LOADER, native_path(LOADER, root=root)),
-            (LIB, native_path(LIB, root=root)),
-            (PROGRAM, PurePosixPath(binary)),
-        )),
-    )
-    prefix = discovery.prefix()
-    if prefix is None:
+    arguments = library_probe(PurePosixPath(binary), root=root)
+    if arguments is None:
         return None
     request = Invocation(
-        argv=FrozenList((
-            *prefix,
-            str(LOADER),
-            "--inhibit-cache",
-            "--list",
-            str(PROGRAM),
-        )),
+        argv=arguments,
         cwd="/",
         env=FrozenOrderedDict.of(environment),
     )

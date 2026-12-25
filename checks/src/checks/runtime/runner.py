@@ -915,20 +915,29 @@ def changed_test_state(
             return None
 
 
-def local_checkout(session: Session) -> bool:
-    return (
-        session.host.profile is None
-        and session.run.selection.mode in {"run", "verify"}
-        and not any(
-            name in session.run.environment
-            for name in (
-                "CI",
-                "GITHUB_ACTIONS",
-                "GITHUB_EVENT_NAME",
-                IMPORTED,
-                queue_evidence.DIRECTORY,
-            )
+def local_environment(
+    environment: OrderedMapping[str, str],
+    *,
+    profile: RunnerProfile | None,
+) -> bool:
+    return profile is None and not any(
+        name in environment
+        for name in (
+            "CI",
+            "GITHUB_ACTIONS",
+            "GITHUB_EVENT_NAME",
+            IMPORTED,
+            queue_evidence.DIRECTORY,
         )
+    )
+
+
+def local_checkout(session: Session) -> bool:
+    return session.run.selection.mode in {
+        "run",
+        "verify",
+    } and local_environment(
+        session.run.environment, profile=session.host.profile
     )
 
 

@@ -10,6 +10,7 @@ from typing import Final, Literal, assert_never
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from librarian.core.receipts import coverage
+from librarian.core.resync import IndexPolicy
 from librarian.shell.execution import Output, Task
 from librarian.shell.interfaces.library import CommandGraph
 from librarian.shell.outcome_plan import (
@@ -1138,13 +1139,24 @@ def explored(
     )
 
 
-def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
+def index_policy(shell: Shell) -> IndexPolicy:
+    if runner.local_environment(shell.environment, profile=shell.profile):
+        return IndexPolicy.LOCAL
+    return IndexPolicy.BUILD_IF_NEEDED
+
+
+def owning(
+    shell: Shell,
+    *,
+    work: Callable[[Shell], int],
+    policy: IndexPolicy = IndexPolicy.BUILD_IF_NEEDED,
+) -> int:
     with owned(base_of(shell.environment)) as root:
         temp = FrozenOrderedDict.of({TMPDIR: str(root.temp)})
         placed = replace(
             shell,
             root=root,
-            graph=CommandGraph(),
+            graph=CommandGraph(policy=policy),
             environment=shell.environment | temp,
         )
         return work(placed)
@@ -1180,7 +1192,13 @@ def written(
 def commanded(shell: Shell, *, given: Iterable[str]) -> int:
     match command := options.parser().parse(given):
         case options.Verify(proof_mode=mode):
-            return owning(shell, work=partial(verify, proof_mode=mode))
+            return owning(
+                shell,
+                work=partial(verify, proof_mode=mode),
+                policy=IndexPolicy.BUILD_IF_NEEDED
+                if mode is not None
+                else index_policy(shell),
+            )
         case options.Fix(parts=parts):
             return owning(shell, work=partial(fixed, given=parts))
         case options.Skills() | options.Generate() | options.Brief():
@@ -1213,6 +1231,9 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
             return owning(
                 replace(shell, run_scope=scope),
                 work=partial(every, mode=command.command, given=command.parts),
+                policy=index_policy(shell)
+                if isinstance(command, options.Run)
+                else IndexPolicy.BUILD_IF_NEEDED,
             )
         case _:
             assert_never(command)

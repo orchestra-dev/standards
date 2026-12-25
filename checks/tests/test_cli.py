@@ -6,6 +6,7 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
+from librarian.core.resync import IndexPolicy
 from standards_testkit.helpers import GIT, decode_json, entry
 from standards_testkit.runner import (
     FakeLanguage,
@@ -30,7 +31,7 @@ from std.effect import settled
 from std.result import Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
-from checks.cli import UNRATCHETED, commanded, ratchet
+from checks.cli import UNRATCHETED, commanded, index_policy, ratchet
 from checks.plan.declaration import (
     Check,
     CheckWork,
@@ -40,8 +41,29 @@ from checks.plan.declaration import (
     Invocation,
     Whole,
 )
+from checks.plan.receipts import IMPORTED
 from checks.plan.stream import CheckLine, RunResult
 from checks.plan.tools import Tool
+from checks.runtime import queue_evidence
+
+
+def test_only_the_local_checkout_can_project_index_inputs(
+    tmp_path: Path,
+) -> None:
+    assert index_policy(shell(tmp_path)) is IndexPolicy.LOCAL
+    profiled = shell(tmp_path, profile=controlled("checks.toml"))
+    assert index_policy(profiled) is IndexPolicy.BUILD_IF_NEEDED
+    for key in (
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITHUB_EVENT_NAME",
+        IMPORTED,
+        queue_evidence.DIRECTORY,
+    ):
+        environment = FrozenOrderedDict[str, str](((key, ""),))
+        given = shell(tmp_path, environment=environment)
+        assert index_policy(given) is IndexPolicy.BUILD_IF_NEEDED
+
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
