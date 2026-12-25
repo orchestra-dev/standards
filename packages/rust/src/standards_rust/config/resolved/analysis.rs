@@ -148,6 +148,7 @@ pub(crate) fn inspect(
         .source_map()
         .files()
         .iter()
+        .filter(|file| file.cnum == rustc_span::def_id::LOCAL_CRATE)
         .filter_map(|file| file.name.clone().into_local_path())
         .map(|file| cwd.join(file))
         .collect();

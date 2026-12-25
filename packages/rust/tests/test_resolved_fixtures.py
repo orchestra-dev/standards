@@ -20,6 +20,7 @@ from std.schema import Malformed
 from standards_rust.languages.resolved import (
     CargoPackageId,
     WorkspaceFields,
+    analysed,
     checked,
     checked_reports,
     inventory_written,
@@ -133,6 +134,40 @@ def sites(verdict: Verdict) -> OrderedSequence[tuple[str, int | None]]:
     return FrozenList(
         (finding.rule, finding.line) for finding in verdict.findings
     )
+
+
+def test_only_targets_compiling_a_source_report_it_as_local(
+    tmp_path: Path,
+) -> None:
+    crate(
+        tmp_path,
+        source=(
+            "pub mod shared;\n"
+            "pub fn value() -> u8 { shared::answer() }\n"
+            "pub fn repeat(seed: u8) -> [u8; 3] { [seed; 3] }\n"
+        ),
+    )
+    library = tmp_path / "src/lib.rs"
+    shared = tmp_path / "src/shared.rs"
+    _ = shared.write_text("pub fn answer() -> u8 { 4 }\n")
+    test = tmp_path / "tests/answer.rs"
+    test.parent.mkdir()
+    _ = test.write_text(
+        """\
+#[path = "../src/shared.rs"] mod shared;
+#[test] fn answer() { assert_eq!(example::value(), shared::answer()); }
+"""
+    )
+    inspection = analysed(real(tmp_path, tools=SUBPROCESSES))
+    reports = ok(inspection > runtime.run(core_limit=1))
+    assert isinstance(reports, FrozenList)
+    sources = FrozenOrderedSet(row.target.source for row in reports)
+    assert sources == FrozenOrderedSet((library, test))
+    for row in reports:
+        assert row.target.source in row.files
+        assert shared in row.files
+        assert (library in row.files) == (row.target.source == library)
+        assert (test in row.files) == (row.target.source == test)
 
 
 def test_feature_and_test_targets_provide_separate_evidence(
