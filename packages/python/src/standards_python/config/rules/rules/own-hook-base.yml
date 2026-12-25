@@ -7,10 +7,11 @@ metadata:
   category: banned
   topic: types
 rule:
-  matches: framework-base
-  nthChild: 1
-  not: { matches: structural-base }
-  inside:
-    kind: argument_list
-    not: { has: { nthChild: 2 } }
-    inside: { field: superclasses, matches: hook-class }
+  all:
+    - nthChild: 1
+      inside:
+        kind: argument_list
+        not: { has: { nthChild: 2 } }
+        inside: { field: superclasses, matches: hook-class }
+    - not: { matches: structural-base }
+    - matches: framework-base
