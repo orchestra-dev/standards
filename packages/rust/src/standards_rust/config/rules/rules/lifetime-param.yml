@@ -2,7 +2,7 @@ id: lifetime-param
 language: rust
 severity: error
 message: "this lifetime parameter, declared outside a trait impl, makes the item hold a borrow, so every caller has to keep the borrowed value alive"
-note: "take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands"
+note: "take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands. Review the binder for the lifetime Serde selects only when the actual Serde derive passes a deserializer to a field reader that checks the input before returning owned data. Confirm the derive identity and generated call in every active profile. Keep the finding for a binder on a reader called manually."
 metadata:
   topic: types
 rule:

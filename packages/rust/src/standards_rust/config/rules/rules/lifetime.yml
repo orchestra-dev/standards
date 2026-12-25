@@ -2,7 +2,7 @@ id: lifetime
 language: rust
 severity: error
 message: "this lifetime, written outside a trait impl, ties a borrow to another value, so every caller has to keep that value alive"
-note: "leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands"
+note: "leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands. Review the use of the Serde-selected lifetime only in the Deserializer bound of a field reader called by the actual Serde derive. Confirm the derive identity and generated call in every active profile and verify that the reader checks the input before returning owned data. Keep the finding for a lifetime on a borrowed result."
 metadata:
   topic: types
 utils:
