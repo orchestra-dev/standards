@@ -22,6 +22,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
     grouped,
@@ -40,12 +41,18 @@ from standards_rust.rules.resolved import (
     Report,
     Site,
     described,
-    findings,
+    proven_at_span,
+    syntax_evidence,
 )
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
+NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+SPAN_PROOF: Final = FrozenOrderedDict.of({
+    "bool-bound": "predicate-use",
+    "choose-default": "previous-field",
+})
 EXACT_PROOF: Final = FrozenOrderedDict.of({
     "construct-expr-infer": "discarded-result-error",
     "assign-field": "discarded-result-error",
@@ -99,23 +106,6 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
     )
 
 
-def predicate_proven(
-    match: Match,
-    *,
-    diagnostics: OrderedSequence[Diagnostic],
-) -> bool:
-    if match.end is None:
-        return False
-    end = match.end.line, match.end.column
-    at_span = FrozenOrderedSet(
-        row.rule
-        for row in diagnostics
-        if (row.site.line, row.site.column - 1) == point(match)
-        and (row.site.end_line, row.site.end_column - 1) == end
-    )
-    return "predicate-use" in at_span and MACRO not in at_span
-
-
 def kept_syntax(
     match: Match,
     *,
@@ -125,6 +115,8 @@ def kept_syntax(
     diagnostics: OrderedSequence[Diagnostic],
 ) -> bool:
     path = project / match.path
+    if proof := SPAN_PROOF.get(match.rule):
+        return not proven_at_span(match, proof=proof, diagnostics=diagnostics)
     if proof := EXACT_PROOF.get(match.rule):
         at_point = FrozenOrderedSet(
             row.rule
@@ -143,8 +135,6 @@ def kept_syntax(
             | "keyed-table"
         ):
             return path not in compiled
-        case "bool-bound":
-            return not predicate_proven(match, diagnostics=diagnostics)
         case "serde-keys":
             required = "checked-serde"
         case "state-clone":
@@ -180,6 +170,7 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    hashes: OrderedMapping[PurePosixPath, str] = NO_HASHES,
 ) -> FrozenList[Match]:
     def source(row: Diagnostic) -> PurePosixPath:
         return row.site.path
@@ -190,7 +181,9 @@ def adjusted(
         for row in syntax
         if row.rule == "pub-field-private-struct"
     )
-    diagnostics = findings(reports, project=project)
+    diagnostics = syntax_evidence(
+        syntax, reports=reports, project=project, hashes=hashes
+    )
     by_source = grouped(diagnostics, by=source)
     no_diagnostics = FrozenList[Diagnostic]()
     allowed = FrozenOrderedSet(
@@ -249,6 +242,7 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -257,10 +251,17 @@ def compiler_policy(
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
+            hashes = yield from resolved.confirmed_sources(
+                Path(project), reports=reports, texts=texts
+            )
             return ScanPolicy(
                 allowed=allowed_macro,
                 adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
+                    adjusted,
+                    reports=reports,
+                    project=project,
+                    codecs=codecs,
+                    hashes=hashes,
                 ),
                 additional_rules=RULES,
             )
@@ -280,7 +281,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, texts=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:

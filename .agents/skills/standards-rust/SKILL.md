@@ -32,7 +32,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 - Use a condition, a guard or a direct predicate answer. Preserve the order and skipped evaluations of `&&` and `||`. Give a choice that travels a named type. The compiler distinguishes primitive integer complement from Boolean negation. (`bool-bound`)
 - end the actor `loop` with `break value`, its outcome; to run until the input ends, iterate it with `for item in list { .. }` or an adapter chain. The loop's outcome is then a value its caller can match, and every other iteration stays a `for` or an adapter chain. (`break`)
-- pass `unwrap_or` a literal, a constant or a path, `unwrap_or(Retry::FIRST)`; for a computed default write a `match` whose arm computes it (`choose-default`)
+- Pass a literal, constant or path to `unwrap_or`. A record initializer can keep its own field with `aim: aim.unwrap_or(previous.aim)` when Rust proves a direct `Copy` read from an immutable local of the same record type. Use a match to compute a fallback only on absence. (`choose-default`)
 - For a fixed destination, select the value and write once, as in `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };`. Preserve the order of the condition, receiver, key and value. Name separate steps when any of them has effects. (`conditional-same-target-subscript-assign`)
 - Use one `match` for mutually exclusive cases of a stable value. When both actions can run, name the independent predicates and preserve their order. Check whether the first action changes the second decision. (`consecutive-if-same-variable`)
 - move the block into a function and leave it with its value, or branch with `match` (`construct-expr-block-labeled`)

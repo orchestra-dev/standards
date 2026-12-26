@@ -1,9 +1,11 @@
 from enum import Enum
 from pathlib import PurePosixPath
+from re import fullmatch
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable
 
 from checks.base import stale
+from checks.base.ast_grep import Match, Position, Span
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
@@ -12,6 +14,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     tally,
 )
@@ -36,6 +39,7 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     "select-before-call",
     "copy-state",
     "const-widening",
+    "previous-field",
     "vis-crate-ancestor",
 ))
 
@@ -220,11 +224,19 @@ class Site:
 
 @final
 @record
+class PreviousField:
+    source_sha256: str
+    identity_sha256: str
+
+
+@final
+@record
 class Diagnostic:
     site: Site
     rule: str
     owner: str
     message: str
+    previous_field: PreviousField | None = None
 
 
 @final
@@ -282,6 +294,84 @@ def findings(
             diagnostics,
             key=order_of,
         )
+    )
+
+
+def source_span(match: Match) -> Span | None:
+    return (
+        Span(
+            start=Position(line=match.line, column=match.column),
+            end=match.end,
+        )
+        if match.end is not None
+        else None
+    )
+
+
+def compiler_span(site: Site) -> Span:
+    return Span(
+        start=Position(line=site.line, column=site.column - 1),
+        end=Position(line=site.end_line, column=site.end_column - 1),
+    )
+
+
+def proven_at_span(
+    match: Match,
+    *,
+    proof: str,
+    diagnostics: OrderedSequence[Diagnostic],
+) -> bool:
+    span = source_span(match)
+    if span is None:
+        return False
+    relevant = FrozenOrderedSet((proof, MACRO))
+    at_span = FrozenOrderedSet(
+        row.rule
+        for row in diagnostics
+        if row.rule in relevant and compiler_span(row.site) == span
+    )
+    return proof in at_span and MACRO not in at_span
+
+
+def syntax_evidence(
+    syntax: OrderedSequence[Match],
+    *,
+    reports: OrderedSequence[Report],
+    project: PurePosixPath,
+    hashes: OrderedMapping[PurePosixPath, str],
+) -> OrderedSequence[Diagnostic]:
+    defaults = tally(
+        (project / row.path, span)
+        for row in syntax
+        if row.rule == "choose-default"
+        and (span := source_span(row)) is not None
+    )
+    repeated = FrozenOrderedSet(
+        site
+        for report in reports
+        for site, occurrences in tally(
+            row.site
+            for row in report.findings
+            if row.rule == "previous-field" and row.site.path in report.files
+        ).items()
+        if occurrences > 1
+    )
+    complete = all(report.target.source in report.files for report in reports)
+
+    def confirmed(row: Diagnostic) -> bool:
+        site = row.site
+        proof = row.previous_field
+        return row.rule != "previous-field" or (
+            complete
+            and proof is not None
+            and fullmatch(r"[a-f0-9]{64}", proof.identity_sha256) is not None
+            and hashes.get(site.path) == proof.source_sha256
+            and site not in repeated
+            and defaults.get((site.path, compiler_span(site))) == 1
+        )
+
+    return FrozenList(
+        row for row in findings(reports, project=project) if confirmed(row)
     )
 
 

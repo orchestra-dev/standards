@@ -1,6 +1,7 @@
 from enum import Enum
 from functools import partial
 from glob import glob
+from hashlib import sha256
 from importlib.resources import as_file, files
 from pathlib import Path, PurePosixPath
 from typing import (
@@ -36,6 +37,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -50,6 +52,7 @@ from standards_rust.rules.resolved import (
     CHECK,
     RULES,
     Diagnostic,
+    PreviousField,
     Report,
     Site,
     Target,
@@ -76,11 +79,17 @@ class SiteFields(TypedDict, closed=True):
     end_byte_column: int
 
 
+class PreviousFieldFields(TypedDict, closed=True):
+    source_sha256: str
+    identity_sha256: str
+
+
 class DiagnosticFields(TypedDict, closed=True):
     site: SiteFields
     rule: str
     owner: str
     message: str
+    previous_field: NotRequired[PreviousFieldFields]
 
 
 class ReportFields(TypedDict, closed=True):
@@ -461,12 +470,54 @@ def diagnostic(
     project: Path,
 ) -> std.effect.Steps[Diagnostic, Malformed]:
     location = yield from site(fields.get("site"), project=project)
+    previous = fields.get("previous_field")
     return Diagnostic(
         site=location,
         rule=fields.get("rule"),
         owner=fields.get("owner"),
         message=fields.get("message"),
+        previous_field=PreviousField(
+            source_sha256=previous.get("source_sha256"),
+            identity_sha256=previous.get("identity_sha256"),
+        )
+        if previous is not None
+        else None,
     )
+
+
+@std.effect.do
+def confirmed_sources(
+    project: Path,
+    *,
+    reports: OrderedSequence[Report],
+    texts: OrderedMapping[PurePosixPath, str],
+) -> std.effect.Steps[OrderedMapping[PurePosixPath, str], Never]:
+    paths = FrozenOrderedSet(
+        row.site.path
+        for report in reports
+        for row in report.findings
+        if row.previous_field is not None
+        and row.site.path.is_relative_to(project)
+    )
+
+    @std.effect.do
+    def confirmed(
+        path: PurePosixPath,
+    ) -> std.effect.Steps[tuple[PurePosixPath, str] | None, Never]:
+        name = path.relative_to(project)
+        match texts.get(name):
+            case None:
+                return None
+            case text:
+                observed = (project / name) >> std.files.read(bytes)
+                match (yield from observed.merged()):
+                    case bytes() as content if content == text.encode():
+                        return path, sha256(content).hexdigest()
+                    case _:
+                        return None
+
+    entries = yield from (Ok(paths) >> each(confirmed, at_once=1))
+    return FrozenOrderedDict(entry for entry in entries if entry is not None)
 
 
 @std.effect.do
