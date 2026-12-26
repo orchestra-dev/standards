@@ -2,7 +2,7 @@ id: bool-literal
 language: rust
 severity: error
 message: "`true` or `false` stands here as a bare flag"
-note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`."
+note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn has_values() -> bool { RANGE.is_some() }`."
 metadata:
   topic: naming
 rule:

@@ -1,10 +1,35 @@
 id: choose-unit
 valid:
+  - |
+      impl Balance {
+          fn credit(&mut self, amount: u16) -> Result<(), Fault> {
+              let next = self.total.checked_add(amount).ok_or(Fault::Overflow)?;
+              self.total = next;
+              Ok(())
+          }
+      }
   - "fn is_empty(&self) -> bool { matches!(self.items.as_slice(), []) }"
   - "fn write(path: &Path) -> Result<(), Lost> { fs::write(path, BODY).map_err(Lost::Write) }"
   - "fn first(&self) -> Option<Seq> { self.seqs.first().copied() }"
   - "fn found(&self) -> Found { match self.items.first() { Some(_) => Found::Present, None => Found::Missing } }"
+  - "fn attempt() -> Option<Result<(), Fault>> { None }"
+  - "fn sink() -> app::Option<()> { app::Option::default() }"
+  - "fn pair() -> Option<((),)> { None }"
+  - "fn action() -> Option<fn() -> ()> { None }"
+  - "fn other() -> Option<Key, ()> { None }"
+  - "fn both() -> Option<(), ()> { None }"
 invalid:
+  - |
+      impl Balance {
+          fn credit(&mut self, amount: u16) -> Option<()> {
+              self.total = self.total.checked_add(amount)?;
+              Some(())
+          }
+      }
   - "fn found(&self) -> Option<()> { self.items.first().map(|_| ()) }"
   - "fn check(hit: Option<()>) -> Hit { Hit::from(hit) }"
   - "struct Scan { seen: std::option::Option<()> }"
+  - "fn write() -> ::core :: option :: Option<(),> { None }"
+  - "fn write() -> Option< /* completion */ () > { None }"
+  - "fn write() -> r#Option<()> { None }"
+  - "fn check() -> Result<Option<()>, Fault> { Ok(None) }"

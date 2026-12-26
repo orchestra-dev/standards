@@ -11,7 +11,7 @@ const HAS_STATE: fn() -> bool = || false;
 Passes:
 
 ```rust
-const CLOSED: bool = false;
+const fn has_values() -> bool { RANGE.is_some() }
 ```
 
 ## `construct-expr-const-block`
@@ -89,13 +89,13 @@ fn retry_delay(attempt: Attempt) -> Duration { attempt.delay() }
 Fails:
 
 ```rust
-fn same(a: HostSeq, b: HostSeq) -> bool { a == b }
+impl Timer { fn is_finished(&mut self) -> bool { self.remaining = self.remaining.wrapping_sub(1); self.remaining == 0 } }
 ```
 
 Passes:
 
 ```rust
-fn is_empty(events: &[Event]) -> bool { events.is_empty() }
+impl Timer { fn is_finished(&self) -> bool { self.remaining == 0 } }
 ```
 
 ## `array-value`
@@ -1094,13 +1094,24 @@ Passes:
 Fails:
 
 ```rust
-fn found(&self) -> Option<()> { self.items.first().map(|_| ()) }
+impl Balance {
+    fn credit(&mut self, amount: u16) -> Option<()> {
+        self.total = self.total.checked_add(amount)?;
+        Some(())
+    }
+}
 ```
 
 Passes:
 
 ```rust
-fn is_empty(&self) -> bool { matches!(self.items.as_slice(), []) }
+impl Balance {
+    fn credit(&mut self, amount: u16) -> Result<(), Fault> {
+        let next = self.total.checked_add(amount).ok_or(Fault::Overflow)?;
+        self.total = next;
+        Ok(())
+    }
+}
 ```
 
 ## `construct-derive`
