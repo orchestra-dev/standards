@@ -20,6 +20,7 @@ mod constants;
 mod cycles;
 mod enums;
 mod fixtures;
+mod guard_fallback;
 mod hash_order;
 mod iteration;
 mod keyed;
