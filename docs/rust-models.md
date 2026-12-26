@@ -205,6 +205,15 @@ match motion {
 Check an intermediate step and each distinct completion. Keep separate
 paths when a state skips or reverses steps or depends on another input.
 
+### Choose the order before traversal
+
+Use a hash collection for membership or lookup. When the order of keys
+defines the result, use a `BTreeMap` or `BTreeSet`. When a different order
+matters, name it explicitly. For example, to take the first two scores in
+player order, traverse the roster and look up each score by player.
+Taking two entries from a hash map and sorting them still leaves the
+choice of players to the hash table.
+
 ### Verify complete traversals
 
 When a traversal promises every member exactly once, derive the members
@@ -293,6 +302,8 @@ Use a predicate to answer a question at the point of decision. A guard
 can return early and a final match arm can combine conditions with
 `&&` or `||`. Preserve the order and skipped evaluations. When a choice
 travels to another operation or survives a turn, give its cases names.
+Keep a primitive integer mask as a number. In `bits & !mask`, the
+complement clears the selected bits without making a Boolean choice.
 
 ## Data and tests
 

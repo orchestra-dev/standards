@@ -105,6 +105,8 @@ the caller even when the method name mentions truncation.
 
 | Check | Evidence |
 | --- | --- |
+| `bool-bound` | The compiler distinguishes primitive integer complement from Boolean negation. A Boolean can answer its caller directly through a block tail, an `if` branch, a match arm or an early return. A binding, argument, receiver, wrapper or discard interrupts that path. |
+| `hash-order` | A loop, positional search, ordered callback or sequence construction consumes the arbitrary traversal of a standard `HashMap` or `HashSet`. |
 | `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
 | `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
 | `exhaustive-traversal` | A constant named `ALL` or beginning with `ALL_BY_` omits or repeats a member of a closed unit enum. Check the evaluated array or slice against the variants, independent of order. |
@@ -122,10 +124,25 @@ the caller even when the method name mentions truncation.
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
 
-Call selection, Copy state and lossless constant widening require one
-observation at the written site per compiler report and agreement from
+Call selection, Copy state, lossless constant widening and predicate
+proofs require one observation at the written site per report and agreement from
 all targets compiling that file. Importing a dependency does not make
 the importing target responsible for the dependency's sources.
+
+Predicate proofs must cover the complete expression. This keeps a
+predicate used as a receiver visible when the enclosing method returns
+a Boolean at the same starting position. A custom `matches!` or overloaded
+`!` cannot supply the proof.
+
+The order check follows concrete standard iterator types through common
+adapters. It checks sequence collection and extension, `for`, `for_each`,
+`try_for_each`, `next`, `nth`, `last`, `find`, `find_map` and `position`.
+Lookup, membership, counting and a complete collection into a tree stay
+available. The order check recognizes an immediate standard `sort` or
+`sort_unstable` on the same fresh vector. Sorting cannot repair a selection
+or numbering already based on hash order. The mutation checks still apply.
+Review opaque iterators, custom adapters, tie breaking, callback effects
+and other reductions separately.
 
 The threshold check follows standard `iter().find(...)` calls with one
 comparison between an integer field on the row and an immutable local

@@ -32,6 +32,7 @@ TRAIT_OBJECT: Final = "dyn"
 
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
+    "predicate-use",
     "select-before-call",
     "copy-state",
     "const-widening",
@@ -39,6 +40,10 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
 ))
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("hash-order"): Guided(
+        note="Use an ordered collection or sort the complete sequence before selecting a position or performing ordered work. Keep hash lookups and membership tests when their order is immaterial.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("model-program-roles"): Guided(
         note="Validate executable data for each role at construction and decode. Use checked types for distinct guarantees such as a finite sequence and a loop. Check empty programs, endings and jump targets. Share the interpreter.",
         topic=Topic.TYPES,
@@ -157,6 +162,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "hash-order",
     "threshold-order",
     "constant-fallback",
     "exhaustive-traversal",

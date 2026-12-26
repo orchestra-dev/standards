@@ -215,13 +215,13 @@ Passes:
 Fails:
 
 ```rust
-fn same(a: HostSeq, b: HostSeq) -> Same { let same = a == b; Same::from(same) }
+fn check(n: u8) { consume(n > 1); }
 ```
 
 Passes:
 
 ```rust
-fn finished(events: &[Event]) -> usize { events.iter().filter(|e| matches!(e.kind, Kind::TurnFinished)).count() }
+fn is_ready(n: u8) -> bool { n > 1 }
 ```
 
 ## `break`

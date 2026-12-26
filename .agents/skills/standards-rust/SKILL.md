@@ -30,7 +30,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Control flow
 
-- use it only as an `if` condition, a match guard, or the body of a predicate closure or fn; name the result in an enum of ours if it must travel. A comparison or `matches!` is a decision that isn't a `match`, so it stays where an `if`, a guard or an adapter is the branch, and its `bool` never becomes a binding, a field or a return value. (`bool-bound`)
+- Use a condition, a guard or a direct predicate answer. Preserve the order and skipped evaluations of `&&` and `||`. Give a choice that travels a named type. The compiler distinguishes primitive integer complement from Boolean negation. (`bool-bound`)
 - end the actor `loop` with `break value`, its outcome; to run until the input ends, iterate it with `for item in list { .. }` or an adapter chain. The loop's outcome is then a value its caller can match, and every other iteration stays a `for` or an adapter chain. (`break`)
 - pass `unwrap_or` a literal, a constant or a path, `unwrap_or(Retry::FIRST)`; for a computed default write a `match` whose arm computes it (`choose-default`)
 - For a fixed destination, select the value and write once, as in `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };`. Preserve the order of the condition, receiver, key and value. Name separate steps when any of them has effects. (`conditional-same-target-subscript-assign`)
@@ -191,6 +191,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - count the matching items with `filter(|x| matches!(x, ..)).count()`. `filter(..).count()` is then the one counting idiom, and clippy's `unnecessary_filter_map` asks for the same. (`count`)
 - match the lookup and handle `None` in its own arm, `match names.get(&id) { Some(name) => greet(name), None => Greeting::Anonymous }` (`dict-get-empty-string-default`)
 - Derive an exhaustive traversal from the type or verify that every member occurs once. The compiler checks unit enum lists named `ALL` or `ALL_BY_…`. Test meaningful order independently. Keep intentional subsets and repeating schedules separate. (`exhaustive-traversal`)
+- Use an ordered collection or sort the complete sequence before selecting a position or performing ordered work. Keep hash lookups and membership tests when their order is immaterial. (`hash-order`)
 - Reject excess authored input before bounded consumption. Read at most one extra element to detect overflow and use the checked constructor. Name deliberate truncation explicitly. (`model-bounded-truncation`)
 - Bound a repeating iterator before a search or use a type that guarantees termination. Test an absent match and wraparound. Keep bounded repetition and deliberate streams. (`model-cycle-search`)
 - Review map fields read together with the same key. Group related settings in one record per key. Keep independent collections separate and check any change to serialized data. (`model-keyed-record`)
