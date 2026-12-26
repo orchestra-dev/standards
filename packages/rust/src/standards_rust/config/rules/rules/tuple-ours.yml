@@ -2,7 +2,7 @@ id: tuple-ours
 language: rust
 severity: error
 message: "a tuple is a type or a value of ours here, which leaves its parts unnamed"
-note: "declare a struct with named fields, or a newtype for one value, and use it instead; an immediately destructured test table may have tuple rows. Other tuples stay only as a `match` subject, `match (a, b) { .. }`, or as the pair a closure builds for `collect`, `.map(|row| (row.key, row.value)).collect()`. Named fields say what each part means wherever the value goes, and a `match` on a tuple reads as a table with one arm per combination."
+note: "Name stored data with a struct or newtype. Keep tuples for match subjects and immediately destructured test rows. A pair can feed a standard map directly through iterator map and collect. For BTreeMap::from, use a literal array of distinct unit variants of one enum with derived equality and order, each paired with a named, non-generic value type. Check dynamic input for duplicate keys before collecting."
 metadata:
   topic: types
 utils:
@@ -17,25 +17,6 @@ utils:
       - inside: { stopBy: end, kind: const_item, field: type }
       - inside: { stopBy: end, kind: static_item, field: type }
       - inside: { stopBy: end, kind: type_item, field: type }
-  pair:
-    all:
-      - has: { nthChild: 2 }
-      - not: { has: { nthChild: 3 } }
-  collected-pair:
-    all:
-      - matches: pair
-      - inside:
-          kind: closure_expression
-          field: body
-          inside:
-            kind: arguments
-            inside:
-              kind: call_expression
-              has: { field: function, kind: field_expression }
-              inside:
-                kind: field_expression
-                field: value
-                has: { field: field, regex: ^collect$ }
 rule:
   any:
     - all:
@@ -47,7 +28,6 @@ rule:
         - not:
             any:
               - inside: { kind: match_expression, field: value }
-              - matches: collected-pair
               - all:
                   - matches: in-test
                   - inside:

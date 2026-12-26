@@ -431,7 +431,7 @@ fn coerce(input: Option<&'static [u8]>, previous: Record<&'static [u8; 1]>) {
     assert isinstance(reports, FrozenList)
     for report in reports:
         assert FrozenList(
-            row.site.line for row in report.findings if row.previous_field
+            row.site.line for row in report.findings if row.proof
         ) == (4, 12)
 
 
@@ -538,7 +538,7 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
     (vote,) = FrozenList(
         row for row in first.findings if row.rule == "previous-field"
     )
-    assert vote.previous_field is not None
+    assert vote.proof is not None
     name = PurePosixPath("src/lib.rs")
     matches = fallback_matches(name)
     accepted = partial(field_proved, project=project, syntax=matches)
@@ -552,7 +552,7 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
             first,
             replace(
                 second,
-                findings=FrozenList((replace(vote, previous_field=None),)),
+                findings=FrozenList((replace(vote, proof=None),)),
             ),
         ))
     )
@@ -568,7 +568,7 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
     )
     conflict = replace(
         vote,
-        previous_field=replace(vote.previous_field, identity_sha256="0" * 64),
+        proof=replace(vote.proof, identity_sha256="0" * 64),
     )
     assert not accepted(
         FrozenList((

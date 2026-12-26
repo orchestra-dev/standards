@@ -37,6 +37,7 @@ from standards_rust.rules.catalog import allowed_macro
 from standards_rust.rules.resolved import (
     MACRO,
     RULES,
+    SOURCE_PROOFS,
     Diagnostic,
     Report,
     Site,
@@ -50,9 +51,8 @@ NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 SPAN_PROOF: Final = FrozenOrderedDict.of({
-    "bool-bound": "predicate-use",
-    "choose-default": "previous-field",
-})
+    "bool-bound": "predicate-use"
+}) | FrozenOrderedDict((rule, proof) for proof, rule in SOURCE_PROOFS.items())
 EXACT_PROOF: Final = FrozenOrderedDict.of({
     "construct-expr-infer": "discarded-result-error",
     "assign-field": "discarded-result-error",
@@ -106,6 +106,17 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
     )
 
 
+def proven_syntax(
+    match: Match,
+    *,
+    diagnostics: OrderedSequence[Diagnostic],
+) -> bool:
+    proof = SPAN_PROOF.get(match.rule)
+    return proof is not None and proven_at_span(
+        match, proof=proof, diagnostics=diagnostics
+    )
+
+
 def kept_syntax(
     match: Match,
     *,
@@ -115,8 +126,8 @@ def kept_syntax(
     diagnostics: OrderedSequence[Diagnostic],
 ) -> bool:
     path = project / match.path
-    if proof := SPAN_PROOF.get(match.rule):
-        return not proven_at_span(match, proof=proof, diagnostics=diagnostics)
+    if proven_syntax(match, diagnostics=diagnostics):
+        return False
     if proof := EXACT_PROOF.get(match.rule):
         at_point = FrozenOrderedSet(
             row.rule

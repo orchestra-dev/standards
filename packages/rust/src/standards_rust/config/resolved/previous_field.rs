@@ -1,16 +1,13 @@
 use std::collections::HashMap;
 
 use rustc_hir::{BindingMode, Expr, ExprKind, Node, PatKind, def::Res};
-use rustc_middle::ty::{self, TypeVisitableExt, print::with_no_trimmed_paths};
-use rustc_span::{
-    SourceFileHash, SourceFileHashAlgorithm, Span, Symbol,
-    def_id::{DefId, LOCAL_CRATE},
-    sym,
-};
+use rustc_middle::ty::{self, TypeVisitableExt};
+use rustc_span::{Symbol, def_id::DefId, sym};
 
 use serde::Serialize;
 
-use crate::analysis::{Analysis, Body, Call, Site};
+use crate::analysis::{Analysis, Body, Call};
+use crate::proof::{Declaration, SourceProof};
 
 pub(crate) fn inspect<'tcx>(
     body: &mut Body<'_, 'tcx>,
@@ -21,20 +18,9 @@ pub(crate) fn inspect<'tcx>(
         && method.ident.name.as_str() == "unwrap_or"
     {
         let field = copied_field(body, expr, call);
-        body.analysis.previous_field((body.owner, expr.span), field);
+        body.analysis
+            .prove((body.owner, expr.span), "previous-field", field);
     }
-}
-
-#[derive(Serialize)]
-pub(crate) struct PreviousField {
-    source_sha256: String,
-    identity_sha256: String,
-}
-
-#[derive(Serialize)]
-struct Declaration {
-    name: String,
-    origin: Site,
 }
 
 #[derive(Serialize)]
@@ -71,15 +57,7 @@ fn declaration(analysis: &Analysis<'_>, id: DefId) -> Option<Declaration> {
     if !id.is_local() {
         return None;
     }
-    let tcx = analysis.tcx;
-    let span = tcx.def_span(id);
-    if span.from_expansion() {
-        return None;
-    }
-    Some(Declaration {
-        name: with_no_trimmed_paths!(tcx.def_path_str(id)),
-        origin: analysis.site(span)?,
-    })
+    Declaration::of(analysis, id)
 }
 
 fn arguments<'tcx>(
@@ -141,7 +119,7 @@ fn copied_field<'tcx>(
     body: &Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
     call: &Call<'tcx>,
-) -> Option<PreviousField> {
+) -> Option<SourceProof> {
     let tcx = body.analysis.tcx;
     let (Some(receiver), [fallback]) = (call.receiver, call.args) else {
         return None;
@@ -178,7 +156,7 @@ fn destination<'tcx>(
     expr: &'tcx Expr<'tcx>,
     fallback: &'tcx Expr<'tcx>,
     base: &'tcx Expr<'tcx>,
-) -> Option<PreviousField> {
+) -> Option<SourceProof> {
     let tcx = body.analysis.tcx;
     let mut parents = tcx.hir_parent_iter(expr.hir_id);
     let (_, Node::ExprField(field)) = parents.next()? else {
@@ -222,22 +200,5 @@ fn destination<'tcx>(
             value: shape(body.analysis, body.ty(fallback), &mut seen)?,
         },
     };
-    Some(PreviousField {
-        source_sha256: source_hash(tcx, expr.span)?,
-        identity_sha256: digest(&serde_json::to_vec(&identity).ok()?)?,
-    })
-}
-
-fn source_hash(tcx: ty::TyCtxt<'_>, span: Span) -> Option<String> {
-    let file = tcx.sess.source_map().lookup_source_file(span.lo());
-    if file.cnum != LOCAL_CRATE || !file.normalized_pos.is_empty() {
-        return None;
-    }
-    digest(file.src.as_ref()?.as_bytes())
-}
-
-fn digest(bytes: &[u8]) -> Option<String> {
-    let hash =
-        SourceFileHash::new_in_memory(SourceFileHashAlgorithm::Sha256, bytes);
-    Some(hash.to_string().strip_prefix("sha256=")?.to_owned())
+    SourceProof::new(tcx, expr.span, &identity)
 }

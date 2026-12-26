@@ -52,9 +52,9 @@ from standards_rust.rules.resolved import (
     CHECK,
     RULES,
     Diagnostic,
-    PreviousField,
     Report,
     Site,
+    SourceProof,
     Target,
     TargetKind,
     findings,
@@ -79,9 +79,10 @@ class SiteFields(TypedDict, closed=True):
     end_byte_column: int
 
 
-class PreviousFieldFields(TypedDict, closed=True):
+class SourceProofFields(TypedDict, closed=True):
     source_sha256: str
     identity_sha256: str
+    sites: int
 
 
 class DiagnosticFields(TypedDict, closed=True):
@@ -89,7 +90,7 @@ class DiagnosticFields(TypedDict, closed=True):
     rule: str
     owner: str
     message: str
-    previous_field: NotRequired[PreviousFieldFields]
+    proof: NotRequired[SourceProofFields]
 
 
 class ReportFields(TypedDict, closed=True):
@@ -470,17 +471,18 @@ def diagnostic(
     project: Path,
 ) -> std.effect.Steps[Diagnostic, Malformed]:
     location = yield from site(fields.get("site"), project=project)
-    previous = fields.get("previous_field")
+    proof = fields.get("proof")
     return Diagnostic(
         site=location,
         rule=fields.get("rule"),
         owner=fields.get("owner"),
         message=fields.get("message"),
-        previous_field=PreviousField(
-            source_sha256=previous.get("source_sha256"),
-            identity_sha256=previous.get("identity_sha256"),
+        proof=SourceProof(
+            source_sha256=proof.get("source_sha256"),
+            identity_sha256=proof.get("identity_sha256"),
+            sites=proof.get("sites"),
         )
-        if previous is not None
+        if proof is not None
         else None,
     )
 
@@ -496,8 +498,7 @@ def confirmed_sources(
         row.site.path
         for report in reports
         for row in report.findings
-        if row.previous_field is not None
-        and row.site.path.is_relative_to(project)
+        if row.proof is not None and row.site.path.is_relative_to(project)
     )
 
     @std.effect.do

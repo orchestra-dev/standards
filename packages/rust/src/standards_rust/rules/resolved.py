@@ -34,12 +34,17 @@ TRAIT_DEF: Final = "construct-item-trait"
 TRAIT_OBJECT: Final = "dyn"
 
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
+SOURCE_PROOFS: Final = FrozenOrderedDict.of({
+    "previous-field": "choose-default",
+    "map-pair": "tuple-ours",
+    "ordered-key": "ord-host",
+})
 REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
+    *SOURCE_PROOFS,
     "predicate-use",
     "select-before-call",
     "copy-state",
     "const-widening",
-    "previous-field",
     "vis-crate-ancestor",
 ))
 
@@ -224,9 +229,10 @@ class Site:
 
 @final
 @record
-class PreviousField:
+class SourceProof:
     source_sha256: str
     identity_sha256: str
+    sites: int
 
 
 @final
@@ -236,7 +242,7 @@ class Diagnostic:
     rule: str
     owner: str
     message: str
-    previous_field: PreviousField | None = None
+    proof: SourceProof | None = None
 
 
 @final
@@ -333,6 +339,23 @@ def proven_at_span(
     return proof in at_span and MACRO not in at_span
 
 
+def complete_groups(
+    rows: OrderedSequence[Diagnostic],
+) -> OrderedSequence[Diagnostic]:
+    counts = tally(
+        (row.site.path, row.proof) for row in rows if row.rule == "map-pair"
+    )
+    return FrozenList(
+        row
+        for row in rows
+        if row.rule != "map-pair"
+        or (
+            row.proof is not None
+            and counts.get((row.site.path, row.proof)) == row.proof.sites
+        )
+    )
+
+
 def syntax_evidence(
     syntax: OrderedSequence[Match],
     *,
@@ -340,19 +363,19 @@ def syntax_evidence(
     project: PurePosixPath,
     hashes: OrderedMapping[PurePosixPath, str],
 ) -> OrderedSequence[Diagnostic]:
-    defaults = tally(
-        (project / row.path, span)
+    candidates = tally(
+        (row.rule, project / row.path, span)
         for row in syntax
-        if row.rule == "choose-default"
+        if row.rule in SOURCE_PROOFS.values()
         and (span := source_span(row)) is not None
     )
     repeated = FrozenOrderedSet(
-        site
+        key
         for report in reports
-        for site, occurrences in tally(
-            row.site
+        for key, occurrences in tally(
+            (row.rule, row.site)
             for row in report.findings
-            if row.rule == "previous-field" and row.site.path in report.files
+            if row.rule in SOURCE_PROOFS and row.site.path in report.files
         ).items()
         if occurrences > 1
     )
@@ -360,18 +383,21 @@ def syntax_evidence(
 
     def confirmed(row: Diagnostic) -> bool:
         site = row.site
-        proof = row.previous_field
-        return row.rule != "previous-field" or (
+        proof = row.proof
+        rule = SOURCE_PROOFS.get(row.rule)
+        return rule is None or (
             complete
             and proof is not None
             and fullmatch(r"[a-f0-9]{64}", proof.identity_sha256) is not None
             and hashes.get(site.path) == proof.source_sha256
-            and site not in repeated
-            and defaults.get((site.path, compiler_span(site))) == 1
+            and (row.rule, site) not in repeated
+            and candidates.get((rule, site.path, compiler_span(site))) == 1
         )
 
-    return FrozenList(
-        row for row in findings(reports, project=project) if confirmed(row)
+    return complete_groups(
+        FrozenList(
+            row for row in findings(reports, project=project) if confirmed(row)
+        )
     )
 
 

@@ -1668,13 +1668,13 @@ fn display(n: u32) -> Result<u8, TryFromIntError> { u8::try_from(n.min(100)) }
 Fails:
 
 ```rust
-fn work() { for (key, value) in [(1, 2)] { insert(key, value); } }
+fn held(rows: &[Row]) { let values: Vec<_> = rows.iter().map(|row| (row.phase, row.hold)).collect(); }
 ```
 
 Passes:
 
 ```rust
-fn send(client: &Client) -> Sent { client.send_all([Row { name: String::from("a"), count: 1, kind: Kind::A }]) }
+struct HeldDoor { phase: Phase, hold: Frames } fn held(rows: &[Row]) -> Vec<HeldDoor> { rows.iter().map(|row| HeldDoor { phase: row.phase, hold: row.hold }).collect() }
 ```
 
 ## `type-param`

@@ -3,6 +3,8 @@ valid:
   - "#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)] pub struct Seq(u64);"
   - "#[derive(PartialEq, Eq, PartialOrd, Ord)] #[serde(transparent)] pub struct HostSeq(pub u64);"
   - "#[derive(PartialEq, Eq)] enum Phase { Early, Late }"
+invalid:
+  - "#[derive(PartialEq, Eq, PartialOrd, Ord)] enum Phase { Early, Late }"
   - |
     #[derive(PartialEq, Eq, PartialOrd, Ord)]
     struct Rank { count: Reverse<usize>, name: String }
@@ -11,8 +13,6 @@ valid:
     #[derive(PartialEq, Eq, PartialOrd, Ord)]
     struct Rank { count: Reverse<usize>, name: String }
     struct Board { ranks: std::collections::BTreeSet<Rank> }
-invalid:
-  - "#[derive(PartialEq, Eq, PartialOrd, Ord)] enum Phase { Early, Late }"
   - "#[derive(PartialEq, PartialOrd)] struct Span { start: u64, end: u64 }"
   - "#[derive(PartialEq, Eq, PartialOrd, Ord)] struct Pair(u64, u64);"
   - |
