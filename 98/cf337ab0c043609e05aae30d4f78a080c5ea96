@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_index_refuses_a_malformed_file","case":"\\x80-ends inside a varint","body":"9ac0a1f6c5e3ce1a","module":"db1ab52fb96f8410","closure":"218c9ff72f76ad889ed959776c99d49d2b8aff22","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

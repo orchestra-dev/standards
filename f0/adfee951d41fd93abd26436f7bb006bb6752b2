@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_units.py::test_a_finding_in_another_scope_leaves_the_credited_findings","case":null,"body":"69a9d7c78970cc34","module":"e3b0c44298fc1c14","closure":"1b984a330533ea7219702a88fddf7ddfbad2be00","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}

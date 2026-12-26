@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_symbol_index.py::test_broken_package_preserves_the_child_finding_without_proving_absence","case":null,"body":"166c6ca9c62735b7","module":"40e3500f0898cd85","closure":"e61b9ac9136adf106f16a52f9e959922ed64f333","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798067673}

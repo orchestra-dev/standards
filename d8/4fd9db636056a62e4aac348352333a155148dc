@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_module_sentinels.py","body":"e3b0c44298fc1c14","closure":"3898fe70f1547c5cb5be0a7a55661d30f1204d49","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_module_sentinels.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_module_sentinels.py::<toplevel>","packages/python/tests/test_module_sentinels.py::test_module_object_sentinel_rule_accepts_exceptions","packages/python/tests/test_module_sentinels.py::test_module_object_sentinels"],"opened":[]}

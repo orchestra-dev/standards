@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_checked_positions.py","names":["<toplevel>","CHECKED_POSITION","judged","test_guard_proves_only_the_adjacent_read_on_a_frozen_sequence"]}

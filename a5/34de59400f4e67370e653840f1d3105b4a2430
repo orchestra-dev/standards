@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_project_allowing_the_doc_lints_has_no_drift","case":null,"body":"573ad15ba9240eca","module":"ce4e3197e004ce9d","closure":"b5b3e7eea46e94631ba46c049b79efc53fbe4425","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

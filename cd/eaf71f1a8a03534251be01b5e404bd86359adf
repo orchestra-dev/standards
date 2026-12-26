@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_workflows.py","names":["<toplevel>","ACTION","FINDING","SCRIPTED","SHELLCHECK","test_a_shellcheck_code_outside_a_shellcheck_finding_keeps_its_kind"]}

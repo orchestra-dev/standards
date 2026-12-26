@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_catalog.py","names":["<toplevel>","test_a_catalog_keeps_its_language_and_the_core_rules","test_a_catalog_knows_every_rule_its_entries_accept_by_default","test_a_package_can_refuse_a_rule_its_entries_accept","test_the_markdown_rule_says_skills_are_allowed"]}

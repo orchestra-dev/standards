@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics","case":"1-gh: Unknown artifact (HTTP 404)-HTTP 404","body":"1c4ce0c034a4e01a","module":"c48b3e8bd06b93dc","closure":"27f358579bf9a3b40bed7a34786882797c3f6c97","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900753}

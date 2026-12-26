@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_cargo.py","names":["<toplevel>","METADATA","ROOT","SOURCELESS","test_metadata_without_a_cargo_path_is_malformed"]}

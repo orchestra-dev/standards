@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_direct_io.py::test_the_final_step_passes_work_to_the_runner","case":"rt.run(core_limit=1) < work","body":"46b59c795e6af40c","module":"0a33fb6ac7490ad5","closure":"289f56c1da49ef025330a6882c374262aac75433","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_structure.py::test_an_exception_drops_the_findings_in_its_paths","case":null,"body":"80dbf8473ccb1dc8","module":"e0a4e2002b4a9d8a","closure":"a6a21fb26f00fe2bd071583a3b3cf52a97b538be","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

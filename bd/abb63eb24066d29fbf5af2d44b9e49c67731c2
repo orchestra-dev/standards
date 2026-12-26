@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_direct_io.py::test_effect_steps_still_need_an_async_body_for_direct_io","case":null,"body":"8a4dce93e9bfeb29","module":"0a33fb6ac7490ad5","closure":"b21f2b6430b884e834b0c94303eaa4a236d9ff8c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900147}

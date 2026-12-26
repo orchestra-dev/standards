@@ -1,0 +1,1 @@
+{"path":"checks/tests/telemetry_data.py","names":["<toplevel>","Gauge","GaugePoint","MetricRequest","MetricResource","MetricScope","NamedGauge","TelemetryAttribute","TelemetryRequest","TelemetryResource","TelemetryScope","TelemetrySpan","TelemetryStatus"]}

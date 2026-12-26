@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_doctest_guard.py","names":["<toplevel>","CANDIDATES","MANIFEST","ROOT","SOURCE","active","analysis_at","disabled_target","fixture","observed","package_at","proved","test_active_cargo_target_must_agree","workspace"]}

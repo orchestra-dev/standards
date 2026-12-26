@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_direct_io.py::test_async_hosts_use_the_terminal_in_a_pipeline","case":"enter(work=task)","body":"73729f75a1324e9f","module":"0a33fb6ac7490ad5","closure":"5aaf9c1b82d8ab7bb59e566598a679df600ecbf8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}

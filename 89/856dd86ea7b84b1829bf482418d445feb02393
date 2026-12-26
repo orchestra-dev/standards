@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_policy.py::test_a_drift_exception_no_longer_allows_a_pnpm_workspace","case":null,"body":"7ceedfc7f2f9ae52","module":"3dbb31c074226757","closure":"8e15f8409e9d0df71188f18f572b6087a5b2dc66","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

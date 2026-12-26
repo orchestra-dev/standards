@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_construct_grammar.py::test_no_rule_denies_an_allowed_kind","case":null,"body":"f6d2b9ccb3571011","module":"03f7c791d4cb0e56","closure":"6b1b3d1f554a6d76e1c034c771a35a16a03daa32","opened":"5741a66802934f1028c6466af5286a44a96cdee2","noted_at":1797881117}
+{"test":"packages/rust/tests/test_construct_grammar.py::test_no_rule_denies_an_allowed_kind","case":null,"body":"f6d2b9ccb3571011","module":"03f7c791d4cb0e56","closure":"6b1b3d1f554a6d76e1c034c771a35a16a03daa32","opened":"b3175050f7f993b993b8bed7befb1a49e3611752","noted_at":1797785337}

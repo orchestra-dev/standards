@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_runner_telemetry.py","names":["<toplevel>","test_telemetry_storage_failure_does_not_prevent_verifying_a_pass"]}

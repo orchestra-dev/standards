@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_cli.py","names":["<toplevel>","FORMAT","KNOWN","LAST_RAN","PARTS","TIDY","WAITS","passing","test_static_proves_only_the_fast_checks_and_a_full_run_reuses_them"]}

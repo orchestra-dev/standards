@@ -1,0 +1,1 @@
+{"path":"packages/typescript/src/standards_typescript/rules/config.py","names":["<toplevel>","ConfigPurpose","NUMERIC_LEVELS","OXLINT_INSPECTION","OXLINT_SETTINGS","OxlintAnalysis","OxlintConfig","OxlintInheritance","OxlintInspection","OxlintOverride","SEVERITIES","TsConfig","checked_severities"]}

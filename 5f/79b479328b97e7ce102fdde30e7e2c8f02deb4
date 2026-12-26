@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_yaml_guidance_requires_a_supported_decoder_and_preserves_core_policy","case":null,"body":"4e3640e707dfc5e1","module":"1c7c5235f01d5894","closure":"662e0e19dc321ddf4250be0086b43efd7a7d30c1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797828332}

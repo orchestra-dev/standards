@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_verdicts.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_verdicts.py::<toplevel>","checks/tests/test_verdicts.py::MISSING","checks/tests/test_verdicts.py::FINDING","checks/tests/test_verdicts.py::test_exited_judges_the_status_with_the_findings","checks/tests/test_verdicts.py::test_stopped_names_the_stop_a_status_calls_for"],"opened":[]}

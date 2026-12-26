@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_banned.py::test_a_rule_fails_its_check_whatever_its_severity","case":null,"body":"fae200459df84159","module":"a9a4de878def7953","closure":"b5e5e0f88bed4988d1af627d7cb3d52a12303e90","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

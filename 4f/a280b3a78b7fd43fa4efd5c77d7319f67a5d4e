@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/serde_paths.py","names":["<toplevel>","DESERIALIZE","DESERIALIZER","PATH_ITEMS","SCOPES","SERIALIZE","SERIALIZER","bindings","scope_paths","scopes"]}

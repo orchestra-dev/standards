@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_a_name_is_stale_only_on_the_side_that_holds_its_item","case":null,"body":"49afa2288e5c7635","module":"bb98e1d57d2d7134","closure":"273e6651f97119472c3963dc4bf6308341703f9a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

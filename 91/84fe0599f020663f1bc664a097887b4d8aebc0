@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_remedies.py","names":["<toplevel>","CORE_GUARDS","LAZY_IMPORT","test_a_fix_preserves_extension_of_local_and_imported_typed_dicts"]}

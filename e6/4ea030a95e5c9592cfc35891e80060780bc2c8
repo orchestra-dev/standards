@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_format.py::test_members_without_unique_names_leave_no_scopes","case":"{\"name\": \"\"}","body":"efbbaa9ea55df0e4","module":"ca66e6efe652a21c","closure":"eea4e0c685badc2178d444ec4fcad9448ccb9d74","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

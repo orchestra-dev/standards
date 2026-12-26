@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_values.py::test_normalized_is_idempotent_and_drops_dots","case":null,"body":"e49d22de06d265e8","module":"75fdffb0a8874068","closure":"29c8435b43a113a0b63d32e60a0a117118f049f2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}
+{"test":"checks/tests/test_values.py::test_normalized_is_idempotent_and_drops_dots","case":null,"body":"e49d22de06d265e8","module":"75fdffb0a8874068","closure":"2fe1b0ac60ff4d6d68a7426f7f0a41a60e4898e3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

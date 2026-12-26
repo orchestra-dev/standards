@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_run_steps.py::test_shell_logic_and_inline_code_fail","case":"pyth\\\\\\non -c 1-inline `python -c` code","body":"27a058e2ba783aec","module":"f371e66f2c330a5a","closure":"f005eb76461522ba8e94d54764b9121847019f6e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_knip.py::test_production_enters_each_workspace_only_through_its_declared_files","case":null,"body":"fd1c930ad3edbfaf","module":"60a6aaf46b22166f","closure":"48df2f41a77d862dfdf832a023baadabf364c2b6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

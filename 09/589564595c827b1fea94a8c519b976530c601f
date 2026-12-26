@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_a_transaction_cannot_close_a_connection"]}

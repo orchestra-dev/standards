@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cursor_compiler.py::test_compiler_proves_only_the_caller_input_loan","case":null,"body":"79ed3b2926f35194","module":"e3b0c44298fc1c14","closure":"466a2935d3972c6a279be880fb778f893667006a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798027519}

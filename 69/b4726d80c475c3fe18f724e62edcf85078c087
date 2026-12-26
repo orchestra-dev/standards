@@ -1,0 +1,1 @@
+{"path":"packages/typescript/src/standards_typescript/rules/format_scopes.py","names":["<toplevel>","CONFIGS","LITERAL_OR_SINGLE_WILDCARD","SCRIPTS","UNSAFE_ARGUMENT","WHOLE","config_flags","independently_formatted","member_manifests","owner","pattern_supported","scopes","selected_paths","workspace_format","workspace_manifest"]}

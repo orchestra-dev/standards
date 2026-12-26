@@ -1,0 +1,1 @@
+{"test":"packages/testkit/tests/test_cases.py::test_a_case_without_findings_is_named_passing_and_expects_none","case":null,"body":"3bacbb11b526d0c1","module":"b410594989fdd060","closure":"ed2e9c70d130083582465fd8a232712b1a89356c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785180}

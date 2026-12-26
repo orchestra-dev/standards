@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_receipt_must_match_the_attempt_size_and_digest","case":"\"total_count\":1,\"artifacts\"-\"total_count\":2,\"artifacts\"","body":"52bf4f2269c44bf5","module":"c48b3e8bd06b93dc","closure":"3876527a1255113ce17ea3ecbc896da26db28dc7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900753}

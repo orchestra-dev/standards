@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_rules_keep_an_ordered_return_and_flag_propagation_and_trivial_tails","case":null,"body":"b79a55e53077da7b","module":"19dac89bfe97279f","closure":"b3e7c9fa6025f5ebcbd09649d8aa5281ab17ce34","opened":"e9268de3c2cb3d5febfe283090ba857cd14f19ed","noted_at":1798013714}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_tools.py","names":["<toplevel>","NODE","PROJECT","RUSTUP","absent_extras","rust_blocked","test_a_command_keeps_its_tools_when_the_language_test_is_excluded"]}

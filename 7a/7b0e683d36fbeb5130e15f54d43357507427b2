@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_policy.py","names":["<toplevel>","FAKE","RULES","SHARED","STANDARD","STD","TOOLS","checked","drifted","findings","nothing_wanted","numbered","parse","run","suppressed","suppressions","test_a_leftover_debug_tag_fails_in_a_source_alone"]}

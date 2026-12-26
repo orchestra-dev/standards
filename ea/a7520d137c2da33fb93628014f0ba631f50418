@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_boolean_receipts.py","names":["<toplevel>","PART","SOURCES","boolean_check","command","private_record","receipt","test_run_rejects_provider_drift_after_inventory","verified_run"]}

@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_data_index.py::test_assignments_bind_walrus_targets","case":null,"body":"7f1a2dfdf6cb31fb","module":"8a510196ba384f2f","closure":"89560bd6dc814c93e55906d951f4979c855d39d4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"test":"packages/python/tests/test_data_index.py::test_assignments_bind_walrus_targets","case":null,"body":"7f1a2dfdf6cb31fb","module":"8a510196ba384f2f","closure":"bcf2e7a8832251188f389293a34679cd7ad73904","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797792624}

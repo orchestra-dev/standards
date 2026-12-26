@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","ENTERED","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_closing_the_owned_descriptor_releases_its_lock"]}

@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_standards_source.py","body":"e3b0c44298fc1c14","closure":"08a620242084eae11e00dbe18523917e1ff094df","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_standards_source.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_standards_source.py::<toplevel>","checks/tests/test_standards_source.py::test_installed_identity_uses_the_consumer_s_resolved_source_revisions"],"opened":[]}

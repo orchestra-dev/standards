@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_ast_grep.py","names":["<toplevel>","IN_SRC","MESSAGE","NO_FILES","RULE","RUST_ITEMS","TWO_MATCHES","fields","judged_result","match_at","record","spanned","test_an_item_that_binds_no_name_reports_its_line"]}

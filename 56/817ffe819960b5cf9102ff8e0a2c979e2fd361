@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_policy.py","names":["<toplevel>","FAKE","RULES","SHARED","STANDARD","STD","TOOLS","defined","drifted","findings","is_suppression","nothing_wanted","numbered","parse","run","suppressed","suppressions","test_the_policy_reports_each_kind_of_problem_in_order"]}

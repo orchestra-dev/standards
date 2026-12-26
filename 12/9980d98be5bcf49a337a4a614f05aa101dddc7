@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_policy.py","names":["<toplevel>","FAKE","RULES","SHARED","STANDARD","STD","TOOLS","checked","defined","drifted","findings","nothing_wanted","numbered","parse","run","suppressed","suppressions","test_an_attribute_exception_needs_an_expect_of_its_lint"]}

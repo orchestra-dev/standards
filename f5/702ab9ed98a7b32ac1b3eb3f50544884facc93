@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_ruff_stale.py","names":["<toplevel>","ruff_run","test_ruff_live_selectors_and_stale_entries_follow_checked_paths"]}

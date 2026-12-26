@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_drift.py","names":["<toplevel>","PYTHON_STANDARDS","STANDARD_PYPROJECT","WEAK_PYPROJECT","drifted","snapshot","test_ruff_lists_one_side_leaves_out_are_empty"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_shell_architecture.py","names":["<toplevel>","PROFILE","findings","test_interfaces_use_process_inputs_but_delegate_database_and_subprocess_io"]}

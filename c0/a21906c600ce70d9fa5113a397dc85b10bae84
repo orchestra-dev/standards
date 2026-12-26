@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_schemas.py::test_a_text_that_was_not_read_is_not_decoded","case":null,"body":"3144ba5b84d9c7e2","module":"1bcdc0cc314d6160","closure":"d4909adcceefb98602cb516bbd112c498be917d8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

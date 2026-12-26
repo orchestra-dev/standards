@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_runner_remotes.py","names":["<toplevel>","test_a_failed_unscoped_run_keeps_prior_passes_local","test_a_verify_holds_the_runs_of_origin_before_it_keys","test_passes_that_cannot_be_pushed_fail_the_run_and_are_named","test_unscoped_runs_keep_their_passes_local","test_verify_needs_recorded_passes_it_can_fetch_and_read"]}

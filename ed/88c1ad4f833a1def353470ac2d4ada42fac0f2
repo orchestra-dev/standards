@@ -1,0 +1,2 @@
+{"path":"packages/typescript/tests/test_tsx.py","body":"e3b0c44298fc1c14","closure":"96d53469a734b6031aac17ea2499991d12976637","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}
+{"path":"packages/typescript/tests/test_tsx.py","body":"e3b0c44298fc1c14","symbols":["packages/typescript/tests/test_tsx.py::<toplevel>","packages/typescript/tests/test_tsx.py::test_a_typescript_rules_twin_is_the_same_rule_for_tsx","packages/typescript/tests/test_tsx.py::test_a_twin_leaves_typescript_elsewhere_in_the_rule_alone"],"opened":[]}

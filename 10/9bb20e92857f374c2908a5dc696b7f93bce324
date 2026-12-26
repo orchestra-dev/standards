@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_judging.py","names":["<toplevel>","test_a_malformed_record_fails_the_check_with_its_message","test_accepted_passes_a_clean_outcome_and_tells_a_failed_one","test_readable_texts_keeps_relative_path_keys"]}

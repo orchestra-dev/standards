@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_manifests.py","names":["<toplevel>","APP","WORKSPACE","test_an_unreadable_manifest_is_malformed"]}

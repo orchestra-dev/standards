@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_hook_bases.py::test_a_hook_base_from_another_package_is_dropped","case":"from yaml import SafeLoader-SafeLoader","body":"a0112ab0dea7e849","module":"2ee4fe6f27bdc043","closure":"2163c8c3660c3e2a0a9df466e20b145f7e575920","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

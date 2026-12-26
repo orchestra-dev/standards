@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rust_layers.py","names":["<toplevel>","CORELESS","core_libraries","metadata","package","test_undeclared_libraries_are_core"]}

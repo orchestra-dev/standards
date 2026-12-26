@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_leaves_other_rules_and_paths","case":"drift:tool-drift:tool.ruff-path2","body":"232646eeee910b90","module":"f70b602c14b7e62c","closure":"c6cfccf3fbff63d36d1567515b4a0a9aa7278a16","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

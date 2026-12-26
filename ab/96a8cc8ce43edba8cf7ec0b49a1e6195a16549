@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_schemas.py::test_a_malformed_record_is_refused_where_the_core_needs_it","case":null,"body":"f3f86134ebc9fc7a","module":"1bcdc0cc314d6160","closure":"551ec4b46c52a7ef051bca503b773d4cf4669f3e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

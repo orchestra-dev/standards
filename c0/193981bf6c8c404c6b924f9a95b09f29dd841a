@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_purity.py","names":["<toplevel>","API","ASYNC","CORE_SOURCE","IMPURE","ONLY_DATA","PYPROJECT","checked","codes","findings","test_a_bare_rule_covers_its_findings_in_matching_paths"]}

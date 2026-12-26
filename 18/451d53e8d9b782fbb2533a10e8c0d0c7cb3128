@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_mutmut.py::test_an_exit_code_names_its_status","case":"1-killed","body":"828c9b122676acd2","module":"b1d6ab7012ff7cc3","closure":"842268f75b60c4650dd152a114d7359f79149eb1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

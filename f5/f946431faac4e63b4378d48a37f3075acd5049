@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_resolved_fixtures.py","names":["<toplevel>","ARTIFACT","DERIVED_SERDE_SOURCE","EVIDENCE","SELECTED","sites","test_rules_find_serde_even_through_bindings_and_expansion"]}

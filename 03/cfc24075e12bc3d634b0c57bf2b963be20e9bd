@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_runner.py","names":["<toplevel>","CHARGED","COMMAND_CHECK","EDIT","test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project","with_standards_check"]}

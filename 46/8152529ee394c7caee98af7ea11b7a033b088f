@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_language.py::test_sccache_starts_with_a_short_socket_path_from_a_deep_cache","case":null,"body":"29ede53ae36de44b","module":"272f4a41c0cc0a69","closure":"dfb74f71d0a02337b4a4076733c14960a544887d","opened":"ecd789be9b9cbfe36ee9b6f44216cbd0b0e432ca","noted_at":1797785337}

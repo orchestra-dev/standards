@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tool_config.py","names":["<toplevel>","ENFORCED","LAYER_HEAD","LAYER_MAP","LAYER_RULES_OFF","OUTER","OXLINT_CONFIG","STRYKER_PREAMBLE","UI_SETUP","UI_TEXTS","layer_overrides","test_an_oxlint_audit_writes_its_own_configs_without_exceptions"]}

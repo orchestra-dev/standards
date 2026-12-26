@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/failure_overlap.py","names":["<toplevel>","GUIDANCE","GUIDE","candidates","decorated","decorator_name","failure_argument","failure_decorators","file_candidates","function_candidates","has_failure_decorator","members","type_parameters"]}

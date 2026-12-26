@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_runner.py::test_a_timed_out_batch_and_its_retries_each_have_a_span","case":null,"body":"ba599d365c89e001","module":"22422e178dfeba0a","closure":"b72aed99a7d92b30362b91f07fab081aa4e3239d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"test":"checks/tests/test_runner.py::test_a_timed_out_batch_and_its_retries_each_have_a_span","case":null,"body":"ba599d365c89e001","module":"22422e178dfeba0a","closure":"c0c46b89798be40cd20b5fb659018cfec88e49f7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

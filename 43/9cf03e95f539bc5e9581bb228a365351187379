@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_codec_inputs.py::test_protobuf_lookup_retains_both_providers_and_incomplete_searches","case":null,"body":"fd2694c727762d69","module":"5b797eca2ba24329","closure":"11bb26edb6aae4f15421cf42cbf12d6d1b824473","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798067673}

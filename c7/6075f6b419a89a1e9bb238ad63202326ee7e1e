@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_tools.py::test_a_standalone_tool_names_the_declared_install_command","case":"scc 4.0.0","body":"14a65d20214bb871","module":"5b6c78db0ff3cdee","closure":"9a06be785dfbcd74be89f70f791b03bb2e8dcddc","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797785529}

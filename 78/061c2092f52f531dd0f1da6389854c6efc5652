@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/rules/repository/workflows.py","names":["<toplevel>","ACTIONLINT_ERROR","SHELLCHECK_CODE","reported_lines","rule_of","run","stale","step_findings","wanted"]}

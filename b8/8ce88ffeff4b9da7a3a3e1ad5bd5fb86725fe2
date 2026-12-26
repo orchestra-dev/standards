@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_budget.py::test_a_slow_unit_names_its_duration_limit_log_and_repair","case":"lint-check-181-180","body":"1fba6cdba3dc0733","module":"e3b0c44298fc1c14","closure":"111e999f22fd32a065dd4dcea3230285f1cad29b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}

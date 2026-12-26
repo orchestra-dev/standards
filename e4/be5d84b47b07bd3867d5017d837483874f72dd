@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_forks.py::test_tasks_run_in_their_own_processes_keeping_their_lines_together","case":null,"body":"d739d0aa84a5a993","module":"68338f938ab51589","closure":"e83e1b44ffde957ed1d0c5b264a19e96ee638a6b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}

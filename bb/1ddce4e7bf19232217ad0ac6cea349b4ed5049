@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_shell_architecture.py","names":["<toplevel>","PROFILE","findings","test_commands_belong_in_a_process_store_even_when_awaited"]}

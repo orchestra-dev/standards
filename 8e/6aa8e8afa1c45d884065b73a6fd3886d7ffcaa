@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_names_over_a_file_vulture_does_not_read_are_refused","case":"src/package.json","body":"5a15913ca91a867c","module":"f70b602c14b7e62c","closure":"074020ffc14c6a64a92a13ff00bdf2285cbca914","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

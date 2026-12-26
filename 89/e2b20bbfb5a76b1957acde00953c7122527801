@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_a_vulture_line_parses_into_a_finding","case":"a\\\\b.py:2: unused method 'f' (60% confidence)-texts0-found0","body":"8bb2102a7fd4c4e0","module":"bb98e1d57d2d7134","closure":"514417df8e89c275f5fab82cd9fa04d06cf71e54","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

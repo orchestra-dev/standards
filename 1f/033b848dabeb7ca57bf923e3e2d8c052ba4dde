@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_enum_rules.py","names":["<toplevel>","IMPORTS","LANGUAGES","PRODUCT","TARGETED","discriminator_messages","test_a_method_can_reject_an_impossible_pair"]}

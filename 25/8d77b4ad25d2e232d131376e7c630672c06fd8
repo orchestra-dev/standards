@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_mutant_keys.py::test_missing_membership_or_invocation_cannot_supply_an_execution","case":null,"body":"23f0efb933dd1e46","module":"e3b0c44298fc1c14","closure":"a31de69c1d70dfee80935609a8a16d4b7a91658a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

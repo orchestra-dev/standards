@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_direct_io.py::test_std_validates_dynamic_input_and_relative_imports_are_local","case":null,"body":"39e87c5b4ab08ec3","module":"0a33fb6ac7490ad5","closure":"b521c251889e0a753239e0f3314ac467c595a36e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}

@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/drift.py","names":["<toplevel>","CONFIG","PYTHON","PYTHON_STANDARD","RULES_CONFIG","RULES_CORE_CONFIG","RULE_FOLDERS","WEAK","aliases","basedpyright_drift","binds_all","hides","hiding_aliases","layered","parsed","pyproject_drift","python_drift","python_wanted","ruff_drift","shell_contract_drift","unused_drift"]}

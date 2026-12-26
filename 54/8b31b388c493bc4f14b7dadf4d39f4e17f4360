@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_drift.py::test_a_python_project_s_vulture_config_is_drift","case":null,"body":"6c336dc1a9e4c98a","module":"f5dafafdc6c621d1","closure":"161656bb869f52f1592a7ca6088d0db33f789a9a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}
+{"test":"packages/python/tests/test_drift.py::test_a_python_project_s_vulture_config_is_drift","case":null,"body":"6c336dc1a9e4c98a","module":"f5dafafdc6c621d1","closure":"a4faf6b1249cb6c7e91ba4c2fe74cf8233db19f2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

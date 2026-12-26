@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_index_refuses_a_malformed_file","case":"\\x13-has an unknown wire type 3","body":"9ac0a1f6c5e3ce1a","module":"db1ab52fb96f8410","closure":"c9d1d33dea96bb927ec368c5a95f46b83b4a3bb0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

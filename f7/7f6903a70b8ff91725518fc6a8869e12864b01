@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_literal_tag_can_rule_out_a_typed_dict_key_value","case":null,"body":"ae40a7170bf61621","module":"e3b0c44298fc1c14","closure":"4dee0a34125b29318a730a41f03f6c05d45efc95","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

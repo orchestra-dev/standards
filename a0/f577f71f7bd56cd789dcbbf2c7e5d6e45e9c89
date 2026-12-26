@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_an_uncounted_proptest_setting_is_refused_as_drift","case":"\"many\"","body":"4bf08dcc814b92be","module":"ce4e3197e004ce9d","closure":"d42b6176c91e94c3b7056be57d598e038e8da3aa","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

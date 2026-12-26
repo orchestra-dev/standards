@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_runner.py::test_a_check_past_its_budget_fails_with_its_time_and_log","case":null,"body":"407fd12f9335d6e5","module":"17d5ba6844c8b68a","closure":"6628b47ecd93333b9923f367f4f2853dded1d0f2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797846067}
+{"test":"checks/tests/test_runner.py::test_a_check_past_its_budget_fails_with_its_time_and_log","case":null,"body":"407fd12f9335d6e5","module":"17d5ba6844c8b68a","closure":"7024bf46e1eeadcd1bf4b73a99011cae349ff8f8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797813949}

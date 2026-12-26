@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_missing_cli_fails_without_a_retry","case":null,"body":"b3c35ce1d7ccb9fe","module":"c48b3e8bd06b93dc","closure":"61a7c2798fafd4047602cb1c325a2085daee651a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797903701}

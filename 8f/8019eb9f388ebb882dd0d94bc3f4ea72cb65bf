@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_toml_schemas.py","names":["<toplevel>","FILE","MODEL","RULE","SCHEMA","SOURCE","test_allows_a_named_alias_to_keep_its_order","test_leaves_domain_and_unresolved_schemas_alone","test_proves_union_and_project_support","test_reports_a_generic_ordered_toml_scalar_once"]}

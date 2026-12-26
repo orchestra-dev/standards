@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_leaves_other_rules_and_paths","case":"STR002:f-STR002:g-path9","body":"232646eeee910b90","module":"f70b602c14b7e62c","closure":"6415e5fe8bafbf69cd9585772fab8b199019e383","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

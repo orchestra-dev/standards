@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_rewrite_bindings.py","names":["<toplevel>","CHANGED","EXPECTED","FROZEN","FUNCTION","PREAMBLE","TYPING","UNTOUCHED","test_fixes_bind_names_and_leave_collisions_for_review"]}

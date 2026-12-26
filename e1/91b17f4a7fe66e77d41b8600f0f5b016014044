@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/failure_overlap_checker.py","names":["<toplevel>","DIAGNOSTICS","TYPE_INPUTS","analyze_overlays","analyzed","input_paths","location","mapped","positioned","project_overlay","reported","settings","staged"]}

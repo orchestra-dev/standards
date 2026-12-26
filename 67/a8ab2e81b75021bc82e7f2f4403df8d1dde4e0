@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_stale.py","names":["<toplevel>","EXCEPTIONS","GLOB","IMPORTS","IMPORT_FILES","LAYER_RULES","MAIN","MAIN_FILES","PATH","PURITY","audited","lint_result","linted","oxlint_report","test_lint_audit_does_not_use_ignored_or_unparsed_files_as_evidence"]}

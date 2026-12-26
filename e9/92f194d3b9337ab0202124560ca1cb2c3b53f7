@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_structure.py::test_a_wrapper_with_a_reason_to_exist_is_not_reported","case":"def g(x):\\n    return x + 1\\n\\ndef f():\\n    return g()\\n","body":"973506d6093d5550","module":"e0a4e2002b4a9d8a","closure":"bc7134c1d35f749f54afbb0f80b6f9b67791e0f7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

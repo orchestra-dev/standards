@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_blocks.py::test_candidates_keep_other_closure_bodies","case":"x.map(|v| { (#[cfg(flag)] v, v) })","body":"c69bb06c7829258e","module":"e3b0c44298fc1c14","closure":"8cfb007a7bee6cf70219652535e9bf2551ffd6c0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

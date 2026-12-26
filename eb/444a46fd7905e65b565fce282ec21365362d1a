@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_tool_config.py::test_stryker_wraps_a_kept_vitest_config_to_apply_the_property_profile","case":null,"body":"7b86a39de9e8d94f","module":"675ba52fd85fb1ce","closure":"976f43261d869c91f7058b21be0fec3cbaf0df62","opened":"515313289780723d5e40a151e1880faabc9c7da5","noted_at":1797785363}

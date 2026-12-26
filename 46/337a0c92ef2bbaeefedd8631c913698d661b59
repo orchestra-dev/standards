@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_direct_io.py::test_nested_run_recognizes_only_the_std_runner_in_its_own_scope","case":null,"body":"635670702d8563a3","module":"0a33fb6ac7490ad5","closure":"41dace2fc742bf6fc8d21d56d6fd61f64324356f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_markup.py::test_an_absent_attribute_reads_as_empty","case":null,"body":"9c1dda1beed8cfad","module":"b5c0440535ba8087","closure":"71a340053d919877d87fba1665085037a3ea9cb6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

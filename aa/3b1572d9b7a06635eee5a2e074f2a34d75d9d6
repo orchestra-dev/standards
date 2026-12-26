@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_run_steps.py::test_a_step_runs_under_bash_alone","case":"bash -e {0}","body":"6d3075ba3b3fd487","module":"f371e66f2c330a5a","closure":"9b0aa7450fb6ff62980cf03af5bcbfcbb2441e21","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_vector_replacement_cannot_reuse_the_source_spans","case":null,"body":"b56bb25c520687cc","module":"19dac89bfe97279f","closure":"4384f524d7e77bc2721994bb289d457a30bfe08e","opened":"e9268de3c2cb3d5febfe283090ba857cd14f19ed","noted_at":1797992424}

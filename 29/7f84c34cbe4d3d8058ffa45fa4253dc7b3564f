@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_knip.py::test_a_commented_knip_jsonc_is_read_and_a_commented_knip_json_refused","case":null,"body":"2283ddb7372a458b","module":"60a6aaf46b22166f","closure":"ef318b85d2fae1b2288268be087afc9c16952601","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

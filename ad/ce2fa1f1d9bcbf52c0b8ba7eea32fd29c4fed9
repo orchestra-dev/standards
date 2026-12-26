@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_nextest_retries_are_drift","case":"[profile.default]\\nretries = 2\\n","body":"67994d8d0afa0479","module":"ce4e3197e004ce9d","closure":"38af75e23504c6bce7af42a89b2840d74944d31d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

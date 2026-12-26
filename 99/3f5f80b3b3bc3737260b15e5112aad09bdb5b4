@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/clippy.py","names":["<toplevel>","BAN_KEYS","CLIPPY","ClippyBan","ClippyConfig","ClippyScope","KEEP_PLAIN","PLAIN","POINTERS"]}

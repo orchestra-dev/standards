@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_values.py::test_defaults_are_empty","case":null,"body":"3866fa1e927e23c3","module":"0f6c598ee85b4486","symbols":["checks/tests/test_values.py::test_defaults_are_empty","checks/tests/test_values.py::<toplevel>","checks/tests/test_values.py::segments"],"opened":[],"fingerprint":"2c040c7b86618892004395a909ecdc25db7949c2212c4e9d45b55a7b45230759"}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_codec_inputs.py","names":["<toplevel>","CODEC","FILE","IMPORTS","TYPE","WIRE","diagnostics","project","test_wire_reader_requires_tag_dispatch_and_varint_decoding"]}

@@ -1,0 +1,2 @@
+{"test":"packages/typescript/tests/test_policy.py::test_policy_ignores_attributes_outside_rust","case":null,"body":"88105f840d094777","module":"3dbb31c074226757","closure":"8c00b44989d1b343488f1b51032989f491f56892","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}
+{"test":"packages/typescript/tests/test_policy.py::test_policy_ignores_attributes_outside_rust","case":null,"body":"88105f840d094777","module":"3dbb31c074226757","closure":"b1f9af06c6309a406d57abd9514da12ed16baa08","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

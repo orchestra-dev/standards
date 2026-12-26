@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_assertions.py","names":["<toplevel>","PYTEST","UNITTEST","ruff_codes","test_a_plain_assert_that_pytest_rewrites_passes_pt009"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/runtime_inputs.py","names":["<toplevel>","ALLOCATE","COMMANDS","DIRECTORIES","ENVIRONMENT","FOREGROUND","GUIDANCE","LIFETIME","OVERLAY","SCRATCH","command_issue","eligible","findings","inputs","short_scopes","use_parent"]}

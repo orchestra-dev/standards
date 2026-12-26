@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_a_finding_on_the_other_side_keeps_a_broad_exception_live","case":null,"body":"877d5d946ae7ee1b","module":"bb98e1d57d2d7134","closure":"a26c36c9f303019b6474ba6223d1294a2d51f9b7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

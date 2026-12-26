@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tsgolint.py","names":["<toplevel>","CONFIGS","MERGED","ORIGINAL","OVERRIDES","PAYLOAD","ROOT_FILES","given","test_an_overlay_without_a_resolved_root_config_is_refused"]}

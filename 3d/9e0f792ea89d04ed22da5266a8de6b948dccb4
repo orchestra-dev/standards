@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_collection_pipeline.py","names":["<toplevel>","HEADER","PARSE","READ","messages","test_an_async_effect_is_only_an_operation_for_the_effect_collector"]}

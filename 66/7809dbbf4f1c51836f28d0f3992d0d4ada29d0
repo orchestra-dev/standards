@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_tools.py::test_a_missing_tool_s_fix_runs_its_pinned_install","case":null,"body":"867b9d63c1745441","module":"8179a4333b59722b","closure":"fe11a2c2d9d89ae3d3622ed1b1c205f59202a2b5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

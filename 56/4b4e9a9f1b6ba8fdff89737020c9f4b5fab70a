@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/languages/resolved_rules.py","names":["<toplevel>","BOOLEAN_SYNTAX","CURSOR_PROOFS","PARSE_FALLBACK","adjusted","compiler_policy","cursor_loans","cursor_proofs","enforced","kept_syntax","point","with_analysis"]}

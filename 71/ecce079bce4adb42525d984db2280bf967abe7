@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_symbol_skips_local_and_short_symbols","case":"rust-analyzer cargo a","body":"5ba1a58d08d497fe","module":"f6e63aa57485676a","closure":"b0c757f058633a2c7c4d8ab762dfeaa65a3dfc24","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","GREP","SCRIPT","at","attempt","commit","committed","dirtied","git","paths","root","taken_in","test_the_snapshot_holds_what_the_fixture_did","write"]}

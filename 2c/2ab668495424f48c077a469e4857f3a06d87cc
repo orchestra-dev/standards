@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/sources.py","names":["<toplevel>","ATTRIBUTES","BEFORE_ITEM","RUST","RUST_CODE","RUST_COMMENTS","STATEMENTS","UNSAFE","inline_test_modules","is_inline_test_module","named_children","node_text","rust_source","rust_trees"]}

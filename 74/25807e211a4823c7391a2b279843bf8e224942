@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_stale.py","names":["<toplevel>","EXCEPTIONS","GLOB","IMPORTS","IMPORT_FILES","LAYER_RULES","MAIN","MAIN_FILES","PATH","PURITY","audited","lint_result","linted","oxlint_report","test_a_diagnostic_without_a_code_skips_only_its_own_file"]}

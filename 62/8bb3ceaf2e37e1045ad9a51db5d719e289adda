@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_proof.py::test_queue_does_not_run_checks_when_outcome_fetch_fails","case":null,"body":"f3fb481c8a3e8fb1","module":"6c72af1b31277637","closure":"da0c3bba987fbc6e33cf990a6d4f6d616f5dd75d","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797785529}

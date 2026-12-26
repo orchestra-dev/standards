@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_mutmut_coverage.py","names":["<toplevel>","test_dynamic_candidates_keep_indirect_callers_and_prioritize_direct_tests"]}

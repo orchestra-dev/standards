@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_symbol_index.py","names":["<toplevel>","API","FILES","LOOSE","REQUIRED","USE","callers","evaluated","evaluation","fresh_scan","test_interrupted_import_search_cannot_prove_a_clean_caller","visits"]}

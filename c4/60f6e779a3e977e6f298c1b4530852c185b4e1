@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_glob_paths.py","body":"e3b0c44298fc1c14","closure":"0564fe31b82c841297825a9a5824ccb19650a61a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_glob_paths.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_glob_paths.py::<toplevel>","checks/tests/test_glob_paths.py::test_the_glob_filter_lists_project_paths_as_a_case_pattern_does","checks/tests/test_glob_paths.py::test_the_ignored_files_of_a_project_are_named_from_its_folder"],"opened":[]}

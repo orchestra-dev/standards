@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_an_allowed_lint_is_overridden_only_by_a_stricter_later_entry","case":"lints0-drifted0","body":"9b8769a6512b991e","module":"ce4e3197e004ce9d","closure":"ef93ddbfd0df2993d56cda067c6428c5fe2b95b5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

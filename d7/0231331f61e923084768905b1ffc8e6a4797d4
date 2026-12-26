@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_queue_cannot_strip_a_required_audit","case":null,"body":"dc2d3777787383e2","module":"c48b3e8bd06b93dc","closure":"ad3bdcfa7d4ba60a685f388f93d7e9ea6f2aaa01","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900753}

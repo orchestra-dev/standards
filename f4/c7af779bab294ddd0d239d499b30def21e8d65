@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/collection_calls.py","names":["<toplevel>","CONSUMERS","CONVERSION","DEFAULT","FROZEN","GUIDANCE","LIMIT","LOOP","NEXT","SEQUENCES_AND_SETS","SUM","conversion","discarded","findings","first_duplicate","immediate_calls","limited_uses","next_default"]}

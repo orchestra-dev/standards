@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_runner.py::test_a_tree_lease_surrounds_the_running_check","case":"None","body":"a65e0f52baabe797","module":"f38275dcf1b64200","closure":"af3bc58f7269d66ca7836682b679f862f8896710","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}
+{"test":"checks/tests/test_runner.py::test_a_tree_lease_surrounds_the_running_check","case":"None","body":"a65e0f52baabe797","module":"f38275dcf1b64200","closure":"f22a72f1d8c8dac391001bbb3f4b0514c75dc8c8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}

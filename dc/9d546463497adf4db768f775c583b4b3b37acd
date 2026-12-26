@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/untyped_adapters.py","names":["<toplevel>","ADVICE","ANNOTATED","BARE_TYPES","DECODERS","MSGSPEC","TYPE_ADAPTERS","bindings","imported_names","issues","qualified","schema_of","untyped","untyped_calls"]}

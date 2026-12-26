@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_budget.py::test_a_batch_time_is_never_charged_to_each_unit","case":null,"body":"a68772d933b8076a","module":"e3b0c44298fc1c14","closure":"89997befaf60e419cbf5ed7670699972b617a6b1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}

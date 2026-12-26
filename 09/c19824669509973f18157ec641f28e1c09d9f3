@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_ast_grep.py::test_a_rule_reports_once_it_reaches_its_count_in_one_file","case":null,"body":"35571cd30d546f9b","module":"dd0256bc677819c0","closure":"0109c03734db230b412a98418ac49a63f9c3f09b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

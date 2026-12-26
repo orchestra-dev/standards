@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_tools.py::test_shipped_budgets_require_positive_integers","case":"fast = \"5\"","body":"2f9befc52250e327","module":"5b6c78db0ff3cdee","closure":"29dee8d1b04754328c2f913a4cdd360b33190614","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797785529}
+{"test":"checks/tests/test_tools.py::test_shipped_budgets_require_positive_integers","case":"fast = \"5\"","body":"2f9befc52250e327","module":"5b6c78db0ff3cdee","closure":"9ef8a5fc1a43d59333b8449a5eb8708b39e7f788","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797808951}

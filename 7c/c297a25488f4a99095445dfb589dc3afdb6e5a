@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","assert_agrees_with_git","ignored_in_project","names","oracle","records","root","shebangs","taken_in","test_an_unmerged_path_keeps_its_three_sides_in_the_index"]}

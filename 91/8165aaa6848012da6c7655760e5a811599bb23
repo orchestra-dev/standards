@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_doctest_guard.py","names":["<toplevel>","CANDIDATES","MANIFEST","ROOT","SOURCE","test_active_cargo_target_must_agree","test_all_compiler_roots_agree","test_duplicate_canonical_target_root","test_manifest_and_first_line","test_manifest_cannot_replace_cargo_proof","test_only_the_proven_scanner_row_is_filtered","test_stale_worktree"]}

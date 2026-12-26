@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_vulture_stale_broad_entries_require_a_completed_scope","case":null,"body":"4d21661762b5d72a","module":"bb98e1d57d2d7134","closure":"c71941684a68cb9c4af1a6328483e4651024856c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

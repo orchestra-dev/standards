@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_syntax.py::test_disallowed_type_imports_and_qualified_constructors","case":null,"body":"a3507b2c3b12c515","module":"69b001b4402948f5","closure":"27932ab8030dcfb358c8f6dcda7547792e8b1202","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_package_json.py","names":["<toplevel>","test_a_manifest_reads_workspace_packages_and_its_layer"]}

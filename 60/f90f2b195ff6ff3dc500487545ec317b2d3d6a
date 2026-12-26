@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/cargo_commands.py","names":["<toplevel>","LIBRARY","MUTANTS_PROFILE","MUTATED","NEXTEST","PROPTEST","PROPTEST_ALGORITHM","PROPTEST_EXPLORE","PROPTEST_GATE","PROPTEST_PERSISTENCE","PROPTEST_SEED","SOURCES","install_fix","library_file","mutants_flags","mutation_options","program_of","sources_below","wraps_sccache"]}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_baselines.py","names":["<toplevel>","BOUNDARY","DECLARED","EXCEPTION","PASSAGE","RATIONALE","REPLAY","SHOT","WITNESS","commit","github_event","test_verify_uses_the_merge_group_base_instead_of_the_first_parent"]}

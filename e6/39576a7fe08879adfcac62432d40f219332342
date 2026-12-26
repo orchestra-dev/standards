@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/rules/repository/policy.py","names":["<toplevel>","DEBUG_TAG","EXCEPTIONS_PATH","debug_tag_issues","debug_tags","definition_files","exceptions_of","ignored","is_source","parsed_whole","project_paths","run","shared_path","snapshot_of","stale_drift","wanted"]}

@@ -1,0 +1,2 @@
+{"test":"packages/typescript/tests/test_drift.py::test_a_malformed_override_glob_is_refused","case":null,"body":"500d7b1a7830c889","module":"3e96be81020ddd74","closure":"0c8b592d7362b3505363bbe8dfa5d07659614b2c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}
+{"test":"packages/typescript/tests/test_drift.py::test_a_malformed_override_glob_is_refused","case":null,"body":"500d7b1a7830c889","module":"3e96be81020ddd74","closure":"d583fcb994eb56c073e7281f818c979f5d773fc4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_ast_grep.py::test_each_rule_reads_its_case_and_the_files_its_config_shares","case":null,"body":"a3572dcce5569ec6","module":"dd0256bc677819c0","closure":"64225fe11fc49223ce570d00de4f016c68a3bfe0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

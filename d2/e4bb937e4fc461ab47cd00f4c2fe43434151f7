@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_cli.py","names":["<toplevel>","FORMAT","KNOWN","LAST_RAN","PARTS","TIDY","WAITS","part_of","run_in_temp","test_a_run_removes_its_temp_and_keeps_its_logs"]}

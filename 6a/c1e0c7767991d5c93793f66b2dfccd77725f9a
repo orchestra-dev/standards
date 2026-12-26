@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_covers_its_rule_in_matching_paths","case":"PUR001:attrs-PUR001:attrs.x-path4","body":"c893d011fdac03ed","module":"f70b602c14b7e62c","closure":"ff27318f79f55c51aba62076a51f9c1a6089e47f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

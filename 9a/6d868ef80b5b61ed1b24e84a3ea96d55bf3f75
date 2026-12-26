@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_lint_missing_from_the_project","case":null,"body":"ad8b0ad9c9126d5d","module":"ce4e3197e004ce9d","closure":"4869bc43d10dbbd4f79572b642724c2ece76dfbc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}
+{"test":"packages/rust/tests/test_drift.py::test_rust_lint_missing_from_the_project","case":null,"body":"ad8b0ad9c9126d5d","module":"ce4e3197e004ce9d","closure":"92fa34a194814e428ed86fe1dc0243a3c4b069b6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898474}

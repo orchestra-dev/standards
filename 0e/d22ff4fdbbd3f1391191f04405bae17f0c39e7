@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_single_argument.py","names":["<toplevel>","DEFINITION","test_required_or_unproven_spellings_are_left_alone","test_the_same_single_parameter_prefers_a_positional_argument"]}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_inventory_cli.py::test_inventory_accepts_a_job_cap_and_deduplicates_selected_rules","case":null,"body":"b2095760c65aeedf","module":"e3b0c44298fc1c14","closure":"6d6c453fc3498c88e3529b7947c1fc4332ec19b0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797849262}

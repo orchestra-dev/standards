@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_drift.py","names":["<toplevel>","PYTHON_STANDARDS","STANDARD_PYPROJECT","WEAK_PYPROJECT","alias_drift","alias_issue","drifted","snapshot","test_a_redundant_alias_in_a_package_s_init_is_drift"]}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt","case":"None","body":"f2bd5024e53f447e","module":"c48b3e8bd06b93dc","closure":"3fed3eda8038ef33d19cfe81b273e1cd3b95ef73","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797949675}

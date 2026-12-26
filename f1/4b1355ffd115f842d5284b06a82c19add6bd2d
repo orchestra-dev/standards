@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/module_reach.py","names":["<toplevel>","BUILTIN_LOOKALIKES","LIVE_SLOTS","bound_names","clashing","import_findings","import_prefixes","module_findings","module_names","module_reached","package_of","plain_modules","prefixes","reach","reached_module","reaches"]}

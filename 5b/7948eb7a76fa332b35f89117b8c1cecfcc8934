@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_doc_symbols.py::test_an_unreadable_dependency_prevents_a_reusable_key","case":"def parse(:","body":"a9744e7d2561cbff","module":"59967e1393987d51","closure":"0c0ec496ff4f41ed3938938beeb539970b4571e6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

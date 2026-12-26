@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_record_fields.py","names":["<toplevel>","IMPORTS","NO_DECORATORS","diagnoses","test_resolving_imported_records_and_recursive_aliases"]}

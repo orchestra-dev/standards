@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_unused_sweep_includes_plugin_source_when_classifying_hooks","case":null,"body":"faf72aba35550062","module":"bb98e1d57d2d7134","closure":"583bd85e7dd6cca9889783c788a824f84eb5be97","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

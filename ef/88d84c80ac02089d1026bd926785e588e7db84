@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_copy_policy_keeps_other_lint","case":"tests/test_api.py-None","body":"2797c4916e1b06df","module":"0b37393ec766c51f","closure":"8238553a65a19a921e06612a8537e7410ccaa9bb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

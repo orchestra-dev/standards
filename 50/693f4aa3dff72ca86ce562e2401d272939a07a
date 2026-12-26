@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_closed_setting_does_not_decide_an_independent_override","case":"def schedule(plan: BuildContext): return submit(plan)","body":"563c2ffcc8ea4c00","module":"e3b0c44298fc1c14","closure":"8278141fe6b8184f99c7326586023bed3fdd7089","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

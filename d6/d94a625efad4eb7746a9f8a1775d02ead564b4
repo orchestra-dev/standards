@@ -1,0 +1,1 @@
+{"path":"packages/typescript/src/standards_typescript/rules/staleness.py","names":["<toplevel>","Audit","Diagnostic","IMPORT","LintAudit","LintReport","LintRule","RESTRICTED","RULE"]}

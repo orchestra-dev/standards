@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_mutmut.py::test_a_functions_mutants_are_named_by_its_module_and_qualname","case":"path1-Box.put-app.core.x\\u01c1Box\\u01c1put__mutmut_","body":"fbb7119978ca6270","module":"b1d6ab7012ff7cc3","closure":"03947aec5e0286f23cbe5dfb2367b731528740dd","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

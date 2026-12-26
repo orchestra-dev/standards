@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_exceptions.py","names":["<toplevel>","CATALOGS","NEEDS","UNUSED_RULES","parse_entry","test_parse_entry_reports_a_path_that_is_no_glob"]}

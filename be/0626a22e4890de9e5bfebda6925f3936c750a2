@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_unused_public.py::test_findings_report_an_unread_rustdoc_format","case":"a-path0","body":"36e36f8ce7d02177","module":"22d09bc5c59ab433","closure":"4f8ce852fa5b97e768012dde37e6088994d5fc07","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

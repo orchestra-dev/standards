@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_stale.py::test_each_definition_scores_the_mutants_inside_it","case":null,"body":"aa4167d82e5b2d40","module":"e3b0c44298fc1c14","closure":"268304ad28569f8a4b69752ffddb429e18dbbaa9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797813789}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_guard_relates_the_choice_to_a_field_on_that_record","case":"if row.stage is Phase.DONE and row.text is None: raise ValueError()-stage-text","body":"be6fd4ca472d2843","module":"e3b0c44298fc1c14","closure":"fbe9b869fb58e8d11043d5e771b66c7c2ade1029","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

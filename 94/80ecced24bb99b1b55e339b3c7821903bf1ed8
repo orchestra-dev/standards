@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_outcome_publication.py::test_only_the_unaffected_observation_stays_local_after_an_edit","case":"dirty","body":"0ed2a3e8a2f23553","module":"9587d089e352fb9c","closure":"c99976b9449780580db16f1db7dd2bf96d6b810a","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797900753}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_tools.py::test_common_budgets_are_read_from_the_shipped_policy","case":null,"body":"3a0bd3606dc5422b","module":"5b6c78db0ff3cdee","closure":"16d73c32855679790d5789c3ce437efe498eae01","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797785529}
+{"test":"checks/tests/test_tools.py::test_common_budgets_are_read_from_the_shipped_policy","case":null,"body":"3a0bd3606dc5422b","module":"5b6c78db0ff3cdee","closure":"ba4a2bdcd095d05f70dbe5db825e96c15847ffb4","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797808951}

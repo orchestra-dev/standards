@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics","case":"1-gh: Forbidden (HTTP 403)-HTTP 403","body":"76d676cc35b05de1","module":"29040e1032852537","closure":"f09f979944dfbf47eb366608f1fd3f177a5bf586","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898577}

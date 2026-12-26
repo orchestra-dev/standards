@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_bool_rules.py","names":["<toplevel>","test_bool_fields_and_parameters","test_ruff_exempts_only_std_boolean_payload_sites","test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload","test_shell_typed_dicts_keep_external_boolean_fields"]}

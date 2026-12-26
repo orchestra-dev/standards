@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","assert_agrees_with_git","at","head_of","ignored_in_project","names","oracle","paths","records","root","shebangs","taken_in","test_an_untracked_repository_is_staged_as_a_link_to_its_commit"]}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_queue_tools.py","names":["<toplevel>","test_the_queue_reads_versions_and_install_templates_from_the_pins","test_the_queue_rejects_unrecognised_install_commands"]}

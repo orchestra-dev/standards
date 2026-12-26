@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_format.py::test_a_hidden_or_installed_member_leaves_no_scopes","case":"node_modules","body":"0e41cd4629520898","module":"ca66e6efe652a21c","closure":"6adb240f390d03b51b0932a148e4fa2ae22f3023","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

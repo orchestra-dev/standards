@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_enum_rules.py","names":["<toplevel>","IMPORTS","LANGUAGES","test_only_records_with_a_discriminator_and_nullable_fields_are_found"]}

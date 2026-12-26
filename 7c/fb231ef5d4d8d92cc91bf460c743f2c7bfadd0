@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_project_without_config_has_no_drift","case":null,"body":"6b012bbec9068103","module":"ce4e3197e004ce9d","closure":"06c64dc96e30c350dae383c40934852d1e9f9f27","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898474}
+{"test":"packages/rust/tests/test_drift.py::test_rust_project_without_config_has_no_drift","case":null,"body":"6b012bbec9068103","module":"ce4e3197e004ce9d","closure":"21ceec5a2203acfd7b658bcf92d3d0dc2afcfa0f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

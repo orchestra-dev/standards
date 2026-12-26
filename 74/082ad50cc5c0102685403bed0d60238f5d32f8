@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_a_command_check_runs_on_the_plain_path_without_a_pinned_python","case":null,"body":"03144af3056cbf28","module":"22422e178dfeba0a","closure":"68890ad9f5055e059d401aea1a0c7fcc59b97826","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

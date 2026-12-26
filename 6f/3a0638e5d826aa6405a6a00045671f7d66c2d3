@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_policy.py","names":["<toplevel>","NEEDS","STALE","STD","UNKNOWN","UNTRACKED","test_clean_source_reports_its_stale_policy_exception"]}

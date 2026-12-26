@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_decoding.py::test_yaml_decodes_into_the_declared_type_or_reports_no_content","case":null,"body":"aeb0eaa82375f36c","module":"e3b0c44298fc1c14","closure":"4632b66dee72c8d70f4144814914a0b9506161b0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797846067}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_git_revisions.py::test_a_revision_resolves_to_its_commit","case":null,"body":"9645fed74c6e6b75","module":"e3b0c44298fc1c14","closure":"06cf261f13ab19a2956d22fb0fb34369b69b21b3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}
+{"test":"checks/tests/test_git_revisions.py::test_a_revision_resolves_to_its_commit","case":null,"body":"9645fed74c6e6b75","module":"e3b0c44298fc1c14","closure":"c21b958848cfc446620f72c822c69f4e2f761721","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}

@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_sources.py::test_is_source","case":"a.ts-True","body":"55dfc4553fba3d28","module":"89c164895ca44671","symbols":["packages/typescript/tests/test_sources.py::test_is_source","packages/typescript/tests/test_sources.py::<toplevel>"],"opened":[],"fingerprint":"3245209cacd357de2f5fa704404f1d7d621ec3ddd343bcb8c79442103e6783a2"}

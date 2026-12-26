@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_module_reach.py::test_a_name_imported_by_itself_or_from_a_dependency_passes","case":"from housestyle.shell import names\\n\\nnames.CHECKERS\\n","body":"e168d1a9f4e39d4c","module":"92efd1b07589c9b8","closure":"659bb9775af815dc6f61f4449d7b492b6c8ed96d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

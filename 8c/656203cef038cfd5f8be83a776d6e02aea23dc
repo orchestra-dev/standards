@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/codec_inputs.py","names":["<toplevel>","CONTINUATION","CUSTOM","GUIDANCE","MESSAGE","PAYLOAD","PROTOBUF_GUIDE","YAML_GUIDE","YAML_LOADERS","YAML_SAFE","complete_input","fresh_parse","generated","neighbours","parsed_message","protobuf","wire_readers"]}

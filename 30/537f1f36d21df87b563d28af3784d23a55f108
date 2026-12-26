@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_cargo_cannot_force_a_shared_proptest_setting","case":"file1-PROPTEST_CASES","body":"3657dd374a3751ff","module":"ce4e3197e004ce9d","closure":"7fa82d808612acebe04d3329ee2443b398433584","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

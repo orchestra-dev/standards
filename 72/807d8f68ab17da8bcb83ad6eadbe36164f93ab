@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_runner.py::test_an_untracked_exception_excuses_no_staged_finding","case":null,"body":"d27729df08e69afe","module":"22422e178dfeba0a","closure":"09a63a272c965a7bfa8c32a5b1681a819c3073fe","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}
+{"test":"checks/tests/test_runner.py::test_an_untracked_exception_excuses_no_staged_finding","case":null,"body":"d27729df08e69afe","module":"22422e178dfeba0a","closure":"be7b239de90f6cfdcb0474ece897cc4a7435fa6b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

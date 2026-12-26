@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_outcome_plan.py::test_outcome_plan_refuses_a_different_tree","case":"wrong-commit","body":"9bd29af595592c8c","module":"a951dff7e1bc4c06","closure":"c25f79c2d1319a8a1af317f0ae12adc20a7dc4ac","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

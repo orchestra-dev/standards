@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_rule_behaviour.py::test_a_local_import_respects_the_targets_nearest_package","case":null,"body":"64305112dff5b12b","module":"912ad11f54acf9e6","closure":"df3140678cb8819f5125f01bae3f75a28ccd9035","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

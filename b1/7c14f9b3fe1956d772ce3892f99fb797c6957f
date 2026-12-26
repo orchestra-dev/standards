@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_retry_loops.py","names":["<toplevel>","BOUNDED","POLL","WRITE","messages","test_obsolete_repetition_requires_a_known_effect"]}

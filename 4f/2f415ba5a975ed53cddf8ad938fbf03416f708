@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_mutmut_coverage.py::test_dynamic_candidates_keep_indirect_callers_and_prioritize_direct_tests","case":null,"body":"d05e663a9b729c90","module":"e3b0c44298fc1c14","closure":"175fc28eca70c0ba7bf7c747e048428332ac414c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

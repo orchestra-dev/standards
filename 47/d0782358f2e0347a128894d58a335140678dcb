@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","test_outside_a_git_worktree_there_is_no_snapshot"]}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/rustdoc.py","names":["<toplevel>","AsyncItem","Crate","DocumentedItem","ExplicitImplementation","FORMATS","FunctionPointer","GeneratedImplementation","ItemId","RUSTDOC_DOCUMENT","RUSTDOC_ENVELOPE","Reference","RustdocDocument","RustdocEnvelope","SynchronousItem","TraitBound","TraitObject","UnsupportedFormat"]}

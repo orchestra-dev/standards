@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/base/schema.py","names":["<toplevel>","ABSENT","EMPTY_MAPPING","FrozenToml","FrozenTomlValue","JSON_TABLE","TomlScalar"]}

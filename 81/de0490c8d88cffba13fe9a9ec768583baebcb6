@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_python_source.py","body":"e3b0c44298fc1c14","closure":"84b4178ab014d15fdf559671dea15fda7ff0738d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_python_source.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_python_source.py::<toplevel>","packages/python/tests/test_python_source.py::test_dotted_names_only_plain_attribute_chains","packages/python/tests/test_python_source.py::test_name_of_names_the_called_or_last_attribute"],"opened":[]}

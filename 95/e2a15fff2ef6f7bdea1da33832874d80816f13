@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_banned.py::test_a_rule_at_its_file_count_reports_each_finding","case":null,"body":"1594389fa325218f","module":"a9a4de878def7953","closure":"26cd1795c31e4380fdfa26367c5843c4b1b4c612","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

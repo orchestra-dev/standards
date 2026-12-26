@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner_telemetry.py::test_only_measured_functions_emit_scope_timings","case":null,"body":"79e55bbf890ee8e7","module":"e3b0c44298fc1c14","closure":"ef7d9f98c34035ae8e78a8eeb78470916bbf969a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798074794}

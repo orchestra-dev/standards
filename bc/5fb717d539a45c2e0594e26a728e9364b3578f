@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_schemas.py::test_the_core_knows_every_schema_it_declares_but_package_json","case":null,"body":"7332238e5e3c6028","module":"1bcdc0cc314d6160","closure":"66352e68adeb289e390f6b2c54d1d343142cf574","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

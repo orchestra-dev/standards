@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_part_coverage.py","names":["<toplevel>","ADVICE","ISSUE","STALE","test_an_excepted_source_is_no_finding_and_an_unmatched_entry_is_stale","test_an_uncovered_source_is_a_parts_finding_at_its_path","test_the_root_part_covers_its_language_everywhere"]}

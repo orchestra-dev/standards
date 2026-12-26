@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_symbol_index.py","names":["<toplevel>","API","FILES","LOOSE","REQUIRED","USE","evaluated","evaluation","fresh_scan","test_reuse_rebuilds_file_roles_and_checks_every_selected_path","visits"]}

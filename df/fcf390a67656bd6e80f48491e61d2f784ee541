@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_selection.py","names":["<toplevel>","COMMIT","CONTEXT","CRATE","ROOT","TRUE","VERIFY","check","command_check","passes","planned","project","ran","result","results","supplied","test_verifying_reports_each_unit_without_a_recorded_pass_as_unproven","unit"]}

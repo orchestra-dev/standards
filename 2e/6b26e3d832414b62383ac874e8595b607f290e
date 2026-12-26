@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_syntax.py::test_every_record_format_crate_is_checked_and_others_are_not","case":null,"body":"a6fca0e5311194c2","module":"69b001b4402948f5","closure":"c5439c42251b849aeb345c47fa6c54a5cf404ec7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

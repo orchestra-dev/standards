@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_stale.py::test_ruff_live_selectors_and_stale_entries_follow_checked_paths","case":null,"body":"610487f2131406ba","module":"e3b0c44298fc1c14","closure":"1d2ef11c0909f68aa04d65586c137434a1579a13","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_symbol_skips_local_and_short_symbols","case":"local 4","body":"5ba1a58d08d497fe","module":"db1ab52fb96f8410","closure":"0a139e58fff8a2832e8e0bdee075c692929aa599","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

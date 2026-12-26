@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_tsgolint.py::test_an_overlay_without_root_files_leaves_the_resolved_config_unread","case":null,"body":"4b22d82d381d2d1e","module":"9239e50febdffd92","closure":"e56fb04d61a42d2aca874ed6c5be4009ec25cb23","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

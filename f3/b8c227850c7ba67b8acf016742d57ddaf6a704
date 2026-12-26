@@ -1,0 +1,2 @@
+{"path":"packages/rust/tests/test_policy_cases.py","body":"e3b0c44298fc1c14","closure":"da042a1d91327d13e817f868e77f3bf223caf238","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}
+{"path":"packages/rust/tests/test_policy_cases.py","body":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_policy_cases.py::<toplevel>","packages/rust/tests/test_policy_cases.py::test_policy_finds_what_the_case_expects"],"opened":[]}

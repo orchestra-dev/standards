@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_covers_its_rule_in_matching_paths","case":"STR002:Class.method-STR002:Class.method-path8","body":"c893d011fdac03ed","module":"f70b602c14b7e62c","closure":"84d2de9175bcb2f88fbefccc2cf40ad2133c5e93","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

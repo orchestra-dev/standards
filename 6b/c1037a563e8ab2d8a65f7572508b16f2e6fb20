@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/rewrite_bindings.py","names":["<toplevel>","COLLECTION","CONSTRUCTORS","CONVERTS","DECLARATIONS","Plan.target","REQUIRES","SEQUENCES","TARGETS","TUPLES","TYPING","binding","bindings","conversions","future_or_string","header_row","offset","plan","reserved","top_import"]}

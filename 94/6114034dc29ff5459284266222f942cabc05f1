@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_ruff_stale.py","body":"e3b0c44298fc1c14","closure":"404558a5bda633f9b47c9c6d04c4885e6cab08e8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_ruff_stale.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_ruff_stale.py::<toplevel>","packages/python/tests/test_ruff_stale.py::test_ruff_live_selectors_and_stale_entries_follow_checked_paths","packages/python/tests/test_ruff_stale.py::test_ruff_skips_entries_over_a_file_it_could_not_parse"],"opened":[]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_ruff_policy.py","names":["<toplevel>","BANNED","BRIDGE","CORE_INPUT","SCHEMA","SECURITY","SHELL","SOURCE","YAML_API","YAML_MODULE","test_yaml_schema_guidance_stays_with_one_existing_diagnostic","yaml_diagnostics"]}

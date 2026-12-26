@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_architecture.py","names":["<toplevel>","test_a_broken_source_link_is_reported_before_trying_another_root","test_architecture_draws_importer_to_imported_and_collapses_core","test_architecture_reports_a_sources_syntax_error","test_architecture_requires_a_valid_root_package"]}

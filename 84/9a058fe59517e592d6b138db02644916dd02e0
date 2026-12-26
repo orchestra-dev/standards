@@ -1,0 +1,1 @@
+{"paths":["checks/src/checks/jscpd.json","packages/rust/src/standards_rust/config/Cargo.fragment.toml","packages/rust/src/standards_rust/config/clippy.toml","packages/rust/src/standards_rust/config/rustfmt.toml"]}

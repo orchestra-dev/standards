@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/base/globs.py","names":["<toplevel>","ANY_DEPTH","Glob.__str__","Glob.matches","RELATIVE","SEPARATOR","declared_glob","glob_part","parse_glob","refusal","written"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_python_commands.py","names":["<toplevel>","test_import_linter_without_a_lock_runs_the_pinned_tool"]}

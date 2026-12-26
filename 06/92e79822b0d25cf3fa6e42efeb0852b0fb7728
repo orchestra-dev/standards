@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_index_reads_unpacked_ranges_skips_fixed_fields_and_fills_gaps","case":"\\n\\x08metadata\\x12\\x02\\x12\\x00-expected1","body":"d79181405cf95e2f","module":"f6e63aa57485676a","closure":"af64fa43c452f8335bbd90d992c8c0a39a942499","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

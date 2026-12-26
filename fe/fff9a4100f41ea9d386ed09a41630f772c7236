@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_rule_behaviour.py","names":["<toplevel>","CASING","CORE_MANIFEST","NAMED_HELPER","finding_line","lines_naming","outcome","passes","shown","test_a_component_with_an_effect_hook_or_a_browser_global_fails_lint"]}

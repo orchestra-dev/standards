@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cargo.py::test_a_package_is_publication_unless_its_registries_are_empty","case":"None-Publication.PUBLISHABLE","body":"b416d3fd8964859b","module":"e7e4aec227a4f85c","closure":"b833994e5a9819614a5db3753cb1f6a9f7cba9d9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

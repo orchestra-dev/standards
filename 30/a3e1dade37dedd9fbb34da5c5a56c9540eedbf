@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_enum_rules.py","names":["<toplevel>","IMPORTS","LANGUAGES","PRODUCT","TARGETED","discriminator_messages","test_a_guard_relates_the_choice_to_a_field_on_that_record"]}

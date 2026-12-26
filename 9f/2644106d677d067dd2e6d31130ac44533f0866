@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_banned.py::test_an_exception_drops_the_findings_of_its_rule_in_its_paths","case":null,"body":"1ca21f6791b7156c","module":"a9a4de878def7953","closure":"487ef21009d01a7e1238387f9e7dbe0dd8b652de","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

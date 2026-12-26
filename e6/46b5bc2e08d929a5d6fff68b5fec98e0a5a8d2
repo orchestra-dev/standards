@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_process.py::test_a_logged_command_writes_both_streams_to_its_log","case":null,"body":"9101b0886c7c187a","module":"e3b0c44298fc1c14","closure":"678c1dcdf519dba11d627a9104c0763c6b0acbc7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797816898}

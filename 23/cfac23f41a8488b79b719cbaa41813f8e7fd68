@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_outcome_publication.py","names":["<toplevel>","CHECKS","KNOWN","MAIN","PARTS","PART_COUNT","REFUSED","REJECTED","SCOPE","checks_at","fixture_at","staged_here","test_ineligible_runs_keep_observations_in_their_original_revision"]}

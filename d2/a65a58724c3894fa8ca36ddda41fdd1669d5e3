@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_temp.py::test_a_sweep_removes_only_the_day_old_roots_of_gone_runs","case":null,"body":"afd0a9db0dfd8b90","module":"8cb101b32853928d","closure":"67bd6543529ac24ba5f435e0626065dbc50640b4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797816898}
+{"test":"checks/tests/test_temp.py::test_a_sweep_removes_only_the_day_old_roots_of_gone_runs","case":null,"body":"afd0a9db0dfd8b90","module":"8cb101b32853928d","closure":"d068ed7d5e2d1c9f0d0ce9e3ed88efd832d2be06","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

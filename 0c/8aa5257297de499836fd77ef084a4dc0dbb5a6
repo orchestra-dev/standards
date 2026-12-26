@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_architecture.py::test_architecture_requires_a_valid_root_package","case":null,"body":"3b6bb8b045b70842","module":"e3b0c44298fc1c14","closure":"e454a5adb45f6c6bb87f1d6ac885b3f80566b4a1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797989910}
+{"test":"checks/tests/test_architecture.py::test_architecture_requires_a_valid_root_package","case":null,"body":"3b6bb8b045b70842","module":"e3b0c44298fc1c14","closure":"efb283675fb6f4e56e58e566cd25f8369b511290","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898577}

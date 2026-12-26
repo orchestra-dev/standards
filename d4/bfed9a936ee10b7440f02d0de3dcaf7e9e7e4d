@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_drift.py::test_oxlint_validate_fails_a_config_that_extends_no_standard","case":null,"body":"56c005c4fd86a8c9","module":"3e96be81020ddd74","closure":"0f266b9ceff88cd837a5c70026b8f036db1e948b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

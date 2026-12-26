@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_unused_public.py::test_run_honours_exceptions_and_reports_stale_ones","case":null,"body":"f5fb7c05d881af84","module":"22d09bc5c59ab433","closure":"66922c45508be45f85a6754ee2f2a1268b2d7a72","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

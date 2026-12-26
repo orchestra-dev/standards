@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_direct_io.py::test_only_std_imports_validation_implementations","case":"from pydantic.v1 import Field as option-path0","body":"bd1b00efb275c0ed","module":"0a33fb6ac7490ad5","closure":"7fb99a04ed310f797347498ab9cdf195fe1e4254","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}

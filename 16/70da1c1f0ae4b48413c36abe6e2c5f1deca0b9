@@ -1,0 +1,1 @@
+{"test":"packages/testkit/tests/test_cases.py::test_a_failing_case_expects_a_finding_of_its_own_rule","case":null,"body":"a24fc90c11d836e4","module":"b410594989fdd060","closure":"6ff70aef9f5768fdbaac96d408e8dcdb75b629a9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785180}

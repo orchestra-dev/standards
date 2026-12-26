@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner_records.py::test_measured_functions_keep_their_verdict_and_still_require_an_audit","case":null,"body":"3fe39e3e8d71dec3","module":"e3b0c44298fc1c14","closure":"386bab3d51c45b8fb578aa1ec9085dfe4bee8ae1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798074794}

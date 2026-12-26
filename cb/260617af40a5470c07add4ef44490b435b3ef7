@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_attribution.py","names":["<toplevel>","EVERY","METADATA","NEXTEST","ROOT","ROOTED","SELECTED","STALE","attributed","evidence","test_a_package_that_cannot_be_documented_fails_with_its_dependents"]}

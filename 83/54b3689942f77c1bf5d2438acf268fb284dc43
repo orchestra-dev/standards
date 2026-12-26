@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_rust_language.py::test_rules_fails_when_ast_grep_errs","case":null,"body":"181bfe9866bd86b1","module":"272f4a41c0cc0a69","closure":"86a1aba186462544007d1a92bdfe83e219b96b35","opened":"48b003cf9a3de23bc85b17c82962083183d5a9fb","noted_at":1797801661}
+{"test":"packages/rust/tests/test_rust_language.py::test_rules_fails_when_ast_grep_errs","case":null,"body":"181bfe9866bd86b1","module":"272f4a41c0cc0a69","closure":"d10eef49607b0ad7a8810f045759a4f489572094","opened":"48b003cf9a3de23bc85b17c82962083183d5a9fb","noted_at":1797785337}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_symbol_reads_an_implementation","case":"lib/impl#[XmlNode][Speak]speak().-speak-implementation0","body":"8ea2e62793179acb","module":"db1ab52fb96f8410","closure":"0af9e995305629cedb0d3a860051215cd6501182","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

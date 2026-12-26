@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_blocks.py::test_candidates_keep_unreadable_files","case":"// \\xff","body":"49f8f09381a7d077","module":"e3b0c44298fc1c14","closure":"5f4662aa451adc2a7312090b87174c4b25674162","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

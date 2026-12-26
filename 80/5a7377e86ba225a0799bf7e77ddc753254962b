@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_cargo_commands.py","names":["<toplevel>","CARGO","CONFIG","test_sccache_wraps_only_a_plain_build"]}

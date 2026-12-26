@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_a_nested_parts_pass_cannot_cover_the_repository_root","case":null,"body":"ba74b529d6de997a","module":"22422e178dfeba0a","closure":"7ff3ca50641f90c5926777e5807df3a9bc58fe54","opened":"484c7daa0e333cc7d81354e48f7af840ffc3f2ec","noted_at":1797799821}

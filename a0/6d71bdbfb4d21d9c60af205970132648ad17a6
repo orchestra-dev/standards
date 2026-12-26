@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_inventory.py::test_wrong_compiler_cannot_emit_a_clean_summary","case":null,"body":"4a6a3f8e479db44e","module":"e3b0c44298fc1c14","closure":"d3c7277503453a45fe0f9cb8c1792f113a95d011","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798068378}
+{"test":"packages/rust/tests/test_inventory.py::test_wrong_compiler_cannot_emit_a_clean_summary","case":null,"body":"4a6a3f8e479db44e","module":"e3b0c44298fc1c14","closure":"dbc8198725147be3bef998fac05fea9acba4e778","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797849262}

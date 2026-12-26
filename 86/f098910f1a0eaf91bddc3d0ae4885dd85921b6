@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_completed_checks_keep_their_timing_and_reusable_pass","case":"mutation","body":"d4926b351f19b1db","module":"f38275dcf1b64200","closure":"3b9a53619dbd338fcdb6cd2c15cc4e034aaa03c6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798074794}

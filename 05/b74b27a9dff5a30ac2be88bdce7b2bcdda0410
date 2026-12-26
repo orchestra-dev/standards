@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_queue_retention.py","names":["<toplevel>","HEAD","KEY","PACKAGE","PLAN","PLANNED","PROJECT","PROOF","RUN","VALID","canonical","responses","test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt","write_plan"]}

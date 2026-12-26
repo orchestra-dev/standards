@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tool_output.py","names":["<toplevel>","BARE","DIAGNOSTIC","ROW","diagnostic","test_an_oxlint_diagnostic_becomes_a_finding_and_a_line"]}

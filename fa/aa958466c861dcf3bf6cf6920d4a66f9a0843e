@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_vendor_calls.py","names":["<toplevel>","CORE","PYPROJECT","SHELL","reported","test_only_the_decorated_body_handles_the_vendor_failure"]}

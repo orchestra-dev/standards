@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_purity.py","names":["<toplevel>","API","ASYNC","CORE_SOURCE","IMPURE","ONLY_DATA","PYPROJECT","checked","findings","imported_modules","test_a_module_exception_covers_the_module_and_its_submodules"]}

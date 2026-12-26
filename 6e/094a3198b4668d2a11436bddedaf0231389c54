@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_banned.py","names":["<toplevel>","GUARD","MESSAGE","SENTINEL","STORE","banned_run","test_each_restricted_name_in_a_grouped_import_gets_its_own_finding"]}

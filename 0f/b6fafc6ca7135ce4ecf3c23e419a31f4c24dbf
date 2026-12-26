@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_tools.py","names":["<toplevel>","KNIP","OXFMT","SOURCE","real_lock","test_a_tool_missing_from_the_lock_is_locked_at_nothing"]}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_fn_lines.py","names":["<toplevel>","test_body_budget_ignores_signature_comments_and_layout","test_body_budget_keeps_flow_and_literal_rows","test_scan_joins_function_starts_in_character_columns","test_scan_retains_unproven_candidates"]}

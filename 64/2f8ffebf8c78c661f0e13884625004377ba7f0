@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_record_fields.py","names":["<toplevel>","IMPORTS","NO_DECORATORS","diagnoses","test_inherited_field_overrides_follow_method_resolution_order"]}

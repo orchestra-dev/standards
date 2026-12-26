@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_language.py::test_mutation_mutates_the_selected_packages_and_passes_with_survivors","case":null,"body":"22660cce9575d59a","module":"272f4a41c0cc0a69","closure":"2db456f37802c630e2ad9a29e296e452cf2e7768","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

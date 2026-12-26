@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_dependencies.py","names":["<toplevel>","DEPENDENT","REQUIRING","SOURCED","test_dependency_roots_follow_path_and_workspace_sources"]}

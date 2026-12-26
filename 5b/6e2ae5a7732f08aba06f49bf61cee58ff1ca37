@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/file_writes.py","names":["<toplevel>","APPEND","EXCLUSIVE","GUIDANCE","REPLACE","TEMPORARY","candidates","single_write","sites","suites"]}

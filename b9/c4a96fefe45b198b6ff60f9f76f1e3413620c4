@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/cli_main.py","names":["<toplevel>","GUIDE","MAIN_FILE","MAIN_TARGET","MANIFEST","canonical_guard","exit_main","main_import","manifest_findings","run","script_target","source_findings","wrapper_findings"]}

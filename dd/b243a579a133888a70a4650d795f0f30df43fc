@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_outcome_plan.py::test_plan_covers_current_aggregate_mutation_keys","case":null,"body":"f1e7425f38d4cb98","module":"a951dff7e1bc4c06","closure":"0e633a4b09607f5cdf5875f9f428791f08f12b55","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1798074794}
+{"test":"checks/tests/test_outcome_plan.py::test_plan_covers_current_aggregate_mutation_keys","case":null,"body":"f1e7425f38d4cb98","module":"a951dff7e1bc4c06","closure":"b56f3208ead7dbb70fba202d419ced88475d73ae","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797949675}

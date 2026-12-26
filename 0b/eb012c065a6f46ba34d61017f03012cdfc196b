@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_config.py::test_an_unknown_severity_is_refused_naming_where_it_is_set","case":"config2-overrides[1].rules.eqeqeq has unknown Oxlint severity in 7","body":"a042c4d3ef38552e","module":"1e8036e2347f629a","closure":"707578ee812f5cb337a3e46c96ba402e8cdce284","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

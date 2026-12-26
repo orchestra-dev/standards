@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_banned.py","names":["<toplevel>","GUARD","MESSAGE","SENTINEL","STORE","banned_run","fields","finding","test_a_named_exception_excuses_only_the_python_items_it_names"]}

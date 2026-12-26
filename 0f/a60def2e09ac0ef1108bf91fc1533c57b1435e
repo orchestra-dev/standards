@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_drift.py::test_a_stryker_config_that_mutates_in_place_is_refused","case":null,"body":"9f5af670b6c49baf","module":"3e96be81020ddd74","closure":"5a014523a323682130345bce02decc35d64152f0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

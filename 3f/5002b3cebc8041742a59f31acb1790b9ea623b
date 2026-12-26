@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_stryker_fields.py","names":["<toplevel>","test_a_malformed_stryker_config_is_named_by_its_default_path","test_a_missing_stryker_config_reads_as_empty","test_a_stryker_config_reads_its_globs_and_vitest","test_a_stryker_config_rejects_non_string_globs"]}

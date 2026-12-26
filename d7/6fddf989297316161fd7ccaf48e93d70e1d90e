@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_validation.py","names":["<toplevel>","API","BRIDGE","FILE","HELPERS","IMPORTS","RULE","RUNTIME","findings","test_sync_runner_can_delegate_the_same_work_to_a_thread"]}

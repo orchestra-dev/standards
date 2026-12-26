@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_rules.py::test_serde_protocol_rechecks_module_after_the_scan","case":null,"body":"88ffe6d8be86b358","module":"e3b0c44298fc1c14","closure":"7b96527c39777e790ec3fc882d4dcf389d9e2e38","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798062169}

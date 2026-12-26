@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_resolved_fixtures.py","names":["<toplevel>","ARTIFACT","EVIDENCE","SELECTED","sites","test_allowed_resolution_does_not_hide_a_forbidden_macro"]}

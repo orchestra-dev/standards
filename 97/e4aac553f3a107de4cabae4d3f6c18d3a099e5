@@ -1,0 +1,1 @@
+{"path":"packages/typescript/src/standards_typescript/rules/tool_config.py","names":["<toplevel>","ENFORCED","OXLINT_AUDIT","OXLINT_AUDIT_IMPORTS","OXLINT_CONFIG","OXLINT_IMPORTS","OxlintSetup.imports","OxlintSetup.shared","STRYKER_FIELDS","STRYKER_JS_CONFIG","STRYKER_SETTINGS","TEMPLATE_SLOT","TEXT_MUTATORS","file_url","oxlint_config","oxlint_override","render"]}

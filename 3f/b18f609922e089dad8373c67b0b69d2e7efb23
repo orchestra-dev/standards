@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_outcome_plan.py","names":["<toplevel>","INVALID","LANGUAGES","OMITTED","PARTS","ROOT_PART","RUN_NOTES","TRIM","check_lines","test_uv_lock_changes_only_the_units_that_use_import_linter"]}

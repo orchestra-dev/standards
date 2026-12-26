@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_ast_grep.py","names":["<toplevel>","IN_SRC","MESSAGE","NO_FILES","RULE","RUST_ITEMS","TWO_MATCHES","counted","judged","judged_result","test_a_counted_exception_fails_naming_the_excess"]}

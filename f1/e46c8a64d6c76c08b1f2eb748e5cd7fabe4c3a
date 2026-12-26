@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_cursor_loans.py","names":["<toplevel>","PROJECT","SOURCE","test_cursor_proof_covers_only_the_result_loan_and_its_impl_lifetimes","test_cursor_proof_matches_character_column","test_cursor_proof_needs_agreement_in_reports_covering_the_source"]}

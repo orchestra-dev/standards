@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_exceptions.py","names":["<toplevel>","CATALOGS","NEEDS","UNUSED_RULES","test_names_over_a_file_vulture_does_not_read_are_refused"]}

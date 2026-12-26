@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_profiles.py","body":"e3b0c44298fc1c14","closure":"73e019d9737f845c0ccd39935e7abedd189ef833","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_profiles.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_profiles.py::<toplevel>","packages/python/tests/test_profiles.py::test_the_installed_profile_is_required_and_part_settings_are_optional"],"opened":[]}

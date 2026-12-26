@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_structure.py::test_a_trivial_wrapper_is_reported","case":"def f(x):\\n    return x\\n-1:1","body":"dce7273a4af858d6","module":"e0a4e2002b4a9d8a","closure":"1cec138680e9b8a135e3a04e0391940bd372d021","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

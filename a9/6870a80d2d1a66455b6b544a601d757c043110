@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_recorded.py","names":["<toplevel>","test_actionlint_uses_the_shellcheck_rule_code","test_ast_grep_combines_only_hits_of_the_same_rule","test_each_python_recording_names_the_pinned_tool_versions","test_ruff_keeps_the_cases_own_failure_and_projects_a_clean_pass"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_record_order.py","names":["<toplevel>","DIRECT","EVENT","IMPORTS","MODEL","PIPE","RULE","reports","test_older_codec_and_shadowed_bindings_are_untouched"]}

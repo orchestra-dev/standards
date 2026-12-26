@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_installed_tools.py","names":["<toplevel>","ABSENT","test_a_pinned_python_uv_does_not_find_is_none"]}

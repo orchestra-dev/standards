@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_tool_lock.py::test_a_lock_that_declares_nothing_locks_the_first_tool_at_nothing","case":null,"body":"f2875aea74c6d792","module":"7396154ce22b9d4b","closure":"7f4271a15debe705df81bf5044d03e448a1f61d5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

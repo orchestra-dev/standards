@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_ast_grep.py::test_a_counted_exception_without_a_match_is_stale","case":null,"body":"9d24895f241b3851","module":"dd0256bc677819c0","closure":"c50ccdcba846b3f92b80b01b35a55b7e5014ecf2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}
+{"test":"checks/tests/test_ast_grep.py::test_a_counted_exception_without_a_match_is_stale","case":null,"body":"9d24895f241b3851","module":"dd0256bc677819c0","closure":"d7eee29ab220f20df0e8c9fab1330623d83bce3a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

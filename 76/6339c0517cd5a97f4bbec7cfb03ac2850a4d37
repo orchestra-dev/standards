@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/languages/architecture.py","names":["<toplevel>","ImportLinter","PROJECT","Pyproject","SCAN","TIERS","Tools","diagram","normalized","project_root","render","source_root"]}

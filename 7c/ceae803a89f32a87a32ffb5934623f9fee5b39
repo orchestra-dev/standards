@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_collection_calls.py","names":["<toplevel>","BOUNDED","DISCARDED","FALLBACK","LIMIT","PREFIX","REPEATS","duplicate_uses","test_a_longer_chain_keeps_its_own_pipeline_guidance"]}

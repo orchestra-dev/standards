@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_queue_retention.py","names":["<toplevel>","HEAD","KEY","PACKAGE","PLAN","PROJECT","PROOF","RUN","VALID","answer","fetched","test_an_interrupted_read_retries_only_the_request"]}

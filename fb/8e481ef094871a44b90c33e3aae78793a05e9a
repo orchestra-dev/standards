@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_stale.py","names":["<toplevel>","EXCEPTIONS","GLOB","IMPORTS","IMPORT_FILES","LAYER_RULES","MAIN","MAIN_FILES","PATH","PURITY","stale_unused","test_knip_uses_findings_from_both_modes_for_a_broad_exception"]}

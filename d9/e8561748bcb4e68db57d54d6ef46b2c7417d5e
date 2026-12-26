@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_sources_pair_with_tests_only_under_an_unused_glob_over_both","case":"sources-app/**-SweepPairing.INDEPENDENT","body":"a912e6dfc7d44c40","module":"bb98e1d57d2d7134","closure":"336e5f395c73319859b3489443891b6a10c7cc47","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

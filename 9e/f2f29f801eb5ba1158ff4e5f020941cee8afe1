@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_banned.py","names":["<toplevel>","GUARD","MESSAGE","SENTINEL","STORE","banned_run","fields","finding","scanned","test_a_rule_below_its_file_count_passes"]}

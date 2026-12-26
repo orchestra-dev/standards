@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_a_rust_project_without_the_standard_s_files_has_no_drift","case":null,"body":"f0763ec56135c73b","module":"ce4e3197e004ce9d","closure":"673403a7022118f010aa7b6debd6a3ab297a828e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

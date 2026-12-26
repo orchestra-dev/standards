@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_shell_imports.py","body":"e3b0c44298fc1c14","closure":"024435d95181bee63b8519f2e67001120c2154e3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_shell_imports.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_shell_imports.py::<toplevel>","packages/python/tests/test_shell_imports.py::test_shipped_import_contracts","packages/python/tests/test_shell_imports.py::test_imports_check_reports_path_scoped_io_and_shared_ownership"],"opened":[]}

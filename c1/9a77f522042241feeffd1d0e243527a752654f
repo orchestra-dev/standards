@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/languages/resolved_rules.py","names":["<toplevel>","BOOLEAN_SYNTAX","NATIVE_DEREF_COMPARISON","PARSE_FALLBACK","adjusted","compiler_policy","enforced","kept_syntax","native_comparison_sites","native_comparisons","point","with_analysis"]}

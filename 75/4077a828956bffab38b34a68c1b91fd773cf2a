@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_checked_positions.py","names":["<toplevel>","CHECKED_POSITION","test_adjacent_guard_allows_the_frozen_sequence_read","test_exact_singleton_unpack_is_reported","test_guard_proves_only_the_adjacent_read_on_a_frozen_sequence","test_singleton_unpack_inside_container_implementation_is_allowed"]}

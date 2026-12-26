@@ -1,0 +1,1 @@
+{"path":"packages/testkit/tests/test_drift.py","names":["<toplevel>","FIRST","SECOND","test_a_drift_issue_names_its_key_and_the_exception_it_allows","test_a_drifted_snapshot_holds_its_files_and_their_staged_records","test_a_drifted_snapshot_may_list_more_files_and_resolve_some","test_a_refusal_is_the_issue_it_names","test_drift_issues_must_name_the_fix"]}

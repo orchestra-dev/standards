@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/languages/resolved.py","names":["<toplevel>","ALL_RULES","COMMIT","NIGHTLY","PACKAGE","SOURCES","cargo_command","cargo_metadata","metadata_command","optional_file","rustup"]}

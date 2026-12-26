@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_guard_on_an_untyped_receiver_cannot_be_assigned_by_name","case":null,"body":"1d742a1e74fda78e","module":"e3b0c44298fc1c14","closure":"48a8bef4259534a733e38f19b8574e7ca976e667","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

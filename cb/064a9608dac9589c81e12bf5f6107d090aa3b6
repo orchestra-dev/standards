@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner_records.py::test_an_interrupted_mutation_measurement_stays_unrecorded","case":"1-not measured: mutation deadline reached","body":"b14a987d2fad53fb","module":"e3b0c44298fc1c14","closure":"5cda4c239dd27b4404cfadb55b007b38fd6c2e17","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798074794}

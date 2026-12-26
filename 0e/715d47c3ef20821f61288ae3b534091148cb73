@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_codec_inputs.py","names":["<toplevel>","CODEC","FILE","IMPORTS","TYPE","WIRE","diagnostics","project","test_unproven_or_partial_input_does_not_trigger_a_codec_migration"]}

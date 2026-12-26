@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_format.py::test_changed_source_or_changed_baseline_keeps_the_block","case":null,"body":"75d4c36ede76401f","module":"57868c8443cb6016","closure":"b7fc8a88fc780fda8e733daae0442fca6d1be818","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

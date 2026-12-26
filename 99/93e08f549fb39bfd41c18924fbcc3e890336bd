@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_units.py","names":["<toplevel>","test_a_finding_at_another_unit_leaves_each_unit_charge","test_a_finding_in_another_scope_leaves_the_credited_findings","test_findings_stay_attached_to_the_units_own_scope"]}

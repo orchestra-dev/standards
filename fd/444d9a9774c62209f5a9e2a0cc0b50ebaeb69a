@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/rules/docs/doc_links.py","names":["<toplevel>","LINE_SUFFIX","NOT_A_PATH","PATH_EXTENSIONS","SLUG_PUNCTUATION","SOURCE_BREAK","SPAN_FIX","Scope.contains","Scope.owns","heading_text","is_markdown","markdown","parse","scope_of","source_breaks"]}

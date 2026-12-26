@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_thread_dispatch.py","names":["<toplevel>","RULE","SOURCE","checked","test_dedicated_effects_and_bound_sdk_calls_keep_their_scheduler"]}

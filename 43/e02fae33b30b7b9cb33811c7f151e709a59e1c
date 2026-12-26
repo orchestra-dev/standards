@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_language.py::test_test_reports_librarian_s_environment_failure","case":"PreparationFailure.SYNC-`uv sync --frozen` failed","body":"b03d2d5fd1dd6074","module":"c70a916220515d40","closure":"30094c80dfbd4f5e9e73ec80b8701af8dac01c38","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797846008}

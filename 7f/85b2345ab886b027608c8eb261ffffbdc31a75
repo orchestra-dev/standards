@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cargo_commands.py::test_sccache_wraps_only_a_plain_build","case":null,"body":"d8acc18de3da417c","module":"4433630eb6235ca5","closure":"53f343f86428bbf1565c581fa3413cadae13da88","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

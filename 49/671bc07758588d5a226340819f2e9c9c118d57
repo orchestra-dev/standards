@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","test_tracked_keeps_the_worktree_entries_the_index_holds"]}

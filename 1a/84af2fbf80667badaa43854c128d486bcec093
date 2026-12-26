@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_metric_exports.py","names":["<toplevel>","API","DELTA","FILE","GAUGE","POINTS","PREAMBLE","WRITER","diagnostics","test_unsupported_or_mixed_sums_are_not_converted_to_deltas"]}

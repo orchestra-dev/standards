@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_policy.py","names":["<toplevel>","FAKE","RULES","SHARED","STANDARD","STD","TOOLS","checked","defined","drifted","findings","is_suppression","nothing_wanted","numbered","parse","run","stale","suppressed","suppressions","test_exceptions_cover_findings_by_path_and_fail_when_stale"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_metric_exports.py","names":["<toplevel>","API","DELTA","FILE","GAUGE","POINTS","PREAMBLE","WRITER","diagnostics","test_only_guide_projects_with_the_metric_consumer"]}

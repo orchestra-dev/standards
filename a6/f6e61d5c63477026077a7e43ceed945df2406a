@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/record_fields.py","names":["<toplevel>","DATACLASS_DECORATORS","EMPTY_TYPES","FIELD_GUIDANCE","FROZEN_GENERICS","GUIDANCE","NO_DECORATORS","RECORD_DECORATORS","RecordDefinitions.names_of_decorators","TUPLES","TYPING_GENERICS","TYPING_MODULES","VALUE_BASES","VALUE_TYPES","typing_form","unsubscripted"]}

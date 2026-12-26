@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner_records.py::test_an_interrupted_mutation_measurement_stays_unrecorded","case":"600-timed out: ","body":"b14a987d2fad53fb","module":"e3b0c44298fc1c14","closure":"ec13c32d80e273a1c8ff525f0ee93171812def2a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798074794}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_tools.py","names":["<toplevel>","NODE","PROJECT","RUSTUP","test_a_missing_tool_s_fix_runs_its_pinned_install"]}

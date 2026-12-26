@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_layers.py::test_each_package_restricts_imports_in_its_files_alone","case":null,"body":"fe963e2edb2a345b","module":"c0af16111956c466","closure":"68e7cd9833219a228df77aeafa924f4c88fe16e8","opened":"ae01fdd5a278fd76805ae3aad49e917cab231562","noted_at":1797785363}

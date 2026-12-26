@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_selection.py","names":["<toplevel>","COMMIT","CONTEXT","CRATE","ROOT","TRUE","VERIFY","check","passes","planned","project","test_a_check_declared_failed_cannot_be_planned_from_recorded_passes","unit"]}

@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/languages/automation.py","names":["<toplevel>","ACTIONS","ERRORS_AS_JSON","FETCHED","NO_WORKFLOWS","STEP_FILES","WORKFLOWS","actionlint","fetch","linted","workflow"]}

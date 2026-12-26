@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/base/catalog.py","names":["<toplevel>","CORE","Catalog.entry","Catalog.kind","DRIFT","KNIP_PATTERN","NAMING","RULE_FAMILY","Rule.accepts","UNPATHED","WORKFLOWS","catalog","supported_kind"]}

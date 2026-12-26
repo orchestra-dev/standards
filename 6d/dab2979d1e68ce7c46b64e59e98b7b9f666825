@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_enum_rules.py","names":["<toplevel>","IMPORTS","LANGUAGES","PRODUCT","TARGETED","discriminator_messages","test_a_branch_alone_does_not_make_a_variant"]}

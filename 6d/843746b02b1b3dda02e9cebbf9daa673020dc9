@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_glossary.py","names":["<toplevel>","COMMAND","DEFAULT_SVG","FILES","GLOSSARY","ROOT","SVG_NAME","TERMS","checked","flagged","keyed","test_docs_pass_without_a_glossary_or_without_avoided_terms"]}

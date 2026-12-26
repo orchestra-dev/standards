@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_drift.py::test_a_redundant_alias_of_a_module_is_drift","case":null,"body":"46bcc5dcdc828252","module":"f5dafafdc6c621d1","closure":"abe9ef14978e6e6ecb0888bddccd25c56c3b200a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

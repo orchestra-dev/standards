@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_branch_alone_does_not_make_a_variant","case":"if row.stage is Phase.DONE and other.text is None: raise ValueError()","body":"8da3e956a245ec06","module":"e3b0c44298fc1c14","closure":"e77a5b451efa62c12d916301af5497e5ef31c533","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

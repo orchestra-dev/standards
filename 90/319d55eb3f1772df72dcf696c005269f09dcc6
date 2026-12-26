@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_exceptions.py","names":["<toplevel>","CATALOGS","NEEDS","UNUSED_RULES","test_an_uncounted_row_beside_counted_rows_keeps_the_limit"]}

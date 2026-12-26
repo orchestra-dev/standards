@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_runtime_folds.py","names":["<toplevel>","BOTH","CARRIED","EARLIER","NAME","PATH","PENDING","REBOUND","STEPS","STREAM","test_a_fold_permission_applies_to_only_its_own_site_and_rules","test_only_the_runtime_can_drive_a_continuation_or_stream","test_the_runtime_keeps_unrelated_rebinding"]}

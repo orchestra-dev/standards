@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cargo_commands.py::test_nextest_runs_the_selection_with_the_standard_config","case":null,"body":"6d8cb6c15ab626bb","module":"4433630eb6235ca5","closure":"0d76d9e6e2d6f3f7ab4aa1b0e7e8ea863a62fb17","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

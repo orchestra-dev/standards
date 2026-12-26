@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_metrics.py","body":"e3b0c44298fc1c14","closure":"f7b984708f1419dc255245a5ebefc660bfe40794","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_metrics.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_metrics.py::<toplevel>","checks/tests/test_metrics.py::test_duplication_runs_over_the_whole_project","checks/tests/test_metrics.py::test_volume_counts_the_sources"],"opened":[]}
