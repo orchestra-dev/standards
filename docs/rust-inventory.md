@@ -59,7 +59,9 @@ each site. Run the full inventory to include the `model-` review candidates.
 | `model-split-choice` | Different methods of one enum supply arguments to one call |
 | `model-parallel-sequences` | A record contains multiple growable lists |
 | `model-enum-search` | An iterator searches by equality on an enum |
-| `model-test-sequence` | A test record holds a potentially empty list of steps, frames, actions or cuts |
+| `model-test-sequence` | A test loops over a decoded vector of records without another top-level check. Try an empty list and a wrong answer. |
+| `model-configuration-source` | Different methods pass a fixed setting and a caller-supplied setting of the same type to calls on the same state field. Check a nondefault configuration. |
+| `model-lookup-agreement` | Two searches of the same table field differ on whether the value must also qualify. Test duplicate keys in both orders. |
 | `model-encoded-field` | A string field is parsed after construction |
 | `model-quantity-limits` | One newtype uses both wrapping and saturating arithmetic |
 | `model-optional-cases` | A record carries several optional fields |
@@ -72,6 +74,24 @@ behavioral test to establish the relationship. The cast check uses compiler
 evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
+
+Configuration review pairs calls within a compiled crate. It follows the
+first argument or receiver through fields of `self`, simple destructuring
+and a local clone. It compares associated constants and `Default::default`
+with method parameters and their fields, including settings passed inside
+a request. Check intervening mutations, helper calls, conversions and
+deliberate resets separately.
+
+Lookup review groups standard `iter().find(...)` searches by the compiler
+identity of the field, across crates in one Cargo build. It compares
+equality on the first element of a pair with the same kind of comparison
+followed by a test on the second element. It cannot establish whether
+duplicates are reachable or whether order defines priority.
+
+Test review starts at a function marked `#[test]` and follows direct TOML or
+vector file decoding to a single top-level loop over a vector of local
+records. It skips tests with other top-level expression statements.
+Check helper functions, nested groups, setup and custom decoders separately.
 
 Program review looks for calls returning the same single-field wrapper
 around a vector of the enum used for the last argument. Inspect the builder

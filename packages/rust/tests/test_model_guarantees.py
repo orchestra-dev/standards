@@ -100,7 +100,6 @@ pub fn valid(row: Row, n: u8) -> bool {
     ) == FrozenOrderedSet((
         ("model-split-choice", 8),
         ("model-parallel-sequences", 13),
-        ("model-test-sequence", 13),
         ("model-optional-cases", 14),
         ("model-text-identity", 15),
         ("model-encoded-field", 17),

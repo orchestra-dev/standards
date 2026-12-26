@@ -629,16 +629,7 @@ pub(crate) fn fixture<'tcx>(
     call: &Call<'tcx>,
 ) {
     let tcx = body.analysis.tcx;
-    if !tcx.sess.opts.test || call.def.is_local() {
-        return;
-    }
-    let Some(name) = tcx.opt_item_name(call.def) else {
-        return;
-    };
-    if !matches!(
-        (tcx.crate_name(call.def.krate).as_str(), name.as_str()),
-        ("toml", "from_str") | ("vector_file", "load" | "load_vectors")
-    ) {
+    if !tcx.sess.opts.test || !crate::fixtures::decoder(tcx, call.def) {
         return;
     }
     if let ty::Adt(adt, args) = body.ty(expr).kind()

@@ -1,7 +1,13 @@
 id: construct-item-type
 valid:
+  - |
+    struct SpriteSet(Bounded<u8, 0, LAST_SET>);
+    struct TileSet(Bounded<u8, 0, LAST_SET>);
   - "struct Ports(Vec<u16>);"
   - "impl Iterator for Ports { type Item = u16; fn next(&mut self) -> Option<u16> { self.inner.next() } }"
 invalid:
+  - |
+    type SpriteSet = Bounded<u8, 0, LAST_SET>;
+    type TileSet = Bounded<u8, 0, LAST_SET>;
   - "type Ports = Vec<u16>;"
   - "pub type Result<T> = std::result::Result<T, Error>;"

@@ -54,6 +54,8 @@ pub(crate) struct Report {
     features: Vec<String>,
     files: Vec<PathBuf>,
     findings: Vec<Finding>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    lookups: Vec<crate::lookups::Search>,
     allowed_macros: Vec<Site>,
 }
 
@@ -81,6 +83,9 @@ pub(crate) struct Finding {
 pub(crate) struct Analysis<'tcx> {
     pub(crate) tcx: TyCtxt<'tcx>,
     pub(crate) mode: Mode,
+    pub(crate) tests: crate::fixtures::Tests,
+    pub(crate) configurations: crate::configuration::Uses<'tcx>,
+    pub(crate) lookups: Vec<crate::lookups::Search>,
     pub(crate) construction: crate::constants::Construction,
     pub(crate) transitions: crate::transitions::Constructors,
     pub(crate) arithmetic: crate::model::Arithmetic,
@@ -206,6 +211,9 @@ pub(crate) fn inspect(
     let mut analysis = Analysis {
         tcx,
         mode,
+        tests: crate::fixtures::Tests::new(),
+        configurations: crate::configuration::Uses::default(),
+        lookups: Vec::new(),
         construction: crate::constants::Construction::default(),
         transitions: if mode == Mode::Inventory {
             crate::transitions::constructors(tcx)
@@ -222,6 +230,7 @@ pub(crate) fn inspect(
     };
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
+        analysis.tests = crate::fixtures::entries(tcx);
         crate::model::records(&mut analysis);
     }
     crate::wire::declarations(&mut analysis);
@@ -246,6 +255,7 @@ pub(crate) fn inspect(
         crate::capacity::constructor(&mut scan);
         scan.visit_body(body);
     }
+    crate::configuration::finish(&mut analysis);
     crate::ordered::finish(&mut analysis);
     crate::constants::finish(&mut analysis);
     crate::transitions::finish(&mut analysis);
@@ -283,6 +293,7 @@ pub(crate) fn inspect(
             .collect(),
         files,
         findings: analysis.findings.into_values().collect(),
+        lookups: analysis.lookups,
         allowed_macros: analysis.allowed_macros,
     })
 }
@@ -458,6 +469,8 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         if self.analysis.mode == Mode::Inventory
             && let Some(call) = &resolved
         {
+            crate::configuration::inspect(self, expr, call);
+            crate::lookups::inspect(self, expr, call);
             crate::cycles::search(self, expr, call);
             crate::transitions::observe(self, call);
         }
@@ -471,6 +484,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::map_entries::expression(self, expr);
         crate::hash_order::expression(self, expr, resolved.as_ref());
         if self.analysis.mode == Mode::Inventory {
+            crate::configuration::assignment(self, expr);
             crate::mapping::expression(self, expr);
             crate::payload::expression(self, expr);
             crate::runs::write(self, expr);

@@ -1,10 +1,30 @@
 id: integer-wrapper-range
 invalid:
+  - |
+    #[derive(Deserialize)]
+    #[serde(transparent)]
+    struct SpriteSet(u8);
+
+    impl SpriteSet {
+        fn new(n: u8) -> Option<Self> {
+            if n <= LAST_SET { Some(Self(n)) } else { None }
+        }
+    }
   - 'struct Turns<const N: u8>(u8); impl<const N: u8> Turns<N> { fn new(n: u8) -> Option<Self> { if n <= N { Some(Self(n)) } else { None } } }'
   - "struct FadeSteps(u8); impl FadeSteps { const MOST: u8 = 14; fn new(n: u8) -> Option<Self> { if n <= Self::MOST { Some(Self(n)) } else { None } } }"
   - 'struct ColourSet(u8); impl ColourSet { pub const fn new(n: u8) -> Option<Self> { if n < COLOUR_SETS { Some(Self(n)) } else { None } } }'
   - 'impl Energy { fn new(n: u16) -> Option<Self> { if n <= 32767 { Some(Self(n)) } else { None } } } struct Energy(u16);'
 valid:
+  - |
+    #[derive(Deserialize)]
+    #[serde(transparent)]
+    struct SpriteSet(Bounded<u8, 0, LAST_SET>);
+
+    impl SpriteSet {
+        fn new(n: u8) -> Option<Self> {
+            Bounded::<u8, 0, LAST_SET>::new(n).map(Self)
+        }
+    }
   - 'struct Turns<const N: u8>(u8); impl<const N: u8> Other<N> { fn new(n: u8) -> Option<Self> { if n <= N { Some(Self(n)) } else { None } } }'
   - 'struct ColourSet(Range); impl ColourSet { fn new(n: u8) -> Option<Self> { Range::new(n).map(Self) } }'
   - 'struct Energy(u16); impl Energy { fn new(n: u16) -> Option<Self> { if n <= limit() { Some(Self(n)) } else { None } } }'

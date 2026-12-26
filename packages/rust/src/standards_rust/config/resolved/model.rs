@@ -90,17 +90,6 @@ pub(crate) fn records(analysis: &mut Analysis<'_>) {
                 .count()
         };
         let site = (id, tcx.def_span(id));
-        if tcx.sess.opts.test
-            && fields.iter().any(|field| {
-                field_family(tcx, field.did, sym::Vec)
-                    && matches!(
-                        field.name.as_str(),
-                        "steps" | "frames" | "actions" | "cuts"
-                    )
-            })
-        {
-            analysis.record(site, "model-test-sequence", "For a case promising work, decode a nonempty list of steps with each expected result. Preserve a step that expects no effects".into());
-        }
         if count(sym::Vec) >= 2 {
             analysis.record(site, "model-parallel-sequences", "Check whether these lists must correspond. Pair related entries on admission and require a nonempty sequence for promised test steps".into());
         }
@@ -305,37 +294,6 @@ fn derived_field<'tcx>(
         )
 }
 
-fn loop_input<'tcx>(
-    body: &Body<'_, 'tcx>,
-    expr: &'tcx Expr<'tcx>,
-) -> Option<rustc_span::Span> {
-    let ExprKind::Match(input, _, rustc_hir::MatchSource::ForLoopDesugar) =
-        expr.kind
-    else {
-        return None;
-    };
-    let tcx = body.analysis.tcx;
-    let mut value = body.call(input)?.first()?;
-    while let Some(call) = body.call(value) {
-        if !matches!(tcx.crate_name(call.def.krate).as_str(), "core" | "alloc")
-            || !matches!(
-                tcx.opt_item_name(call.def)?.as_str(),
-                "into_iter" | "iter" | "enumerate"
-            )
-        {
-            return None;
-        }
-        value = call.first()?;
-    }
-    value = value.peel_borrows();
-    if matches!(value.kind, ExprKind::Field(..))
-        && family(tcx, body.ty(value), sym::Vec)
-    {
-        return Some(value.span);
-    }
-    None
-}
-
 fn optional_field<'tcx>(
     body: &Body<'_, 'tcx>,
     value: &'tcx Expr<'tcx>,
@@ -410,11 +368,7 @@ pub(crate) fn expression<'tcx>(
     expr: &'tcx Expr<'tcx>,
 ) {
     if body.analysis.mode == Mode::Inventory {
-        if body.analysis.tcx.sess.opts.test
-            && let Some(site) = loop_input(body, expr)
-        {
-            body.record(site,"model-test-sequence","An empty field skips the entire test loop. Require at least one case at admission when the loop promises an observation".into());
-        }
+        crate::fixtures::inspect(body, expr);
         if !expr.span.from_expansion() {
             optional_use(body, expr);
             crate::programs::roles(body, expr);

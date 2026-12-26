@@ -1332,13 +1332,15 @@ impl Display for Code { fn fmt(&self, f: &mut Formatter) -> fmt::Result { write!
 Fails:
 
 ```rust
-type Ports = Vec<u16>;
+type SpriteSet = Bounded<u8, 0, LAST_SET>;
+type TileSet = Bounded<u8, 0, LAST_SET>;
 ```
 
 Passes:
 
 ```rust
-struct Ports(Vec<u16>);
+struct SpriteSet(Bounded<u8, 0, LAST_SET>);
+struct TileSet(Bounded<u8, 0, LAST_SET>);
 ```
 
 ## `construct-item-union`
@@ -1486,13 +1488,29 @@ impl Handle { pub async fn head(&self) -> Result<HostSeq, Stopped> { self.ask(|r
 Fails:
 
 ```rust
-struct Turns<const N: u8>(u8); impl<const N: u8> Turns<N> { fn new(n: u8) -> Option<Self> { if n <= N { Some(Self(n)) } else { None } } }
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct SpriteSet(u8);
+
+impl SpriteSet {
+    fn new(n: u8) -> Option<Self> {
+        if n <= LAST_SET { Some(Self(n)) } else { None }
+    }
+}
 ```
 
 Passes:
 
 ```rust
-struct Turns<const N: u8>(u8); impl<const N: u8> Other<N> { fn new(n: u8) -> Option<Self> { if n <= N { Some(Self(n)) } else { None } } }
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct SpriteSet(Bounded<u8, 0, LAST_SET>);
+
+impl SpriteSet {
+    fn new(n: u8) -> Option<Self> {
+        Bounded::<u8, 0, LAST_SET>::new(n).map(Self)
+    }
+}
 ```
 
 ## `lifetime`

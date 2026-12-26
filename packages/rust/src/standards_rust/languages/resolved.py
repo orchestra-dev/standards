@@ -32,7 +32,7 @@ from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
 from std import blocking
-from std.codec import Json, JsonValue, decode
+from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -40,6 +40,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
+    grouped,
 )
 from std.effect import Effect, Scope, Tracer, TracerPort
 from std.files import FileKind, file_kind
@@ -93,6 +94,14 @@ class DiagnosticFields(TypedDict, closed=True):
     proof: NotRequired[SourceProofFields]
 
 
+class SearchFields(TypedDict, closed=True):
+    definition: str
+    selection: Literal["key", "qualified"]
+    site: SiteFields
+    owner: str
+    field: str
+
+
 class ReportFields(TypedDict, closed=True):
     schema: Literal[2]
     source: Path
@@ -105,6 +114,7 @@ class ReportFields(TypedDict, closed=True):
     files: FrozenList[Path]
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
+    lookups: NotRequired[FrozenList[SearchFields]]
 
 
 CargoPackageId = NewType("CargoPackageId", str)
@@ -580,6 +590,74 @@ def evidence_text(path: Path) -> Effect[str, Malformed]:
     return contents >> partial(decoded_text, path=path)
 
 
+def definition(search: SearchFields) -> str:
+    return search.get("definition")
+
+
+def disagreeing(searches: OrderedSequence[SearchFields]) -> bool:
+    return any(
+        first.get("selection") != second.get("selection")
+        and first.get("site") != second.get("site")
+        for first in searches
+        for second in searches
+    )
+
+
+def lookup_review(search: SearchFields) -> DiagnosticFields:
+    field = search.get("field")
+    return DiagnosticFields(
+        site=search.get("site"),
+        rule="model-lookup-agreement",
+        owner=search.get("owner"),
+        message=f"One search of `{field}` takes the first matching key. Another also checks its value. For unique declarations share one checked lookup and test both duplicate orders. Preserve deliberate priority.",
+    )
+
+
+def reviewed(
+    fields: ReportFields,
+    *,
+    conflicts: OrderedSet[str],
+) -> ReportFields:
+    if not (searches := fields.get("lookups")):
+        return fields
+    additional = (
+        lookup_review(search)
+        for search in searches
+        if definition(search) in conflicts
+    )
+    return ReportFields(
+        schema=fields.get("schema"),
+        source=fields.get("source"),
+        manifest=fields.get("manifest"),
+        package=fields.get("package"),
+        artifact=fields.get("artifact"),
+        profile=fields.get("profile"),
+        target=fields.get("target"),
+        features=fields.get("features"),
+        files=fields.get("files"),
+        findings=FrozenList((*fields.get("findings"), *additional)),
+        allowed_macros=fields.get("allowed_macros"),
+    )
+
+
+@std.effect.do
+def build_reports(
+    directory: Path,
+) -> std.effect.Steps[FrozenList[ReportFields], Malformed]:
+    rows = yield from (
+        evidence_files(directory, pattern="*.json").failing_as(filesystem_error)
+        >> each(evidence_text, at_once=1)
+        >> sorted
+        >> each(Json(ReportFields).parse, at_once=1)
+    )
+    searches = (search for row in rows for search in row.get("lookups", ()))
+    tables = grouped(searches, by=definition)
+    conflicts = FrozenOrderedSet(
+        key for key, entries in tables.items() if disagreeing(entries)
+    )
+    return FrozenList(reviewed(row, conflicts=conflicts) for row in rows)
+
+
 @std.effect.do
 def decoded_reports(
     directory: Path,
@@ -587,17 +665,9 @@ def decoded_reports(
     project: Path,
     selected: OrderedSet[str],
 ) -> std.effect.Steps[FrozenList[Report], Malformed]:
-    paths = yield from evidence_files(
-        directory / "evidence", pattern="*.json"
-    ).failing_as(filesystem_error)
-    reports = yield from std.effect.collected(
-        (
-            evidence_text(path)
-            >> Json(ReportFields).parse
-            >> partial(report, project=project, selected=selected)
-            for path in paths
-        ),
-        at_once=1,
+    reports = yield from (
+        build_reports(directory / "evidence")
+        >> each(partial(report, project=project, selected=selected), at_once=1)
     )
     return reports
 
@@ -766,15 +836,16 @@ def inventory_written(
     *,
     scratch: Path,
 ) -> std.effect.Steps[None, Malformed]:
-    raw = yield from (
-        evidence_files(scratch, pattern="*/evidence/*.json").failing_as(
+    builds = yield from (
+        evidence_files(scratch, pattern="*/evidence").failing_as(
             filesystem_error
         )
-        >> each(evidence_text, at_once=1)
-        >> sorted
-        >> each(decode(Json), at_once=1)
+        >> each(build_reports, at_once=1)
     )
-    encoded = yield from Json.render(raw)
+    rows = FrozenList(row for build in builds for row in build)
+    encoded = yield from Json(
+        FrozenList[ReportFields], preserve_type=False
+    ).render(rows)
     _ = yield from (
         encoded.encode()
         >> std.files.write(bytes, mode="replace")
