@@ -75,7 +75,7 @@ pub(crate) struct Finding {
     owner: String,
     message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    previous_field: Option<crate::previous_field::PreviousField>,
+    proof: Option<crate::proof::SourceProof>,
 }
 
 pub(crate) struct Analysis<'tcx> {
@@ -85,6 +85,7 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) transitions: crate::transitions::Constructors,
     pub(crate) arithmetic: crate::model::Arithmetic,
     pub(crate) destinations: numeric::Destinations,
+    pub(crate) ordered: crate::ordered::Collections,
     findings: BTreeMap<(Site, &'static str), Finding>,
     observations: BTreeSet<(Site, &'static str)>,
     pub(crate) allowed_macros: Vec<Site>,
@@ -121,18 +122,18 @@ impl Analysis<'_> {
         matches!(self.macro_ranges.range(..span.hi()).next_back(), Some((_, end)) if *end > span.lo())
     }
 
-    pub(crate) fn previous_field(
+    pub(crate) fn prove(
         &mut self,
         location: (LocalDefId, Span),
-        field: Option<crate::previous_field::PreviousField>,
+        rule: &'static str,
+        proof: Option<crate::proof::SourceProof>,
     ) {
-        let rule = "previous-field";
-        let message = field.as_ref().map(|_| "Copy the previous field".into());
+        let message = proof.as_ref().map(|_| rule.into());
         self.record_unique(location, rule, message);
         if let Some(site) = self.site(location.1)
             && let Some(row) = self.findings.get_mut(&(site, rule))
         {
-            row.previous_field = field;
+            row.proof = proof;
         }
     }
 
@@ -169,9 +170,20 @@ impl Analysis<'_> {
                 rule,
                 owner,
                 message,
-                previous_field: None,
+                proof: None,
             });
     }
+}
+
+fn local_sources(tcx: TyCtxt<'_>, cwd: &std::path::Path) -> Vec<PathBuf> {
+    tcx.sess
+        .source_map()
+        .files()
+        .iter()
+        .filter(|file| file.cnum == rustc_span::def_id::LOCAL_CRATE)
+        .filter_map(|file| file.name.clone().into_local_path())
+        .map(|file| cwd.join(file))
+        .collect()
 }
 
 pub(crate) fn inspect(
@@ -186,15 +198,7 @@ pub(crate) fn inspect(
         .ok_or_else(|| io::Error::other("missing local crate source"))?;
     let cwd = std::env::current_dir()?;
     let source = cwd.join(filename);
-    let files = tcx
-        .sess
-        .source_map()
-        .files()
-        .iter()
-        .filter(|file| file.cnum == rustc_span::def_id::LOCAL_CRATE)
-        .filter_map(|file| file.name.clone().into_local_path())
-        .map(|file| cwd.join(file))
-        .collect();
+    let files = local_sources(tcx, &cwd);
     let manifest = std::env::var_os("CARGO_MANIFEST_DIR")
         .map(PathBuf::from)
         .ok_or_else(|| io::Error::other("missing Cargo manifest folder"))?
@@ -210,6 +214,7 @@ pub(crate) fn inspect(
         },
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
+        ordered: crate::ordered::Collections::default(),
         findings: BTreeMap::new(),
         observations: BTreeSet::new(),
         macro_ranges: BTreeMap::new(),
@@ -241,6 +246,7 @@ pub(crate) fn inspect(
         crate::capacity::constructor(&mut scan);
         scan.visit_body(body);
     }
+    crate::ordered::finish(&mut analysis);
     crate::constants::finish(&mut analysis);
     crate::transitions::finish(&mut analysis);
     Ok(Report {
@@ -461,6 +467,8 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::constants::expression(self, expr);
         crate::selection::expression(self, expr);
         crate::predicates::expression(self, expr);
+        crate::ordered::expression(self, expr, resolved.as_ref());
+        crate::map_entries::expression(self, expr);
         crate::hash_order::expression(self, expr, resolved.as_ref());
         if self.analysis.mode == Mode::Inventory {
             crate::mapping::expression(self, expr);

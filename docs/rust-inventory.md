@@ -106,6 +106,8 @@ the caller even when the method name mentions truncation.
 | Check | Evidence |
 | --- | --- |
 | `bool-bound` | The compiler distinguishes primitive integer complement from Boolean negation. A Boolean can answer its caller directly through a block tail, an `if` branch, a match arm or an early return. A binding, argument, receiver, wrapper or discard interrupts that path. |
+| `ord-host` | A named record or unit enum with derived equality and order serves as the key of a standard `BTreeMap` or `BTreeSet`. Direct enum comparisons, casts, sorting and selection of an extreme key keep the finding. Review priority, iteration order and external numbering separately. |
+| `tuple-ours` | A pair goes directly from iterator `map` to a standard map through `collect`, or belongs to a literal array passed to the standard `BTreeMap::from`. Every literal row must use a distinct unit variant of one enum with derived equality and order, and a named, non-generic value. Attributes, macros or incomplete evidence keep the whole array under review. A stored sequence needs named rows. |
 | `hash-order` | A loop, positional search, ordered callback or sequence construction consumes the arbitrary traversal of a standard `HashMap` or `HashSet`. |
 | `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
 | `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
@@ -124,10 +126,11 @@ the caller even when the method name mentions truncation.
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
 
-Call selection, Copy state, lossless constant widening and predicate
-proofs require one observation at the written site per report and agreement from
-all targets compiling that file. Importing a dependency does not make
-the importing target responsible for the dependency's sources.
+Call selection, Copy state, lossless constant widening, predicates,
+ordered keys, map pairs and previous fields require one observation at the
+written site per report and agreement from all targets compiling that file.
+Importing a dependency does not make the importing target responsible for
+the dependency's sources.
 
 Predicate proofs must cover the complete expression. This keeps a
 predicate used as a receiver visible when the enclosing method returns

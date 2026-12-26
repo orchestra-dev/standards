@@ -1,8 +1,8 @@
 id: ord-host
 language: rust
 severity: error
-message: "`PartialOrd` or `Ord` is derived here on a type that is neither a newtype nor a `BTreeMap` or `BTreeSet` key"
-note: "derive the order only on a newtype, `struct Seq(u64)`, or on a struct with named fields in priority order that this file uses as a `BTreeMap` or `BTreeSet` key; compare anything else with a fn that matches its cases. An order belongs where it means something in the domain, such as a sequence number or a cursor; an id whose order means nothing derives none."
+message: "this order needs a newtype or a proven ordered collection key"
+note: "Derive order on a newtype, a named record with fields in priority order, or a unit enum used for deterministic storage. The record or enum must be a key of a standard BTreeMap or BTreeSet. Give business priority an explicit comparison or ordered list. Keep numeric identities independent of declaration order."
 metadata:
   topic: types
 utils:
@@ -20,36 +20,10 @@ utils:
               nthChild:
                 position: 2
                 ofRule: { not: { any: [{ kind: visibility_modifier }, { kind: attribute_item }] } }
-  ordered-collection:
-    any:
-      - kind: type_identifier
-        regex: ^(BTreeMap|BTreeSet)$
-      - kind: scoped_type_identifier
-        has: { field: name, regex: ^(BTreeMap|BTreeSet)$ }
-  ordering-key:
-    all:
-      - kind: struct_item
-      - has: { field: name, pattern: $KEY }
-      - inside:
-          kind: source_file
-          stopBy: end
-          has:
-            stopBy: end
-            kind: generic_type
-            all:
-              - has: { field: type, matches: ordered-collection }
-              - has:
-                  field: type_arguments
-                  has:
-                    nthChild: 1
-                    kind: type_identifier
-                    pattern: $KEY
 rule:
   kind: attribute_item
-  regex: ^#\[derive\(.*\b(PartialOrd|Ord)\b
+  regex: '^#\[\s*derive\s*\([^)]*\b(PartialOrd|Ord)\b'
   not:
     precedes:
       stopBy: { not: { kind: attribute_item } }
-      any:
-        - matches: newtype
-        - matches: ordering-key
+      matches: newtype

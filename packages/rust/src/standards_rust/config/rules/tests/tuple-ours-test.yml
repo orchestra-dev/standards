@@ -1,9 +1,8 @@
 id: tuple-ours
 valid:
+  - "struct HeldDoor { phase: Phase, hold: Frames } fn held(rows: &[Row]) -> Vec<HeldDoor> { rows.iter().map(|row| HeldDoor { phase: row.phase, hold: row.hold }).collect() }"
   - "fn send(client: &Client) -> Sent { client.send_all([Row { name: String::from(\"a\"), count: 1, kind: Kind::A }]) }"
   - "fn order(a: Seq, b: Seq) -> Order { match (a.is_live(), b.is_live()) { (Live::On, Live::On) => Order::Both, _ => Order::Either } }"
-  - "fn index(rows: &[Row]) -> BTreeMap<Name, Kind> { rows.iter().map(|row| (row.name.clone(), row.kind)).collect() }"
-  - "fn renamed(map: BTreeMap<Name, Kind>) -> BTreeMap<Name, Kind> { map.into_iter().map(|(name, kind)| (rename(name), kind)).collect() }"
   - "fn numbered(rows: &[Row]) -> Vec<Line> { rows.iter().enumerate().map(|(index, row)| Line::new(index, row)).collect() }"
   - "struct Case { input: String, touch: Touch, name: String } fn cases() -> Vec<Case> { Vec::from([Case { input: String::from(\"a\"), touch: Touch::None, name: String::from(\"A\") }]) }"
   - "struct Pulse { count: HurtCount, colours: Option<RowColours>, sound: Option<Sound> }"
@@ -11,6 +10,9 @@ valid:
   - "type CellName = (Cell /* , */);"
   - '#[test] fn cases() { for (input, expected) in [(1, 2), (3, 4)] { check(input, expected); } }'
 invalid:
+  - "fn held(rows: &[Row]) { let values: Vec<_> = rows.iter().map(|row| (row.phase, row.hold)).collect(); }"
+  - "fn index(rows: &[Row]) -> BTreeMap<Name, Kind> { rows.iter().map(|row| (row.name.clone(), row.kind)).collect() }"
+  - "fn renamed(map: BTreeMap<Name, Kind>) -> BTreeMap<Name, Kind> { map.into_iter().map(|(name, kind)| (rename(name), kind)).collect() }"
   - 'fn work() { for (key, value) in [(1, 2)] { insert(key, value); } }'
   - '#[test] fn cases() { for pair in [(1, 2)] { check(pair); } }'
   - "type Pair = (Cell, Cursor);"
