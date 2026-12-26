@@ -21,13 +21,14 @@ silently skips failures. When every row is required, write
 `rows.map(decode).collect::<Result<Vec<_>, _>>()?`.
 
 A search can finish earlier. Give the decision a name and stop at the
-first match or error.
+first match or error. In this search, each row wraps a current or
+archived record.
 
 ```rust
-fn candidate(row: Result<Row, ReadError>) -> Option<Result<Row, ReadError>> {
+fn candidate(row: Result<Row, ReadError>) -> Option<Result<Record, ReadError>> {
     match row {
-        Ok(value) if value.is_current() => Some(Ok(value)),
-        Ok(_) => None,
+        Ok(Row::Current(record)) => Some(Ok(record)),
+        Ok(Row::Archived(_)) => None,
         Err(error) => Some(Err(error)),
     }
 }
@@ -35,14 +36,28 @@ fn candidate(row: Result<Row, ReadError>) -> Option<Result<Row, ReadError>> {
 let current = rows.find_map(candidate).transpose()?;
 ```
 
-Here `None` means keep searching. The caller receives a matching row,
+Here `None` means keep searching. The caller receives a current record,
 an error or a clean miss. Test an error before a match, an unread
 error after a match and an empty input. For a search that permits a
 particular error, match that case explicitly and propagate the others.
 
 Keep work lazy when a later value might never be needed.
-`keys.iter().map(load).any(expired)` stops loading at the first expired
+`keys.iter().map(load).any(is_expired)` stops loading at the first expired
 item. Building an array of calls would load every item first.
+
+Look at the types before turning repeated questions into a list.
+An order can include several independent choices. Each field has its
+own type. Ask directly whether the order leaves every choice open.
+
+```rust
+order.colour.is_none()
+    && order.size.is_none()
+    && order.material.is_none()
+    && order.finish.is_none()
+```
+
+An array of predicate results would check all four fields even when
+the first one fails. Use `all` for a collection of items of one type.
 
 ### Pass the state to the next step
 

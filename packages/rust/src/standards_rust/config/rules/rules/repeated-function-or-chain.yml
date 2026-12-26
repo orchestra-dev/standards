@@ -2,7 +2,7 @@ id: repeated-function-or-chain
 language: rust
 severity: error
 message: "the same call is joined by `||` or `&&` over four or more values"
-note: "Use `items.iter().any(expired)` for one repeated question joined by `||` and `all` for `&&`. Keep input order. When producing a value requires work, keep it lazy with `keys.iter().map(load).any(expired)`. An array of calls evaluates every call up front."
+note: "Use `any` for `||` and `all` for `&&` over like items. Keep work lazy and in order with `keys.iter().map(load).any(is_expired)`. Keep direct method calls when the compiler proves they test different named types. An array of calls evaluates every call up front."
 metadata:
   topic: collections
 rule:

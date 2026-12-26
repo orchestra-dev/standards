@@ -86,6 +86,13 @@ borrows captured state mutably or exclusively. Other such borrows in
 `map`, `filter_map`, `flat_map`, `fold` and `try_fold` prompt review only.
 Review helpers, moved state and interior mutation separately.
 
+For `repeated-function-or-chain`, the compiler can distinguish different
+named types in the same local generic method or in `Option::is_some` and
+`Option::is_none`. It checks the whole chain for a run of four equal
+input types, including runs that start after the first call. Type aliases
+resolve to their underlying type. Keep the finding for missing or
+conflicting evidence, macro expansions and custom dereferencing.
+
 Configuration review pairs calls within a compiled crate. It follows the
 first argument or receiver through fields of `self`, simple destructuring
 and a local clone. It compares associated constants and `Default::default`

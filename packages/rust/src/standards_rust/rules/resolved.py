@@ -36,6 +36,7 @@ TRAIT_OBJECT: Final = "dyn"
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 SOURCE_PROOFS: Final = FrozenOrderedDict.of({
     "previous-field": "choose-default",
+    "distinct-predicate-inputs": "repeated-function-or-chain",
     "map-pair": "tuple-ours",
     "ordered-key": "ord-host",
 })

@@ -2064,13 +2064,13 @@ fn index(rows: &[Row]) -> BTreeMap<Key, Value> { rows.iter().map(|row| (row.key,
 Fails:
 
 ```rust
-fn expired() -> bool { is_expired(load(A)) || is_expired(load(B)) || is_expired(load(C)) || is_expired(load(D)) }
+fn has_expired_items() -> bool { is_expired(load(A)) || is_expired(load(B)) || is_expired(load(C)) || is_expired(load(D)) }
 ```
 
 Passes:
 
 ```rust
-fn expired() -> bool { [A, B, C, D].into_iter().map(load).any(is_expired) }
+fn has_expired_items() -> bool { [A, B, C, D].into_iter().map(load).any(is_expired) }
 ```
 
 ## `tokenizer-char-append-branch`
