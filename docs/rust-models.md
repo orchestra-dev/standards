@@ -316,10 +316,14 @@ complement clears the selected bits without making a Boolean choice.
    Reject text mini-languages, formatting an ID to parse it later, and wrappers
    that merely postpone parsing. Keep free text as text. Decode independent
    external formats at their respective boundaries.
-6. A quantity's range, permitted changes and behavior at the limits determine its
-   type. Split a timer that wraps from one that stops at zero. Share a type
-   where the permitted changes and constraints are the same. Test zero and both
-   sides of each bound.
+6. Share a quantity type when values are interchangeable and behave the
+   same way at the limits. Split a timer that wraps from one that stops at zero.
+   Two palette banks may both accept rows zero through seven. If crossing
+   banks selects the wrong row, give each bank its own newtype over the
+   same bounded value. A type alias preserves interchangeability.
+   Test a crossed call, zero and both sides of each bound. Check that
+   decoding rejects every value the constructor refuses. A transparent
+   decoder relies on the field type to enforce the range.
 7. Represent mutually exclusive reports as an enum with case-specific payloads.
    Include the result the caller needs in the corresponding case. Independent
    effects can occur together and belong in separate fields. Test ordering
