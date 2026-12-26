@@ -2,7 +2,7 @@ id: choose-default
 language: rust
 severity: error
 message: "`unwrap_or` computes its default here, even when the value is present"
-note: "pass `unwrap_or` a literal, a constant or a path, `unwrap_or(Retry::FIRST)`; for a computed default write a `match` whose arm computes it"
+note: "Pass a literal, constant or path to `unwrap_or`. A record initializer can keep its own field with `aim: aim.unwrap_or(previous.aim)` when Rust proves a direct `Copy` read from an immutable local of the same record type. Use a match to compute a fallback only on absence."
 metadata:
   topic: control-flow
 rule:

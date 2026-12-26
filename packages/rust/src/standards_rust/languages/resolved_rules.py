@@ -22,6 +22,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
     grouped,
@@ -40,10 +41,11 @@ from standards_rust.rules.resolved import (
     Report,
     Site,
     described,
-    findings,
+    syntax_evidence,
 )
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
+NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 EXACT_PROOF: Final = FrozenOrderedDict.of({
@@ -51,6 +53,7 @@ EXACT_PROOF: Final = FrozenOrderedDict.of({
     "assign-field": "discarded-result-error",
     "vis-crate": "vis-crate-ancestor",
     "construct-expr-cast": "const-widening",
+    "choose-default": "previous-field",
 })
 
 
@@ -161,6 +164,7 @@ def adjusted(
     reports: OrderedSequence[Report],
     project: PurePosixPath,
     codecs: OrderedSequence[Match],
+    hashes: OrderedMapping[PurePosixPath, str] = NO_HASHES,
 ) -> FrozenList[Match]:
     def source(row: Diagnostic) -> PurePosixPath:
         return row.site.path
@@ -171,7 +175,9 @@ def adjusted(
         for row in syntax
         if row.rule == "pub-field-private-struct"
     )
-    diagnostics = findings(reports, project=project)
+    diagnostics = syntax_evidence(
+        syntax, reports=reports, project=project, hashes=hashes
+    )
     by_source = grouped(diagnostics, by=source)
     no_diagnostics = FrozenList[Diagnostic]()
     allowed = FrozenOrderedSet(
@@ -230,6 +236,7 @@ def compiler_policy(
     context: Context,
     *,
     codecs: OrderedSequence[Match],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Steps[ScanPolicy | Verdict, Malformed, Scope]:
     match (yield from resolved.analysed(context)):
         case Verdict() as evidence:
@@ -238,10 +245,17 @@ def compiler_policy(
             project = yield from resolved.absolute(
                 Path(), project=context.project
             )
+            hashes = yield from resolved.confirmed_sources(
+                Path(project), reports=reports, texts=texts
+            )
             return ScanPolicy(
                 allowed=allowed_macro,
                 adjust=partial(
-                    adjusted, reports=reports, project=project, codecs=codecs
+                    adjusted,
+                    reports=reports,
+                    project=project,
+                    codecs=codecs,
+                    hashes=hashes,
                 ),
                 additional_rules=RULES,
             )
@@ -261,7 +275,11 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case loaded:
             codecs = codec_matches(loaded)
     scan = partial(scanned, context, scans=scans, selected=FrozenList())
-    match (yield from compiler_policy(context, codecs=codecs).merged()):
+    match (
+        yield from compiler_policy(
+            context, codecs=codecs, texts=loaded
+        ).merged()
+    ):
         case Malformed() as error:
             evidence = yield from resolved.unreadable(error, context=context)
         case Verdict() as evidence:

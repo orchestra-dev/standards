@@ -1,9 +1,11 @@
 from enum import Enum
 from pathlib import PurePosixPath
+from re import fullmatch
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable
 
 from checks.base import stale
+from checks.base.ast_grep import Match
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
@@ -12,6 +14,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     tally,
 )
@@ -35,6 +38,7 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     "select-before-call",
     "copy-state",
     "const-widening",
+    "previous-field",
     "vis-crate-ancestor",
 ))
 
@@ -214,11 +218,19 @@ class Site:
 
 @final
 @record
+class PreviousField:
+    source_sha256: str
+    identity_sha256: str
+
+
+@final
+@record
 class Diagnostic:
     site: Site
     rule: str
     owner: str
     message: str
+    previous_field: PreviousField | None = None
 
 
 @final
@@ -246,6 +258,18 @@ def uncovered(
     )
 
 
+def unique_observations(report: Report) -> OrderedSequence[Diagnostic]:
+    eligible = FrozenList(
+        row
+        for row in report.findings
+        if row.rule in REQUIRE_AGREEMENT and row.site.path in report.files
+    )
+    occurrences = tally((row.rule, row.site) for row in eligible)
+    return FrozenList(
+        row for row in eligible if occurrences.get((row.rule, row.site)) == 1
+    )
+
+
 def findings(
     reports: Iterable[Report],
     *,
@@ -256,10 +280,7 @@ def findings(
         path for report in compiled for path in FrozenOrderedSet(report.files)
     )
     agreed = tally(
-        row
-        for report in compiled
-        for row in FrozenOrderedSet(report.findings)
-        if row.rule in REQUIRE_AGREEMENT and row.site.path in report.files
+        row for report in compiled for row in unique_observations(report)
     )
     diagnostics = FrozenOrderedSet(
         diagnostic
@@ -276,6 +297,36 @@ def findings(
             diagnostics,
             key=order_of,
         )
+    )
+
+
+def syntax_evidence(
+    syntax: OrderedSequence[Match],
+    *,
+    reports: OrderedSequence[Report],
+    project: PurePosixPath,
+    hashes: OrderedMapping[PurePosixPath, str],
+) -> OrderedSequence[Diagnostic]:
+    defaults = tally(
+        (project / row.path, (row.line, row.column))
+        for row in syntax
+        if row.rule == "choose-default"
+    )
+    complete = all(report.target.source in report.files for report in reports)
+
+    def confirmed(row: Diagnostic) -> bool:
+        site = row.site
+        proof = row.previous_field
+        return row.rule != "previous-field" or (
+            complete
+            and proof is not None
+            and fullmatch(r"[a-f0-9]{64}", proof.identity_sha256) is not None
+            and hashes.get(site.path) == proof.source_sha256
+            and defaults.get((site.path, (site.line, site.column - 1))) == 1
+        )
+
+    return FrozenList(
+        row for row in findings(reports, project=project) if confirmed(row)
     )
 
 

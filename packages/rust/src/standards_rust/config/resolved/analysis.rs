@@ -13,7 +13,7 @@ use rustc_middle::ty::{
     self, Ty, TyCtxt, TypeckResults, print::with_no_trimmed_paths,
 };
 use rustc_span::{
-    Span, Symbol,
+    BytePos, Span, Symbol,
     def_id::{DefId, LocalDefId},
     sym,
 };
@@ -74,6 +74,8 @@ pub(crate) struct Finding {
     rule: &'static str,
     owner: String,
     message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    previous_field: Option<operations::PreviousField>,
 }
 
 pub(crate) struct Analysis<'tcx> {
@@ -86,6 +88,7 @@ pub(crate) struct Analysis<'tcx> {
     findings: BTreeMap<(Site, &'static str), Finding>,
     observations: BTreeSet<(Site, &'static str)>,
     pub(crate) allowed_macros: Vec<Site>,
+    pub(crate) macro_ranges: BTreeMap<BytePos, BytePos>,
 }
 
 impl Analysis<'_> {
@@ -112,6 +115,25 @@ impl Analysis<'_> {
             end_column: end.col.0 + 1,
             end_byte_column: (span.hi() - end.file.line_begin_pos(span.hi())).0,
         })
+    }
+
+    pub(crate) fn has_macro(&self, span: Span) -> bool {
+        matches!(self.macro_ranges.range(..span.hi()).next_back(), Some((_, end)) if *end > span.lo())
+    }
+
+    pub(crate) fn previous_field(
+        &mut self,
+        location: (LocalDefId, Span),
+        field: Option<operations::PreviousField>,
+    ) {
+        let rule = "previous-field";
+        let message = field.as_ref().map(|_| "Copy the previous field".into());
+        self.record_unique(location, rule, message);
+        if let Some(site) = self.site(location.1)
+            && let Some(row) = self.findings.get_mut(&(site, rule))
+        {
+            row.previous_field = field;
+        }
     }
 
     pub(crate) fn record_unique(
@@ -147,6 +169,7 @@ impl Analysis<'_> {
                 rule,
                 owner,
                 message,
+                previous_field: None,
             });
     }
 }
@@ -189,6 +212,7 @@ pub(crate) fn inspect(
         destinations,
         findings: BTreeMap::new(),
         observations: BTreeSet::new(),
+        macro_ranges: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
     crate::enums::pairs(&mut analysis);

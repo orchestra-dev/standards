@@ -1,8 +1,12 @@
-from pathlib import Path
+from dataclasses import replace
+from functools import partial
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
-from checks.base.values import Failed, Passed, Verdict
+from checks.base.ast_grep import Match
+from checks.base.items import UNNAMED
+from checks.base.values import Failed, Passed, Verdict, reason_of
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
@@ -12,7 +16,12 @@ from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
 from std import runtime
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.effect import Effect, settled
 from std.result import Err, Ok
 from std.schema import Malformed
@@ -23,8 +32,10 @@ from standards_rust.languages.resolved import (
     analysed,
     checked,
     checked_reports,
+    confirmed_sources,
     inventory_written,
 )
+from standards_rust.rules.resolved import Report, syntax_evidence
 from tests.compiler import host_capabilities
 from tests.crates import MANIFEST, crate
 
@@ -134,6 +145,389 @@ def sites(verdict: Verdict) -> OrderedSequence[tuple[str, int | None]]:
     return FrozenList(
         (finding.rule, finding.line) for finding in verdict.findings
     )
+
+
+def default_lines(project: Path) -> OrderedSequence[int | None]:
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert reason_of(verdict.status) is None
+    return FrozenList(
+        line for rule, line in sites(verdict) if rule == "choose-default"
+    )
+
+
+def test_previous_field_requires_a_native_copy_of_the_destination(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+pub struct Pose { body: u8, aim: u8 }
+pub struct Row { body: Option<u8> }
+impl Row {
+    pub fn apply(self, previous: Pose, aim: Option<u8>) -> Pose {
+        Pose {
+            body: self.body.unwrap_or(previous.body),
+            aim: aim.unwrap_or(previous.aim),
+        }
+    }
+}
+pub struct Other { body: u8 }
+pub struct Wrapped(Pose);
+impl core::ops::Deref for Wrapped {
+    type Target = Pose;
+    fn deref(&self) -> &Pose { &self.0 }
+}
+pub struct Local;
+impl Local { fn unwrap_or(self, _: u8) -> u8 { 0 } }
+macro_rules! input { ($value:expr) => { $value } }
+pub fn alternatives(input: Option<u8>, previous: Pose, other: Other, wrapper: Wrapped) {
+    let held = input.unwrap_or(previous.body);
+    let _ = Pose { body: input.unwrap_or(previous.aim), aim: held };
+    let _ = Pose { body: input.unwrap_or(other.body), aim: held };
+    let _ = Pose { body: input.unwrap_or(wrapper.body), aim: held };
+    let _ = Pose { body: Local.unwrap_or(previous.body), aim: held };
+    let _ = Pose { body: input.unwrap_or(input!(previous.body)), aim: held };
+    let _ = Pose { body: input.unwrap_or(core::hint::black_box(previous).body), aim: held };
+}
+pub fn mutable(input: Option<u8>, mut previous: Pose) -> Pose {
+    Pose { body: input.unwrap_or(previous.body), aim: 0 }
+}
+pub fn borrowed(input: Option<u8>, previous: &Pose) -> Pose {
+    Pose { body: input.unwrap_or(previous.body), aim: 0 }
+}
+pub struct Text { body: String }
+pub fn owned(input: Option<String>, previous: Text) -> Text {
+    Text { body: input.unwrap_or(previous.body) }
+}
+pub struct Bytes { body: &'static [u8] }
+pub struct Exact { body: &'static [u8; 1] }
+pub fn coerced(input: Option<&'static [u8]>, previous: Exact) -> Bytes {
+    Bytes { body: input.unwrap_or(previous.body) }
+}
+pub fn local(input: Option<u8>, pose: Pose) -> Pose {
+    let before = pose;
+    Pose { body: input.unwrap_or(before.body), aim: before.aim }
+}
+""",
+    )
+    rejected = (21, 22, 23, 24, 25, 26, 27, 30, 33, 37, 42)
+    assert default_lines(project) == rejected
+    test = project / "tests/check.rs"
+    test.parent.mkdir()
+    _ = test.write_text(
+        "#[test] fn check() { assert_eq!(core::mem::size_of::<example::Pose>(), 2); }"
+    )
+    assert default_lines(project) == rejected
+
+
+@pytest.mark.parametrize(
+    ("modules", "lines"),
+    FrozenList((
+        ("pub mod native;", ()),
+        ("pub mod custom;", (3,)),
+        ("pub mod native; pub mod custom;", (3,)),
+        ("pub mod native; pub mod second;", (3,)),
+        ("pub mod custom; pub mod native;", (3,)),
+    )),
+)
+def test_previous_field_checks_every_inclusion_in_the_same_target(
+    tmp_path: Path,
+    modules: str,
+    lines: OrderedSequence[int],
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source=modules)
+    source = project / "src"
+    _ = (source / "shared.rs").write_text(
+        """\
+pub struct Pose { aim: u8 }
+pub fn apply(input: super::Input, previous: Pose) -> Pose {
+    Pose { aim: input.unwrap_or(previous.aim) }
+}
+"""
+    )
+    include = '#[path = "shared.rs"] pub mod rows;\n'
+    _ = (source / "native.rs").write_text(
+        "pub type Input = Option<u8>;\n" + include
+    )
+    _ = (source / "second.rs").write_text(
+        "pub type Input = Option<u8>;\n" + include
+    )
+    _ = (source / "custom.rs").write_text(
+        """\
+pub struct Input;
+impl Input { fn unwrap_or(self, _: u8) -> u8 { 0 } }
+"""
+        + include
+    )
+    assert default_lines(project) == lines
+
+
+def test_previous_field_requires_agreement_across_owning_targets(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(not(test))] type Input = Option<u8>;
+#[cfg(test)] struct Input;
+#[cfg(test)] impl Input { fn unwrap_or(self, _: u8) -> u8 { 0 } }
+struct Pose { aim: u8 }
+fn apply(input: Input, previous: Pose) -> Pose {
+    Pose { aim: input.unwrap_or(previous.aim) }
+}
+""",
+    )
+    assert default_lines(project) == (6,)
+
+
+def test_previous_field_requires_stable_nested_declarations(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(not(test))] #[derive(Clone, Copy)] struct Aim(u8);
+#[cfg(test)] #[derive(Clone, Copy)] struct Aim(u16);
+#[cfg(not(test))] type Width = u8;
+#[cfg(test)] type Width = u16;
+#[derive(Clone, Copy)] struct Sight(Aim);
+#[derive(Clone, Copy)] struct Size(Width);
+#[derive(Clone, Copy)] struct Stable(u16);
+#[derive(Clone, Copy)] enum Turn { Still, Moving(Stable) }
+struct Pose { aim: Aim, sight: Sight, size: Size, turn: Turn }
+struct Choice<T> { aim: T }
+fn apply(previous: Pose, aim: Option<Aim>, sight: Option<Sight>, size: Option<Size>, turn: Option<Turn>) -> Pose {
+    Pose {
+        aim: aim.unwrap_or(previous.aim),
+        sight: sight.unwrap_or(previous.sight),
+        size: size.unwrap_or(previous.size),
+        turn: turn.unwrap_or(previous.turn),
+    }
+}
+fn change(previous: Choice<Aim>, aim: Option<Aim>) -> Choice<Aim> {
+    Choice { aim: aim.unwrap_or(previous.aim) }
+}
+fn stable(previous: Choice<Stable>, aim: Option<Stable>) -> Choice<Stable> {
+    Choice { aim: aim.unwrap_or(previous.aim) }
+}
+""",
+    )
+    assert default_lines(project) == (13, 14, 15, 20)
+
+
+def test_previous_field_requires_one_field_definition_across_builds(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(not(test))] struct Pose { aim: u8 }
+#[cfg(test)] struct Pose { aim: u8 }
+fn apply(input: Option<u8>, previous: Pose) -> Pose {
+    Pose { aim: input.unwrap_or(previous.aim) }
+}
+""",
+    )
+    assert default_lines(project) == (4,)
+
+
+def test_previous_field_checks_type_arguments_even_on_unchanged_fields(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+#[cfg(not(test))] #[derive(Clone, Copy)] struct Aim(u8);
+#[cfg(test)] #[derive(Clone, Copy)] struct Aim(u8);
+#[derive(Clone, Copy)] struct Pair<T> { first: T, second: T }
+struct Pose<T> { body: u8, aim: T }
+fn apply(previous: Pose<Pair<Aim>>, input: Option<u8>) -> Pose<Pair<Aim>> {
+    Pose { body: input.unwrap_or(previous.body), aim: previous.aim }
+}
+fn stable(previous: Pose<Pair<u8>>, input: Option<u8>) -> Pose<Pair<u8>> {
+    Pose { body: input.unwrap_or(previous.body), aim: previous.aim }
+}
+""",
+    )
+    assert default_lines(project) == (6,)
+
+
+def test_previous_field_keeps_adjustments_expansions_and_other_receivers(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+struct Record<T> { value: T }
+macro_rules! pass { ($expr:expr) => { $expr } }
+fn concrete(input: Option<u8>, previous: Record<u8>, result: Result<u8, ()>) {
+    let café = Record { value: input.unwrap_or(previous.value) };
+    let _ = Record { value: result.unwrap_or(previous.value) };
+    let _ = Record { value: pass!(input.unwrap_or(previous.value)) };
+    let _ = Record { value: pass!(input).unwrap_or(previous.value) };
+    let _ = Record { value: (&input).unwrap_or(previous.value) };
+    let _ = Record { value: input.unwrap_or(previous.value + 1) };
+    let _ = Record { value: input.unwrap_or(input.unwrap_or(previous.value)) };
+    let _ = Record { value: input.unwrap_or(previous.value).wrapping_add(1) };
+    let _ = Record { value: input.unwrap_or(café.value) };
+}
+fn generic<T: Copy>(input: Option<T>, previous: Record<T>) -> Record<T> {
+    Record { value: input.unwrap_or(previous.value) }
+}
+fn coerce(input: Option<&'static [u8]>, previous: Record<&'static [u8; 1]>) {
+    let _ = Record { value: input.unwrap_or(previous.value) };
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert ("construct-macro", 6) in sites(verdict)
+    assert FrozenList(
+        line for rule, line in sites(verdict) if rule == "choose-default"
+    ) == (5, 7, 8, 9, 10, 10, 11, 15, 18)
+    reports = ok(
+        analysed(real(project, tools=SUBPROCESSES)) > runtime.run(core_limit=1)
+    )
+    assert isinstance(reports, FrozenList)
+    for report in reports:
+        assert FrozenList(
+            row.site.line for row in report.findings if row.previous_field
+        ) == (4, 12)
+
+
+def test_previous_field_retains_syntax_when_compilation_fails(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+struct Pose { aim: u8 }
+fn read(previous: Pose) -> Pose {
+    Pose { aim: missing().unwrap_or(previous.aim) }
+}
+""",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert isinstance(verdict.status, Failed)
+    assert verdict.status.reason is not None
+    assert "Cargo could not complete" in verdict.status.reason.text
+    assert ("choose-default", 3) in sites(verdict)
+
+
+def field_reports(project: Path, *, source: str) -> FrozenList[Report]:
+    crate(project, source=source)
+    reports = ok(
+        analysed(real(project, tools=SUBPROCESSES)) > runtime.run(core_limit=1)
+    )
+    assert isinstance(reports, FrozenList)
+    return reports
+
+
+PREVIOUS_AIM: Final = """\
+struct Pose { aim: u8 }
+fn apply(input: Option<u8>, previous: Pose) -> Pose {
+    Pose { aim: input.unwrap_or(previous.aim) }
+}
+"""
+
+
+def fallback_matches(name: PurePosixPath) -> FrozenList[Match]:
+    return FrozenList((
+        Match(
+            path=name,
+            line=3,
+            column=16,
+            item=UNNAMED,
+            rule="choose-default",
+            message="fallback",
+        ),
+    ))
+
+
+def field_proved(
+    owners: OrderedSequence[Report],
+    *,
+    project: Path,
+    syntax: OrderedSequence[Match],
+) -> bool:
+    name = PurePosixPath("src/lib.rs")
+    texts = FrozenOrderedDict[PurePosixPath, str](((name, PREVIOUS_AIM),))
+    inspection = confirmed_sources(project, reports=owners, texts=texts)
+    hashes = ok(inspection > runtime.run(core_limit=1))
+    evidence = syntax_evidence(
+        syntax,
+        reports=owners,
+        project=PurePosixPath(project),
+        hashes=hashes,
+    )
+    return any(row.rule == "previous-field" for row in evidence)
+
+
+def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    reports = field_reports(project, source=PREVIOUS_AIM)
+    first, second = reports
+    (vote,) = FrozenList(
+        row for row in first.findings if row.rule == "previous-field"
+    )
+    assert vote.previous_field is not None
+    name = PurePosixPath("src/lib.rs")
+    matches = fallback_matches(name)
+    accepted = partial(field_proved, project=project, syntax=matches)
+
+    assert accepted(reports)
+    assert not accepted(reports, syntax=FrozenList((*matches, *matches)))
+    assert not accepted(
+        FrozenList((first, replace(second, files=FrozenList())))
+    )
+    assert not accepted(
+        FrozenList((
+            first,
+            replace(
+                second,
+                findings=FrozenList((replace(vote, previous_field=None),)),
+            ),
+        ))
+    )
+    assert not accepted(FrozenList())
+    assert not accepted(
+        FrozenList((first, replace(second, findings=FrozenList())))
+    )
+    assert not accepted(
+        FrozenList((
+            first,
+            replace(second, findings=FrozenList((vote, vote))),
+        ))
+    )
+    conflict = replace(
+        vote,
+        previous_field=replace(vote.previous_field, identity_sha256="0" * 64),
+    )
+    assert not accepted(
+        FrozenList((
+            first,
+            replace(second, findings=FrozenList((conflict,))),
+        ))
+    )
+    _ = (project / name).write_text(
+        PREVIOUS_AIM.replace("previous.aim", "other.aim")
+    )
+    assert not accepted(reports)
 
 
 def test_only_targets_compiling_a_source_report_it_as_local(

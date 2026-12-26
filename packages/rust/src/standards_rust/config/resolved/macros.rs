@@ -20,6 +20,12 @@ pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
     let count = LocalExpnIdRemapper::with(|data| data.len());
     for index in 1..count {
         let expansion = LocalExpnId::from_usize(index).expn_data();
+        if matches!(expansion.kind, ExpnKind::Macro(..)) {
+            let call = expansion.call_site.source_callsite();
+            let high = call.hi();
+            let end = analysis.macro_ranges.entry(call.lo()).or_insert(high);
+            *end = (*end).max(high);
+        }
         let ExpnKind::Macro(MacroKind::Bang, name) = expansion.kind else {
             continue;
         };
@@ -54,5 +60,10 @@ pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
                 "this invocation resolves to {origin}. Use the standard library's `::std::{operation}!`"
             ));
         }
+    }
+    let mut furthest = rustc_span::BytePos(0);
+    for end in analysis.macro_ranges.values_mut() {
+        furthest = furthest.max(*end);
+        *end = furthest;
     }
 }
