@@ -2,7 +2,7 @@ id: required-fixture
 language: rust
 severity: error
 message: "this test reports success when a fixture cannot be read"
-note: "select fixture tests in the runner. Use a reasoned ignore only when the fixture job runs ignored tests. Propagate or report a failed read or validation. For an optional file handle NotFound explicitly"
+note: "Select fixture tests by target in the runner. Use a reasoned ignore only when the fixture job runs ignored tests. Read required inputs directly and report read or validation failures. For optional files, handle NotFound explicitly and propagate other errors."
 metadata:
   topic: errors
 utils:

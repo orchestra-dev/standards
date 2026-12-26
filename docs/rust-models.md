@@ -425,6 +425,28 @@ complement clears the selected bits without making a Boolean choice.
    effects can occur together and belong in separate fields. Test ordering
    when more than one effect occurs.
 
+### Select fixture tests in the runner
+
+Keep parser tests runnable with in-memory examples. Put checks that read
+repository documents in a named integration target. A job with those
+documents selects the target. Once selected, the test must check its inputs.
+
+A guard such as `if !marker.is_file() { return Ok(()); }` can hide a
+missing document or a permission error behind a passing test. Read the
+required file directly and let the test report either failure.
+
+```rust
+#[test]
+fn documented_entries() -> std::io::Result<()> {
+    let text = std::fs::read_to_string("docs/entries.md")?;
+    check_entries(&text)
+}
+```
+
+Remove a required document and verify that the selected test fails.
+Repeat with the unrelated marker missing. For a genuinely optional file,
+match `ErrorKind::NotFound` explicitly and propagate other errors.
+
 ### Let the expectation decide what to check
 
 Use the standard `assert_eq!` and `assert_ne!` in tests. Compare the

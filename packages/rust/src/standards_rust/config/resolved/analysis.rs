@@ -211,7 +211,7 @@ pub(crate) fn inspect(
     let mut analysis = Analysis {
         tcx,
         mode,
-        tests: crate::fixtures::Tests::new(),
+        tests: crate::fixtures::entries(tcx),
         configurations: crate::configuration::Uses::default(),
         lookups: Vec::new(),
         construction: crate::constants::Construction::default(),
@@ -230,7 +230,6 @@ pub(crate) fn inspect(
     };
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
-        analysis.tests = crate::fixtures::entries(tcx);
         crate::model::records(&mut analysis);
     }
     crate::wire::declarations(&mut analysis);
@@ -253,6 +252,7 @@ pub(crate) fn inspect(
         traits::body(&mut scan, owner);
         crate::traversal::declaration(&mut scan);
         crate::capacity::constructor(&mut scan);
+        crate::fixtures::required(&mut scan, body.value);
         scan.visit_body(body);
     }
     crate::configuration::finish(&mut analysis);
