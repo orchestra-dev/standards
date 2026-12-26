@@ -441,6 +441,31 @@ the production input wiring and keep expected outputs independent. Test
 simultaneous inputs and one-to-many results in order. Include cases that reach
 the final representable step, including one-shot events.
 
+### Carry the selected settings through the whole operation
+
+Choose the variant at the caller. Give its settings to the shared mechanism
+when creating state, checking a save and advancing the restored state.
+Keep independently configurable scenes separate. At a handoff, check that
+the receiving scene can use any state carried across.
+
+For example, one palette allows eight active effects and another allows
+three. Build both states. Each should load and advance with its own settings.
+For each mismatch, check the promised failure at admission and verify that
+nothing was published. Compare the first restored step with uninterrupted
+play, including a step that holds the current picture. A reset that always
+uses factory settings should name that choice.
+
+### Resolve a named asset once
+
+If a key names a single drawing, its owner checks uniqueness and usability.
+A validator that skips unusable matches may accept a later drawing while
+the renderer displays the first one. Reject a duplicate even if one drawing
+is empty. Have both callers use the same checked table or resolved reference.
+
+Exercise a missing key, an empty drawing, both orders of a duplicate and
+two distinct valid keys. Check which drawing reaches the output. For a
+priority list, keep the order and test which eligible row wins.
+
 ### Check each program for the role it serves
 
 A pulse must repeat while a splash must finish. If both use the same
