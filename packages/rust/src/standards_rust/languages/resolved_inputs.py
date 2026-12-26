@@ -1,13 +1,12 @@
 from functools import partial
-from os import listdir
+from itertools import chain
 from os.path import relpath
 from pathlib import Path
-from stat import S_ISLNK
+from stat import S_ISDIR, S_ISREG
 from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
-import std.result
 from checks.languages.judging import utf8
 from checks.plan.units import PartScope, ProjectedPart
 from checks.runtime.adapters import scratch_directory
@@ -15,10 +14,11 @@ from checks.runtime.keying import Input, input_digest
 from checks.runtime.process import invoked
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
-from std import blocking, result
+from librarian.shell.interfaces.digests import directory_entries
+from std import result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, Scope, settled
-from std.files import FileKind, file_kind, file_stat, read
+from std.files import FileKind, file_stat, read
 from std.result import Err, Ok
 from std.schema import Malformed
 from std.stream import each
@@ -49,7 +49,7 @@ ENVIRONMENT: Final = FrozenOrderedSet((
     "CARGO_BUILD_RUSTDOCFLAGS",
     "RUSTC_BOOTSTRAP",
 ))
-FOLDERS: Final = FrozenOrderedSet((".git", "target"))
+FOLDERS: Final = FrozenOrderedSet[str]((".git", "target"))
 
 
 def environment(context: Context) -> Iterator[Input]:
@@ -133,43 +133,34 @@ def external_dependencies(
 
 
 @std.effect.do
-def directory_entries(
-    folder: Path,
-) -> std.effect.Steps[OrderedSequence[Path], OSError]:
-    entries = partial(listdir, folder)
-    names = yield from blocking.call(std.result.catching(OSError)(entries))
-    return FrozenList(
-        folder / name for name in sorted(names) if name not in FOLDERS
-    )
-
-
-@std.effect.do
 def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    groups = yield from (
-        directory_entries(folder) >> each(package_entry, at_once=1)
+    entries = yield from directory_entries(folder, omit=FOLDERS)
+    if FileKind.OTHER in entries.values():
+        yield from Err(OSError(folder))
+    groups = yield from std.effect.collected(
+        (
+            package_files(folder / name)
+            for name, kind in entries.items()
+            if kind is FileKind.DIRECTORY
+        ),
+        at_once=1,
     )
-    return FrozenList(path for group in groups for path in group)
+    files = (
+        folder / name
+        for name, kind in entries.items()
+        if kind is FileKind.REGULAR
+    )
+    members = chain(files, *groups)
+    return FrozenList(sorted(members))
 
 
 @std.effect.do
 def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
-    kind = yield from (path >> file_kind)
-    if kind is FileKind.OTHER:
-        error = OSError(str(path))
-        yield from Err(error)
-    return kind is FileKind.DIRECTORY
-
-
-@std.effect.do
-def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    metadata = yield from (item >> file_stat(follow_symlinks=False))
-    if S_ISLNK(metadata.st_mode):
-        error = OSError(str(item))
-        yield from Err(error)
-    if (yield from package_directory(item)):
-        files = yield from package_files(item)
-        return files
-    return FrozenList((item,))
+    found = yield from (path >> file_stat(follow_symlinks=False))
+    directory = S_ISDIR(found.st_mode)
+    if not directory and not S_ISREG(found.st_mode):
+        yield from Err(OSError(path))
+    return directory
 
 
 @std.effect.do

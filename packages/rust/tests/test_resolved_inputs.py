@@ -9,10 +9,52 @@ from standards_testkit.worktrees import repository
 from std import runtime
 from std.collections import FrozenList
 from std.effect import Effect, settled
-from std.result import Ok, value
+from std.result import Err, Ok, raised, value
 
-from standards_rust.languages.resolved_inputs import digest
+from standards_rust.languages.resolved_inputs import (
+    digest,
+    external_files,
+    package_files,
+)
 from tests.crates import MANIFEST, crate
+
+
+def test_an_external_dependency_cannot_redirect_the_package_root(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "project"
+    provider = tmp_path / "provider"
+    crate(provider, source="pub fn count() -> u8 { 5 }")
+    linked = tmp_path / "linked"
+    linked.symlink_to(provider, target_is_directory=True)
+    assert isinstance(external_files(linked, root=root) > runtime.run, Err)
+    assert isinstance(package_files(linked) > runtime.run, Err)
+
+
+def test_external_package_members_are_observed_on_each_walk(
+    tmp_path: Path,
+) -> None:
+    provider = tmp_path / "provider"
+    crate(provider, source="pub fn count() -> u8 { 5 }")
+    before = raised(package_files(provider) > runtime.run)
+    nested = provider / "src" / "added"
+    nested.mkdir()
+    extra = nested / "value.rs"
+    later = provider / "src.rs"
+    extra.touch()
+    later.touch()
+    added = raised(package_files(provider) > runtime.run)
+    assert added == FrozenList((
+        provider / "Cargo.toml",
+        extra,
+        provider / "src" / "lib.rs",
+        later,
+    ))
+    extra.unlink()
+    later.unlink()
+    assert raised(package_files(provider) > runtime.run) == before
+    extra.symlink_to(provider / "src" / "lib.rs")
+    assert isinstance(package_files(provider) > runtime.run, Err)
 
 
 def test_the_evidence_key_changes_if_a_path_dependency_changes(
