@@ -50,6 +50,7 @@ class Match:
     item: FindingItem
     min_file_count: int = 0
     macro: str | None = None
+    end: Position | None = None
 
 
 @final
@@ -180,6 +181,7 @@ def parse_match(
         path=PurePosixPath(posix(file)),
         line=start.line,
         column=start.column,
+        end=one_based(span.end),
         rule=rule,
         message=message,
         item=UNNAMED,

@@ -315,6 +315,11 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
 
 CASES: Final = FrozenList((
     *compiled_pair(
+        "hash-order",
+        before="pub fn values(m: &std::collections::HashMap<u8, u8>) -> Vec<u8> { m.values().copied().collect() }",
+        after="pub fn values(m: &std::collections::BTreeMap<u8, u8>) -> Vec<u8> { m.values().copied().collect() }",
+    ),
+    *compiled_pair(
         "threshold-order",
         before="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(8), Band(4)];",
         after="pub fn select(n: u8) { let _ = BANDS.iter().find(|b| n < b.0); }\nstruct Band(u8);\nconst BANDS: [Band; 2] = [Band(4), Band(8)];",

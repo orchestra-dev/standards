@@ -1,5 +1,7 @@
 id: bool-bound
 valid:
+  - "fn is_ready(n: u8) -> bool { n > 1 }"
+  - "fn is_ready(n: u8) -> bool { ((n > 1)) }"
   - "fn finished(events: &[Event]) -> usize { events.iter().filter(|e| matches!(e.kind, Kind::TurnFinished)).count() }"
   - "fn seen(events: &[Event], seq: HostSeq) -> Option<&Event> { events.iter().find(|e| e.seq == seq) }"
   - "fn first_live(events: &[Event], seq: HostSeq) -> Option<usize> { events.iter().position(|e| e.seq >= seq && !matches!(e.kind, Kind::Replayed)) }"
@@ -13,6 +15,9 @@ valid:
   - "fn submit(key: Key, composing: Composing) -> Option<Key> { Some(key).filter(|key| key.is_enter() && !key.shift() && !composing.active()) }"
   - "fn total(a: u64, b: u64) -> u64 { a + b * 2 }"
 invalid:
+  - "fn check(n: u8) { consume(n > 1); }"
+  - "fn send(n: u8) { consume(((n > 1))); }"
+  - "fn send(n: u8) { consume((wrap(n > 1))); }"
   - "fn same(a: HostSeq, b: HostSeq) -> Same { let same = a == b; Same::from(same) }"
   - "fn ready(a: Seq, b: Seq) -> Ready { let ready = a < b; Ready::from(ready) }"
   - "fn named(a: Seq, b: Seq, x: X) -> Option<X> { let same = a.eq(&b); same.then_some(x) }"

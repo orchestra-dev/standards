@@ -436,6 +436,8 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
         crate::model::expression(self, expr);
         crate::constants::expression(self, expr);
         crate::selection::expression(self, expr);
+        crate::predicates::expression(self, expr);
+        crate::hash_order::expression(self, expr, resolved.as_ref());
         if self.analysis.mode == Mode::Inventory {
             crate::mapping::expression(self, expr);
             crate::payload::expression(self, expr);

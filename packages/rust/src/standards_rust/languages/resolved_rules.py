@@ -99,6 +99,23 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
     )
 
 
+def predicate_proven(
+    match: Match,
+    *,
+    diagnostics: OrderedSequence[Diagnostic],
+) -> bool:
+    if match.end is None:
+        return False
+    end = match.end.line, match.end.column
+    at_span = FrozenOrderedSet(
+        row.rule
+        for row in diagnostics
+        if (row.site.line, row.site.column - 1) == point(match)
+        and (row.site.end_line, row.site.end_column - 1) == end
+    )
+    return "predicate-use" in at_span and MACRO not in at_span
+
+
 def kept_syntax(
     match: Match,
     *,
@@ -126,6 +143,8 @@ def kept_syntax(
             | "keyed-table"
         ):
             return path not in compiled
+        case "bool-bound":
+            return not predicate_proven(match, diagnostics=diagnostics)
         case "serde-keys":
             required = "checked-serde"
         case "state-clone":
@@ -147,8 +166,8 @@ def kept_syntax(
                 for row in diagnostics
             )
         case _:
-            return True
-    return not any(
+            required = None
+    return required is None or not any(
         row.rule == required and overlaps(match, site=row.site, project=project)
         for row in diagnostics
     )
