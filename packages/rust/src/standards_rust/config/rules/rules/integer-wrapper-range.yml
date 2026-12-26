@@ -2,7 +2,7 @@ id: integer-wrapper-range
 language: rust
 severity: error
 message: "this wrapper stores a raw integer and enforces its fixed range in the constructor"
-note: "store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity."
+note: "Use the bounded type directly for interchangeable values. Give distinct roles their own newtypes over the shared bounded type. Enforce the same range during construction and decoding."
 metadata:
   topic: types
 utils:

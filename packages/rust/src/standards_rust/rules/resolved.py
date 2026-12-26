@@ -53,6 +53,18 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         note="Use an ordered collection or sort the complete sequence before selecting a position or performing ordered work. Keep hash lookups and membership tests when their order is immaterial.",
         topic=Topic.COLLECTIONS,
     ),
+    RuleId("model-configuration-source"): Guided(
+        note="Choose the active configuration at the boundary. Use it for admission, restoration and the next operation on the same state. Exercise a contrasting configuration and keep independent variants selectable.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-lookup-agreement"): Guided(
+        note="When a key names one asset, resolve it through one checked lookup shared by validation and use. Reject missing, duplicate and unusable declarations. Test both duplicate orders. Keep priority explicit when several rows may qualify.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-test-sequence"): Guided(
+        note="Require a nonempty collection at decode when a suite promises cases. Check empty input and a wrong answer independently. An individual case may expect no effects.",
+        topic=Topic.TESTS,
+    ),
     RuleId("model-program-roles"): Guided(
         note="Validate executable data for each role at construction and decode. Use checked types for distinct guarantees such as a finite sequence and a loop. Check empty programs, endings and jump targets. Share the interpreter.",
         topic=Topic.TYPES,

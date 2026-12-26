@@ -994,15 +994,17 @@ def test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file(
 ) -> None:
     evidence = tmp_path / "build/evidence"
     evidence.mkdir(parents=True)
-    _ = (evidence / "a.json").write_text('{"id":2}')
-    _ = (evidence / "b.json").write_text('{"id":1}')
+    first = EVIDENCE.replace("sample", "first")
+    second = EVIDENCE.replace("sample", "second")
+    _ = (evidence / "a.json").write_text(second)
+    _ = (evidence / "b.json").write_text(first)
     given = shells.context(tmp_path, logs=tmp_path)
     inventory = tmp_path / "inventory.json"
     assert (
         inventory_written(given, scratch=tmp_path) > runtime.run(core_limit=1)
     ) == Ok(None)
     before = inventory.read_text()
-    assert before == '[{"id":1},{"id":2}]'
+    assert before == f"[{first},{second}]"
     _ = (evidence / "c.json").write_text("{")
     result = inventory_written(given, scratch=tmp_path) > runtime.run(
         core_limit=1

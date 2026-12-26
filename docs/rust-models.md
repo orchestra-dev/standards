@@ -316,10 +316,14 @@ complement clears the selected bits without making a Boolean choice.
    Reject text mini-languages, formatting an ID to parse it later, and wrappers
    that merely postpone parsing. Keep free text as text. Decode independent
    external formats at their respective boundaries.
-6. A quantity's range, permitted changes and behavior at the limits determine its
-   type. Split a timer that wraps from one that stops at zero. Share a type
-   where the permitted changes and constraints are the same. Test zero and both
-   sides of each bound.
+6. Share a quantity type when values are interchangeable and behave the
+   same way at the limits. Split a timer that wraps from one that stops at zero.
+   Two palette banks may both accept rows zero through seven. If crossing
+   banks selects the wrong row, give each bank its own newtype over the
+   same bounded value. A type alias preserves interchangeability.
+   Test a crossed call, zero and both sides of each bound. Check that
+   decoding rejects every value the constructor refuses. A transparent
+   decoder relies on the field type to enforce the range.
 7. Represent mutually exclusive reports as an enum with case-specific payloads.
    Include the result the caller needs in the corresponding case. Independent
    effects can occur together and belong in separate fields. Test ordering
@@ -440,6 +444,31 @@ at the promised precision. Use Debug formatting for failure messages. Share
 the production input wiring and keep expected outputs independent. Test
 simultaneous inputs and one-to-many results in order. Include cases that reach
 the final representable step, including one-shot events.
+
+### Carry the selected settings through the whole operation
+
+Choose the variant at the caller. Give its settings to the shared mechanism
+when creating state, checking a save and advancing the restored state.
+Keep independently configurable scenes separate. At a handoff, check that
+the receiving scene can use any state carried across.
+
+For example, one palette allows eight active effects and another allows
+three. Build both states. Each should load and advance with its own settings.
+For each mismatch, check the promised failure at admission and verify that
+nothing was published. Compare the first restored step with uninterrupted
+play, including a step that holds the current picture. A reset that always
+uses factory settings should name that choice.
+
+### Resolve a named asset once
+
+If a key names a single drawing, its owner checks uniqueness and usability.
+A validator that skips unusable matches may accept a later drawing while
+the renderer displays the first one. Reject a duplicate even if one drawing
+is empty. Have both callers use the same checked table or resolved reference.
+
+Exercise a missing key, an empty drawing, both orders of a duplicate and
+two distinct valid keys. Check which drawing reaches the output. For a
+priority list, keep the order and test which eligible row wins.
 
 ### Check each program for the role it serves
 

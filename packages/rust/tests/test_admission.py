@@ -579,8 +579,6 @@ fn cases(t: &Test) {
     ) == FrozenOrderedSet((
         ("redundant-option-default", 3),
         ("duplicate-fixture-enum", 13),
-        ("model-test-sequence", 2),
-        ("model-test-sequence", 19),
         ("model-optional-guard", 20),
         ("model-optional-order", 21),
     ))
