@@ -1,47 +1,7 @@
 use rustc_hir::{Expr, ExprKind, Node, PatKind};
 use rustc_middle::ty::{self, TyCtxt};
-use rustc_span::{Symbol, sym};
 
 use crate::analysis::{Body, Call};
-use crate::enums::grouped;
-
-fn integer_filter<'tcx>(
-    body: &Body<'_, 'tcx>,
-    call: &Call<'tcx>,
-) -> Option<()> {
-    let tcx = body.analysis.tcx;
-    if tcx.item_name(call.def).as_str() != "filter_map"
-        || !tcx.is_diagnostic_item(sym::Iterator, tcx.trait_of_assoc(call.def)?)
-    {
-        return None;
-    }
-    let ExprKind::Closure(closure) = call.args.last()?.kind else {
-        return None;
-    };
-    let mut result = body.call(grouped(tcx.hir_body(closure.body).value))?;
-    if result.inherent(tcx, sym::Option, sym::map) {
-        result = body.call(result.first()?)?;
-    }
-    if !result.inherent(tcx, sym::Result, Symbol::intern("ok")) {
-        return None;
-    }
-    let value = result.first()?;
-    let conv = body.call(value)?;
-    let owner = tcx.trait_of_assoc(conv.def)?;
-    let ty::Adt(_, args) = body.ty(value).kind() else {
-        return None;
-    };
-    if !owner.is_local()
-        && tcx.crate_name(owner.krate).as_str() == "core"
-        && tcx.item_name(owner).as_str() == "TryFrom"
-        && body.ty(conv.first()?).is_integral()
-        && args.type_at(0).is_integral()
-    {
-        Some(())
-    } else {
-        None
-    }
-}
 
 fn ignored_tail<'tcx>(
     body: &Body<'_, 'tcx>,
@@ -123,9 +83,6 @@ pub(crate) fn operation<'tcx>(
         || body.analysis.tcx.opt_item_name(call.def).is_none()
     {
         return;
-    }
-    if integer_filter(body, call).is_some() {
-        body.record(expr.span, "filter-map-conversion", "An integer conversion drops every value that does not fit. Bound the input or collect a Result and propagate the error".into());
     }
     if ignored_tail(body, expr, call).is_some() {
         body.record(expr.span, "partial-byte-record", "The record reader ignores a possible trailing partial record. Match an empty remainder before processing the records".into());

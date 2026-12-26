@@ -1,9 +1,11 @@
 id: repeated-function-or-chain
 valid:
+  - "fn expired() -> bool { [A, B, C, D].into_iter().map(load).any(is_expired) }"
   - "fn is_stale(first: Entry, second: Entry) -> bool { expired(first) || expired(second) }"
   - "fn is_done(jobs: &[Job]) -> bool { jobs.iter().all(is_finished) }"
   - "fn is_mixed(a: Entry, b: Entry, c: Entry, d: Entry) -> bool { expired(a) || moved(b) || expired(c) || expired(d) }"
 invalid:
+  - "fn expired() -> bool { is_expired(load(A)) || is_expired(load(B)) || is_expired(load(C)) || is_expired(load(D)) }"
   - "fn is_stale(a: Entry, b: Entry, c: Entry, d: Entry) -> bool { expired(a) || expired(b) || expired(c) || expired(d) }"
   - "fn is_blank(a: &str, b: &str, c: &str, d: &str) -> bool { a.is_empty() && b.is_empty() && c.is_empty() && d.is_empty() }"
   - "fn is_stale(a: Entry, b: Entry, c: Entry, d: Entry, e: Entry) -> bool { expired(a) || expired(b) || expired(c) || expired(d) || expired(e) }"

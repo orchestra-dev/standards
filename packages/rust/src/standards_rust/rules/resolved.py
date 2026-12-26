@@ -161,6 +161,22 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         note="Serialize the vector newtype directly. Keep the fallible conversion on decode.",
         topic=Topic.TYPES,
     ),
+    RuleId("iterator-result-loss"): Guided(
+        note="Keep failure distinct from absence. Collect into a Result, propagate each error with `?` or explicitly match the errors a search may skip. Stop at the first match or error in input order.",
+        topic=Topic.ERRORS,
+    ),
+    RuleId("fold-accumulator"): Guided(
+        note="Carry the changing value through the fold and return the next value at every step. Use a loop for ordered actions. Use `last` when the final item itself is the answer.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("map-last-state"): Guided(
+        note="When every step matters, carry state and the last output together through a fold or use a loop. Preserve empty input and a final absent output. Taking only the last input skips earlier steps.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("model-iterator-state"): Guided(
+        note="Derive each mapped value from the item and immutable inputs. Pass changing state explicitly to `fold` for a final value or `scan` for successive values. Keep ordered actions in a loop.",
+        topic=Topic.COLLECTIONS,
+    ),
     RuleId("filter-map-conversion"): Guided(
         note="Collect checked conversions into a Result and propagate the failure before using the sequence.",
         topic=Topic.TYPES,
@@ -192,6 +208,9 @@ RULES: Final = FrozenOrderedSet[str]((
     "construct-expr-index",
     "construct-expr-cast",
     "keyed-table",
+    "iterator-result-loss",
+    "fold-accumulator",
+    "map-last-state",
     "filter-map-conversion",
     "partial-byte-record",
     "narrow-zip-counter",

@@ -64,6 +64,7 @@ each site. Run the full inventory to include the `model-` review candidates.
 | `model-lookup-agreement` | Two searches of the same table field differ on whether the value must also qualify. Test duplicate keys in both orders. |
 | `model-encoded-field` | A string field is parsed after construction |
 | `model-quantity-limits` | One newtype uses both wrapping and saturating arithmetic |
+| `model-iterator-state` | A mapping or folding closure borrows captured state mutably or exclusively. Check step order, early termination and what survives a failure. |
 | `model-optional-cases` | A record carries several optional fields |
 | `model-text-identity` | A string wrapper has a public constructor field |
 | `construct-expr-cast` | A cast lacks proof of lossless widening in a public constant helper |
@@ -74,6 +75,16 @@ behavioral test to establish the relationship. The cast check uses compiler
 evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
 and permits equal-length arrays and `Option::zip`.
+
+[Traversal guidance](rust-models.md#make-the-result-of-a-traversal-clear)
+covers three enforced checks. `iterator-result-loss` detects standard
+`Result` items consumed by `flatten` or returned to `flat_map`, and direct
+`Result::ok` conversions used to skip items or end a search.
+`fold-accumulator` checks a wildcard accumulator in `fold` or `try_fold`.
+`map-last-state` checks a direct `map` followed by `last` when the closure
+borrows captured state mutably or exclusively. Other such borrows in
+`map`, `filter_map`, `flat_map`, `fold` and `try_fold` prompt review only.
+Review helpers, moved state and interior mutation separately.
 
 Configuration review pairs calls within a compiled crate. It follows the
 first argument or receiver through fields of `self`, simple destructuring

@@ -21,6 +21,7 @@ mod cycles;
 mod enums;
 mod fixtures;
 mod hash_order;
+mod iteration;
 mod keyed;
 mod lookups;
 mod macros;

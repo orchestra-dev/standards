@@ -2,7 +2,7 @@ id: verbose-dict-update
 language: rust
 severity: error
 message: "this `for` loop only inserts or pushes one value per item, perhaps under an `if`"
-note: "build the collection with `collect`, `rows.iter().filter(..).map(|row| (row.key, row.value)).collect()`, with `filter` in place of the `if`; when each item can fail, collect into a `Result` and apply `?` once"
+note: "Build a new collection with `filter`, `map` and `collect`. For fallible items use `collect::<Result<Vec<_>, _>>()?`. To add to an existing collection use `extend` when the order and duplicate policy agree. Preserve which updates survive failure."
 metadata:
   topic: collections
 utils:
