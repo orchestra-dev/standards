@@ -18,6 +18,7 @@ MANIFEST_PATH: Final = PurePosixPath(MANIFEST)
 @record
 class PackageManifest:
     name: str | None = None
+    version: str | None = None
     layer: FrozenJsonValue = None
     workspaces: FrozenList[str] = field(default_factory=FrozenList)
     imports: FrozenOrderedDict[str, FrozenJsonValue] = field(

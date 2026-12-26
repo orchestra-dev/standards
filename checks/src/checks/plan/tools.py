@@ -1,10 +1,11 @@
 from enum import Enum, auto
 from re import escape, search
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Callable, Iterable, Iterator
+lazy from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from checks.base.pins import PinName, Pins
@@ -44,6 +45,18 @@ class Tool:
         return install_template(self.pin, pins=pins, fallback=self.install)
 
 
+@final
+@stateful
+class VersionFile:
+    pin: PinName
+    path: PurePosixPath
+    decode: Callable[[str], str | None]
+    install: str
+
+
+type Requirement = Tool | VersionFile
+
+
 def install_template(pin: PinName, *, pins: Pins, fallback: str) -> str:
     return pins.installs.get(pin, fallback)
 
@@ -79,9 +92,9 @@ def unused_pins(
 def probed(
     mode: Mode,
     *,
-    tools: Iterable[Tool],
+    tools: Iterable[Requirement],
     unused: OrderedSet[PinName],
-) -> Iterator[Tool]:
+) -> Iterator[Requirement]:
     match mode:
         case "verify":
             return iter(())
@@ -106,14 +119,18 @@ def probe(tool: Tool, *, pins: Pins) -> Iterator[str]:
 
 
 def mismatch(
-    tool: Tool,
+    tool: Requirement,
     *,
     pins: Pins,
     found: str | None,
     source: str,
 ) -> str | None:
     pin = pins.version(tool.pin)
-    if found is not None and at_pin(found, pin=pin):
+    if found is not None and (
+        found == pin
+        if isinstance(tool, VersionFile)
+        else at_pin(found, pin=pin)
+    ):
         return None
     install = installation(tool.pin, pins=pins, fallback=tool.install)
     seen = found if found is not None else "nothing"

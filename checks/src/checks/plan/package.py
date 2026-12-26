@@ -25,7 +25,7 @@ lazy from checks.plan.declaration import (
 )
 lazy from checks.plan.selection import Selection
 lazy from checks.plan.skills import CoreSettings
-lazy from checks.plan.tools import Tool
+lazy from checks.plan.tools import Requirement
 
 
 class ToolsOf(Protocol):
@@ -35,7 +35,7 @@ class ToolsOf(Protocol):
         /,
         *,
         project: str,
-    ) -> Result[FrozenList[Tool], Malformed]: ...
+    ) -> Result[FrozenList[Requirement], Malformed]: ...
 
 
 class Unready(Protocol):

@@ -71,7 +71,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.package import Package
 from checks.plan.skills import Formatter, Teaching
-from checks.plan.tools import Tool
+from checks.plan.tools import Tool, VersionFile
 from checks.plan.units import (
     DEFINITIONS,
     EXCEPTED,
@@ -112,6 +112,7 @@ from std.schema import Malformed, camel, keyed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import File, Snapshot
 lazy from checks.plan.declaration import Definition
+lazy from checks.plan.tools import Requirement
 lazy from checks.runtime.schemas import Decoders
 
 from standards_typescript.languages import payloads, vitest_setup
@@ -361,11 +362,19 @@ NO_VITEST: Final = Verdict(
 )
 
 
-def installed(pin: PinName, *, package: str, install: str) -> Tool:
-    script = (HOME / STANDARD / SHELL / "package-version.ts").as_posix()
-    return Tool(
+def package_version(text: str) -> str | None:
+    match schemas.decode_package(text.removeprefix("\ufeff")):
+        case Ok(manifest):
+            return manifest.version
+        case _:
+            return None
+
+
+def installed(pin: PinName, *, package: str, install: str) -> VersionFile:
+    return VersionFile(
         pin=pin,
-        version=FrozenList(("node", script, package)),
+        path=PurePosixPath(NODE_MODULES) / package / MANIFEST,
+        decode=package_version,
         install=install,
     )
 
@@ -400,7 +409,7 @@ PROJECT_TOOLS: Final = FrozenOrderedDict.of({
 })
 
 
-def project_tools(project: Path) -> Result[FrozenList[Tool], Malformed]:
+def project_tools(project: Path) -> Result[FrozenList[VersionFile], Malformed]:
     match text := readable(project, path=MANIFEST_PATH):
         case Err(error):
             return Err(error)
@@ -430,7 +439,7 @@ def tools(
     _standards: str,
     *,
     project: str,
-) -> Result[FrozenList[Tool], Malformed]:
+) -> Result[FrozenList[Requirement], Malformed]:
     match found := project_tools(Path(project)):
         case Ok(declared):
             return Ok(

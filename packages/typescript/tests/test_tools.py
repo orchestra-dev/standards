@@ -1,17 +1,16 @@
 from pathlib import Path
-from re import search
-from typing import Final, Literal, final
+from typing import Final, Literal
 lazy from collections.abc import Iterator
 
 import pytest
-from checks.plan.declaration import Finished, Invocation
+from checks.plan.declaration import NO_TOOLS
+from checks.plan.tools import Tool, install_template
 from checks.runtime.installed_tools import RUNTIME, unpinned
 from checks.runtime.package import languages
 from standards_testkit import shells
-from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
+from standards_testkit.helpers import PINS, STANDARDS, ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
 lazy from checks.base.sides import Language
 
 from standards_typescript.languages import typescript
@@ -33,40 +32,17 @@ def pins_checked(language: Language) -> Iterator[str]:
 def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(typescript.tools("home", project=FIXTURE))
     assert all(PINS.version(tool.pin) for tool in declared)
-    assert all(tool.version and tool.template(PINS) for tool in declared)
-
-
-@final
-@record
-class Versioned:
-    version: str
-
-
-def required_version(invocation: Invocation) -> Finished:
-    *_, script = invocation.argv
-    found = search(r"require\('(.+)'\)", script)
-    manifest = Path(invocation.cwd) / (found.group(1) if found else "")
-    if not manifest.is_file():
-        return Finished(status=1)
-    printed = decode_json(
-        manifest.read_text(encoding="utf-8"),
-        schema=Versioned,
-    )
-    return Finished(status=0, stdout=f"{printed.version}\n".encode())
+    assert FrozenList(
+        tool.version for tool in declared if isinstance(tool, Tool)
+    ) == (("node", "--version"), ("scc", "--version"))
 
 
 def probed(project: Path, pin: str) -> str:
     declared_tools = typescript.tools(
         STANDARDS.as_posix(), project=str(project)
     )
-    probes = FrozenList(
-        tool
-        for tool in ok(
-            declared_tools,
-        )
-        if tool.pin == pin
-    )
-    shell = shells.shell(project, tools=shells.faked(required_version))
+    probes = FrozenList(tool for tool in ok(declared_tools) if tool.pin == pin)
+    shell = shells.shell(project, tools=NO_TOOLS)
     return unpinned(shell, tools=probes, pins=PINS, home=STANDARDS) or ""
 
 
@@ -90,7 +66,7 @@ def test_the_run_checks_the_pins_of_every_tool() -> None:
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
     assert FrozenList(
-        tool.template(PINS)
+        install_template(tool.pin, pins=PINS, fallback=tool.install)
         for tool in ok(typescript.tools("/s", project=FIXTURE))
     ) == (
         "nvm install {}, or another way to put Node {} on PATH",
@@ -102,23 +78,69 @@ def test_the_language_names_the_command_that_installs_each_tool() -> None:
     )
 
 
-def test_the_language_probes_each_tool_for_its_version() -> None:
-    probe = (
-        typescript.HOME
-        / typescript.STANDARD
-        / typescript.SHELL
-        / "package-version.ts"
-    ).as_posix()
-    assert FrozenList(
-        tool.version for tool in ok(typescript.tools("/s", project=FIXTURE))
-    ) == (
-        ("node", "--version"),
-        ("node", probe, "vitest"),
-        ("node", probe, "effect"),
-        ("node", probe, "@effect/vitest"),
-        ("node", probe, "@stryker-mutator/core"),
-        ("scc", "--version"),
+def test_each_stage_reads_both_installed_effect_versions_without_a_process(
+    tmp_path: Path,
+) -> None:
+    version = f'{{"version":"{PINS.EFFECT}"}}'
+    bridge = "node_modules/@effect/vitest/package.json"
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"devDependencies":{"@effect/vitest":"*"}}',
+            "node_modules/effect/package.json": version,
+            bridge: version,
+        }),
     )
+    requested = typescript.tools("/s", project=str(tmp_path))
+    declared = ok(requested)
+    pins = FrozenList(tool for tool in declared if tool.pin == "EFFECT")
+    shell = shells.shell(tmp_path, tools=NO_TOOLS)
+    assert unpinned(shell, tools=pins, pins=PINS, home=STANDARDS) is None
+    _ = (tmp_path / bridge).write_bytes(b'{"version":"0.1.0"}')
+    message = unpinned(shell, tools=pins, pins=PINS, home=STANDARDS)
+    assert message
+    assert message.startswith("0.1.0 is not EFFECT=")
+    (tmp_path / bridge).unlink()
+    missing = unpinned(shell, tools=pins, pins=PINS, home=STANDARDS)
+    assert missing
+    assert missing.startswith("nothing is not EFFECT=")
+
+
+def test_installed_versions_match_the_whole_pin(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"devDependencies":{"vitest":"*","@stryker-mutator/core":"*"}}',
+            "node_modules/vitest/package.json": f'\ufeff{{"version":"{PINS.VITEST}"}}',
+            "node_modules/@stryker-mutator/core/package.json": f'{{"version":"{PINS.STRYKER}"}}',
+        }),
+    )
+    assert not probed(tmp_path, "VITEST")
+    assert not probed(tmp_path, "STRYKER")
+    package = tmp_path / "node_modules/vitest/package.json"
+    prerelease = f"{PINS.VITEST}-rc.1"
+    _ = package.write_text(f'{{"version":"{prerelease}"}}', encoding="utf-8")
+    assert probed(tmp_path, "VITEST").startswith(f"{prerelease} is not VITEST=")
+
+
+@pytest.mark.parametrize(
+    "contents",
+    FrozenList((b"{}", b"{", b'{"version":3}', b'{"version":"\xff"}')),
+)
+def test_an_unreadable_version_cannot_prove_the_pin(
+    tmp_path: Path,
+    contents: bytes,
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"dependencies":{"vitest":"*"}}',
+            "node_modules/vitest/package.json": f'{{"version":"{PINS.VITEST}"}}',
+        }),
+    )
+    assert not probed(tmp_path, "VITEST")
+    _ = (tmp_path / "node_modules/vitest/package.json").write_bytes(contents)
+    assert probed(tmp_path, "VITEST").startswith("nothing is not VITEST=")
 
 
 @pytest.mark.parametrize(

@@ -98,7 +98,6 @@ CONFIGS: Final = FrozenOrderedDict.of({
         "config/oxlint.config.ts",
         "config/rules/sgconfig.yml",
         "config/shell/oxlint-run.config.mjs",
-        "config/shell/package-version.ts",
         "config/fixtures/web-templates/vitest-profile.ts",
         "config/stryker.config.json",
         "config/tools/package.json",

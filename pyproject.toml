@@ -19,7 +19,6 @@ data = [
     "packages/python/tests/fixtures/web_literals",
     "packages/typescript/src/standards_typescript/config/fixtures/web-literals",
     "packages/typescript/src/standards_typescript/config/fixtures/web-templates",
-    "packages/typescript/src/standards_typescript/config/shell/package-version.ts",
 ]
 
 [tool.librarian.reads]

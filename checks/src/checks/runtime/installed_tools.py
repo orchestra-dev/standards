@@ -2,9 +2,11 @@ import re
 from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
-from typing import Final, TypedDict, assert_never
+from typing import Final, Never, TypedDict, assert_never
 lazy from collections.abc import Iterable, Iterator
 
+import std.effect
+import std.files
 import std.result
 from std.codec import Json, JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict
@@ -22,9 +24,10 @@ from checks.base.pin_files import (
 )
 from checks.base.pins import NPM_TOOLS, PYTHON_TOOLS, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation, ProgramLookup
-from checks.plan.tools import Availability, Tool, mismatch, probe
+from checks.plan.tools import Availability, Tool, VersionFile, mismatch, probe
 from checks.runtime.adapters import completed
 lazy from checks.plan.host import Shell
+lazy from checks.plan.tools import Requirement
 
 EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
 
@@ -290,19 +293,23 @@ def standards() -> Path:
             return packaged_pins()
 
 
-def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
-    work = shell.tools.run(
+def probed(shell: Shell, *, argv: Iterable[str]) -> std.effect.Effect[Finished]:
+    return shell.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=shell.folder.as_posix(),
             env=shell.environment,
         ),
     )
-    return completed(work)
 
 
-def installed(shell: Shell, *, argv: Iterable[str]) -> str | None:
-    found = probed(shell, argv=argv)
+@std.effect.do
+def installed(
+    shell: Shell,
+    *,
+    argv: Iterable[str],
+) -> std.effect.Steps[str | None, Never]:
+    found = yield from probed(shell, argv=argv)
     if found.status != 0:
         return None
     printed = (found.stdout + found.stderr).decode(errors="replace")
@@ -321,17 +328,39 @@ def required(tool: Tool, *, shell: Shell) -> bool:
     )
 
 
-def unpinned(
+@std.effect.do
+def file_version(
+    tool: VersionFile,
+    *,
+    project: Path,
+) -> std.effect.Steps[str | None, Never]:
+    path = project / tool.path
+    kind = yield from (path >> std.files.file_kind).merged()
+    if kind is not std.files.FileKind.REGULAR:
+        return None
+    match (yield from (path >> std.files.read(str)).merged()):
+        case str() as text:
+            return tool.decode(text)
+        case _:
+            return None
+
+
+@std.effect.do
+def first_mismatch(
     shell: Shell,
     *,
-    tools: Iterable[Tool],
+    tools: Iterable[Requirement],
     pins: Pins,
     home: Path,
-) -> str | None:
+) -> std.effect.Steps[str | None, Never]:
     for tool in tools:
-        if not required(tool, shell=shell):
-            continue
-        found = installed(shell, argv=probe(tool, pins=pins))
+        match tool:
+            case VersionFile():
+                found = yield from file_version(tool, project=shell.folder)
+            case Tool() if required(tool, shell=shell):
+                found = yield from installed(shell, argv=probe(tool, pins=pins))
+            case _:
+                continue
         message = mismatch(
             tool,
             pins=pins,
@@ -343,11 +372,23 @@ def unpinned(
     return None
 
 
+def unpinned(
+    shell: Shell,
+    *,
+    tools: Iterable[Requirement],
+    pins: Pins,
+    home: Path,
+) -> str | None:
+    work = first_mismatch(shell, tools=tools, pins=pins, home=home)
+    return completed(work)
+
+
 def interpreter(shell: Shell, *, pins: Pins) -> str | None:
-    found = probed(
+    work = probed(
         shell,
         argv=("uv", "python", "find", "--no-project", pins.PYTHON),
     )
+    found = completed(work)
     path = found.stdout.decode(errors="replace").strip()
     if found.status != 0 or not path:
         return None

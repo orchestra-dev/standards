@@ -266,6 +266,7 @@ def package_manifest(document: PackageDocument) -> PackageManifest:
     )
     return PackageManifest(
         name=document.get("name"),
+        version=document.get("version"),
         layer=standards.get("layer"),
         workspaces=patterns or FrozenList(),
         imports=document.get("imports") or FrozenOrderedDict(),

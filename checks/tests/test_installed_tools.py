@@ -17,6 +17,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.tools import Tool, probe
 from checks.plan.verdicts import NOT_STARTED
+from checks.runtime.adapters import completed
 from checks.runtime.installed_tools import (
     RUNTIME,
     installed,
@@ -69,20 +70,20 @@ def test_the_standards_are_the_folder_holding_python_version() -> None:
 def test_a_probe_gives_the_first_line_the_tool_prints(tmp_path: Path) -> None:
     version = faked(printed("tool 1.2.3\nbuilt today\n"))
     tool = shell(tmp_path, tools=version)
-    assert installed(tool, argv=("tool",)) == "tool 1.2.3"
+    assert completed(installed(tool, argv=("tool",))) == "tool 1.2.3"
     silent = faked(printed())
-    assert not installed(
-        shell(tmp_path, tools=silent),
-        argv=("tool",),
-    )
+    quiet = shell(tmp_path, tools=silent)
+    assert not completed(installed(quiet, argv=("tool",)))
 
 
 def test_a_tool_that_cannot_start_or_fails_is_not_installed(
     tmp_path: Path,
 ) -> None:
-    assert installed(shell(tmp_path, tools=NO_TOOLS), argv=ABSENT) is None
+    absent = shell(tmp_path, tools=NO_TOOLS)
+    assert completed(installed(absent, argv=ABSENT)) is None
     failing = faked(printed("error: no such command", status=101))
-    assert installed(shell(tmp_path, tools=failing), argv=("tool",)) is None
+    tool = shell(tmp_path, tools=failing)
+    assert completed(installed(tool, argv=("tool",))) is None
 
 
 def versioned(invocation: Invocation) -> Finished:

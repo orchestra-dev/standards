@@ -12,6 +12,7 @@ from checks.plan.declaration import (
     ProgramLookup,
 )
 from checks.plan.tools import Tool
+from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.installed_tools import installed
 from checks.runtime.runner import defer
@@ -135,4 +136,6 @@ def test_at_pins_every_tool_reports_the_pinned_versions(tmp_path: Path) -> None:
         version=FrozenList(("anything", "--version")),
         install="",
     )
-    assert installed(shell(tmp_path), argv=probed.version) == " ".join(versions)
+    host = shell(tmp_path)
+    found = completed(installed(host, argv=probed.version))
+    assert found == " ".join(versions)
