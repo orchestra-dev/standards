@@ -1650,6 +1650,10 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
             PreparationFailure.DEPENDENCIES_CHANGED,
             "the installed dependencies differ from the snapshot",
         ),
+        (
+            PreparationFailure.INVALID_INSTALLATION,
+            "could not validate the installed package metadata",
+        ),
     )),
 )
 def test_test_reports_librarian_s_environment_failure(

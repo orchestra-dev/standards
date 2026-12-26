@@ -3,7 +3,7 @@ from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
-from typing import Final, Never, assert_never, final
+from typing import Final, Never, final
 lazy from collections.abc import Iterable
 
 import std.files
@@ -18,11 +18,7 @@ from checks.plan.declaration import (
 )
 from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
-from librarian.core.hermetic import (
-    HERMETIC_PLUGIN,
-    EnvironmentFailed,
-    PreparationFailure,
-)
+from librarian.core.hermetic import HERMETIC_PLUGIN, EnvironmentFailed
 from librarian.core.indexers import SCIP_PYTHON
 from librarian.shell.execution import indexer_directory
 from std import blocking
@@ -166,25 +162,9 @@ class PythonTree:
         return done
 
 
-def preparation_problem(failure: EnvironmentFailed) -> str:
-    match failure.reason:
-        case PreparationFailure.SYNC:
-            return f"`{' '.join(failure.command)}` failed"
-        case PreparationFailure.FILES_CHANGED:
-            return "the prepared files differ from the tracked snapshot"
-        case PreparationFailure.INTERPRETER_CHANGED:
-            return (
-                "the prepared interpreter differs from the pinned interpreter"
-            )
-        case PreparationFailure.DEPENDENCIES_CHANGED:
-            return "the installed dependencies differ from the snapshot"
-        case _:
-            assert_never(failure.reason)
-
-
 def refused(failure: EnvironmentFailed | None = None) -> Verdict:
     reason = (
-        f"could not prepare librarian's test tree: {preparation_problem(failure)}"
+        f"could not prepare librarian's test tree: {failure}"
         if failure is not None
         else "librarian's test tree requires a Git checkout"
     )
