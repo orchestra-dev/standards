@@ -2,7 +2,7 @@ id: construct-macro
 language: rust
 severity: error
 message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "call a function; report a failure as a `Result` rather than with `panic!` or `assert!`"
+note: "Call a function and report failures with `Result`. In tests, use the standard `assert_eq!` or `assert_ne!` to show both values. Rename any conflicting macro or import."
 metadata:
   topic: functions
 rule:

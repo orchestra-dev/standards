@@ -30,6 +30,25 @@ pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
             continue;
         };
         let tcx = analysis.tcx;
+        let comparison = match name.as_str().rsplit("::").next() {
+            Some("assert_eq") => Some("assert_eq_macro"),
+            Some("assert_ne") => Some("assert_ne_macro"),
+            _ => None,
+        };
+        if let Some(item) = comparison
+            && !expansion.call_site.from_expansion()
+            && !matches!(
+                expansion.macro_def_id,
+                Some(id) if tcx.is_diagnostic_item(Symbol::intern(item), id)
+            )
+        {
+            analysis.record(
+                (CRATE_DEF_ID, expansion.call_site),
+                "construct-macro",
+                format!("`{name}!` resolves to a different macro. Rename the conflicting definition or import and use the standard comparison in tests"),
+            );
+            continue;
+        }
         if let Some(definition) = expansion.macro_def_id
             && compiler.iter().any(|(_, item)| {
                 tcx.is_diagnostic_item(Symbol::intern(item), definition)

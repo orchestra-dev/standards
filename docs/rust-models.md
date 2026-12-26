@@ -95,6 +95,28 @@ would skip earlier transitions.
    Reject duplicate or missing keys during admission. Preserve ordered search
    for genuine priority and test the outcome when two entries qualify.
 
+### Name the cases that can fall through
+
+When a guard fails, name the variants that share its fallback. A request
+for another session can be ignored. A status request still needs a reply.
+
+```rust
+fn decide(request: Request, active: u8) -> Decision {
+    match request {
+        Request::Start(id) if id == active => Decision::Start,
+        Request::Stop(id) if id == active => Decision::Stop,
+        Request::Start(_) | Request::Stop(_) => Decision::Ignore,
+        Request::Status => Decision::Reply,
+    }
+}
+```
+
+Adding a variant now requires a decision. A final `_` would silently
+ignore it. Check the next arm that can match each failed guard. An
+intervening case for one particular ID can change the result. If a
+missing request and a refused request have different meanings, keep
+their outcomes separate.
+
 ### Select data before a shared call
 
 When a local value selects one constant argument to a shared call, name
@@ -402,6 +424,30 @@ complement clears the selected bits without making a Boolean choice.
    Include the result the caller needs in the corresponding case. Independent
    effects can occur together and belong in separate fields. Test ordering
    when more than one effect occurs.
+
+### Let the expectation decide what to check
+
+Use the standard `assert_eq!` and `assert_ne!` in tests. Compare the
+observed value with an independently chosen expectation. A local macro
+with the same name can evaluate both expressions and skip the comparison.
+Change one expected value and check that the test fails at that call.
+
+Match the expected outcome first. Returning early when the actual frame
+is missing can silently skip every expected piece. Give the pieces to the
+case that can publish them.
+
+```rust
+enum ExpectedFrame {
+    Refused,
+    Unpublished,
+    Published { pieces: Option<Vec<Piece>> },
+}
+```
+
+Only a published frame can satisfy `Published`. Within that case, `None`
+leaves the pieces unchecked and `Some(Vec::new())` requires zero pieces.
+Reject pieces attached to a refusal or an unpublished frame during
+decoding. Test a missing frame, a wrong piece and a valid empty frame.
 
 ## Ownership
 

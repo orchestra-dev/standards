@@ -35,6 +35,7 @@ TRAIT_OBJECT: Final = "dyn"
 
 TUPLE_ARGUMENTS: Final = "tuple-arguments"
 SOURCE_PROOFS: Final = FrozenOrderedDict.of({
+    "guard-sibling": "guard-fallback",
     "previous-field": "choose-default",
     "distinct-predicate-inputs": "repeated-function-or-chain",
     "map-pair": "tuple-ours",
@@ -374,16 +375,20 @@ def proven_at_span(
 def complete_groups(
     rows: OrderedSequence[Diagnostic],
 ) -> OrderedSequence[Diagnostic]:
+    grouped = FrozenOrderedSet(("map-pair", "guard-sibling"))
     counts = tally(
-        (row.site.path, row.proof) for row in rows if row.rule == "map-pair"
+        (row.rule, row.site.path, row.proof)
+        for row in rows
+        if row.rule in grouped
     )
     return FrozenList(
         row
         for row in rows
-        if row.rule != "map-pair"
+        if row.rule not in grouped
         or (
             row.proof is not None
-            and counts.get((row.site.path, row.proof)) == row.proof.sites
+            and counts.get((row.rule, row.site.path, row.proof))
+            == row.proof.sites
         )
     )
 
