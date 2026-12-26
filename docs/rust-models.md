@@ -5,6 +5,80 @@ invariants directly. Keep an independent observation when it can disagree with
 the core. A test that calculates its expectation with the code under test
 loses that independence.
 
+## Make the result of a traversal clear
+
+Choose the expression by the question it answers. Use `map` for one value
+per item, `filter` for membership, `any` or `all` for a predicate and
+`find` for the first match. Keep a projection inline. Give a decision
+with several steps a name. Choose the form that makes evaluation order,
+state and failure easiest to see. Speed and line count come second.
+
+### Preserve failure and stopping order
+
+A missing value and a failed read carry different information. Use
+`filter_map` for intentional absence. Flattening an iterator of `Result`
+silently skips failures. When every row is required, write
+`rows.map(decode).collect::<Result<Vec<_>, _>>()?`.
+
+A search can finish earlier. Give the decision a name and stop at the
+first match or error. In this search, each row wraps a current or
+archived record.
+
+```rust
+fn candidate(row: Result<Row, ReadError>) -> Option<Result<Record, ReadError>> {
+    match row {
+        Ok(Row::Current(record)) => Some(Ok(record)),
+        Ok(Row::Archived(_)) => None,
+        Err(error) => Some(Err(error)),
+    }
+}
+
+let current = rows.find_map(candidate).transpose()?;
+```
+
+Here `None` means keep searching. The caller receives a current record,
+an error or a clean miss. Test an error before a match, an unread
+error after a match and an empty input. For a search that permits a
+particular error, match that case explicitly and propagate the others.
+
+Keep work lazy when a later value might never be needed.
+`keys.iter().map(load).any(is_expired)` stops loading at the first expired
+item. Building an array of calls would load every item first.
+
+Look at the types before turning repeated questions into a list.
+An order can include several independent choices. Each field has its
+own type. Ask directly whether the order leaves every choice open.
+
+```rust
+order.colour.is_none()
+    && order.size.is_none()
+    && order.material.is_none()
+    && order.finish.is_none()
+```
+
+An array of predicate results would check all four fields even when
+the first one fails. Use `all` for a collection of items of one type.
+
+### Pass the state to the next step
+
+Use `fold` for one final value and `try_fold` when a step may stop early.
+Keep the state and the last observation together when both matter.
+
+```rust
+let played = inputs.iter().fold(initial, Playback::advance);
+```
+
+Here `Playback::advance` takes the previous playback and one input and
+returns the next playback. An empty sequence leaves `initial` intact.
+A step with no output clears the previous output. Use `scan` to yield
+successive values. Its `None` stops ordinary iteration, so a step that
+yields an absent value and continues must return `Some(None)`.
+
+For ordered actions, put the transition in a named method and call it in
+a `for` loop. Keep each `?` at the point where processing stops. Check
+which earlier writes are visible on failure. Reading only the last input
+would skip earlier transitions.
+
 ## Choices
 
 1. Pass an enum intact across a call. If the receiver needs fewer cases,

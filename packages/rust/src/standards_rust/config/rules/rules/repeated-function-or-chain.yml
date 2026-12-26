@@ -2,7 +2,7 @@ id: repeated-function-or-chain
 language: rust
 severity: error
 message: "the same call is joined by `||` or `&&` over four or more values"
-note: "test the values in one adapter, `[a, b, c, d].iter().any(is_stale)` for `||` and `all` for `&&`, with the method path for a method, `.all(String::is_empty)`"
+note: "Use `any` for `||` and `all` for `&&` over like items. Keep work lazy and in order with `keys.iter().map(load).any(is_expired)`. Keep direct method calls when the compiler proves they test different named types. An array of calls evaluates every call up front."
 metadata:
   topic: collections
 rule:

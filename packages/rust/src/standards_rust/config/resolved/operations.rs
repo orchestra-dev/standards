@@ -17,6 +17,7 @@ pub(crate) fn inspect<'tcx>(
     crate::traits::arithmetic_call(body, expr, call);
     crate::sequences::pairing(body, expr, call);
     crate::admission::operation(body, expr, call);
+    crate::iteration::inspect(body, expr, call);
     crate::previous_field::inspect(body, expr, call);
     crate::wire::checked_lengths(body, expr, call);
     crate::wire::fixture(body, expr, call);

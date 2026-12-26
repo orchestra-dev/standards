@@ -1,8 +1,8 @@
 id: count
 language: rust
 severity: error
-message: "this `filter_map(..).count()` builds an `Option` per item only to count the `Some`s"
-note: "count the matching items with `filter(|x| matches!(x, ..)).count()`. `filter(..).count()` is then the one counting idiom, and clippy's `unnecessary_filter_map` asks for the same."
+message: "this count uses only the presence of each mapped value"
+note: "State the membership test directly with `items.iter().filter(is_eligible).count()`. If deriving the value can fail, handle the failure before counting."
 metadata:
   topic: collections
 rule:

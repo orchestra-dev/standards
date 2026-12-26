@@ -2,7 +2,7 @@ id: let-mut
 language: rust
 severity: error
 message: "this `let mut` holds a std collection or `String`, which is then filled in place"
-note: "build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String`"
+note: "Describe a new collection with a literal or an iterator ending in `collect`. Use `format!` for a string. For a sequence of decisions, name the state and its transition. Preserve the first error and the policy for duplicate keys."
 metadata:
   topic: immutability
 utils:
