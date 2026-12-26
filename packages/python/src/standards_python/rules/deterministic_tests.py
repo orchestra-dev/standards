@@ -16,14 +16,13 @@ lazy from ast import expr
 lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
-from checks.base.imports import parsed_module, source
+from checks.base.imports import source
 from checks.base.items import item_at
 from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
 )
-from std.result import Ok
 lazy from checks.base.exceptions import RuleId
 
 from standards_python.rules.catalog import (
@@ -244,11 +243,3 @@ def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
             judge=partial(judge, decorators=decorators),
         ),
     )
-
-
-def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
-    match parsed_module(text, filename=path.as_posix()):
-        case Ok(tree):
-            yield from findings(tree, path=path)
-        case _:
-            return

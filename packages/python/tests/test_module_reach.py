@@ -6,8 +6,8 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.languages.python import STANDARD_MODULES
+from standards_python.rules.banned import FULL_PROJECT, boundary_findings
 from standards_python.rules.catalog import IMPORT_THE_NAME
-from standards_python.rules.module_reach import import_findings
 
 OWN: Final = PurePosixPath("src/housestyle/shell/names.py")
 CHECKED: Final = PurePosixPath("src/housestyle/shell/rules.py")
@@ -17,7 +17,9 @@ def reached(code: str) -> OrderedSequence[tuple[int, str]]:
     sources = FrozenOrderedDict.of({OWN: "", CHECKED: dedent(code)})
     return FrozenList(
         (finding.line, finding.message)
-        for path, finding in import_findings(sources, standard=STANDARD_MODULES)
+        for path, finding in boundary_findings(
+            sources, standard=STANDARD_MODULES, scope=FULL_PROJECT
+        )
         if path == CHECKED and finding.scope == IMPORT_THE_NAME
     )
 

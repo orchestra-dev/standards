@@ -50,7 +50,7 @@ lazy from ast import expr, stmt
 lazy from collections.abc import Callable, Iterator
 
 from checks.base.guidance import Guided, Topic
-from checks.base.imports import parsed_module, source
+from checks.base.imports import source
 from checks.base.items import item_at
 from std.collections import (
     FrozenList,
@@ -58,7 +58,6 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.record import stateful
-from std.result import Ok
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from standards_python.rules import (
@@ -822,36 +821,10 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
         yield from scan(child, scope=scoped)
 
 
-def findings(
-    tree: Module,
-    *,
-    path: PurePosixPath,
-    provided: OrderedSet[str],
-) -> Iterator[Finding]:
+def io_judge(tree: Module) -> Judge:
     writes = file_writes.sites(tree)
     commands = command_io.sites(tree)
-    return scan(
-        tree,
-        scope=Scope(
-            bindings=BUILTINS,
-            names=source(path).module.parts,
-            judge=partial(judge_io, writes=writes, commands=commands),
-            provided=FrozenOrderedSet(provided),
-        ),
-    )
-
-
-def file_findings(
-    text: str,
-    *,
-    path: PurePosixPath,
-    provided: OrderedSet[str] = std_api.MISSING,
-) -> Iterator[Finding]:
-    match parsed_module(text, filename=path.as_posix()):
-        case Ok(tree):
-            yield from findings(tree, path=path, provided=provided)
-        case _:
-            return
+    return partial(judge_io, writes=writes, commands=commands)
 
 
 DIRECTORY: Final = "tempfile.mkdtemp"
@@ -1318,28 +1291,25 @@ def launcher_handoff(tree: Module) -> Iterator[Call]:
 
 
 def scanned_file(
-    text: str,
+    tree: Module,
     *,
     path: PurePosixPath,
     judge: Judge,
     role: ProjectRole | None = None,
+    provided: OrderedSet[str] = std_api.MISSING,
 ) -> Iterator[Finding]:
-    match parsed_module(text, filename=path.as_posix()):
-        case Ok(tree):
-            yield from scan(
-                tree,
-                scope=Scope(
-                    bindings=BUILTINS,
-                    names=source(path).module.parts,
-                    judge=judge,
-                    owned=FrozenOrderedSet(launcher_handoff(tree))
-                    if role == "runtime"
-                    and path == PurePosixPath("src/std/_launch.py")
-                    else FrozenOrderedSet(),
-                ),
-            )
-        case _:
-            return
+    return scan(
+        tree,
+        scope=Scope(
+            bindings=BUILTINS,
+            names=source(path).module.parts,
+            judge=judge,
+            provided=FrozenOrderedSet(provided),
+            owned=FrozenOrderedSet(launcher_handoff(tree))
+            if role == "runtime" and path == PurePosixPath("src/std/_launch.py")
+            else FrozenOrderedSet(),
+        ),
+    )
 
 
 METHOD_EFFECTS: Final = FrozenOrderedSet((

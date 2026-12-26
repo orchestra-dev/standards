@@ -32,6 +32,34 @@ def checked(
     )
 
 
+def test_io_and_resource_diagnostics_keep_their_order_across_files() -> None:
+    test = PurePosixPath("tests/test_example.py")
+    sources = FrozenOrderedDict.of({
+        test: "from random import randint\nrandint(1, 2)\n",
+        SOURCE: """\
+from pathlib import Path
+from sqlite3 import connect
+
+connection = connect("file")
+Path("x").read_text()
+""",
+    })
+    outcome = run(
+        FrozenList(),
+        sources=sources,
+        exceptions=load(None),
+        standard=FrozenList(),
+    )
+    assert FrozenList(
+        (issue.path, issue.rule, issue.line) for issue in outcome.findings
+    ) == (
+        (SOURCE, "direct-io", 4),
+        (SOURCE, "direct-io", 5),
+        (SOURCE, "acquire-in-with", 4),
+        (test, "deterministic-test-input", 2),
+    )
+
+
 DATABASE: Final = """\
 from contextlib import closing as close, contextmanager as manager
 from functools import partial

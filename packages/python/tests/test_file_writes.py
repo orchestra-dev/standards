@@ -1,10 +1,11 @@
+from ast import parse
 from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
 from std.collections import FrozenList
 
-from standards_python.rules.direct_io import file_findings
+from standards_python.rules.direct_io import io_judge, scanned_file
 lazy from standards_python.rules.source import Finding
 
 FILE: Final = PurePosixPath("src/app/shell/store.py")
@@ -24,7 +25,9 @@ STAGED: Final = """\
 
 
 def detected(body: str) -> FrozenList[Finding]:
-    return FrozenList(file_findings(IMPORTS + body, path=FILE))
+    tree = parse(IMPORTS + body)
+    judge = io_judge(tree)
+    return FrozenList(scanned_file(tree, path=FILE, judge=judge))
 
 
 @pytest.mark.parametrize(

@@ -1,10 +1,11 @@
+from ast import parse
 from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
 from std.collections import FrozenList, OrderedSequence
 
-from standards_python.rules.direct_io import file_findings
+from standards_python.rules.direct_io import io_judge, scanned_file
 
 SOURCE: Final = PurePosixPath("src/worker/shell/commands.py")
 PROCESS: Final = """import os
@@ -17,9 +18,11 @@ from sys import stderr as diagnostics
 
 
 def reports(text: str) -> OrderedSequence[str]:
+    tree = parse(PROCESS + text)
+    judge = io_judge(tree)
     return FrozenList(
         finding.message
-        for finding in file_findings(PROCESS + text, path=SOURCE)
+        for finding in scanned_file(tree, path=SOURCE, judge=judge)
     )
 
 

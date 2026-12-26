@@ -1,8 +1,9 @@
+from ast import parse
 from dataclasses import replace
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from ast import AST
+lazy from ast import AST, Module
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base import ast_grep, stale
@@ -10,6 +11,7 @@ from checks.base.exceptions import RULES, Exceptions, RuleId
 from checks.base.modules import ModuleName
 from std.collections import (
     FrozenList,
+    FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
@@ -17,6 +19,7 @@ from std.collections import (
 from std.record import record
 lazy from checks.base.guidance import Guided
 lazy from checks.base.values import Outcome
+lazy from std.collections import OrderedSet
 
 from standards_python.rules import (
     deterministic_tests,
@@ -37,14 +40,14 @@ from standards_python.rules.catalog import (
 )
 from standards_python.rules.direct_io import (
     Scope,
-    file_findings,
+    io_judge,
     judge_acquisition,
     judge_boundary,
     judge_collaborator,
     judge_runtime,
     scanned_file,
 )
-from standards_python.rules.module_reach import import_findings
+from standards_python.rules.module_reach import module_findings, package_of
 from standards_python.rules.source import (
     Finding,
     concluded,
@@ -88,35 +91,27 @@ def finding(match: ast_grep.Match) -> Finding:
 
 
 def io_findings(
-    sources: OrderedMapping[PurePosixPath, str],
+    tree: Module,
     *,
+    path: PurePosixPath,
     scope: RuleScope,
-) -> Iterator[tuple[PurePosixPath, Finding]]:
-    for path, text in sources.items():
-        if PYTHON_CODE.side(path) != "sources":
-            continue
-        if scope.role != "runtime":
-            yield from (
-                (path, found)
-                for found in file_findings(
-                    text, path=path, provided=scope.provided
-                )
-            )
-        yield from (
-            (path, found)
-            for found in scanned_file(
-                text,
-                path=path,
-                role=scope.role,
-                judge=resource_judge(
-                    layer=ResourceLayer.SHELL
-                    if path in scope.shell
-                    else ResourceLayer.CORE,
-                    path=path,
-                    policy=scope,
-                ),
-            )
-        )
+) -> FrozenList[Finding]:
+    judge = resource_judge(
+        tree,
+        layer=ResourceLayer.SHELL
+        if path in scope.shell
+        else ResourceLayer.CORE,
+        path=path,
+        policy=scope,
+    )
+    found = scanned_file(
+        tree, path=path, role=scope.role, judge=judge, provided=scope.provided
+    )
+
+    def after_direct_io(issue: Finding) -> bool:
+        return issue.scope != DIRECT_IO
+
+    return FrozenList(sorted(found, key=after_direct_io))
 
 
 class ResourceLayer(Enum):
@@ -125,17 +120,21 @@ class ResourceLayer(Enum):
 
 
 def resource_judge(
+    tree: Module,
     *,
     layer: ResourceLayer,
     path: PurePosixPath,
     policy: RuleScope,
 ) -> Judge:
     role = policy.role
+    io = io_judge(tree) if role != "runtime" else None
     implementation = role == "runtime" and path == PurePosixPath(
         "src/std/runtime.py"
     )
 
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
+        if io is not None:
+            yield from io(node, scope)
         yield from judge_acquisition(node, scope, role=role)
         if role != "runtime":
             yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
@@ -148,12 +147,12 @@ def resource_judge(
 
 
 def testing_findings(
-    text: str,
+    tree: Module,
     *,
     path: PurePosixPath,
     policy: RuleScope,
 ) -> Iterator[Finding]:
-    yield from deterministic_tests.file_findings(text, path=path)
+    yield from deterministic_tests.findings(tree, path=path)
     if policy.role == "runtime":
         return
 
@@ -161,7 +160,50 @@ def testing_findings(
         yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
         yield from judge_boundary(node, scope)
 
-    yield from scanned_file(text, path=path, judge=judge)
+    yield from scanned_file(tree, path=path, judge=judge)
+
+
+@final
+@record
+class FileFindings:
+    imports: FrozenList[Finding]
+    sources: FrozenList[Finding] = FrozenList[Finding]()
+    tests: FrozenList[Finding] = FrozenList[Finding]()
+
+    def visible_imports(self, *, role: ProjectRole | None) -> Iterator[Finding]:
+        dispatches = FrozenOrderedSet(
+            (issue.line, issue.column)
+            for issue in (*self.sources, *self.tests)
+            if issue.scope == THREAD_DISPATCH
+        )
+        for issue in self.imports:
+            if role == "runtime" and issue.scope == NO_COLLECTIONS_MODULE:
+                continue
+            site = issue.line, issue.column
+            if issue.scope != IMPORT_THE_NAME or site not in dispatches:
+                yield issue
+
+
+def checked_file(
+    path: PurePosixPath,
+    *,
+    text: str,
+    scope: RuleScope,
+    owned: OrderedSet[str],
+) -> FileFindings:
+    tree = parse(text, filename=path.as_posix())
+    imports = FrozenList(module_findings(tree, owned=owned))
+    match PYTHON_CODE.side(path):
+        case "sources":
+            return FileFindings(
+                imports=imports,
+                sources=io_findings(tree, path=path, scope=scope),
+            )
+        case "tests":
+            tests = testing_findings(tree, path=path, policy=scope)
+            return FileFindings(imports=imports, tests=FrozenList(tests))
+        case _:
+            return FileFindings(imports=imports)
 
 
 def boundary_findings(
@@ -170,27 +212,22 @@ def boundary_findings(
     scope: RuleScope,
     standard: Iterable[str],
 ) -> Iterator[tuple[PurePosixPath, Finding]]:
-    boundaries = FrozenList((
-        *io_findings(sources, scope=scope),
-        *(
-            (path, finding)
-            for path, text in sources.items()
-            if PYTHON_CODE.side(path) == "tests"
-            for finding in testing_findings(text, path=path, policy=scope)
-        ),
-    ))
-    dispatches = FrozenOrderedSet(
-        (path, judged.line, judged.column)
-        for path, judged in boundaries
-        if judged.scope == THREAD_DISPATCH
+    owned = FrozenOrderedSet((*standard, *map(package_of, sources)))
+    files = FrozenOrderedDict(
+        (path, checked_file(path, text=text, scope=scope, owned=owned))
+        for path, text in sources.items()
     )
-    for path, judged in import_findings(sources, standard=standard):
-        if scope.role == "runtime" and judged.scope == NO_COLLECTIONS_MODULE:
-            continue
-        site = path, judged.line, judged.column
-        if judged.scope != IMPORT_THE_NAME or site not in dispatches:
-            yield path, judged
-    yield from boundaries
+    yield from (
+        (path, issue)
+        for path, file in files.items()
+        for issue in file.visible_imports(role=scope.role)
+    )
+    yield from (
+        (path, issue) for path, file in files.items() for issue in file.sources
+    )
+    yield from (
+        (path, issue) for path, file in files.items() for issue in file.tests
+    )
 
 
 def run(
