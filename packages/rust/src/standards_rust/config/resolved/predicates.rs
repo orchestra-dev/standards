@@ -82,7 +82,10 @@ fn proof(body: &Body<'_, '_>, expr: &Expr<'_>) -> Option<String> {
     None
 }
 
-pub(crate) fn expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
+pub(crate) fn expression<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+) {
     let span = expr.span;
     let candidate = if span.from_expansion() {
         let expansion = span.ctxt().outer_expn_data();
@@ -96,6 +99,9 @@ pub(crate) fn expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
                 .tcx
                 .is_diagnostic_item(Symbol::intern("matches_macro"), def)
     } else if let ExprKind::Binary(op, ..) = expr.kind {
+        if op.node.is_lazy() {
+            crate::predicate_inputs::inspect(body, expr, op.node);
+        }
         op.node.is_comparison() || op.node.is_lazy()
     } else {
         matches!(
