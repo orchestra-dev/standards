@@ -5,13 +5,16 @@ from typing import Final, final
 lazy from typing import Literal
 
 import pytest
+from librarian.shell.interfaces.digests import DirectoryReads
 from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import raised
 lazy from std.collections import OrderedMapping
 
 from checks.plan.selection import Selection
+from checks.runtime import keying
 from checks.runtime.runner import run
 
 NATIVE: Final = FakeLanguage(
@@ -98,6 +101,34 @@ def test_equivalent_mounts_reuse_test_pass(
     assert FrozenList(same.of("test")) == (
         replace(baseline, status="recorded", logged=None),
     )
+
+
+def test_declared_trees_recheck_contents_and_root_aliases_in_one_run(
+    tmp_path: Path,
+    fixtures: Fixtures,
+) -> None:
+    alias = tmp_path / "mounted"
+    alias.symlink_to(fixtures.cache, target_is_directory=True)
+    marker = tmp_path / "command"
+    marker.mkdir()
+    reads = DirectoryReads(marker)
+
+    def digest() -> str | None:
+        return raised(keying.digest_at(alias, kind="tree", reads=reads))
+
+    first = digest()
+    assert first is not None
+    assert digest() == first
+    alternate = tmp_path / "other"
+    _ = copytree(fixtures.cache, alternate)
+    file = fixtures.cache / "child/fixture"
+    _ = file.write_bytes(b"edited")
+    assert digest() != first
+    alias.unlink()
+    alias.symlink_to(alternate, target_is_directory=True)
+    assert digest() == first
+    (alternate / "child/link").symlink_to(file)
+    assert digest() is None
 
 
 @pytest.mark.parametrize("input_name", FrozenList(("MODE", "ROM", "CACHE")))

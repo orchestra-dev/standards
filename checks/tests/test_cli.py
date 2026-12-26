@@ -31,7 +31,7 @@ from std.effect import settled
 from std.result import Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
-from checks.cli import UNRATCHETED, commanded, index_policy, ratchet
+from checks.cli import UNRATCHETED, commanded, index_policy, owning, ratchet
 from checks.plan.declaration import (
     Check,
     CheckWork,
@@ -45,6 +45,19 @@ from checks.plan.receipts import IMPORTED
 from checks.plan.stream import CheckLine, RunResult
 from checks.plan.tools import Tool
 from checks.runtime import queue_evidence
+lazy from checks.plan.host import Shell
+
+
+def test_the_local_command_owns_directory_reads(tmp_path: Path) -> None:
+    def observe(active: Shell) -> int:
+        assert active.graph is not None
+        assert active.root is not None
+        assert active.root.temp.is_dir()
+        return int(active.graph.directories is not None)
+
+    local = shell(tmp_path)
+    assert owning(local, work=observe, policy=index_policy(local)) == 1
+    assert owning(local, work=observe) == 0
 
 
 def test_only_the_local_checkout_can_project_index_inputs(

@@ -24,6 +24,7 @@ from std.schema import Malformed
 from std.stream import each
 lazy from checks.base.git_index import Snapshot
 lazy from checks.plan.declaration import Context
+lazy from librarian.shell.interfaces.digests import DirectoryReads
 
 from standards_rust.languages.resolved import (
     NIGHTLY,
@@ -133,13 +134,17 @@ def external_dependencies(
 
 
 @std.effect.do
-def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    entries = yield from directory_entries(folder, omit=FOLDERS)
+def package_files(
+    folder: Path,
+    *,
+    reads: DirectoryReads | None = None,
+) -> std.effect.Steps[FrozenList[Path], OSError]:
+    entries = yield from directory_entries(folder, omit=FOLDERS, reads=reads)
     if FileKind.OTHER in entries.values():
         yield from Err(OSError(folder))
     groups = yield from std.effect.collected(
         (
-            package_files(folder / name)
+            package_files(folder / name, reads=reads)
             for name, kind in entries.items()
             if kind is FileKind.DIRECTORY
         ),
@@ -168,13 +173,14 @@ def external_files(
     path: Path,
     *,
     root: Path,
+    reads: DirectoryReads | None = None,
 ) -> std.effect.Steps[FrozenList[Path], OSError]:
     if not (yield from package_directory(path)):
         return FrozenList((path,))
     absolute = yield from canonical(path)
     if absolute.is_relative_to(root):
         return FrozenList()
-    files = yield from package_files(path)
+    files = yield from package_files(path, reads=reads)
     return files
 
 
@@ -270,7 +276,10 @@ def prepared(
         context, scratch=scratch, cargo=cargo
     )
     external = yield from std.effect.collected(
-        (external_files(path, root=taken.root) for path in dependencies),
+        (
+            external_files(path, root=taken.root, reads=context.directories)
+            for path in dependencies
+        ),
         at_once=1,
     )
     configs = yield from (

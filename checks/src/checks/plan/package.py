@@ -8,6 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 from std.result import Result
 from std.schema import Malformed
+lazy from librarian.shell.interfaces.digests import DirectoryReads
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect
 
@@ -147,3 +148,4 @@ class Run:
     test_env: FrozenList[str] = field(default_factory=FrozenList)
     test_file_variables: FrozenList[str] = field(default_factory=FrozenList)
     test_trees: FrozenList[str] = field(default_factory=FrozenList)
+    directories: DirectoryReads | None = None

@@ -213,6 +213,9 @@ def started_run(
         test_env=part.test_env,
         test_file_variables=part.test_file_variables,
         test_trees=part.test_trees,
+        directories=shell.graph.directories
+        if shell.graph is not None
+        else None,
     )
 
 
@@ -1218,7 +1221,7 @@ def owning(
         placed = replace(
             shell,
             root=root,
-            graph=CommandGraph(policy=policy),
+            graph=CommandGraph(policy=policy, marker=root.temp),
             environment=shell.environment | temp,
         )
         return work(placed)

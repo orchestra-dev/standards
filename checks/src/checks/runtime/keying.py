@@ -1,17 +1,23 @@
 from json import dumps
 from pathlib import Path, PurePosixPath
-from stat import S_ISDIR, S_ISREG
 from typing import NamedTuple, assert_never, final
 
+import std.effect
 import std.result
 from librarian.core.digests import content_digest
-from librarian.shell.interfaces.digests import file_content_digest
+from librarian.shell.interfaces.digests import (
+    directory_entries,
+    file_content_digest,
+)
 from pygit2 import Blob, GitError
+from std import runtime
 from std.codec import Toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.files import FileKind
 from std.record import stateful
-from std.result import Err, Ok, Result, catching, collected
+from std.result import Err, Ok, Result, catching, collected, raised
 from std.schema import Malformed
+lazy from librarian.shell.interfaces.digests import DirectoryReads
 lazy from std.collections import OrderedSequence
 
 from checks.base.git_index import project, tracked
@@ -56,6 +62,7 @@ def context_of(run: Run) -> Context:
         tools=run.tools,
         environment=run.environment,
         languages=run.languages,
+        directories=run.directories,
     )
 
 
@@ -76,22 +83,44 @@ def input_digest(entries: OrderedSequence[Input]) -> str:
     return content_digest(dumps(entries, separators=(",", ":")).encode())
 
 
-def file_hash(path: Path) -> str:
-    return file_content_digest(path)
+@std.effect.do
+def tree_entry(
+    path: Path,
+    *,
+    kind: FileKind,
+    reads: DirectoryReads | None,
+) -> std.effect.Steps[Input | None, OSError]:
+    match kind:
+        case FileKind.REGULAR:
+            content = yield from file_content_digest(path)
+            return Input(kind="file", name=path.name, value=content)
+        case FileKind.DIRECTORY:
+            digest = yield from tree_hash(path, reads=reads)
+            return (
+                Input(kind="tree", name=path.name, value=digest)
+                if digest is not None
+                else None
+            )
+        case _:
+            return None
 
 
-def tree_entry(path: Path) -> Input | None:
-    mode = path.stat(follow_symlinks=False).st_mode
-    if S_ISREG(mode):
-        return Input(kind="file", name=path.name, value=file_hash(path))
-    if S_ISDIR(mode) and (digest := tree_hash(path)):
-        return Input(kind="tree", name=path.name, value=digest)
-    return None
-
-
-def tree_hash(directory: Path) -> str | None:
-    names = sorted(path.name for path in directory.iterdir())
-    entries = FrozenList(tree_entry(directory / name) for name in names)
+@std.effect.do
+def tree_hash(
+    directory: Path,
+    *,
+    reads: DirectoryReads | None,
+) -> std.effect.Steps[str | None, OSError]:
+    members = yield from directory_entries(
+        directory, omit=FrozenOrderedSet(), reads=reads
+    )
+    entries = yield from std.effect.collected(
+        (
+            tree_entry(directory / name, kind=kind, reads=reads)
+            for name, kind in members.items()
+        ),
+        at_once=1,
+    )
     if None in entries:
         return None
     return input_digest(
@@ -100,11 +129,17 @@ def tree_hash(directory: Path) -> str | None:
 
 
 @catching(OSError)
-def digest_at(path: Path, *, kind: str) -> str | None:
+def digest_at(
+    path: Path,
+    *,
+    kind: str,
+    reads: DirectoryReads | None,
+) -> str | None:
     if kind == "file" and path.is_file():
-        return file_hash(path)
+        return raised(file_content_digest(path) > runtime.run(core_limit=1))
     if kind == "tree" and path.is_dir():
-        return tree_hash(path)
+        tree = tree_hash(path.resolve(strict=True), reads=reads)
+        return raised(tree > runtime.run(core_limit=1))
     return None
 
 
@@ -112,7 +147,7 @@ def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
     if not value:
         return None
     path = run.project / value
-    match digest_at(path, kind=kind):
+    match digest_at(path, kind=kind, reads=run.directories):
         case Ok(digest):
             return digest
         case _:

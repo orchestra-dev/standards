@@ -1,8 +1,10 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.process import SUBPROCESSES
+from librarian.shell.interfaces.digests import DirectoryReads
 from standards_testkit.fakes import installed
 from standards_testkit.shells import real
 from standards_testkit.worktrees import repository
@@ -36,14 +38,17 @@ def test_external_package_members_are_observed_on_each_walk(
 ) -> None:
     provider = tmp_path / "provider"
     crate(provider, source="pub fn count() -> u8 { 5 }")
-    before = raised(package_files(provider) > runtime.run)
+    marker = tmp_path / "command"
+    marker.mkdir()
+    walk = package_files(provider, reads=DirectoryReads(marker))
+    before = raised(walk > runtime.run)
     nested = provider / "src" / "added"
     nested.mkdir()
     extra = nested / "value.rs"
     later = provider / "src.rs"
     extra.touch()
     later.touch()
-    added = raised(package_files(provider) > runtime.run)
+    added = raised(walk > runtime.run)
     assert added == FrozenList((
         provider / "Cargo.toml",
         extra,
@@ -52,9 +57,9 @@ def test_external_package_members_are_observed_on_each_walk(
     ))
     extra.unlink()
     later.unlink()
-    assert raised(package_files(provider) > runtime.run) == before
+    assert raised(walk > runtime.run) == before
     extra.symlink_to(provider / "src" / "lib.rs")
-    assert isinstance(package_files(provider) > runtime.run, Err)
+    assert isinstance(walk > runtime.run, Err)
 
 
 def test_the_evidence_key_changes_if_a_path_dependency_changes(
@@ -70,7 +75,11 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
     _ = (provider / "Cargo.toml").write_text(
         MANIFEST.replace("example", "dependency")
     )
-    given = real(project, tools=SUBPROCESSES)
+    marker = tmp_path / "command"
+    marker.mkdir()
+    given = replace(
+        real(project, tools=SUBPROCESSES), directories=DirectoryReads(marker)
+    )
     derived = value(digest(given) > runtime.run)
     assert derived is not None
     assert value(digest(given) > runtime.run) == derived

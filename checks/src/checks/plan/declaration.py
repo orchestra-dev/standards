@@ -12,6 +12,7 @@ from std.record import record, stateful
 from std.result import Ok
 lazy from librarian.core.hermetic import ProcessProfile, TreeRun, Unrunnable
 lazy from librarian.core.verification import LocalBinding, LocalCheck
+lazy from librarian.shell.interfaces.digests import DirectoryReads
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect, Scope
 
@@ -193,6 +194,7 @@ class Context:
     audit_pytest: Launch | None = None
     local: LocalCheck | None = None
     process: ProcessProfile | None = None
+    directories: DirectoryReads | None = None
     test_environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
