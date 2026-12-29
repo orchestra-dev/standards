@@ -1,0 +1,26 @@
+id: item-generator
+language: rust
+rule:
+  kind: macro_definition
+  has: { kind: macro_rule }
+  not:
+    has:
+      kind: macro_rule
+      not:
+        any:
+          - has:
+              field: right
+              kind: token_tree
+              has:
+                stopBy: { not: { kind: token_repetition } }
+                regex: '^(struct|enum|impl)$'
+              not:
+                has:
+                  stopBy: { not: { kind: token_repetition } }
+                  any:
+                    - regex: '^(fn|let|static|mod|use|trait|type|return)$'
+                    - regex: '^const$'
+                      not: { follows: { regex: '^(<|,)$' } }
+          - all:
+              - has: { field: left, regex: '\$\w+\s*:\s*ident\b' }
+              - has: { field: right, regex: '\b(stringify|concat)!\s*\([^)]*\$\w+' }

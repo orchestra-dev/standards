@@ -1,5 +1,8 @@
 id: construct-type-path-qualified
 valid:
   - "fn first(ports: Ports) -> Option<u16> { ports.into_iter().next() }"
-invalid:
+  - "type Row = <Items as Iterator>::Item;"
   - "fn first(ports: Ports) -> Option<<Ports as IntoIterator>::Item> { ports.into_iter().next() }"
+  - "fn both<T: Left + Right>() -> <T as Left>::Row { todo!() }"
+invalid:
+  - "fn first<T: Iterator>(items: T) -> <T as Iterator>::Item { todo!() }"

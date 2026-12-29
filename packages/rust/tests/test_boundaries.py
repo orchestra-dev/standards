@@ -88,6 +88,16 @@ pub fn indices(a: &[u8; 3], i: usize, s: &[u8]) {
     it.next();
     let _ = it.copied().zip(a);
 }
+fn generic<K: enum_map::EnumArray<u8>>(map: &EnumMap<K, u8>, key: K) -> u8 {
+    map[key]
+}
+fn comparisons(a: &[u8], b: &[u8]) {
+    let _ = a.iter().zip(0u16..);
+    let _ = (1..=usize::MAX).zip(b);
+    let _ = a.iter().zip(b).all(|(x, y)| x == y);
+    let _ = a.iter().zip(b).position(|(x, y)| y != x);
+    let _ = a.iter().zip(b).all(|(x, _)| *x == 0);
+}
 """,
     )
     _ = (project / "Cargo.toml").write_text(
@@ -110,11 +120,10 @@ pub fn indices(a: &[u8; 3], i: usize, s: &[u8]) {
         ("zip-pairs-by-position", 19),
         ("zip-pairs-by-position", 25),
         ("construct-expr-index", 28),
-        ("construct-expr-index", 36),
-        ("construct-expr-index", 41),
         ("construct-expr-index", 45),
         ("construct-expr-index", 46),
         ("zip-pairs-by-position", 49),
         ("zip-pairs-by-position", 50),
         ("zip-pairs-by-position", 53),
+        ("zip-pairs-by-position", 63),
     )

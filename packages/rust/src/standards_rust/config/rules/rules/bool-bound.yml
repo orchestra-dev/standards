@@ -1,8 +1,8 @@
 id: bool-bound
 language: rust
 severity: error
-message: this expression appears to carry a decision outside a condition or predicate
-note: 'Use a condition, a guard or a direct predicate answer. Preserve the order and skipped evaluations of `&&` and `||`. Give a choice that travels a named type. The compiler distinguishes primitive integer complement from Boolean negation.'
+message: "This argument or field passes an unnamed decision to another operation"
+note: "Pass a named predicate result directly. Bind intermediate conditions locally. Give a choice that travels a named type instead of passing an inline comparison or logical expression. Keep assertions and integer conversions direct."
 metadata:
   topic: control-flow
 utils:
@@ -12,31 +12,11 @@ utils:
         has: { field: operator, regex: ^(==|!=|<|<=|>|>=|&&|\|\|)$ }
       - kind: unary_expression
         regex: ^!
-  predicate-call:
-    kind: call_expression
-    has:
-      field: function
-      any:
-        - kind: field_expression
-          has: { field: field, regex: ^((is|has|can|should)_\w+|contains\w*|starts_with|ends_with|any|all|exists|eq|ne|lt|le|gt|ge)$ }
-        - kind: identifier
-          regex: ^(is|has|can|should)_\w+$
-        - kind: scoped_identifier
-          has: { field: name, regex: ^(is|has|can|should)_\w+$ }
   boolean:
     any:
       - matches: operator
-      - matches: predicate-call
       - kind: macro_invocation
         has: { field: macro, regex: ^matches$ }
-  predicate-body:
-    kind: block
-    inside:
-      field: body
-      any:
-        - kind: closure_expression
-        - kind: function_item
-          has: { field: return_type, regex: ^bool$ }
 rule:
   any:
     - matches: boolean
@@ -44,14 +24,11 @@ rule:
       has:
         stopBy: { not: { kind: parenthesized_expression } }
         matches: boolean
-  not:
+  inside:
     any:
-      - inside: { kind: parenthesized_expression }
-      - inside: { matches: operator }
-      - inside: { kind: if_expression, field: condition }
-      - inside: { kind: let_chain }
-      - inside: { kind: match_pattern, field: condition }
-      - inside: { kind: closure_expression, field: body }
-      - all:
-          - nthChild: { position: 1, reverse: true }
-          - inside: { matches: predicate-body }
+      - kind: field_initializer
+      - kind: arguments
+        not:
+          inside:
+            kind: call_expression
+            has: { field: function, regex: '^((::)?(std|core)::primitive::)?[iu](8|16|32|64|128|size)::from$' }

@@ -1,0 +1,19 @@
+id: state-loop
+language: rust
+rule:
+  inside:
+    stopBy:
+      any:
+        - kind: loop_expression
+        - kind: for_expression
+        - kind: while_expression
+        - kind: closure_expression
+        - kind: function_item
+        - kind: async_block
+        - { kind: block, has: { kind: label } }
+    any:
+      - kind: loop_expression
+      - kind: while_expression
+        has:
+          field: condition
+          any: [{ kind: let_condition }, { kind: let_chain }]

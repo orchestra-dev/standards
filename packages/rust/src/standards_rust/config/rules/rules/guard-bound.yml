@@ -1,8 +1,8 @@
 id: guard-bound
 language: rust
 severity: error
-message: "this guard reads no name its arm's pattern binds"
-note: "test the condition in an `if` around the `match` or inside the arm, or bind the value it tests in the pattern, `Some(seq) if seq > last`. The guard then sits on the arm it selects and reads the value that arm matched."
+message: "This guard matches an outer value against a fixed case"
+note: "Add the tested value to the match subject, as in `match (mode, phase)`. Keep guards that use a binding or test a runtime limit."
 metadata:
   topic: control-flow
 utils:
@@ -25,7 +25,13 @@ utils:
                     - { kind: shorthand_field_identifier, pattern: $NAME }
 rule:
   kind: match_pattern
-  has: { field: condition, pattern: $GUARD }
+  has:
+    field: condition
+    kind: binary_expression
+    all:
+      - has: { field: operator, regex: '^==$' }
+      - has: { field: left, regex: '^(self|[a-z_]\w*)(\.\w+)*$' }
+      - has: { field: right, regex: '^(-?\d\w*|''[^'']''|(\w+::)*[A-Z]\w*(\((\w+::)*[A-Z]\w*\))?)$' }
   not:
     has:
       field: condition

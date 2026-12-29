@@ -32,12 +32,14 @@ valid:
   - "fn named_predicate(values: Vec<u32>) -> Vec<u32> { let keep = |value| value == 3; values.into_iter().filter(keep).collect() }"
   - "fn typed_bool() -> External { let keep = |value: bool| value; keep(external()) }"
   - "fn unlisted(receiver: External) -> External { let build = |value| value; receiver.map(build) }"
-invalid:
+  - "fn build() { Set::from_fn(|model| layers.has(model)); }"
+  - "fn build() { std::array::from_fn(|i| i); }"
   - "fn on_open(tx: Sender) -> Callback { Closure::new(move |event| { let _ = tx.send(Msg::Open(event)); }) }"
   - "fn events(rx: Inbox) -> Events { stream::unfold(rx, |rx| async move { next(rx).await }) }"
   - "fn app() -> Element { let count = use_signal(|| 0); render(count) }"
-  - "fn listed_call() -> External { let build = |reply| Msg::Value { reply }; ask(build) }"
   - "fn on_open(tx: Sender) -> Callback { Callback::wrap(move |event| { let _ = tx.send(Msg::Open(event)); }) }"
+invalid:
+  - "fn listed_call() -> External { let build = |reply| Msg::Value { reply }; ask(build) }"
   - "fn returned() -> External { let row = |value| Row { value }; row }"
   - "fn aliased() -> Row { let row = |value| Row { value }; let alias = row; alias(String::new()) }"
   - "fn stored() -> External { let row = |value| Row { value }; Holder { build: row } }"
@@ -55,3 +57,4 @@ invalid:
   - "fn tuple_binding() -> Row { let (row, value) = (|value| Row { value }, String::new()); row(value) }"
   - "fn unknown_macro() -> External { let row = |value| Row { value }; custom!(row(String::new())) }"
   - "fn configured(receiver: External) -> External { let build = |value| value; receiver.configured(build) }"
+  - "fn save() { let value = Settings { f: |x| x }; }"

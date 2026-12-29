@@ -6,10 +6,12 @@ valid:
   - "impl Names { fn add(&mut self, name: String) { self.found.push(name); } }"
   - "impl Default for Limits { fn default() -> Limits { Limits { hosts: 4 } } }"
   - "impl std::default::Default for Limits { fn default() -> Limits { Limits { hosts: 4 } } }"
-invalid:
   - "impl Display for Guard { fn fmt(&self, f: &mut Formatter) -> fmt::Result { f.write_str(\"guard\") } }"
   - "impl<'ast> Visit<'ast> for Names { fn visit_ident(&mut self, i: &'ast syn::Ident) { self.add(i.to_string()); } }"
   - "impl<'de> Deserialize<'de> for Seq { fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Seq, D::Error> { u64::deserialize(d).map(Seq) } }"
   - "impl syn::visit::Visit<'_> for Names {}"
   - "impl From<Seq> for u64 { fn from(seq: Seq) -> u64 { seq.0 } }"
   - "impl From<Default> for Limits { fn from(value: Default) -> Limits { Limits::new(value) } }"
+invalid:
+  - "trait Render { fn show(&self); } impl Render for Text { fn show(&self) {} }"
+  - "trait Display {} impl Display for Local {}"

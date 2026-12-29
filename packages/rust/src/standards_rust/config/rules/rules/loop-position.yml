@@ -16,6 +16,7 @@ utils:
           - follows: { kind: let_declaration, has: { kind: mutable_specifier } }
 rule:
   kind: loop_expression
+  matches: actor-loop
   not:
     any:
       - matches: placed

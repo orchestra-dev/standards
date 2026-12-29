@@ -2,6 +2,9 @@ id: construct-item-struct-unit
 valid:
   - "pub(crate) struct Add {}"
   - "struct Code(u8);"
+  - "struct Reader; impl Read for Reader {}"
+  - "struct Missing; fn get() -> Result<Row, Missing> { Err(Missing) }"
 invalid:
   - "struct Marker;"
   - "pub(crate) struct Done;"
+  - "struct Reader; impl Reader { fn run() {} }"

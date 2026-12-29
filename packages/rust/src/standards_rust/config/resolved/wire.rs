@@ -346,6 +346,28 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
     let tcx = analysis.tcx;
     let methods = conversion_methods(tcx);
     let traits = serialization_traits(tcx);
+    let mutates = |method: DefId| {
+        if tcx.def_kind(method) != DefKind::AssocFn
+            || !tcx.associated_item(method).is_method()
+        {
+            return false;
+        }
+        let sig = tcx.fn_sig(method).instantiate_identity().skip_binder();
+        matches!(sig.inputs().first(), Some(input) if matches!(input.kind(), ty::Ref(_, _, rustc_hir::Mutability::Mut)))
+    };
+    let mut cloned = HashSet::new();
+    for id in tcx.iter_local_def_id() {
+        if analysis.mode == Mode::Inventory
+            && matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true })
+            && tcx.is_automatically_derived(id.to_def_id())
+            && let Some(bound) = tcx.impl_opt_trait_ref(id)
+            && let reference = bound.instantiate_identity().skip_norm_wip()
+            && tcx.is_diagnostic_item(sym::Clone, reference.def_id)
+            && let ty::Adt(adt, _) = reference.self_ty().kind()
+        {
+            let _ = cloned.insert(adt.did());
+        }
+    }
     for id in tcx.iter_local_def_id() {
         if !matches!(tcx.def_kind(id), DefKind::Struct | DefKind::Enum)
             || tcx.def_span(id).from_expansion()
@@ -355,22 +377,37 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
         let def = id.to_def_id();
         let adt = tcx.adt_def(id);
         let ty = tcx.type_of(id).instantiate_identity().skip_norm_wip();
-        let proof = if tcx.type_is_copy_modulo_regions(
-            ty::TypingEnv::non_body_analysis(tcx, id),
-            ty,
-        ) {
-            Some(
-                "This type implements Copy for all of its declared parameters"
-                    .into(),
+        if cloned.contains(&def)
+            && !tcx.type_is_copy_modulo_regions(
+                ty::TypingEnv::non_body_analysis(tcx, id),
+                ty,
             )
-        } else {
-            None
-        };
-        if let Node::Item(item) = tcx.hir_node_by_def_id(id) {
-            analysis.record_unique((id, item.span), "copy-state", proof);
+            && tcx
+                .inherent_impls(def)
+                .iter()
+                .flat_map(|&imp| tcx.associated_item_def_ids(imp))
+                .copied()
+                .any(mutates)
+        {
+            analysis.record((id, tcx.def_span(id)), "model-state-clone", "This type derives Clone and has a mutable receiver. Check whether both copies can advance independently".into());
         }
         if !adt.is_struct() {
             continue;
+        }
+        let key = |field: &ty::FieldDef| field.name.as_str().replace('_', "");
+        let name = tcx.item_name(def);
+        if let [first, second] = adt.non_enum_variant().fields.raw.as_slice()
+            && let Some((a, b)) = name.as_str().split_once("And")
+            && ((a.eq_ignore_ascii_case(&key(first))
+                && b.eq_ignore_ascii_case(&key(second)))
+                || (a.eq_ignore_ascii_case(&key(second))
+                    && b.eq_ignore_ascii_case(&key(first))))
+        {
+            analysis.record(
+                (id, tcx.item_ident(id).span),
+                "product-name",
+                name.to_string(),
+            );
         }
         let Some(conversions) = methods.get(&def) else {
             continue;
@@ -381,6 +418,29 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
             continue;
         }
         decoder(analysis, id, conversions);
+    }
+    for id in tcx.iter_local_def_id().filter(|&id| {
+        tcx.def_kind(id) == DefKind::Field && !tcx.def_span(id).from_expansion()
+    }) {
+        let field = id.to_def_id();
+        let field_ty =
+            tcx.type_of(field).instantiate_identity().skip_norm_wip();
+        let ty::Array(_, length) = field_ty.kind() else {
+            continue;
+        };
+        if !matches!(length.try_to_target_usize(tcx), Some(n) if n > 32) {
+            continue;
+        }
+        let arrays = properties(tcx, field).filter(|(_, attr)| {
+            matches!(attr.strip_prefix("with=\"").and_then(|s| s.strip_suffix('"')), Some(path) if !path.contains('"') && matches!(path.rsplit("::").next(), Some("BigArray" | "serde_big_array")))
+        });
+        for (span, _) in arrays {
+            analysis.record(
+                (id, span),
+                "checked-serde",
+                "The array exceeds the standard Serde length limit".into(),
+            );
+        }
     }
 }
 

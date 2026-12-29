@@ -2,9 +2,12 @@ id: construct-type-impl-trait-ret
 language: rust
 severity: error
 message: "an `impl Trait` in a return type, which hides the type the function returns"
-note: "return the concrete type"
+note: "Expose the concrete result or name its cases. Return `impl Iterator<Item = T>` for a lazy sequence and `impl Fn` for a callback. Collect only when the caller needs storage."
 metadata:
   topic: types
 rule:
   kind: abstract_type
-  not: { inside: { kind: parameters, stopBy: end } }
+  not:
+    any:
+      - inside: { kind: parameters, stopBy: end }
+      - has: { field: trait, matches: sequence-trait }

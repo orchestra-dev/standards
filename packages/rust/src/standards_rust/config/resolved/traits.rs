@@ -1,8 +1,8 @@
 use rustc_hir::{
-    AssignOpKind, BinOpKind, Expr, ExprKind, ItemKind, Node, PatKind,
-    def::{DefKind, Res},
+    AssignOpKind, BinOpKind, Expr, ExprKind, GenericParamKind, ItemKind, Node,
+    def::DefKind,
 };
-use rustc_middle::ty::{self, Ty, TyCtxt, print::with_no_trimmed_paths};
+use rustc_middle::ty::{self, Ty, TyCtxt};
 use rustc_span::def_id::{DefId, LocalDefId};
 use rustc_span::sym;
 
@@ -108,56 +108,108 @@ pub(crate) fn arithmetic_expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
     }
 }
 
-pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
+pub(crate) fn declarations(
+    analysis: &mut Analysis<'_>,
+    ours: &impl Fn(DefId) -> bool,
+) {
     let tcx = analysis.tcx;
     tcx.hir_walk_toplevel_module(&mut ObjectTypes(analysis));
-    for id in tcx.iter_local_def_id() {
-        if tcx.def_kind(id) == DefKind::Trait && reads_only(tcx, id.to_def_id())
+    let mut bounds = std::collections::HashSet::new();
+    for id in tcx
+        .iter_local_def_id()
+        .filter(|&id| tcx.def_kind(id) == DefKind::TyParam)
+    {
+        let Node::GenericParam(param) = tcx.hir_node_by_def_id(id) else {
+            continue;
+        };
+        if !matches!(
+            param.kind,
+            GenericParamKind::Type {
+                synthetic: false,
+                ..
+            }
+        ) || param.span.from_expansion()
         {
+            continue;
+        }
+        let owner = tcx.local_parent(id);
+        let Some(generics) = tcx.hir_node_by_def_id(owner).generics() else {
+            continue;
+        };
+        let mut local_bound = false;
+        for bound in generics
+            .bounds_for_param(id)
+            .flat_map(|bound| bound.bounds)
+            .filter_map(|bound| bound.trait_ref()?.trait_def_id())
+            .filter(|&bound| ours(bound))
+        {
+            local_bound = true;
+            let _ = bounds.insert(bound);
+        }
+        if matches!(
+            param.kind,
+            GenericParamKind::Type {
+                default: Some(_),
+                ..
+            }
+        ) || local_bound
+        {
+            analysis.record((owner, param.span), "type-param", "Write the type explicitly and use a concrete type or enum for workspace choices".into());
+        }
+    }
+    for id in tcx
+        .iter_local_def_id()
+        .filter(|&id| tcx.def_kind(id) == DefKind::Trait)
+    {
+        if bounds.contains(&id.to_def_id()) {
+            analysis.record(
+                (id, tcx.def_span(id)),
+                "trait-bound",
+                "This trait is a generic bound".into(),
+            );
+        } else if reads_only(tcx, id.to_def_id()) {
             analysis.record((id, tcx.def_span(id)), "construct-item-trait", "when these readings are stable, pass the caller's values in a plain record. Review absent readings, side effects and when each value is read before changing the call".into());
         }
-        if matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true })
-            && let Some(reference) = tcx.impl_opt_trait_ref(id)
-            && let operator = reference.instantiate_identity().skip_norm_wip()
-            && additive(tcx, operator.def_id)
-            && domain_type(operator.self_ty())
-            && domain_type(operator.args.type_at(1))
-            && let Some(span) = trait_span(tcx, id)
-        {
-            analysis.record((id, span), "domain-operator", "Standard addition or subtraction on two concrete local domain types".into());
+    }
+    let workspace_impl = |id| {
+        if !matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true }) {
+            return None;
         }
-        if let Some(span) = deref_span(tcx, id) {
-            analysis.record((id, span), "impl-trait", "name the borrowed content with an inherent accessor, and call the accessor before using its fields or methods".into());
+        let trait_id = tcx
+            .impl_opt_trait_ref(id)?
+            .instantiate_identity()
+            .skip_norm_wip()
+            .def_id;
+        let Node::Item(item) = tcx.hir_node_by_def_id(id) else {
+            return None;
+        };
+        let ItemKind::Impl(implementation) = item.kind else {
+            return None;
+        };
+        if !ours(trait_id) || item.span.from_expansion() {
+            return None;
+        }
+        Some((id, implementation.of_trait?.trait_ref.path.span))
+    };
+    for (id, span) in tcx.iter_local_def_id().filter_map(workspace_impl) {
+        analysis.record(
+            (id, span),
+            "impl-trait",
+            "Prefer an inherent method for one workspace implementation".into(),
+        );
+        let members = tcx.associated_item_def_ids(id);
+        let types = members.iter().copied().filter(|&member| {
+            tcx.def_kind(member) == DefKind::AssocTy
+                && !tcx.def_span(member).from_expansion()
+        });
+        for member in types {
+            analysis.record(
+                (id, tcx.def_span(member)),
+                "construct-item-impl-type",
+                "Name a concrete result for this workspace operation".into(),
+            );
         }
     }
-}
-
-fn trait_span(tcx: TyCtxt<'_>, id: LocalDefId) -> Option<rustc_span::Span> {
-    let Node::Item(item) = tcx.hir_node_by_def_id(id) else {
-        return None;
-    };
-    let ItemKind::Impl(implementation) = item.kind else {
-        return None;
-    };
-    Some(implementation.of_trait?.trait_ref.path.span)
-}
-
-fn deref_span(tcx: TyCtxt<'_>, id: LocalDefId) -> Option<rustc_span::Span> {
-    if !matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true }) {
-        return None;
-    }
-    let trait_id = tcx
-        .impl_opt_trait_ref(id)?
-        .instantiate_identity()
-        .skip_norm_wip()
-        .def_id;
-    let items = tcx.lang_items();
-    if Some(trait_id) == items.deref_trait()
-        || Some(trait_id) == items.deref_mut_trait()
-    {
-        return trait_span(tcx, id);
-    }
-    None
 }
 
 pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
@@ -179,43 +231,6 @@ pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
         return;
     }
     crate::wire::forwards_vector(body, owner);
-    let item = tcx.hir_body_owned_by(owner);
-    let [param] = item.params else { return };
-    let PatKind::Binding(_, binding, _, None) = param.pat.kind else {
-        return;
-    };
-    let expression = if let ExprKind::Block(block, _) = item.value.kind
-        && block.stmts.is_empty()
-    {
-        let Some(value) = block.expr else {
-            return;
-        };
-        value
-    } else {
-        item.value
-    };
-    let Some(call) = body.call(expression) else {
-        return;
-    };
-    if tcx.trait_of_assoc(call.def).is_some() {
-        return;
-    }
-    let [argument] = call.args else { return };
-    let ExprKind::Path(ref arg) = argument.kind else {
-        return;
-    };
-    if body.checked.qpath_res(arg, argument.hir_id) != Res::Local(binding)
-        || call.receiver.is_some()
-    {
-        return;
-    }
-    let Some(span) =
-        implementation.as_local().and_then(|id| trait_span(tcx, id))
-    else {
-        return;
-    };
-    let callee = with_no_trimmed_paths!(tcx.def_path_str(call.def));
-    body.record(span, "impl-trait", format!("this conversion forwards the unchanged argument. Call `{callee}` directly where callers can use the named operation"));
 }
 
 struct ObjectTypes<'a, 'tcx>(&'a mut Analysis<'tcx>);

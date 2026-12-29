@@ -1,8 +1,8 @@
 id: static-str
 language: rust
 severity: error
-message: "`&'static str` is written here, outside a row struct that a `const` table holds"
-note: "take a `&str` from the caller, return an owned `String`, or name the cases in an enum; `&'static str` stays only as a field of a struct that is the row type of a `const` table beside it, `const DEVICES: &[Row]`, and is built nowhere but in that table. A row then says everything about one item, where an enum would need one `match` per column."
+message: "This static string carries a value outside a literal label or table"
+note: "Keep literal names as `&'static str` and preserve table labels. Give each failure a named error variant. Borrow runtime text from the caller."
 metadata:
   topic: text
 utils:
@@ -36,9 +36,37 @@ rule:
     - has: { kind: lifetime, regex: ^'static$ }
     - has: { field: type, regex: ^str$ }
   not:
-    inside:
-      kind: field_declaration
-      field: type
-      inside:
-        kind: field_declaration_list
-        inside: { matches: table-row }
+    any:
+      - inside:
+          kind: field_declaration
+          field: type
+          inside:
+            kind: field_declaration_list
+            inside: { matches: table-row }
+      - inside:
+          kind: function_item
+          field: return_type
+          stopBy: end
+          has: { field: return_type, regex: '^(Option\s*<\s*)?&\s*''static\s+str\s*>?$' }
+          all:
+            - has:
+                field: body
+                has:
+                  kind: match_expression
+                  stopBy: end
+                  has:
+                    kind: match_block
+                    not:
+                      has:
+                        kind: match_arm
+                        has: { field: value, not: { regex: '^(".*"|Some\(\s*".*"\s*\)|None)$' } }
+      - inside:
+          kind: field_declaration
+          has: { field: name, regex: '^(name|label)$' }
+          inside:
+            kind: source_file
+            stopBy: end
+            has:
+              kind: field_initializer
+              stopBy: end
+              regex: '^(name|label)\s*:\s*\w+(\.\w+)*\.(name|label)\(\)$'

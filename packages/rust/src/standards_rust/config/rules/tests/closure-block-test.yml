@@ -4,7 +4,7 @@ valid:
   - "fn names(hosts: &[Host]) -> Vec<Name> { hosts.iter().map(Host::name).collect() }"
   - "fn total(sizes: &[u64]) -> u64 { sizes.iter().fold(0, |sum, size| sum.saturating_add(*size)) }"
   - "fn spawn(inbox: Inbox) -> Handle { tokio::spawn(async move { run(inbox).await }) }"
-invalid:
-  - "fn names(hosts: &[Host]) -> Vec<Name> { hosts.iter().map(|host| { let name = host.name(); name.trim() }).collect() }"
   - "fn kept(rows: &[Row]) -> Vec<Row> { rows.iter().filter(|row| { row.live() }).cloned().collect() }"
   - "fn sizes(rows: &[Row]) -> Vec<u64> { rows.iter().map::<u64, _>(|row| { row.size() }).collect() }"
+invalid:
+  - "fn names(hosts: &[Host]) -> Vec<Name> { hosts.iter().map(|host| { let name = host.name(); name.trim() }).collect() }"

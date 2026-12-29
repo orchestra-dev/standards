@@ -3,7 +3,8 @@ valid:
   - "pub(crate) fn shared() {}"
   - "pub fn shared() {}"
   - "pub(self) fn shared() {}"
-invalid:
   - "pub(super) fn shared() {}"
   - "pub(in crate::daemon) fn shared() {}"
   - "struct Port { pub(super) value: u8 }"
+invalid:
+  - "pub(in crate) fn root() {}"

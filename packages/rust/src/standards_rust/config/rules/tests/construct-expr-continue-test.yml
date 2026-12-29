@@ -1,5 +1,8 @@
 id: construct-expr-continue
 valid:
   - "fn bind(sockets: &Sockets, first: u16, last: u16) { for port in RangeInclusive::new(first, last) { sockets.bind(port); } }"
+  - "fn walk() { while let Some(x) = stack.pop() { if x.ready() { continue; } visit(x); } }"
+  - "fn poll() { loop { if stale() { continue; } read(); } }"
 invalid:
   - "fn bind(sockets: &Sockets, ports: Vec<u16>) { for port in ports { if port == 0 { continue; } sockets.bind(port); } }"
+  - "fn poll() { loop { for x in rows { if stale(x) { continue; } } } }"

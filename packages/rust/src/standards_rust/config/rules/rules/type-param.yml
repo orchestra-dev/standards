@@ -1,14 +1,23 @@
 id: type-param
 language: rust
 severity: error
-message: "this type parameter has a bound or a default, so the code that runs depends on a type the caller picks"
-note: "write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. For a reviewed `receiver-owned-trait` exception use the same reason on the declaration, implementations and bounds."
+message: "This type parameter hides a default or selects a workspace implementation"
+note: "State type arguments explicitly. Keep standard and library bounds such as `T: Copy` and `T: Serialize + ?Sized`. For workspace behaviour, use a concrete type or name the cases in an enum."
 metadata:
   topic: types
 rule:
   kind: type_parameter
   any:
-    - has: { field: bounds, kind: trait_bounds }
     - has: { field: default_type, regex: . }
-  not:
-    inside: { stopBy: end, matches: trait-impl }
+    - all:
+        - not: { inside: { stopBy: end, matches: trait-impl } }
+        - has:
+            field: bounds
+            has:
+              kind: type_identifier
+              stopBy: end
+              pattern: $NAME
+              inside:
+                kind: source_file
+                stopBy: end
+                has: { kind: trait_item, stopBy: end, has: { field: name, pattern: $NAME } }

@@ -1,8 +1,8 @@
 id: construct-derive
 language: rust
 severity: error
-message: "this derive is outside `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, `PartialOrd`, `Ord` and `Default`, serde's `Serialize` and `Deserialize`, and thiserror's `Error`, so it generates behaviour that no code of ours shows"
-note: "derive only those traits, and write any other behaviour as a function of ours"
+message: "This derive generates behaviour outside the supported set"
+note: "Derive standard value traits, serde serialization, thiserror's `Error` and `enum_map::Enum` for total map keys. Write other behaviour as a function."
 metadata:
   topic: types
 rule:
@@ -14,7 +14,10 @@ rule:
       kind: identifier
       not:
         any:
-          - regex: '^(Debug|Clone|Copy|PartialEq|Eq|Hash|PartialOrd|Ord|Default|Serialize|Deserialize|Error)$'
+          - regex: '^(Debug|Clone|Copy|PartialEq|Eq|Hash|PartialOrd|Ord|Default|Serialize|Deserialize|Error|Enum)$'
+          - all:
+              - regex: '^enum_map$'
+              - precedes: { regex: '^::$', precedes: { regex: '^Enum$' } }
           - all:
               - regex: '^(serde|thiserror)$'
               - precedes: { regex: '^::$' }

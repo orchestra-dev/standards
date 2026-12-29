@@ -4,7 +4,7 @@ valid:
   - "fn retry(attempts: u8, limit: u8) -> Retry { if attempts < limit { Retry::Again } else { Retry::Stop } }"
   - "fn name(item: Item) -> Name { match item { item => item.name() } }"
   - "fn first(seq: Option<Seq>, last: Seq) -> Label { match seq { Some(seq) if seq > last => Label::New, _ => Label::Old } }"
+  - "fn grade(score: u8, pass: u8, merit: u8) -> Grade { match score { score if score >= merit => Grade::Merit, score if score >= pass => Grade::Pass, _ => Grade::Fail } }"
 invalid:
   - "fn pick(x: Item, a: Seq, b: Seq) -> Label { match x { _ if a == b => Label::Same, _ => Label::Other } }"
   - "fn changed(current: Status, next: Status) -> Change { match current { current if current != next => Change::Yes, _ => Change::No } }"
-  - "fn grade(score: u8, pass: u8, merit: u8) -> Grade { match score { score if score >= merit => Grade::Merit, score if score >= pass => Grade::Pass, _ => Grade::Fail } }"

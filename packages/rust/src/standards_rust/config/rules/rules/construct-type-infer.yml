@@ -2,9 +2,23 @@ id: construct-type-infer
 language: rust
 severity: error
 message: "an `_` type, which leaves to inference a type the reader needs written"
-note: "write the type out"
+note: "Write local types explicitly. Let the iterator determine the item type in `collect::<Vec<_>>()` or `let rows: Vec<_> = iter.collect()`. A turbofish may name just the part that needs disambiguation."
 metadata:
   topic: types
 rule:
   kind: type_identifier
   regex: '^_$'
+  not:
+    any:
+      - inside:
+          kind: type_arguments
+          stopBy: end
+          inside: { any: [{ kind: generic_function }, { kind: generic_type_with_turbofish }] }
+      - inside:
+          kind: type_arguments
+          stopBy: end
+          inside:
+            kind: let_declaration
+            field: type
+            stopBy: end
+            has: { field: value, regex: '\.collect\s*\(\s*\)\s*\??$' }

@@ -18,6 +18,9 @@ valid:
   - '#[expect(clippy::cast_possible_truncation, reason = "the count fits in a byte")] fn short(count: u64) -> u8 { count as u8 }'
   - "#[must_use] fn code(mode: Mode) -> Code { Code::new(mode) }"
   - '#[must_use = "complete this frame"] struct Pending;'
+  - "#[track_caller] fn check() {}"
+  - "#[inline] fn add() {}"
+  - "#[macro_export] macro_rules! quantity { ($name:ident) => { #[derive(Clone)] pub struct $name(u8); impl Measure for $name {} }; }"
 invalid:
   - '#[test] #[ignore] fn run() {}'
   - '#[test] #[ignore = ""] fn run() {}'
@@ -32,3 +35,7 @@ invalid:
   - "#![cfg_attr(not(feature = \"std\"), no_std)]"
   - "#![cfg_attr(test, no_std)]"
   - "#![no_std_extra]"
+  - "#[inline(always)] fn fast() {}"
+  - "#[inline(never)] fn slow() {}"
+  - "#[track_caller(extra)] fn check() {}"
+  - "#[macro_export] macro_rules! double { ($x:expr) => { $x * 2 } }"

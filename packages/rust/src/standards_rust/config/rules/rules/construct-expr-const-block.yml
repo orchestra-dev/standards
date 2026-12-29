@@ -2,7 +2,7 @@ id: construct-expr-const-block
 language: rust
 severity: error
 message: "a `const` block, which computes a value inside an expression without naming it"
-note: "name the value in a `const` item"
+note: "Name a computed constant. Keep compile-time assertions beside the generic code whose bounds they check."
 metadata:
   topic: naming
 rule:
@@ -10,5 +10,6 @@ rule:
   not:
     any:
       - matches: in-pattern
+      - has: { stopBy: end, kind: macro_invocation, has: { field: macro, regex: '^assert$' } }
       - inside: { stopBy: end, kind: function_item, has: { kind: type_parameters, has: { kind: const_parameter } } }
         has: { stopBy: end, kind: macro_invocation, has: { field: macro, regex: ^(assert|panic)$ } }

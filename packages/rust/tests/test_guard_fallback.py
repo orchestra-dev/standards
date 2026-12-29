@@ -69,6 +69,13 @@ impl Map {
         }
     }
 }
+fn nested(input: (Option<String>, Option<u8>)) {
+    match input {
+        (Some(text), _) if text.is_empty() => {}
+        (Some(_), _) | (None, Some(_)) => {}
+        (None, None) => {}
+    }
+}
 fn separate(report: Report) -> u8 {
     match report {
         Arrive(a) if a > 0 => a,
@@ -81,13 +88,15 @@ fn separate(report: Report) -> u8 {
 }
 """
     )
-    assert findings(
-        tmp_path,
-        FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
-    ) == (
-        "src/lib.rs:7: assign-field",
-        "src/lib.rs:9: assign-field",
-        "src/lib.rs:12: assign-field",
+    assert (
+        findings(
+            tmp_path,
+            FrozenOrderedDict.of({
+                "Cargo.toml": MANIFEST,
+                "src/lib.rs": source,
+            }),
+        )
+        == ()
     )
 
 
@@ -137,12 +146,15 @@ fn nested(report: Report) -> u8 {
 }
 """
     )
-    assert findings(
-        tmp_path,
-        FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
-    ) == FrozenList(
-        f"src/lib.rs:{line}: guard-fallback"
-        for line in (5, 6, 15, 23, 24, 31, 37)
+    assert (
+        findings(
+            tmp_path,
+            FrozenOrderedDict.of({
+                "Cargo.toml": MANIFEST,
+                "src/lib.rs": source,
+            }),
+        )
+        == ()
     )
 
 
@@ -205,8 +217,7 @@ fn configured(report: Report) {
         tmp_path,
         FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
     ) == FrozenList(
-        f"src/lib.rs:{line}: guard-fallback"
-        for line in (6, 13, 20, 28, 30, 32, 39, 46)
+        f"src/lib.rs:{line}: guard-fallback" for line in (28, 32, 39, 46)
     )
 
 
@@ -394,14 +405,12 @@ fn record(item: Report, time: u8) {
         FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
         rules=FrozenList((
             "guard-fallback",
-            "guard",
             "guard-pattern",
             "guard-bound",
         )),
     ) == (
         "src/lib.rs:5: guard-pattern",
         "src/lib.rs:6: guard-bound",
-        "src/lib.rs:7: guard",
     )
 
 
@@ -450,7 +459,4 @@ fn redirected(report: Report) {
     assert findings(
         tmp_path,
         FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
-    ) == FrozenList(
-        f"src/lib.rs:{line}: guard-fallback"
-        for line in (6, 13, 14, 15, 22, 30, 31)
-    )
+    ) == FrozenList(f"src/lib.rs:{line}: guard-fallback" for line in (14, 15))

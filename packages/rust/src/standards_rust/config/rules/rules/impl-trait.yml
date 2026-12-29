@@ -1,10 +1,14 @@
 id: impl-trait
 language: rust
 severity: error
-message: "this impl of a trait other than `Drop`, `Debug` or `Default` puts behaviour behind a trait method, so a call through the trait doesn't show which code runs"
-note: "Prefer an inherent method or a free function. Derive serialization and error traits. Standard Add and Sub can express total operations on concrete local domain operands. For a reviewed `receiver-owned-trait` exception, name the receiving crate, production implementation and dependency it keeps out. Test doubles alone do not qualify."
+message: "This workspace trait hides an operation that can live on the implementing type"
+note: "Keep standard and dependency trait contracts, including conversions, parsing and formatting. Prefer an inherent method for one workspace implementation. A reviewed `receiver-owned-trait` exception names the receiving crate, production implementation and dependency it keeps out."
 metadata:
   topic: types
 rule:
   matches: impl-trait-name
-  not: { regex: ^(Drop|Debug|Default)$ }
+  pattern: $NAME
+  inside:
+    kind: source_file
+    stopBy: end
+    has: { kind: trait_item, stopBy: end, has: { field: name, pattern: $NAME } }

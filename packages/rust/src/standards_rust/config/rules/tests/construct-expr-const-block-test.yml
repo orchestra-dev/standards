@@ -3,5 +3,6 @@ valid:
   - 'fn row<const N: u16>() { const { assert!(N <= 7); } }'
   - "const SEVEN: u8 = 7; const fn seven() -> u8 { SEVEN }"
   - "fn check(value: u8) -> Kind { match value { const { 1 + 1 } => Kind::Two, _ => Kind::Other } }"
+  - "fn check() { const { assert!(MIN <= MAX); } }"
 invalid:
   - "const fn const_block() -> u8 { const { 7 } }"

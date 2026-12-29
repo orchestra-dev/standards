@@ -1,8 +1,8 @@
 id: ternary-none-comparison
 language: rust
 severity: error
-message: "this `if` tests `is_none`, `is_some`, `is_ok` or `is_err` and has an `else`, so one value's cases split between a condition and its `else`"
-note: "write a `match` with an arm per variant, `match name { Some(name) => Label::Named(name), None => Label::Anonymous }`; the arm binds the value the condition only tested"
+message: "This branch tests a variant and then accesses the tested value again"
+note: "Bind the payload with `match` or `if let` when the branch needs it. Test presence directly when only presence matters."
 metadata:
   topic: control-flow
 rule:
@@ -14,5 +14,10 @@ rule:
         has:
           field: function
           kind: field_expression
-          has: { field: field, regex: ^is_(none|some|ok|err)$ }
+          all:
+            - has: { field: value, pattern: $SUBJECT }
+            - has: { field: field, regex: ^is_(none|some|ok|err)$ }
     - has: { field: alternative, kind: else_clause }
+    - any:
+        - has: { field: consequence, has: { stopBy: end, pattern: $SUBJECT } }
+        - has: { field: alternative, has: { stopBy: end, pattern: $SUBJECT } }

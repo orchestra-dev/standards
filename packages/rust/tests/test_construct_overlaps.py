@@ -20,9 +20,7 @@ CONSTRUCTS: Final = FrozenOrderedDict.of({
         "pub fn shown<T>(value: T) -> Label where T: Display"
         " { Label::from(value.to_string()) }"
     ),
-    "construct-item-trait": (
-        "pub trait Area { fn area(&self) -> u64; const SIDES: u8; type Unit; }"
-    ),
+    "construct-item-trait": ("pub trait Area { fn area(&self) -> u64; }"),
     "construct-item-foreign-mod": (
         'extern "C" { fn abs(input: i32) -> i32; static errno: i32;'
         " type Handle; }"

@@ -8,50 +8,15 @@ use rustc_span::{Symbol, sym};
 
 use crate::analysis::{Body, Call};
 
-fn derived_key<'tcx>(tcx: TyCtxt<'tcx>, map: Ty<'tcx>, key: Ty<'tcx>) -> bool {
+fn enum_key<'tcx>(tcx: TyCtxt<'tcx>, map: Ty<'tcx>, key: Ty<'tcx>) -> bool {
     let ty::Adt(container, args) = map.peel_refs().kind() else {
         return false;
     };
     let id = container.did();
-    if id.is_local()
-        || tcx.crate_name(id.krate).as_str() != "enum_map"
-        || tcx.item_name(id).as_str() != "EnumMap"
-        || args.types().next() != Some(key)
-    {
-        return false;
-    }
-    tcx.traits(id.krate).iter().copied().any(|item| {
-        tcx.item_name(item).as_str() == "Enum" && total_key(tcx, item, key)
-    })
-}
-
-fn total_key<'tcx>(
-    tcx: TyCtxt<'tcx>,
-    item: rustc_span::def_id::DefId,
-    key: Ty<'tcx>,
-) -> bool {
-    if matches!(key.kind(), ty::Uint(ty::UintTy::U8) | ty::Bool) {
-        return true;
-    }
-    let ty::Adt(adt, args) = key.kind() else {
-        return false;
-    };
-    if !args.is_empty() || adt.is_union() {
-        return false;
-    }
-    let mut derived = false;
-    tcx.for_each_relevant_impl(item, key, |implementation| {
-        derived |= tcx.is_automatically_derived(implementation)
-            && tcx
-                .type_of(implementation)
-                .instantiate_identity()
-                .skip_norm_wip()
-                == key;
-    });
-    derived
-        && adt.all_fields().all(|field| {
-            total_key(tcx, item, field.ty(tcx, *args).skip_norm_wip())
-        })
+    !id.is_local()
+        && tcx.crate_name(id.krate).as_str() == "enum_map"
+        && tcx.item_name(id).as_str() == "EnumMap"
+        && args.types().next() == Some(key)
 }
 
 fn constant_index(
@@ -83,7 +48,7 @@ pub(crate) fn index(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
     if let ExprKind::Index(container, key, _) = expr.kind
         && !expr.span.from_expansion()
         && constant_index(body, container, key) != Some(true)
-        && !derived_key(body.analysis.tcx, body.ty(container), body.ty(key))
+        && !enum_key(body.analysis.tcx, body.ty(container), body.ty(key))
     {
         body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap with a total key".into());
     }
@@ -188,6 +153,48 @@ pub(crate) fn pairing<'tcx>(
         {
             body.record(expr.span, "narrow-zip-counter", "An open-ended counter can overflow before zip stops. Enumerate the sequence and check each index conversion".into());
         }
+    }
+    for counter in [left, right] {
+        let ty::Adt(range, _) = body.ty(counter).kind() else {
+            continue;
+        };
+        if Some(range.did()) == tcx.lang_items().range_from_struct()
+            && matches!(counter.kind, ExprKind::Struct(..))
+        {
+            return;
+        }
+        if Some(range.did()) == tcx.lang_items().range_inclusive_struct()
+            && let ExprKind::Call(_, [_, end]) = counter.kind
+            && let ExprKind::Path(ref path) = end.kind
+            && let Res::Def(DefKind::AssocConst | DefKind::Const, id) =
+                body.checked.qpath_res(path, end.hir_id)
+            && tcx.item_name(id).as_str() == "MAX"
+        {
+            return;
+        }
+    }
+    if let rustc_hir::Node::Expr(parent) = tcx.parent_hir_node(expr.hir_id)
+        && let Some(next) = body.call(parent)
+        && let Some(method) = crate::analysis::iterator(body, &next)
+        && matches!(method.as_str(), "all" | "any" | "position" | "rposition")
+        && let [argument] = next.args
+        && let ExprKind::Closure(closure) = argument.kind
+        && let callback = tcx.hir_body(closure.body)
+        && let [param] = callback.params
+        && let rustc_hir::PatKind::Tuple([first, second], _) = param.pat.kind
+        && let rustc_hir::PatKind::Binding(_, a, _, None) = first.kind
+        && let rustc_hir::PatKind::Binding(_, b, _, None) = second.kind
+        && let ExprKind::Binary(op, x, y) =
+            crate::enums::grouped(callback.value).kind
+        && op.node.is_comparison()
+        && let ExprKind::Path(ref xp) = x.kind
+        && let ExprKind::Path(ref yp) = y.kind
+        && let checked = tcx.typeck_body(closure.body)
+        && let Res::Local(u) = checked.qpath_res(xp, x.hir_id)
+        && let Res::Local(v) = checked.qpath_res(yp, y.hir_id)
+        && ((u == a && v == b) || (v == a && u == b))
+    {
+        return;
     }
     body.record(expr.span, "zip-pairs-by-position", "zip stops at the shorter input. Store related values together or pair arrays of the same length".into());
 }

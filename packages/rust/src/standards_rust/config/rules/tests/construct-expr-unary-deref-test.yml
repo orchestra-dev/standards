@@ -1,8 +1,0 @@
-id: construct-expr-unary-deref
-valid:
-  - "fn neg(value: i8) -> Option<i8> { value.checked_neg() }"
-  - "fn not(flag: Flag) -> Flag { !flag }"
-  - "fn first(ports: &[u16]) -> Option<u16> { ports.first().copied() }"
-invalid:
-  - "fn first(port: &u16) -> u16 { *port }"
-  - "fn reset(count: &mut u8) { *count = 0; }"

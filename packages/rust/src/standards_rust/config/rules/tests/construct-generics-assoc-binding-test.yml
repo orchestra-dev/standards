@@ -1,5 +1,8 @@
 id: construct-generics-assoc-binding
 valid:
   - "fn ports(first: u16, last: u16) -> RangeInclusive<u16> { RangeInclusive::new(first, last) }"
-invalid:
   - "fn total(values: impl Iterator<Item = u8>) -> u8 { values.fold(0, u8::wrapping_add) }"
+  - "fn accept<I: IntoIterator<Item = Row>>(rows: I) {}"
+  - "impl Run for X { fn run<C: Command<Output = X>>(c: C) {} }"
+invalid:
+  - "fn render(view: impl View<Output = Pix>) {}"

@@ -24,3 +24,27 @@ rule:
                   has: { stopBy: end, pattern: $N }
                 - kind: const_item
                   has: { stopBy: end, pattern: $N }
+    - not:
+        inside:
+          kind: type_parameters
+          inside:
+            any: [{ kind: struct_item }, { kind: enum_item }]
+            has: { field: name, pattern: $TYPE }
+            inside:
+              kind: source_file
+              stopBy: end
+              has:
+                stopBy: end
+                kind: impl_item
+                all:
+                  - has: { field: type, kind: generic_type, has: { field: type, pattern: $TYPE } }
+                  - has: { field: type, has: { field: type_arguments, has: { pattern: $N } } }
+                  - has:
+                      field: body
+                      has:
+                        stopBy: end
+                        any:
+                          - kind: const_block
+                          - kind: macro_invocation
+                            has: { field: macro, regex: '^assert$' }
+                        has: { stopBy: end, pattern: $N }

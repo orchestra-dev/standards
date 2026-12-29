@@ -1,12 +1,18 @@
 id: construct-item-impl-type
 language: rust
 severity: error
-message: "an associated type in an impl, which callers reach only through the trait"
-note: "implement a trait without associated types, or write the methods on an inherent impl"
+message: "This associated type belongs to a workspace trait"
+note: "Keep associated types required by standard and library contracts such as `Iterator::Item` and `TryFrom::Error`. Prefer concrete types for local operations."
 metadata:
   topic: types
 rule:
   kind: type_item
   inside:
     kind: declaration_list
-    inside: { kind: impl_item }
+    inside:
+      kind: impl_item
+      has: { stopBy: end, matches: impl-trait-name, pattern: $NAME }
+      inside:
+        kind: source_file
+        stopBy: end
+        has: { kind: trait_item, stopBy: end, has: { field: name, pattern: $NAME } }

@@ -5,7 +5,10 @@ valid:
   - "fn live(outbox: &Outbox) -> Status { Status { state: LinkState::Live, ..outbox.current() } }"
   - "impl<Id> Step<Id> { fn with_request(self, request: String) -> Self { Self { request, ..self } } }"
   - "fn plain(name: String) -> Options { Options { name, ..Default::default() } }"
+  - "fn rename(hosts: Hosts, name: String) -> Host { Host { name, ..hosts.first } }"
+  - "fn build() { Row { name, ..*previous } }"
+  - "fn build() { Row { name, ..read()? } }"
 invalid:
   - "fn rename(host: Host, name: String) -> Host { Host { name, ..{ host } } }"
   - "fn rename(host: Host, name: String) -> Host { Host { name, ..if keep(&host) { host } else { Host::new() } } }"
-  - "fn rename(hosts: Hosts, name: String) -> Host { Host { name, ..hosts.first } }"
+  - "fn build() { Row { name, ..(a + b) } }"

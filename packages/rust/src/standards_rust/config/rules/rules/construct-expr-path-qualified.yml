@@ -8,3 +8,24 @@ metadata:
 rule:
   kind: bracketed_type
   inside: { kind: scoped_identifier, field: path }
+  has: { kind: qualified_type }
+  not:
+    all:
+      - has:
+          kind: qualified_type
+          all:
+            - has: { field: type, pattern: $TYPE }
+            - has: { field: alias, kind: generic_type, has: { field: type, pattern: $TRAIT } }
+      - inside:
+          stopBy: end
+          kind: source_file
+          has:
+            stopBy: end
+            matches: implementation
+            precedes: { stopBy: end, matches: implementation }
+utils:
+  implementation:
+    kind: impl_item
+    all:
+      - has: { field: type, pattern: $TYPE }
+      - has: { field: trait, kind: generic_type, has: { field: type, pattern: $TRAIT } }

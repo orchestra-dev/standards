@@ -5,8 +5,12 @@ valid:
   - "impl Log { async fn run(mut self, mut inbox: Inbox) -> Result<Infallible, Stopped> { loop { let input = tokio::select! { msg = inbox.recv() => Input::Msg(msg), tick = self.ticks.next() => Input::Tick(tick) }; self.on(input).await?; } } }"
   - "impl Log { async fn run(mut self, mut inbox: Inbox) -> Result<Infallible, Stopped> { loop { tokio::select! { msg = inbox.recv() => self.on(msg), tick = self.ticks.next() => self.tick(tick) } } } }"
   - "impl Log { async fn run(mut self, mut inbox: Inbox) -> Outcome { loop { match tokio::select! { msg = inbox.recv() => Input::Msg(msg), tick = self.ticks.next() => Input::Tick(tick) } { Input::Msg(msg) => self.on(msg), Input::Tick(tick) => self.tick(tick) } } } }"
+  - "fn poll() { let start = now(); loop { if expired(start) { return; } sleep(); } }"
+  - "fn walk(mut node: Node) { loop { if node.done() { break; } node = node.next(); } }"
 invalid:
   - "async fn run(inbox: Inbox) -> Result<Infallible, Stopped> { loop { let msg = inbox.recv().await.ok_or(Stopped {})?; log(&msg); handle(msg); } }"
   - "impl Log { async fn run(mut self, mut inbox: Inbox) -> Result<Infallible, Stopped> { loop { let input = Input::from(tokio::select! { msg = inbox.recv() => msg }); self.on(input).await?; } } }"
   - "async fn run(inbox: Inbox) -> Result<Infallible, Stopped> { loop { let msg = inbox.recv().await?; let reply = outbox.send(msg).await?; handle(reply); } }"
   - "async fn run(inbox: Inbox, outbox: Outbox) -> Result<Infallible, Stopped> { loop { let pair = (inbox.recv().await, outbox.ready().await); handle(pair); } }"
+  - "fn listen() { prepare(); loop { let msg = inbox.recv(); log(msg); handle(msg); } }"
+  - "fn run() { ready(); loop { step(); trace(); } }"

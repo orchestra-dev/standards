@@ -1,8 +1,8 @@
 id: construct-macro
 language: rust
 severity: error
-message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "Call a function and report failures with `Result`. In tests, use the standard `assert_eq!` or `assert_ne!` to show both values. Rename any conflicting macro or import."
+message: "This macro hides computation outside a supported Rust idiom"
+note: "Use workspace macros for structs, enums and implementations. Use a function for ordinary computation. In tests use `assert_eq!` or `assert_ne!`. For sensitive values use `assert!(a == b, \"context\")` to omit both operands. Check fixed bounds with const assertions."
 metadata:
   topic: functions
 rule:
@@ -10,6 +10,15 @@ rule:
   has: { field: macro, pattern: $MACRO }
   not:
     any:
+      - all:
+          - has: { field: macro, regex: '^((std|core)::)?assert$' }
+          - any:
+              - inside: { stopBy: end, any: [{ kind: const_block }, { kind: const_item }] }
+              - has:
+                  kind: token_tree
+                  all:
+                    - has: { regex: '^(==|!=)$' }
+                    - has: { regex: '^,$', precedes: { any: [{ kind: string_literal }, { kind: raw_string_literal }] } }
       - all:
           - has: { field: macro, regex: ^(assert|panic)$ }
           - inside: { stopBy: end, kind: const_block, inside: { stopBy: end, kind: function_item, has: { kind: type_parameters, has: { kind: const_parameter } } } }

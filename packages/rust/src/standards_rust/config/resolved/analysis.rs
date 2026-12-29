@@ -93,6 +93,11 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) ordered: crate::ordered::Collections,
     findings: BTreeMap<(Site, &'static str), Finding>,
     observations: BTreeSet<(Site, &'static str)>,
+    pub(crate) collections: HashMap<LocalDefId, Span>,
+    pub(crate) iterated: HashMap<LocalDefId, bool>,
+    pub(crate) shared: Vec<(LocalDefId, Span, Option<HirId>)>,
+    pub(crate) handoffs: std::collections::HashSet<HirId>,
+    pub(crate) aliases: HashMap<HirId, HirId>,
     pub(crate) allowed_macros: Vec<Site>,
     pub(crate) macro_ranges: BTreeMap<BytePos, BytePos>,
 }
@@ -195,6 +200,7 @@ pub(crate) fn inspect(
     tcx: TyCtxt<'_>,
     mode: Mode,
     destinations: numeric::Destinations,
+    ours: &impl Fn(DefId) -> bool,
 ) -> io::Result<Report> {
     let filename = tcx
         .sess
@@ -202,8 +208,6 @@ pub(crate) fn inspect(
         .and_then(|file| file.local_path().map(PathBuf::from))
         .ok_or_else(|| io::Error::other("missing local crate source"))?;
     let cwd = std::env::current_dir()?;
-    let source = cwd.join(filename);
-    let files = local_sources(tcx, &cwd);
     let manifest = std::env::var_os("CARGO_MANIFEST_DIR")
         .map(PathBuf::from)
         .ok_or_else(|| io::Error::other("missing Cargo manifest folder"))?
@@ -212,14 +216,15 @@ pub(crate) fn inspect(
         tcx,
         mode,
         tests: crate::fixtures::Tests::new(),
+        collections: HashMap::new(),
+        iterated: HashMap::new(),
+        shared: Vec::new(),
+        handoffs: std::collections::HashSet::new(),
+        aliases: HashMap::new(),
         configurations: crate::configuration::Uses::default(),
         lookups: Vec::new(),
         construction: crate::constants::Construction::default(),
-        transitions: if mode == Mode::Inventory {
-            crate::transitions::constructors(tcx)
-        } else {
-            HashMap::new()
-        },
+        transitions: HashMap::new(),
         arithmetic: crate::model::Arithmetic::default(),
         destinations,
         ordered: crate::ordered::Collections::default(),
@@ -230,14 +235,14 @@ pub(crate) fn inspect(
     };
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
+        analysis.transitions = crate::transitions::constructors(tcx);
         analysis.tests = crate::fixtures::entries(tcx);
         crate::model::records(&mut analysis);
     }
     crate::wire::declarations(&mut analysis);
-    traits::declarations(&mut analysis);
-    storage::declarations(&mut analysis);
+    traits::declarations(&mut analysis, ours);
     crate::visibility::declarations(&mut analysis);
-    macros::expansions(&mut analysis);
+    macros::expansions(&mut analysis, ours);
     for owner in tcx.hir_body_owners() {
         if !tcx.has_typeck_results(owner) {
             continue;
@@ -255,13 +260,14 @@ pub(crate) fn inspect(
         crate::capacity::constructor(&mut scan);
         scan.visit_body(body);
     }
+    storage::declarations(&mut analysis);
     crate::configuration::finish(&mut analysis);
     crate::ordered::finish(&mut analysis);
     crate::constants::finish(&mut analysis);
     crate::transitions::finish(&mut analysis);
     Ok(Report {
         schema: 2,
-        source,
+        source: cwd.join(filename),
         manifest,
         package: std::env::var("CARGO_PKG_NAME").map_err(io::Error::other)?,
         artifact: if tcx.crate_types().iter().any(|kind| {
@@ -291,7 +297,7 @@ pub(crate) fn inspect(
             .filter_map(|(_, value)| *value)
             .map(|value| value.to_string())
             .collect(),
-        files,
+        files: local_sources(tcx, &cwd),
         findings: analysis.findings.into_values().collect(),
         lookups: analysis.lookups,
         allowed_macros: analysis.allowed_macros,

@@ -13,7 +13,7 @@ pub struct Config;
 pub struct Listener;
 
 impl Listener {
-    #[cfg(unix)]
+    #[cfg(feature = "tls")]
     pub fn socket(&self) {}
 }
 """

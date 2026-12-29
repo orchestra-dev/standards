@@ -2,6 +2,8 @@ id: construct-item-use-glob
 valid:
   - "use std::ops::RangeInclusive;"
   - "use std::ops::{Bound, Range, RangeFull, RangeInclusive};"
+  - "#[cfg(test)] mod tests { use super::*; }"
 invalid:
   - "use std::io::prelude::*;"
   - "use super::*;"
+  - "#[cfg(test)] mod tests { use audio::*; }"

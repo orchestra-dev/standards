@@ -92,7 +92,23 @@ def condition(arguments: SyntaxNode) -> FrozenList[str]:
     return FrozenList(tokens[: tokens.index(",")]) if "," in tokens else tokens
 
 
+def in_constant(node: SyntaxNode | None) -> bool:
+    if node is None:
+        return False
+    return node.type in {"const_block", "const_item"} or in_constant(
+        node.parent
+    )
+
+
 def compares_unequal(arguments: SyntaxNode) -> bool:
+    if in_constant(arguments):
+        return False
+    if any(
+        comma.type == ","
+        and message.type in {"string_literal", "raw_string_literal"}
+        for comma, message in pairwise(arguments.children)
+    ):
+        return False
     tokens = condition(arguments)
     return tokens.count("!=") == 1 and LOOSER.isdisjoint(tokens)
 
