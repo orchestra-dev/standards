@@ -1,8 +1,8 @@
 id: receiver-drain
 language: rust
 severity: error
-message: "this `std::iter::from_fn` call is not the receiver drain `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(..)`"
-note: "drain a receiver with `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(|event| ..)`, pulling inline and consuming at once; build any other iterator from a list with adapters. Source, end and consumer then stand in one expression the iterator can't escape; a source that is really awaited keeps an async stream."
+message: "This receiver drain can defer consumption or lose the channel's end condition"
+note: "Drain a channel with `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(...)` when disconnection and an empty channel have the same meaning. Use `from_fn` freely for other pull sources."
 metadata:
   topic: collections
 utils:
@@ -26,6 +26,13 @@ utils:
         has: { field: arguments, has: { nthChild: 1, kind: closure_expression }, not: { has: { nthChild: 2 } } }
 rule:
   kind: call_expression
+  all:
+    - has:
+        field: arguments
+        has:
+          stopBy: end
+          kind: field_expression
+          has: { field: field, regex: '^(try_recv|blocking_recv|recv)$' }
   has:
     field: function
     any:

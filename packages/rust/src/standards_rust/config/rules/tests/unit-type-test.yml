@@ -6,6 +6,8 @@ valid:
   - "pub type Result<T, E = Error> = std::result::Result<T, E>; fn stop() -> Result<()> { Ok(()) }"
   - "fn main() -> () { run() }"
   - "fn watched(live: watch::Receiver<Option<()>>) -> Watcher { Watcher::new(live) }"
+  - "const CHECK: () = assert!(N > 0);"
+  - "impl Iterator for Items { type Item = (); }"
 invalid:
   - "fn wait(done: ()) -> Signal { Signal::new(done) }"
   - "fn finish() -> () { run() }"
@@ -13,3 +15,4 @@ invalid:
   - "struct Slot<T>(T); fn slot(slot: Slot<()>) -> Signal { Signal::from(slot) }"
   - "enum Reply<T> { Done(T) } fn reply() -> Reply<()> { Reply::Done(()) }"
   - "fn wait() -> Signal { let done: () = run(); Signal::new(done) }"
+  - "const EMPTY: () = ();"

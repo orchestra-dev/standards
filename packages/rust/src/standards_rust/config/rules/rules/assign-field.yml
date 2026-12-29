@@ -1,23 +1,79 @@
 id: assign-field
 language: rust
 severity: error
-message: "this assignment changes something other than a field of `self` in a `&mut self` method"
-note: "Bind a derived value to a new name. Give a state change a named method on the type that owns it. Keep related writes together in that method so callers can see which transition they request and what can fail."
+message: "This assignment changes a field outside its owner or writes through a borrowed parameter"
+note: "Give state changes a named method on the owner. A `&mut self` method can replace its own state or update a slot. Keep local accumulators in the loop that advances them."
 metadata:
   topic: immutability
+utils:
+  owner:
+    inside:
+      kind: function_item
+      stopBy: end
+      has:
+        field: parameters
+        has: { kind: self_parameter, regex: '^&\s*(''\w+\s+)?mut\b' }
+  owned-field:
+    kind: field_expression
+    has: { field: value, kind: self }
+    matches: owner
+  local:
+    kind: identifier
+    pattern: $NAME
+    inside:
+      stopBy: { kind: function_item }
+      kind: block
+      has:
+        kind: let_declaration
+        all:
+          - has: { field: pattern, pattern: $NAME }
+          - has: { kind: mutable_specifier }
+  accumulator:
+    kind: identifier
+    pattern: $NAME
+    inside:
+      stopBy: { kind: function_item }
+      any: [{ kind: for_expression }, { kind: while_expression }, { kind: loop_expression }]
+      inside:
+        stopBy: end
+        kind: function_item
+        has:
+          field: parameters
+          has:
+            kind: parameter
+            all:
+              - has: { field: pattern, pattern: $NAME }
+              - has: { kind: mutable_specifier }
+              - not: { has: { field: type, kind: reference_type } }
+  slot:
+    kind: unary_expression
+    regex: '^\*'
+    has: { kind: identifier, pattern: $SLOT }
+    inside:
+      stopBy: { kind: function_item }
+      any:
+        - kind: for_expression
+          has: { field: pattern, pattern: $SLOT }
+        - kind: block
+          has:
+            kind: let_declaration
+            has: { field: pattern, pattern: $SLOT }
 rule:
   any:
     - kind: assignment_expression
     - kind: compound_assignment_expr
   not:
-    all:
-      - has:
-          field: left
-          kind: field_expression
-          has: { field: value, kind: self }
-      - inside:
-          kind: function_item
-          stopBy: end
+    has:
+      field: left
+      any:
+        - matches: local
+        - matches: accumulator
+        - matches: owned-field
+        - matches: slot
+        - pattern: '*self'
+          matches: owner
+          inside: { kind: impl_item, stopBy: end, not: { matches: trait-impl } }
+        - kind: index_expression
           has:
-            field: parameters
-            has: { kind: self_parameter, regex: '^&\s*(''\w+\s+)?mut\b' }
+            nthChild: 1
+            any: [{ matches: owned-field }, { matches: local }]

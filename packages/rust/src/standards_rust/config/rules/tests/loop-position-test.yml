@@ -3,8 +3,12 @@ valid:
   - "impl Log { async fn run(mut self, mut inbox: Inbox) -> Result<Infallible, Stopped> { loop { let msg = inbox.recv().await.ok_or(Stopped {})?; self.on(msg); } } }"
   - "async fn drive(inbox: Inbox) -> Outcome { let mut state = Turns::new(); loop { match inbox.recv().await { Some(Msg::Done(outcome)) => break outcome, Some(msg) => state = state.on(msg), None => break Outcome::Lost } } }"
   - "impl Log { async fn run(mut self, mut inbox: Inbox) -> Result<Infallible, Stopped> { loop { let input = tokio::select! { msg = inbox.recv() => Input::Msg(msg), tick = self.ticks.next() => Input::Tick(tick) }; self.on(input).await?; } } }"
+  - "fn poll() { let start = now(); loop { if expired(start) { return; } sleep(); } }"
+  - "fn walk(mut node: Node) { loop { if node.done() { break; } node = node.next(); } }"
 invalid:
   - "async fn run(inbox: Inbox) { let host = Host::new(); loop { host.on(inbox.recv().await); } }"
   - "async fn run(inbox: Inbox) { let mut host = Host::new(); let mut seen = 0; loop { host.on(inbox.recv().await); } }"
   - "async fn run(inbox: Inbox) -> Outcome { let outcome = loop { break inbox.recv().await; }; outcome }"
   - "async fn run(inbox: Inbox) { if inbox.open() { loop { handle(inbox.recv().await); } } }"
+  - "fn listen() { prepare(); loop { let msg = inbox.recv(); log(msg); handle(msg); } }"
+  - "fn run() { ready(); loop { step(); trace(); } }"

@@ -54,9 +54,11 @@ SPAN_PROOF: Final = FrozenOrderedDict.of({
     "bool-bound": "predicate-use"
 }) | FrozenOrderedDict((rule, proof) for proof, rule in SOURCE_PROOFS.items())
 EXACT_PROOF: Final = FrozenOrderedDict.of({
+    "field-position": "external-position",
+    "name-words": "product-name",
+    "lift-eq": "iterator-comparison",
     "construct-expr-infer": "discarded-result-error",
     "assign-field": "discarded-result-error",
-    "vis-crate": "vis-crate-ancestor",
     "construct-expr-cast": "const-widening",
 })
 
@@ -126,7 +128,12 @@ def kept_syntax(
     diagnostics: OrderedSequence[Diagnostic],
 ) -> bool:
     path = project / match.path
-    if proven_syntax(match, diagnostics=diagnostics):
+    if proven_syntax(match, diagnostics=diagnostics) or (
+        match.rule == "tuple-ours"
+        and proven_at_span(
+            match, proof="borrowed-pair", diagnostics=diagnostics
+        )
+    ):
         return False
     if proof := EXACT_PROOF.get(match.rule):
         at_point = FrozenOrderedSet(
@@ -135,12 +142,14 @@ def kept_syntax(
             if row.site.path == path
             and (row.site.line, row.site.column - 1) == point(match)
         )
-        return proof not in at_point or (
-            match.rule == "vis-crate" and "vis-crate-root" in at_point
-        )
+        return proof not in at_point
     match match.rule:
         case (
             "drop-fn"
+            | "vis-crate"
+            | "impl-trait"
+            | "construct-item-impl-type"
+            | "type-param"
             | "construct-expr-index"
             | "zip-pairs-by-position"
             | "keyed-table"
@@ -148,19 +157,17 @@ def kept_syntax(
             return path not in compiled
         case "serde-keys":
             required = "checked-serde"
-        case "state-clone":
-            required = "copy-state"
         case "tuple-ours":
             required = "tuple-arguments"
         case "construct-macro":
             return (path, point(match)) not in macros
-        case "impl-trait" | "construct-item-trait" | "dyn":
+        case "construct-item-trait" | "dyn":
             return not any(
                 (
                     row.rule == match.rule
                     or (
-                        match.rule == "impl-trait"
-                        and row.rule == "domain-operator"
+                        match.rule == "construct-item-trait"
+                        and row.rule == "trait-bound"
                     )
                 )
                 and overlaps(match, site=row.site, project=project)
@@ -210,6 +217,12 @@ def adjusted(
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
+    policy = FrozenList(
+        row
+        for row in diagnostics
+        if row.rule in RULES
+        and not duplicates(row, matches=syntax, project=project)
+    )
     return FrozenList((
         *(
             row
@@ -228,9 +241,15 @@ def adjusted(
         ),
         *(
             policy_finding(row, project=project)
-            for row in diagnostics
-            if row.rule in RULES
-            and not duplicates(row, matches=syntax, project=project)
+            for row in policy
+            if (
+                row.rule != "vis-crate"
+                or (
+                    row.site.path.relative_to(project),
+                    (row.site.line, row.site.byte_column),
+                )
+                not in private_fields
+            )
         ),
     ))
 

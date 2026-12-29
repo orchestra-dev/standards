@@ -44,13 +44,32 @@ SOURCE_PROOFS: Final = FrozenOrderedDict.of({
 REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     *SOURCE_PROOFS,
     "predicate-use",
+    "borrowed-pair",
     "select-before-call",
-    "copy-state",
+    "external-position",
+    "iterator-comparison",
+    "product-name",
+    "trait-bound",
     "const-widening",
-    "vis-crate-ancestor",
 ))
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("model-state-clone"): Guided(
+        note="Review whether two independent copies advance the same live state. Keep snapshots and copies used to stage a change until it succeeds.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-shared-owner"): Guided(
+        note="Check where the value crosses a thread boundary. Otherwise give it one owner and borrow it or pass a key.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-collected-iterator"): Guided(
+        note="Consider returning impl Iterator. Check whether early exit or delayed evaluation would skip required work or change when it runs.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("shared-owner"): Guided(
+        note="Give each value one owner. Borrow it for a call or pass a key or index. Reserve Arc for values shared across threads.",
+        topic=Topic.TYPES,
+    ),
     RuleId("hash-order"): Guided(
         note="Use an ordered collection or sort the complete sequence before selecting a position or performing ordered work. Keep hash lookups and membership tests when their order is immaterial.",
         topic=Topic.COLLECTIONS,
@@ -201,6 +220,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "shared-owner",
     "hash-order",
     "threshold-order",
     "constant-fallback",
@@ -229,6 +249,9 @@ RULES: Final = FrozenOrderedSet[str]((
     DROP_FUNCTION,
     MACRO,
     TRAIT_IMPL,
+    "vis-crate",
+    "construct-item-impl-type",
+    "type-param",
     TRAIT_DEF,
     TRAIT_OBJECT,
 ))

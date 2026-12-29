@@ -4,6 +4,14 @@ valid:
   - "fn log(entry: Entry) { if entry.is_error() { report(entry); } }"
   - "fn grade(score: Score) -> Grade { match score.band() { Band::High => Grade::Merit, Band::Middle => Grade::Pass, Band::Low => Grade::Fail } }"
   - "fn notify(event: Option<Event>) { if let Some(event) = event { send(event); } }"
-invalid:
   - "fn grade(score: u8, pass: u8, merit: u8) -> Grade { if score >= merit { Grade::Merit } else if score >= pass { Grade::Pass } else { Grade::Fail } }"
   - "fn notify(event: Option<Event>, fallback: Option<Event>) { if let Some(event) = event { send(event); } else if let Some(fallback) = fallback { send(fallback); } }"
+  - "fn pick() { if a == A {} else if b == B {} }"
+  - "fn check() { if x.pressed() {} else if x.held() {} }"
+  - "fn priority() { if x == A {} else if x == B {} else if ready() {} }"
+  - "fn priority() { if y == A {} else if x == B {} else if x == C {} }"
+invalid:
+  - "fn pick() { if x == State::A {} else if x == State::B {} }"
+  - "fn pick() { if x < 3 {} else if x < 7 {} }"
+  - "fn pick() { if matches!(x, A) {} else if matches!(x, B) {} }"
+  - "fn select() { if x == A {} else if x == B {} else if x == C {} }"

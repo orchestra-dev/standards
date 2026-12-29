@@ -1,14 +1,19 @@
 id: construct-expr-while-let
 language: rust
 severity: error
-message: "a `while let` loop, which pulls values until a pattern fails instead of iterating a sequence"
-note: "iterate with an adapter chain or a `for` over an iterator"
+message: "This `while let` advances an iterator with `next()`"
+note: "Iterate a sequence with `for`. Keep `while let` for a stack, a channel or a chain whose next step depends on the current state."
 metadata:
   topic: control-flow
+utils:
+  advances:
+    kind: let_condition
+    has: { field: value, pattern: $ITER.next() }
 rule:
   kind: while_expression
   has:
     field: condition
     any:
-      - kind: let_condition
+      - matches: advances
       - kind: let_chain
+        has: { matches: advances }

@@ -2,7 +2,7 @@ id: construct-expr-index
 language: rust
 severity: error
 message: "an index expression, which panics out of bounds"
-note: "Use `get` for partial lookups. The compiler recognizes in-range array literals and named constants. An EnumMap key can use u8, bool or a derived Enum whose fields also have total key types."
+note: "Use `get` for partial lookups. Rust checks the key type on `EnumMap<K, V>`, including generic and manually implemented keys. Check the range of a manual `Enum` implementation. Keep constant array indices within bounds."
 metadata:
   topic: collections
 rule:

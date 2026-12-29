@@ -3,10 +3,15 @@ valid:
   - "impl Handle { pub async fn head(&self) -> Result<HostSeq, Stopped> { self.ask(|reply| Msg::Head { reply }).await } }"
   - "async fn stop(commands: &mpsc::Sender<Msg>) -> Result<Summary, Stopped> { ask(commands, |reply| Msg::Stop { reply }).await }"
   - "impl Registry { pub async fn find(&self, session: SessionId) -> Result<Option<Session>, Stopped> { crate::ask(&self.inbox, |reply| RegistryMsg::Find { session, reply }).await } }"
-invalid:
   - "impl Handle { async fn ask<T>(&self, build: impl FnOnce(oneshot::Sender<T>) -> Msg) -> Result<T, Stopped> { self.send(build).await } }"
   - "async fn request<T>(build: impl FnOnce(Sender<T>) -> Msg) -> T { send(build).await }"
   - "pub(crate) async fn ask<M, T>(inbox: &mpsc::Sender<M>, build: impl FnOnce(oneshot::Sender<T>) -> M) -> Result<T, Stopped> { answer }"
   - "async fn ask<Message, Reply>(inbox: &tokio::sync::mpsc::Sender<Message>, build: impl FnOnce(tokio::sync::oneshot::Sender<Reply>) -> Message) -> Result<Reply, Stopped> { answer }"
   - "async fn ask<M, T>(inbox: &mpsc::Sender<M>, build: impl FnOnce(oneshot::Sender<T>) -> M + Send) -> Result<T, Stopped> { answer }"
+  - "fn sum(rows: impl IntoIterator<Item = u32>) -> u32 { rows.into_iter().sum() }"
+  - "fn accept(rows: &mut impl Iterator<Item = u8>) {}"
+  - "fn apply(respond: impl FnMut(T, Signal) -> T) {}"
+  - "fn read(f: impl Fn() -> Row) {}"
+invalid:
   - "fn show(value: &impl Display) -> Label { Label::from(value.to_string()) }"
+  - "fn run(action: impl Action) {}"

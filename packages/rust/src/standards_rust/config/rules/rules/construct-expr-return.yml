@@ -1,13 +1,35 @@
 id: construct-expr-return
 language: rust
 severity: error
-message: "a `return` outside a single-value let-else guard"
-note: "end with the value, propagate with `?`, or use `let PATTERN = value else { return fallback; };`"
+message: "This `return` sits outside a guard clause"
+note: "Use the tail expression for the result and `?` for propagation. A guard at function or loop scope can return early with `if done { return; }` or `let Some(x) = input else { return None; };`."
 metadata:
   topic: control-flow
+utils:
+  guard-if:
+    kind: if_expression
+    not: { has: { field: alternative, kind: else_clause } }
+    any:
+      - inside: { matches: outer-body }
+      - inside: { kind: expression_statement, inside: { matches: outer-body } }
+  outer-body:
+    kind: block
+    inside:
+      field: body
+      any:
+        - kind: function_item
+        - kind: loop_expression
+        - kind: while_expression
+        - kind: for_expression
+  guard:
+    any:
+      - matches: single-guard
+      - kind: block
+        not: { has: { nthChild: 2 } }
+        inside: { matches: guard-if, field: consequence }
 rule:
   kind: return_expression
   not:
     any:
-      - inside: { matches: single-guard }
-      - inside: { kind: expression_statement, inside: { matches: single-guard } }
+      - inside: { matches: guard }
+      - inside: { kind: expression_statement, inside: { matches: guard } }

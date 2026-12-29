@@ -2,9 +2,10 @@ id: impl-trait-arg
 language: rust
 severity: error
 message: "`impl Trait` as an argument's type makes the function generic, so the caller's type decides which code runs"
-note: "take a concrete type, or an enum of ours whose variants name the cases, and match on it. A reviewed `receiver-owned-trait` exception for a pure operation must cover its declaration, implementations and bounds."
+note: "Accept lazy sequences with `impl IntoIterator<Item = T>` or an iterator trait. Use `impl Fn`, `impl FnMut` or `impl FnOnce` for callbacks. Name the cases of a closed choice in an enum."
 metadata:
   topic: types
 rule:
   kind: abstract_type
   inside: { stopBy: end, kind: parameter, field: type }
+  not: { has: { field: trait, matches: sequence-trait } }

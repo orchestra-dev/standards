@@ -2,8 +2,9 @@ id: construct-item-macro-rules
 language: rust
 severity: error
 message: "a `macro_rules!` definition, which generates code that no type signature describes"
-note: "write a function"
+note: "Generate structs, enums and implementations in workspace macros. A macro can also stringify a captured name. Use a function for ordinary computation."
 metadata:
   topic: functions
 rule:
   kind: macro_definition
+  not: { matches: item-generator }

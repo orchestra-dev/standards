@@ -50,6 +50,9 @@ pub(in crate::owner) fn narrow() {}
 pub(in crate) fn explicit_root() {}
 #[cfg(any())]
 pub(super) fn unavailable() {}
+#[cfg(test)] pub(super) fn tested() {}
+pub(super) use std::num::NonZeroU16;
+#[cfg(test)] pub(in crate) fn wide() {}
 """,
 })
 
@@ -72,7 +75,7 @@ def test_visibility_uses_resolved_reach_for_each_written_modifier(
         "src/lib.rs:21: vis-crate",
         "src/lib.rs:8: vis-crate",
         "src/lib.rs:9: vis-crate",
-        "src/restricted.rs:10: vis-crate",
+        "src/restricted.rs:13: vis-crate",
         "src/restricted.rs:8: vis-crate",
         "src/shared.rs:1: vis-crate",
     ))
@@ -85,7 +88,7 @@ def test_visibility_keeps_syntax_candidates_without_a_manifest(
         "rust",
         root=tmp_path / "project",
         files=FrozenOrderedDict.of({
-            "src/lib.rs": "mod owner { mod child { pub(super) fn narrow() {} } }",
+            "src/lib.rs": "mod owner { mod child { pub(super) fn narrow() {} pub(in crate) fn wide() {} } }",
         }),
         rules=FrozenOrderedSet(("vis-crate",)),
         tools=SUBPROCESSES,

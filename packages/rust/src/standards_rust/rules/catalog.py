@@ -1,4 +1,5 @@
 import re
+from re import fullmatch
 from typing import Final
 
 from checks.base.ast_grep import Match
@@ -31,6 +32,11 @@ COMPARISON_MACROS: Final = FrozenOrderedSet((
 
 
 def allowed_macro(match: Match) -> bool:
+    if match.rule == "construct-item-use-glob":
+        return (
+            RUST_CODE.side(match.path) == "tests"
+            and fullmatch(r"super\s*::\s*\*", match.macro or "") is not None
+        )
     return (
         match.rule == "construct-macro"
         and match.macro in COMPARISON_MACROS

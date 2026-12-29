@@ -2,7 +2,7 @@ id: unit-type
 language: rust
 severity: error
 message: "`()` is a type here, where it stands for a value that carries nothing"
-note: "drop the type, return nothing or `Result<(), E>`, or name the state in a type of ours; `()` stays only as a type argument of a type this file doesn't declare, such as `oneshot::Sender<()>`, or as `fn main`'s return type. `()` carries no state to name, so our own types don't hold it; `Result<(), E>` is std's failure-only result, and `?` works through it."
+note: "Use `()` for a library contract, a failure-only `Result<(), E>` or a compile-time assertion. Give meaningful state in your own fields and type arguments a name."
 metadata:
   topic: types
 utils:
@@ -33,6 +33,8 @@ rule:
   kind: unit_type
   not:
     any:
+      - inside: { kind: const_item, field: type, has: { field: value, kind: macro_invocation, has: { field: macro, regex: '^assert$' } } }
+      - inside: { kind: type_item, field: type, inside: { kind: declaration_list, inside: { matches: trait-impl } } }
       - inside:
           kind: type_arguments
           inside: { matches: foreign-generic }

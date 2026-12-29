@@ -1,5 +1,8 @@
 id: construct-item-impl-type
 valid:
   - "impl Code { const fn new(value: u8) -> Self { Self(value) } }"
-invalid:
   - "impl Iterator for Ports { type Item = u16; fn next(&mut self) -> Option<u16> { self.inner.next() } }"
+  - "impl FromStr for Code { type Err = Error; }"
+  - "impl<'de> de::SeqAccess<'de> for Reader { type Error = Error; }"
+invalid:
+  - "trait Read { type Output; } impl Read for Row { type Output = u8; }"

@@ -1,0 +1,22 @@
+id: actor-loop
+language: rust
+rule:
+  kind: loop_expression
+  any:
+    - inside:
+        stopBy: { any: [{ kind: function_item }, { kind: closure_expression }] }
+        kind: function_item
+        has: { field: name, regex: '^run$' }
+    - has:
+        stopBy:
+          any:
+            - kind: loop_expression
+            - kind: closure_expression
+            - kind: function_item
+            - kind: async_block
+        any:
+          - kind: await_expression
+          - kind: macro_invocation
+            has: { field: macro, regex: '(^|::)select$' }
+          - kind: call_expression
+            has: { field: function, kind: field_expression, has: { field: field, regex: '^recv$' } }

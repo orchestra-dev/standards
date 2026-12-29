@@ -2,9 +2,24 @@ id: construct-item-struct-unit
 language: rust
 severity: error
 message: "a unit struct, a type that carries no data"
-note: "make it a variant of an enum of ours, or a struct with named fields"
+note: "Use a unit struct as a trait implementor or a single failure reason. Give stored data named fields. Group distinct failure reasons in an enum."
 metadata:
   topic: types
 rule:
   kind: struct_item
-  not: { has: { field: body, pattern: $_ } }
+  all:
+    - not: { has: { field: body, pattern: $_ } }
+    - has: { field: name, pattern: $NAME }
+    - not:
+        inside:
+          kind: source_file
+          stopBy: end
+          has:
+            stopBy: end
+            any:
+              - matches: trait-impl
+                has: { field: type, pattern: $NAME }
+              - kind: generic_type
+                all:
+                  - has: { field: type, regex: '(^|::)Result$' }
+                  - has: { field: type_arguments, has: { nthChild: 2, pattern: $NAME } }

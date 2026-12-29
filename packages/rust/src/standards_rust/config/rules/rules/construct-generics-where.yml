@@ -2,8 +2,18 @@ id: construct-generics-where
 language: rust
 severity: error
 message: "a `where` clause, which bounds a type parameter away from where the parameter is declared"
-note: "take the concrete type in place of the bounded parameter, `fn show(value: Code)`, so no bound is needed"
+note: "Write a direct bound on the item's own type parameter inline. Use `where` for a projection or an outer parameter."
 metadata:
   topic: types
 rule:
   kind: where_clause
+  has:
+    kind: where_predicate
+    all:
+      - has: { field: left, kind: type_identifier, pattern: $PARAM }
+      - inside:
+          kind: where_clause
+          inside:
+            has:
+              kind: type_parameters
+              has: { kind: type_parameter, has: { field: name, pattern: $PARAM } }

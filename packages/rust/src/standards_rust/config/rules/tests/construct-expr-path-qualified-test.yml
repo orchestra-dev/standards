@@ -2,6 +2,9 @@ id: construct-expr-path-qualified
 valid:
   - "fn make() -> Vec<u8> { Vec::new() }"
   - "fn unxor(a: u8, b: u8) -> u8 { a.bitxor(b) }"
+  - "fn make() -> Vec<u8> { <Vec<u8>>::new() }"
+  - "fn get() { use_it(<[u8]>::len); }"
+  - "impl Read<1> for T {} impl Read<2> for T {} fn read() { <T as Read<1>>::get(); }"
 invalid:
   - "fn name(code: &Code) -> String { <Code as ToString>::to_string(code) }"
-  - "fn make() -> Vec<u8> { <Vec<u8>>::new() }"
+  - "impl Read<1> for T {} fn read() { <T as Read<1>>::get(); }"

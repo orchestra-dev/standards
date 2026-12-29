@@ -2,7 +2,7 @@ id: guard-fallback
 language: rust
 severity: error
 message: "the later unguarded arms use different patterns from this guarded arm"
-note: "Name what happens when the guard fails. Repeat the pattern or match the outer cases and decide inside each arm. For a local enum, a guard binding one scalar or fieldless `Copy` value can fall through to `Variant(_)`. Group only guarded variants that share the same outcome. Keep absence distinct from rejection. Use a catchall only when the same policy should cover future cases."
+note: "Repeat the guarded pattern with unused bindings replaced by `_`. An unguarded alternative can include that shape alongside other cases that share its result."
 metadata:
   topic: control-flow
 rule:

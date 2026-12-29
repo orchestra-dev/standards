@@ -1,23 +1,10 @@
 id: break
 language: rust
 severity: error
-message: "this `break` has no value, or leaves something other than an actor `loop`"
-note: "end the actor `loop` with `break value`, its outcome; to run until the input ends, iterate it with `for item in list { .. }` or an adapter chain. The loop's outcome is then a value its caller can match, and every other iteration stays a `for` or an adapter chain."
+message: "This `break` interrupts iteration over a sequence"
+note: "Use an iterator adapter for a sequence. Keep `break` in a polling loop, a state walk or a `while let` that drains a pull source."
 metadata:
   topic: control-flow
 rule:
   kind: break_expression
-  any:
-    - regex: ^break(\s+'[\w]+)?\s*$
-    - not:
-        inside:
-          kind: loop_expression
-          stopBy:
-            any:
-              - kind: loop_expression
-              - kind: for_expression
-              - kind: while_expression
-              - kind: closure_expression
-              - kind: function_item
-              - kind: async_block
-              - { kind: block, has: { kind: label } }
+  not: { matches: state-loop }

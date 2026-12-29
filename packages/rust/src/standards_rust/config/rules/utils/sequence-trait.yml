@@ -1,0 +1,4 @@
+id: sequence-trait
+language: rust
+rule:
+  regex: '^(::)?((std|core)::(iter|ops)::)?(Iterator|IntoIterator|DoubleEndedIterator|ExactSizeIterator|Fn|FnOnce|FnMut)\b'

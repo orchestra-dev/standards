@@ -18,9 +18,15 @@ valid:
   - 'fn opened(name: &str) -> Span { debug_span!("open", name) }'
   - 'async fn race(rx: Inbox, stop: Stop) { tokio::select! { job = rx.recv() => run(job), () = stop.wait() => halt() } }'
   - 'fn log(name: &str) { tracing::event!(Level::INFO, "{name}"); }'
+  - "#[test] fn private() { assert!(left == right, \"private data\"); }"
+  - "fn compare() { assert!(left != right, \"unexpected match at {index}\"); }"
+  - "const CHECK: () = assert!(LOW < HIGH);"
+  - "fn check() { const { assert!(LOW < HIGH) } }"
 invalid:
   - 'const fn panic_instead_of_error() -> Code { panic!("missing code") }'
   - "fn view() -> Element { rsx! { div {} } }"
   - "fn check() { assert_eq!(IDLE, 0); }"
   - "#[test] fn holds() { assert!(IDLE == 0); }"
   - "fn hits(t: &Type) -> Vec<Hit> { vec![mark(t)] }"
+  - "fn check() { assert!(left == right,); }"
+  - "fn check() { assert!(valid(), \"context\"); }"

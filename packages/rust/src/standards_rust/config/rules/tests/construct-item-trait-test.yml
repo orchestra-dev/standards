@@ -2,8 +2,11 @@ id: construct-item-trait
 valid:
   - "impl Display for Code { fn fmt(&self, f: &mut Formatter) -> fmt::Result { write!(f, \"{}\", self.0) } }"
   - "enum Shape { Circle(Radius), Square(Side) }"
+  - "trait Sized { const SIZE: u8; type Unit; }"
+  - "trait Table { type Key; }"
+  - "trait Size { const SIZE: usize; }"
+  - "trait Key { fn at(&self) -> usize; } struct Map<K: Key>(K);"
 invalid:
   - "trait Area { fn area(&self) -> u64; }"
   - "pub(crate) trait Marker {}"
   - "pub unsafe trait Pod {}"
-  - "trait Sized { const SIZE: u8; type Unit; }"

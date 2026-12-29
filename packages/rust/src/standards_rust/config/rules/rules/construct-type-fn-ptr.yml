@@ -2,9 +2,20 @@ id: construct-type-fn-ptr
 language: rust
 severity: error
 message: "a function pointer type, which dispatches through a value whose cases no `match` names"
-note: "name the cases in an enum of ours and dispatch them with a `match`"
+note: "Use `impl Fn`, `impl FnMut` or `impl FnOnce` for a callback. Name a closed choice in an enum. A function pointer can refer to an enclosing type parameter."
 metadata:
   topic: types
 rule:
   kind: function_type
-  not: { has: { field: trait, pattern: $_ } }
+  not:
+    any:
+      - has: { field: trait, pattern: $_ }
+      - has:
+          stopBy: end
+          kind: type_identifier
+          pattern: $PARAM
+          inside:
+            stopBy: end
+            has:
+              kind: type_parameters
+              has: { kind: type_parameter, has: { field: name, pattern: $PARAM } }

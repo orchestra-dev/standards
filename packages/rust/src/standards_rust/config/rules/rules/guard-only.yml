@@ -2,13 +2,14 @@ id: guard-only
 language: rust
 severity: error
 message: "this `match` names no case in its patterns and only tests its guards"
-note: "write an `if cond { a } else { b }`, or a `match` on the value whose patterns name its cases"
+note: "Use `if` for two outcomes distinguished only by a condition. Keep a match that names cases or selects among several ordered guards."
 metadata:
   topic: control-flow
 rule:
   kind: match_expression
   has:
     kind: match_block
+    not: { has: { nthChild: 3 } }
     all:
       - has: { kind: match_arm, has: { field: pattern, has: { field: condition, pattern: $GUARD } } }
       - not:

@@ -2,7 +2,7 @@ id: struct-update
 language: rust
 severity: error
 message: "the base of this `..base` is computed in place, which hides where the remaining fields come from"
-note: "bind the base to a name first and write `..base`, or build it with a constructor call such as `..Options::new()` or a method call such as `..outbox.current()`. A named base or a call shows where the remaining fields come from, so `..base` reads as this value with these fields changed, which is how a value changes without a mutable binding."
+note: "Use a name, a field path or a constructor as the base of a struct update. Bind a computed branch to a name first."
 metadata:
   topic: types
 rule:
@@ -14,3 +14,9 @@ rule:
         - kind: self
         - kind: scoped_identifier
         - kind: call_expression
+        - kind: field_expression
+          regex: '^\w+(\s*\.\s*\w+)+$'
+        - kind: unary_expression
+          regex: '^\*\s*\w+$'
+        - kind: try_expression
+          has: { kind: call_expression }

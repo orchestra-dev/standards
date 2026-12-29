@@ -1,10 +1,32 @@
 id: if-chain
 language: rust
 severity: error
-message: "`else if` chains a third outcome onto an `if`"
-note: "write a `match` with one arm per outcome; an `if` keeps two branches, `if cond { a } else { b }`"
+message: "These conditions test the same value against fixed cases"
+note: "Match a stable scrutinee directly when the alternatives are constants or patterns. Keep priority-ordered conditions and runtime thresholds together."
 metadata:
   topic: control-flow
+utils:
+  fixed:
+    any:
+      - kind: binary_expression
+        all:
+          - has: { field: operator, regex: '^(==|<|<=|>|>=)$' }
+          - has: { field: left, pattern: $KEY, regex: '^\w+(\.\w+)*$' }
+          - has: { field: right, regex: '^(-?\d\w*|''[^'']''|(\w+::)*[A-Z]\w*)$' }
+      - kind: macro_invocation
+        regex: '^matches!\(\s*\w+\s*,'
+        has: { kind: token_tree, has: { nthChild: 1, pattern: $KEY } }
 rule:
   kind: if_expression
-  inside: { kind: else_clause }
+  all:
+    - not: { inside: { kind: else_clause } }
+    - has: { field: condition, matches: fixed }
+    - has:
+        kind: else_clause
+        has: { kind: if_expression }
+    - not:
+        has:
+          stopBy: { not: { any: [{ kind: else_clause }, { kind: if_expression }] } }
+          kind: if_expression
+          inside: { kind: else_clause }
+          not: { has: { field: condition, matches: fixed } }

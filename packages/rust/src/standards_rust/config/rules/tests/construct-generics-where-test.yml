@@ -1,5 +1,7 @@
 id: construct-generics-where
 valid:
   - "fn first<T>(values: Vec<T>) -> Option<T> { values.into_iter().next() }"
+  - "fn bounded<K>() where K::Array: Clone {}"
+  - "impl<T> Slot<T> { fn show<U>() where T: Into<U> {} }"
 invalid:
   - "fn show<T>(value: T) -> String where T: Display { value.to_string() }"

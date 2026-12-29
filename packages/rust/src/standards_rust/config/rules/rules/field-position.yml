@@ -2,13 +2,18 @@ id: field-position
 language: rust
 severity: error
 message: "a field is read by position, `.0`, outside the type's own methods"
-note: "read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field."
+note: "Give stored tuple components names. Use positional access inside the owner and for standard types with public fields. Destructure a standard method's result when both parts matter."
 metadata:
   topic: types
 rule:
   kind: field_expression
   has: { field: field, kind: integer_literal }
   not:
-    all:
-      - has: { field: value, kind: self }
-      - inside: { kind: impl_item, stopBy: end }
+    any:
+      - all:
+          - has: { field: value, regex: '^(self(\.\w+)*|Self::\w+)$' }
+          - inside: { kind: impl_item, stopBy: end }
+      - has:
+          field: value
+          kind: call_expression
+          has: { field: function, regex: '\.(as_chunks(_mut)?|split_at(_mut)?|partition)(::<.*>)?$' }

@@ -3,11 +3,14 @@ valid:
   - "#[cfg(test)] mod tests { #[test] fn reads() {} }"
   - "#[cfg(test)] pub(crate) use paired_test::check_version;"
   - "fn socket() -> Socket { Socket::Tcp }"
-invalid:
-  - "#[cfg(feature = \"tls\")] mod tls;"
   - "#[cfg(unix)] fn socket() -> Socket { Socket::Unix }"
   - "#[cfg(not(unix))] fn socket() -> Socket { Socket::Tcp }"
   - "#[cfg(not(target_family = \"wasm\"))] mod native {}"
   - "#[cfg(target_family = \"wasm\")] mod web {}"
   - "#![cfg(unix)] fn replay() {}"
   - "#[cfg(any(test, unix))] mod fixtures;"
+  - "#![cfg(not(doctest))]"
+  - "#[cfg(all(windows, target_pointer_width = \"64\"))] mod host;"
+invalid:
+  - "#[cfg(feature = \"tls\")] mod tls;"
+  - "#[cfg(any(unix, feature = \"tls\"))] mod tls;"

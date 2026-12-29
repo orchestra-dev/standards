@@ -1,9 +1,10 @@
 id: construct-expr-continue
 language: rust
 severity: error
-message: "a `continue`, which skips the rest of a loop body from its middle"
-note: "skip the item in the iterator, with `filter` or `filter_map`"
+message: "This `continue` interrupts iteration over a sequence"
+note: "Use an iterator adapter for a sequence. Keep `continue` in a polling loop, a state walk or a `while let` that drains a pull source."
 metadata:
   topic: control-flow
 rule:
   kind: continue_expression
+  not: { matches: state-loop }

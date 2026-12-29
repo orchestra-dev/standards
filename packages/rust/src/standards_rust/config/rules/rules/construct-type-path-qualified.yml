@@ -2,9 +2,28 @@ id: construct-type-path-qualified
 language: rust
 severity: error
 message: "a qualified path type, such as `<T as Trait>::Assoc`, which names a type only through a trait impl"
-note: "name the concrete type"
+note: "Use `T::Item` when one bound identifies the associated type. Keep qualified projections in type aliases."
 metadata:
   topic: types
 rule:
   kind: bracketed_type
   inside: { kind: scoped_type_identifier, field: path }
+  all:
+    - has:
+        kind: qualified_type
+        all:
+          - has: { field: type, kind: type_identifier, pattern: $TYPE }
+          - has: { field: alias, pattern: $TRAIT }
+    - inside:
+        stopBy: { any: [{ kind: block }, { kind: type_item }] }
+        any: [{ kind: function_item }, { kind: function_signature_item }, { kind: impl_item }]
+        has:
+          kind: type_parameters
+          has:
+            kind: type_parameter
+            all:
+              - has: { field: name, pattern: $TYPE }
+              - has:
+                  field: bounds
+                  has: { pattern: $TRAIT }
+                  not: { has: { nthChild: 2 } }

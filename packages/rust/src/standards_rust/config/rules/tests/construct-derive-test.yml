@@ -7,8 +7,12 @@ valid:
   - "#[derive(Debug, serde::Serialize, serde::Deserialize)] struct Config { port: u16 }"
   - "#[derive(Debug, Error)] enum LoadError { Read }"
   - "#[derive(thiserror::Error, Debug)] enum LoadError { Read }"
+  - "#[derive(Clone, Copy, Enum)] enum Key { A, B }"
+  - "#[derive(enum_map::Enum)] enum Key { A, B }"
 invalid:
   - "#[derive(Debug, clap::Parser)] struct Args { port: u16 }"
   - "#[derive(Debug, Parser)] struct Args { port: u16 }"
   - "#[derive(strum::Display)] enum Mode { Active }"
   - "#[derive(serde::Display)] enum Mode { Active }"
+  - "#[derive(other::Enum)] enum Key { A }"
+  - "#[derive(enum_map::Debug)] enum Key { A }"

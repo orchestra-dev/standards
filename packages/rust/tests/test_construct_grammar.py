@@ -61,6 +61,7 @@ ALLOWED: Final = FrozenOrderedSet((
     "lifetime",
     "lifetime_parameter",
     "loop_expression",
+    "macro_definition",
     "macro_invocation",
     "match_expression",
     "mod_item",

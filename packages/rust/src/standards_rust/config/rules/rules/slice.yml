@@ -1,35 +1,30 @@
 id: slice
 language: rust
 severity: error
-message: a slice type stands here, where it is stored, boxed or handed out mutably
-note: "keep `&[T]` to a parameter, a `const` or a shared returned view such as `Option<&[T]>`; store a `Vec<T>`, or an array `[T; N]` when the count matters. A shared slice is read-only, and returning a view of the input or of `self` needs no copy."
+message: "This field stores a mutable slice or a boxed slice has a fixed array length"
+note: "Borrow shared slices in a view. Keep mutable access local to the operation. Store an array when the length is fixed at compile time and use `Box<[T]>` for an owned buffer of runtime length."
 metadata:
   topic: types
-utils:
-  returned:
-    any:
-      - inside: { kind: function_item, field: return_type }
-      - inside: { kind: function_signature_item, field: return_type }
-  shared-view:
-    kind: reference_type
-    not:
-      has: { kind: mutable_specifier }
-    any:
-      - matches: returned
-      - inside:
-          kind: type_arguments
-          inside:
-            kind: generic_type
-            has: { field: type, regex: ^(Option|Result)$ }
-            matches: returned
 rule:
-  kind: array_type
-  not:
-    any:
-      - has: { field: length, pattern: $LENGTH }
-      - inside:
-          kind: reference_type
-          any:
-            - inside: { kind: parameter, field: type }
-            - inside: { kind: const_item, field: type }
-            - matches: shared-view
+  any:
+    - kind: array_type
+      not: { has: { field: length, pattern: $LENGTH } }
+      inside:
+        kind: reference_type
+        has: { kind: mutable_specifier }
+        inside:
+          stopBy: end
+          any: [{ kind: field_declaration }, { kind: ordered_field_declaration_list }]
+    - kind: generic_type
+      has: { field: type, regex: '(^|::)Box$' }
+      all:
+        - has: { field: type_arguments, has: { kind: array_type, not: { has: { field: length, pattern: $N } } } }
+        - inside:
+            field: type
+            any: [{ kind: let_declaration }, { kind: const_item }, { kind: static_item }]
+            has:
+              field: value
+              kind: call_expression
+              all:
+                - has: { field: function, regex: '(^|::)Box::(new|from)$' }
+                - has: { field: arguments, has: { kind: array_expression } }

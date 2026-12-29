@@ -4,9 +4,11 @@ valid:
   - "impl HostSeq { fn next(self) -> HostSeq { HostSeq(self.0 + 1) } }"
   - "impl Display for HostSeq { fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result { write!(f, \"{}\", self.0) } }"
   - "fn name(host: &Host) -> &str { host.name.as_str() }"
+  - "impl Hosts { fn first(&self) -> Host { self.pair.1 } }"
+  - "impl Row { const TWO: Row = Row(Self::ONE.0 + 1); }"
+  - "fn parts(x: &[u8]) { let left = x.split_at(1).0; }"
 invalid:
   - "impl Mark { fn after(self, other: Mark) -> Ordering { self.0.cmp(&other.0) } }"
   - "fn order(a: Mark, b: &Mark, c: Count) -> Ordering { a.0.cmp(&b.0).then(c.0.cmp(&a.0)) }"
   - "fn first(pair: (u8, u8)) -> u8 { pair.0 }"
-  - "impl Hosts { fn first(&self) -> Host { self.pair.1 } }"
   - "fn count(seq: HostSeq) -> u64 { seq.0 }"

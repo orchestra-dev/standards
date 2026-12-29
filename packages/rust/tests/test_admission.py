@@ -202,20 +202,23 @@ fn append(rows: &mut Vec<u8>, tag: Tag) {
 """
     )
     for modules, expected in (
-        ("mod simple;", "select-before-call"),
-        ("mod owned;", "state-clone"),
-        ("mod simple; mod owned;", "state-clone"),
-        ("mod owned; mod simple;", "state-clone"),
+        ("mod simple;", ("select-before-call",)),
+        ("mod owned;", ()),
+        ("mod simple; mod owned;", ()),
+        ("mod owned; mod simple;", ()),
     ):
         _ = (src / "lib.rs").write_text(modules)
         verdict = shells.checked(
             "rust", check="rules", given=real(project, tools=SUBPROCESSES)
         )
-        assert FrozenList(
-            rule
-            for rule, _ in sites(verdict)
-            if rule in {"select-before-call", "state-clone"}
-        ) == (expected,)
+        assert (
+            FrozenList(
+                rule
+                for rule, _ in sites(verdict)
+                if rule in {"select-before-call", "state-clone"}
+            )
+            == expected
+        )
 
 
 def test_selection_requires_agreement_on_the_argument(tmp_path: Path) -> None:
@@ -421,11 +424,7 @@ mod nested {
     ) == FrozenOrderedSet((
         ("checked-vector-escape", 12),
         ("serde-keys", 16),
-        ("state-clone", 21),
-        ("serde-keys", 24),
         ("cloned-wire-vector", 24),
-        ("serde-keys", 28),
-        ("serde-keys", 38),
         ("cloned-wire-vector", 38),
     ))
 
@@ -472,9 +471,12 @@ fn primitive(p: Point, n: i16) -> Point { p.add(n) }
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
-        line for rule, line in sites(verdict) if rule == "impl-trait"
-    ) == (12, 16, 20)
+    assert (
+        FrozenList(
+            line for rule, line in sites(verdict) if rule == "impl-trait"
+        )
+        == ()
+    )
     assert FrozenList(
         line for rule, line in sites(verdict) if rule == "domain-arithmetic"
     ) == (26, 27, 28, 29)

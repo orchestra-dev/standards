@@ -9,10 +9,24 @@ valid:
   - '#[derive(Serialize, Deserialize)] #[serde(into = "bool", from = "bool")] enum Flag { Clear, Set }'
   - '#[derive(Deserialize)] #[serde(deny_unknown_fields)] struct File { count: usize }'
   - '#[derive(Deserialize)] #[serde(tag = "kind", deny_unknown_fields)] enum File { Item }'
+  - '#[derive(Serialize, Deserialize)] #[serde(into = "BuildNumber", from = "BuildNumber")] enum Protocol { Legacy, Current }'
+  - "#[serde(try_from = \"Vec<(u8, T)>\")] struct Rows<T>(Vec<T>);"
+  - "#[serde(from = \"wire::Row\")] enum Row { A }"
+  - "#[serde(into = \"Record\")] struct Item(u8);"
+  - "#[serde(try_from = \"Input\")] struct Cache { #[serde(skip)] index: Index }"
+  - "struct Palette { #[serde(with = \"BigArray\")] rows: [u8; 33] }"
+  - "struct Bytes(#[serde(with = \"serde_big_array::BigArray\")] pub [u8; 256]);"
+  - "struct Extra { #[serde(with = \"serde_big_array\")] bytes: [u8; 64] }"
 invalid:
   - '#[derive(Deserialize)] #[serde(deny_unknown_fields, flatten)] struct File { count: usize }'
-  - '#[derive(Serialize, Deserialize)] #[serde(into = "BuildNumber", from = "BuildNumber")] enum Protocol { Legacy, Current }'
   - "#[derive(Serialize, Deserialize)] struct Flattened { #[serde(flatten)] value: Inner }"
   - "#[derive(Serialize, Deserialize)] struct ModelRow { #[serde(skip_serializing_if = \"Vec::is_empty\")] tags: Vec<String> }"
   - "#[derive(Serialize, Deserialize)] #[serde(crate = \"wire::serde\")] struct Seq(u64);"
   - "#[derive(Serialize, Deserialize)] struct Hello { #[serde(default, with = \"hex\")] host: Vec<u8> }"
+  - "struct Row { #[serde(try_from = \"T\")] field: T }"
+  - "#[serde(try_from = \"\")] struct X(u8);"
+  - "#[serde(try_from = \"T\", flatten)] struct X(u8);"
+  - "#[serde(try_from = \"Input\")] struct Cache { #[serde(skip)] pub index: Index }"
+  - "struct Cache { #[serde(skip)] index: Index }"
+  - "struct Row { #[serde(with = \"BigArray\")] bytes: [u8; 32] }"
+  - "struct Row { #[serde(with = \"BigArray\")] bytes: Vec<u8> }"

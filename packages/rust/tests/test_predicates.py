@@ -44,37 +44,38 @@ fn has_odd(values: &[u8]) -> bool { values.iter().any(|n| { return *n % 2 > 0; }
 fn is_nested(n: u8) -> bool { if n == 0 { return ((n > 1)); } (n != 2) }
 macro_rules! matches { ($n:expr, $pat:pat) => { true }; }
 fn is_custom(n: u8) -> bool { if n == 4 { return matches!(n, 1); } false }
+struct Check { ready: bool } fn build(v: u8) -> Check { Check { ready: v == 1 } }
 """
 MASKS: Final = """\
 type Bits = u16;
-fn invert(mask: Bits) -> Bits { !mask }
+fn invert(mask: Bits) -> Bits { std::hint::black_box(!mask) }
 fn clear(mask: i64, value: i64) -> i64 {
     let inverse = !mask;
     value & inverse
 }
-fn stored(value: bool) { let bit = !value; }
+fn stored(value: bool) { let bit = Some(!value); }
 struct Mask(u8);
 impl std::ops::Not for Mask {
     type Output = u8;
     fn not(self) -> u8 { !self.0 }
 }
-fn custom(mask: Mask) -> u8 { !mask }
+fn custom(mask: Mask) -> u8 { std::hint::black_box(!mask) }
 #[cfg(test)] type Mixed = bool;
 #[cfg(not(test))] type Mixed = u8;
-fn mixed(value: Mixed) { let result = !value; }
+fn mixed(value: Mixed) { let result = Some(!value); }
 #[cfg(any())]
-fn unseen(mask: u8) -> u8 { !mask }
+fn unseen(mask: u8) -> u8 { std::hint::black_box(!mask) }
 fn parens(n: u8) -> u8 { (!n) & 1 }
 struct Flag;
 impl std::ops::Not for Flag { type Output = bool; fn not(self) -> bool { true } }
-fn is_negative(flag: Flag) -> bool { return !flag; }
+fn is_negative(flag: Flag) -> bool { return std::hint::black_box(!flag); }
 """
 
 
 @pytest.mark.parametrize(
     ("source", "lines"),
     FrozenList((
-        (ANSWERS, (17, 18, 19, 20, 21, 22, 24, 29)),
+        (ANSWERS, (18, 30)),
         (MASKS, (7, 13, 16, 18, 22)),
     )),
 )
@@ -116,9 +117,9 @@ def test_repeated_sites_keep_each_predicate_finding(
                 '#[path = "shared.rs"] mod shared; type Value = bool;'
             ),
             "src/shared.rs": (
-                "fn check(v: super::Value) { let x = !v; }\n"
-                "fn is_ready(n: u8) -> bool { return matches!(n, 1); }\n"
-                "fn mask(n: u8) -> u8 { !n }\n"
+                "fn check(v: super::Value) { let x = Some(!v); }\n"
+                "fn is_ready(n: u8) -> bool { return std::hint::black_box(matches!(n, 1)); }\n"
+                "fn mask(n: u8) -> u8 { std::hint::black_box(!n) }\n"
             ),
         }),
         rules=PREDICATES,

@@ -1,11 +1,11 @@
 id: closure-block
 language: rust
 severity: error
-message: "this closure passed to a method has a block body"
+message: "This closure passed to a method has several steps"
 note: "Use one expression for a direct projection or predicate. Give a multi-step decision a name and pass that function. For ordered actions write a loop that shows when each action runs and how it can fail."
 metadata:
   topic: functions
 rule:
   kind: closure_expression
-  has: { field: body, kind: block }
+  has: { field: body, kind: block, has: { nthChild: 2 } }
   inside: { kind: arguments, inside: { matches: method-call } }
