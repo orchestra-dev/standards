@@ -17,7 +17,7 @@ from librarian.core.hermetic import (
     TreeRun,
     tree_run,
 )
-from librarian.core.keys import GraphChanged
+from librarian.core.keys import GraphChanged, Key
 from librarian.core.verification import ScopeName
 from standards_testkit import shells
 from standards_testkit.fakes import ABSENT, PASS, Spy, check
@@ -49,7 +49,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Effect, Scope, Steps, do
+from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
 from std.record import record
 from std.result import Ok, Result, raised, value
@@ -85,7 +85,15 @@ from checks.plan.package import Package, Run
 from checks.plan.results import Logged
 from checks.plan.selection import Selection
 from checks.plan.stream import CheckLine, Indexing, RunResult
-from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
+from checks.plan.units import (
+    Matching,
+    PartScope,
+    PerFile,
+    PerMutant,
+    PerRule,
+    ProjectedPart,
+    Units,
+)
 from checks.runtime import runner
 from checks.runtime.runner import defer, run, unkept, unverifiable
 from tests.runner_data import (
@@ -540,6 +548,71 @@ def unable(_: Context) -> Verdict:
 @defer
 def nothing(_: Context) -> Verdict:
     return Verdict(status=Skipped(reason=Reason(text="no sources")))
+
+
+def workspace_digest() -> Effect[Key | None]:
+    return settled(Ok(Key("workspace")))
+
+
+def projected_run(work: Path) -> runner.Prepared:
+    grain = ProjectedPart(scope=PartScope.WHOLE, digest=workspace_digest)
+    scan = Check(
+        name="scan",
+        run=Whole(run=nothing),
+        checkers=FrozenList(),
+        units=Units(grain=grain),
+    )
+    fake = FakeLanguage(
+        declared=FrozenList((scan, replace(scan, name="other", units=Units())))
+    )
+    selection = Selection(checks=FrozenList(("scan",)), stage="fast")
+    begun = started(work, fake=fake, selection=selection)
+    _ = commit_index(begun.home)
+    default = host(work)
+    local = replace(default, profile=None, run_scope="static")
+    return runner.prepared(begun, host=local)
+
+
+def test_static_projection_matches_the_full_fresh_plan(work: Path) -> None:
+    ready = projected_run(work)
+    local = ready.session
+    normal = replace(local.host, run_scope="full")
+    full = replace(local, host=normal)
+    planned = runner.initial(local, project=ready.project, errors=FrozenList())
+    complete = runner.initial(full, project=ready.project, errors=FrozenList())
+    assert not planned.errors
+    assert not complete.errors
+    assert planned.library is not None
+    assert complete.library is not None
+    assert planned.library.keys.index_plan is None
+    assert complete.library.keys.index_plan is not None
+    assert planned.plan is not None
+    assert not planned.plan.refusals
+    assert not FrozenList(planned.plan.keys())
+    assert planned.plan == complete.plan
+
+
+def test_mixed_checks_ci_and_profiled_executions_keep_the_graph(
+    work: Path,
+) -> None:
+    ready = projected_run(work)
+    local = ready.session
+    mixed = replace(local.run, selection=Selection(stage="fast"))
+    ci = replace(local.run, environment=FrozenOrderedDict.of({"CI": "1"}))
+    inside = replace(local.run, home=local.run.project)
+    profiled = replace(host(work), run_scope="static")
+    for session in (
+        replace(local, run=mixed),
+        replace(local, run=ci),
+        replace(local, run=inside),
+        replace(local, host=profiled),
+    ):
+        state = runner.initial(
+            session, project=ready.project, errors=FrozenList()
+        )
+        assert not state.errors
+        assert state.library is not None
+        assert state.library.keys.index_plan is not None
 
 
 def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(

@@ -26,6 +26,7 @@ from librarian.core.dependencies import (
 from librarian.core.hermetic import EnvironmentFailed
 from librarian.core.holds import Commit
 from librarian.core.keys import (
+    AnalysisScope,
     GraphChanged,
     IndexBehind,
     IndexerMissing,
@@ -103,6 +104,7 @@ from checks.plan.declaration import (
     Workspace,
     program_path,
 )
+from checks.plan.receipts import IMPORTED
 from checks.plan.results import (
     CheckResult,
     Judged,
@@ -135,7 +137,14 @@ from checks.plan.selection import (
     unproven,
 )
 from checks.plan.stream import Indexing, RunResult, check_line
-from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
+from checks.plan.units import (
+    PartScope,
+    PerCase,
+    PerMutant,
+    PerRule,
+    PerTest,
+    ProjectedPart,
+)
 from checks.plan.verdicts import explained
 from checks.runtime import (
     durations,
@@ -198,7 +207,7 @@ lazy from checks.plan.declaration import (
 lazy from checks.plan.host import Clock, NoteFailure, RunRoot, Write
 lazy from checks.plan.package import Run
 lazy from checks.plan.results import Status
-lazy from checks.plan.selection import Mode, Project
+lazy from checks.plan.selection import Mode, Project, RunScope
 lazy from checks.plan.units import Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
@@ -267,6 +276,7 @@ class Host:
     profile: RunnerProfile | None = None
     accepted: FrozenOrderedSet[str] = FrozenOrderedSet()
     journal: RunRoot | None = None
+    run_scope: RunScope = "full"
 
 
 @final
@@ -1824,17 +1834,67 @@ def carried(session: Session, *, state: State) -> State:
     return through(session, state=state)
 
 
-def library_of(
-    started: Run,
+def projected(check: Declaration) -> bool:
+    match check:
+        case Check(run=Whole(), units=units, options=options):
+            return (
+                isinstance(units.grain, ProjectedPart)
+                and units.grain.scope is PartScope.WHOLE
+                and options.workspace is Workspace.CHECKOUT
+                and units.tool != "pytest"
+                and not units.support
+                and not units.file_config
+                and units.found is None
+            )
+        case _:
+            return False
+
+
+def analysis_scope(
+    session: Session,
     *,
-    repo: Result[Repository, GitFailure],
+    named: OrderedMapping[str, Declaration],
+) -> AnalysisScope:
+    started = session.run
+    selection = started.selection
+    if (
+        session.host.run_scope != "static"
+        or selection.mode != "run"
+        or selection.stage != "fast"
+        or session.host.profile is not None
+    ):
+        return AnalysisScope.SEMANTIC
+    if not named or not all(projected(check) for check in named.values()):
+        return AnalysisScope.SEMANTIC
+    evidence = (
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITHUB_EVENT_NAME",
+        IMPORTED,
+        queue_evidence.DIRECTORY,
+    )
+    if any(name in started.environment for name in evidence):
+        return AnalysisScope.SEMANTIC
+    if session.installed_standards or outside_commit(
+        root=repository_root(session), home=started.home
+    ):
+        return AnalysisScope.PROJECTED
+    return AnalysisScope.SEMANTIC
+
+
+def library_of(
+    session: Session,
+    *,
+    named: OrderedMapping[str, Declaration],
 ) -> Opened | NoLibrarian | str:
+    started = session.run
     project = started.project
-    match repo:
+    match session.repo:
         case Ok(found):
             match opened(
                 project,
                 root=top(found),
+                scope=analysis_scope(session, named=named),
                 environment=started.environment,
             ):
                 case Opened() | NoLibrarian() as library:
@@ -1955,7 +2015,7 @@ def bound_state(
     mode = started.selection.mode
     lasted = durations.remembered(session.durations)
     opening = session.host.clock()
-    found = library_of(started, repo=session.repo)
+    found = library_of(session, named=named)
     indexing = indexed(session, before=Indexing(), started=opening)
     match found:
         case Opened() as opened_library:
