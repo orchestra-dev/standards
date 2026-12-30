@@ -174,7 +174,7 @@ def test_queue_runs_only_the_units_with_changed_keys(
         origin_for(fresh).references.delete(ref)
     initial = delta_fixture(fresh, status=status)
     assert commanded(initial, given=("run",)) == 0
-    assert "target" not in capsys.readouterr().err
+    assert "s elapsed" not in capsys.readouterr().err
     calls = tmp_path / "calls"
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
@@ -200,7 +200,7 @@ def test_queue_runs_only_the_units_with_changed_keys(
         == status
     )
     assert calls.read_text(encoding="utf-8") == "quick\ntest\ntest\n"
-    assert "target" not in capsys.readouterr().err
+    assert "s elapsed" not in capsys.readouterr().err
     assert remote_refs(fresh) == before
     if status == 0:
         assert any(

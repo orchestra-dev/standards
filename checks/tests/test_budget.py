@@ -7,7 +7,7 @@ from standards_testkit.fakes import Spy
 from std.collections import FrozenList
 from std.record import stateful
 
-from checks.plan.budget import OverBudgetError
+from checks.plan.budget import CheckTimeoutError
 from checks.runtime.budget import bounded
 
 
@@ -38,7 +38,7 @@ def test_explicit_exploration_limit_stops_its_processes() -> None:
 
     previous = getsignal(SIGALRM)
     with (
-        pytest.raises(OverBudgetError) as over,
+        pytest.raises(CheckTimeoutError) as over,
         bounded(30, find=find),
     ):
         raise_signal(SIGALRM)
@@ -58,7 +58,10 @@ def test_an_unreadable_process_tree_keeps_the_budget_failure() -> None:
     def inaccessible() -> FrozenList[Descendant]:
         raise PermissionError
 
-    with pytest.raises(OverBudgetError) as over, bounded(30, find=inaccessible):
+    with (
+        pytest.raises(CheckTimeoutError) as over,
+        bounded(30, find=inaccessible),
+    ):
         raise_signal(SIGALRM)
     assert over.value.ended == ()
-    assert str(over.value) == "over budget; ended 0 processes"
+    assert str(over.value) == "timed out; ended 0 processes"

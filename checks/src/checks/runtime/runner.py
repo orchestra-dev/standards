@@ -227,10 +227,7 @@ def unopened(project: Path, *, failed: KeyingRefused) -> str:
             fix = "correct the [tool.librarian] entry it names"
         case _:
             assert_never(failed)
-    return (
-        f"librarian could not key {project}: {failed}; fix: {fix},"
-        " then run the checks again"
-    )
+    return f"librarian could not key {project}: {failed}; fix: {fix}"
 
 
 @final
@@ -887,7 +884,7 @@ def concluded(
         for scoped in reached.scopes
     )
     measurements.checked(
-        session.run,
+        kind=reached.kind,
         check=reached.name,
         scopes=reached.scopes,
         verdict=charged.verdict,
@@ -1146,6 +1143,7 @@ def through(session: Session, *, state: State) -> State:
     return measurements.traced(
         partial(executed_checks, session, state=state),
         run=session.run,
+        repo=session.repo,
         status_of=state_status,
     )
 

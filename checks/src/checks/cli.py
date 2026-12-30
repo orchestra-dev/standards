@@ -47,6 +47,7 @@ from checks.runtime import (
     baselines,
     briefs,
     exploration,
+    measurements,
     notes,
     options,
     queue_evidence,
@@ -426,6 +427,27 @@ def every(
     mode: CommandMode,
     given: OrderedSequence[str],
 ) -> int:
+    started = shell.clock()
+    status = run_parts(shell, mode=mode, given=given)
+    if status is None:
+        return 2
+    if mode != "verify":
+        report_total(
+            shell,
+            mode=mode,
+            started=started,
+            status=status,
+            scope="parts" if given else shell.run_scope,
+        )
+    return status
+
+
+def run_parts(
+    shell: Shell,
+    *,
+    mode: CommandMode,
+    given: OrderedSequence[str],
+) -> int | None:
     ledger = receipts.runs(shell) if mode == "run" else None
     before = ledger.start() if ledger is not None else None
     placed = (
@@ -435,7 +457,7 @@ def every(
     )
     parts = declared_parts(placed, given=given)
     if parts is None:
-        return 2
+        return None
     status = ratcheted_checks(placed, mode=mode, parts=parts)
     if status or before is None or given or placed.run_scope != "full":
         return status
@@ -471,6 +493,20 @@ def staged(
         last=FrozenOrderedSet(
             str(part.path) for part in parts if not part.path.parts
         ),
+    )
+
+
+def report_total(
+    shell: Shell,
+    *,
+    mode: Mode,
+    started: float,
+    status: int,
+    scope: str,
+) -> None:
+    elapsed = shell.clock() - started
+    measurements.elapsed(
+        shell, mode=mode, scope=scope, seconds=elapsed, status=status
     )
 
 
@@ -702,6 +738,7 @@ def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
 
 
 def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    started = shell.clock()
     pins = pinned("verify", shell=shell)
     if pins is None:
         return 2
@@ -710,7 +747,12 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
         if shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
         else ProofMode.REUSE
     )
-    return proof_checked(shell, parts=parts, mode=mode, pins=pins)
+    status = proof_checked(shell, parts=parts, mode=mode, pins=pins)
+    if mode is ProofMode.QUEUE:
+        report_total(
+            shell, mode="queue", started=started, status=status, scope="full"
+        )
+    return status
 
 
 def proof_checked(

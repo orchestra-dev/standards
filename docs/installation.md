@@ -33,8 +33,8 @@ Run `uv lock` and commit `uv.lock` with the configuration. Run the following com
 
 ## Run and verify
 
-- `checks run` runs every unit that needs fresh execution. Librarian allows reuse only when the runner enforces the declared inputs and the evidence agrees. Current pytest runs always need execution. Each successful full run writes a receipt in the checkout's Git directory.
 - `checks verify` reads eligible passes and the receipt for the last full run. It checks the commit, Git index, working tree, invocations and declared inputs without running checks. A new run retires the previous receipt, even if the new run fails or covers only part of the project.
+- When the merge queue verifies your revision, leave the full run to the queue. If you need local proof and evidence is missing, use `checks run` and verify again. Standards runs every unit that needs fresh execution. Librarian allows reuse only when the runner enforces the declared inputs and the evidence agrees. Current pytest runs always need execution. Each successful full run writes a receipt in the checkout's Git directory.
 - `checks run [PART...]` selects parts. `checks run --static [PART...]` selects the fast stage. Neither selection issues a full receipt. A later full run can reuse eligible passes. Mutation has its own command.
 - A GitHub merge group runs `checks verify --reuse-proof` with read-only access. It checks eligibility again and runs units missing evidence, including every unit that requires fresh execution. [Trusted retention](outcome-retention.md) validates the queue receipt before verification on main.
 - `checks fix [PART...]` applies the pinned formatters and safe lint fixes and names every changed file.
@@ -71,7 +71,7 @@ Elapsed time never changes a check's verdict, splits a batch, triggers a retry o
 
 `checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match.
 
-Executed checks write run and check spans under `~/.local/share/telemetry/standards`. When a tool reports individual timings, `check.duration.seconds` records them by scope. The `mutation.survivors` gauge includes zero counts. Import these measurements with `tuner collect`. Verification uses Librarian outcomes independently of telemetry.
+Executed checks write run and check spans under `~/.local/share/telemetry/standards`. The `checks.elapsed` gauge records command duration. When a tool reports individual timings, the check span records them by scope. The `mutation.survivors` gauge includes zero counts. Import these measurements with `tuner collect`. Verification uses Librarian outcomes independently of telemetry.
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
 
@@ -143,6 +143,6 @@ A required positional may precede a subcommand. An optional or repeated position
 
 Run `checks brief PROJECT ISSUE ROLE FILE` with Home on your path. Use `worker` for an implementation lane or `integrator` to combine changes. Give the issue one nonempty **Deletion target** section and one nonempty **Acceptance** section. The command refuses a missing or ambiguous section before writing anything.
 
-The brief preserves the issue sections in order and identifies the issue revision and template version. It tells the lane to run narrow checks, keep the agreed limits and stop after pushing. The command writes the Markdown file and records the same brief on the issue as a named Home canvas, `brief-worker` or `brief-integrator`.
+The brief preserves the issue sections in order and identifies the issue revision and template version. It tells the lane to check affected units and callers, preserve Librarian evidence and stop after pushing. The command writes the Markdown file and records the same brief on the issue as a named Home canvas, `brief-worker` or `brief-integrator`.
 
 If recording fails, retry the same command. An identical regular file is safe to reuse. A changed revision or different contents require a fresh destination. Each role has one canvas per issue. Recording a later brief for that role replaces the earlier canvas. The command leaves issue claims and worktree creation to the project.

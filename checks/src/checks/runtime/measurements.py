@@ -9,6 +9,7 @@ from time import time_ns
 from typing import Final, Never, final
 lazy from collections.abc import Callable
 
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Failed, Span, Succeeded, effect
 from std.record import record, stateful
@@ -22,15 +23,33 @@ lazy from std.result import Result
 lazy from std.telemetry import Metric
 
 from checks.base.values import status_name
+from checks.plan.results import EXIT_CODES
 from checks.plan.selection import declared_status
 from checks.plan.stream import rendered_key
-from checks.runtime.git import origin_of, top
+from checks.runtime.git import origin_of, repository, top
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.values import Verdict
+lazy from checks.plan.host import Shell
 lazy from checks.plan.package import Run
-lazy from checks.plan.results import RunStatus
-lazy from checks.plan.selection import Scoped
+lazy from checks.plan.results import Kind, RunStatus
+lazy from checks.plan.selection import Mode, Scoped
 lazy from checks.runtime.git import Repository
+
+
+def location(
+    project: Path,
+    *,
+    repo: Result[Repository, GitFailure],
+) -> tuple[str, str]:
+    match repo:
+        case Ok(found):
+            root = top(found)
+            url, *_ = origin_of(found).partition("?")
+            origin, *_ = url.partition("#")
+            name = Path(origin.rstrip("/")).name.removesuffix(".git")
+            return name or root.name, project.relative_to(root).as_posix()
+        case _:
+            return project.name, "."
 
 
 def resource(
@@ -38,24 +57,37 @@ def resource(
     *,
     repo: Result[Repository, GitFailure],
 ) -> FrozenOrderedDict[str, str]:
-    project = run.project
-    match repo:
-        case Ok(found):
-            root = top(found)
-            location, *_ = origin_of(found).partition("?")
-            origin, *_ = location.partition("#")
-            name = (
-                Path(origin.rstrip("/")).name.removesuffix(".git") or root.name
-            )
-            part = project.relative_to(root).as_posix()
-        case _:
-            name = project.name
-            part = "."
+    name, part = location(run.project, repo=repo)
     return FrozenOrderedDict.of({
         "repo": name,
         "part": part,
         "language": run.package.language,
     })
+
+
+def elapsed(
+    shell: Shell,
+    *,
+    mode: Mode,
+    scope: str,
+    seconds: float,
+    status: int,
+) -> None:
+    name, _ = location(shell.folder, repo=repository(shell.folder))
+    outcome = next(
+        (name for code, name in enumerate(EXIT_CODES) if code == status),
+        "error",
+    )
+    attributes = FrozenOrderedDict.of({
+        "repo": name,
+        "mode": mode,
+        "scope": scope,
+        "outcome": outcome,
+    })
+    reading = gauge("checks.elapsed", seconds, attributes=attributes)
+    output = write_metrics("standards", root=root_of(shell))
+    with suppress(OSError, NestedRunError):
+        _ = streamed((reading,)) ^ output > run(core_limit=1)
 
 
 def write(
@@ -88,6 +120,7 @@ class Interval:
 class Trace:
     trace_id: str
     run_id: str
+    tags: FrozenOrderedDict[str, str]
     spans: FrozenList[Span] = field(default_factory=FrozenList)
     check: Interval | None = None
     outcome: RunStatus = "error"
@@ -121,8 +154,8 @@ def attribute_value(values: OrderedSequence[str | None]) -> str:
 
 
 def checked(
-    run: Run,
     *,
+    kind: Kind,
     check: str,
     scopes: OrderedSequence[Scoped],
     verdict: Verdict,
@@ -136,45 +169,36 @@ def checked(
     spans = check_spans(
         trace,
         executed,
-        language=run.package.language,
+        kind=kind,
         check=check,
         verdict=verdict,
     )
-    if verdict.duration_by_scope:
-        write_durations(run, scopes=executed, check=check, verdict=verdict)
     _ = _active.set(replace(trace, spans=trace.spans + spans, check=None))
 
 
-def write_durations(
-    started: Run,
-    *,
+def scope_timings(
     scopes: OrderedSequence[Scoped],
-    check: str,
+    *,
     verdict: Verdict,
-) -> None:
-    readings = FrozenList(
-        gauge(
-            "check.duration.seconds",
-            seconds,
-            attributes=FrozenOrderedDict.of({
-                "language": started.package.language,
-                "check": check,
-                "scope": scope.scope,
-            }),
-        )
-        for scope in scopes
-        if (seconds := verdict.duration_by_scope.get(scope.scope)) is not None
-    )
-    with suppress(OSError, NestedRunError):
-        output = write_metrics("standards", root=root_of(started))
-        _ = streamed(readings) ^ output > run(core_limit=1)
+) -> FrozenOrderedDict[str, str]:
+    if timings := FrozenOrderedDict[str, int](
+        (item.scope, seconds)
+        for item in scopes
+        if (seconds := verdict.duration_by_scope.get(item.scope)) is not None
+    ):
+        match Json.render(timings):
+            case Ok(text):
+                return FrozenOrderedDict.of({"scope_seconds": text})
+            case _:
+                pass
+    return FrozenOrderedDict()
 
 
 def check_spans(
     trace: Trace,
     scopes: OrderedSequence[Scoped],
     *,
-    language: str,
+    kind: Kind,
     check: str,
     verdict: Verdict,
 ) -> FrozenList[Span]:
@@ -183,7 +207,10 @@ def check_spans(
         return FrozenList()
     outcome = status_name(declared_status(verdict))
     attributes: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict.of({
-        "language": language,
+        **trace.tags,
+        **scope_timings(scopes, verdict=verdict),
+        "kind": kind,
+        "units": len(scopes),
         "check": check,
         "scope": attribute_value(FrozenList(scope.scope for scope in scopes)),
         "key": attribute_value(
@@ -231,9 +258,14 @@ def traced[T](
     work: Callable[[], T],
     *,
     run: Run,
+    repo: Result[Repository, GitFailure],
     status_of: Callable[[T], RunStatus],
 ) -> T:
-    trace = Trace(trace_id=token_hex(16), run_id=token_hex(8))
+    trace = Trace(
+        trace_id=token_hex(16),
+        run_id=token_hex(8),
+        tags=resource(run, repo=repo),
+    )
     started = time_ns()
     with _active.set(trace):
         try:
@@ -262,14 +294,14 @@ def publish(run: Run, *, trace: Trace, started: int) -> None:
         if trace.outcome == "passed"
         else Failed(error_type="RunFailed"),
         attributes=FrozenOrderedDict.of({
-            "language": run.package.language,
+            **trace.tags,
             "outcome": trace.outcome,
         }),
     )
     flush(root_of(run), spans=trace.spans + FrozenList((parent,)))
 
 
-def root_of(run: Run) -> Path:
+def root_of(run: Run | Shell) -> Path:
     return Path(
         run.environment.get("HOME") or Path.home()
     ) / TELEMETRY.relative_to("~")

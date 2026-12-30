@@ -4,9 +4,9 @@ from typing import Final
 import pytest
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import STANDARDS, load_command_checks
-from std.collections import FrozenList, OrderedSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
-from checks.plan.parts import Part, Parts, load
+from checks.plan.parts import Part, Parts, failures, load
 from checks.runtime.schemas import decode_parts
 from tests.part_data import DECLARED
 
@@ -205,3 +205,13 @@ def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
     assert not result.entries
     (problem,) = result.problems
     assert f"`{key}`" in problem
+
+
+@pytest.mark.parametrize("status", FrozenList((1, 2)))
+def test_verification_summarizes_only_the_parts_that_failed(
+    status: int,
+) -> None:
+    statuses = FrozenOrderedDict.of({"core": 0, "client": status})
+    assert failures("verify", statuses=statuses) == (
+        "checks verify: failed in client",
+    )

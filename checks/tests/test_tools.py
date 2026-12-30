@@ -94,11 +94,11 @@ def test_the_lock_owns_import_linter() -> None:
     assert ok(read_pins(STANDARDS)).IMPORT_LINTER == "2.17"
 
 
-def test_the_shipped_tool_pins_need_no_time_limits(tmp_path: Path) -> None:
-    files = pin_files()
-    assert "[budgets]" not in files.get("checks.toml", "")
-    write(tmp_path, files=files)
-    assert ok(read_pins(tmp_path)).versions() == PINS.versions()
+def test_shipped_tools_resolve_the_complete_set_of_pins(tmp_path: Path) -> None:
+    write(tmp_path, files=pin_files())
+    pins = ok(read_pins(tmp_path))
+    assert pins.versions() == PINS.versions()
+    assert pins.installs == PINS.installs
 
 
 def test_a_standalone_tool_cannot_duplicate_a_lock_pin(tmp_path: Path) -> None:

@@ -1,22 +1,17 @@
 from pathlib import Path
-from typing import Annotated, final
 lazy from collections.abc import Iterator
 
 from standards_testkit.fakes import Spy, check
 from standards_testkit.helpers import decode_json
 from standards_testkit.runner import (
-    recorded,
     run_fake,
     write,
 )
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
-from std.schema import Pattern, camel, keyed
 
 from checks.base.values import Passed, Verdict
 from checks.plan.declaration import Check, Definition, PerDefinition
@@ -31,7 +26,9 @@ from tests.runner_data import (
     recorded_tests,
     write_tested,
 )
+from tests.telemetry_data import MetricRequest, TelemetryRequest, attributes
 lazy from checks.plan.declaration import Context
+lazy from tests.telemetry_data import TelemetryResource, TelemetrySpan
 
 
 def telemetry_lines(home: Path) -> Iterator[TelemetrySpan]:
@@ -62,114 +59,6 @@ def spans_in(line: str) -> Iterator[TelemetrySpan]:
 
 def resource_spans(resource: TelemetryResource) -> Iterator[TelemetrySpan]:
     return (span for scope in resource.scope_spans for span in scope.spans)
-
-
-@final
-@record
-class TelemetryAttribute:
-    key: str
-    value: FrozenOrderedDict[str, str]
-
-
-@final
-@record
-class TelemetryStatus:
-    code: int
-
-
-type TraceId = Annotated[str, Pattern(regex=r"^[0-9a-f]{32}$")]
-
-
-type SpanId = Annotated[str, Pattern(regex=r"^[0-9a-f]{16}$")]
-
-
-@final
-@keyed(camel)
-@record
-class TelemetrySpan:
-    name: str
-    trace_id: TraceId
-    span_id: SpanId
-    parent_span_id: SpanId | None = None
-    start_time_unix_nano: str
-    end_time_unix_nano: str
-    attributes: FrozenList[TelemetryAttribute]
-    status: TelemetryStatus
-
-
-@final
-@record
-class TelemetryScope:
-    spans: FrozenList[TelemetrySpan]
-
-
-@final
-@keyed(camel)
-@record
-class TelemetryResource:
-    resource: FrozenOrderedDict[str, FrozenList[TelemetryAttribute]]
-    scope_spans: FrozenList[TelemetryScope]
-
-
-@final
-@keyed(camel)
-@record
-class TelemetryRequest:
-    resource_spans: FrozenList[TelemetryResource]
-
-
-@final
-@keyed(camel)
-@record
-class SurvivorCount:
-    attributes: FrozenList[TelemetryAttribute]
-    as_int: str
-    time_unix_nano: str
-
-
-@final
-@keyed(camel)
-@record
-class Gauge:
-    data_points: FrozenList[SurvivorCount]
-
-
-@final
-@record
-class NamedGauge:
-    name: str
-    gauge: Gauge
-
-
-@final
-@record
-class MetricScope:
-    metrics: FrozenList[NamedGauge]
-
-
-@final
-@keyed(camel)
-@record(unknown="ignore")
-class MetricResource:
-    scope_metrics: FrozenList[MetricScope]
-
-
-@final
-@keyed(camel)
-@record
-class MetricRequest:
-    resource_metrics: FrozenList[MetricResource]
-
-
-def attribute_value(item: TelemetryAttribute) -> str:
-    (text,) = item.value.values()
-    return text
-
-
-def attributes(span: TelemetrySpan | SurvivorCount) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
-        (item.key, attribute_value(item)) for item in span.attributes
-    )
 
 
 def test_survivor_gauges_keep_the_function_and_zero_counts(work: Path) -> None:
@@ -230,6 +119,10 @@ def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:
     (format_result,) = found.of("format")
     assert attributes(passed) == FrozenOrderedDict.of({
         "language": "python",
+        "repo": "project",
+        "part": ".",
+        "kind": "check",
+        "units": "1",
         "check": "format",
         "scope": ".",
         "key": format_result.key,
@@ -312,64 +205,40 @@ def test_each_unaudited_execution_has_its_own_batch_span(
     assert observed == expected
 
 
-def test_scope_metrics_share_one_batch_span(
-    work: Path,
-) -> None:
+def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     write_tested(work / "project")
     recorded_tests(work / "project")
 
     @defer
-    def mutated(
+    def measured(
         _: Context,
         *,
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
-        assert FrozenList(item.scope for item in definitions) == (
-            "lib.py::f",
-            "lib.py::g",
-        )
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict(
-                (item.scope, number) for number, item in enumerate(definitions)
+                (item.scope, 3)
+                for item in definitions
+                if item.scope == "lib.py::f"
             ),
         )
 
     mutation = Check(
         name="mutation",
-        run=PerDefinition(run=mutated),
+        run=PerDefinition(run=measured),
         checkers=FrozenList(),
         units=Units(
-            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
     home = work / "home"
+    environment = FrozenOrderedDict.of({"HOME": str(home)})
     found = run_fake(
-        work,
-        fake=(mutation,),
-        selection=MUTATE,
-        environment=FrozenOrderedDict.of({"HOME": str(home)}),
+        work, fake=(mutation,), selection=MUTATE, environment=environment
     )
-    assert FrozenList(found.statuses()) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "passed"),
-    )
-    assert not recorded(work)
-    combined, parent = telemetry_lines(home)
-    assert parent.name == "run"
-    assert attributes(combined).get("scope") == '["lib.py::f","lib.py::g"]'
-    assert attributes(combined).get("outcome") == "passed"
-    (path,) = (home / ".local/share/telemetry/standards").glob(
-        "metrics-*.jsonl"
-    )
-    request = decode_json(
-        path.read_text(encoding="utf-8"), schema=MetricRequest
-    )
-    (resource,) = request.resource_metrics
-    (scope,) = resource.scope_metrics
-    (reading,) = scope.metrics
-    assert reading.name == "check.duration.seconds"
-    assert FrozenList(
-        (attributes(point).get("scope"), point.as_int)
-        for point in reading.gauge.data_points
-    ) == (("lib.py::f", "0"), ("lib.py::g", "1"))
+    assert found.status == 0
+    child, _ = telemetry_lines(home)
+    assert attributes(child).get("units") == "2"
+    assert attributes(child).get("scope_seconds") == '{"lib.py::f":3}'
+    assert attributes(child).get("outcome") == "passed"
