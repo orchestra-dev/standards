@@ -2,7 +2,7 @@ id: let-mut
 language: rust
 severity: error
 message: "this `let mut` holds a std collection or `String`, which is then filled in place"
-note: "Describe a new collection with a literal or an iterator ending in `collect`. Use `format!` for a string. For a sequence of decisions, name the state and its transition. Preserve the first error and the policy for duplicate keys."
+note: "Reuse a `String` buffer when reading lines in a loop. Collect into a vector before a stable sort. Build other collections with literals or iterators and strings with `format!`. Preserve the first error and the policy for duplicate keys."
 metadata:
   topic: immutability
 utils:
@@ -11,6 +11,58 @@ utils:
 rule:
   kind: let_declaration
   has: { kind: mutable_specifier }
+  not:
+    any:
+      - all:
+          - has: { field: pattern, kind: identifier, pattern: $LINE }
+          - has: { field: value, pattern: String::new() }
+          - precedes:
+              stopBy: end
+              kind: expression_statement
+              has:
+                kind: while_expression
+                has:
+                  field: condition
+                  has:
+                    stopBy: end
+                    kind: call_expression
+                    all:
+                      - has: { field: function, kind: field_expression, has: { field: field, regex: ^read_line$ } }
+                      - has: { field: arguments, has: { pattern: '&mut $LINE' } }
+      - all:
+          - has: { field: pattern, kind: identifier, pattern: $ROWS }
+          - has: { field: value, pattern: Vec::new() }
+          - precedes:
+              stopBy: end
+              kind: expression_statement
+              has:
+                kind: while_expression
+                all:
+                  - has:
+                      field: condition
+                      has:
+                        stopBy: end
+                        kind: call_expression
+                        all:
+                          - has: { field: function, kind: field_expression, has: { field: field, regex: ^read_line$ } }
+                          - has: { field: arguments, has: { stopBy: end, pattern: $ROWS.len() } }
+                  - has: { field: body, has: { stopBy: end, pattern: $ROWS.push($ITEM) } }
+      - all:
+          - has: { field: pattern, kind: identifier, pattern: $ROWS }
+          - has:
+              field: value
+              any:
+                - pattern: $ITER.collect()
+                - pattern: $ITER.collect::<Vec<$$$>>()
+                - pattern: Vec::from_iter($$$)
+          - precedes:
+              kind: expression_statement
+              has:
+                any:
+                  - pattern: $ROWS.sort()
+                  - pattern: $ROWS.sort_by($$$)
+                  - pattern: $ROWS.sort_by_key($$$)
+                  - pattern: $ROWS.sort_by_cached_key($$$)
   any:
     - has: { field: type, matches: collection }
     - has:

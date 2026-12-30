@@ -1,23 +1,169 @@
 id: assign-field
 language: rust
 severity: error
-message: "this assignment changes something other than a field of `self` in a `&mut self` method"
-note: "Bind a derived value to a new name. Give a state change a named method on the type that owns it. Keep related writes together in that method so callers can see which transition they request and what can fail."
+message: "This assignment changes a field outside its owner or writes through a borrowed parameter"
+note: "Give state changes a named method on the owner. A `&mut self` method can replace its own state or update a slot. Write through the binding returned by a checked lookup or the destination of an `iter_mut()` zip. Keep local accumulators in the loop that advances them."
 metadata:
   topic: immutability
+utils:
+  owner:
+    inside:
+      kind: function_item
+      stopBy: end
+      has:
+        field: parameters
+        has: { kind: self_parameter, regex: '^&\s*(''\w+\s+)?mut\b' }
+  owned-field:
+    kind: field_expression
+    has: { field: value, kind: self }
+    matches: owner
+  local:
+    kind: identifier
+    pattern: $NAME
+    inside:
+      stopBy: { kind: function_item }
+      kind: block
+      has:
+        kind: let_declaration
+        all:
+          - has: { field: pattern, pattern: $NAME }
+          - has: { kind: mutable_specifier }
+  accumulator:
+    kind: identifier
+    pattern: $NAME
+    inside:
+      stopBy: { kind: function_item }
+      any: [{ kind: for_expression }, { kind: while_expression }, { kind: loop_expression }]
+      inside:
+        stopBy: end
+        kind: function_item
+        has:
+          field: parameters
+          has:
+            kind: parameter
+            all:
+              - has: { field: pattern, pattern: $NAME }
+              - has: { kind: mutable_specifier }
+              - not: { has: { field: type, kind: reference_type } }
+  lookup:
+    any:
+      - pattern: $CELLS.get_mut($$$)
+      - pattern: $CELLS.first_mut()
+      - pattern: $CELLS.last_mut()
+  checked-slot:
+    any:
+      - matches: lookup
+      - pattern: $INDEX.and_then($CALLBACK)
+        has:
+          kind: arguments
+          has:
+            kind: closure_expression
+            has: { field: body, matches: lookup }
+      - pattern: $CELLS.iter_mut().find($$$)
+      - pattern: $CELLS.iter_mut().rev().find($$$)
+  const-loop:
+    inside:
+      kind: function_item
+      stopBy: end
+      has: { kind: function_modifiers, regex: '\bconst\b' }
+  cursor:
+    kind: identifier
+    pattern: $CURSOR
+    matches: const-loop
+    inside:
+      kind: while_expression
+      stopBy: end
+      has:
+        field: condition
+        kind: let_condition
+        all:
+          - has: { field: value, pattern: $CURSOR }
+          - has:
+              field: pattern
+              kind: slice_pattern
+              has: { kind: captured_pattern, has: { pattern: $REST, kind: identifier } }
+    precedes: { regex: '^=$', precedes: { pattern: $REST } }
+  slot:
+    kind: unary_expression
+    regex: '^\*'
+    all:
+      - has: { kind: identifier, pattern: $SLOT }
+      - inside:
+          stopBy: { kind: function_item }
+          any:
+            - kind: for_expression
+              any:
+                - has: { field: pattern, pattern: $SLOT }
+                - all:
+                    - has: { field: pattern, kind: tuple_pattern, has: { nthChild: 1, pattern: $SLOT } }
+                    - has: { field: value, pattern: $CELLS.iter_mut().zip($$$) }
+                - all:
+                    - has: { field: pattern, kind: tuple_pattern, has: { nthChild: 2, pattern: $SLOT } }
+                    - has: { field: value, pattern: $CELLS.iter_mut().enumerate() }
+                - all:
+                    - has:
+                        field: pattern
+                        kind: tuple_pattern
+                        has: { nthChild: 1, kind: tuple_pattern, has: { nthChild: 1, pattern: $SLOT } }
+                    - has: { field: value, pattern: $CELLS.iter_mut().zip($A).zip($B) }
+            - kind: match_arm
+              matches: const-loop
+              has:
+                field: pattern
+                has:
+                  kind: slice_pattern
+                  stopBy: end
+                  has: { kind: identifier, pattern: $SLOT }
+            - kind: block
+              inside:
+                kind: if_expression
+                field: consequence
+                has:
+                  field: condition
+                  kind: let_condition
+                  all:
+                    - has: { field: pattern, kind: tuple_struct_pattern, has: { nthChild: 2, pattern: $SLOT }, regex: "^Some\\(" }
+                    - has:
+                        field: value
+                        any:
+                          - matches: checked-slot
+                          - kind: identifier
+                            pattern: $DEST
+                            inside:
+                              kind: expression_statement
+                              stopBy: end
+                              follows:
+                                kind: let_declaration
+                                all:
+                                  - has: { field: pattern, pattern: $DEST }
+                                  - has: { field: value, matches: checked-slot }
+            - follows:
+                stopBy: end
+                kind: let_declaration
+                any:
+                  - has: { field: pattern, pattern: $SLOT }
+                  - all:
+                      - has: { field: pattern, kind: tuple_struct_pattern, has: { nthChild: 2, pattern: $SLOT }, regex: "^Some\\(" }
+                      - has: { field: value, matches: checked-slot }
 rule:
   any:
     - kind: assignment_expression
     - kind: compound_assignment_expr
   not:
-    all:
-      - has:
-          field: left
-          kind: field_expression
-          has: { field: value, kind: self }
-      - inside:
-          kind: function_item
-          stopBy: end
+    has:
+      field: left
+      any:
+        - matches: local
+        - matches: accumulator
+        - matches: cursor
+        - pattern: '*$CELLS.get_mut($$$).ok_or_else($$$)?'
+        - pattern: '*$CELLS.get_mut($$$)?'
+        - matches: owned-field
+        - matches: slot
+        - pattern: '*self'
+          matches: owner
+          inside: { kind: impl_item, stopBy: end, not: { matches: trait-impl } }
+        - kind: index_expression
           has:
-            field: parameters
-            has: { kind: self_parameter, regex: '^&\s*(''\w+\s+)?mut\b' }
+            nthChild: 1
+            any: [{ matches: owned-field }, { matches: local }]

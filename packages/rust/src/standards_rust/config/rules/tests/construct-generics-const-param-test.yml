@@ -4,7 +4,9 @@ valid:
   - 'fn wrap<const MAX: usize>(v: u8) -> Count<MAX> { Count::new(v) }'
   - 'const fn row<const N: u16>() -> u16 { const { assert!(N <= 7) }; N }'
   - "fn first<T>(values: Vec<T>) -> Option<T> { values.into_iter().next() }"
+  - "struct Bound<const MIN: u8, const MAX: u8>(u8); impl<const MIN: u8, const MAX: u8> Bound<MIN, MAX> { fn check() { const { assert!(MIN <= MAX); } } }"
 invalid:
   - 'fn tune<const N: u8>() -> u8 { if N > 2 { 4 } else { 7 } }'
   - 'struct Buffer<const N: usize, const M: usize> { bytes: [u8; N] }'
   - "const fn generic<const N: usize>() -> usize { N }"
+  - "struct Bound<const N: u8>(u8); impl<const N: u8> Other<N> { fn check() { assert!(N > 0); } }"

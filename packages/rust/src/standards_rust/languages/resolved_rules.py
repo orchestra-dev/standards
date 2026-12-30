@@ -46,18 +46,33 @@ from standards_rust.rules.resolved import (
     syntax_evidence,
 )
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
+from standards_rust.rules.sources import RUST_CODE
 
 NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 SPAN_PROOF: Final = FrozenOrderedDict.of({
-    "bool-bound": "predicate-use"
+    "bool-bound": "predicate-use",
+    "bool-literal": "api-boolean",
 }) | FrozenOrderedDict((rule, proof) for proof, rule in SOURCE_PROOFS.items())
 EXACT_PROOF: Final = FrozenOrderedDict.of({
+    "field-position": "external-position",
+    "name-words": "product-name",
+    "lift-eq": "iterator-comparison",
     "construct-expr-infer": "discarded-result-error",
     "assign-field": "discarded-result-error",
-    "vis-crate": "vis-crate-ancestor",
     "construct-expr-cast": "const-widening",
+})
+
+COVERING_PROOFS: Final = FrozenOrderedDict.of({
+    "impl-trait-arg": ("shared-bound", "library-input"),
+    "static-str": ("trait-scalar",),
+    "bool-position": ("trait-scalar",),
+    "construct-generics-assoc-binding": ("shared-bound",),
+    "serde-keys": ("checked-serde",),
+    "tuple-ours": ("tuple-arguments", "trait-tuple"),
+    "construct-item-trait": ("construct-item-trait", "trait-bound"),
+    "dyn": ("dyn",),
 })
 
 
@@ -126,7 +141,12 @@ def kept_syntax(
     diagnostics: OrderedSequence[Diagnostic],
 ) -> bool:
     path = project / match.path
-    if proven_syntax(match, diagnostics=diagnostics):
+    if proven_syntax(match, diagnostics=diagnostics) or (
+        match.rule == "tuple-ours"
+        and proven_at_span(
+            match, proof="borrowed-pair", diagnostics=diagnostics
+        )
+    ):
         return False
     if proof := EXACT_PROOF.get(match.rule):
         at_point = FrozenOrderedSet(
@@ -135,41 +155,34 @@ def kept_syntax(
             if row.site.path == path
             and (row.site.line, row.site.column - 1) == point(match)
         )
-        return proof not in at_point or (
-            match.rule == "vis-crate" and "vis-crate-root" in at_point
-        )
+        return proof not in at_point
     match match.rule:
         case (
             "drop-fn"
+            | "vis-crate"
+            | "impl-trait"
+            | "construct-item-impl-type"
+            | "type-param"
             | "construct-expr-index"
             | "zip-pairs-by-position"
             | "keyed-table"
         ):
             return path not in compiled
-        case "serde-keys":
-            required = "checked-serde"
-        case "state-clone":
-            required = "copy-state"
-        case "tuple-ours":
-            required = "tuple-arguments"
+        case "bool-literal":
+            return RUST_CODE.side(match.path) != "tests"
+        case "construct-macro" if (path, point(match)) in macros:
+            return False
         case "construct-macro":
-            return (path, point(match)) not in macros
-        case "impl-trait" | "construct-item-trait" | "dyn":
-            return not any(
-                (
-                    row.rule == match.rule
-                    or (
-                        match.rule == "impl-trait"
-                        and row.rule == "domain-operator"
-                    )
-                )
-                and overlaps(match, site=row.site, project=project)
-                for row in diagnostics
+            required = (
+                ("test-trait-body", "test-stub")
+                if match.macro in {"panic", "core::panic", "std::panic"}
+                and RUST_CODE.side(match.path) == "tests"
+                else ()
             )
         case _:
-            required = None
-    return required is None or not any(
-        row.rule == required and overlaps(match, site=row.site, project=project)
+            required = COVERING_PROOFS.get(match.rule, ())
+    return not any(
+        row.rule in required and overlaps(match, site=row.site, project=project)
         for row in diagnostics
     )
 
@@ -210,6 +223,12 @@ def adjusted(
     compiled = FrozenOrderedSet(
         path for report in reports for path in report.files
     )
+    policy = FrozenList(
+        row
+        for row in diagnostics
+        if row.rule in RULES
+        and not duplicates(row, matches=syntax, project=project)
+    )
     return FrozenList((
         *(
             row
@@ -228,9 +247,15 @@ def adjusted(
         ),
         *(
             policy_finding(row, project=project)
-            for row in diagnostics
-            if row.rule in RULES
-            and not duplicates(row, matches=syntax, project=project)
+            for row in policy
+            if (
+                row.rule != "vis-crate"
+                or (
+                    row.site.path.relative_to(project),
+                    (row.site.line, row.site.byte_column),
+                )
+                not in private_fields
+            )
         ),
     ))
 

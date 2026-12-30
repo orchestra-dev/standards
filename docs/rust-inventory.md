@@ -64,6 +64,9 @@ each site. Run the full inventory to include the `model-` review candidates.
 | `model-lookup-agreement` | Two searches of the same table field differ on whether the value must also qualify. Test duplicate keys in both orders. |
 | `model-encoded-field` | A string field is parsed after construction |
 | `model-quantity-limits` | One newtype uses both wrapping and saturating arithmetic |
+| `model-shared-owner` | A standard `Arc` or its weak pointer appears in a declaration or at a construction or clone site. Check which thread needs it. A direct handoff through a thread or Rayon closure can account for a local binding and its source. |
+| `model-collected-iterator` | A function ends in a standard iterator collection and every visible caller immediately iterates it. Check whether stopping early could skip work, reorder effects or delay an error. Exported functions, escaping function values and collections with other uses need separate review. |
+| `model-state-clone` | A type derives `Clone`, has a mutable method and lacks a general `Copy` implementation. Check whether two copies can advance live state independently. Snapshots and staged changes can be intentional. |
 | `model-iterator-state` | A mapping or folding closure borrows captured state mutably or exclusively. Check step order, early termination and what survives a failure. |
 | `model-optional-cases` | A record carries several optional fields |
 | `model-text-identity` | A string wrapper has a public constructor field |
@@ -74,7 +77,10 @@ The `model-` reports select candidates for review. Each needs a caller and a
 behavioral test to establish the relationship. The cast check uses compiler
 evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
-and permits equal-length arrays and `Option::zip`.
+and permits equal-length arrays, `Option::zip`, integer range counters and direct
+pair comparisons. A loop can zip `iter_mut()` with incoming values when its
+only statement writes through the destination binding. The counter overflow
+check still applies.
 
 [Traversal guidance](rust-models.md#make-the-result-of-a-traversal-clear)
 covers three enforced checks. `iterator-result-loss` detects standard
@@ -143,11 +149,15 @@ the caller even when the method name mentions truncation.
 
 | Check | Evidence |
 | --- | --- |
-| `bool-bound` | The compiler distinguishes primitive integer complement from Boolean negation. A Boolean can answer its caller directly through a block tail, an `if` branch, a match arm or an early return. A binding, argument, receiver, wrapper or discard interrupts that path. |
-| `guard-fallback` | For a local nongeneric enum, a guarded tuple variant binds one scalar or fieldless nongeneric `Copy` enum by value. Its next matching arm names that variant with a wildcard payload. Each alternative must cover exactly one such guard. Partial matches, intervening guards, expansions or disagreement about a member keep the group under review. |
-| `construct-macro` | A directly written `assert_eq!` or `assert_ne!` must resolve to the corresponding standard macro wherever the compiler observes the call. An import can hide a different operation. Check the test scope and the operands separately. |
-| `ord-host` | A named record or unit enum with derived equality and order serves as the key of a standard `BTreeMap` or `BTreeSet`. Direct enum comparisons, casts, sorting and selection of an extreme key keep the finding. Review priority, iteration order and external numbering separately. |
-| `tuple-ours` | A pair goes directly from iterator `map` to a standard map through `collect`, or belongs to a literal array passed to the standard `BTreeMap::from`. Every literal row must use a distinct unit variant of one enum with derived equality and order, and a named, non-generic value. Attributes, macros or incomplete evidence keep the whole array under review. A stored sequence needs named rows. |
+| `bool-bound` | Inline comparisons, logical expressions and `matches!` passed as arguments or field values carry an unnamed choice. Named predicate calls, local conditions, assertions and integer conversions pass. The compiler distinguishes primitive integer complement from Boolean negation. |
+| `guard-fallback` | An unguarded arm can repeat the guarded pattern with bindings replaced by wildcards. An alternative in an or-pattern can supply the fallback. Keep constants distinct from bindings and review intervening cases separately. |
+| `shared-owner` | A standard `Rc` or its weak pointer appears in a declaration or construction. Give each value one owner and pass a borrow, key or index. |
+| `choose-default` | An `Option` or `Result` can use a direct field or a borrow of that field as its default. Calls and field reads through a custom `Deref` keep the finding. |
+| `construct-macro` | Workspace macros can generate types and implementations. Test comparisons must resolve to the corresponding standard `assert_eq!` or `assert_ne!` macro. Give `assert!` a message when checking ordered bounds, range membership or sensitive values. Test doubles can panic on an unexpected call. |
+| `impl-trait`, `type-param`, `construct-item-impl-type` | Count distinct implementations of the same trait across the workspace, including test targets. Keep generic bounds and associated types for two or more implementations. Extension traits can add methods to a library type. |
+| `bool-literal` | A dependency can require a Boolean parameter. Check the declared input type so a generic argument such as `Some(true)` still prompts review. Keep literal results in predicate arms, trait methods and constant callbacks. |
+| `ord-host` | Look for keys in standard ordered maps and sets, heap entries, records compared or sorted directly, and fields whose containing type derives order. Check every workspace crate and test target. Enum comparisons, casts, sorting and selection of an extreme key still prompt review of declaration order. |
+| `tuple-ours` | Keep borrowed pairs, library trait signatures and direct parser alternatives. An iterator can send a pair directly to `unzip` or collect it into a map, including through `Some` and `Ok`. Stored rows need named fields. |
 | `hash-order` | A loop, positional search, ordered callback or sequence construction consumes the arbitrary traversal of a standard `HashMap` or `HashSet`. |
 | `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
 | `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
@@ -167,8 +177,19 @@ the caller even when the method name mentions truncation.
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
 
-Call selection, Copy state, lossless constant widening, predicates,
-ordered keys, map pairs and previous fields require one observation at the
+Within each Cargo feature build, compiling one implementation for multiple
+targets counts once. The compiler identifies a trait by its defining crate,
+item path and source location. Aliases refer to the same trait. Two traits
+with the same name in different modules keep separate counts.
+
+For a literal array converted directly to a standard `BTreeMap` or `HashMap`,
+check the whole array. A single row needs no duplicate check. Multiple
+rows need distinct integer literals or distinct unit variants of one enum
+with derived equality and order. Macros, attributes, nested tuples and
+incomplete evidence keep the array under review.
+
+Call selection, lossless constant widening, predicates,
+ordered keys, borrowed pairs, map pairs and previous fields require one observation at the
 written site per report and agreement from all targets compiling that file.
 Importing a dependency does not make the importing target responsible for
 the dependency's sources.

@@ -3,6 +3,7 @@ valid:
   - "fn typed_parameter(value: &str) -> Row { let row = |value: &str| Row { value: String::from(value) }; row(value) }"
   - "fn nested_scopes(value: Option<String>) -> Row { let row = (|value: String| Row { value }); row(value.unwrap_or_default()) }"
   - "fn inline(values: Vec<String>) -> Vec<Row> { values.into_iter().map(|value| Row { value }).collect() }"
+  - "fn run() { let keep = |_: &Row| true; }"
 invalid:
   - "fn inline_typed(values: Vec<String>) -> Vec<Row> { values.into_iter().map(|value: String| Row { value }).collect() }"
   - "fn mutable(value: u8) -> u8 { let bump = |mut value: u8| { value += 1; value }; bump(value) }"

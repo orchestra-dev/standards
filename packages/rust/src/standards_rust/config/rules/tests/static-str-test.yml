@@ -13,6 +13,12 @@ valid:
         const DEVICES: &[Row] = &[Row { marker: "a" }, Row { marker: "b" }];
     }
   - "fn label(name: &str) -> Label { Label::from(name) }"
+  - "fn label(kind: Kind) -> &'static str { match kind { Kind::A => \"a\" } }"
+  - "fn name(x: X) -> Option<&'static str> { match x { X::A => Some(\"a\"), X::B => None } }"
+  - "struct Row<K> { key: K, name: &'static str } struct Table<K: 'static> { rows: &'static [Row<K>] } impl<K> Table<K> { fn label(&self) -> Option<&'static str> { let row = self.rows.first()?; Some(row.name) } }"
+  - "struct Report { labels: Vec<&'static str>, names: &'static [&'static str] }"
+  - "#[derive(thiserror::Error)] enum Fault { #[error(\"missing {region}\")] Missing { region: &'static str } }"
+  - "fn row(name: &'static str) -> Row { Row { name } }"
 invalid:
   - |
     struct Row { marker: &'static str, name: &'static str }
@@ -20,7 +26,6 @@ invalid:
     fn extra() -> Row { Row { marker: "Mac", name: "Mac" } }
   - "struct Label { text: &'static str }"
   - "const PAIRS: &[(&'static str, Kind)] = &[(\"a\", Kind::A)];"
-  - "fn label(kind: Kind) -> &'static str { match kind { Kind::A => \"a\" } }"
   - |
     struct Config { host: &'static str, path: &'static str }
     const UNUSED: &[Config] = &[];
@@ -37,3 +42,8 @@ invalid:
     mod elsewhere {
         struct Row { label: &'static str }
     }
+  - "fn parse() -> Result<u8, &'static str> { Err(\"bad\") }"
+  - "impl Convert for X { type Error = &'static str; }"
+  - "struct Row<K> { key: K, name: &'static str } struct Table<K: 'static> { rows: &'static [Other<K>] }"
+  - "enum Value { Named { name: &'static str } }"
+  - "fn parse(msg: &'static str) -> Failure { Failure { msg } }"

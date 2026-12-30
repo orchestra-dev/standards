@@ -1,8 +1,8 @@
 id: construct-macro
 language: rust
 severity: error
-message: "a macro outside `format!`, `write!`, `writeln!`, `matches!`, `env!` and `include_str!`, `tokio::select!`, tracing's `event!`, `span!`, `trace!`, `debug!`, `info!`, `warn!` and `error!` and their `_span!` forms, and `assert_eq!` and `assert_ne!` in tests, so it expands to code the file doesn't show"
-note: "Call a function and report failures with `Result`. In tests, use the standard `assert_eq!` or `assert_ne!` to show both values. Rename any conflicting macro or import."
+message: "This macro hides computation outside a supported Rust idiom"
+note: "Use workspace macros for types and implementations. Use comparison assertions in tests. Keep a message on ordered or sensitive assertions. Tests can exercise unit vectors, panicking doubles and unwinding inside `catch_unwind`."
 metadata:
   topic: functions
 rule:
@@ -10,6 +10,45 @@ rule:
   has: { field: macro, pattern: $MACRO }
   not:
     any:
+      - all:
+          - has: { field: macro, regex: '^((std|core)::)?assert$' }
+          - any:
+              - inside: { stopBy: end, any: [{ kind: const_block }, { kind: const_item }] }
+              - has:
+                  kind: token_tree
+                  all:
+                    - any:
+                        - has:
+                            regex: '^(==|!=|<|<=|>|>=)$'
+                            not: { follows: { regex: '^,$', stopBy: end } }
+                        - has:
+                            kind: token_tree
+                            has: { regex: '^\.\.=?$' }
+                            not: { follows: { regex: '^,$', stopBy: end } }
+                            precedes: { regex: '^\.$', precedes: { regex: '^contains$', precedes: { kind: token_tree } } }
+                    - has: { regex: '^,$', precedes: { any: [{ kind: string_literal }, { kind: raw_string_literal }] } }
+      - all:
+          - matches: in-test
+          - any:
+              - has: { field: macro, regex: '^((std|alloc)::)?vec$' }
+                regex: '!\s*\[\s*\(\s*\)\s*,?\s*\]$'
+              - has: { field: macro, regex: '^((std|core)::)?panic$' }
+                inside:
+                  stopBy: { kind: closure_expression }
+                  kind: closure_expression
+                  inside:
+                    kind: arguments
+                    inside:
+                      kind: call_expression
+                      has: { field: function, regex: '^((::)?std::panic::)?catch_unwind$' }
+      - all:
+          - has: { field: macro, regex: '^((std|core)::)?panic$' }
+          - inside:
+              stopBy: end
+              matches: trait-impl
+              any:
+                - matches: in-test
+                - follows: { kind: attribute_item, regex: '^#\[cfg\(\s*test\s*\)\]$', stopBy: { not: { kind: attribute_item } } }
       - all:
           - has: { field: macro, regex: ^(assert|panic)$ }
           - inside: { stopBy: end, kind: const_block, inside: { stopBy: end, kind: function_item, has: { kind: type_parameters, has: { kind: const_parameter } } } }

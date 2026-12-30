@@ -2,6 +2,14 @@ id: construct-expr-while-let
 valid:
   - "fn spin(flag: &Flag) { while flag.is_set() { flag.wait(); } }"
   - "fn run(jobs: Vec<Job>) { jobs.into_iter().for_each(Job::run); }"
-invalid:
   - "async fn drain(mut rx: Inbox, open: Gate) { while let Some(job) = rx.recv().await && open.is_open() { job.run(); } }"
   - "async fn drain(mut rx: Inbox) { while let Some(job) = rx.recv().await { job.run(); } }"
+  - "fn walk() { while let Some(x) = stack.pop() { visit(x); } }"
+  - "fn walk(mut state: State) { while let State::Next(n) = state { state = step(n); } }"
+  - "fn parse() { while let Some(flag) = args.next() { parse(flag, &mut args)?; } }"
+  - "fn parse() { while let Some(flag) = args.next() { if flag.takes_value() { read(args.next()?); } } }"
+  - "fn parse() { while let Some(token) = it.next() { let _ = it.next_if_eq(&end); } }"
+invalid:
+  - "fn walk() { while let Some(x) = iter.next() { visit(x); } }"
+  - "fn walk() { while let Some(x) = iter.next() && ready(x) { visit(x); } }"
+  - "fn parse() { while let Some(flag) = args.next() { parse(flag, &mut rest, values.next()); } }"

@@ -249,16 +249,80 @@ pub(crate) fn expression<'tcx>(
     if !arms.iter().any(|arm| arm.guard.is_some()) {
         return;
     }
+    let tcx = body.analysis.tcx;
+    let component = |node: &Pat<'_>| {
+        if matches!(node.kind, PatKind::Binding(_, _, _, None) | PatKind::Wild)
+        {
+            return Some("_".into());
+        }
+        if let PatKind::Tuple(fields, rest) = node.kind {
+            return Some(format!(
+                "tuple {} {:?}",
+                fields.len(),
+                rest.as_opt_usize()
+            ));
+        }
+        if let PatKind::TupleStruct(ref path, fields, rest) = node.kind {
+            let id = body.checked.qpath_res(path, node.hir_id).opt_def_id()?;
+            let name = tcx.def_path_str(id);
+            let count = fields.len();
+            let gap = rest.as_opt_usize();
+            return Some(format!("{name} {count} {gap:?}"));
+        }
+        if let PatKind::Struct(ref path, fields, rest) = node.kind {
+            let id = body.checked.qpath_res(path, node.hir_id).opt_def_id()?;
+            let names = fields
+                .iter()
+                .map(|field| field.ident.name)
+                .collect::<Vec<_>>();
+            return Some(format!(
+                "{} {names:?} {}",
+                tcx.def_path_str(id),
+                rest.is_some()
+            ));
+        }
+        Some(tcx.def_path_str(variant(body, node)?))
+    };
+    let shape = |pat: &Pat<'_>| {
+        let mut parts = Vec::new();
+        pat.walk_always(|node| parts.push(component(node)));
+        parts.into_iter().collect::<Option<Vec<_>>>()
+    };
     let mut proofs = vec![None; arms.len()];
-    let source = body.analysis.tcx.sess.source_map();
-    if !expr.span.from_expansion()
+    let source = tcx.sess.source_map();
+    let plain = !expr.span.from_expansion()
         && !body.analysis.has_macro(expr.span)
         && body.checked.expr_adjustments(subject).is_empty()
-        && let Ok(snippet) = source.span_to_snippet(expr.span)
-        && !tokenize(&snippet, FrontmatterAllowed::No)
-            .any(|token| token.kind == TokenKind::Pound)
+        && matches!(source.span_to_snippet(expr.span), Ok(snippet) if !tokenize(&snippet, FrontmatterAllowed::No)
+            .any(|token| token.kind == TokenKind::Pound));
+    let subject_ty = body.ty(subject);
+    for (index, arm) in arms
+        .iter()
+        .enumerate()
+        .filter(|(_, arm)| plain && arm.guard.is_some())
     {
-        coverage(body, body.ty(subject), arms, &mut proofs);
+        let Some(key) = shape(arm.pat) else {
+            continue;
+        };
+        let matches = |later: &&Arm<'_>| {
+            later.guard.is_none()
+                && alternatives(later.pat)
+                    .iter()
+                    .any(|option| shape(option).as_ref() == Some(&key))
+        };
+        let Some(later) = arms[index + 1..].iter().find(matches) else {
+            continue;
+        };
+        let identity = (
+            body.analysis.site(arm.span),
+            body.analysis.site(later.span),
+            &key,
+            subject_ty.to_string(),
+        );
+        proofs[index] = SourceProof::new(tcx, later.span, &identity);
+    }
+    if plain {
+        coverage(body, subject_ty, arms, &mut proofs);
     }
     for (index, proof) in proofs.into_iter().enumerate() {
         let arm = &arms[index];

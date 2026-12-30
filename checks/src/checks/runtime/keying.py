@@ -7,10 +7,11 @@ import std.result
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
 from pygit2 import Blob, GitError
+from std import runtime
 from std.codec import Toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
-from std.result import Err, Ok, Result, catching, collected
+from std.result import Err, Ok, Result, catching, collected, raised
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
@@ -77,7 +78,7 @@ def input_digest(entries: OrderedSequence[Input]) -> str:
 
 
 def file_hash(path: Path) -> str:
-    return file_content_digest(path)
+    return raised(file_content_digest(path) > runtime.run(core_limit=1))
 
 
 def tree_entry(path: Path) -> Input | None:

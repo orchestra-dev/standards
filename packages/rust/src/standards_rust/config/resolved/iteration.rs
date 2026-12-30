@@ -80,6 +80,16 @@ fn discarded_error<'tcx>(
         && integer_conversion(body, result.first()?).is_some()
     {
         Some(Loss::Integer)
+    } else if method.as_str() == "filter_map"
+        && let Some(conversion) = body.call(result.first()?)
+        && let Some(owner) = tcx.trait_of_assoc(conversion.def)
+        && tcx.is_diagnostic_item(sym::TryFrom, owner)
+        && let ty::Adt(_, args) = body.ty(result.first()?).kind()
+        && let ty::Adt(output, _) = args.type_at(0).kind()
+        && !body.analysis.external(output.did())
+        && matches!(body.ty(conversion.first()?).kind(), ty::Adt(input, _) if !body.analysis.external(input.did()))
+    {
+        None
     } else {
         Some(Loss::Failure)
     }
@@ -187,12 +197,66 @@ pub(crate) fn inspect<'tcx>(
     expr: &'tcx Expr<'tcx>,
     call: &Call<'tcx>,
 ) {
+    let tcx = body.analysis.tcx;
+    if body.analysis.mode == Mode::Inventory
+        && let Some(id) = call.def.as_local()
+        && matches!(
+            tcx.def_kind(id),
+            rustc_hir::def::DefKind::Fn | rustc_hir::def::DefKind::AssocFn
+        )
+        && matches!(body.ty(expr).kind(), ty::Adt(adt, _) if matches!(tcx.crate_name(adt.did().krate).as_str(), "alloc" | "std"))
+    {
+        let consumer =
+            if let Node::Expr(parent) = tcx.parent_hir_node(expr.hir_id) {
+                body.call(parent)
+            } else {
+                None
+            };
+        let iterates = matches!(consumer, Some(next)
+            if matches!(next.first(), Some(first) if first.hir_id == expr.hir_id)
+            && !next.def.is_local()
+            && matches!(tcx.crate_name(next.def.krate).as_str(), "core" | "alloc" | "std")
+            && matches!(tcx.opt_item_name(next.def), Some(name) if matches!(name.as_str(), "iter" | "into_iter")));
+        *body.analysis.iterated.entry(id).or_insert(true) &= iterates;
+    }
     if expr.span.from_expansion() {
         return;
     }
     let Some(method) = iterator(body, call) else {
         return;
     };
+    if body.analysis.mode == Mode::Inventory
+        && method.as_str() == "collect"
+        && matches!(
+            tcx.def_kind(body.owner),
+            rustc_hir::def::DefKind::Fn | rustc_hir::def::DefKind::AssocFn
+        )
+        && !tcx.effective_visibilities(()).is_exported(body.owner)
+        && tcx.hir_body_owned_by(body.owner).value.peel_blocks().hir_id
+            == expr.hir_id
+        && let ty::Adt(adt, _) = body.ty(expr).kind()
+        && matches!(tcx.crate_name(adt.did().krate).as_str(), "alloc" | "std")
+        && matches!(
+            tcx.item_name(adt.did()).as_str(),
+            "Vec"
+                | "VecDeque"
+                | "LinkedList"
+                | "BTreeMap"
+                | "BTreeSet"
+                | "HashSet"
+                | "HashMap"
+                | "BinaryHeap"
+        )
+    {
+        let _ = body.analysis.collections.insert(body.owner, expr.span);
+    }
+    if matches!(method.as_str(), "eq" | "ne" | "lt" | "le" | "gt" | "ge") {
+        body.analysis.record_unique(
+            (body.owner, expr.span),
+            "iterator-comparison",
+            Some(method.to_string()),
+        );
+    }
     match loss(body, expr, call, method) {
         Some(Loss::Integer) => body.record(expr.span, "filter-map-conversion", "An integer conversion drops every value that does not fit. Bound the input or collect a Result and propagate the error".into()),
         Some(Loss::Failure) => body.record(expr.span, "iterator-result-loss", "this iterator drops a Result error. Propagate the failure or match the errors that the search may skip".into()),

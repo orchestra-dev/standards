@@ -9,8 +9,19 @@ rule:
   kind: call_expression
   any:
     - pattern: $L.$M($R)
+      not:
+        any:
+          - has: { field: function, has: { field: value, matches: iterator } }
+          - has: { field: arguments, has: { matches: iterator } }
     - pattern: $L.cmp($R).$M()
     - pattern: $T::$M($P, $R)
 constraints:
   M: { regex: '^(is_)?(eq|ne|lt|le|gt|ge)$' }
   T: { regex: ^(PartialEq|PartialOrd|Ord)$ }
+utils:
+  iterator:
+    kind: call_expression
+    has:
+      field: function
+      kind: field_expression
+      has: { field: field, regex: '^(iter|iter_mut|into_iter|map|filter|filter_map|flat_map|flatten|copied|cloned|chain|zip|rev|take|skip|enumerate|step_by|scan|fuse|peekable|chunks|windows)$' }

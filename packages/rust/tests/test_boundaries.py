@@ -15,19 +15,19 @@ def test_tuples_count_nested_values_and_the_receiver(tmp_path: Path) -> None:
         tmp_path,
         source="""pub struct Point { pub x: u8, pub y: u8 }
 impl Point {
-    pub fn wide(&self, a: u8, b: (u8, (u8, u8))) {}
-    pub fn narrow(&self, a: u8, b: (u8, u8)) {}
+    pub fn wide(&self, a: u8, b: (u8, (u8, u8), u8, u8)) {}
+    pub fn narrow(&self, a: u8, b: (u8, u8, u8, u8)) {}
     pub fn named(&self, a: u8, b: Point, c: Point) {}
 }
-impl From<(u8,u8,u8,u8,u8)> for Point {
-    fn from(t: (u8,u8,u8,u8,u8)) -> Self { Self { x: t.0, y: t.1 } }
+impl From<(u8,u8,u8,u8,u8,u8,u8)> for Point {
+    fn from(t: (u8,u8,u8,u8,u8,u8,u8)) -> Self { Self { x: t.0, y: t.1 } }
 }
 """,
     )
     verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (("tuple-arguments", 3),)
     (finding,) = verdict.findings
-    assert "5 inputs" in finding.message
+    assert "7 inputs" in finding.message
 
 
 def test_complete_pairs_and_total_indexing(tmp_path: Path) -> None:
@@ -88,6 +88,16 @@ pub fn indices(a: &[u8; 3], i: usize, s: &[u8]) {
     it.next();
     let _ = it.copied().zip(a);
 }
+fn generic<K: enum_map::EnumArray<u8>>(map: &EnumMap<K, u8>, key: K) -> u8 {
+    map[key]
+}
+fn comparisons(a: &[u8], b: &[u8]) {
+    let _ = a.iter().zip(0u16..);
+    let _ = (1..=usize::MAX).zip(b);
+    let _ = a.iter().zip(b).all(|(x, y)| x == y);
+    let _ = a.iter().zip(b).position(|(x, y)| y != x);
+    let _ = a.iter().zip(b).all(|(x, _)| *x == 0);
+}
 """,
     )
     _ = (project / "Cargo.toml").write_text(
@@ -104,17 +114,15 @@ pub fn indices(a: &[u8; 3], i: usize, s: &[u8]) {
         ("construct-expr-index", 4),
         ("zip-pairs-by-position", 9),
         ("zip-pairs-by-position", 10),
-        ("zip-pairs-by-position", 12),
         ("zip-pairs-by-position", 14),
         ("zip-pairs-by-position", 16),
         ("zip-pairs-by-position", 19),
         ("zip-pairs-by-position", 25),
         ("construct-expr-index", 28),
-        ("construct-expr-index", 36),
-        ("construct-expr-index", 41),
         ("construct-expr-index", 45),
         ("construct-expr-index", 46),
         ("zip-pairs-by-position", 49),
         ("zip-pairs-by-position", 50),
         ("zip-pairs-by-position", 53),
+        ("zip-pairs-by-position", 63),
     )

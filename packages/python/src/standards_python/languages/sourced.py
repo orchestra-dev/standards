@@ -16,6 +16,7 @@ from checks.languages.judging import (
     readable_texts,
     told,
 )
+from librarian.core.python_bindings import MissingModule
 from librarian.core.symbol_kinds import SymbolKinds
 from librarian.shell.python_symbols import (
     MissingTypeStubsError,
@@ -34,7 +35,7 @@ from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
-lazy from librarian.core.python_bindings import ModuleSource
+lazy from librarian.core.python_bindings import ModuleLookup
 lazy from librarian.core.symbol_kinds import ReadModule
 lazy from std.collections import OrderedSet
 
@@ -163,27 +164,32 @@ def available(
     return FrozenOrderedSet(std_api.provided(requested, root=root, read=read))
 
 
-def source_with_stubs(name: str, *, read: ReadModule) -> ModuleSource | None:
-    source = read(name)
+def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
+    lookup = read(name)
+    source = lookup.source
     if (
         source is None
         or not name.startswith("google.protobuf.")
         or not name.endswith("_pb2")
         or source.file.suffix != ".py"
     ):
-        return source
+        return lookup
     namespace = source.file.parent.parent
     if namespace.name != "google":
-        return source
+        return lookup
     expected = (
         namespace.with_name("google-stubs")
         / "protobuf"
         / f"{source.file.stem}.pyi"
     )
-    stub = read(name.replace("google.", "google-stubs.", 1))
-    if stub is not None and stub.file == expected:
-        return replace(stub, module=source.module)
-    return source
+    match read(name.replace("google.", "google-stubs.", 1)):
+        case MissingModule():
+            return lookup
+        case stub if stub.source is not None and stub.source.file == expected:
+            aliased = replace(stub.source, module=source.module)
+            return replace(stub, source=aliased)
+        case _:
+            return lookup
 
 
 def project_index(root: Path) -> IndexSymbols:

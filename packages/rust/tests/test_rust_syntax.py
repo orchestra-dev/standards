@@ -93,7 +93,7 @@ def test_an_assert_over_an_inequality_fails_naming_assert_ne() -> None:
         """\
 fn f() {
     assert!(total != 3);
-    debug_assert!(f(a, b) != limit, "over {}", limit);
+    debug_assert!(f(a, b) != limit);
     std::assert!(&left != &right);
     proptest! { fn g(x: u8) { assert!(x != 0); } }
 }
@@ -128,6 +128,8 @@ fn f() {
     assert!(items.iter().all(|item| item != 0));
     assert!(!(left != right));
     assert!(ready, "left != right");
+    assert!(left != right, "secret");
+    const { assert!(1 != 2); }
     assert!(ready, "{}", left != right);
     core::panic!(left != right);
     other!(left != right);

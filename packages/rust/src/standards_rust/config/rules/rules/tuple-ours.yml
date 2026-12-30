@@ -2,10 +2,19 @@ id: tuple-ours
 language: rust
 severity: error
 message: "a tuple is a type or a value of ours here, which leaves its parts unnamed"
-note: "Name stored data with a struct or newtype. Keep tuples for match subjects and immediately destructured test rows. A pair can feed a standard map directly through iterator map and collect. For BTreeMap::from, use a literal array of distinct unit variants of one enum with derived equality and order, each paired with a named, non-generic value type. Check dynamic input for duplicate keys before collecting."
+note: "Name the parts of owned tuples in stored data and local signatures. Keep borrowed pairs, library trait signatures, matching, iterator adapters and direct map entries. Check duplicate keys before constructing a map."
 metadata:
   topic: types
 utils:
+  borrowed-pair:
+    all:
+      - has: { nthChild: 2 }
+      - not: { has: { nthChild: 3 } }
+      - has:
+          any:
+            - kind: reference_type
+            - kind: reference_expression
+              not: { regex: '^&raw\b' }
   typed-position:
     any:
       - inside: { stopBy: end, kind: field_declaration }
@@ -23,11 +32,26 @@ rule:
         - kind: tuple_type
         - has: { regex: "^,$" }
         - matches: typed-position
+        - not: { matches: borrowed-pair }
     - all:
         - kind: tuple_expression
         - not:
             any:
+              - matches: borrowed-pair
               - inside: { kind: match_expression, field: value }
+              - inside: { kind: let_condition, field: value }
+              - inside: { kind: let_declaration, field: value, has: { field: alternative, kind: block } }
+              - inside:
+                  kind: closure_expression
+                  field: body
+                  inside:
+                    kind: arguments
+                    inside:
+                      matches: adapter-call
+                      inside:
+                        kind: field_expression
+                        field: value
+                        inside: { matches: adapter-call }
               - all:
                   - matches: in-test
                   - inside:

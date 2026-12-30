@@ -9,5 +9,6 @@ rule:
   kind: macro_invocation
   has: { field: macro, regex: ^matches$ }
   any:
-    - regex: '^matches!\(\s*(?:[^(),=<>!&|+\-/%^]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*[=<>!&|+\-/%^]'
+    - not: { regex: '^matches!\(\s*&\s*(mut\s+)?\w+((\.|::)\w+)*\s*,' }
+      regex: '^matches!\(\s*(?:[^(),=<>!&|+\-/%^]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*[=<>!&|+\-/%^]'
     - has: { kind: boolean_literal, stopBy: end }

@@ -2,8 +2,18 @@ id: bool-position
 language: rust
 severity: error
 message: "`bool` is a type here, where it leaves the state it holds unnamed"
-note: "name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn has_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures."
+note: "Name stored choices with an enum. Keep scalar predicate results, library trait signatures and explicit type arguments in test assertions that exercise Boolean inputs."
 metadata:
   topic: types
 rule:
   matches: bool-data-type
+  not:
+    all:
+      - matches: in-test
+      - inside:
+          kind: token_tree
+          inside:
+            kind: macro_invocation
+            has: { field: macro, regex: '^((std|core)::)?assert_(eq|ne)$' }
+      - follows: { regex: '^<$' }
+      - precedes: { regex: '^>$', precedes: { kind: token_tree } }

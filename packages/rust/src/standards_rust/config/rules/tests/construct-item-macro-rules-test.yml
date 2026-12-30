@@ -1,5 +1,13 @@
 id: construct-item-macro-rules
 valid:
   - "fn double(value: u8) -> Option<u8> { value.checked_mul(2) }"
+  - "macro_rules! quantity { ($name:ident) => { #[derive(Clone)] pub struct $name(u8); impl Measure for $name {} }; }"
+  - "macro_rules! label { ($name:ident) => { stringify!($name) }; }"
+  - "macro_rules! generate { ($t:ty) => { impl Check for $t {} }; }"
+  - "macro_rules! store { ($t:ty) => { impl<const LO: u8, const HI: u8> Row<$t, LO, HI> {} }; }"
+  - "macro_rules! impls { ($($name:ident),*) => { $(impl A for $name {} )* }; }"
 invalid:
   - "macro_rules! double { ($x:expr) => { $x * 2 }; }"
+  - "macro_rules! mixed { () => { struct A; }; ($x:expr) => { $x + 1 }; }"
+  - "macro_rules! mixed { () => { struct X; fn extra() {} }; }"
+  - "macro_rules! mixed { () => { struct S; const X: u8 = 1; }; }"

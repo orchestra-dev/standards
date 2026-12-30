@@ -1,6 +1,6 @@
 use rustc_ast::LitKind;
 use rustc_hir::{
-    Expr, ExprKind,
+    Expr, ExprKind, MatchSource, Node, PatKind, StmtKind, UnOp,
     def::{DefKind, Res},
 };
 use rustc_middle::ty::{self, Ty, TyCtxt};
@@ -8,50 +8,15 @@ use rustc_span::{Symbol, sym};
 
 use crate::analysis::{Body, Call};
 
-fn derived_key<'tcx>(tcx: TyCtxt<'tcx>, map: Ty<'tcx>, key: Ty<'tcx>) -> bool {
+fn enum_key<'tcx>(tcx: TyCtxt<'tcx>, map: Ty<'tcx>, key: Ty<'tcx>) -> bool {
     let ty::Adt(container, args) = map.peel_refs().kind() else {
         return false;
     };
     let id = container.did();
-    if id.is_local()
-        || tcx.crate_name(id.krate).as_str() != "enum_map"
-        || tcx.item_name(id).as_str() != "EnumMap"
-        || args.types().next() != Some(key)
-    {
-        return false;
-    }
-    tcx.traits(id.krate).iter().copied().any(|item| {
-        tcx.item_name(item).as_str() == "Enum" && total_key(tcx, item, key)
-    })
-}
-
-fn total_key<'tcx>(
-    tcx: TyCtxt<'tcx>,
-    item: rustc_span::def_id::DefId,
-    key: Ty<'tcx>,
-) -> bool {
-    if matches!(key.kind(), ty::Uint(ty::UintTy::U8) | ty::Bool) {
-        return true;
-    }
-    let ty::Adt(adt, args) = key.kind() else {
-        return false;
-    };
-    if !args.is_empty() || adt.is_union() {
-        return false;
-    }
-    let mut derived = false;
-    tcx.for_each_relevant_impl(item, key, |implementation| {
-        derived |= tcx.is_automatically_derived(implementation)
-            && tcx
-                .type_of(implementation)
-                .instantiate_identity()
-                .skip_norm_wip()
-                == key;
-    });
-    derived
-        && adt.all_fields().all(|field| {
-            total_key(tcx, item, field.ty(tcx, *args).skip_norm_wip())
-        })
+    !id.is_local()
+        && tcx.crate_name(id.krate).as_str() == "enum_map"
+        && tcx.item_name(id).as_str() == "EnumMap"
+        && args.types().next() == Some(key)
 }
 
 fn constant_index(
@@ -83,7 +48,7 @@ pub(crate) fn index(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
     if let ExprKind::Index(container, key, _) = expr.kind
         && !expr.span.from_expansion()
         && constant_index(body, container, key) != Some(true)
-        && !derived_key(body.analysis.tcx, body.ty(container), body.ty(key))
+        && !enum_key(body.analysis.tcx, body.ty(container), body.ty(key))
     {
         body.record(expr.span, "construct-expr-index", "this lookup can panic. Use get for partial access or an EnumMap with a total key".into());
     }
@@ -163,6 +128,443 @@ fn starts_at_zero(expr: &Expr<'_>) -> bool {
     matches!(expr.kind, ExprKind::Struct(_, [field], _) if matches!(field.expr.kind, ExprKind::Lit(literal) if matches!(literal.node, LitKind::Int(value, _) if value.get() == 0)))
 }
 
+fn slot_write<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    left: &'tcx Expr<'tcx>,
+) -> Option<()> {
+    let tcx = body.analysis.tcx;
+    let slots = body.call(left)?;
+    if !standard(tcx, &slots) || tcx.item_name(slots.def).as_str() != "iter_mut"
+    {
+        return None;
+    }
+    let Node::Expr(input) = tcx.parent_hir_node(expr.hir_id) else {
+        return None;
+    };
+    let Node::Expr(outer) = tcx.parent_hir_node(input.hir_id) else {
+        return None;
+    };
+    let ExprKind::Match(_, [arm], MatchSource::ForLoopDesugar) = outer.kind
+    else {
+        return None;
+    };
+    let ExprKind::Loop(desugared, ..) = arm.body.kind else {
+        return None;
+    };
+    let [advance] = desugared.stmts else {
+        return None;
+    };
+    let StmtKind::Expr(next) = advance.kind else {
+        return None;
+    };
+    let ExprKind::Match(_, [_, step], MatchSource::ForLoopDesugar) = next.kind
+    else {
+        return None;
+    };
+    let PatKind::Struct(_, [pair], _) = step.pat.kind else {
+        return None;
+    };
+    let PatKind::Tuple([first, _], _) = pair.pat.kind else {
+        return None;
+    };
+    let PatKind::Binding(_, slot, _, None) = first.kind else {
+        return None;
+    };
+    let ExprKind::Block(block, _) = step.body.kind else {
+        return None;
+    };
+    let write = match (block.stmts, block.expr) {
+        ([statement], None) => match statement.kind {
+            StmtKind::Semi(value) | StmtKind::Expr(value) => value,
+            StmtKind::Let(_) | StmtKind::Item(_) => return None,
+        },
+        ([], Some(value)) => value,
+        _ => return None,
+    };
+    let (ExprKind::Assign(place, _, _) | ExprKind::AssignOp(_, place, _)) =
+        write.kind
+    else {
+        return None;
+    };
+    let ExprKind::Unary(UnOp::Deref, binding) = place.kind else {
+        return None;
+    };
+    if body.immutable_local(binding) == Some(slot) {
+        Some(())
+    } else {
+        None
+    }
+}
+
+fn same_place<'tcx>(
+    body: &Body<'_, 'tcx>,
+    left: &'tcx Expr<'tcx>,
+    right: &'tcx Expr<'tcx>,
+) -> bool {
+    let a = left.peel_borrows();
+    let b = right.peel_borrows();
+    if let (ExprKind::Field(x, f), ExprKind::Field(y, g)) = (a.kind, b.kind) {
+        return f.name == g.name && same_place(body, x, y);
+    }
+    !matches!(body.ty(a).kind(), ty::Ref(_, _, rustc_hir::Mutability::Mut))
+        && body
+            .immutable_local(a)
+            .is_some_and(|id| body.immutable_local(b) == Some(id))
+}
+
+fn length_of<'tcx>(
+    body: &Body<'_, 'tcx>,
+    value: &'tcx Expr<'tcx>,
+) -> Option<&'tcx Expr<'tcx>> {
+    let tcx = body.analysis.tcx;
+    let call = body.call(value.peel_borrows())?;
+    let source = call.receiver?;
+    let ty = body.ty(source).peel_refs();
+    if standard(tcx, &call)
+        && tcx.item_name(call.def) == sym::len
+        && (matches!(ty.kind(), ty::Array(..) | ty::Slice(_))
+            || matches!(ty.kind(), ty::Adt(adt, _) if tcx.is_diagnostic_item(sym::Vec, adt.did())))
+    {
+        Some(source)
+    } else {
+        None
+    }
+}
+
+fn asserted_lengths<'tcx>(
+    body: &Body<'_, 'tcx>,
+    statement: &'tcx rustc_hir::Stmt<'tcx>,
+) -> Option<[&'tcx Expr<'tcx>; 2]> {
+    let (StmtKind::Expr(value) | StmtKind::Semi(value)) = statement.kind else {
+        return None;
+    };
+    let check = value.peel_drop_temps().peel_blocks();
+    let def = check.span.ctxt().outer_expn_data().macro_def_id?;
+    if !body
+        .analysis
+        .tcx
+        .is_diagnostic_item(Symbol::intern("assert_eq_macro"), def)
+    {
+        return None;
+    }
+    let ExprKind::Match(subject, ..) = check.kind else {
+        return None;
+    };
+    let ExprKind::Tup([a, b]) = subject.kind else {
+        return None;
+    };
+    Some([length_of(body, a)?, length_of(body, b)?])
+}
+
+fn checked_pair<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    left: &'tcx Expr<'tcx>,
+    right: &'tcx Expr<'tcx>,
+) -> bool {
+    let compares = |[x, y]: [&'tcx Expr<'tcx>; 2]| {
+        (same_place(body, left, x) && same_place(body, right, y))
+            || (same_place(body, left, y) && same_place(body, right, x))
+    };
+    let mut child = expr.hir_id;
+    for (id, node) in body.analysis.tcx.hir_parent_iter(child) {
+        if let Node::Expr(parent) = node
+            && let ExprKind::If(condition, yes, _) = parent.kind
+            && yes.hir_id == child
+            && let ExprKind::Binary(op, a, b) = condition.peel_drop_temps().kind
+            && op.node == rustc_hir::BinOpKind::Eq
+            && let (Some(x), Some(y)) = (length_of(body, a), length_of(body, b))
+            && compares([x, y])
+        {
+            return true;
+        }
+        if let Node::Block(block) = node
+            && let before = block
+                .stmts
+                .iter()
+                .position(|stmt| stmt.hir_id == child)
+                .unwrap_or(block.stmts.len())
+            && before > 0
+        {
+            return block.stmts[..before]
+                .iter()
+                .rev()
+                .map_while(|stmt| asserted_lengths(body, stmt))
+                .any(compares);
+        }
+        if matches!(
+            node,
+            Node::Item(_)
+                | Node::ImplItem(_)
+                | Node::Expr(Expr {
+                    kind: ExprKind::Loop(..) | ExprKind::Closure(..),
+                    ..
+                })
+        ) {
+            break;
+        }
+        child = id;
+    }
+    false
+}
+
+fn successful_value<'tcx>(
+    body: &Body<'_, 'tcx>,
+    value: &'tcx Expr<'tcx>,
+) -> &'tcx Expr<'tcx> {
+    let current = body.initialized(value);
+    if let ExprKind::Match(branch, _, MatchSource::TryDesugar(_)) = current.kind
+        && let ExprKind::Call(_, [operand]) = branch.kind
+    {
+        successful_value(body, operand)
+    } else if let Some(call) = body.call(current)
+        && standard(body.analysis.tcx, &call)
+        && matches!(
+            body.analysis.tcx.item_name(call.def).as_str(),
+            "ok_or" | "ok_or_else" | "expect" | "unwrap"
+        )
+        && let Some(source) = call.receiver
+    {
+        successful_value(body, source)
+    } else if let Some(call) = body.call(current)
+        && call.inherent(
+            body.analysis.tcx,
+            sym::Option,
+            Symbol::intern("and_then"),
+        )
+        && let [argument] = call.args
+        && let ExprKind::Closure(closure) = argument.kind
+    {
+        crate::enums::grouped(body.analysis.tcx.hir_body(closure.body).value)
+    } else {
+        current
+    }
+}
+
+fn prefix_count<'tcx>(
+    body: &Body<'_, 'tcx>,
+    input: &'tcx Expr<'tcx>,
+) -> Option<&'tcx Expr<'tcx>> {
+    let tcx = body.analysis.tcx;
+    let mut source = input;
+    let mut width = None;
+    if let Some(id) = body.immutable_local(input)
+        && let Node::Pat(tuple) = tcx.parent_hir_node(id)
+        && let PatKind::Tuple([first, _], _) = tuple.kind
+        && first.hir_id == id
+        && let Node::LetStmt(local) = tcx.parent_hir_node(tuple.hir_id)
+        && let Some(split) = body.call(local.init?)
+        && standard(tcx, &split)
+        && tcx.item_name(split.def).as_str() == "as_chunks"
+        && let ty::Slice(item) = body.ty(input).peel_refs().kind()
+        && let ty::Array(_, size) = item.kind()
+    {
+        width = Some(size.try_to_target_usize(tcx)?);
+        source = split.receiver?;
+    }
+    let get = body.call(successful_value(body, source))?;
+    if !standard(tcx, &get) || tcx.item_name(get.def).as_str() != "get" {
+        return None;
+    }
+    let [argument] = get.args else { return None };
+    let original = if let Some(clone) = body.call(argument)
+        && standard(tcx, &clone)
+        && tcx.item_name(clone.def) == sym::clone
+    {
+        clone.receiver?
+    } else {
+        argument
+    };
+    let range = body.initialized(original);
+    let ty::Adt(adt, _) = body.ty(range).kind() else {
+        return None;
+    };
+    let ExprKind::Struct(_, fields, _) = range.kind else {
+        return None;
+    };
+    let end = if let [end] = fields
+        && Some(adt.did()) == tcx.lang_items().range_to_struct()
+    {
+        end.expr
+    } else if let [start, end] = fields
+        && Some(adt.did()) == tcx.lang_items().range_struct()
+        && let Some(add) = body.call(successful_value(body, end.expr))
+        && standard(tcx, &add)
+        && tcx.item_name(add.def).as_str() == "checked_add"
+        && same_place(body, start.expr, add.receiver?)
+    {
+        add.args.first()?
+    } else {
+        return None;
+    };
+    let Some(size) = width else { return Some(end) };
+    let multiply = body.call(successful_value(body, end))?;
+    let [factor] = multiply.args else { return None };
+    if standard(tcx, &multiply)
+        && matches!(
+            tcx.item_name(multiply.def).as_str(),
+            "checked_mul" | "saturating_mul"
+        )
+        && let ExprKind::Lit(literal) = factor.kind
+        && let LitKind::Int(value, _) = literal.node
+        && value.get() == u128::from(size)
+    {
+        return multiply.receiver;
+    }
+    None
+}
+
+fn aligned<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    mut a: &'tcx Expr<'tcx>,
+    b: &'tcx Expr<'tcx>,
+) -> bool {
+    while let Some(call) = body.call(a)
+        && let Some([first, _]) = sides(body.analysis.tcx, &call)
+    {
+        a = first;
+    }
+    let left = sequence(body, a);
+    let right = sequence(body, b);
+    if checked_pair(body, expr, left, right) {
+        return true;
+    }
+    let left_count = prefix_count(body, left);
+    let right_count = prefix_count(body, right);
+    let counted = |count, other| {
+        length_of(body, count)
+            .is_some_and(|source| same_place(body, source, other))
+    };
+    if left_count.is_some_and(|n| counted(n, right))
+        || right_count.is_some_and(|n| counted(n, left))
+    {
+        return true;
+    }
+    let (Some(first), Some(second)) = (left_count, right_count) else {
+        return false;
+    };
+    same_place(body, first, second)
+        || length_of(body, first).is_some_and(|source| counted(second, source))
+}
+
+fn bounded_read<'tcx>(
+    body: &Body<'_, 'tcx>,
+    input: &'tcx Expr<'tcx>,
+    other: &'tcx Expr<'tcx>,
+) -> Option<()> {
+    let tcx = body.analysis.tcx;
+    let mut source = body.initialized(input);
+    if let ty::Ref(_, inner, rustc_hir::Mutability::Mut) =
+        body.ty(source).kind()
+        && let ty::Adt(adt, _) = inner.kind()
+        && tcx.is_diagnostic_item(Symbol::intern("SliceIter"), adt.did())
+    {
+        return Some(());
+    }
+    let mut call = body.call(source)?;
+    while let Some(method) = crate::analysis::iterator(body, &call) {
+        source = match method.as_str() {
+            "chain" => call.args.first()?,
+            "collect" | "copied" | "cloned" => call.receiver?,
+            "take" => break,
+            _ => return None,
+        };
+        call = body.call(source)?;
+    }
+    if matches!(
+        tcx.get_diagnostic_name(call.def)
+            .as_ref()
+            .map(Symbol::as_str),
+        Some("iter_repeat" | "iter_repeat_with")
+    ) || crate::analysis::iterator(body, &call)
+        == Some(Symbol::intern("take"))
+        && same_place(
+            body,
+            length_of(body, call.args.first()?)?,
+            sequence(body, other),
+        )
+    {
+        Some(())
+    } else {
+        None
+    }
+}
+
+fn consumer<'tcx>(
+    body: &Body<'_, 'tcx>,
+    value: &'tcx Expr<'tcx>,
+) -> Option<(&'tcx Expr<'tcx>, Symbol, &'tcx [Expr<'tcx>])> {
+    let Node::Expr(next) = body.analysis.tcx.parent_hir_node(value.hir_id)
+    else {
+        return None;
+    };
+    let call = body.call(next)?;
+    let method = crate::analysis::iterator(body, &call)?;
+    if call.receiver?.hir_id == value.hir_id {
+        Some((next, method, call.args))
+    } else {
+        None
+    }
+}
+
+struct Reads(Vec<rustc_hir::HirId>);
+
+impl<'v> rustc_hir::intravisit::Visitor<'v> for Reads {
+    fn visit_expr(&mut self, expr: &'v Expr<'v>) {
+        if let ExprKind::Path(rustc_hir::QPath::Resolved(_, path)) = expr.kind
+            && let Res::Local(id) = path.res
+        {
+            self.0.push(id);
+        }
+        rustc_hir::intravisit::walk_expr(self, expr);
+    }
+}
+
+fn comparison<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+) -> Option<()> {
+    let tcx = body.analysis.tcx;
+    let (next, operation, inputs) = consumer(body, expr)?;
+    let numbered = operation.as_str() == "enumerate";
+    let (_, method, args) = if numbered {
+        consumer(body, next)?
+    } else {
+        (next, operation, inputs)
+    };
+    if !matches!(method.as_str(), "all" | "any" | "position" | "rposition") {
+        return None;
+    }
+    let ExprKind::Closure(closure) = args.first()?.kind else {
+        return None;
+    };
+    let callback = tcx.hir_body(closure.body);
+    let pat = callback.params.first()?.pat;
+    let pair = if !numbered {
+        pat
+    } else if let PatKind::Tuple([_, nested], _) = pat.kind {
+        nested
+    } else {
+        return None;
+    };
+    let PatKind::Tuple([first, second], _) = pair.kind else {
+        return None;
+    };
+    let mut reads = Reads(Vec::new());
+    rustc_hir::intravisit::Visitor::visit_expr(&mut reads, callback.value);
+    if [first, second].iter().all(|part| {
+        let mut used = false;
+        part.each_binding(|_, id, _, _| used |= reads.0.contains(&id));
+        used
+    }) {
+        Some(())
+    } else {
+        None
+    }
+}
+
 pub(crate) fn pairing<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
@@ -189,5 +591,30 @@ pub(crate) fn pairing<'tcx>(
             body.record(expr.span, "narrow-zip-counter", "An open-ended counter can overflow before zip stops. Enumerate the sequence and check each index conversion".into());
         }
     }
-    body.record(expr.span, "zip-pairs-by-position", "zip stops at the shorter input. Store related values together or pair arrays of the same length".into());
+    if slot_write(body, expr, left).is_some()
+        || aligned(body, expr, left, right)
+        || bounded_read(body, left, right).is_some()
+        || bounded_read(body, right, left).is_some()
+        || comparison(body, expr).is_some()
+    {
+        return;
+    }
+    for counter in [left, right] {
+        let ty::Adt(range, args) = body.ty(counter).kind() else {
+            continue;
+        };
+        let items = tcx.lang_items();
+        if [
+            items.range_from_struct(),
+            items.range_struct(),
+            items.range_inclusive_struct(),
+        ]
+        .contains(&Some(range.did()))
+            && args.type_at(0).is_integral()
+            && matches!(counter.kind, ExprKind::Struct(..) | ExprKind::Call(..))
+        {
+            return;
+        }
+    }
+    body.record(expr.span, "zip-pairs-by-position", "zip stops at the shorter input. Check both lengths before pairing, take matching slices or store related values together".into());
 }

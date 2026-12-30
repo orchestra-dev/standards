@@ -1,7 +1,13 @@
 use std::collections::HashMap;
 
-use rustc_hir::{BindingMode, Expr, ExprKind, Node, PatKind, def::Res};
-use rustc_middle::ty::{self, TypeVisitableExt};
+use rustc_hir::{
+    Expr, ExprKind,
+    def::{DefKind, Res},
+};
+use rustc_middle::ty::{
+    self,
+    adjustment::{Adjust, DerefAdjustKind},
+};
 use rustc_span::{Symbol, def_id::DefId, sym};
 
 use serde::Serialize;
@@ -124,31 +130,48 @@ fn copied_field<'tcx>(
     let (Some(receiver), [fallback]) = (call.receiver, call.args) else {
         return None;
     };
-    let ExprKind::Field(base, _) = fallback.kind else {
-        return None;
-    };
-    let ExprKind::Path(path) = &base.kind else {
-        return None;
-    };
-    let Res::Local(binding) = body.checked.qpath_res(path, base.hir_id) else {
-        return None;
-    };
-    let Node::Pat(pattern) = tcx.hir_node(binding) else {
-        return None;
-    };
-    if !matches!(
-        pattern.kind,
-        PatKind::Binding(BindingMode::NONE, _, _, None)
-    ) || pattern.span.from_expansion()
-        || !call.inherent(tcx, sym::Option, Symbol::intern("unwrap_or"))
-        || [expr, receiver, fallback, base].iter().any(|part| {
-            part.span.from_expansion()
-                || !body.checked.expr_adjustments(part).is_empty()
-        })
+    let name = Symbol::intern("unwrap_or");
+    if !(call.inherent(tcx, sym::Option, name)
+        || call.inherent(tcx, sym::Result, name))
+        || body.analysis.has_macro(expr.span)
+        || receiver.span.from_expansion()
     {
         return None;
     }
-    destination(body, expr, fallback, base)
+    let field = fallback.peel_borrows();
+    let ExprKind::Field(base, _) = field.kind else {
+        return None;
+    };
+    let mut place = fallback;
+    loop {
+        if place.span.from_expansion()
+            || body.checked.expr_adjustments(place).iter().any(|step| {
+                matches!(
+                    step.kind,
+                    Adjust::Deref(DerefAdjustKind::Overloaded(_))
+                ) && !matches!(body.ty(place).peel_refs().kind(), ty::Adt(def, _) if tcx.is_diagnostic_item(sym::Vec, def.did()) || tcx.is_diagnostic_item(sym::String, def.did()))
+            })
+        {
+            return None;
+        }
+        if let ExprKind::Field(inner, _) | ExprKind::AddrOf(_, _, inner) =
+            place.kind
+        {
+            place = inner;
+            continue;
+        }
+        if let ExprKind::Path(ref path) = place.kind
+            && matches!(
+                body.checked.qpath_res(path, place.hir_id),
+                Res::Local(_)
+                    | Res::Def(DefKind::Const | DefKind::AssocConst, _)
+            )
+        {
+            break;
+        }
+        return None;
+    }
+    destination(body, expr, field, base)
 }
 
 fn destination<'tcx>(
@@ -158,46 +181,35 @@ fn destination<'tcx>(
     base: &'tcx Expr<'tcx>,
 ) -> Option<SourceProof> {
     let tcx = body.analysis.tcx;
-    let mut parents = tcx.hir_parent_iter(expr.hir_id);
-    let (_, Node::ExprField(field)) = parents.next()? else {
-        return None;
-    };
-    let (_, Node::Expr(record)) = parents.next()? else {
-        return None;
-    };
-    let record_ty = body.ty(record);
-    let ty::Adt(def, args) = *record_ty.kind() else {
-        return None;
-    };
-    if !def.is_struct()
-        || def.non_enum_variant().ctor.is_some()
-        || record_ty != body.ty(base)
-        || record_ty.has_param()
-        || record_ty.has_aliases()
-        || !matches!(record.kind, ExprKind::Struct(..))
-        || record.span.from_expansion()
-        || field.span.from_expansion()
-        || field.expr.hir_id != expr.hir_id
-        || !tcx.type_is_copy_modulo_regions(
-            ty::TypingEnv::non_body_analysis(tcx, body.owner),
-            body.ty(fallback),
+    let record = body.ty(base).peel_refs();
+    let label = || {
+        SourceProof::new(
+            tcx,
+            expr.span,
+            &(record.to_string(), body.ty(fallback).to_string()),
         )
-    {
-        return None;
+    };
+    let ty::Adt(def, args) = *record.kind() else {
+        return label();
+    };
+    if !def.is_struct() || !def.did().is_local() {
+        return label();
     }
-    let fields = &def.non_enum_variant().fields;
-    let read = &fields[body.checked.opt_field_index(fallback.hir_id)?];
-    let written = &fields[body.checked.opt_field_index(field.hir_id)?];
-    if read.did != written.did || body.analysis.has_macro(expr.span) {
-        return None;
-    }
+    let read = &def.non_enum_variant().fields
+        [body.checked.opt_field_index(fallback.hir_id)?];
     let mut seen = HashMap::new();
     let identity = Initializer {
         record: declaration(body.analysis, def.did())?,
-        arguments: arguments(body.analysis, args, &mut seen)?,
+        arguments: match arguments(body.analysis, args, &mut seen) {
+            Some(types) => types,
+            None => vec![Shape::Primitive(record.to_string())],
+        },
         field: Field {
-            declaration: declaration(body.analysis, written.did)?,
-            value: shape(body.analysis, body.ty(fallback), &mut seen)?,
+            declaration: declaration(body.analysis, read.did)?,
+            value: match shape(body.analysis, body.ty(fallback), &mut seen) {
+                Some(ty) => ty,
+                None => Shape::Primitive(body.ty(fallback).to_string()),
+            },
         },
     };
     SourceProof::new(tcx, expr.span, &identity)

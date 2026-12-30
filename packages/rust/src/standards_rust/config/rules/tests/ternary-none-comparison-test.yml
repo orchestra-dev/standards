@@ -3,6 +3,8 @@ valid:
   - "fn label(name: Option<Name>) -> Label { match name { Some(name) => Label::Named(name), None => Label::Anonymous } }"
   - "fn warn(entry: Option<Entry>) { if entry.is_none() { report_missing(); } }"
   - "fn retry(attempts: u8, limit: u8) -> Retry { if attempts < limit { Retry::Again } else { Retry::Stop } }"
-invalid:
   - "fn label(name: Option<Name>) -> Label { if name.is_none() { Label::Anonymous } else { Label::Known } }"
   - "fn state(reply: Result<Reply, Lost>) -> State { if reply.is_ok() { State::Live } else { State::Down } }"
+invalid:
+  - "fn get(v: Option<X>) { if v.is_some() { use_it(v.unwrap()); } else { missing(); } }"
+  - "fn get() { if self.v.is_none() { missing(); } else { take(self.v?); } }"

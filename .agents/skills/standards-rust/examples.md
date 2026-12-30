@@ -196,20 +196,6 @@ Passes:
 fn reference(provider: &Provider) -> u8 { match provider { &Provider::Claude => 1, &Provider::Codex => 2 } }
 ```
 
-## `state-clone`
-
-Fails:
-
-```rust
-#[derive(Debug, Clone)] struct Session { turns: Turns } impl Session { fn on(&mut self, turn: Turn) { self.turns = self.turns.with(turn); } }
-```
-
-Passes:
-
-```rust
-#[derive(Debug, Clone)] struct Host { name: Name } impl Host { fn renamed(self, name: Name) -> Self { Self { name, ..self } } }
-```
-
 ## `bool-bound`
 
 Fails:
@@ -229,7 +215,7 @@ fn is_ready(n: u8) -> bool { n > 1 }
 Fails:
 
 ```rust
-async fn drive(inbox: Inbox) -> Outcome { loop { match inbox.recv().await { Some(msg) => handle(msg), None => break } } }
+fn first(rows: &[Row]) { for row in rows { if row.live() { break; } } }
 ```
 
 Passes:
@@ -355,7 +341,7 @@ fn bind(sockets: &Sockets, first: u16, last: u16) { for port in RangeInclusive::
 Fails:
 
 ```rust
-async fn drain(mut rx: Inbox, open: Gate) { while let Some(job) = rx.recv().await && open.is_open() { job.run(); } }
+fn walk() { while let Some(x) = iter.next() { visit(x); } }
 ```
 
 Passes:
@@ -462,26 +448,12 @@ Passes:
 fn visit(index: &Index, key: Key) -> Visit { match index.get(&key) { Some(entry) => Visit::Hit(entry.label()), None => Visit::Miss(key) } }
 ```
 
-## `guard`
-
-Fails:
-
-```rust
-fn admit(open: Option<Open>) -> Result<Hello, Refusal> { match open { Some(Open::Hello(hello)) if !hello.anonymous() => Err(Refusal::WrongToken), Some(_) | None => Err(Refusal::NoHello) } }
-```
-
-Passes:
-
-```rust
-fn admit(open: Option<Open>, token: AuthToken) -> Result<Hello, Refusal> { match open { Some(Open::Hello(hello)) if hello.token == token => Ok(hello), Some(Open::Hello(_)) => Err(Refusal::WrongToken), Some(Open::Subscribe(_)) | None => Err(Refusal::NoHello) } }
-```
-
 ## `guard-bound`
 
 Fails:
 
 ```rust
-fn pick(x: Item, a: Seq, b: Seq) -> Label { match x { _ if a == b => Label::Same, _ => Label::Other } }
+fn f(v: Option<u8>, k: u8) -> u8 { match v { Some(x) if x == k => 1, Some(y) if k == 3 => 2, _ => 0 } }
 ```
 
 Passes:
@@ -537,7 +509,7 @@ fn write(item: Option<Item>) -> Label { match item { Some(item) if matches!(item
 Fails:
 
 ```rust
-fn grade(score: u8, pass: u8, merit: u8) -> Grade { if score >= merit { Grade::Merit } else if score >= pass { Grade::Pass } else { Grade::Fail } }
+fn pick() { if x == State::A {} else if x == State::B {} }
 ```
 
 Passes:
@@ -691,7 +663,7 @@ fn tuple(value: (u8, u8, u8)) -> u8 { let (first, ..) = value; first }
 Fails:
 
 ```rust
-fn label(name: Option<Name>) -> Label { if name.is_none() { Label::Anonymous } else { Label::Known } }
+fn get(v: Option<X>) { if v.is_some() { use_it(v.unwrap()); } else { missing(); } }
 ```
 
 Passes:
@@ -733,7 +705,7 @@ fn start(rx: Inbox) { let _ = tokio::spawn(async move { work(rx).await }); }
 Fails:
 
 ```rust
-fn on_open(tx: Sender) -> Callback { Closure::new(move |event| { let _ = tx.send(Msg::Open(event)); }) }
+fn listed_call() -> External { let build = |reply| Msg::Value { reply }; ask(build) }
 ```
 
 Passes:
@@ -754,20 +726,6 @@ Passes:
 
 ```rust
 fn names(hosts: &[Host]) -> Vec<Name> { hosts.iter().map(|host| host.name()).collect() }
-```
-
-## `closure-method`
-
-Fails:
-
-```rust
-async fn arm(link: Link, state: LinkState) { link.update(|s| s.state = state).await; }
-```
-
-Passes:
-
-```rust
-fn last_seen(events: &[Event], seq: HostSeq) -> Option<&Event> { events.iter().rfind(|e| e.seq == seq) }
 ```
 
 ## `closure-param`
@@ -1170,26 +1128,12 @@ Passes:
 fn borrow(value: &Code) -> &u8 { &value.0 }
 ```
 
-## `construct-expr-unary-deref`
-
-Fails:
-
-```rust
-fn first(port: &u16) -> u16 { *port }
-```
-
-Passes:
-
-```rust
-fn neg(value: i8) -> Option<i8> { value.checked_neg() }
-```
-
 ## `construct-generics-assoc-binding`
 
 Fails:
 
 ```rust
-fn total(values: impl Iterator<Item = u8>) -> u8 { values.fold(0, u8::wrapping_add) }
+fn render(view: impl View<Output = Pix>) {}
 ```
 
 Passes:
@@ -1273,7 +1217,7 @@ enum Mode { Active, Idle }
 Fails:
 
 ```rust
-impl Iterator for Ports { type Item = u16; fn next(&mut self) -> Option<u16> { self.inner.next() } }
+trait Read { type Output; } impl Read for Row { type Output = u8; }
 ```
 
 Passes:
@@ -1343,8 +1287,7 @@ impl Display for Code { fn fmt(&self, f: &mut Formatter) -> fmt::Result { write!
 Fails:
 
 ```rust
-type SpriteSet = Bounded<u8, 0, LAST_SET>;
-type TileSet = Bounded<u8, 0, LAST_SET>;
+pub type Result<T> = std::result::Result<T, Error>;
 ```
 
 Passes:
@@ -1387,7 +1330,7 @@ fn apply(values: &[u8], step: impl Fn(u8) -> u8) -> Vec<u8> { values.iter().copi
 Fails:
 
 ```rust
-fn ports(first: u16, last: u16) -> impl Iterator<Item = u16> { RangeInclusive::new(first, last) }
+fn shape() -> impl Shape { Circle }
 ```
 
 Passes:
@@ -1401,7 +1344,7 @@ async fn ask(build: impl FnOnce(Reply) -> Request) -> Answer { send(build).await
 Fails:
 
 ```rust
-fn names(hosts: &[Host]) -> Vec<Name> { let names: Vec<_> = hosts.iter().map(Host::name).collect(); names }
+fn row() { let row: _ = next(); }
 ```
 
 Passes:
@@ -1415,7 +1358,7 @@ fn names(hosts: &[Host]) -> Vec<Name> { let names: Vec<Name> = hosts.iter().map(
 Fails:
 
 ```rust
-fn first(ports: Ports) -> Option<<Ports as IntoIterator>::Item> { ports.into_iter().next() }
+fn first<T: Iterator>(items: T) -> <T as Iterator>::Item { todo!() }
 ```
 
 Passes:
@@ -1471,7 +1414,7 @@ fn fresh(seen: Seq, head: Seq) -> Freshness { match seen.cmp(&head) { Ordering::
 Fails:
 
 ```rust
-impl Display for Guard { fn fmt(&self, f: &mut Formatter) -> fmt::Result { f.write_str("guard") } }
+trait Render { fn show(&self); } impl Render for Text { fn show(&self) {} }
 ```
 
 Passes:
@@ -1485,7 +1428,7 @@ impl Drop for Guard { fn drop(&mut self) { let _ = self.child.start_kill(); } }
 Fails:
 
 ```rust
-impl Handle { async fn ask<T>(&self, build: impl FnOnce(oneshot::Sender<T>) -> Msg) -> Result<T, Stopped> { self.send(build).await } }
+fn show(value: &impl Display) -> Label { Label::from(value.to_string()) }
 ```
 
 Passes:
@@ -1655,7 +1598,7 @@ Passes:
 Fails:
 
 ```rust
-struct Packet { bytes: Box<[u8]> }
+struct View<'a> { bytes: &'a mut [u8] }
 ```
 
 Passes:
@@ -1711,7 +1654,7 @@ struct HeldDoor { phase: Phase, hold: Frames } fn held(rows: &[Row]) -> Vec<Held
 Fails:
 
 ```rust
-fn copy<T: Clone>(value: &T) -> T { value.clone() }
+struct Tagged<T = u8> { value: T }
 ```
 
 Passes:
@@ -2047,7 +1990,7 @@ fn immediate(events: &mut tokio::sync::mpsc::Receiver<Event>) -> Option<Event> {
 Fails:
 
 ```rust
-fn buffer(fill: u8) -> [u8; 16] { [fill; 16] }
+fn build() -> [Row; 3] { [read(); 3] }
 ```
 
 Passes:
@@ -2440,7 +2383,7 @@ struct Point { x: i32 }
 Fails:
 
 ```rust
-pub(super) fn shared() {}
+pub(in crate) fn root() {}
 ```
 
 Passes:

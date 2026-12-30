@@ -2,8 +2,13 @@ id: dyn
 language: rust
 severity: error
 message: "`dyn Trait` hides the concrete type behind a trait object"
-note: "name the cases in an enum of ours and match on it, or take the one concrete type"
+note: "Borrow callbacks with `&dyn Fn` or `&mut dyn FnMut`. A callback alias can name the lifetime of its captures. Use a concrete type for one implementation or an enum for a closed choice."
 metadata:
   topic: types
 rule:
   kind: dynamic_type
+  not:
+    regex: '^dyn\s+((std|core)::ops::)?Fn(Mut|Once)?\s*\('
+    any:
+      - inside: { kind: reference_type }
+      - inside: { kind: bounded_type, inside: { matches: callback-alias } }

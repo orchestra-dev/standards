@@ -128,13 +128,6 @@ CASES: Final = FrozenOrderedDict.of({
         files=FrozenOrderedDict.of({
             LIBRARY: MODULES,
             PASSING_SOURCE: (
-                "pub fn sized(size: Option<u8>) -> u32 {\n"
-                "    match size {\n"
-                "        Some(value) => u32::from(value),\n"
-                "        None => 0,\n"
-                "    }\n}\n"
-            ),
-            FAILING_SOURCE: (
                 "pub fn sized(size: Option<u8>, parsed: Result<u8, u8>) -> Vec<u32> {\n"
                 "    let small = u32::from(size.is_some_and(|value| value < 2));\n"
                 "    vec![\n"
@@ -148,24 +141,19 @@ CASES: Final = FrozenOrderedDict.of({
                 "        u32::from(parsed.unwrap_or_else(|value| value / 2)),\n"
                 "        u32::from(parsed.is_ok_and(|value| value > 2)),\n"
                 "        u32::from(parsed.is_err_and(|value| value > 2)),\n"
+                "    ]\n}\n"
+            ),
+            FAILING_SOURCE: (
+                "pub fn hidden(small: u32) -> Vec<u32> {\n"
+                "    vec![\n"
                 "        (small > 1).then_some(small).into_iter().sum(),\n"
                 "        (small > 2).then(|| small * 2).into_iter().sum(),\n"
                 "    ]\n}\n"
             ),
         }),
         findings=FrozenList((
-            "src/fail.rs:2: clippy::disallowed_methods",
+            "src/fail.rs:3: clippy::disallowed_methods",
             "src/fail.rs:4: clippy::disallowed_methods",
-            "src/fail.rs:5: clippy::disallowed_methods",
-            "src/fail.rs:6: clippy::disallowed_methods",
-            "src/fail.rs:8: clippy::disallowed_methods",
-            "src/fail.rs:9: clippy::disallowed_methods",
-            "src/fail.rs:10: clippy::disallowed_methods",
-            "src/fail.rs:11: clippy::disallowed_methods",
-            "src/fail.rs:12: clippy::disallowed_methods",
-            "src/fail.rs:13: clippy::disallowed_methods",
-            "src/fail.rs:14: clippy::disallowed_methods",
-            "src/fail.rs:15: clippy::disallowed_methods",
         )),
     ),
     "for": Case(
@@ -325,14 +313,14 @@ CASES: Final = FrozenOrderedDict.of({
         files=FrozenOrderedDict.of({
             LIBRARY: MODULES,
             PASSING_SOURCE: (
-                "pub fn sum(first: u8, second: u8, third: u8, fourth: u8) -> u32 {\n"
-                "    [first, second, third, fourth].into_iter().map(u32::from).sum()\n}\n"
+                "pub fn sum(first: u8, second: u8, third: u8, fourth: u8, fifth: u8, sixth: u8) -> u32 {\n"
+                "    [first, second, third, fourth, fifth, sixth].into_iter().map(u32::from).sum()\n}\n"
             ),
             FAILING_SOURCE: (
                 "pub fn sum(\n"
-                "    first: u8,\n    second: u8,\n    third: u8,\n    fourth: u8,\n    fifth: u8,\n"
+                "    first: u8,\n    second: u8,\n    third: u8,\n    fourth: u8,\n    fifth: u8,\n    sixth: u8,\n    seventh: u8,\n"
                 ") -> u32 {\n"
-                "    [first, second, third, fourth, fifth]\n"
+                "    [first, second, third, fourth, fifth, sixth, seventh]\n"
                 "        .into_iter()\n        .map(u32::from)\n        .sum()\n}\n"
             ),
         }),

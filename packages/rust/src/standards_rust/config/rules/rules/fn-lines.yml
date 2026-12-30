@@ -2,7 +2,7 @@ id: fn-lines
 language: rust
 severity: error
 message: "this fn runs past 40 lines, from its `fn` line to its closing brace"
-note: "split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const`"
+note: "Split a long function into named steps. Keep a single dispatch or a destructure and rebuild that changes a type parameter together."
 metadata:
   topic: functions
 utils:
@@ -18,6 +18,40 @@ utils:
       - kind: macro_invocation
         has: { field: macro, regex: (^|::)select$ }
         regex: ^[^;]*$
+  rebuild:
+    kind: block
+    all:
+      - has:
+          nthChild: 1
+          kind: let_declaration
+          all:
+            - has: { field: pattern, kind: struct_pattern, has: { field: type, pattern: $RECORD } }
+            - has: { field: value, kind: identifier, pattern: $INPUT }
+      - inside:
+          kind: function_item
+          has:
+            field: parameters
+            has:
+              kind: parameter
+              all:
+                - has: { field: pattern, pattern: $INPUT }
+                - has: { field: type, kind: generic_type, has: { field: type, pattern: $RECORD } }
+      - has:
+          nthChild: 2
+          kind: call_expression
+          all:
+            - has: { field: function, regex: '^(Some|Ok)$' }
+            - has:
+                field: arguments
+                has:
+                  kind: struct_expression
+                  all:
+                    - has: { field: name, pattern: $RECORD }
+                    - has:
+                        field: body
+                        has: { kind: shorthand_field_initializer }
+                        not: { has: { stopBy: end, kind: block } }
+      - not: { has: { nthChild: 3 } }
   dispatcher:
     kind: block
     has:
@@ -32,4 +66,6 @@ rule:
   kind: function_item
   regex: ^(?:[^\n]*\n){40,}
   not:
-    has: { field: body, matches: dispatcher }
+    has:
+      field: body
+      any: [{ matches: dispatcher }, { matches: rebuild }]

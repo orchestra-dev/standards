@@ -42,13 +42,14 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
     let location = (id, tcx.def_span(id));
     let parameters = declaration.inputs();
     let count = parameters.iter().copied().map(inputs).sum::<usize>();
-    if count > 4
+    let external_method = matches!(
+        tcx.impl_of_assoc(id.to_def_id()).and_then(|implementation| tcx.impl_opt_trait_ref(implementation)),
+        Some(reference) if analysis.external(reference.instantiate_identity().skip_norm_wip().def_id)
+    );
+    if count > 6
         && count > parameters.len()
         && !location.1.from_expansion()
-        && !matches!(
-            tcx.impl_of_assoc(id.to_def_id()).and_then(|implementation| tcx.impl_opt_trait_ref(implementation)),
-            Some(reference) if !reference.instantiate_identity().skip_norm_wip().def_id.is_local()
-        )
+        && !external_method
     {
         let signature = match tcx
             .hir_node_by_def_id(id)
@@ -58,7 +59,35 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
             Some(input) => location.1.to(input.span),
             None => location.1,
         };
-        analysis.record((id, signature), "tuple-arguments", format!("this signature takes {count} inputs after expanding tuple parameters. Keep at most four, including the receiver. Move related data and its operations to a named domain type"));
+        analysis.record((id, signature), "tuple-arguments", format!("this signature takes {count} inputs after expanding tuple parameters. Keep at most six, including the receiver. Move related data and its operations to a named domain type"));
+    }
+    if external_method
+        && let Some(decl) = tcx.hir_node_by_def_id(id).fn_decl()
+        && !location.1.from_expansion()
+    {
+        let output = match decl.output {
+            rustc_hir::FnRetTy::Return(ty) => Some(ty),
+            rustc_hir::FnRetTy::DefaultReturn(_) => None,
+        };
+        let positions = decl
+            .inputs
+            .iter()
+            .chain(output)
+            .zip(declaration.inputs_and_output);
+        for (ty, _) in positions
+            .clone()
+            .filter(|(_, value)| crate::map_entries::contains_tuple(*value))
+        {
+            analysis.record(
+                (id, ty.span),
+                "trait-tuple",
+                "The trait specifies this signature".into(),
+            );
+        }
+        for (ty, _) in positions.filter(|(_, value)| value.is_bool()
+                || matches!(value.kind(), ty::Ref(_, inner, _) if inner.is_str())) {
+            analysis.record((id, ty.span), "trait-scalar", "The library specifies this scalar".into());
+        }
     }
     if analysis.mode == Mode::Inventory {
         for input in
@@ -96,16 +125,54 @@ fn purpose(kind: DefKind) -> Option<&'static str> {
 
 pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
     let tcx = analysis.tcx;
-    for id in tcx.iter_local_def_id() {
-        let kind = tcx.def_kind(id);
-        if matches!(kind, DefKind::Fn | DefKind::AssocFn) {
-            signature(analysis, id);
-            continue;
+    for (id, span) in std::mem::take(&mut analysis.collections) {
+        if analysis.iterated.get(&id) == Some(&true) {
+            analysis.record((id, span), "model-collected-iterator", "Every observed caller iterates this collection. Check whether returning an iterator would change effects or early exits".into());
         }
-        let Some(description) = purpose(kind) else {
+    }
+    for (owner, span, binding) in std::mem::take(&mut analysis.shared) {
+        if !matches!(binding, Some(id) if analysis.handoffs.contains(&id)) {
+            analysis.record((owner, span), "model-shared-owner", "Check whether this reference-counted value crosses a thread boundary".into());
+        }
+    }
+    let family = |ty: Ty<'_>| {
+        let ty::Adt(adt, _) = ty.kind() else {
+            return None;
+        };
+        tcx.get_diagnostic_name(adt.did())
+    };
+    let ownership = |report: &mut Analysis<'_>, id, value: Ty<'_>| {
+        let location = (id, tcx.def_span(id));
+        if location.1.from_expansion() {
+            return;
+        }
+        let names = value
+            .walk()
+            .filter_map(ty::GenericArg::as_type)
+            .filter_map(family);
+        for name in names {
+            match name.as_str() {
+                "Rc" | "RcWeak" => report.record(location, "shared-owner", format!("This {name} shares ownership within one thread. Use a borrow or key")),
+                "Arc" | "ArcWeak" if report.mode == Mode::Inventory => report.record(location, "model-shared-owner", format!("Check whether this {name} crosses a thread boundary")),
+                _ => (),
+            }
+        }
+    };
+    for id in tcx.iter_local_def_id().filter(|&id| {
+        matches!(tcx.def_kind(id), DefKind::Fn | DefKind::AssocFn)
+    }) {
+        signature(analysis, id);
+        let sig = tcx.fn_sig(id).instantiate_identity().skip_binder();
+        for value in sig.inputs_and_output {
+            ownership(analysis, id, value);
+        }
+    }
+    for id in tcx.iter_local_def_id() {
+        let Some(description) = purpose(tcx.def_kind(id)) else {
             continue;
         };
         let value = tcx.type_of(id).instantiate_identity().skip_norm_wip();
+        ownership(analysis, id, value);
         if carries(value) {
             analysis.record(
                 (id, tcx.def_span(id)),
@@ -166,6 +233,23 @@ pub(crate) fn binding<'tcx>(
     local: &'tcx LetStmt<'tcx>,
 ) {
     discarded_result(body, local);
+    if body.analysis.mode == Mode::Inventory
+        && let PatKind::Binding(_, id, _, None) = local.pat.kind
+        && let Some(value) = local.init
+    {
+        let origin = if let Some(call) = body.call(value)
+            && let Some(name) = body.analysis.tcx.opt_item_name(call.def)
+            && matches!(name.as_str(), "clone" | "downgrade")
+            && let Some(first) = call.first()
+        {
+            first
+        } else {
+            value
+        };
+        if let Some(parent) = body.immutable_local(origin.peel_borrows()) {
+            let _ = body.analysis.aliases.insert(id, parent);
+        }
+    }
     let Some(value) = body.checked.node_type_opt(local.pat.hir_id) else {
         return;
     };
@@ -264,6 +348,44 @@ pub(crate) fn expression<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
 ) {
+    if let ExprKind::Tup(_) = expr.kind
+        && let Some(implementation) =
+            body.analysis.tcx.impl_of_assoc(body.owner.to_def_id())
+        && let Some(reference) =
+            body.analysis.tcx.impl_opt_trait_ref(implementation)
+        && body
+            .analysis
+            .external(reference.instantiate_identity().skip_norm_wip().def_id)
+        && let result = body
+            .analysis
+            .tcx
+            .hir_body_owned_by(body.owner)
+            .value
+            .peel_blocks()
+        && crate::serialized::success(body.analysis.tcx, body.checked, result)
+            .hir_id
+            == expr.hir_id
+    {
+        body.record(
+            expr.span,
+            "trait-tuple",
+            "The trait specifies this result".into(),
+        );
+    }
+    if let ExprKind::Tup([_, _]) = expr.kind
+        && !expr.span.from_expansion()
+        && let ty::Tuple(fields) = body.ty(expr).kind()
+    {
+        body.analysis.record_unique(
+            (body.owner, expr.span),
+            "borrowed-pair",
+            if fields.iter().any(Ty::is_ref) {
+                Some("This pair borrows a value".into())
+            } else {
+                None
+            },
+        );
+    }
     if matches!(expr.kind, ExprKind::Array(_) | ExprKind::Repeat(..))
         && !expr.span.from_expansion()
         && !immediate(body, expr)
@@ -283,6 +405,36 @@ pub(crate) fn expression<'tcx>(
     }
     if matches!(expr.kind, ExprKind::Closure(_)) {
         closure(body, expr);
+    }
+    let tcx = body.analysis.tcx;
+    if let ExprKind::Field(base, field) = expr.kind
+        && field
+            .name
+            .as_str()
+            .starts_with(|ch: char| ch.is_ascii_digit())
+    {
+        let kind = body.ty(base).peel_refs().kind();
+        let external = matches!(kind, ty::Adt(def, _) if !def.did().is_local())
+            || (matches!(kind, ty::Tuple(_))
+                && matches!(body.call(body.initialized(base)), Some(call) if !call.def.is_local()
+                && matches!(tcx.crate_name(call.def.krate).as_str(), "core" | "std" | "alloc")));
+        body.analysis.record_unique(
+            (body.owner, expr.span),
+            "external-position",
+            if external {
+                Some(field.to_string())
+            } else {
+                None
+            },
+        );
+    }
+    if body.analysis.mode == Mode::Inventory
+        && let ExprKind::Path(_) = expr.kind
+        && let ty::FnDef(def, _) = *body.ty(expr).kind()
+        && let Some(id) = def.as_local()
+        && !matches!(tcx.parent_hir_node(expr.hir_id), Node::Expr(parent) if matches!(parent.kind, ExprKind::Call(callee, _) if callee.hir_id == expr.hir_id))
+    {
+        let _ = body.analysis.iterated.insert(id, false);
     }
     collection_write(body, expr);
 }

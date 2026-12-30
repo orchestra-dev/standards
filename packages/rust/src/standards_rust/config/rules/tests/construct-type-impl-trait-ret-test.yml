@@ -1,6 +1,11 @@
 id: construct-type-impl-trait-ret
 valid:
   - "async fn ask(build: impl FnOnce(Reply) -> Request) -> Answer { send(build).await }"
-invalid:
   - "fn ports(first: u16, last: u16) -> impl Iterator<Item = u16> { RangeInclusive::new(first, last) }"
   - "fn ports(first: u16) -> Option<impl Iterator<Item = u16>> { Some(RangeInclusive::new(first, 9)) }"
+  - "fn rows() -> impl DoubleEndedIterator<Item = Row> + '_ { rows.iter() }"
+  - "fn step() -> impl FnOnce(u8) -> u8 { |x| x }"
+  - "fn rows() -> impl ExactSizeIterator<Item = u8> { rows.into_iter() }"
+invalid:
+  - "fn shape() -> impl Shape { Circle }"
+  - "fn write() -> impl IteratorLike { Rows }"

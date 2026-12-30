@@ -13,13 +13,12 @@ use rustc_span::{
 };
 
 use crate::analysis::{Analysis, Body, Call, iterator};
-use crate::enums::unit_enum;
 use crate::proof::{Declaration, SourceProof};
 
 #[derive(Default)]
 pub(crate) struct Collections {
-    keys: HashSet<DefId>,
-    positional: HashSet<DefId>,
+    pub(crate) keys: HashSet<DefId>,
+    pub(crate) positional: HashSet<DefId>,
 }
 
 pub(crate) fn collection<'tcx>(
@@ -41,7 +40,7 @@ fn key(ty: Ty<'_>) -> Option<AdtDef<'_>> {
     let ty::Adt(adt, args) = *ty.kind() else {
         return None;
     };
-    if !args.is_empty() {
+    if args.iter().any(|arg| arg.as_const().is_none()) {
         return None;
     }
     if adt.is_struct()
@@ -50,13 +49,8 @@ fn key(ty: Ty<'_>) -> Option<AdtDef<'_>> {
     {
         return Some(adt);
     }
-    let enumeration = unit_enum(ty)?;
-    if enumeration
-        .variants()
-        .iter()
-        .all(|v| v.ctor_kind() == Some(CtorKind::Const))
-    {
-        return Some(enumeration);
+    if adt.is_enum() && !adt.variants().is_empty() {
+        return Some(adt);
     }
     None
 }
@@ -65,20 +59,29 @@ fn observe<'tcx>(analysis: &mut Analysis<'tcx>, value: Ty<'tcx>) {
     let tcx = analysis.tcx;
     let Some(args) = collection(tcx, value, sym::BTreeMap)
         .or_else(|| collection(tcx, value, Symbol::intern("BTreeSet")))
+        .or_else(|| collection(tcx, value, Symbol::intern("BinaryHeap")))
     else {
         return;
     };
-    if let Some(adt) = key(args.type_at(0))
-        && adt.did().is_local()
-    {
+    if let Some(adt) = key(args.type_at(0).peel_refs()) {
         let _ = analysis.ordered.keys.insert(adt.did());
     }
 }
 
 fn declaration<'tcx>(analysis: &mut Analysis<'tcx>, value: Ty<'tcx>) {
-    for arg in value.walk() {
-        if let Some(ty) = arg.as_type() {
-            observe(analysis, ty);
+    for ty in value.walk().filter_map(ty::GenericArg::as_type) {
+        observe(analysis, ty);
+        let ty::Adt(adt, args) = *ty.kind() else {
+            continue;
+        };
+        if analysis.external(adt.did())
+            || !args.types().any(|arg| key(arg.peel_refs()).is_some())
+        {
+            continue;
+        }
+        for field in adt.all_fields() {
+            let field_type = field.ty(analysis.tcx, args).skip_norm_wip();
+            observe(analysis, field_type);
         }
     }
 }
@@ -150,7 +153,13 @@ pub(crate) fn variant_key<'tcx>(
     ty: Ty<'tcx>,
 ) -> Option<DefId> {
     let adt = key(ty)?;
-    if adt.is_enum() && Comparison::derived(tcx, ty)?.complete() {
+    if adt.is_enum()
+        && adt
+            .variants()
+            .iter()
+            .any(|v| v.ctor_kind() == Some(CtorKind::Const))
+        && Comparison::derived(tcx, ty)?.complete()
+    {
         return Some(adt.did());
     }
     None
@@ -195,9 +204,17 @@ pub(crate) fn finish(analysis: &mut Analysis<'_>) {
             continue;
         };
         let def = id.to_def_id();
-        let eligible = analysis.ordered.keys.contains(&def)
-            && !analysis.ordered.positional.contains(&def)
-            && comparison.complete();
+        let eligible = key(ty).is_some() && comparison.complete();
+        let ty::Adt(adt, args) = ty.kind() else {
+            continue;
+        };
+        let fields = adt.all_fields().filter_map(|field| {
+            let value = field.ty(tcx, *args).skip_norm_wip();
+            let inner = collection(tcx, value, sym::Option)
+                .map_or(value, |options| options.type_at(0));
+            key(inner)
+        });
+        analysis.ordered.keys.extend(fields.map(AdtDef::did));
         let evidence = if eligible {
             Declaration::of(analysis, def)
         } else {
@@ -208,6 +225,7 @@ pub(crate) fn finish(analysis: &mut Analysis<'_>) {
                 .as_ref()
                 .and_then(|origin| SourceProof::new(tcx, span, origin));
             analysis.prove((id, span), "ordered-key", proof);
+            analysis.relate(span, "ordered-key", &[def]);
         }
     }
 }
@@ -292,8 +310,11 @@ pub(crate) fn expression<'tcx>(
     observe(body.analysis, body.ty(expr));
     if let Some(value) = priority(body, expr, call)
         && let Some(adt) = key(value.peel_refs())
-        && adt.is_enum()
     {
-        let _ = body.analysis.ordered.positional.insert(adt.did());
+        if adt.is_enum() {
+            let _ = body.analysis.ordered.positional.insert(adt.did());
+        } else if !matches!(expr.kind, ExprKind::Cast(..)) {
+            let _ = body.analysis.ordered.keys.insert(adt.did());
+        }
     }
 }

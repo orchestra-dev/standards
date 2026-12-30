@@ -49,4 +49,5 @@ utils:
         - matches: then-handle
 rule:
   kind: loop_expression
+  matches: actor-loop
   not: { has: { field: body, matches: turn } }

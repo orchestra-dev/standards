@@ -2,25 +2,46 @@ id: bool-literal
 language: rust
 severity: error
 message: "`true` or `false` stands here as a bare flag"
-note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn has_values() -> bool { RANGE.is_some() }`."
+note: "Name stored states and choices in your own API. Keep direct predicate answers and guards, constant callbacks, trait results, test inputs and Boolean parameters required by a library."
 metadata:
   topic: naming
 rule:
   kind: boolean_literal
   not:
-    inside:
-      any:
-        - kind: const_item
-        - kind: static_item
-      field: value
-      has:
-        field: type
-        any:
-          - matches: bool-data-type
-          - has: { stopBy: end, matches: bool-data-type }
-      stopBy:
-        any:
-          - kind: const_item
-          - kind: static_item
-          - kind: function_item
-          - kind: closure_expression
+    any:
+      - matches: in-test
+      - inside: { kind: let_declaration, field: pattern, has: { field: alternative, kind: block } }
+      - inside:
+          kind: return_expression
+          inside:
+            stopBy: { any: [{ kind: function_item }, { kind: closure_expression }] }
+            kind: function_item
+            has: { field: return_type, regex: ^bool$ }
+      - inside: { kind: match_arm, field: value }
+      - inside:
+          kind: closure_expression
+          field: body
+          inside: { any: [{ kind: arguments }, { kind: let_declaration }] }
+      - inside:
+          kind: block
+          not: { has: { nthChild: 2 } }
+          inside:
+            kind: function_item
+            has: { field: return_type, regex: ^bool$ }
+            inside: { kind: declaration_list, inside: { matches: trait-impl } }
+      - inside:
+          any:
+            - kind: const_item
+            - kind: static_item
+          field: value
+          has:
+            field: type
+            any:
+              - matches: bool-data-type
+              - has: { stopBy: end, matches: bool-data-type }
+          stopBy:
+            any:
+              - kind: const_item
+              - kind: static_item
+              - kind: function_item
+              - kind: closure_expression

@@ -18,9 +18,9 @@ Every rule serves one of these. A rule that serves none is not adopted.
 
 An exception's reason starts with an allowance and says how the case meets it. Avoiding a fix is never an allowance. Whether an exception fits its allowance is a reviewer's call, the one place the rules need judgement.
 
-The allowances: `shell-effect`, `pure-package`, `external-caller`, `interpreter-only`, `third-party-shape`, `loading-convention`, `inherited-signature`, `equivalent-mutant`, `transactional-copy` and `receiver-owned-trait`.
+The allowances: `shell-effect`, `pure-package`, `external-caller`, `interpreter-only`, `third-party-shape`, `loading-convention`, `inherited-signature`, `equivalent-mutant` and `receiver-owned-trait`.
 
-For Rust `state-clone`, a `transactional-copy` exception names the private candidate and where it commits after success. Name a failure test that compares each carried value with its value before the call. The reviewer checks that the candidate cannot escape before commit.
+Rust inventory flags a derived `Clone` on mutable state for review. For a transactional copy, check that the candidate stays private until success. A failure test should compare each carried value with its value before the call.
 
 A Rust `receiver-owned-trait` exception lets the crate that needs a pure operation define the trait when an enum would force that crate to depend on its caller. Name the receiving crate, the production implementation in another crate and the dependency the trait keeps out. Apply the same reason to the declaration, implementations and bounds, including `api`. Test doubles alone do not qualify. Keep host effects in the shell.
 

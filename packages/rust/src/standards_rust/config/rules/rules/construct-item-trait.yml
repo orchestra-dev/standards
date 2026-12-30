@@ -1,9 +1,22 @@
 id: construct-item-trait
 language: rust
 severity: error
-message: "a trait definition, which dispatches behaviour through impls instead of a `match` the reader can see"
-note: "write the behaviour as functions over an enum of ours, which a `match` dispatches. A reviewed `receiver-owned-trait` exception names the pure operation the receiving crate needs, its production implementation in another crate and the dependency an enum would introduce. Keep host operations in the shell."
+message: "This trait groups methods without naming an associated type or constant"
+note: "Keep a trait when several workspace types implement the contract, including test doubles. An extension trait can add methods to a library type. Prefer inherent methods for a single local implementation."
 metadata:
   topic: types
 rule:
   kind: trait_item
+  has: { field: name, pattern: $TRAIT }
+  not:
+    any:
+      - has:
+          field: body
+          has: { any: [{ kind: associated_type }, { kind: const_item }] }
+      - inside:
+          kind: source_file
+          stopBy: end
+          has:
+            kind: type_parameter
+            stopBy: end
+            has: { field: bounds, has: { pattern: $TRAIT } }

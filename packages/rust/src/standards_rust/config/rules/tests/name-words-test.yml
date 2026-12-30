@@ -10,6 +10,9 @@ valid:
   - "impl<'ast> Visit<'ast> for Walker { fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) { self.walk(item); } }"
   - "fn split(pair: Pair) -> Name { let (left_name, right) = pair.parts(); left_name }"
   - "fn first(hosts: &[Host]) -> Option<&Host> { hosts.iter().find(|host| host.is_live()) }"
+  - "const SOUND_3_QUEUE_END: u32 = 0;"
+  - "const NMI_FRAME_COUNTER_INCLUDING_LAG: Word = Word { name: \"NMI_FRAME_COUNTER_INCLUDING_LAG\" };"
+  - "#[derive(Deserialize)] enum Rule { ActivateTheFirstRoom }"
 invalid:
   - "fn read_retry_delay_ms(attempt: Attempt) -> u64 { attempt.delay() }"
   - "struct RetryDelayMillisValue { value: u64 }"
@@ -24,3 +27,6 @@ invalid:
   - "impl Walker { fn visit_impl_item_fn(&mut self, item: &ImplItemFn) { self.walk(item); } }"
   - "trait Visit { fn visit_impl_item_fn(&mut self, item: &ImplItemFn); }"
   - "fn isTheLastOne(hosts: &[Host]) -> Host { hosts.last() }"
+  - "const SOUND_3_QUEUE_END_LIMIT: u32 = 0;"
+  - "enum Rule { ActivateTheFirstRoom }"
+  - "#[derive(Deserialize)] enum Rules { ActivateTheFirstRoom, None }"

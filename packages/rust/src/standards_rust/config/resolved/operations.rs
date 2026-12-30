@@ -8,12 +8,128 @@ use rustc_span::{
 
 use crate::analysis::{Body, Call};
 
+fn library_inputs<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    call: &Call<'tcx>,
+) {
+    let tcx = body.analysis.tcx;
+    if !body.analysis.external(call.def)
+        || !matches!(
+            tcx.def_kind(call.def),
+            rustc_hir::def::DefKind::Fn | rustc_hir::def::DefKind::AssocFn
+        )
+        || expr.span.from_expansion()
+    {
+        return;
+    }
+    let signature = tcx.fn_sig(call.def).instantiate_identity().skip_binder();
+    let inputs = signature
+        .inputs()
+        .iter()
+        .skip(usize::from(call.receiver.is_some()));
+    for (arg, ty) in call.args.iter().zip(inputs) {
+        if matches!(arg.kind, ExprKind::Tup(_))
+            && matches!(
+                tcx.crate_name(call.def.krate).as_str(),
+                "nom" | "winnow"
+            )
+            && tcx.item_name(call.def).as_str() == "alt"
+        {
+            body.record(
+                arg.span,
+                "trait-tuple",
+                "The parser combines these alternatives".into(),
+            );
+        }
+        if ty.is_bool() && matches!(arg.kind, ExprKind::Lit(_)) {
+            body.record(
+                arg.span,
+                "api-boolean",
+                "The library parameter requires a Boolean".into(),
+            );
+        }
+    }
+}
+
 pub(crate) fn inspect<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
     call: &Call<'tcx>,
 ) {
     let tcx = body.analysis.tcx;
+    library_inputs(body, expr, call);
+    if !expr.span.from_expansion()
+        && let ty::Adt(adt, _) = body.ty(expr).kind()
+        && let Some(kind) = tcx.get_diagnostic_name(adt.did())
+        && let Some(name) = tcx.opt_item_name(call.def)
+        && matches!(
+            name.as_str(),
+            "new"
+                | "new_cyclic"
+                | "from"
+                | "default"
+                | "clone"
+                | "downgrade"
+                | "new_uninit"
+                | "new_uninit_slice"
+        )
+    {
+        if matches!(kind.as_str(), "Rc" | "RcWeak") {
+            body.record(expr.span, "shared-owner", format!("This {kind} shares ownership within one thread. Use a borrow or key"));
+        }
+        let binding = if let rustc_hir::Node::LetStmt(local) =
+            tcx.parent_hir_node(expr.hir_id)
+        {
+            Some(local.pat.hir_id)
+        } else {
+            None
+        };
+        if matches!(kind.as_str(), "Arc" | "ArcWeak")
+            && body.analysis.mode == crate::analysis::Mode::Inventory
+        {
+            body.analysis.shared.push((body.owner, expr.span, binding));
+        }
+    }
+    let closure_captures = |arg| {
+        let ExprKind::Closure(closure) = body.initialized(arg).kind else {
+            return None;
+        };
+        Some(tcx.closure_captures(closure.def_id))
+    };
+    if body.analysis.mode == crate::analysis::Mode::Inventory
+        && !call.def.is_local()
+        && let Some(name) = tcx.opt_item_name(call.def)
+        && matches!(
+            name.as_str(),
+            "spawn"
+                | "spawn_fifo"
+                | "join"
+                | "scope"
+                | "install"
+                | "broadcast"
+                | "for_each"
+        )
+        && (matches!(
+            tcx.crate_name(call.def.krate).as_str(),
+            "rayon" | "rayon_core"
+        ) || (name.as_str() == "spawn"
+            && tcx.def_path_str(call.def).starts_with("std::thread::")))
+    {
+        let captures = call
+            .args
+            .iter()
+            .filter_map(closure_captures)
+            .flatten()
+            .map(|capture| capture.get_root_variable())
+            .collect::<Vec<_>>();
+        let parent =
+            |id: &rustc_hir::HirId| body.analysis.aliases.get(id).copied();
+        for root in captures {
+            let sources = std::iter::successors(Some(root), parent);
+            body.analysis.handoffs.extend(sources);
+        }
+    }
     crate::traits::arithmetic_call(body, expr, call);
     crate::sequences::pairing(body, expr, call);
     crate::admission::operation(body, expr, call);

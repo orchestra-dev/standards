@@ -176,6 +176,51 @@ valid:
             Some(msg) = inbox.recv_39() => on_39(msg),
         }
     }
+  - |
+    fn read(row: Row<Raw>) -> Option<Row<Value>> {
+        let Row {
+            f0,
+            f1,
+            f2,
+            f3,
+            f4,
+            f5,
+            f6,
+            f7,
+            f8,
+            f9,
+            f10,
+            f11,
+            f12,
+            f13,
+            f14,
+            f15,
+            f16,
+            f17,
+            value,
+        } = row;
+        Some(Row {
+            f0,
+            f1,
+            f2,
+            f3,
+            f4,
+            f5,
+            f6,
+            f7,
+            f8,
+            f9,
+            f10,
+            f11,
+            f12,
+            f13,
+            f14,
+            f15,
+            f16,
+            f17,
+            value: parse(value)?,
+        })
+    }
 invalid:
   - |
     fn forty_one(input: Input) -> Output {
@@ -354,4 +399,49 @@ invalid:
             Step::Kind38(fields) => handle_38(fields),
             Step::Kind39(fields) => handle_39(fields),
         }
+    }
+  - |
+    fn read(row: Row<Raw>) -> Option<Row<Value>> {
+        let Row {
+            f0,
+            f1,
+            f2,
+            f3,
+            f4,
+            f5,
+            f6,
+            f7,
+            f8,
+            f9,
+            f10,
+            f11,
+            f12,
+            f13,
+            f14,
+            f15,
+            f16,
+            f17,
+            value,
+        } = row;
+        Some(Other {
+            f0,
+            f1,
+            f2,
+            f3,
+            f4,
+            f5,
+            f6,
+            f7,
+            f8,
+            f9,
+            f10,
+            f11,
+            f12,
+            f13,
+            f14,
+            f15,
+            f16,
+            f17,
+            value: parse(value)?,
+        })
     }

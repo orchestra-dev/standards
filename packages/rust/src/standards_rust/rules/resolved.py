@@ -44,13 +44,39 @@ SOURCE_PROOFS: Final = FrozenOrderedDict.of({
 REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     *SOURCE_PROOFS,
     "predicate-use",
+    "borrowed-pair",
     "select-before-call",
-    "copy-state",
+    "external-position",
+    "iterator-comparison",
+    "product-name",
+    "trait-bound",
+    "shared-bound",
+    "api-boolean",
+    "trait-tuple",
+    "library-input",
+    "trait-scalar",
+    "test-trait-body",
+    "test-stub",
     "const-widening",
-    "vis-crate-ancestor",
 ))
 
 GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId("model-state-clone"): Guided(
+        note="Review whether two independent copies advance the same live state. Keep snapshots and copies used to stage a change until it succeeds.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-shared-owner"): Guided(
+        note="Check where the value crosses a thread boundary. Otherwise give it one owner and borrow it or pass a key.",
+        topic=Topic.TYPES,
+    ),
+    RuleId("model-collected-iterator"): Guided(
+        note="Consider returning impl Iterator. Check whether early exit or delayed evaluation would skip required work or change when it runs.",
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId("shared-owner"): Guided(
+        note="Give each value one owner. Borrow it for a call or pass a key or index. Reserve Arc for values shared across threads.",
+        topic=Topic.TYPES,
+    ),
     RuleId("hash-order"): Guided(
         note="Use an ordered collection or sort the complete sequence before selecting a position or performing ordered work. Keep hash lookups and membership tests when their order is immaterial.",
         topic=Topic.COLLECTIONS,
@@ -164,7 +190,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
     RuleId("iterator-result-loss"): Guided(
-        note="Keep failure distinct from absence. Collect into a Result, propagate each error with `?` or explicitly match the errors a search may skip. Stop at the first match or error in input order.",
+        note="Preserve failures with `?` or collect into a Result. When searching among domain values, `filter_map` can skip conversions rejected by `TryFrom`. Keep integer conversion errors visible.",
         topic=Topic.ERRORS,
     ),
     RuleId("fold-accumulator"): Guided(
@@ -184,7 +210,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
     RuleId(TUPLE_ARGUMENTS): Guided(
-        note="Count tuple components recursively. Move related data and its operations to a named domain type.",
+        note="Count the receiver and tuple components recursively toward the six-input limit. Move related data and its operations to a named domain type.",
         topic=Topic.TYPES,
     ),
     RuleId(BOOLEAN_STORAGE): Guided(
@@ -201,6 +227,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    "shared-owner",
     "hash-order",
     "threshold-order",
     "constant-fallback",
@@ -230,6 +257,9 @@ RULES: Final = FrozenOrderedSet[str]((
     DROP_FUNCTION,
     MACRO,
     TRAIT_IMPL,
+    "vis-crate",
+    "construct-item-impl-type",
+    "type-param",
     TRAIT_DEF,
     TRAIT_OBJECT,
 ))

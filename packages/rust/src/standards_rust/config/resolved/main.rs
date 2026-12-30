@@ -77,7 +77,23 @@ impl Inspect {
         if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() {
             return Ok(());
         }
-        let report = analysis::inspect(tcx, self.mode, fields)?;
+        let marker = |krate| {
+            let id = tcx.stable_crate_id(krate).as_u64();
+            self.directory.join(format!("{id}.primary"))
+        };
+        std::fs::write(marker(rustc_span::def_id::LOCAL_CRATE), [])?;
+        let workspace = tcx
+            .crates(())
+            .iter()
+            .copied()
+            .map(|krate| {
+                marker(krate).try_exists().map(|present| (krate, present))
+            })
+            .collect::<io::Result<std::collections::BTreeMap<_, _>>>()?;
+        let ours = |id: rustc_span::def_id::DefId| {
+            id.is_local() || workspace.get(&id.krate) == Some(&true)
+        };
+        let report = analysis::inspect(tcx, self.mode, fields, &ours)?;
         let bytes = serde_json::to_vec(&report)?;
         let path = self.directory.join(format!("{}.json", std::process::id()));
         fs::write(path, bytes)

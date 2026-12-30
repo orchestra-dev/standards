@@ -2,13 +2,13 @@ id: name-words
 language: rust
 severity: error
 message: "this name has more than 3 words, or joins two with `and` or `or`"
-note: "name the one thing it holds or does in at most 3 words, `retry_delay` or `RetryDelay`; split a name joined by `and` or `or` into one definition per part"
+note: "Use at most three words for one operation or value. Preserve external labels and descriptive test names. A product can name its two fields with `And`. Split distinct enum cases joined by `Or`."
 metadata:
   topic: naming
 utils:
   wordy:
     any:
-      - regex: ^_*[A-Za-z0-9]+(_[A-Za-z0-9]+){3,}$
+      - regex: ^_*[A-Za-z][A-Za-z0-9]*(_[0-9]+)*(_[A-Za-z][A-Za-z0-9]*(_[0-9]+)*){3,}$
       - regex: ^([A-Z][a-z0-9]+){4,}$
       - regex: ^[a-z][a-z0-9]*([A-Z][a-z0-9]*){3,}$
       - regex: _(and|or|AND|OR)_
@@ -52,10 +52,29 @@ rule:
           - kind: enum_item
           - kind: union_item
           - kind: enum_variant
+            not:
+              inside:
+                kind: enum_variant_list
+                all:
+                  - not: { has: { nthChild: { position: 2, ofRule: { kind: enum_variant } } } }
+                  - not: { has: { kind: attribute_item, regex: '\brename\b' } }
+                  - inside:
+                      kind: enum_item
+                      follows:
+                        stopBy: { not: { kind: attribute_item } }
+                        kind: attribute_item
+                        regex: '^#\[derive\([^)]*\bDeserialize\b'
           - kind: field_declaration
           - kind: trait_item
           - kind: type_item
           - kind: const_item
+            not:
+              has:
+                field: value
+                kind: struct_expression
+                has:
+                  kind: field_initializer_list
+                  has: { kind: field_initializer, regex: '^name\s*:\s*"[A-Z0-9_]+"' }
           - kind: static_item
           - kind: mod_item
     - all:

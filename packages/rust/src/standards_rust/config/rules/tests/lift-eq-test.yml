@@ -4,6 +4,8 @@ valid:
   - "fn origin(ours: &Ours, event: &Event) -> Ordering { event.seq.cmp(&ours.after) }"
   - "fn is_first(seq: Seq) -> bool { seq == Seq(0) }"
   - "fn later(a: Seq, b: Seq) -> Seq { a.max(b) }"
+  - "fn same() { a.iter().map(row).eq(b.into_iter()); }"
+  - "fn same() { a.eq(b.iter().copied()); }"
 invalid:
   - "fn finished(call: CallId, id: &CallId, outcome: Outcome) -> Option<Outcome> { call.eq(id).then_some(outcome) }"
   - "fn changed(status: &Status, next: &Status) -> Option<Change> { status.ne(next).then_some(Change::Status) }"

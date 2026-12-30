@@ -212,12 +212,13 @@ pub fn coerced(input: Option<&'static [u8]>, previous: Exact) -> Bytes {
     Bytes { body: input.unwrap_or(previous.body) }
 }
 pub fn local(input: Option<u8>, pose: Pose) -> Pose {
+    let _ = input.as_ref().unwrap_or(&pose.body);
     let before = pose;
     Pose { body: input.unwrap_or(before.body), aim: before.aim }
 }
 """,
     )
-    rejected = (21, 22, 23, 24, 25, 26, 27, 30, 33, 37, 42)
+    rejected = (24, 25, 26, 27)
     assert default_lines(project) == rejected
     test = project / "tests/check.rs"
     test.parent.mkdir()
@@ -293,7 +294,7 @@ pub fn multiline(b: Option<Option<Aim>>, previous: Pose) -> Pose {
 }
 """,
     )
-    assert default_lines(project) == (6, 9, 9, 12)
+    assert default_lines(project) == (6, 9, 12)
 
 
 def test_previous_field_requires_agreement_across_owning_targets(
@@ -424,7 +425,7 @@ fn coerce(input: Option<&'static [u8]>, previous: Record<&'static [u8; 1]>) {
     assert ("construct-macro", 6) in sites(verdict)
     assert FrozenList(
         line for rule, line in sites(verdict) if rule == "choose-default"
-    ) == (5, 7, 8, 9, 10, 10, 11, 15, 18)
+    ) == (7, 9, 10)
     reports = ok(
         analysed(real(project, tools=SUBPROCESSES)) > runtime.run(core_limit=1)
     )
@@ -432,7 +433,7 @@ fn coerce(input: Option<&'static [u8]>, previous: Record<&'static [u8; 1]>) {
     for report in reports:
         assert FrozenList(
             row.site.line for row in report.findings if row.proof
-        ) == (4, 12)
+        ) == (4, 5, 8, 10, 11, 12, 15, 18)
 
 
 def test_previous_field_retains_syntax_when_compilation_fails(
@@ -698,13 +699,9 @@ def test_trait_advice_uses_resolved_implementations(tmp_path: Path) -> None:
     )
     verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (
-        ("impl-trait", 3),
-        ("impl-trait", 8),
+        ("impl-trait", 11),
         ("construct-item-trait", 12),
         ("dyn", 14),
-    )
-    assert any(
-        "Wrapper::named" in finding.message for finding in verdict.findings
     )
 
 

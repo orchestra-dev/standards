@@ -1,12 +1,19 @@
 id: cfg-predicate
 language: rust
 severity: error
-message: "this `cfg` builds the code only under a predicate other than `test`"
-note: "build the same code on every target, and branch at run time on `std::env::consts::OS` where behaviour differs by platform"
+message: "This compile-time branch uses a predicate outside tests, doctests and target selection"
+note: "Use `cfg` for tests, doctests and platform APIs. Gate target-specific items at compile time. Keep application choices in data."
 metadata:
   topic: modules
 rule:
   any:
     - kind: attribute_item
     - kind: inner_attribute_item
-  has: { matches: cfg-attribute }
+  has:
+    matches: cfg-attribute
+    has:
+      field: arguments
+      has:
+        stopBy: end
+        kind: identifier
+        not: { regex: '^(test|doctest|not|any|all|unix|windows|target_\w+)$' }

@@ -1,0 +1,72 @@
+id: required-borrow
+language: rust
+rule:
+  all:
+    - not: { regex: "^'static$" }
+    - pattern: $LIFE
+    - any:
+        - inside:
+            stopBy: end
+            any: [{ kind: struct_item }, { kind: enum_item }]
+            has:
+              field: body
+              has:
+                stopBy: end
+                kind: lifetime
+                pattern: $LIFE
+        - inside:
+            kind: impl_item
+            stopBy: { kind: block }
+            all:
+              - has: { field: type, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+              - has:
+                  field: body
+                  has:
+                    kind: function_item
+                    any:
+                      - has: { field: parameters, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+                      - all:
+                          - has: { field: parameters, has: { kind: self_parameter, regex: '^(mut\s+)?self$' } }
+                          - has: { field: return_type, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+        - inside:
+            kind: type_item
+            stopBy: { kind: block }
+            has: { field: type, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+        - inside:
+            stopBy: { kind: block }
+            any: [{ kind: function_item }, { kind: function_signature_item }]
+            has:
+              stopBy: { kind: block }
+              any:
+                - kind: generic_type
+                  has: { field: type, regex: '(^|::)(Deserialize|Deserializer|DeserializeSeed|Visitor|MapAccess|SeqAccess|EnumAccess|VariantAccess)$' }
+                - kind: abstract_type
+                  inside: { kind: parameter, stopBy: end }
+                - kind: reference_type
+                  all:
+                    - has: { kind: mutable_specifier }
+                    - has: { kind: lifetime }
+                    - has: { field: type, has: { kind: lifetime, stopBy: end } }
+              has:
+                stopBy: end
+                kind: lifetime
+                pattern: $LIFE
+        - inside:
+            stopBy: { kind: block }
+            any: [{ kind: function_item }, { kind: function_signature_item }]
+            all:
+              - has:
+                  field: return_type
+                  has: { kind: lifetime, pattern: $LIFE, stopBy: end }
+              - has:
+                  field: parameters
+                  all:
+                    - has: { kind: lifetime, pattern: $LIFE, stopBy: end }
+                    - not: { has: { kind: self_parameter, has: { kind: lifetime, pattern: $LIFE } } }
+                    - has:
+                        any: [{ kind: parameter }, { kind: self_parameter }]
+                        regex: '&'
+                        precedes:
+                          stopBy: end
+                          kind: parameter
+                          regex: '&'

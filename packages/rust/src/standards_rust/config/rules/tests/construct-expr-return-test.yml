@@ -3,7 +3,13 @@ valid:
   - "const fn code(mode: Mode) -> Code { match mode { Mode::Active => Code::new(7), Mode::Idle => Code::new(0) } }"
   - 'fn value(v: Option<u8>) -> u8 { let Some(n) = v else { return 0; }; n }'
   - 'fn value(v: Option<u8>) -> Option<u8> { let Some(n) = v else { return None }; Some(n) }'
+  - "fn skip() { if done() { return; } work(); }"
+  - "fn poll() -> Option<Row> { loop { if expired() { return None; } wait(); } }"
+  - "fn value() -> u8 { let x = read(); if x > MAX { return 0 } x }"
 invalid:
   - 'fn skip(v: Option<u8>) { let Some(n) = v else { return; }; work(n) }'
   - 'fn value(v: Option<u8>) -> u8 { let Some(n) = v else { report(); return 0; }; n }'
   - "const fn early_return(value: Code) -> Code { return value; }"
+  - "fn bad() { if done() { trace(); return; } work(); }"
+  - "fn bad() { if done() { return; } else { work(); } }"
+  - "fn bad() { consume(if done() { return; }); }"

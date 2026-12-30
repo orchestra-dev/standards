@@ -2,7 +2,7 @@ id: predicate-name
 language: rust
 severity: error
 message: "a Boolean result calls for a question name and read-only inputs"
-note: "Start a query with `is_`, `has_`, `can_` or `should_` and borrow inputs immutably. For a state change, name the operation and its outcome. Preserve which calls run and in what order."
+note: "Use `is_`, `has_`, `can_`, `should_` or a standard predicate verb such as `contains` or `intersects`. Borrow inputs immutably. For a state change, name the operation and its outcome. Preserve the order of calls."
 metadata:
   topic: naming
 utils:
@@ -44,7 +44,7 @@ rule:
   not:
     any:
       - all:
-          - has: { field: name, regex: ^(is|has|can|should)(_|$) }
+          - has: { field: name, regex: ^(is|has|can|should|contains|intersects|starts_with|ends_with|any|all|eq|matches)(_|$) }
           - not: { has: { field: parameters, has: { matches: exclusive } } }
       - inside:
           kind: declaration_list

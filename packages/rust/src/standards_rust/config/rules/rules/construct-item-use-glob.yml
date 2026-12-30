@@ -2,8 +2,13 @@ id: construct-item-use-glob
 language: rust
 severity: error
 message: "a glob import, which hides where each name comes from"
-note: "import each name the file uses"
+note: "Import each name you use. A child test module can use `super::*`."
 metadata:
   topic: imports
 rule:
   kind: use_wildcard
+  pattern: $MACRO
+  not:
+    all:
+      - regex: '^super\s*::\s*\*$'
+      - matches: in-test

@@ -54,6 +54,8 @@ pub(crate) struct Report {
     features: Vec<String>,
     files: Vec<PathBuf>,
     findings: Vec<Finding>,
+    ordered_uses: BTreeSet<String>,
+    positions: BTreeSet<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     lookups: Vec<crate::lookups::Search>,
     allowed_macros: Vec<Site>,
@@ -76,6 +78,8 @@ pub(crate) struct Finding {
     rule: &'static str,
     owner: String,
     message: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    subjects: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     proof: Option<crate::proof::SourceProof>,
 }
@@ -83,6 +87,7 @@ pub(crate) struct Finding {
 pub(crate) struct Analysis<'tcx> {
     pub(crate) tcx: TyCtxt<'tcx>,
     pub(crate) mode: Mode,
+    workspace: BTreeSet<rustc_span::def_id::CrateNum>,
     pub(crate) tests: crate::fixtures::Tests,
     pub(crate) configurations: crate::configuration::Uses<'tcx>,
     pub(crate) lookups: Vec<crate::lookups::Search>,
@@ -93,11 +98,51 @@ pub(crate) struct Analysis<'tcx> {
     pub(crate) ordered: crate::ordered::Collections,
     findings: BTreeMap<(Site, &'static str), Finding>,
     observations: BTreeSet<(Site, &'static str)>,
+    pub(crate) collections: HashMap<LocalDefId, Span>,
+    pub(crate) iterated: HashMap<LocalDefId, bool>,
+    pub(crate) shared: Vec<(LocalDefId, Span, Option<HirId>)>,
+    pub(crate) handoffs: std::collections::HashSet<HirId>,
+    pub(crate) aliases: HashMap<HirId, HirId>,
     pub(crate) allowed_macros: Vec<Site>,
     pub(crate) macro_ranges: BTreeMap<BytePos, BytePos>,
 }
 
-impl Analysis<'_> {
+impl<'tcx> Analysis<'tcx> {
+    fn new(
+        tcx: TyCtxt<'tcx>,
+        mode: Mode,
+        destinations: numeric::Destinations,
+        ours: &impl Fn(DefId) -> bool,
+    ) -> Self {
+        Self {
+            tcx,
+            mode,
+            workspace: tcx
+                .crates(())
+                .iter()
+                .copied()
+                .filter(|krate| ours(krate.as_def_id()))
+                .collect(),
+            tests: crate::fixtures::Tests::new(),
+            collections: HashMap::new(),
+            iterated: HashMap::new(),
+            shared: Vec::new(),
+            handoffs: std::collections::HashSet::new(),
+            aliases: HashMap::new(),
+            configurations: crate::configuration::Uses::default(),
+            lookups: Vec::new(),
+            construction: crate::constants::Construction::default(),
+            transitions: HashMap::new(),
+            arithmetic: crate::model::Arithmetic::default(),
+            destinations,
+            ordered: crate::ordered::Collections::default(),
+            findings: BTreeMap::new(),
+            observations: BTreeSet::new(),
+            macro_ranges: BTreeMap::new(),
+            allowed_macros: Vec::new(),
+        }
+    }
+
     pub(crate) fn site(&self, location: Span) -> Option<Site> {
         let span = location.source_callsite();
         if span.is_dummy() {
@@ -142,6 +187,39 @@ impl Analysis<'_> {
         }
     }
 
+    pub(crate) fn external(&self, id: DefId) -> bool {
+        !id.is_local() && !self.workspace.contains(&id.krate)
+    }
+
+    pub(crate) fn identity(&self, id: DefId) -> String {
+        let tcx = self.tcx;
+        let path = tcx.def_path(id).to_string_no_crate_verbose();
+        let name = tcx.crate_name(id.krate);
+        if let Some(site) = self.site(tcx.def_span(id)) {
+            format!(
+                "{name}{path}@{}:{}:{}",
+                site.path.display(),
+                site.line,
+                site.column
+            )
+        } else {
+            tcx.def_path_hash(id).0.to_hex()
+        }
+    }
+
+    pub(crate) fn relate(
+        &mut self,
+        span: Span,
+        rule: &'static str,
+        ids: &[DefId],
+    ) {
+        let Some(site) = self.site(span) else { return };
+        let subjects = ids.iter().map(|&id| self.identity(id)).collect();
+        if let Some(row) = self.findings.get_mut(&(site, rule)) {
+            row.subjects = subjects;
+        }
+    }
+
     pub(crate) fn record_unique(
         &mut self,
         location: (LocalDefId, Span),
@@ -176,6 +254,7 @@ impl Analysis<'_> {
                 owner,
                 message,
                 proof: None,
+                subjects: Vec::new(),
             });
     }
 }
@@ -195,6 +274,7 @@ pub(crate) fn inspect(
     tcx: TyCtxt<'_>,
     mode: Mode,
     destinations: numeric::Destinations,
+    ours: &impl Fn(DefId) -> bool,
 ) -> io::Result<Report> {
     let filename = tcx
         .sess
@@ -202,41 +282,21 @@ pub(crate) fn inspect(
         .and_then(|file| file.local_path().map(PathBuf::from))
         .ok_or_else(|| io::Error::other("missing local crate source"))?;
     let cwd = std::env::current_dir()?;
-    let source = cwd.join(filename);
-    let files = local_sources(tcx, &cwd);
     let manifest = std::env::var_os("CARGO_MANIFEST_DIR")
         .map(PathBuf::from)
         .ok_or_else(|| io::Error::other("missing Cargo manifest folder"))?
         .join("Cargo.toml");
-    let mut analysis = Analysis {
-        tcx,
-        mode,
-        tests: crate::fixtures::entries(tcx),
-        configurations: crate::configuration::Uses::default(),
-        lookups: Vec::new(),
-        construction: crate::constants::Construction::default(),
-        transitions: if mode == Mode::Inventory {
-            crate::transitions::constructors(tcx)
-        } else {
-            HashMap::new()
-        },
-        arithmetic: crate::model::Arithmetic::default(),
-        destinations,
-        ordered: crate::ordered::Collections::default(),
-        findings: BTreeMap::new(),
-        observations: BTreeSet::new(),
-        macro_ranges: BTreeMap::new(),
-        allowed_macros: Vec::new(),
-    };
+    let mut analysis = Analysis::new(tcx, mode, destinations, ours);
+    analysis.tests = crate::fixtures::entries(tcx);
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
+        analysis.transitions = crate::transitions::constructors(tcx);
         crate::model::records(&mut analysis);
     }
     crate::wire::declarations(&mut analysis);
-    traits::declarations(&mut analysis);
-    storage::declarations(&mut analysis);
+    traits::declarations(&mut analysis, ours);
     crate::visibility::declarations(&mut analysis);
-    macros::expansions(&mut analysis);
+    macros::expansions(&mut analysis, ours);
     for owner in tcx.hir_body_owners() {
         if !tcx.has_typeck_results(owner) {
             continue;
@@ -255,13 +315,14 @@ pub(crate) fn inspect(
         crate::fixtures::required(&mut scan, body.value);
         scan.visit_body(body);
     }
+    storage::declarations(&mut analysis);
     crate::configuration::finish(&mut analysis);
     crate::ordered::finish(&mut analysis);
     crate::constants::finish(&mut analysis);
     crate::transitions::finish(&mut analysis);
     Ok(Report {
         schema: 2,
-        source,
+        source: cwd.join(filename),
         manifest,
         package: std::env::var("CARGO_PKG_NAME").map_err(io::Error::other)?,
         artifact: if tcx.crate_types().iter().any(|kind| {
@@ -291,7 +352,19 @@ pub(crate) fn inspect(
             .filter_map(|(_, value)| *value)
             .map(|value| value.to_string())
             .collect(),
-        files,
+        files: local_sources(tcx, &cwd),
+        ordered_uses: analysis
+            .ordered
+            .keys
+            .iter()
+            .map(|&id| analysis.identity(id))
+            .collect(),
+        positions: analysis
+            .ordered
+            .positional
+            .iter()
+            .map(|&id| analysis.identity(id))
+            .collect(),
         findings: analysis.findings.into_values().collect(),
         lookups: analysis.lookups,
         allowed_macros: analysis.allowed_macros,

@@ -4,8 +4,12 @@ valid:
   - "fn repeated() -> Vec<u8> { [0u8; 4].map(|value| value).to_vec() }"
   - "fn blanks() -> [char; 3] { [' '; 3] }"
   - "fn listed(first: u8, second: u8) -> [u8; 2] { [first, second] }"
-invalid:
   - "fn buffer(fill: u8) -> [u8; 16] { [fill; 16] }"
   - "fn non_literal_repeat(fill: u8) -> Vec<u8> { [fill; 4].to_vec() }"
   - "fn empty() -> [Option<Host>; 4] { [None; 4] }"
   - "fn zeros() -> [Duration; 4] { [Duration::ZERO; 4] }"
+  - "const DARK: [Lamp; 3] = [Lamp::Dark; 3];"
+  - "const LOW: [i8; 2] = [-1; 2];"
+invalid:
+  - "fn build() -> [Row; 3] { [read(); 3] }"
+  - "fn build(s: Source) -> [Row; 3] { [s.read(); 3] }"

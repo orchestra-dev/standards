@@ -2,8 +2,13 @@ id: break
 valid:
   - "async fn drive(inbox: Inbox) -> Outcome { let mut state = Turns::new(); loop { match inbox.recv().await { Some(Msg::Done(outcome)) => break outcome, Some(msg) => state = state.on(msg), None => break Outcome::Lost } } }"
   - "async fn run(mut self, mut inbox: Inbox) -> Result<Infallible, Stopped> { loop { let msg = inbox.recv().await.ok_or(Stopped {})?; self.on(msg); } }"
-invalid:
   - "async fn drive(inbox: Inbox) -> Outcome { loop { match inbox.recv().await { Some(msg) => handle(msg), None => break } } }"
+  - "async fn drive(inbox: Inbox) -> Outcome { 'outer: loop { match inbox.recv().await { Some(msg) => handle(msg), None => break 'outer } } }"
+  - "fn walk() { while let Some(x) = stack.pop() { if x.ready() { break; } visit(x); } }"
+  - "fn poll() { loop { if stale() { break; } read(); } }"
+  - "fn forward() { for line in reader.lines() { if tx.send(line).is_err() { break; } } }"
+invalid:
   - "fn first(rows: &[Row]) { for row in rows { if row.live() { break; } } }"
   - "fn first(rows: &[Row]) -> Row { 'found: { break 'found rows.head() } }"
-  - "async fn drive(inbox: Inbox) -> Outcome { 'outer: loop { match inbox.recv().await { Some(msg) => handle(msg), None => break 'outer } } }"
+  - "fn poll() { loop { for x in rows { if stale(x) { break; } } } }"
+  - "fn forward() { for line in reader.lines() { for word in words { if end(word) { break; } } } }"

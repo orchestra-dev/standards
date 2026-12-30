@@ -31,17 +31,21 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
         else {
             continue;
         };
-        let (rule, description) = if module.is_top_level_module() {
-            (
-                "vis-crate-root",
-                "The restriction resolves to the crate root",
+        if module.is_top_level_module()
+            && let Ok(written) = tcx.sess.source_map().span_to_snippet(span)
+            && matches!(
+                written
+                    .split(['(', ')'])
+                    .nth(1)
+                    .and_then(|inner| inner.split_whitespace().next()),
+                Some("super" | "in")
             )
-        } else {
-            (
-                "vis-crate-ancestor",
-                "The restriction resolves to a module below the crate root",
-            )
-        };
-        analysis.record((id, span), rule, description.into());
+        {
+            analysis.record(
+                (id, span),
+                "vis-crate",
+                "Use pub(crate) for this restriction to the crate root".into(),
+            );
+        }
     }
 }

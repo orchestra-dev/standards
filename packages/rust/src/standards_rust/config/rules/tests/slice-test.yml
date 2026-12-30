@@ -10,10 +10,16 @@ valid:
   - "fn bytes(packet: &Packet) -> &[u8] { packet.bytes.as_slice() }"
   - "fn fill(bytes: &mut [u8]) -> usize { bytes.len() }"
   - "struct RetrySchedule { delays: [Duration; 4] }"
-invalid:
   - "struct Packet { bytes: Box<[u8]> }"
   - "struct StoredSlice { bytes: &[u8] }"
   - "fn mutable_output(bytes: &mut [u8]) -> &mut [u8] { bytes }"
   - "fn mutable_nested(bytes: &mut [u8]) -> Option<&mut [u8]> { Some(bytes) }"
   - "fn boxed(bytes: Vec<u8>) -> Box<[u8]> { bytes.into_boxed_slice() }"
   - "fn listed(bytes: &[u8]) -> Vec<&[u8]> { vec![bytes] }"
+  - "struct View<'a> { values: &'a [Row] }"
+  - "struct Table { values: &'static [Row] }"
+  - "fn owned(rows: Vec<u8>) { let data: Box<[u8]> = rows.into_boxed_slice(); }"
+invalid:
+  - "struct View<'a> { bytes: &'a mut [u8] }"
+  - "struct Table<'a>(&'a mut [Row]);"
+  - "fn fixed() { let data: Box<[u8]> = Box::new([0; 64]); }"
