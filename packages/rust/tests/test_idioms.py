@@ -244,3 +244,145 @@ fn draw(room: &Room) {
         ("bool-position", 16),
         ("bool-bound", 20),
     )
+
+
+def test_workspace_traits_count_distinct_implementations_including_tests(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""use clean::World as Environment;
+struct Game;
+impl Environment for Game { type Error = u8; }
+fn enter<W: Environment<Error = u8>>(world: W) {}
+fn play(world: &impl Environment<Error = u8>) {}
+trait World { type Item; }
+impl World for Game { type Item = u16; }
+fn local<W: World<Item = u16>>(world: W) {}
+fn both<W: Environment + World>(world: W) {}
+fn one(world: &impl World) {}
+impl clean::Answers for Game { fn value(&self) -> u8 { 1 } }
+trait Parts { fn part(self) -> u32; }
+impl Parts for std::num::Wrapping<u32> { fn part(self) -> u32 { self.0 } }
+""",
+    )
+    clean = project / "clean"
+    crate(
+        clean,
+        source="""pub trait World { type Error; }
+pub trait Answers { fn value(&self) -> u8; }
+pub struct Turn<W: World>(W);
+#[cfg(test)] mod tests {
+    struct Fake;
+    impl super::World for Fake { type Error = (); }
+    impl super::Answers for Fake { fn value(&self) -> u8 { 0 } }
+}
+""",
+    )
+    _ = (clean / "Cargo.toml").write_text(MANIFEST.replace("example", "clean"))
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[workspace]\nmembers = ["clean"]\n[dependencies]\nclean = { path = "clean" }\n'
+    )
+    result = checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        (rule, line)
+        for rule, line in sites(result)
+        if rule
+        in {
+            "construct-item-trait",
+            "construct-item-impl-type",
+            "impl-trait",
+            "type-param",
+            "impl-trait-arg",
+            "construct-generics-assoc-binding",
+        }
+    ) == (
+        ("construct-generics-assoc-binding", 8),
+        ("impl-trait-arg", 10),
+        ("impl-trait", 7),
+        ("construct-item-impl-type", 7),
+        ("type-param", 8),
+        ("type-param", 9),
+    )
+
+
+def test_checked_writes_and_counters_keep_unrelated_pairs_visible(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""fn fill(rows: &mut [u8], values: &[u8], other: &mut u8) -> Option<()> {
+    if let Some(slot) = rows.get_mut(0) { *slot = 1; }
+    let amount = 1;
+    let count = rows.last_mut()?;
+    *count += amount;
+    for (slot, &value) in rows.iter_mut().zip(values) { *slot = value; }
+    let _ = values.iter().zip(0..u16::MAX);
+    let _ = (0..rows.len()).zip(values);
+    let _ = values.iter().zip(rows.iter());
+    for (slot, &value) in rows.iter_mut().zip(values) { *other = value; }
+    for (slot, &value) in rows.iter_mut().zip(values) { *slot = value; log(value); }
+    let _ = rows.iter_mut().zip(values);
+    Some(())
+}
+fn log(value: u8) {}
+""",
+    )
+    result = checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        (rule, line)
+        for rule, line in sites(result)
+        if rule in {"assign-field", "zip-pairs-by-position"}
+    ) == (
+        ("assign-field", 10),
+        ("zip-pairs-by-position", 9),
+        ("zip-pairs-by-position", 10),
+        ("zip-pairs-by-position", 11),
+        ("zip-pairs-by-position", 12),
+    )
+
+
+def test_api_literals_and_direct_fallbacks(tmp_path: Path) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""struct Data { count: u8, rows: Vec<u8> }
+const EMPTY: Data = Data { count: 0, rows: Vec::new() };
+fn local(flag: bool) {}
+impl Data {
+    fn apply(&self, count: Option<u8>, rows: Option<&[u8]>) {
+        let _ = count.unwrap_or(EMPTY.count);
+        let _ = rows.unwrap_or(&self.rows);
+        let _ = count.unwrap_or(self.next());
+        let _ = std::fs::OpenOptions::new().read(true);
+        local(false);
+        let _ = Some(true);
+    }
+    fn next(&self) -> u8 { 0 }
+}
+impl Iterator for Data {
+    type Item = u8;
+    fn next(&mut self) -> Option<u8> { None }
+    fn size_hint(&self) -> (usize, Option<usize>) { (0, None) }
+}
+""",
+    )
+    result = checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        (rule, line)
+        for rule, line in sites(result)
+        if rule in {"bool-literal", "choose-default", "tuple-ours"}
+    ) == (
+        ("choose-default", 8),
+        ("bool-literal", 10),
+        ("bool-literal", 11),
+    )

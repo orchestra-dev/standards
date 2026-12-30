@@ -2,7 +2,7 @@ id: construct-macro
 language: rust
 severity: error
 message: "This macro hides computation outside a supported Rust idiom"
-note: "Use workspace macros for structs, enums and implementations. Use a function for ordinary computation. In tests use `assert_eq!` or `assert_ne!`. For sensitive values use `assert!(a == b, \"context\")` to omit both operands. Check fixed bounds with const assertions."
+note: "Use workspace macros for types and implementations. Use `assert_eq!` or `assert_ne!` in tests. Give `assert!` a message for ordered bounds, range membership or a comparison that must omit sensitive values. A test double can panic on an unexpected call."
 metadata:
   topic: functions
 rule:
@@ -17,8 +17,24 @@ rule:
               - has:
                   kind: token_tree
                   all:
-                    - has: { regex: '^(==|!=)$' }
+                    - any:
+                        - has:
+                            regex: '^(==|!=|<|<=|>|>=)$'
+                            not: { follows: { regex: '^,$', stopBy: end } }
+                        - has:
+                            kind: token_tree
+                            has: { regex: '^\.\.=?$' }
+                            not: { follows: { regex: '^,$', stopBy: end } }
+                            precedes: { regex: '^\.$', precedes: { regex: '^contains$', precedes: { kind: token_tree } } }
                     - has: { regex: '^,$', precedes: { any: [{ kind: string_literal }, { kind: raw_string_literal }] } }
+      - all:
+          - has: { field: macro, regex: '^((std|core)::)?panic$' }
+          - inside:
+              stopBy: end
+              matches: trait-impl
+              any:
+                - matches: in-test
+                - follows: { kind: attribute_item, regex: '^#\[cfg\(\s*test\s*\)\]$', stopBy: { not: { kind: attribute_item } } }
       - all:
           - has: { field: macro, regex: ^(assert|panic)$ }
           - inside: { stopBy: end, kind: const_block, inside: { stopBy: end, kind: function_item, has: { kind: type_parameters, has: { kind: const_parameter } } } }

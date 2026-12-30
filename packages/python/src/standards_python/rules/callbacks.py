@@ -19,12 +19,18 @@ lazy from pathlib import PurePosixPath
 from checks.base.exceptions import RULES, RuleId
 from checks.base.imports import parsed_module, source
 from checks.base.items import item_at
-from librarian.core.python_bindings import ModuleName, ModuleSource
+from librarian.core.python_bindings import (
+    FoundModule,
+    MissingModule,
+    ModuleName,
+    ModuleSearch,
+    ModuleSource,
+)
 from librarian.core.symbol_kinds import SymbolKinds
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Ok
-lazy from librarian.core.python_bindings import SymbolFact
+lazy from librarian.core.python_bindings import ModuleLookup, SymbolFact
 lazy from std.collections import OrderedMapping
 
 from standards_python.rules.data_index import (
@@ -220,11 +226,20 @@ def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
         for path, text in sorted(sources.items())
         if (module := parsed(path, text=text)) is not None
     )
+
+    def read(name: str) -> ModuleLookup:
+        if (found := modules.get(name)) is None:
+            return MissingModule(search=ModuleSearch())
+        return FoundModule(
+            source=found,
+            search=ModuleSearch(candidates=FrozenList((found.file,))),
+        )
+
     indexes = FrozenList(
         (
             PurePosixPath(module.file),
             module,
-            SymbolKinds(module, read=modules.get),
+            SymbolKinds(module, read=read),
         )
         for module in modules.values()
     )

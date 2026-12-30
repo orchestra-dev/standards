@@ -2,7 +2,7 @@ id: tuple-ours
 language: rust
 severity: error
 message: "a tuple is a type or a value of ours here, which leaves its parts unnamed"
-note: "Name the parts of owned tuples in signatures and stored data. A pair that borrows a value can stay a tuple. Use tuples for matching and between iterator adapters. When collecting pairs into a map, check the policy for duplicate keys."
+note: "Name the parts of owned tuples in stored data and local signatures. Keep borrowed pairs, library trait signatures, matching, iterator adapters and direct map entries. Check duplicate keys before constructing a map."
 metadata:
   topic: types
 utils:

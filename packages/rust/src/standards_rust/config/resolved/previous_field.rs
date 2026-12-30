@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use rustc_hir::{Expr, ExprKind, def::Res};
+use rustc_hir::{
+    Expr, ExprKind,
+    def::{DefKind, Res},
+};
 use rustc_middle::ty::{
     self,
     adjustment::{Adjust, DerefAdjustKind},
@@ -146,7 +149,7 @@ fn copied_field<'tcx>(
                 matches!(
                     step.kind,
                     Adjust::Deref(DerefAdjustKind::Overloaded(_))
-                )
+                ) && !matches!(body.ty(place).peel_refs().kind(), ty::Adt(def, _) if tcx.is_diagnostic_item(sym::Vec, def.did()) || tcx.is_diagnostic_item(sym::String, def.did()))
             })
         {
             return None;
@@ -161,6 +164,7 @@ fn copied_field<'tcx>(
             && matches!(
                 body.checked.qpath_res(path, place.hir_id),
                 Res::Local(_)
+                    | Res::Def(DefKind::Const | DefKind::AssocConst, _)
             )
         {
             break;

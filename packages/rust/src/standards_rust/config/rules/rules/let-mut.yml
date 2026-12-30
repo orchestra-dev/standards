@@ -2,7 +2,7 @@ id: let-mut
 language: rust
 severity: error
 message: "this `let mut` holds a std collection or `String`, which is then filled in place"
-note: "Describe a new collection with a literal or an iterator ending in `collect`. Use `format!` for a string. For a sequence of decisions, name the state and its transition. Preserve the first error and the policy for duplicate keys."
+note: "Build collections with a literal or an iterator. Collect into a vector and sort it in place when equal keys must retain every row and its relative order. Use `format!` for a string. Preserve the first error and the policy for duplicate keys."
 metadata:
   topic: immutability
 utils:
@@ -11,6 +11,23 @@ utils:
 rule:
   kind: let_declaration
   has: { kind: mutable_specifier }
+  not:
+    all:
+      - has: { field: pattern, kind: identifier, pattern: $ROWS }
+      - has:
+          field: value
+          any:
+            - pattern: $ITER.collect()
+            - pattern: $ITER.collect::<Vec<$$$>>()
+            - pattern: Vec::from_iter($$$)
+      - precedes:
+          kind: expression_statement
+          has:
+            any:
+              - pattern: $ROWS.sort()
+              - pattern: $ROWS.sort_by($$$)
+              - pattern: $ROWS.sort_by_key($$$)
+              - pattern: $ROWS.sort_by_cached_key($$$)
   any:
     - has: { field: type, matches: collection }
     - has:

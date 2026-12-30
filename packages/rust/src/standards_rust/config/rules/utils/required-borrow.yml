@@ -12,8 +12,41 @@ rule:
               field: body
               has:
                 stopBy: end
-                kind: reference_type
-                has: { kind: lifetime, pattern: $LIFE }
+                kind: lifetime
+                pattern: $LIFE
+        - inside:
+            kind: impl_item
+            stopBy: { kind: block }
+            all:
+              - has: { field: type, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+              - has:
+                  field: body
+                  has:
+                    kind: function_item
+                    has: { field: parameters, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+        - inside:
+            kind: type_item
+            stopBy: { kind: block }
+            has: { field: type, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+        - inside:
+            stopBy: { kind: block }
+            any: [{ kind: function_item }, { kind: function_signature_item }]
+            has:
+              stopBy: { kind: block }
+              any:
+                - kind: generic_type
+                  has: { field: type, regex: '(^|::)(Deserialize|Deserializer|DeserializeSeed|Visitor|MapAccess|SeqAccess|EnumAccess|VariantAccess)$' }
+                - kind: abstract_type
+                  inside: { kind: parameter, stopBy: end }
+                - kind: reference_type
+                  all:
+                    - has: { kind: mutable_specifier }
+                    - has: { kind: lifetime }
+                    - has: { field: type, has: { kind: lifetime, stopBy: end } }
+              has:
+                stopBy: end
+                kind: lifetime
+                pattern: $LIFE
         - inside:
             stopBy: { kind: block }
             any: [{ kind: function_item }, { kind: function_signature_item }]

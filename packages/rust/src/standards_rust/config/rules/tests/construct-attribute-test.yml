@@ -21,6 +21,11 @@ valid:
   - "#[track_caller] fn check() {}"
   - "#[inline] fn add() {}"
   - "#[macro_export] macro_rules! quantity { ($name:ident) => { #[derive(Clone)] pub struct $name(u8); impl Measure for $name {} }; }"
+  - "#[derive(Default)] enum Note { #[default] Silent, Tone(u8) }"
+  - "#[test] #[should_panic] fn refused() {}"
+  - "#[should_panic(expected = \"bad input\")] #[test] fn refused() {}"
+  - "#[path = \"../fixture.rs\"] mod fixture;"
+  - "#![deny(clippy::float_arithmetic)]"
 invalid:
   - '#[test] #[ignore] fn run() {}'
   - '#[test] #[ignore = ""] fn run() {}'
@@ -39,3 +44,6 @@ invalid:
   - "#[inline(never)] fn slow() {}"
   - "#[track_caller(extra)] fn check() {}"
   - "#[macro_export] macro_rules! double { ($x:expr) => { $x * 2 } }"
+  - "#[default] struct Value;"
+  - "#[should_panic] fn run() {}"
+  - "#[path = \"fixture.rs\"] fn run() {}"

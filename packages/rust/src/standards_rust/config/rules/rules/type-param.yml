@@ -2,7 +2,7 @@ id: type-param
 language: rust
 severity: error
 message: "This type parameter hides a default or selects a workspace implementation"
-note: "State type arguments explicitly. Keep standard and library bounds such as `T: Copy` and `T: Serialize + ?Sized`. For workspace behaviour, use a concrete type or name the cases in an enum."
+note: "State type arguments explicitly. Keep standard and library bounds and workspace bounds with several implementations. Prefer a concrete type when one implementation supplies the behaviour."
 metadata:
   topic: types
 rule:

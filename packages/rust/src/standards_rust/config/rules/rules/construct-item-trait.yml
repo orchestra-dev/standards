@@ -2,7 +2,7 @@ id: construct-item-trait
 language: rust
 severity: error
 message: "This trait groups methods without naming an associated type or constant"
-note: "Prefer inherent methods for one implementation. A trait can define an associated type or constant for a generic algorithm. Keep host operations in the shell."
+note: "Keep a trait when several workspace types implement the contract, including test doubles. An extension trait can add methods to a library type. Prefer inherent methods for a single local implementation."
 metadata:
   topic: types
 rule:

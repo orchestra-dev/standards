@@ -2,7 +2,7 @@ id: serde-keys
 language: rust
 severity: error
 message: "this `#[serde]` attribute sets a key outside the wire format's shared set"
-note: "Use a named wire type with `try_from`, `from` or `into` on the container. Rebuild a private skipped index on every successful `try_from` path. Use `serde_big_array::BigArray` for fixed arrays longer than 32 elements."
+note: "Use a named wire type or a fixed array with `try_from`, `from` or `into` on the container. Rebuild a private skipped index on every successful `try_from` path. Use `serde_big_array::BigArray` for fixed arrays longer than 32 elements."
 metadata:
   topic: types
 utils:
@@ -17,7 +17,7 @@ utils:
       regex: '^=$'
       precedes:
         kind: string_literal
-        regex: '^"\s*(::)?[a-zA-Z_]\w*(::\w+)*(\s*<[^"]+>)?\s*"$'
+        regex: '^"\s*((::)?[a-zA-Z_]\w*(::\w+)*(\s*<[^"]+>)?|\[\s*(::)?[a-zA-Z_]\w*(::\w+)*\s*;\s*(\d+|\w+(::\w+)*)\s*\])\s*"$'
     inside:
       kind: token_tree
       inside:

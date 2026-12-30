@@ -88,6 +88,24 @@ fn lookup(items: Vec<u8>) -> std::collections::HashMap<u8, u8> {
 fn constructed() -> Map<u8, u8> {
     vec![1, 2].into_iter().map(|i| (i, i)).collect()
 }
+fn split(items: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
+    items.into_iter().map(|i| (i, i)).unzip()
+}
+fn optional(items: Vec<u8>) -> Map<u8, u8> {
+    items.into_iter().filter_map(|i| Some((i, i))).collect()
+}
+fn checked(items: Vec<u8>) -> Result<Map<u8, u8>, ()> {
+    items.into_iter().map(|i| { Ok((i, i)) }).collect()
+}
+fn from_array(i: u8) -> Map<u8, u8> {
+    [(i, i)].into()
+}
+fn duplicate() -> Map<u8, u8> {
+    [(1, 2), (1, 3)].into()
+}
+fn list(items: Vec<u8>) -> Result<Vec<(u8, u8)>, ()> {
+    items.into_iter().map(|i| Ok((i, i))).collect()
+}
 """
     )
     assert map_findings(
@@ -101,10 +119,17 @@ fn constructed() -> Map<u8, u8> {
         "src/lib.rs:15: tuple-ours",
         "src/lib.rs:16: tuple-ours",
         "src/lib.rs:22: tuple-ours",
+        "src/lib.rs:30: tuple-ours",
+        "src/lib.rs:43: tuple-ours",
+        "src/lib.rs:43: tuple-ours",
+        "src/lib.rs:45: tuple-ours",
+        "src/lib.rs:46: tuple-ours",
     )
 
 
-def test_key_order_requires_a_real_key_in_each_build(tmp_path: Path) -> None:
+def test_key_order_includes_test_targets_and_requires_a_real_key(
+    tmp_path: Path,
+) -> None:
     source = (
         KEY
         + MAP
@@ -141,10 +166,45 @@ struct Board { table: Map<Real, u8> }
         }),
     ) == (
         "src/lib.rs:9: ord-host",
-        "src/lib.rs:12: ord-host",
-        "src/lib.rs:18: ord-host",
         "src/lib.rs:23: ord-host",
     )
+
+
+def test_ordered_uses_cross_crates_and_keep_enum_priority_visible(
+    tmp_path: Path,
+) -> None:
+    source = (
+        KEY
+        + """\
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub struct Address { pub bank: u8 }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub struct Frame { pub tick: usize }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub enum Group { One, Two }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub struct Index { pub group: Group }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub enum Priority { First, Second }
+pub fn entries() -> std::collections::BTreeSet<Priority> { Default::default() }
+"""
+    )
+    assert map_findings(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "Cargo.toml": MANIFEST,
+            "src/lib.rs": source,
+            "tests/consumer.rs": """\
+use example::{Address, Cue, Frame, Index, Priority};
+use std::collections::{BinaryHeap, BTreeSet};
+fn visit(queue: BinaryHeap<Address>, frames: &mut [Frame], keys: BTreeSet<Index>) {
+    frames.sort_unstable();
+    let _ = BTreeSet::from([Cue::Arrive]);
+    let _ = Priority::First < Priority::Second;
+}
+""",
+        }),
+    ) == ("src/lib.rs:15: ord-host",)
 
 
 def test_map_literals_prove_each_key_and_value_across_crates(
@@ -180,12 +240,9 @@ impl Adapter { fn from<T>(_: T) -> Map<Cue, Clip> { Map::new() } }
             "tests/catalogue.rs": "macro_rules! pass { ($e:expr) => { $e }; }\n"
             + consumer,
         }),
-    ) == (
-        "src/lib.rs:1: ord-host",
-        *(
-            f"tests/catalogue.rs:{line}: tuple-ours"
-            for line in (8, 8, 9, 9, 10, 10, 11, 12, 14, 15, 15, 16)
-        ),
+    ) == FrozenList(
+        f"tests/catalogue.rs:{line}: tuple-ours"
+        for line in (8, 8, 9, 9, 10, 10, 12, 14, 15, 15, 16)
     )
 
 

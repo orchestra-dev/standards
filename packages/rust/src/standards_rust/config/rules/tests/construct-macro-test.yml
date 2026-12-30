@@ -22,6 +22,10 @@ valid:
   - "fn compare() { assert!(left != right, \"unexpected match at {index}\"); }"
   - "const CHECK: () = assert!(LOW < HIGH);"
   - "fn check() { const { assert!(LOW < HIGH) } }"
+  - "fn test() { assert!(x <= y, \"ordered\"); }"
+  - "fn test() { assert!((lo..hi).contains(&x), \"in range\"); }"
+  - "#[cfg(test)] impl Turn for Fake { fn turn(&self) { panic!(\"unexpected\") } }"
+  - "fn test() { assert!(a >= b, \"bound\"); }"
 invalid:
   - 'const fn panic_instead_of_error() -> Code { panic!("missing code") }'
   - "fn view() -> Element { rsx! { div {} } }"
@@ -30,3 +34,7 @@ invalid:
   - "fn hits(t: &Type) -> Vec<Hit> { vec![mark(t)] }"
   - "fn check() { assert!(left == right,); }"
   - "fn check() { assert!(valid(), \"context\"); }"
+  - "fn test() { assert!(good(), \"{}\", a < b); }"
+  - "fn run() { assert!(x < y); }"
+  - "fn test() { assert!(rows.contains(&x), \"found\"); }"
+  - "impl Turn for Game { fn turn(&self) { panic!(\"unexpected\") } }"

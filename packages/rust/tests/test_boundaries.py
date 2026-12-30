@@ -15,19 +15,19 @@ def test_tuples_count_nested_values_and_the_receiver(tmp_path: Path) -> None:
         tmp_path,
         source="""pub struct Point { pub x: u8, pub y: u8 }
 impl Point {
-    pub fn wide(&self, a: u8, b: (u8, (u8, u8))) {}
-    pub fn narrow(&self, a: u8, b: (u8, u8)) {}
+    pub fn wide(&self, a: u8, b: (u8, (u8, u8), u8, u8)) {}
+    pub fn narrow(&self, a: u8, b: (u8, u8, u8, u8)) {}
     pub fn named(&self, a: u8, b: Point, c: Point) {}
 }
-impl From<(u8,u8,u8,u8,u8)> for Point {
-    fn from(t: (u8,u8,u8,u8,u8)) -> Self { Self { x: t.0, y: t.1 } }
+impl From<(u8,u8,u8,u8,u8,u8,u8)> for Point {
+    fn from(t: (u8,u8,u8,u8,u8,u8,u8)) -> Self { Self { x: t.0, y: t.1 } }
 }
 """,
     )
     verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (("tuple-arguments", 3),)
     (finding,) = verdict.findings
-    assert "5 inputs" in finding.message
+    assert "7 inputs" in finding.message
 
 
 def test_complete_pairs_and_total_indexing(tmp_path: Path) -> None:

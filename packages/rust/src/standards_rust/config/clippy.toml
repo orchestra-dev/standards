@@ -1,6 +1,6 @@
 warn-on-all-wildcard-imports = true
 excessive-nesting-threshold = 3
-too-many-arguments-threshold = 4
+too-many-arguments-threshold = 6
 max-struct-bools = 0
 max-fn-params-bools = 0
 disallowed-types = [
@@ -67,16 +67,6 @@ disallowed-methods = [
   { path = "serde_value::to_value", reason = "converts through untyped data; fix: serialize or deserialize a declared type directly" },
   { path = "serde_cbor::value::to_value", reason = "converts through untyped data; fix: serialize or deserialize a declared type directly" },
   { path = "serde_cbor::value::from_value", reason = "converts through untyped data; fix: serialize or deserialize a declared type directly" },
-  { path = "core::option::Option::map_or", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::option::Option::map_or_else", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::option::Option::unwrap_or_else", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::option::Option::is_some_and", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::option::Option::is_none_or", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::result::Result::map_or", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::result::Result::map_or_else", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::result::Result::unwrap_or_else", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::result::Result::is_ok_and", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
-  { path = "core::result::Result::is_err_and", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
   { path = "bool::then", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
   { path = "bool::then_some", reason = "hides a choice in a call; fix: write a `match` or an `if`" },
   { path = "core::iter::Iterator::for_each", reason = "runs an effect per item in a closure; fix: write a `for` loop" },

@@ -2,7 +2,7 @@ id: construct-generics-assoc-binding
 language: rust
 severity: error
 message: "an associated item binding, such as `Trait<Item = T>`, which names a type only through a trait"
-note: "Name a concrete result for a local abstraction. Keep the item type visible on an iterator and preserve associated bindings required by trait methods."
+note: "Keep iterator item types and associated bindings required by trait methods or shared workspace bounds. Name a concrete result for a local operation."
 metadata:
   topic: types
 rule:

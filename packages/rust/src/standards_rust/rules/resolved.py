@@ -50,6 +50,10 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     "iterator-comparison",
     "product-name",
     "trait-bound",
+    "shared-bound",
+    "api-boolean",
+    "trait-tuple",
+    "test-trait-body",
     "const-widening",
 ))
 
@@ -203,7 +207,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
     RuleId(TUPLE_ARGUMENTS): Guided(
-        note="Count tuple components recursively. Move related data and its operations to a named domain type.",
+        note="Count the receiver and tuple components recursively toward the six-input limit. Move related data and its operations to a named domain type.",
         topic=Topic.TYPES,
     ),
     RuleId(BOOLEAN_STORAGE): Guided(

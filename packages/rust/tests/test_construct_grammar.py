@@ -36,6 +36,7 @@ ALLOWED: Final = FrozenOrderedSet((
     "compound_assignment_expr",
     "const_item",
     "else_clause",
+    "dynamic_type",
     "empty_statement",
     "enum_item",
     "enum_variant",
