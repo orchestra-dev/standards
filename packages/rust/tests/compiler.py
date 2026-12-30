@@ -41,7 +41,6 @@ from tests.cases import LIBRARY
 
 @cache
 def fixture_driver() -> Path:
-    """Build once per test process. Each crate still gets fresh targets and reports."""
     directory = TemporaryDirectory(prefix="standards-rust-driver-")
     _ = register(directory.cleanup)
     root = Path(directory.name)
