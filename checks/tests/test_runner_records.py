@@ -17,15 +17,13 @@ from checks.base.values import (
     Reason,
     Verdict,
 )
-from checks.plan.budget import OverBudgetError
+from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import (
     Check,
-    CheckOptions,
     CheckWork,
     Definition,
     MutationPrecision,
     PerDefinition,
-    Timing,
 )
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerCase, PerMutant, Units
@@ -208,7 +206,7 @@ def test_a_recording_alone_cannot_certify_a_pytest_run(
     )
 
 
-def test_a_slow_function_fails_alone_and_unaudited_siblings_run_again(
+def test_measured_functions_keep_their_verdict_and_still_require_an_audit(
     work: Path,
 ) -> None:
     project = work / "project"
@@ -225,7 +223,7 @@ def test_a_slow_function_fails_alone_and_unaudited_siblings_run_again(
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict(
-                (item.scope, 121 if item.scope == "lib.py::f" else 120)
+                (item.scope, 487 if item.scope == "lib.py::f" else 8)
                 for item in definitions
             ),
         )
@@ -238,18 +236,14 @@ def test_a_slow_function_fails_alone_and_unaudited_siblings_run_again(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
-    first = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert FrozenList(first.statuses()) == (
-        ("mutation", "lib.py::f", "failed"),
-        ("mutation", "lib.py::g", "passed"),
-    )
-    assert first.status == 1
-    assert not recorded(work)
-    second = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert FrozenList(second.statuses()) == (
-        ("mutation", "lib.py::f", "failed"),
-        ("mutation", "lib.py::g", "passed"),
-    )
+    for _ in range(2):
+        found = run_fake(work, fake=(mutation,), selection=MUTATE)
+        assert FrozenList(found.statuses()) == (
+            ("mutation", "lib.py::f", "passed"),
+            ("mutation", "lib.py::g", "passed"),
+        )
+        assert found.status == 0
+        assert not recorded(work)
 
 
 def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
@@ -373,11 +367,11 @@ def test_a_covered_check_without_an_enforced_test_runner_executes_every_definiti
 @pytest.mark.parametrize(
     ("ceiling", "message"),
     FrozenList((
-        (1, "not measured: mutation run budget exhausted"),
-        (600, "over budget: "),
+        (1, "not measured: mutation deadline reached"),
+        (600, "timed out: "),
     )),
 )
-def test_a_mutation_measure_past_its_budget_stays_unrecorded(
+def test_an_interrupted_mutation_measurement_stays_unrecorded(
     work: Path,
     ceiling: int,
     message: str,
@@ -394,7 +388,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
         assert definitions
-        raise OverBudgetError(ended=FrozenList())
+        raise CheckTimeoutError(ended=FrozenList())
 
     mutation = Check(
         name="mutation",
@@ -406,7 +400,6 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
                 files=Matching(wanted=is_lib_py),
             ),
         ),
-        options=CheckOptions(timing=Timing.REPORT),
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
     assert FrozenList(found.statuses()) == (
@@ -420,7 +413,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
     assert recorded(work) == ()
 
 
-def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
+def test_a_timeout_fails_only_the_interrupted_units(
     work: Path,
 ) -> None:
     project = work / "project"
@@ -442,7 +435,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         scopes = FrozenList(each.scope for each in definitions)
         given.record(scopes)
         if "lib.py::g" in scopes:
-            raise OverBudgetError(ended=FrozenList())
+            raise CheckTimeoutError(ended=FrozenList())
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict.of({

@@ -29,5 +29,6 @@ the Python section below to its survey, discussion and verification stages.
 - For a proposed check, include aliases, shadowing and a legitimate dynamic
   input. Use the repository's AST or type-aware checker where appropriate.
   After approval run the configured formatter, linter, type checker and
-  selected tests followed by the applicable full gates. Verify parameterized
-  cases were collected and exercise decoding through the public API.
+  affected tests. Use the shared verification procedure for the integrated
+  revision. Verify parameterized cases were collected and exercise decoding
+  through the public API.

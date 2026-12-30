@@ -4,7 +4,7 @@ from typing import Final, Never
 from std.effect import Effect, Steps, do
 from std.result import Err, catching
 
-from checks.plan.budget import OverBudgetError
+from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import Invocation, MergedStreams
 from checks.runtime.adapters import completed
 from checks.runtime.budget import bounded
@@ -38,7 +38,7 @@ def launched(
     return done
 
 
-@catching(OverBudgetError, OSError)
+@catching(CheckTimeoutError, OSError)
 def attempted(
     context: Context,
     *,
@@ -59,7 +59,7 @@ def run(
 ) -> int:
     log = context.logs / "explore.log"
     match attempted(context, command=command, log=log, seconds=seconds):
-        case Err(OverBudgetError()):
+        case Err(CheckTimeoutError()):
             _ = write(f"checks explore: {seconds}s budget expired, see {log}\n")
             return EXPIRED
         case Err(error):

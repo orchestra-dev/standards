@@ -48,7 +48,6 @@ TABLES: Final = FrozenOrderedSet((
     "specs",
     "fixtures",
     "baseline",
-    "budgets",
     "tools",
 ))
 PART_E2E: Final = (
