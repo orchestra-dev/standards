@@ -1,4 +1,30 @@
 [[check]]
 name = "typescript-rule-cases"
-command = ["uv", "run", "--frozen", "-q", "python", "-m", "pytest", "-q", "tests/test_rule_cases.py", "tests/test_rule_behaviour.py"]
+command = ["uv", "run", "--frozen", "-q", "--all-packages", "python", "-m", "pytest", "-q", "-m=", "--standards-hypothesis-profile=full", "tests/test_rule_cases.py", "tests/test_rule_behaviour.py"]
 reads = ["packages/typescript", "checks", "packages/testkit", "pyproject.toml", "uv.lock", ".python-version", "checks.toml", "packages/typescript/src/standards_typescript/config/tools/package.json", "packages/typescript/src/standards_typescript/config/tools/package-lock.json"]
+
+[[check]]
+name = "typescript-fixtures"
+command = ["uv", "run", "--frozen", "-q", "--all-packages", "python", "-m", "pytest", "-q", "-m=", "--standards-hypothesis-profile=full", "tests/test_typescript_fixtures.py"]
+tools = [
+    "UV", "PYTHON", "NODE", "AST_GREP", "OXFMT", "OXLINT", "OXLINT_TSGOLINT",
+    "CLOUDFLARE_OXLINT_CONFIG", "TYPESCRIPT", "EFFECT_TSGO", "KNIP", "STRYKER",
+    "VITEST", "EFFECT",
+]
+reads = [
+    "checks/pyproject.toml",
+    "checks/src",
+    "packages/cli/pyproject.toml",
+    "packages/cli/src",
+    "packages/python/pyproject.toml",
+    "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis_runner.py",
+    "packages/rust/pyproject.toml",
+    "packages/testkit/pyproject.toml",
+    "packages/testkit/src",
+    "packages/typescript/pyproject.toml",
+    "packages/typescript/src",
+    "packages/typescript/tests/test_typescript_fixtures.py",
+    "packages/typescript/tests/web_fixtures.py",
+    "pyproject.toml",
+    "uv.lock",
+]

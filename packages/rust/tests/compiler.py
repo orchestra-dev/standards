@@ -1,3 +1,5 @@
+from atexit import register
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import assert_never
@@ -27,6 +29,7 @@ from standards_rust.languages.resolved import (
     ReportFields,
     analysed,
     checked,
+    compile_driver,
     evidence_text,
     failed,
     report,
@@ -34,6 +37,20 @@ from standards_rust.languages.resolved import (
 )
 from standards_rust.rules.resolved import CHECK, Report
 from tests.cases import LIBRARY
+
+
+@cache
+def fixture_driver() -> Path:
+    directory = TemporaryDirectory(prefix="standards-rust-driver-")
+    _ = register(directory.cleanup)
+    root = Path(directory.name)
+    project = root / "project"
+    project.mkdir()
+    given = real(project, tools=SUBPROCESSES)
+    binary = root / "standards-rust-driver"
+    failure = completed(compile_driver(given, binary=binary))
+    assert failure is None, failure
+    return binary
 
 
 def compiled(case: Case, project: OrderedMapping[str, str]) -> Outcome:
@@ -55,10 +72,11 @@ path = "core/src/lib.rs"
         assert text is not None
         _ = source.write_text(text)
         given = real(root, tools=SUBPROCESSES)
+        driver = fixture_driver()
         verdict = (
             host_capabilities(given, libraries=("fixture",))
             if case.rule == "core-host-capability"
-            else completed(checked(given))
+            else completed(checked(given, prebuilt=driver))
         )
         return Outcome(
             status=int(not isinstance(verdict.status, Passed)),
@@ -85,9 +103,10 @@ def inventory_libraries(
 
 
 def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
-    match analysed(context, mode=AnalysisMode.INVENTORY) > runtime.run(
-        core_limit=1
-    ):
+    work = analysed(
+        context, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver()
+    )
+    match work > runtime.run(core_limit=1):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(Verdict() as verdict):

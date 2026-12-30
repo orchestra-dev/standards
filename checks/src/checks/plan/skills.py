@@ -61,9 +61,11 @@ VERIFICATION: Final = (
         " confirm with `checks verify` in the same checkout."
     ),
     (
-        "- Join an existing run for the same inputs. Watch it for completion"
-        " and continue independent work. Never poll or wait while that work"
-        " remains. Reproduce failures with focused tests before resubmitting."
+        "- Join an existing run for the same inputs. After submission, start"
+        " independent work in the same turn. Keep the queued revision unchanged."
+        " Defer any watch that ends the turn until all remaining work depends"
+        " on the result. Never poll. Reproduce failures with focused tests"
+        " before resubmitting."
     ),
     "",
 )

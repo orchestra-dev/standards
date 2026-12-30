@@ -10,7 +10,7 @@ Use the same Standards, Librarian and std revisions for the runner and publisher
 
 Check the merge group command. With `checks verify --reuse-proof`, test the change and affected callers locally and let the queue run every unit that lacks eligible evidence. Use Librarian's `impact` to find related tests. Include changes to fixtures and configuration when choosing tests. A local receipt cannot satisfy the merge group. Running the full project before committing would repeat the fresh executions in the queue.
 
-One agent watches the queued revision. Continue independent work on a separate branch without changing the queued head. If nothing else is ready, report the pending run and resume on notification. On failure, read the failing step and reproduce it locally before submitting a fix. Avoid blind retries.
+After submission, start the next independent task in the same turn. Use a separate branch to keep the queued revision unchanged. If registering a watch ends the turn, defer it until all remaining work depends on the result. Then arrange notification, report the dependency and resume on notification. Never poll. On failure, read the failing step and reproduce it locally before submitting a fix.
 
 A queue that runs only `checks verify` needs evidence in advance. Follow that project's publication requirements. For standalone verification, try `checks verify` when evidence may already exist. If evidence is missing, run `checks run` once and confirm with `checks verify` in the same checkout.
 

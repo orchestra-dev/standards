@@ -1311,7 +1311,7 @@ def tests(
             name="test",
             run=tested,
             checkers=checkers_of(tested),
-            units=units.TESTS,
+            units=units.test_units(context),
             tools=tool_pins(context.project),
             shipped=TEST_PLUGINS,
             options=CheckOptions(

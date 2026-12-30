@@ -1,3 +1,4 @@
+from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -7,7 +8,7 @@ import pytest
 from checks.base.modules import module_name
 from checks.base.values import Failed, Finding, Verdict
 from checks.plan.declaration import Checker
-from checks.plan.units import PerRule, Units, Wanted
+from checks.plan.units import Matching, PerCase, PerRule, Units, Wanted
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
@@ -30,6 +31,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
+    OrderedSequence,
     OrderedSet,
 )
 
@@ -379,6 +381,45 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
         ("one project/lib.py", Passed()),
         ("two project/app.py", Passed()),
         ("two project/lib.py", Passed()),
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    FrozenList((
+        (("tests/test_a.py",), ("tests/test_b.py",)),
+        (("tests/test_b.py",), ("tests/test_a.py", "tests/test_b.py")),
+        (
+            ("tests/test_a.py", "-k", "other"),
+            ("tests/test_a.py", "tests/test_b.py"),
+        ),
+        (("tests/test_a.py", "tests/test_b.py"), ("tests/test_b.py",)),
+    )),
+)
+def test_only_a_full_command_for_an_ignored_module_owns_its_cases(
+    tmp_path: Path,
+    arguments: OrderedSequence[str],
+    expected: OrderedSequence[str],
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": PYPROJECT
+            + 'addopts = ["--ignore=tests/test_a.py"]\n',
+        }),
+    )
+    command = FrozenList((*units.FULL_PYTEST, *arguments))
+    given = replace(context(tmp_path), commands=FrozenList((command,)))
+    grain = units.test_units(given).grain
+    assert isinstance(grain, PerCase)
+    assert isinstance(grain.files, Matching)
+    assert (
+        FrozenList(
+            path
+            for path in ("tests/test_a.py", "tests/test_b.py")
+            if grain.files.wanted(PurePosixPath(path))
+        )
+        == expected
     )
 
 

@@ -9,6 +9,7 @@ from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet
 
 from standards_rust.languages.resolved import AnalysisMode, analysed
+from tests.compiler import fixture_driver
 from tests.crates import crate
 
 
@@ -36,7 +37,9 @@ pub fn second(v: u32) -> u8 { narrow!(v) }
 """,
     )
     given = real(tmp_path, tools=SUBPROCESSES)
-    inventory = analysed(given, mode=AnalysisMode.INVENTORY)
+    inventory = analysed(
+        given, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver()
+    )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(
@@ -89,7 +92,9 @@ pub fn valid(row: Row, n: u8) -> bool {
 """,
     )
     given = real(tmp_path, tools=SUBPROCESSES)
-    inventory = analysed(given, mode=AnalysisMode.INVENTORY)
+    inventory = analysed(
+        given, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver()
+    )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(

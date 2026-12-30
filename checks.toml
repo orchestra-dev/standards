@@ -38,55 +38,6 @@ language = "python"
 path = "."
 checks = ["workflows", "doc-links", "glossary", "markdown", "mode", "parts", "skills"]
 
-[[check]]
-name = "typescript-fixtures"
-command = ["uv", "run", "--frozen", "-q", "--project", "packages/typescript", "python", "-m", "pytest", "-q", "packages/typescript/tests/test_typescript_fixtures.py"]
-tools = [
-    "UV", "PYTHON", "NODE", "AST_GREP", "OXFMT", "OXLINT", "OXLINT_TSGOLINT",
-    "CLOUDFLARE_OXLINT_CONFIG", "TYPESCRIPT", "EFFECT_TSGO", "KNIP", "STRYKER",
-    "VITEST", "EFFECT",
-]
-paths = [
-    "checks/pyproject.toml",
-    "checks/src",
-    "packages/cli/pyproject.toml",
-    "packages/cli/src",
-    "packages/python/pyproject.toml",
-    "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis_runner.py",
-    "packages/rust/pyproject.toml",
-    "packages/testkit/pyproject.toml",
-    "packages/testkit/src",
-    "packages/typescript/pyproject.toml",
-    "packages/typescript/src",
-    "packages/typescript/tests/test_typescript_fixtures.py",
-    "packages/typescript/tests/web_fixtures.py",
-    "pyproject.toml",
-    "uv.lock",
-]
-
-[[check]]
-name = "workflow-fixtures"
-command = ["uv", "run", "--frozen", "-q", "--all-packages", "--project", "checks", "python", "-m", "pytest", "-q", "checks/tests/test_workflow_fixtures.py"]
-tools = ["UV", "PYTHON", "ACTIONLINT", "SHELLCHECK"]
-paths = [
-    "checks/pyproject.toml",
-    "checks/src",
-    "packages/cli/pyproject.toml",
-    "packages/cli/src",
-    "checks/tests/test_workflow_fixtures.py",
-    "packages/python/pyproject.toml",
-    "packages/python/src",
-    "packages/rust/pyproject.toml",
-    "packages/rust/src",
-    "packages/testkit/pyproject.toml",
-    "packages/testkit/src",
-    "packages/typescript/pyproject.toml",
-    "packages/typescript/src/standards_typescript/languages",
-    "packages/typescript/src/standards_typescript/rules",
-    "pyproject.toml",
-    "uv.lock",
-]
-
 [[e2e]]
 path = "checks/tests/test_workflow_fixtures.py"
 

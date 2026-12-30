@@ -1,3 +1,4 @@
+from dataclasses import replace
 from functools import partial
 from operator import contains
 from pathlib import PurePosixPath
@@ -24,10 +25,14 @@ from librarian.core.probes import Beside, Listing
 from librarian.core.tree import ROOT, Segment
 from librarian.core.units import Interface
 from std.collections import FrozenList, FrozenOrderedSet
+from std.result import Ok
 lazy from checks.plan.declaration import Context
+lazy from std.collections import OrderedSequence
 
 from standards_python.languages import workspace
+from standards_python.languages.sourced import pyproject_loaded
 from standards_python.rules.catalog import PYTEST_MODULES, PYTHON_CODE
+from standards_python.rules.commands import UV_RUN
 
 PYPROJECT: Final = "pyproject.toml"
 LOCK: Final = at_root("uv.lock")
@@ -160,6 +165,52 @@ TESTS: Final = Units(
     config=FrozenList((nearest(PYPROJECT, "tool", "pytest"), FIXTURE_TOOLS)),
     tool="pytest",
 )
+
+
+FULL_PYTEST: Final = FrozenList((
+    *UV_RUN,
+    "--all-packages",
+    "python",
+    "-m",
+    "pytest",
+    "-q",
+    "-m=",
+    "--standards-hypothesis-profile=full",
+))
+
+
+def fixture_modules(command: OrderedSequence[str]) -> FrozenList[str]:
+    if command[: len(FULL_PYTEST)] != FULL_PYTEST:
+        return FrozenList()
+    paths = FrozenList(command[len(FULL_PYTEST) :])
+    if any(
+        arg.startswith(("-", "@")) or not arg.endswith(".py") for arg in paths
+    ):
+        return FrozenList()
+    return paths
+
+
+def test_units(context: Context) -> Units:
+    if not context.commands:
+        return TESTS
+    match pyproject_loaded(context.project):
+        case Ok(manifest):
+            options = manifest.tools.pytest_addopts
+        case _:
+            return TESTS
+    separate = FrozenOrderedSet(
+        path
+        for command in context.commands
+        for path in fixture_modules(command)
+        if f"--ignore={path}" in options
+    )
+    if not separate:
+        return TESTS
+
+    def wanted(path: PurePosixPath) -> bool:
+        return collected_test(path) and str(path) not in separate
+
+    return replace(TESTS, grain=PerCase(files=Matching(wanted=wanted)))
 
 
 def mutation(mutable: Iterable[PurePosixPath]) -> Units:

@@ -959,24 +959,28 @@ def analysed(
     context: Context,
     *,
     mode: AnalysisMode = AnalysisMode.CHECK,
+    prebuilt: Path | None = None,
     selected: OrderedSet[str] = ALL_RULES,
     tracer: TracerPort | None = None,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed, Scope]:
     scratch = yield from scratch_directory(
         context.environment, prefix="standards-rust-resolved-"
     ).failing_as(filesystem_error)
-    binary = scratch / "standards-rust-driver"
     cargo = yield from cargo_command(context).failing_as(filesystem_error)
     if failure := (yield from check_compiler(context, cargo=cargo)):
         return failure
     inspection = Inspection(
         mode=mode, selected=FrozenOrderedSet(selected), tracer=tracer
     )
-    driver = compile_driver(context, binary=binary)
-    if unavailable := (
-        yield from inspection.measured(driver, phase="resolved.driver")
-    ):
-        return unavailable
+    binary = (
+        prebuilt if prebuilt is not None else scratch / "standards-rust-driver"
+    )
+    if prebuilt is None:
+        driver = compile_driver(context, binary=binary)
+        if unavailable := (
+            yield from inspection.measured(driver, phase="resolved.driver")
+        ):
+            return unavailable
     result = yield from workspace_reports(
         context,
         binary=binary,
@@ -1029,8 +1033,12 @@ def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:
 
 
 @std.effect.do
-def checked(context: Context) -> std.effect.Steps[Verdict, Never, Scope]:
-    match (yield from analysed(context).merged()):
+def checked(
+    context: Context,
+    *,
+    prebuilt: Path | None = None,
+) -> std.effect.Steps[Verdict, Never, Scope]:
+    match (yield from analysed(context, prebuilt=prebuilt).merged()):
         case Malformed() as error:
             failure = yield from unreadable(error, context=context)
             return failure

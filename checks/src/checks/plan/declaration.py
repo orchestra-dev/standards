@@ -200,6 +200,7 @@ class Context:
     languages: FrozenOrderedDict[Language, Files] = field(
         default_factory=FrozenOrderedDict,
     )
+    commands: FrozenList[FrozenList[str]] = field(default_factory=FrozenList)
 
 
 @final
