@@ -9,8 +9,9 @@ lazy from collections.abc import Callable, Iterable, Iterator
 from librarian.core import verification
 from librarian.core.digests import blob_id
 from librarian.core.hermetic import TRACKED_PROCESS, RunnerProfile
-from librarian.core.keys import Invocation, Part, Version
+from librarian.core.keys import AnalysisScope, Invocation, Part, Version
 from librarian.core.outcomes import Failed, Finding, Passed
+from librarian.core.resync import IndexPolicy
 from librarian.core.selection import (
     Exactly,
     Minus,
@@ -63,7 +64,7 @@ from librarian.core.units import (
     Whole,
 )
 from librarian.core.verification import ScopeName
-from librarian.shell.interfaces.library import Keys
+from librarian.shell.interfaces.library import CommandGraph, Keys
 from librarian.shell.outcome_scope import OUTCOME_REVISION, OUTCOME_SCOPE
 from std.collections import (
     FrozenList,
@@ -244,12 +245,18 @@ def opened(
     project: Path,
     *,
     root: Path,
+    scope: AnalysisScope,
     environment: OrderedMapping[str, str] | None = None,
 ) -> Opened | NoLibrarian | KeyingRefused:
     supplied = (
         outcome_environment(environment) if environment is not None else None
     )
-    match Keys.at(project, environment=supplied):
+    graph = (
+        CommandGraph(policy=IndexPolicy.LOCAL)
+        if scope is AnalysisScope.PROJECTED
+        else None
+    )
+    match Keys.at(project, environment=supplied, command=graph, view=scope):
         case None:
             return NoLibrarian(project=project)
         case Keys() as found:

@@ -123,6 +123,7 @@ def host(shell: Shell, *, pins: Pins) -> Host:
         profile=shell.profile,
         accepted=shell.accepted,
         journal=shell.root,
+        run_scope=shell.run_scope,
         clock=shell.clock,
         write=shell.write,
         tell=shell.tell,
@@ -496,12 +497,14 @@ def concluded(
     unfetched: NoteFailure | None,
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
-    warmed(
-        shell.folder,
-        prepare=Warmup.REACHABILITY
-        if mode == "verify" and sum(1 for part in parts if part.path.parts) > 1
-        else Warmup.INDEX,
-    )
+    if mode != "run" or shell.run_scope != "static" or len(parts) > 1:
+        warmed(
+            shell.folder,
+            prepare=Warmup.REACHABILITY
+            if mode == "verify"
+            and sum(1 for part in parts if part.path.parts) > 1
+            else Warmup.INDEX,
+        )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
     complain(failures(mode, statuses=statuses))
     return max(statuses.values(), default=0)
