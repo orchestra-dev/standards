@@ -3,6 +3,10 @@ valid:
   - "fn bind(sockets: &Sockets, first: u16, last: u16) { for port in RangeInclusive::new(first, last) { sockets.bind(port); } }"
   - "fn walk() { while let Some(x) = stack.pop() { if x.ready() { continue; } visit(x); } }"
   - "fn poll() { loop { if stale() { continue; } read(); } }"
+  - 'fn walk() { for step in steps { if run.music.loading() && step != Ready { continue; } apply(&mut run.music, step); } }'
+  - 'fn walk() { for step in steps { if run.music.set_loading().is_some() && step != Ready { continue; } record(step); match step { Work => offers(&mut run.music), _ => tick() } } }'
 invalid:
   - "fn bind(sockets: &Sockets, ports: Vec<u16>) { for port in ports { if port == 0 { continue; } sockets.bind(port); } }"
   - "fn poll() { loop { for x in rows { if stale(x) { continue; } } } }"
+  - 'fn walk() { for step in steps { if run.music.loading() { continue; } apply(&mut run.other, step); } }'
+  - 'fn walk() { for step in steps { if step.skip() { continue; } apply(&mut run.music, step); } }'

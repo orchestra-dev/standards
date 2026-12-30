@@ -45,6 +45,43 @@ rule:
                         stopBy: end
                         any:
                           - kind: const_block
+                            has: { stopBy: end, pattern: $N }
                           - kind: macro_invocation
-                            has: { field: macro, regex: '^assert$' }
-                        has: { stopBy: end, pattern: $N }
+                            all:
+                              - has: { field: macro, regex: '^assert$' }
+                              - has: { stopBy: end, pattern: $N }
+                          - pattern: $VALUES.len() > $N
+                          - pattern: $VALUES.len() >= $N
+                          - pattern: $VALUES.len() <= $N
+                          - pattern: $VALUES.len() < $N
+                          - pattern: $VALUES.take($N)
+    - not:
+        inside:
+          kind: type_parameters
+          inside:
+            kind: trait_item
+            all:
+              - has: { field: name, pattern: $TRAIT }
+              - has: { field: body, has: { kind: const_item, has: { field: name, pattern: $VALUE } } }
+              - inside:
+                  kind: source_file
+                  stopBy: end
+                  has:
+                    kind: impl_item
+                    stopBy: end
+                    all:
+                      - has:
+                          field: trait
+                          kind: generic_type
+                          all:
+                            - has: { field: type, pattern: $TRAIT }
+                            - has: { field: type_arguments, has: { pattern: $N } }
+                      - has:
+                          field: body
+                          has:
+                            kind: const_item
+                            all:
+                              - has: { field: name, pattern: $VALUE }
+                              - has:
+                                  field: value
+                                  any: [{ pattern: $N }, { has: { stopBy: end, pattern: $N } }]
