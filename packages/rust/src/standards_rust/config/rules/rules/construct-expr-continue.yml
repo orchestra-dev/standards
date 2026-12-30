@@ -7,4 +7,22 @@ metadata:
   topic: control-flow
 rule:
   kind: continue_expression
-  not: { matches: state-loop }
+  not:
+    any:
+      - matches: state-loop
+      - inside:
+          kind: block
+          stopBy: { kind: block }
+          inside:
+            kind: if_expression
+            has:
+              field: condition
+              any:
+                - pattern: $STATE.$READ($$$)
+                - has: { stopBy: end, pattern: '$STATE.$READ($$$)' }
+            inside:
+              kind: expression_statement
+              precedes:
+                stopBy: end
+                has: { stopBy: end, pattern: '&mut $STATE' }
+              inside: { kind: block, inside: { kind: for_expression } }

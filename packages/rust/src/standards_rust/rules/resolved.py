@@ -57,6 +57,7 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     "trait-scalar",
     "test-trait-body",
     "test-stub",
+    "fixture-result",
     "const-widening",
 ))
 

@@ -229,7 +229,7 @@ fn projection<'tcx>(
         return None;
     };
     let call = body.call(collect)?;
-    let adapter = iterator(body, &body.call(map)?)?;
+    let mapping = body.call(map)?;
     let receiver = call.receiver?;
     let extend = matches!(call.args, [input] if input.hir_id == map.hir_id)
         && tcx.trait_of_assoc(call.def).is_some_and(|id| {
@@ -238,8 +238,15 @@ fn projection<'tcx>(
                 && tcx.item_name(id).as_str() == "Extend"
         })
         && tcx.item_name(call.def).as_str() == "extend";
+    let array_map = extend
+        && tcx.crate_name(mapping.def.krate).as_str() == "core"
+        && tcx.trait_of_assoc(mapping.def).is_none()
+        && tcx.item_name(mapping.def).as_str() == "map"
+        && matches!(body.ty(mapping.receiver?).kind(), ty::Array(..));
+    let adapter = iterator(body, &mapping)
+        .is_some_and(|name| matches!(name.as_str(), "map" | "filter_map"));
     if (!extend && receiver.hir_id != map.hir_id)
-        || !matches!(adapter.as_str(), "map" | "filter_map")
+        || !(array_map || adapter)
         || pair.span.from_expansion()
         || body.analysis.has_macro(expr.span)
         || [collect, map, expr].iter().any(|part| !direct(body, part))

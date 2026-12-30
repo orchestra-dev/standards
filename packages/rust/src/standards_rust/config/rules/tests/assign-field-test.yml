@@ -25,6 +25,9 @@ valid:
   - "const fn advance(mut rows: &[Row]) { while let [row, rest @ ..] = rows { rows = rest; } }"
   - "const fn fill() { match (a, rows) { (x, [slot, rest @ ..]) => { *slot = x; }, _ => {} } }"
   - "fn set() { let slot = pos.and_then(|p| self.rows.get_mut(p.y)?.get_mut(p.x)); if let Some(cell) = slot { *cell = value; } }"
+  - 'fn put() { match tiles.iter_mut().find(same) { Some(tile) => *tile = next, None => tiles.push(next) } }'
+  - 'fn put() { match rows.get_mut(i) { Some(slot) => { *slot = next; }, None => missing() } }'
+  - 'trait Commit: Sized { fn commit(&mut self, next: Self) { *self = next; } }'
 invalid:
   - "impl Log { fn head(&self, seen: Seen) { seen.seq = self.head; } }"
   - "fn reset(mut n: u64) -> u64 { n = 0; n }"
@@ -40,3 +43,6 @@ invalid:
   - "fn put(x: &mut u8) { *x = 1; let x = rows.first_mut()?; }"
   - "fn put() { for (a,b) in rows.iter_mut().zip(others) { *b = 1; } }"
   - "fn set() { let slot = rows.get_mut(n); if let Some(cell) = other { *cell = value; } }"
+  - 'fn put(other: &mut Row) { match rows.get_mut(i) { Some(slot) => *other = next, None => missing() } }'
+  - 'fn put(slot: Option<&mut Row>) { match slot { Some(cell) => *cell = next, None => missing() } }'
+  - 'trait Reset: Sized { fn reset(&mut self) { *self = default(); } }'

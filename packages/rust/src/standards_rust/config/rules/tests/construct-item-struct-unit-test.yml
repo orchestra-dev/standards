@@ -5,8 +5,16 @@ valid:
   - "struct Reader; impl Read for Reader {}"
   - "struct Missing; fn get() -> Result<Row, Missing> { Err(Missing) }"
   - "#[derive(Serialize, Deserialize)] struct Marker;"
+  - 'struct NoShots; fn state() -> State<NoShots> { build() }'
+  - 'struct NoWitness; fn run() { RunningCut::run::<NoWitness>(); }'
+  - 'struct NoWitness; fn run() { rows.fold(NoWitness, advance); }'
+  - 'struct NoWitness; struct Witness<T> { playback: Replay, value: T } fn run() { let state = Witness { playback, value: NoWitness }; play(state); }'
 invalid:
   - "struct Marker;"
   - "pub(crate) struct Done;"
   - "struct Reader; impl Reader { fn run() {} }"
   - "#[derive(Debug, Copy)] struct Marker;"
+  - 'struct NoShots; fn state() -> State<Shots> { build() }'
+  - 'struct Tag; fn run() { rows.fold(Other, advance); }'
+  - 'struct NoWitness; struct Witness<T> { playback: T, value: NoWitness } fn run() { let state = Witness { playback, value: NoWitness }; }'
+  - 'struct NoWitness; struct Witness<T> { value: T } fn run() { let state = Other { value: NoWitness }; }'

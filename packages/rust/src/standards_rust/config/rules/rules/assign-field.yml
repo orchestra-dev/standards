@@ -2,7 +2,7 @@ id: assign-field
 language: rust
 severity: error
 message: "This assignment changes a field outside its owner or writes through a borrowed parameter"
-note: "Give state changes a named method on the owner. A `&mut self` method can replace its own state or update a slot. Write through the binding returned by a checked lookup or the destination of an `iter_mut()` zip. Keep local accumulators in the loop that advances them."
+note: "Give state changes a named method on the owner. A `&mut self` method can replace its own state or update a slot. A trait default can commit a replacement of type `Self`. Write through the binding returned by a checked lookup or the destination of an `iter_mut()` zip. Keep local accumulators in the loop that advances them."
 metadata:
   topic: immutability
 utils:
@@ -107,6 +107,14 @@ utils:
                         has: { nthChild: 1, kind: tuple_pattern, has: { nthChild: 1, pattern: $SLOT } }
                     - has: { field: value, pattern: $CELLS.iter_mut().zip($A).zip($B) }
             - kind: match_arm
+              all:
+                - has:
+                    field: pattern
+                    has: { kind: tuple_struct_pattern, regex: '^Some\(', has: { nthChild: 2, pattern: $SLOT } }
+                - inside:
+                    kind: match_block
+                    inside: { kind: match_expression, has: { field: value, matches: checked-slot } }
+            - kind: match_arm
               matches: const-loop
               has:
                 field: pattern
@@ -163,6 +171,22 @@ rule:
         - pattern: '*self'
           matches: owner
           inside: { kind: impl_item, stopBy: end, not: { matches: trait-impl } }
+        - pattern: '*self'
+          matches: owner
+          inside:
+            kind: assignment_expression
+            has: { field: right, kind: identifier, pattern: $NEXT }
+            inside:
+              kind: function_item
+              stopBy: { kind: closure_expression }
+              has:
+                field: parameters
+                has:
+                  kind: parameter
+                  all:
+                    - has: { field: pattern, pattern: $NEXT }
+                    - has: { field: type, regex: '^Self$' }
+              inside: { kind: declaration_list, inside: { kind: trait_item } }
         - kind: index_expression
           has:
             nthChild: 1

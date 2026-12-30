@@ -5,8 +5,14 @@ valid:
   - 'const fn row<const N: u16>() -> u16 { const { assert!(N <= 7) }; N }'
   - "fn first<T>(values: Vec<T>) -> Option<T> { values.into_iter().next() }"
   - "struct Bound<const MIN: u8, const MAX: u8>(u8); impl<const MIN: u8, const MAX: u8> Bound<MIN, MAX> { fn check() { const { assert!(MIN <= MAX); } } }"
+  - 'trait Holds<const N: u16> { const VALUE: Option<Self>; } impl<const N: u16> Holds<N> for u8 { const VALUE: Option<Self> = byte(N); }'
+  - 'struct Batch<T, const MAX: usize>(Vec<T>); impl<T, const MAX: usize> Batch<T, MAX> { fn new(rows: Vec<T>) -> Option<Self> { if rows.len() > MAX { None } else { Some(Self(rows)) } } }'
+  - 'struct Batch<T, const MAX: usize>(Vec<T>); impl<T, const MAX: usize> Batch<T, MAX> { fn truncate(rows: Vec<T>) -> Self { Self(rows.into_iter().take(MAX).collect()) } }'
 invalid:
   - 'fn tune<const N: u8>() -> u8 { if N > 2 { 4 } else { 7 } }'
   - 'struct Buffer<const N: usize, const M: usize> { bytes: [u8; N] }'
   - "const fn generic<const N: usize>() -> usize { N }"
   - "struct Bound<const N: u8>(u8); impl<const N: u8> Other<N> { fn check() { assert!(N > 0); } }"
+  - 'trait Tune<const N: u16> { fn apply(); } impl<const N: u16> Tune<N> for u8 { fn apply() { tune(N); } }'
+  - 'struct Batch<const N: usize>(Vec<u8>); impl<const N: usize> Batch<N> { fn tune() { if tune() > N { go(); } } }'
+  - 'trait Holds<const N: u16> { const VALUE: Option<Self>; } impl<const N: u16> Other<N> for u8 { const VALUE: Option<Self> = byte(N); }'

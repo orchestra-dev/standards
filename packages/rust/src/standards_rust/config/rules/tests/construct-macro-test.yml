@@ -28,6 +28,8 @@ valid:
   - "fn test() { assert!(a >= b, \"bound\"); }"
   - "#[test] fn units() { let units = vec![()]; }"
   - "#[test] fn drops() { std::panic::catch_unwind(move || { panic!(\"original\"); }); }"
+  - 'fn private() { assert!(a.ne(&b), "payload changed"); }'
+  - 'fn private() { assert!(a.value().eq(b.value()), "row {i}"); }'
 invalid:
   - 'const fn panic_instead_of_error() -> Code { panic!("missing code") }'
   - "fn view() -> Element { rsx! { div {} } }"
@@ -43,3 +45,6 @@ invalid:
   - "fn run() { std::panic::catch_unwind(|| panic!(\"boom\")); }"
   - "#[test] fn panics() { run(|| panic!(\"boom\")); }"
   - "#[test] fn units() { let units = vec![compute()]; }"
+  - 'fn private() { assert!(a.ne(&b)); }'
+  - 'fn test() { assert!(valid(), "{}", a.ne(b)); }'
+  - 'fn test() { assert!(a.ne(b) || other(), "not a comparison"); }'

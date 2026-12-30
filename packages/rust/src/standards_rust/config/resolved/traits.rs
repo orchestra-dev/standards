@@ -358,10 +358,9 @@ pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
     let tcx = body.analysis.tcx;
     let def_id = owner.to_def_id();
     if tcx.sess.opts.test
-        && tcx.def_kind(def_id) == DefKind::Fn
+        && matches!(tcx.def_kind(def_id), DefKind::Fn | DefKind::Closure)
         && !tcx.def_span(owner).from_expansion()
         && let function = tcx.hir_body_owned_by(owner)
-        && !function.params.is_empty()
         && function
             .params
             .iter()
@@ -370,11 +369,37 @@ pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
         && value.span.from_expansion()
         && body.ty(value).is_never()
     {
-        body.record(
-            value.span,
-            "test-stub",
-            "A test callback rejects every invocation".into(),
-        );
+        let callback = if tcx.def_kind(def_id) == DefKind::Fn {
+            let output = tcx
+                .fn_sig(def_id)
+                .instantiate_identity()
+                .skip_binder()
+                .output();
+            !function.params.is_empty()
+                || (!output.is_unit()
+                    && !output.is_never()
+                    && !body
+                        .analysis
+                        .tests
+                        .contains(&(tcx.parent(def_id), tcx.item_name(def_id))))
+        } else if let ty::Closure(_, args) = tcx
+            .type_of(owner)
+            .instantiate_identity()
+            .skip_norm_wip()
+            .kind()
+        {
+            let output = args.as_closure().sig().skip_binder().output();
+            !output.is_unit() && !output.is_never()
+        } else {
+            false
+        };
+        if callback {
+            body.record(
+                value.span,
+                "test-stub",
+                "A test callback rejects every invocation".into(),
+            );
+        }
     }
     if tcx.def_kind(def_id) != DefKind::AssocFn {
         return;

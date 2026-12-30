@@ -40,6 +40,7 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
     let tcx = analysis.tcx;
     let declaration = tcx.fn_sig(id).instantiate_identity().skip_binder();
     let location = (id, tcx.def_span(id));
+    let syntax = tcx.hir_node_by_def_id(id).fn_decl();
     let parameters = declaration.inputs();
     let count = parameters.iter().copied().map(inputs).sum::<usize>();
     let external_method = matches!(
@@ -51,18 +52,42 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
         && !location.1.from_expansion()
         && !external_method
     {
-        let signature = match tcx
-            .hir_node_by_def_id(id)
-            .fn_decl()
+        let signature = syntax
             .and_then(|decl| decl.inputs.last())
-        {
-            Some(input) => location.1.to(input.span),
-            None => location.1,
-        };
+            .map_or(location.1, |input| location.1.to(input.span));
         analysis.record((id, signature), "tuple-arguments", format!("this signature takes {count} inputs after expanding tuple parameters. Keep at most six, including the receiver. Move related data and its operations to a named domain type"));
     }
+    if tcx.sess.opts.test
+        && !location.1.from_expansion()
+        && let Some(decl) = syntax
+        && let rustc_hir::FnRetTy::Return(output) = decl.output
+        && let rustc_hir::TyKind::Path(rustc_hir::QPath::Resolved(_, path)) =
+            output.kind
+        && let Some(segment) = path.segments.last()
+        && let Some(rustc_hir::GenericArg::Type(items)) =
+            segment.args().args.first()
+        && matches!(items.kind, rustc_hir::TyKind::Tup(_))
+        && let Some(body) = tcx.hir_maybe_body_owned_by(id)
+        && let checked = tcx.typeck_body(body.id())
+        && let tail = body.value.peel_blocks().peel_drop_temps()
+        && let value = crate::serialized::success(tcx, checked, tail)
+        && value.hir_id != tail.hir_id
+        && !value.span.from_expansion()
+        && let ExprKind::Tup(fields) = value.kind
+        && matches!(fields.len(), 2 | 3)
+        && fields.iter().all(|field| {
+            matches!(field.kind, ExprKind::Path(ref binding)
+                if matches!(checked.qpath_res(binding, field.hir_id),
+                    rustc_hir::def::Res::Local(_)))
+        })
+    {
+        for span in [items.span, value.span] {
+            let message = "A test helper returns named fixture bindings";
+            analysis.record((id, span), "fixture-result", message.into());
+        }
+    }
     if external_method
-        && let Some(decl) = tcx.hir_node_by_def_id(id).fn_decl()
+        && let Some(decl) = syntax
         && !location.1.from_expansion()
     {
         let output = match decl.output {

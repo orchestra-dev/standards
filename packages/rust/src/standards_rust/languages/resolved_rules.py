@@ -143,8 +143,16 @@ def kept_syntax(
     path = project / match.path
     if proven_syntax(match, diagnostics=diagnostics) or (
         match.rule == "tuple-ours"
-        and proven_at_span(
-            match, proof="borrowed-pair", diagnostics=diagnostics
+        and (
+            proven_at_span(
+                match, proof="borrowed-pair", diagnostics=diagnostics
+            )
+            or (
+                RUST_CODE.side(match.path) == "tests"
+                and proven_at_span(
+                    match, proof="fixture-result", diagnostics=diagnostics
+                )
+            )
         )
     ):
         return False

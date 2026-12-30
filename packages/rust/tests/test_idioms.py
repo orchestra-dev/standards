@@ -508,6 +508,10 @@ pub struct Items<T = Row> { rows: Vec<T> }
 struct Private<T = Row>(T);
 pub struct Scalar<T = u8>(T);
 fn ordinary(_: Raw) -> Row { panic!("unexpected") }
+fn add(map: &mut BTreeMap<u64, Option<u8>>, pairs: &mut Vec<(u64, u8)>) {
+    map.extend([1, 2, 3].map(|cut| (cut, None)));
+    pairs.extend([1, 2, 3].map(|cut| (cut, 1)));
+}
 """,
     )
     tests = project / "tests"
@@ -515,6 +519,14 @@ fn ordinary(_: Raw) -> Row { panic!("unexpected") }
     _ = (tests / "callbacks.rs").write_text(
         """fn rejected(_: &[u8]) -> Option<u8> { panic!("unexpected callback") }
 fn action(value: u8) -> u8 { panic!("unexpected {value}") }
+fn take(_: impl FnOnce() -> u16) {}
+fn never_called() -> u16 { panic!("unexpected") }
+#[test] fn provided() {
+    take(never_called);
+    take(|| panic!("unexpected"));
+}
+#[test] fn fails() { panic!("unexpected") }
+fn stop() { panic!("unexpected") }
 """
     )
     result = checked(
@@ -537,7 +549,11 @@ fn action(value: u8) -> u8 { panic!("unexpected {value}") }
         ("src/lib.rs", 15, "type-param"),
         ("src/lib.rs", 16, "type-param"),
         ("src/lib.rs", 17, "construct-macro"),
+        ("src/lib.rs", 18, "tuple-ours"),
+        ("src/lib.rs", 20, "tuple-ours"),
         ("tests/callbacks.rs", 2, "construct-macro"),
+        ("tests/callbacks.rs", 9, "construct-macro"),
+        ("tests/callbacks.rs", 10, "construct-macro"),
     )
 
 

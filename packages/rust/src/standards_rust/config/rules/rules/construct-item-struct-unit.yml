@@ -2,7 +2,7 @@ id: construct-item-struct-unit
 language: rust
 severity: error
 message: "a unit struct, a type that carries no data"
-note: "Use a unit struct as a trait implementor, a serializable marker or a single failure reason. Give stored data named fields. Group distinct failure reasons in an enum."
+note: "Use a unit struct as an explicit or inferred type argument, an empty fold state, a trait implementor, a serializable marker or a single failure reason. Give stored data named fields. Group distinct failure reasons in an enum."
 metadata:
   topic: types
 rule:
@@ -24,7 +24,31 @@ rule:
             any:
               - matches: trait-impl
                 has: { field: type, pattern: $NAME }
-              - kind: generic_type
+              - kind: type_arguments
+                has: { kind: type_identifier, pattern: $NAME }
+              - pattern: "$ITER.fold($NAME, $STEP)"
+              - kind: field_initializer
                 all:
-                  - has: { field: type, regex: '(^|::)Result$' }
-                  - has: { field: type_arguments, has: { nthChild: 2, pattern: $NAME } }
+                  - has: { field: value, pattern: $NAME }
+                  - has: { field: field, pattern: $FIELD }
+                  - inside:
+                      kind: field_initializer_list
+                      inside:
+                        kind: struct_expression
+                        has: { field: name, pattern: $OWNER }
+                        inside:
+                          kind: source_file
+                          stopBy: end
+                          has:
+                            kind: struct_item
+                            stopBy: end
+                            all:
+                              - has: { field: name, pattern: $OWNER }
+                              - has:
+                                  field: body
+                                  has:
+                                    kind: field_declaration
+                                    all:
+                                      - has: { field: name, pattern: $FIELD }
+                                      - has: { field: type, kind: type_identifier, pattern: $PARAM }
+                              - has: { kind: type_parameters, has: { kind: type_parameter, has: { field: name, pattern: $PARAM } } }

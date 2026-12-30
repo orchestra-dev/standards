@@ -187,6 +187,8 @@ pub struct Index { pub group: Group }
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub enum Priority { First, Second }
 pub fn entries() -> std::collections::BTreeSet<Priority> { Default::default() }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub enum Ranked { One, Two }
 """
     )
     assert map_findings(
@@ -201,10 +203,47 @@ fn visit(queue: BinaryHeap<Address>, frames: &mut [Frame], keys: BTreeSet<Index>
     frames.sort_unstable();
     let _ = BTreeSet::from([Cue::Arrive]);
     let _ = Priority::First < Priority::Second;
+    let _ = BTreeSet::from([example::Ranked::One]);
+    let _ = example::Ranked::One.cmp(&example::Ranked::Two);
 }
 """,
         }),
-    ) == ("src/lib.rs:15: ord-host",)
+    ) == ("src/lib.rs:15: ord-host", "src/lib.rs:18: ord-host")
+
+
+def test_fixture_results_require_named_bindings_in_test_files(
+    tmp_path: Path,
+) -> None:
+    helpers = """struct Fixture;
+impl Fixture {
+    fn start(&self, run: u8, mut rows: u8) -> Result<(u8, u8, u8), ()> {
+        let seed = rows;
+        rows += 1;
+        Ok((run, rows, seed))
+    }
+}
+fn pair(a: u8, b: u8) -> Result<(u8, u8), ()> { Ok((a, b)) }
+"""
+    assert map_findings(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "Cargo.toml": MANIFEST,
+            "src/lib.rs": helpers,
+            "tests/fixture.rs": helpers
+            + """fn values(a: u8) -> Result<(u8, u8), ()> { Ok((a, 1)) }
+fn plain(a: u8, b: u8) -> (u8, u8) { (a, b) }
+""",
+        }),
+    ) == (
+        "src/lib.rs:3: tuple-ours",
+        "src/lib.rs:6: tuple-ours",
+        "src/lib.rs:9: tuple-ours",
+        "src/lib.rs:9: tuple-ours",
+        "tests/fixture.rs:10: tuple-ours",
+        "tests/fixture.rs:10: tuple-ours",
+        "tests/fixture.rs:11: tuple-ours",
+        "tests/fixture.rs:11: tuple-ours",
+    )
 
 
 def test_map_literals_prove_each_key_and_value_across_crates(
