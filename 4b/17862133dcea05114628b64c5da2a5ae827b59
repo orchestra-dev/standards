@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","GREP","Oracle.listing","Oracle.staged","Oracle.tree","SCRIPT","assert_agrees_with_git","at","attempt","commit","committed","dirtied","embed","git","ignored_in_project","names","oracle","output","records","root","shebangs","taken_in","test_a_tracked_link_follows_the_commit_of_its_repository","write"]}

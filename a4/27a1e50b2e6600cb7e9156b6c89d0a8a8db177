@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_tool_output.py::test_a_ruff_finding_without_a_code_or_location_is_a_syntax_error","case":null,"body":"e5a95268cc4da2fa","module":"f1638b38c301dbe9","closure":"2c3b2464f2c62968d4c03d54915ff8ad1d6f4efd","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

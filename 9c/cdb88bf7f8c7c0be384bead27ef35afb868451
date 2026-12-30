@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_installed_wheels.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_installed_wheels.py::<toplevel>","checks/tests/test_installed_wheels.py::CONFIGS","checks/tests/test_installed_wheels.py::test_the_wheels_include_the_shipped_configuration"],"opened":[]}

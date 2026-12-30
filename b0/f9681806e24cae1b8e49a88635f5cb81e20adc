@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_purity.py","names":["<toplevel>","API","ASYNC","CORE_SOURCE","IMPURE","ONLY_DATA","PYPROJECT","checked","findings","test_deep_relative_imports_stay_in_the_core"]}

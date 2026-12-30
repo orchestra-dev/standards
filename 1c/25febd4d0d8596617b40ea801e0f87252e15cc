@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_type_interface.py::test_the_rest_of_the_module_stays_exact","case":"def f(value: int) -> str:\\n    return value + 1\\n","body":"fbebc4cd65acc8d0","module":"e3b0c44298fc1c14","closure":"6959b1b05c319be02cda6e3f8f6ef89a9d5ee45d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

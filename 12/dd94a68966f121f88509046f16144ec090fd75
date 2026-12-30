@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_type_interface.py::test_unproven_bodies_cannot_hide_an_edit","case":"def f(value) -> int:\\n    return value + 1\\n","body":"dc64b689cff97679","module":"e3b0c44298fc1c14","closure":"a048020472003a27e3dded35ab44709f3fb04952","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_report_records.py::test_closed_schemas_and_ordinary_classes_are_not_partial_records","case":null,"body":"47b204c5b878fb00","module":"e3b0c44298fc1c14","closure":"ee33a84e79df51c49f389a8424c46e43c04cbb41","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797813814}

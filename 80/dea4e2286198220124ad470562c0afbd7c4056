@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_shared_cpus.py","names":["<toplevel>","FILE","MUTANTS","PREAMBLE","RUNTIME","SHARED","SLOTS","test_ownership_or_an_unrelated_count_stays_with_the_caller","test_reservation_exception_stays_inside_one_check","test_shared_slots_require_the_project_implementation","test_tool_or_lock_consumes_the_machine_count"]}

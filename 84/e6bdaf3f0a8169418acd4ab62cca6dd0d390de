@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_parameters.py","names":["<toplevel>","AFTER","BEFORE","test_other_multiline_constructs_stay_as_written","test_the_check_reports_each_header_including_local_functions","test_the_comma_belongs_before_the_comment","test_the_formatter_wraps_an_overlong_single_line_and_finishes_in_one_fix","test_the_pinned_formatter_expands_a_wrapped_header_once"]}

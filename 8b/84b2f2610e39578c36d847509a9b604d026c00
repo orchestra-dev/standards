@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_drift.py::test_a_strict_flag_that_is_no_boolean_is_refused","case":null,"body":"1c8ec7358b582eaa","module":"3e96be81020ddd74","closure":"4a599c0c3166513e020292e00d6abcc25a266057","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

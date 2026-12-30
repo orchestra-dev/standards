@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_an_import_hidden_by_a_parameter_cannot_own_a_loader_call","case":null,"body":"a2706fae818f4895","module":"0b37393ec766c51f","closure":"82f5cabed53606ebfe33f8a58929cbe7b54c750c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797819697}

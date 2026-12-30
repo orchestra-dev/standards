@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tool_config.py","names":["<toplevel>","ENFORCED","LAYER_HEAD","LAYER_MAP","LAYER_RULES_OFF","OUTER","OXLINT_CONFIG","STRYKER_PREAMBLE","UI_SETUP","UI_TEXTS","layer_overrides","test_a_ui_mount_may_reach_the_document_and_layer_exceptions_hold"]}

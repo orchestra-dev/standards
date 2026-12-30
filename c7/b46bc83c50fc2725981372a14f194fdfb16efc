@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_automation.py","names":["<toplevel>","ACTION","SCRIPTED","UNQUOTED","WORKFLOW","linting","test_workflows_runs_the_pinned_actionlint_over_the_workflows","uvx","uvx_run"]}

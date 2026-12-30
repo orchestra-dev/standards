@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_ruff_policy.py","names":["<toplevel>","BANNED","SECURITY","SOURCE","test_an_import_hidden_by_a_parameter_cannot_own_a_loader_call"]}

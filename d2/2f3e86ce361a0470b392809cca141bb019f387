@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_serde_rules.py::test_each_product_and_boolean_wire_conversion_has_one_finding","case":null,"body":"2d7807915818c21b","module":"6c1d1f8e5e961170","closure":"8ec4464f4133394bc5616440d24e6f5e245912e5","opened":"48b003cf9a3de23bc85b17c82962083183d5a9fb","noted_at":1797785337}

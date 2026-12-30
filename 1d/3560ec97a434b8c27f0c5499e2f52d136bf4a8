@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_language.py::test_mutation_wraps_the_stryker_config_the_project_keeps","case":".stryker.config.mjs","body":"cdfe1bbdf55369e2","module":"7c8cc580f9955b5c","closure":"3d02ca6e74608e137223b98a810d6c18fb35f4ce","opened":"b03f5b15e160e96d9fe567f426ea55a883b48cd1","noted_at":1797785363}

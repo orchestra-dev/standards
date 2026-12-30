@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/dependencies.py","names":["<toplevel>","DISTRIBUTION","MANIFEST","REQUIREMENT","dependency_roots","entry_loaded","entry_points","folder_of","manifest_folders","own_callers","sourced","workspace_sourced"]}

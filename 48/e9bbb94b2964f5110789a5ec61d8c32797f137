@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_sources.py::test_is_source","case":"file1-FileKind.SOURCE","body":"0c7b1247a9968fc2","module":"e3b0c44298fc1c14","closure":"8b4a98508948e04fd9ef8c74b9bc90b733a0ddd7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"test":"packages/python/tests/test_sources.py::test_is_source","case":"file1-FileKind.SOURCE","body":"0c7b1247a9968fc2","module":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_sources.py::test_is_source","packages/python/tests/test_sources.py::<toplevel>"],"opened":[]}

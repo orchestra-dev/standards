@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_mutmut.py::test_a_function_result_names_each_of_its_mutants","case":null,"body":"57d490782434b4c9","module":"b1d6ab7012ff7cc3","closure":"d168ca93720fbff260b4ac697c39c551a1b51df2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

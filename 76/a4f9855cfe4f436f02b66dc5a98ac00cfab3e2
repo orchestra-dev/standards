@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_retired_commands.py","names":["<toplevel>","FILE","LEGACY","ROUTES","test_existing_or_unavailable_api_does_not_require_migration","test_logged_command_uses_the_new_routes","test_shadowed_launches_and_existing_routes_stay_intact","test_waiver_applies_to_one_caller"]}

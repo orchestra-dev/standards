@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_language.py::test_mutation_without_mutable_functions_runs_nothing","case":null,"body":"e03e2246b73bb0ed","module":"c70a916220515d40","closure":"212615d55f766c4056dd6f5d6827977737863db5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

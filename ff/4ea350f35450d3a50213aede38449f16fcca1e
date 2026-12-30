@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_bool_rules.py","names":["<toplevel>","test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload"]}

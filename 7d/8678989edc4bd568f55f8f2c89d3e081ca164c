@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_inputs.py::test_an_external_dependency_cannot_redirect_the_package_root","case":null,"body":"8360336bab0a8ec9","module":"e3b0c44298fc1c14","closure":"3142791d2e3c9a090e0c537943eb5d7210481ed5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417913}

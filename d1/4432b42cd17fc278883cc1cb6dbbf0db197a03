@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_policy.py","names":["<toplevel>","DEAD_ENTRY","KNIP_FILES","MANIFESTS","RESOLVED","STALE","STD","UNTRACKED","test_clean_source_reports_its_stale_policy_exception"]}

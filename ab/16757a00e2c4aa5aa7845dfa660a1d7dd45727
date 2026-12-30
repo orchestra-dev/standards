@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_utf8_json.py","names":["<toplevel>","ADAPTER","OLDER","PARSE","test_different_decoding_and_error_contracts_stay_with_the_caller","test_guides_a_strict_decoder_and_keeps_the_status_check_first","test_raw_loads_belongs_to_the_existing_loader_diagnostic","test_the_older_typed_json_reader_can_be_aliased_but_not_shadowed"]}

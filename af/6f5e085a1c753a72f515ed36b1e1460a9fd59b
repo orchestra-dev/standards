@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax.py","names":["<toplevel>","CONFIG","DATA","ITEM","LEFT","PROFILE","RIGHT","RULE","UTILITY","checked","declared","local","local_clone","report","scan","test_removing_a_rule_keeps_complete_clean_results","validated"]}

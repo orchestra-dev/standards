@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_calls.py::test_resolved_collection_calls","case":"eager-next-default-next(first, sum((x for x in xs), 1))-locations22","body":"924b57f8a2268e69","module":"1b298dedf048f854","closure":"709c8ef0be75d2a9155b9c2b734057cf410f4e5a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_syntax.py::test_a_broken_registry_cannot_publish_or_reuse_prior_clean_files","case":null,"body":"71b28ff98e3ce5b0","module":"a06bd72eae755cff","closure":"d4274166053b970329c74d086d1fa93e75a94362","opened":"26b944ab997d238b68e89008596a743efc37e4e7","noted_at":1798416807}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_language.py::test_compiler_backed_rules_keep_the_scanners_worker_allocation","case":null,"body":"f277d41105c433a5","module":"272f4a41c0cc0a69","closure":"0bb9db173d67c58449649ec622ece6cc84892eae","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417913}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_mutmut.py::test_an_unfinished_mutant_is_incomplete","case":"segfault","body":"933b4f0b1e3982e8","module":"b1d6ab7012ff7cc3","closure":"0d1d66a73084e29ffbf1f00534d040c885a977e8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

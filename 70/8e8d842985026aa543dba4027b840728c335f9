@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_leaves_other_rules_and_paths","case":"shell-api-path7","body":"232646eeee910b90","module":"f70b602c14b7e62c","closure":"ddf8d14f4b115459ebdcb7b184d0e2aa07609c9b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_ruff_policy.py","names":["<toplevel>","BANNED","SECURITY","SOURCE","test_only_strict_utf8_json_on_command_stdout_keeps_the_shell_warning"]}

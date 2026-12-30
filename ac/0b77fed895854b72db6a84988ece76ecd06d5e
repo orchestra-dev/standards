@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_calls.py::test_resolved_collection_calls","case":"comprehension-used-but-ignored-result-use(FrozenList(f(x) for x in xs))-locations11","body":"924b57f8a2268e69","module":"1b298dedf048f854","closure":"aef14e7549ba73952b57b3fcf76343a9f555ecdb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

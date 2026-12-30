@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_runner.py","names":["<toplevel>","CHARGED","COMMAND_CHECK","DIAGNOSTICS","EDIT","test_process_isolation_is_only_requested_for_an_ordinary_local_run"]}

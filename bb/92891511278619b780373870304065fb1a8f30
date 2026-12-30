@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_units.py::test_a_finding_fails_only_its_rule_in_its_file","case":null,"body":"72967c5a9895e0a6","module":"a270503b1d60d0a5","closure":"d73f2ad3a18301af027e2f5793ea34be50956967","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900776}

@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_drift.py::test_oxlint_rejects_an_unknown_severity_naming_its_setting","case":"standard-config1-categories.style","body":"b3b4dfad713d5628","module":"3e96be81020ddd74","closure":"23ec8e30ca307117f648f939f59783ec86b3bc44","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

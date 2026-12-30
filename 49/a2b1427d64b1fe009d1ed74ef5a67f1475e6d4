@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/type_dependencies.py","names":["<toplevel>","CHECKED","IMPLICIT","INVENTORY","SOURCE","SUMMARY","_analysis","_checked","_clean","_consistent","_edges","_files","_graph","_module","_path","_read","dependencies"]}

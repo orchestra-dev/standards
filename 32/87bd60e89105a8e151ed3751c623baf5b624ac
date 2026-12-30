@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_string_dispatch.py::test_match_string_dispatch_requires_uniform_call_arms","case":"case \"a\" if x: alpha(x)\\ncase \"b\": beta(x)-expected5","body":"e4c86f36ac1db7ac","module":"f06d82dd32c35f0c","closure":"0213d4e833932e23e8fecdda53ef668b02b94885","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

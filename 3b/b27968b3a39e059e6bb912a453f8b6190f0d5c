@@ -1,0 +1,1 @@
+{"path":"packages/typescript/src/standards_typescript/rules/knip.py","names":["<toplevel>","CACHE","CONFIGS","Config","Configure","DECLARED","ENTRY","FILES","GUIDANCE","IGNORED","IGNORE_BINARIES","IgnoredHint","KNIP_FIELDS","KnipFields","KnipHint","KnipSetup","PRODUCTION","REMOVE","ROOT","Refusal","WILDCARDS","WORKSPACES","WorkspaceFields","refusals","scope_refusals"]}

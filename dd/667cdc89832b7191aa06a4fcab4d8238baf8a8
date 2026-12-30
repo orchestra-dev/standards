@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_a_change_to_the_private_copy_invalidates_the_scan_without_retry","case":null,"body":"9321dc95fee6a629","module":"1a4eb8c3fdf60fed","closure":"bd1d4e78e135ed3bc98ebb7d2bbaaecadcfd53f8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

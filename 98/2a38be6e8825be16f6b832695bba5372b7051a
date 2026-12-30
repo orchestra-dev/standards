@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_fixtures.py::test_types_checks_the_body_and_retains_consumers_only_under_a_declared_type","case":null,"body":"d8f9bbe9add460c7","module":"94e1ad38d466e141","closure":"b257617850501397a1fc25e8d7640879787ba5f1","opened":"990e5c3f6d5a51daaea3662f278a17a5ba0ef1a8","noted_at":1798417768}

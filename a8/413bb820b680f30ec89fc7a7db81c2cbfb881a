@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tsgolint_program.py","names":["<toplevel>","Extending","Sent","fake_tsgolint","launcher_of","project","test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config"]}

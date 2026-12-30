@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/module_structure.py","names":["<toplevel>","CONFIGURATION","GLOB","INERT_ATTRIBUTES","absolute_scope","attributes","child_body","child_module","coverage","descendants","import_paths","imports","inner_attributes","interface_coverage","items","local_path","module_coverage","production_item","root_modules","standalone","visibility"]}

@@ -1,0 +1,1 @@
+{"path":"packages/cli/tests/test_arguments.py","names":["<toplevel>","Action","test_global_options_and_nested_commands_decode_as_one_record"]}

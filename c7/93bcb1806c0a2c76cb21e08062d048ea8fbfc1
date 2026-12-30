@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/shared_cpus.py","names":["<toplevel>","CHILDREN","COUNTS","FORKS","GUIDANCE","GUIDE","JOBS","LOCKS","OPENERS","WORKERS","descriptor","findings","machine","managed","opened","private_pool","taken","transferred"]}

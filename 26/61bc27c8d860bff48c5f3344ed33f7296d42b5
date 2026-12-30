@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_ruff_policy.py","names":["<toplevel>","BANNED","BRIDGE","CORE_INPUT","SCHEMA","SECURITY","SHELL","SOURCE","YAML_API","YAML_MODULE","test_runtime_allows_parenthesized_and_aliased_pickle_uses"]}

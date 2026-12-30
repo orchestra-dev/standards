@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_utf8_json.py","names":["<toplevel>","ADAPTER","OLDER","PARSE","messages","test_different_decoding_and_error_contracts_stay_with_the_caller"]}

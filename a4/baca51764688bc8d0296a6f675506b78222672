@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_lint.py","names":["<toplevel>","CONFIG","FILE","SCOPE","SCRIPTS","local","test_only_local_checks_can_request_lint_reuse"]}

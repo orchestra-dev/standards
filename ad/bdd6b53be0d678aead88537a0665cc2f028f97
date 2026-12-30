@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_immutability.py","names":["<toplevel>","HASHED","UNORDERED","checked","findings","test_an_exception_covers_its_rule_in_matching_paths"]}

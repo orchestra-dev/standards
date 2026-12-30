@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_serialized_choices.py","names":["<toplevel>","CALLS","DEPENDENCIES","ENCODER","RECORD","dependency","test_fallible_encoders_carry_borrowed_numeric_choices_to_a_field"]}

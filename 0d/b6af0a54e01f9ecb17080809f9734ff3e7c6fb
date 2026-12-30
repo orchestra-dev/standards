@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/policy.py","names":["<toplevel>","MARKER","MARKERS","OPENING","TOOLS","TYPE_COMMENT","comment_tokens","findings","parse","python_comments","python_docstrings","python_syntax","record_lines","suppressed","suppressions"]}

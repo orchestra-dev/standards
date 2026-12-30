@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_nested_calls.py","names":["<toplevel>","FILE","RECORDS","RULE","test_a_record_adds_no_operation_and_cannot_hide_an_inner_pipeline","violations"]}

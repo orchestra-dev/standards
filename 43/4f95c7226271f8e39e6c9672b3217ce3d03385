@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_assertion_macros.py","names":["<toplevel>","SHADOW","test_a_qualified_comparison_checks_the_definition","test_a_real_comparison_cannot_hide_another_inclusion","test_a_renamed_macro_must_still_do_the_written_comparison","test_only_the_standard_comparisons_get_the_test_allowance","test_only_trait_doubles_can_panic_in_a_test_file"]}

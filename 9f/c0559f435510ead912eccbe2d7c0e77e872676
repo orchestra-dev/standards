@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_a_name_no_file_defines_is_stale_on_every_side_its_path_covers","case":null,"body":"f14e00d71f945ea4","module":"bb98e1d57d2d7134","closure":"41ea9e5d545da5529f010906c8617f06a9e47dca","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

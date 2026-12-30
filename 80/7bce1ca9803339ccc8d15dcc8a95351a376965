@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_suppressions.py","names":["<toplevel>","ALLOW","RUST","test_rust_attribute_lines_count_from_the_start","test_rust_attributes","test_rust_suppressions","test_scanning_continues_past_other_files","test_used_attributes"]}

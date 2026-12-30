@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_symbol_kind_can_require_a_name_position","case":"assert symbol.kind is not SymbolKind.CLASS or symbol.name_at is not None","body":"4beba5d5775980c3","module":"e3b0c44298fc1c14","closure":"0eff8974f50553d202368ccea51d9bf959e04018","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

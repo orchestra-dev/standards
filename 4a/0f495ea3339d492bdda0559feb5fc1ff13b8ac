@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_a_name_qualifies_a_decorated_item_by_its_class","case":null,"body":"2b11d45b967c0201","module":"bb98e1d57d2d7134","closure":"27d51f7facb30c8eb54ebd1650bb838d0fb6fe18","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

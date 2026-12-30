@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_drift.py","names":["<toplevel>","PYTHON_STANDARDS","STANDARD_PYPROJECT","WEAK_PYPROJECT","drifted","snapshot","test_only_a_top_level_same_name_import_is_an_interface_reexport"]}

@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_rule_behaviour.py","names":["<toplevel>","CASING","CORE_MANIFEST","NAMED_HELPER","outcome","passes","test_oxlint_reports_an_unused_native_disable_as_an_error"]}

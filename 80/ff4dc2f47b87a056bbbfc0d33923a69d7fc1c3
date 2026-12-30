@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_exceptions.py","names":["<toplevel>","CATALOGS","NEEDS","UNUSED_RULES","counted_rows","ratchet_messages","test_an_added_counted_row_fails_the_ratchet"]}

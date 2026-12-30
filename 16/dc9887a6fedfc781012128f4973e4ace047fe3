@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_programs.py::test_bounded_constructors_must_reject_excess_or_name_truncation","case":null,"body":"ef3128153c4cbea9","module":"e3b0c44298fc1c14","closure":"e317137ac456ce75563e64d44357720d94f28984","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798018214}

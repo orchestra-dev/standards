@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tools.py","names":["<toplevel>","FIXTURE","STRYKER","probed","required_version","test_a_declared_tool_that_is_not_installed_fails_naming_its_install"]}

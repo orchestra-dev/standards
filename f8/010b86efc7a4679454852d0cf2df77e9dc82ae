@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_a_clippy_toml_lacking_a_standard_macro_is_drift","case":null,"body":"225a76d3a833e662","module":"ce4e3197e004ce9d","closure":"c43014b793b97c60d93cc128a2e43e600ad9e66c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

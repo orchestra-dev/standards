@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax_languages.py","names":["<toplevel>","DATA","GRAMMARS","RULE","local","prepare","test_a_changed_python_parser_limit_requires_a_fresh_scan"]}

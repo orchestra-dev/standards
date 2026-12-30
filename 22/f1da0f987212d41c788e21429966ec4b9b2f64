@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_only_explicit_sets_of_one_project_enum_are_reported","case":"class set: pass\\ngroup = set((L.TYPESCRIPT, L.JAVASCRIPT))-0","body":"8ff53d1ee7e2f337","module":"e3b0c44298fc1c14","closure":"de1686b62d7c3cefdf9c00bffef22ef722ee358e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

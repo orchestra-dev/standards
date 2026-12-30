@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_cli.py","names":["<toplevel>","FORMAT","KNOWN","LAST_RAN","PARTS","TIDY","WAITS","formatter","notes_of","test_fix_writes_what_a_failing_format_wants_and_records_nothing","untidy"]}

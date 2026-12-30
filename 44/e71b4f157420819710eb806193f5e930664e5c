@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_dependencies.py","names":["<toplevel>","DEPENDENT","REQUIRING","SOURCED","test_a_member_inherits_the_root_sources_it_does_not_name"]}

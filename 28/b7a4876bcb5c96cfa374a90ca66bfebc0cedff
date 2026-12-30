@@ -1,0 +1,2 @@
+{"path":"packages/rust/tests/test_project_tools.py","body":"e3b0c44298fc1c14","closure":"2cbaf6b0c5a3bd545a77f2d18bd515a3e28e4247","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}
+{"path":"packages/rust/tests/test_project_tools.py","body":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_project_tools.py::<toplevel>","packages/rust/tests/test_project_tools.py::test_project_tools_can_reuse_the_checks_helpers"],"opened":[]}

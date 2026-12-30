@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_binaries_over_several_manifests_are_refused_with_the_fix","case":null,"body":"8b53ccc534856c0f","module":"f70b602c14b7e62c","closure":"1ad35549d731a7af3c2b02d2fc67f2c26cf16a39","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

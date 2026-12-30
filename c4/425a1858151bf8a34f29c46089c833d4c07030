@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_snapshot.py::test_a_path_that_is_not_utf8_keeps_its_bytes","case":null,"body":"2d20586d90a9e249","module":"e3b0c44298fc1c14","closure":"3c22f17b5194a01416b14d056ac9058bedbce851","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}
+{"test":"checks/tests/test_snapshot.py::test_a_path_that_is_not_utf8_keeps_its_bytes","case":null,"body":"2d20586d90a9e249","module":"e3b0c44298fc1c14","closure":"527dd505cf377459ed736eb745cc7f1cf25dba55","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}

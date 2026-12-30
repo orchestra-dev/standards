@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics","case":"4-authentication required-exit 4","body":"1c4ce0c034a4e01a","module":"29040e1032852537","closure":"f09f979944dfbf47eb366608f1fd3f177a5bf586","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797835000}

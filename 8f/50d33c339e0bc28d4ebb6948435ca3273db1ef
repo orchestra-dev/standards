@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_a_sealed_scan_cannot_pass_with_an_unwritable_proof","case":null,"body":"378966084fc2f4d5","module":"1a4eb8c3fdf60fed","closure":"e1ba87ddaead68968413b1a25296984ad4ee0e9c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

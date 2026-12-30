@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_fixture_presence.py","names":["<toplevel>","test_an_existing_let_else_skip_is_still_reported_once","test_require_a_real_test_path_success_and_later_read","test_selected_tests_must_attempt_their_reads"]}

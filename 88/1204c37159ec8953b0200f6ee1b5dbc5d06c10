@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","assert_agrees_with_git","ignored_in_project","names","oracle","records","root","shebangs","taken_in","test_a_dirty_worktree_gives_the_listing_and_tree_git_gives"]}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_suppressions.py::test_rust_attribute_lines_count_from_the_start","case":null,"body":"35a1055bbfa891f5","module":"d105b2a5ac079c92","closure":"2fdd593fca1df7ae7499fd01a4c07e381f0dd784","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

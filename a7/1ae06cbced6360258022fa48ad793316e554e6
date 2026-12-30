@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_ruff_policy.py","names":["<toplevel>","BANNED","BRIDGE","CORE_INPUT","SCHEMA","SECURITY","SHELL","SOURCE","YAML_API","YAML_MODULE","test_only_strict_utf8_json_on_command_stdout_keeps_the_shell_warning"]}

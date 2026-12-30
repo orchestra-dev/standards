@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_remedies.py","names":["<toplevel>","LAZY_IMPORT","fix_rules","shipped_rules","test_every_shipped_python_rewrite_has_a_project_example"]}

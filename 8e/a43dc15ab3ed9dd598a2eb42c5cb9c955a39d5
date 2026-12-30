@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_project_rules.py","names":["<toplevel>","CLASHES_WITH","LIBRARY","test_a_project_rule_may_not_take_a_standards_rule_s_id","test_a_project_rule_s_finding_is_waived_by_its_item","test_a_row_naming_no_finding_of_a_project_rule_fails"]}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_conversions.py::test_diagnoses_the_outer_conversion","case":"FrozenList(sorted(Unique(xs)))-locations7","body":"b6a4402881f366a6","module":"1db8f638c911fa37","closure":"ef685917ea26d60ad6c5b4db827ca813abb1f7c3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

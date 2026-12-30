@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_compiler.py","names":["<toplevel>","CONFIG","SCOPE","SOURCE","given","planned","test_the_server_cannot_read_project_files_around_the_client"]}

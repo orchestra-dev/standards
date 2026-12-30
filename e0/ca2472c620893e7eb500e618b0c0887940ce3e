@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_decoding.py","names":["<toplevel>","message","test_yaml_decodes_into_the_declared_type_or_reports_no_content"]}

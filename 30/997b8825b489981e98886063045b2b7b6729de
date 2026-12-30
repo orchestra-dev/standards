@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_banned.py::test_the_file_count_is_per_file_and_per_rule","case":null,"body":"cd78415b03baaf19","module":"a9a4de878def7953","closure":"40772c6cb651dc3e3cff2f754503351fbc812104","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}
+{"test":"packages/python/tests/test_banned.py::test_the_file_count_is_per_file_and_per_rule","case":null,"body":"cd78415b03baaf19","module":"a9a4de878def7953","closure":"8bc7c3db47d59b9963a608e262b3a2a15b57305c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

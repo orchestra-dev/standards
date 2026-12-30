@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_predicate_inputs.py","names":["<toplevel>","test_repeated_predicates_need_a_common_input_type","test_repeated_predicates_need_agreement","test_same_spelling_does_not_establish_one_predicate"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_drift.py","names":["<toplevel>","PYTHON_STANDARDS","STANDARD_PYPROJECT","WEAK_PYPROJECT","configured","drifted","snapshot","test_python_drift_ignores_layers_when_the_standard_has_none"]}

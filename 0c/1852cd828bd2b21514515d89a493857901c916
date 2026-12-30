@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_exploration.py","body":"e3b0c44298fc1c14","closure":"32073ee6c204a26f43d295ba68b30930449884f2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_exploration.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_exploration.py::<toplevel>","checks/tests/test_exploration.py::test_explore_runs_selected_properties_and_returns_the_test_status"],"opened":[]}

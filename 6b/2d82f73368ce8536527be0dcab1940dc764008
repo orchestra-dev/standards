@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_results.py::test_a_field_the_record_does_not_declare_is_an_error","case":null,"body":"d2a4541ca7f57afc","module":"81fd67d02f679b81","symbols":["checks/tests/test_results.py::test_a_field_the_record_does_not_declare_is_an_error","checks/tests/test_results.py::<toplevel>","checks/tests/test_results.py::SKIPPED"],"opened":[]}

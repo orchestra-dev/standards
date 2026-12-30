@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_pool.py","names":["<toplevel>","test_a_later_open_failure_releases_the_slots_already_taken","test_a_run_takes_the_free_slots_it_wants_and_waits_for_one","test_the_pool_is_one_slot_per_core","test_two_runs_started_together_share_a_pool_of_two"]}

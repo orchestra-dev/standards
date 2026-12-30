@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_filter_vulture_keeps_a_hook_name_nested_in_a_function","case":null,"body":"b71055228f317ec3","module":"bb98e1d57d2d7134","closure":"ae043d86dc4f1933b50170c41ca1aba559efda3f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

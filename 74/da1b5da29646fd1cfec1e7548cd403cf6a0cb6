@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_specialise.py","names":["<toplevel>","test_shadowed_class_name_does_not_specialise_the_call"]}

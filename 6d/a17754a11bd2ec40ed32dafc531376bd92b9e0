@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/serde_labels.py","names":["<toplevel>","GUIDANCE","STRING_LITERALS","STRING_TYPES","WIRE_ENUM","error_return","identifier","label_issues","label_matches","labels_of","plain_label","preceding_statement","repeats_labels","serde_decoder","string_input","string_origin","top_level_match","unknown_variant"]}

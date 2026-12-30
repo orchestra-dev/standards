@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_receipts.py::test_only_local_receipts_survive_an_unrelated_standards_commit","case":"local","body":"b67b72665918d2c0","module":"e3b0c44298fc1c14","closure":"7182440e728ed05bd44f7852788feec2d0090e25","opened":"3b52babed6cb69811aba46b0ef3344ea0aea53c9","noted_at":1798416807}

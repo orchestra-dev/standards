@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_named_exception_requires_both_scans_and_no_host_fallback","case":null,"body":"07b5714d667331c3","module":"1a4eb8c3fdf60fed","closure":"595513ca8668cd8a9874f905df4eb250e2f06f11","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

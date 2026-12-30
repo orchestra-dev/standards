@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_policy.py","names":["<toplevel>","DEAD_ENTRY","KNIP_FILES","MANIFESTS","RESOLVED","STALE","STD","UNTRACKED","test_policy_rejects_an_oxlint_exception_for_no_tracked_file"]}

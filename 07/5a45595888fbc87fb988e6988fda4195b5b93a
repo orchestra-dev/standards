@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_mutation_fates.py::test_work_selects_protocol_string_mutants_without_kept_fates","case":"MembershipOrigin.NATIVE","body":"af6d5a71235ade6a","module":"e3b0c44298fc1c14","closure":"01ec2578cd1f5523afc006da9e54f92000d8f54c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

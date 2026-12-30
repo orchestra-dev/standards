@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_unused_public.py","names":["<toplevel>","APP","DOCUMENTS","ITEMS","LIBRARY","ROOTS","RUSTDOC","TEXTS","test_run_honours_exceptions_and_reports_stale_ones"]}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_exceptions.py","names":["<toplevel>","CATALOGS","NEEDS","UNUSED_RULES","parse_entry","test_a_manifest_exception_keeps_its_binaries_and_dependencies"]}

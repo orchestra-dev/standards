@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/hook_bases.py","names":["<toplevel>","FRAMEWORK_RULES","HOOK_PACKAGES","OWN_HOOK_BASE","RUNTIME_HOOKS","STRUCTURAL_INHERITANCE","TOO_FEW_PUBLIC_METHODS","WIDGET_HOOKS","approved","from_own_package","reported","shadowed"]}

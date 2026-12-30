@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_only_canonical_verified_keys_at_the_landed_revision_are_accepted","case":"text0","body":"be843085e8a5d9b8","module":"29040e1032852537","closure":"6eeed2d26e04aa4f2cac7eed2566ce6e72927f82","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}

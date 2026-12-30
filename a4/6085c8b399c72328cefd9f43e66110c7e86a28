@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_symbol_index.py::test_source_membership_invalidates_only_its_readers","case":null,"body":"232f871c2fdeea64","module":"40e3500f0898cd85","closure":"7a5a377d01fa6ae2eb172c0b50b0690f5bc6b0cb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

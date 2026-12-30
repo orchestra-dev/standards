@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_format.py::test_an_override_cannot_select_the_formatter","case":"RUSTFMT","body":"d32b621720be75a4","module":"57868c8443cb6016","closure":"9c1aab1be49feeb779a529e27749c1d66e059572","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_lint.py::test_project_configs_and_malformed_exceptions_require_a_fresh_scan","case":"oxlint.config.ts","body":"9a1d8432fd6549fb","module":"1bf1542b00011e3a","closure":"e295c688f097afe5187bb6fd5543d008f4b822ef","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417768}

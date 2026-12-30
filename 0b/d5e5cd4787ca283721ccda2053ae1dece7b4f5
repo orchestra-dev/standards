@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_compiler.py::test_unproven_projects_use_the_standard_command","case":"{\"include\":[\"src\"],\"extends\":\"./other.json\"}","body":"caf0931167525503","module":"036bfcdd85a181fa","closure":"4455c9152004ec9947a5e141f64870b5c09d0a5f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417768}

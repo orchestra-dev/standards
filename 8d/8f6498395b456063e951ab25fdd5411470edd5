@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_an_exception_naming_an_item_drops_only_that_items_findings","case":null,"body":"f36e2fc1da4e20fd","module":"bb98e1d57d2d7134","closure":"7bdc4f220d75fe1907fae0f3df5ef6ebd9cad5b0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

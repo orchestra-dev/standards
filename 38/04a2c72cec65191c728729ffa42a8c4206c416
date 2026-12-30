@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_purity.py","names":["<toplevel>","API","ASYNC","CORE_SOURCE","IMPURE","ONLY_DATA","PYPROJECT","checked","test_only_a_std_effect_step_can_take_a_declared_port"]}

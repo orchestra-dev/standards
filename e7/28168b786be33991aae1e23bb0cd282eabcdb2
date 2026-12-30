@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_missing_launcher_or_loader_needs_no_probe","case":"/usr/bin/ld.so","body":"cae8c8dc4c3c6c28","module":"1a4eb8c3fdf60fed","closure":"87b7c87b6f4f98d6c0352c3ff6be36dafd4f4a34","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

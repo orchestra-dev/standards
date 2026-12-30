@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_git_revisions.py","body":"e3b0c44298fc1c14","closure":"e4538251b3baa5f033d5eb1c9f5c87119f790cd7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_git_revisions.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_git_revisions.py::<toplevel>","checks/tests/test_git_revisions.py::test_a_revision_resolves_to_its_commit"],"opened":[]}

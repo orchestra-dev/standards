@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_untyped_adapters.py","names":["<toplevel>","IMPORTS","PATH","checked","test_a_schema_is_untyped_when_any_part_is_a_bare_type"]}

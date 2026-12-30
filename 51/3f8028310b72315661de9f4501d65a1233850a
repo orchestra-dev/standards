@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_clippy_toml_is_checked","case":null,"body":"470b6b152042e7b5","module":"ce4e3197e004ce9d","closure":"17dfe7329636ba82eef35077bc9e32f29f226ae5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

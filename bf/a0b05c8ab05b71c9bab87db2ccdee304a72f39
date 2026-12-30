@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_enum_rules.py","names":["<toplevel>","IMPORTS","LANGUAGES","PRODUCT","TARGETED","discriminator_messages","test_a_guard_on_an_untyped_receiver_cannot_be_assigned_by_name"]}

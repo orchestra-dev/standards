@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_policy.py","names":["<toplevel>","NEEDS","STALE","STD","UNKNOWN","UNTRACKED","test_a_test_only_module_under_tests_is_told_to_drop_its_cfg"]}

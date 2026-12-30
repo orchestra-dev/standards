@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_index_refuses_a_malformed_file","case":"\\x12\\x03ab-ends inside a field","body":"9ac0a1f6c5e3ce1a","module":"f6e63aa57485676a","closure":"060c083e5b5e7957b2c2360e5d25d109193821aa","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

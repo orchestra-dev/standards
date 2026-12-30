@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_markup.py::test_xml_refuses_malformed_text_and_entities_it_would_resolve","case":"-Invalid XML at line 1, column 1","body":"b15991f1d07cb5f0","module":"b5c0440535ba8087","closure":"f428da757ca662740dc5cca8eccbc40be08ae7d5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax.py","names":["<toplevel>","CONFIG","DATA","ITEM","LEFT","PROFILE","RIGHT","RULE","UTILITY","checked","declared","local","local_clone","report","scan","test_recovered_source_never_becomes_a_clean_result"]}

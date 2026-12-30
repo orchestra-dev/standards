@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_standards_source.py::test_a_package_edit_changes_only_the_keys_of_its_readers","case":"config/basic/utils/helper.yml-scan","body":"2aa15c5a730a085e","module":"e3b0c44298fc1c14","closure":"adb70bbf243856929cb1394d5d4f12be5c9f9f87","opened":"3b52babed6cb69811aba46b0ef3344ea0aea53c9","noted_at":1798416807}

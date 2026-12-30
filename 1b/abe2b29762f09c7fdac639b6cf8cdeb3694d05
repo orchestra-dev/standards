@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_tools.py::test_the_lock_owns_import_linter","case":null,"body":"89536193a3ebbcb9","module":"5b6c78db0ff3cdee","closure":"6249d46887c0a5283f19d130948ef8d601410bf9","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797808951}
+{"test":"checks/tests/test_tools.py::test_the_lock_owns_import_linter","case":null,"body":"89536193a3ebbcb9","module":"5b6c78db0ff3cdee","closure":"f1495b071b312250ca53362767fbeb544b88bfc1","opened":"938090dbda462e8dec03e27dd4ee867b5add109f","noted_at":1797785529}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_snapshot.py::test_a_folder_with_no_files_has_the_empty_tree","case":null,"body":"009f20e889f14740","module":"e3b0c44298fc1c14","closure":"008a9a15c59b79699883f667216b09b23a03eba1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}
+{"test":"checks/tests/test_snapshot.py::test_a_folder_with_no_files_has_the_empty_tree","case":null,"body":"009f20e889f14740","module":"e3b0c44298fc1c14","closure":"bf0d01f2e1efc6dcdc952fdb79436793d57fddb6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}

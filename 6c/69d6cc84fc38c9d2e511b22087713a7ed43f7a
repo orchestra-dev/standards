@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_returns.py::test_collection_return_contract","case":"def names(rows): return list(row.name for row in rows)-return an `Iterator`","body":"fb07cba95ce3915c","module":"425d4da18b2a166b","closure":"d267c8467f7414d67436713c35b58d756cacb99a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

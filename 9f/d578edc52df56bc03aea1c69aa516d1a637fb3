@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_ast_grep.py::test_ast_grep_keeps_positions_with_additional_offsets","case":null,"body":"da1399a7021b278f","module":"dd0256bc677819c0","closure":"0d489601454d2388a5815dc4eff3f2467a81c227","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/cargo.py","names":["<toplevel>","ARTIFACT","CARGO_RECORD","COMPILER_MESSAGE","DETAILED","LIBRARY_KINDS","cargo_wanted","core_packages","folder","folders_of","is_library","members_of","metadata_from","metadata_of","normalized_path","package_of","relative","workspace"]}

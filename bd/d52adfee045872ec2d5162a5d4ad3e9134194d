@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_unused_public.py::test_stopped_names_why_the_check_cannot_run","case":"statuses5-0--expected5","body":"9c52889e0d026d5d","module":"22d09bc5c59ab433","closure":"2ceab0fbc9d3f4b68e45d2f6e85f59c9e9ea78bc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_yaml_guidance_leaves_other_semantics_alone","case":"source9","body":"887ce3ffdab6255b","module":"1c7c5235f01d5894","closure":"f36ca5a01307ddeb03017dfe8e11d998e7b0f0ad","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797828332}

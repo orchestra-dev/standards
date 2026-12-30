@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_imports.py::test_a_relative_import_resolves_against_its_module","case":null,"body":"558f719ee87b642f","module":"e3b0c44298fc1c14","closure":"5c61c0e7119adbb0735de13bdb54ad9382632537","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

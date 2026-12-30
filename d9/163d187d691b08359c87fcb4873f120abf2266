@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_module_reach.py","names":["<toplevel>","CHECKED","OWN","test_a_name_imported_by_itself_or_from_a_dependency_passes","test_a_name_reached_through_a_module_is_reported_where_it_is_used","test_a_name_that_would_clash_passes_through_its_module","told"]}

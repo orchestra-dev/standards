@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_cli.py::test_any_other_command_is_refused_with_the_usage","case":"arguments1","body":"088804785f70c7d6","module":"3bc606179a12b0c4","closure":"274f1b019e691834a047e31b471757fd9fd95166","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_cli_main.py","names":["<toplevel>","PROGRAM","SOURCES","WRAPPER","test_a_script_target_identifies_its_package_wrapper","test_a_wrapper_holds_only_the_absolute_import_and_guard","test_a_wrapper_imports_main_from_the_project_shell","test_the_cli_check_accepts_each_package_wrapper","test_the_guard_outside_a_launcher_names_its_destination"]}

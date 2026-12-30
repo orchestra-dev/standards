@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_layers.py","names":["<toplevel>","CORE_GROUP","CORE_MESSAGE","EFFECT_HOOKS","EFFECT_MODULES","IN_ATOMS","IN_BROWSER","ImportRules","NESTED","NESTED_FILES","RUNNERS","RUNS","RUN_IMPORTS","SPLIT","TOOLING","TYPE_IMPORTS","UNORDERED","USE","configured","run_bans","scope","test_only_a_core_package_bans_the_calls_that_run_an_effect"]}

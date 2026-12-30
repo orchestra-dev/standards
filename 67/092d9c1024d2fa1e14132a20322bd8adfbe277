@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_language.py::test_a_noqa_inside_a_string_hides_nothing_from_unused","case":null,"body":"1757685774b450ef","module":"c70a916220515d40","closure":"5e28e95fab5eb42cffb5b709b391ee194efc6f8d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

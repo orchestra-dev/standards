@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_closure_format.py","names":["<toplevel>","LIB","SOURCE","WIDTH","sample","test_pinned_rustfmt_restores_only_the_indented_expression"]}

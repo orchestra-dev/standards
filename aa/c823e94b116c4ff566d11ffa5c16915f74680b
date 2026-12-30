@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_language.py","names":["<toplevel>","ABSENT","ELAPSED","KNOWN","LANGUAGES","OLD","TOOLS","declared","ran","test_a_failed_fast_check_stops_the_run_before_any_test"]}

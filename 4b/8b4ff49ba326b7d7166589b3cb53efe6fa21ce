@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_construct_grammar.py","names":["<toplevel>","ALLOWED","BARE","COMMENTS","PARTS","RULES","UNION","denied","grammar_kinds","matcher_of","matchers","named_kinds","test_every_classified_kind_is_in_the_grammar"]}

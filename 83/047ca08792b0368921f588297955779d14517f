@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_receipts.py","names":["<toplevel>","PART","example","subject","test_a_failure_invalidates_every_check_even_when_inputs_are_restored"]}

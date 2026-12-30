@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_runner.py","names":["<toplevel>","CHARGED","COMMAND_CHECK","EDIT","test_a_deferred_check_keeps_its_checker_and_waits_for_the_runner"]}

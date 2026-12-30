@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_untyped_adapters.py","names":["<toplevel>","IMPORTS","PATH","test_msgspec_requires_the_payload_type_on_functions_and_decoders"]}

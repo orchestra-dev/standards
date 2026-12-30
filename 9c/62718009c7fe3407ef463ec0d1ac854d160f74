@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_string_dispatch.py::test_match_string_dispatch_resolves_imported_enum_members","case":"StrEnum-A = auto()\\nB = auto()-Op.B-expected0","body":"a28531d2f5a96b82","module":"f06d82dd32c35f0c","closure":"37c28320368145f7d7c2e04d2fc424a36f95801c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

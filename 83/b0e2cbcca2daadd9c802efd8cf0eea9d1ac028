@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_string_dispatch.py::test_match_string_dispatch_resolves_imported_enum_members","case":"StrEnum-A = \"a\"\\nB = \"b\"-Op.ABSENT-expected3","body":"a28531d2f5a96b82","module":"f06d82dd32c35f0c","closure":"905ffb0fc0614b0b64ebe14aa6a278c8aab56d7e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

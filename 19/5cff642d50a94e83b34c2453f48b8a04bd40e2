@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_stale.py","names":["<toplevel>","EXCEPTIONS","GLOB","IMPORTS","IMPORT_FILES","LAYER_RULES","MAIN","MAIN_FILES","PATH","PURITY","audited","lint_result","linted","oxlint_report","restricted","stale_lint","test_a_restricted_import_judges_only_purity_exceptions"]}

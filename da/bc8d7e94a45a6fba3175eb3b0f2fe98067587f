@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_guard_fallback.py","names":["<toplevel>","DEFAULT_RULES","GUARDED_PAIR","REPORT","findings","test_the_next_fallback_can_name_the_guarded_variants"]}

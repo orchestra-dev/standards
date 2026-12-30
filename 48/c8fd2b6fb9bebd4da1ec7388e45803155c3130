@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/checked_positions.py","names":["<toplevel>","blocks","checked_reads","checked_subscript","guarded_reads","one_more","singleton_slice","singleton_unpacks","statements"]}

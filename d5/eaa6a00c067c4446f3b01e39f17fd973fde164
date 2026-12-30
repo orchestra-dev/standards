@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_fixture_presence.py::test_an_existing_let_else_skip_is_still_reported_once","case":null,"body":"e35ee97a99441e70","module":"e3b0c44298fc1c14","closure":"0e7e78ca318153d4e954b96c9cf03f809548605f","opened":"e9268de3c2cb3d5febfe283090ba857cd14f19ed","noted_at":1798319756}

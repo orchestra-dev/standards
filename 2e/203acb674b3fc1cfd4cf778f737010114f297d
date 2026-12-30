@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_layers.py","names":["<toplevel>","CORE_GROUP","CORE_MESSAGE","EFFECT_HOOKS","EFFECT_MODULES","IN_ATOMS","IN_BROWSER","ImportRules","NESTED","NESTED_FILES","RUNNERS","RUNS","RUN_IMPORTS","SPLIT","TOOLING","TYPE_IMPORTS","UNORDERED","USE","laid_out","manifest","test_the_layer_map_round_trips_tabs_and_newlines_in_paths"]}

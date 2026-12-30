@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_type_interface.py","names":["<toplevel>","ANNOTATED","EDITED","test_local_expressions_can_change_under_a_declared_type","test_only_observed_source_bytes_can_attest_to_a_declaration","test_the_rest_of_the_module_stays_exact","test_unproven_bodies_cannot_hide_an_edit"]}

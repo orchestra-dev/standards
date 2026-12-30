@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/chained_get.py","names":["<toplevel>","GUIDANCE","GUIDE","MAPPINGS","NO_TYPES","UNKNOWN","accesses","declared_chain","findings","get_receiver","has_mapping_arguments","head_gets","typed_index","unrelated"]}

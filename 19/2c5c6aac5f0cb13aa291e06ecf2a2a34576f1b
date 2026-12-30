@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_lint.py::test_zero_exit_alone_is_incomplete","case":"{\"diagnostics\":[],\"number_of_files\":2,\"number_of_rules\":0}","body":"4f9d881c5551a852","module":"1bf1542b00011e3a","closure":"fd93255200ab70911f0daee1c56529647d8756a9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417768}

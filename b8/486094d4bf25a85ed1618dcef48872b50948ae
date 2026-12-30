@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_layers.py","names":["<toplevel>","CORE_GROUP","CORE_MESSAGE","EFFECT_HOOKS","EFFECT_MODULES","IN_ATOMS","IN_BROWSER","ImportRules","NESTED","NESTED_FILES","RUNNERS","RUNS","RUN_IMPORTS","SPLIT","TOOLING","TYPE_IMPORTS","UNORDERED","USE","configured","manifest","test_oxlint_config_writes_nothing_on_an_unknown_layer"]}

@@ -1,0 +1,1 @@
+{"test":"packages/testkit/tests/test_cases.py::test_a_case_removes_its_removed_files_from_the_baseline","case":null,"body":"3725be3991e1d90b","module":"b410594989fdd060","closure":"a31b504cd259a93bd1a333f783ca0aa14ee3be10","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801493}

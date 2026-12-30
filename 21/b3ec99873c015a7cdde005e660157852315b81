@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_symbol_reads_an_implementation","case":"lib/impl#[`Bounded<u8, MIN, MAX>`]get().-get-implementation2","body":"8ea2e62793179acb","module":"f6e63aa57485676a","closure":"816fb8a3b4bc7225367b9e9d0def33cad79bcd74","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

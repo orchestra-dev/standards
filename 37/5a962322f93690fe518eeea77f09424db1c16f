@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_external.py::test_the_launch_selects_consumers_when_a_declaration_stops_matching","case":null,"body":"acc376c910a2936f","module":"ac62369695c48db3","closure":"baf10f5174b93e7645c1643eefdf9423a01760e2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

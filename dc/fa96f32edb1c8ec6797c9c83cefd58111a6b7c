@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_scan_process.py","names":["<toplevel>","CONFIG","HOST","LINKED","LOADED","PROFILE","SHIPPED","SOURCE","TARGET","TRACE","VERSION","VISITED","declared","given","local_context","test_a_sealed_scan_cannot_pass_with_an_unwritable_proof"]}

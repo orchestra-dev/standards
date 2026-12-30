@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_purity.py::test_conftest_files_are_neither_core_nor_shell","case":null,"body":"0b923039f17608fa","module":"9a06b8b446b9013f","closure":"6dba30fdd822813665bbefe19cb97c695577dbb4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"test":"packages/python/tests/test_purity.py::test_conftest_files_are_neither_core_nor_shell","case":null,"body":"0b923039f17608fa","module":"9a06b8b446b9013f","closure":"9d025fa4118da1a213d48629a9af2780945af0d8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898598}

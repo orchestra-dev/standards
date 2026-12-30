@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_unused_public.py::test_findings_say_how_each_item_is_used","case":"unused-public:Bounded::get-`Bounded::get` is public but no code","body":"633733c537800565","module":"22d09bc5c59ab433","closure":"7ae78c7bb395f0626933fc341a4f058e714f4323","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

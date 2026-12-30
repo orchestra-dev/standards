@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_fixtures.py::test_declared_types_still_report_provider_and_consumer_errors","case":"error-value","body":"05bd761bf8f0cdce","module":"94e1ad38d466e141","closure":"e36e265e027f1429a8e56868aaeb50089ad6d9a4","opened":"a5be1d3ed680353e69a704bca9960de1b3b7c1d7","noted_at":1798417768}

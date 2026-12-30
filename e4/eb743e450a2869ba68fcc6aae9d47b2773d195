@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax.py","names":["<toplevel>","CONFIG","DATA","ITEM","LEFT","PROFILE","RIGHT","RULE","UTILITY","checked","declared","local","local_clone","scan","test_unknown_globs_and_linked_rules_cannot_confirm_the_scan","validated"]}

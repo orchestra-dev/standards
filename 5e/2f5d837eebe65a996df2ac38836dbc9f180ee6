@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_branch_alone_does_not_make_a_variant","case":"if row.channel == 'remote' or row.extra is None: raise ValueError()","body":"8da3e956a245ec06","module":"e3b0c44298fc1c14","closure":"eb90ec7d55b8a5f15add2a75e6f0a4d20b09c558","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

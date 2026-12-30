@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_policy.py","names":["<toplevel>","FAKE","RULES","SHARED","STANDARD","STD","TOOLS","checked","defined","drifted","findings","nothing_wanted","numbered","parse","run","stale","suppressed","suppressions","test_an_exception_for_a_source_that_does_not_parse_is_not_stale"]}

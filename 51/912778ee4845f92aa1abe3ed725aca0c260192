@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_cli.py::test_ratchet_reports_invalid_utf8","case":"HEAD^1","body":"719646fd4c755e58","module":"3bc606179a12b0c4","closure":"6865e9ec90242144f4bf72862c382c3298501424","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}
+{"test":"checks/tests/test_cli.py::test_ratchet_reports_invalid_utf8","case":"HEAD^1","body":"719646fd4c755e58","module":"3bc606179a12b0c4","closure":"99c807f470a121a99ee5b9161ebba782b90ea23b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

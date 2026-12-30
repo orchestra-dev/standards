@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_automation.py","names":["<toplevel>","ACTION","SCRIPTED","UNQUOTED","WORKFLOW","test_a_project_without_workflows_skips_the_workflows_check"]}

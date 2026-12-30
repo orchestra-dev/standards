@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_schemas.py::test_the_language_adds_every_schema_its_rules_declare","case":null,"body":"203e5a938a3692cb","module":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_schemas.py::test_the_language_adds_every_schema_its_rules_declare","packages/rust/tests/test_schemas.py::<toplevel>"],"opened":[]}

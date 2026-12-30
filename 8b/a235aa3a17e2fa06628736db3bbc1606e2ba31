@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_inventory_cli.py","names":["<toplevel>","test_invalid_inventory_requests_fail_before_building"]}

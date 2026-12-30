@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_type_checker.py","names":["<toplevel>","CLEAN","ERROR","FILE","SCOPE","declared","invoke","loader","plan","test_only_confirmed_declarations_survive_a_provider_edit"]}

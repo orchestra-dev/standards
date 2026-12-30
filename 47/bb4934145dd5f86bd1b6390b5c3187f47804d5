@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_names_in_a_file_vulture_did_not_read_are_not_reported","case":null,"body":"52dcae286f9a1a49","module":"bb98e1d57d2d7134","closure":"8109f5c1e41a7d16a06a337f248b3651a7177073","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

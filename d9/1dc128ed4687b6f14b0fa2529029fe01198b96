@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_blocks.py::test_candidates_reject_an_elision_that_reassociates_arguments","case":null,"body":"2e2bbf9d374ddf74","module":"e3b0c44298fc1c14","closure":"6e262497db907cdd88db5329481d70e34fed00e8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

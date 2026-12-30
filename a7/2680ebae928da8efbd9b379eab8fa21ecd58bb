@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_policy.py","names":["<toplevel>","DEAD_ENTRY","KNIP_FILES","MANIFESTS","RESOLVED","STALE","STD","UNTRACKED","listed_findings","test_a_binary_knip_would_read_as_a_pattern_fails_exceptions"]}

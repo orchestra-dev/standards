@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_installed_tools.py::test_the_package_version_must_come_from_a_readable_manifest","case":null,"body":"d64690af1c031420","module":"e4dafc6408204ee2","closure":"76a2e8e8ecb8523f5c243d8109bd85c16dbe0f86","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

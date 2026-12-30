@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_an_interrupted_read_retries_only_the_request","case":"503","body":"396f25ed5ce3e7cb","module":"29040e1032852537","closure":"af0dc37f77cf47f3352aa413ed286e8b1286a326","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898577}

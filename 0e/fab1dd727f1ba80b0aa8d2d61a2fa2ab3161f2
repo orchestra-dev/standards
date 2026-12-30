@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_exceptions.py::test_kind","case":"rust-workflows/shellcheck/2086-","body":"78a35f4dbe33b5ca","module":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_exceptions.py::test_kind","packages/rust/tests/test_exceptions.py::<toplevel>","packages/rust/tests/test_exceptions.py::CATALOGS"],"opened":[]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_purity.py","names":["<toplevel>","API","ASYNC","CORE_SOURCE","IMPURE","ONLY_DATA","PYPROJECT","listed","test_a_module_the_project_names_pure_passes_with_no_exception"]}

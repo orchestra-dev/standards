@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_nextest_config_without_retries_has_no_drift","case":null,"body":"d641891eacec18bc","module":"ce4e3197e004ce9d","closure":"d6db2ac2c66bbffb28411df2f37689927b6e2454","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

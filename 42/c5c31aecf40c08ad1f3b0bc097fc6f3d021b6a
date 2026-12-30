@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_returns.py::test_collection_return_contract","case":"text15-`std.collections.OrderedSet`","body":"fb07cba95ce3915c","module":"425d4da18b2a166b","closure":"cf43d2a374ebd641d02696e063248926b6fdf6db","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

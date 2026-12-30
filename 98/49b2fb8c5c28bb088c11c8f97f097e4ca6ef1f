@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_callbacks.py","names":["<toplevel>","CALLERS","FORWARDERS","test_findings_leave_successful_report_status","test_report_ignores_other_execution_and_pure_operations","test_report_locates_renamed_imports_and_keyword_callback"]}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_ast_grep.py::test_a_scan_must_visit_each_nonempty_source_exactly_once","case":null,"body":"4718f8ed995af352","module":"dd0256bc677819c0","closure":"deffc7c4f5b223b9328e6a02cd48395f1d63b273","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

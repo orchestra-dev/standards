@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_snapshot.py::test_the_real_index_and_the_worktree_are_left_alone","case":null,"body":"c6d4805ddd7ed5cb","module":"e3b0c44298fc1c14","closure":"0432be207cb7a989b8ee34ce55eea4e175c657f5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}
+{"test":"checks/tests/test_snapshot.py::test_the_real_index_and_the_worktree_are_left_alone","case":null,"body":"c6d4805ddd7ed5cb","module":"e3b0c44298fc1c14","closure":"67e0d7292f1d1b3c78b95ee6e35bf45240e0a136","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}

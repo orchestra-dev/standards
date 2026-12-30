@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_sources.py::test_is_source","case":"a.pyw-FileKind.SOURCE","body":"5aaf03addb89f8c9","module":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_sources.py::test_is_source","packages/python/tests/test_sources.py::<toplevel>"],"opened":[]}

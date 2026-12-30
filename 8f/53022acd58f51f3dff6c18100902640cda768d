@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_rules_admit_only_native_deref_assignment_destinations","case":null,"body":"1c0dede3ffb19d2c","module":"19dac89bfe97279f","closure":"d452494e0fd8432c45f877bd0e1b5414f58b5294","opened":"e9268de3c2cb3d5febfe283090ba857cd14f19ed","noted_at":1798015609}

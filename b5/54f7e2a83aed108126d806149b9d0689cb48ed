@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/type_environment.py","names":["<toplevel>","ARCHIVE","COVERAGE_STARTUP","CUSTOM","Interpreter.confirmed","LIBRARY","PATHS","PROBE","STANDARD","VERSION","declared_paths","environment","isolated","probes","search_paths","startup_files"]}

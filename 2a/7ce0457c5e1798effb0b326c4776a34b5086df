@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_process_isolation_is_only_requested_for_an_ordinary_local_run","case":null,"body":"bab8b67adeb3c009","module":"f38275dcf1b64200","closure":"3587164624b9bd0c9a5458a128c58ac1ab6654ab","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

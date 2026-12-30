@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_waiting_for_a_thread_to_run_std_restarts_the_runtime"]}

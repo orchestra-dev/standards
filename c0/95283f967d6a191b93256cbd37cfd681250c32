@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/runtime/git.py","names":["<toplevel>","EMAIL","EMPTY_TREE","IDENTITY","NAME","SHEBANG","add_worktree","added_all","caught_snapshot","commit_named","conflicted","discovered","entries","entry","has_remote","ignored","origin_of","prefix_of","repository","resolved","snapshot","snapshot_of","staged","top","tree_of","unmerged","untracked","worktree"]}

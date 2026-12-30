@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_unused_exception_keeps_the_names_it_covers","case":null,"body":"ea3749e7a25b9254","module":"f70b602c14b7e62c","closure":"f5ec92c4ec4e90452a52b93c6256433c5a0d55b5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

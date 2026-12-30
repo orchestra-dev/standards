@@ -1,0 +1,1 @@
+{"path":"packages/typescript/src/standards_typescript/rules/tsgolint.py","names":["<toplevel>","COMPILER","ProjectOverlay.root","TSGOLINT","compiler_path","declared_roots","encoded","merged","overrides_for_root","project_overlay"]}

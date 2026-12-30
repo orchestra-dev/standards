@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_lint.py::test_lint_requires_the_expected_count_and_rejects_a_failed_clean_report","case":null,"body":"70f679ffe9aa6248","module":"1bf1542b00011e3a","closure":"74216a4c7f49d66919860a45132ef6cb34be2b5b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417768}

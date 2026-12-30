@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_hook_bases.py::test_a_hook_base_from_the_file_s_own_package_is_kept","case":"from app.core import Exporter as Base-Base","body":"a0231ef5c36c776a","module":"2ee4fe6f27bdc043","closure":"45b71de59f2fe655fef93dfae2aef54fef7f95b6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

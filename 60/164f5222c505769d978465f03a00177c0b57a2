@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_serde_labels.py","names":["<toplevel>","test_derived_wire_enum_maps_every_case_without_repeating_labels"]}

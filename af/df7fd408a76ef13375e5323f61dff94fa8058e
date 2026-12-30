@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_syntax.py::test_importing_a_member_of_a_disallowed_type_is_caught","case":null,"body":"d06626dfc9ebc2db","module":"69b001b4402948f5","closure":"b194121bf5bbf03e339f9dfd9e651fc29fd2270c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

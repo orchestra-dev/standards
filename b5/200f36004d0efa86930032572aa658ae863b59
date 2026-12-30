@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_ast_grep.py","names":["<toplevel>","IN_SRC","MESSAGE","NO_FILES","RULE","RUST_ITEMS","TWO_MATCHES","fields","judged","judged_result","record","test_an_exception_covers_a_match_by_its_rule_id"]}

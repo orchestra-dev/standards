@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_record_fields.py::test_record_fields_identify_the_first_non_value_type","case":"Queue[int]-Queue[int]","body":"da020d3efcd702da","module":"7b453bd1202c3a84","closure":"82db92132465f151e5b48f9ea20879a3ab55e35c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

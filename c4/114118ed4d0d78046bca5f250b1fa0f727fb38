@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_rule_files.py","names":["<toplevel>","test_an_unrecognized_language_still_identifies_the_rule","test_scans_and_guidance_follow_the_current_rule_at_the_same_path"]}

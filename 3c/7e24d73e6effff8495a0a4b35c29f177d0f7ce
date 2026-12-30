@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rust_tool_output.py","names":["<toplevel>","MAIN","ROOT","diagnostic","test_a_clippy_finding_names_the_rule_path_and_line"]}

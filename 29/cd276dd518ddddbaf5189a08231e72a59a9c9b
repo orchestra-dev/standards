@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_policy.py","names":["<toplevel>","DEAD_ENTRY","KNIP_FILES","MANIFESTS","RESOLVED","STALE","STD","UNTRACKED","knip_findings","test_a_drift_exception_no_longer_allows_a_knip_ignore"]}

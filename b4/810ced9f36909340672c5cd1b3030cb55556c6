@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_fixtures.py::test_undeclared_hook_files_are_refused_regardless_of_name","case":null,"body":"371a4f31f629fa9a","module":"94e1ad38d466e141","closure":"83053f6eae55edf1fe4cdff5ea605431c6f3d589","opened":"a31e5c5974f94fdafaa83fa2168290e7134329d4","noted_at":1797785363}

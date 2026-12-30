@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_command_checks.py","names":["<toplevel>","CHECK","CONDUCTOR","KEPT","LINE_BREAK","NAMING","NO_COMMAND","NO_NAME","NO_PLACE","PACKAGES","PINNING","load","test_a_repeated_name_is_found_among_all_earlier_command_checks"]}

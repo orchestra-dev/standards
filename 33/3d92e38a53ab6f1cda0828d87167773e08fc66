@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_iterator_input.py","names":["<toplevel>","HEADER","PIPE","RULE","STREAM","test_one_construction_can_be_executed_twice","test_support_local_names_and_scoped_exceptions","test_unproven_or_upstream_iteration_is_left_alone"]}

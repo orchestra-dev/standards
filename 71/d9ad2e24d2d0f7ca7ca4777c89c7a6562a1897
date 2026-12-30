@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/banned.py","names":["<toplevel>","FULL_PROJECT","RuleScope.dispatch","boundary_findings","finding","io_findings","resource_judge","run","testing_findings"]}

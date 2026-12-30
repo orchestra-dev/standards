@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","root","test_a_tree_in_linked_git_metadata_is_outside_the_checkout"]}

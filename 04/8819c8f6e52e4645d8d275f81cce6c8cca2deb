@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/policy.py","names":["<toplevel>","ATTRIBUTE_FIXES","FORBIDDEN_ATTRIBUTES","INLINE_TESTS","INTEGRATION_TESTS","LINT_FIX","READS","SAFETY","SUPPRESSING","WRAPPED_TESTS","WRAPPERS","WRITES","function","import_bindings","kept","matches_tree","record_lines","source_issues","test_module_issues"]}

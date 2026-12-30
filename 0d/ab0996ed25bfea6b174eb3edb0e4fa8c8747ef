@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_lint.py","names":["<toplevel>","CONFIG","FILE","SCOPE","SCRIPTS","local","test_project_configs_and_malformed_exceptions_require_a_fresh_scan"]}

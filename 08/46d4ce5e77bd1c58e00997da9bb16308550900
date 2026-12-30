@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_manifests.py","names":["<toplevel>","APP","WORKSPACE","packaged","test_a_lone_package_is_its_own_workspace_with_its_targets"]}

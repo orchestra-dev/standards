@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_repository_keys.py::test_rules_without_declared_file_scans_do_not_reserve_extra_workers","case":null,"body":"ae9aa040e7344d13","module":"e3b0c44298fc1c14","closure":"9cc9adb9d72d14fb7e67213c38189e7ae1e2707c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

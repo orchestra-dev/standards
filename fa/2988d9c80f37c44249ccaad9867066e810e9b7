@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_symbol_index.py","names":["<toplevel>","API","FILES","LOOSE","REQUIRED","USE","local_context","symbols","test_symbol_scan_keeps_suite_boundaries_current_across_helpers","visits"]}

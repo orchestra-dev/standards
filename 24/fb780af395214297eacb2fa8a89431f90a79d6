@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_source_drift_and_symlinked_parents_are_never_projected","case":null,"body":"bed53584ff192dc8","module":"1a4eb8c3fdf60fed","closure":"6ad158d620ec85ce6cafe26565dbd88e0b588477","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

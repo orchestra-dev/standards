@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_runtime_mechanisms.py","names":["<toplevel>","COLLECTION","CONFIGURE","HOOK","MODULE","test_runtime_keeps_ordinary_access_and_parameter_rules","test_runtime_lint_keeps_other_sites","test_runtime_owns_serialization_and_scheduling"]}

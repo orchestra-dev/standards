@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_discovery_failure_leaves_one_fresh_host_invocation","case":"loader2","body":"828ac8f2f82e5d5e","module":"1a4eb8c3fdf60fed","closure":"5469ef410933e89701d7c1ed96fde1351492ad71","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

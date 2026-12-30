@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_boundaries.py::test_complete_pairs_and_total_indexing","case":null,"body":"aa9b27535c42888c","module":"e3b0c44298fc1c14","closure":"099160c206e4333ba5d9891ecf74c724a3f24d4d","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798621993}
+{"test":"packages/rust/tests/test_boundaries.py::test_complete_pairs_and_total_indexing","case":null,"body":"aa9b27535c42888c","module":"e3b0c44298fc1c14","closure":"9d6c62ca5d9c97537f8b7acb89bca9eaf12fc3f1","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798585288}

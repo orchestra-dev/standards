@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_a_project_without_the_standard_s_clippy_toml_bans_no_type","case":null,"body":"4e466dc92ba34ee7","module":"ce4e3197e004ce9d","closure":"7bdd71357c00ae7f4437bb610f172ddf93d7e837","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

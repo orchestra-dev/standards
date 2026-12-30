@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_outcome_plan.py::test_assume_unchanged_and_skip_worktree_hide_files_from_status","case":"H a.py\\ns hidden.py","body":"c4e94ad758d083e5","module":"a951dff7e1bc4c06","closure":"e11a654a8a6c25c3fc3ed1400ed147560791c52c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_read_only.py::test_preparation_uses_the_same_isolation_and_read_only_input_as_the_check","case":null,"body":"d39055f1d8e727ce","module":"ef0eab142f9b0ee3","closure":"96fa01830f9d8aa4d6c592915d0dd2ad84fae662","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

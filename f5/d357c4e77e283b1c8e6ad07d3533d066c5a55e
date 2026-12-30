@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_blocks.py::test_candidates_locate_each_closure_and_elide_only_its_block","case":null,"body":"21eceb7ab2cce413","module":"e3b0c44298fc1c14","closure":"9294d85b1c1be66f49452cac3dc928987fd3c6a0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

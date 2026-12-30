@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/plan/selection.py","names":["<toplevel>","COMMAND_CHECK","MUTATION","Scoped.keys","Scoped.scope","TESTING","WHOLE","check_name","chosen","chosen_checks","chosen_command_checks","credited","declared_name","declared_status","plan","planned_check","presented","selection_errors","settled"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/unused.py","names":["<toplevel>","NOQA","PACKAGE","TESTS_ONLY","VARIABLE_CONFIDENCE","findings","loaded_names","neutral_path","normalized_path","private","private_variables","read_from","scanned","scanned_all","sided","stores_private","swept","unsuppressed","unused_code","whitelisted"]}

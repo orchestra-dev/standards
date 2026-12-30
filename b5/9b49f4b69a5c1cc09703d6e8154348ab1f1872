@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_runtime_entry.py","names":["<toplevel>","HEADER","PROGRAM","RULE","test_a_factory_returning_the_sdk_server_identifies_its_launcher","test_an_sdk_client_without_std_and_a_runtime_test_are_outside_the_rule","test_only_a_proven_stdio_launcher_gets_guidance","test_stdio_startup_uses_the_async_sdk_entry"]}

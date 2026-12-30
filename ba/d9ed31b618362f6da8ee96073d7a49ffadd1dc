@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_typescript_stale.py","names":["<toplevel>","EXCEPTIONS","GLOB","IMPORTS","IMPORT_FILES","LAYER_RULES","MAIN","MAIN_FILES","PATH","PURITY","test_a_script_is_mutated_when_a_glob_and_no_negation_match_it"]}

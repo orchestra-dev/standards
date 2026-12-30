@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_rule_behaviour.py","names":["<toplevel>","CASING","CORE_MANIFEST","NAMED_HELPER","outcome","passes","test_a_core_import_beyond_its_allowlist_fails_lint_unless_excepted"]}

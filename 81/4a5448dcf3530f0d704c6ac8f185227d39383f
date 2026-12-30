@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_derived_serde_hooks_keep_only_their_proven_protocol_bound","case":null,"body":"1c4948b7026d1b98","module":"19dac89bfe97279f","closure":"d9a5f2aae63bdc8fa70434918f94ae42fe014a2b","opened":"e9268de3c2cb3d5febfe283090ba857cd14f19ed","noted_at":1798062169}

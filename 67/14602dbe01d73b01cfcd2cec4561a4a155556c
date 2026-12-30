@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_admission.py","names":["<toplevel>","test_canonical","test_discarded_records_and_counters","test_fixture_decoders_and_review_evidence","test_index_rebuild_and_mutable_vector","test_operators","test_total_lookup_and_priority_search","test_wire_guarantees"]}

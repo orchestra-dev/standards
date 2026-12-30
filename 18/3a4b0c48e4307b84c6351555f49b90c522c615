@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_untyped_adapters.py","names":["<toplevel>","IMPORTS","PATH","checked","test_every_call_is_checked_after_one_that_decodes_nothing"]}

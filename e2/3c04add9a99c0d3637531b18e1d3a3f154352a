@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_inputs.py::test_external_package_members_are_observed_on_each_walk","case":null,"body":"06e4ab6a1490f0e2","module":"e3b0c44298fc1c14","closure":"4986da6d6c2764c95e1dc5023f7138601878b462","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417913}

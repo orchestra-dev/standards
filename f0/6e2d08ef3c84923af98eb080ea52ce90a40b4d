@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/rules/repository/script_mode.py","names":["<toplevel>","GITHUB_YAML","ISSUE_TEMPLATES","SHELLS","SHELL_ADVICE","SHELL_SUFFIXES","YAML_ADVICE","YAML_SUFFIXES","checked","flagged","is_config_yaml","shell_scripts","stale","violations","yaml_files"]}

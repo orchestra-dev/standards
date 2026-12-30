@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_only_explicit_sets_of_one_project_enum_are_reported","case":"def f():\\n    group = {L.TYPESCRIPT, L.JAVASCRIPT}-0","body":"8ff53d1ee7e2f337","module":"e3b0c44298fc1c14","closure":"541ddba9bd9b38ce451a0d5e720378ca37f82a08","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

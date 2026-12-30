@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_keyed_units.py::test_a_unit_without_a_key_reports_the_cause","case":"checker:absent names no symbol","body":"d49970467681a0b1","module":"e3b0c44298fc1c14","closure":"89bc10586b0d5349766eced34e0634b7b0154b7a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}

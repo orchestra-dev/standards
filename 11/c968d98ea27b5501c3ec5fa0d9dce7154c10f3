@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/ruff_policy.py","names":["<toplevel>","BANNED_API","COPY_MODULES","MECHANISMS","PICKLE_IMPORT","PICKLE_USE","REDUNDANT_ALIAS","SERIALIZERS","candidate","finding_path","inspected","policy_findings","retained_api","runtime_candidate","scoped_findings","shell_loader"]}

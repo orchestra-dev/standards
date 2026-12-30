@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_specialise.py","names":["<toplevel>","test_shadowed_class_name_does_not_specialise_the_call","test_the_named_rule_exception_covers_specialising_a_call","test_type_arguments_belong_on_the_matching_class_call"]}

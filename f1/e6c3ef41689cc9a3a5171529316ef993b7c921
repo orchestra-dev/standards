@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_string_dispatch.py::test_match_string_dispatch_rejects_known_nonfunction_bindings","case":null,"body":"30d2a1a83ce60b77","module":"f06d82dd32c35f0c","closure":"992264c4b31948e6a7b1d70e2f908e9ad7dc3250","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

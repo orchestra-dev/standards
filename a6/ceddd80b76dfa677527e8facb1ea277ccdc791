@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_rules.py::test_serde_protocol_rejects_replaced_source_symlinks","case":null,"body":"9e5453d3bad963ed","module":"e3b0c44298fc1c14","closure":"a2b76526467ad769a2fe39a74c1ce9088a1cdb14","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798062169}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_returns.py::test_collection_return_contract","case":"class FrozenList:\\n    pass\\ndef names(rows): return FrozenList(row.name for row in rows)-","body":"fb07cba95ce3915c","module":"425d4da18b2a166b","closure":"5e85ffb8e2dce2917be4399cd813e4a54353f027","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

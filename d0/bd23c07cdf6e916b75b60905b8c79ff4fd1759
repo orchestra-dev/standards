@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/base/ast_grep.py","names":["<toplevel>","AST_GREP_RECORD","CONFIGS","FILE_DETAILS","GRAMMARS","ITEM","ITEM_RECORD","Inventory.accounted","Inventory.requested","ONLY_ITEMS","RULE_DETAILS","WITHOUT_ITEMS","inspected","named_files","rules"]}

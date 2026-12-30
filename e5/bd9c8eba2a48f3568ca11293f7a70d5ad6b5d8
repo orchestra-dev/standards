@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_installed_tools.py","names":["<toplevel>","ABSENT","test_the_package_version_must_come_from_a_readable_manifest"]}

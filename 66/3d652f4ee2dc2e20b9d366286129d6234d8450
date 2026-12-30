@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_policy.py::test_policy_rejects_an_oxlint_exception_for_no_tracked_file","case":null,"body":"2849f5866dbbd2b0","module":"3dbb31c074226757","closure":"46f49dc17e239fc5cc431abf2006505c86b502b5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_data_index.py::test_assignments","case":"import a.b as c-expected0","body":"5bbbdd0acc2cadd3","module":"8a510196ba384f2f","closure":"40ee099aa04decfb35c9926bf9f1c8cf8313a274","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"test":"packages/python/tests/test_data_index.py::test_assignments","case":"import a.b as c-expected0","body":"5bbbdd0acc2cadd3","module":"8a510196ba384f2f","closure":"636dd3c29fee8ed90e870da36e02a6e295ebd31b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797792624}

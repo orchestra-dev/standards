@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_decoding.py::test_data_validates_a_json_value_as_parsed_data","case":null,"body":"e536fb5034c8cf83","module":"e3b0c44298fc1c14","closure":"0a45f4bec078387b35553eba9ef3527bd494e244","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"test":"checks/tests/test_decoding.py::test_data_validates_a_json_value_as_parsed_data","case":null,"body":"e536fb5034c8cf83","module":"e3b0c44298fc1c14","closure":"a61aeefa9c4b1a95673f6d9e04b177a9e9511789","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797846067}

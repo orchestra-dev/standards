@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_nested_calls.py","names":["<toplevel>","FILE","RECORDS","RULE","test_plain_data_can_nest_across_aliases_and_imported_modules","violations"]}

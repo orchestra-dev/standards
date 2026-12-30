@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax.py","names":["<toplevel>","CONFIG","DATA","ITEM","LEFT","PROFILE","RIGHT","RULE","UTILITY","checked","declared","local","local_clone","report","scan","test_a_broken_registry_cannot_publish_or_reuse_prior_clean_files","validated"]}

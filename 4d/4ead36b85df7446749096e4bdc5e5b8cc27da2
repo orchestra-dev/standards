@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_script_mode.py","names":["<toplevel>","test_a_mode_exception_for_an_executable_script_is_stale","test_a_script_without_its_bit_and_a_shell_script_are_findings","test_a_shell_script_is_named_by_the_first_word_its_shebang_runs","test_only_the_github_issue_template_folder_allows_template_yaml","test_yaml_outside_the_places_only_yaml_is_read_is_a_finding"]}

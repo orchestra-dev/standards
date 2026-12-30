@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_wasm.py","names":["<toplevel>","INVALID","READ","SEED","SEND","program","test_ambient_services_trap_even_when_the_guest_could_send_a_result"]}

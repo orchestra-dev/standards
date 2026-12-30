@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/runtime/temp.py","names":["<toplevel>","DAY","PREFIX","TEMP","TMPDIR","alive","owner_of","signal_process","stale","swept"]}

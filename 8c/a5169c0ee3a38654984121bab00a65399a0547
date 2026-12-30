@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_command_io.py","names":["<toplevel>","ALARM","CANCEL","CAPTURE","PROCESS","SOURCE","reports","test_a_private_temporary_file_is_only_a_merged_capture"]}

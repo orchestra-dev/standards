@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_only_strict_utf8_json_on_command_stdout_keeps_the_shell_warning","case":"Probe.ACTIVE","body":"7fbd539a46914d8d","module":"0b37393ec766c51f","closure":"e3674bb7ba53285a2080bde4e00721a72984b82d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797819697}

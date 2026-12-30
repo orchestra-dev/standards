@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_utf8_json.py","names":["<toplevel>","ADAPTER","OLDER","PARSE","messages","test_the_older_typed_json_reader_can_be_aliased_but_not_shadowed"]}

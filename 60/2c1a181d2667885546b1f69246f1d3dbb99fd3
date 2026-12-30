@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_external_records.py","names":["<toplevel>","DISPATCH","EVENTS","MODEL","RULE","TAGS","test_exact_external_names_preserve_the_choice","test_the_wire_name_matches_the_declaration_through_imports","test_unavailable_codec_and_unsupported_records_stay_quiet","test_unproven_tags_and_extra_processing_are_untouched"]}

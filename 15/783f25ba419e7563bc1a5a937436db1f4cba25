@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_api.py::test_only_types_outside_function_pointers_are_decoded","case":null,"body":"08274af58f07935b","module":"7db89503e147df15","closure":"9527c5de310094224ddb4cba54125c3dae4affd7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

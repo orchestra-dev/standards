@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_scan_process.py","names":["<toplevel>","CONFIG","HOST","LINKED","LOADED","PROFILE","SHIPPED","SOURCE","TARGET","TRACE","VERSION","VISITED","assert_discovery","declared","given","local_context","test_damaged_evidence_invalidates_an_unchanged_scan","validated"]}

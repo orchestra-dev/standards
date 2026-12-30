@@ -1,0 +1,1 @@
+{"test":"packages/cli/tests/test_arguments.py::test_help_follows_the_selected_command","case":"--help-share metadata","body":"2adfffd1d0081fdd","module":"e3b0c44298fc1c14","closure":"1478ecc0ec7da89076e28fff69890b76cea24b5c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797835862}

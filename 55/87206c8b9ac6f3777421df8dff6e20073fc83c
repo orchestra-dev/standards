@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax_languages.py","names":["<toplevel>","DATA","GRAMMARS","RULE","local","matches","native","paired_rules","prepare","sources","test_editing_one_rule_matches_a_fresh_native_scan"]}

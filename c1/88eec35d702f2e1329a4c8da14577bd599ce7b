@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cursor_loans.py::test_cursor_proof_covers_only_the_result_loan_and_its_impl_lifetimes","case":null,"body":"ea98dac1545b29cb","module":"2372d395c301fe8e","closure":"fa29ee4e4ecf73323a3f9fd76527830c869ea375","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798027519}

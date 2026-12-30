@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_compiler.py","names":["<toplevel>","CONFIG","SCOPE","SOURCE","given","planned","test_the_whole_file_plan_and_reviewed_compiler_are_required"]}

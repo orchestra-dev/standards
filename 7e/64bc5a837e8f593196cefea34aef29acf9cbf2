@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_scip.py::test_base_drops_the_path_and_arguments","case":"crate::Bounded<u8>-Bounded","body":"f22af387597ec1d0","module":"db1ab52fb96f8410","closure":"10c3c778170586795043baa689315ebddb2ac578","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

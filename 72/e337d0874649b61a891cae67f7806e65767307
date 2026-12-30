@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_cli_main.py","names":["<toplevel>","PROGRAM","SOURCES","WRAPPER","judged","test_a_wrapper_holds_only_the_absolute_import_and_guard"]}

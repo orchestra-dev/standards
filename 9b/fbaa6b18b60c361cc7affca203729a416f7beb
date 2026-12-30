@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_scan_process.py","names":["<toplevel>","CONFIG","HOST","LINKED","LOADED","PROFILE","SHIPPED","SOURCE","TARGET","TRACE","VERSION","VISITED","given","projected","result","test_a_change_to_the_private_copy_invalidates_the_scan_without_retry"]}

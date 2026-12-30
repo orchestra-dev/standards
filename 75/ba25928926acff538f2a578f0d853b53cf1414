@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_verify_only.py","names":["<toplevel>","PULL_REQUEST","PULL_REQUEST_VERDICT","QUEUE","RAN","SKIPPED_VERDICT","STANDARDS","VERDICT","VERIFIED","test_ci_that_only_verifies_passes"]}

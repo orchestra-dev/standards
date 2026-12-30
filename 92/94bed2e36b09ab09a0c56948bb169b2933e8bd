@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_compiler.py","names":["<toplevel>","CONFIG","SCOPE","SOURCE","test_the_compiler_and_the_existing_diagnostic_parser_must_agree"]}

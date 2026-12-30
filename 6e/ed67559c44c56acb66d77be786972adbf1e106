@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_guard_fallback.py","names":["<toplevel>","DEFAULT_RULES","GUARDED_PAIR","REPORT","findings","test_external_copy_key_and_unrelated_test_owner"]}

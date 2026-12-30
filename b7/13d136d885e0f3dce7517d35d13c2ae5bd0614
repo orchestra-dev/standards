@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_an_excepted_name_matching_no_finding_is_reported","case":null,"body":"e38c4b95aeef6c48","module":"bb98e1d57d2d7134","closure":"3eb3519920e6063f4f32f09422ffb1d389ec5dbc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

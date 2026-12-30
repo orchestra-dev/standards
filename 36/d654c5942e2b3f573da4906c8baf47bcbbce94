@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_syntax.py::test_different_scanner_version_cannot_validate_an_earlier_receipt","case":null,"body":"1f973f596fae8c0d","module":"a06bd72eae755cff","closure":"a3efd968364b5fdbc8b9a0c18fe1eaa902f85a00","opened":"26b944ab997d238b68e89008596a743efc37e4e7","noted_at":1798416807}

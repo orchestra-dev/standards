@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_fixtures.py::test_types_reports_an_error_in_an_unchanged_consumer_after_a_reexport","case":null,"body":"4acfc2359dc75a35","module":"94e1ad38d466e141","closure":"6c3cf02e11fd7af493c848643ac6c75d3a34c02a","opened":"8cfa17419773e9d0cf6b41ff243216e74ac8a0ca","noted_at":1798417768}

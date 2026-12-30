@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_package_json.py","names":["<toplevel>","test_a_missing_manifest_is_empty_and_a_valid_one_is_kept"]}

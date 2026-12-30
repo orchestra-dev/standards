@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cargo.py::test_relative_points_to_the_current_directory_at_root_and_is_whole_outside_it","case":null,"body":"1d7e6b82ba81d77c","module":"e7e4aec227a4f85c","closure":"ed7216c405fce6bb86f03d08eb4d1c9f6c557596","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

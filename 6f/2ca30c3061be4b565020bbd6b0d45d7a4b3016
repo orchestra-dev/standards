@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_drift.py","names":["<toplevel>","PYTHON_STANDARDS","STANDARD_PYPROJECT","WEAK_PYPROJECT","drifted","pylint_drift","snapshot","test_a_max_statements_above_the_profile_is_drift"]}

@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_lint.py","names":["<toplevel>","CONFIG","FILE","SCOPE","SCRIPTS","test_lint_requires_the_expected_count_and_rejects_a_failed_clean_report"]}

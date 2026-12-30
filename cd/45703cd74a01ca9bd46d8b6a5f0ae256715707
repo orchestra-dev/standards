@@ -1,0 +1,1 @@
+{"test":"packages/testkit/tests/test_recordings.py::test_a_missing_exit_status_cannot_turn_into_a_pass","case":null,"body":"429df485307ae376","module":"ddb4e1ecaabbfd85","closure":"704d989cc7aabf761cd4a3a0283fc2a719feb2d0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801493}

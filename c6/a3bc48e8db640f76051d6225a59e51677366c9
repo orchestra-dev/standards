@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_lint_program.py","names":["<toplevel>","CONFIG","FILE","SCOPE","SCRIPTS","test_only_a_whole_local_check_can_bind_the_file_inventory","test_root_scope_and_included_files_must_agree_before_lint"]}

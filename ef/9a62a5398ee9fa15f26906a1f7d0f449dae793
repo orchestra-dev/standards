@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_forks.py","body":"e3b0c44298fc1c14","closure":"03512a5fd2ac5344392714cf0114243125bcf318","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_forks.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_forks.py::<toplevel>","checks/tests/test_forks.py::test_tasks_run_in_their_own_processes_keeping_their_lines_together","checks/tests/test_forks.py::test_one_task_runs_in_this_process","checks/tests/test_forks.py::test_two_runs_of_a_part_per_slot_run_no_more_parts_than_slots"],"opened":[]}

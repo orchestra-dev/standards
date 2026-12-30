@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_receipts.py","names":["<toplevel>","PART","configured","example","subject","test_verification_rejects_receipt_entries_for_removed_checks"]}

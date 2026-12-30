@@ -1,0 +1,2 @@
+{"path":"packages/typescript/tests/test_rule_cases.py","body":"e3b0c44298fc1c14","closure":"0635f2dffd52fad7b8d7eaecc3456edd2bc98c6c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}
+{"path":"packages/typescript/tests/test_rule_cases.py","body":"e3b0c44298fc1c14","symbols":["packages/typescript/tests/test_rule_cases.py::<toplevel>","packages/typescript/tests/test_rule_cases.py::test_the_rule_finds_what_the_case_expects"],"opened":[]}

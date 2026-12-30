@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_relative_imports_are_not_standard_library_apis"]}

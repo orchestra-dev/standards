@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_type_dependencies.py::test_untracked_consumers_and_package_initializers_are_shared","case":null,"body":"71de887a5e1ed1f5","module":"69bf84bd8ec59369","closure":"75795fb3415fabcb4f78ea6575ed99579922e4f8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_values.py::test_text_of_a_file_not_read_is_empty","case":null,"body":"4c225281fd679a7c","module":"75fdffb0a8874068","closure":"85a4403aa00ede445cce2eb85c5c13829059feef","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797887365}
+{"test":"checks/tests/test_values.py::test_text_of_a_file_not_read_is_empty","case":null,"body":"4c225281fd679a7c","module":"75fdffb0a8874068","closure":"ed591b720e547a08aba578b1a1c7f7c25cc1d459","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_drift.py::test_a_renaming_alias_of_a_module_in_a_package_s_init_is_refused","case":null,"body":"dd2a9d4812edc2a1","module":"f5dafafdc6c621d1","closure":"814a9818ca4bae167634caa65b90199d20227a23","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

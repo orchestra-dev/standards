@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_resolved_fixtures.py","names":["<toplevel>","ARTIFACT","DERIVED_SERDE_SOURCE","EVIDENCE","SELECTED","sites","test_derived_serde_hooks_keep_only_their_proven_protocol_bound"]}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/resolved.py","names":["<toplevel>","BOOLEAN_STORAGE","CHECK","DISCARDED_ERROR","DROP_FUNCTION","GUIDANCE","MACRO","NUMERIC_CHOICE","REQUIRE_AGREEMENT","RULES","TRAIT_DEF","TRAIT_IMPL","TRAIT_OBJECT","TUPLE_ARGUMENTS","compiler_span","findings","order_of","proven_at_span","source_span","syntax_evidence","uncovered"]}

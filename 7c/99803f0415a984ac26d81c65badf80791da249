@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_guard_fallback.py","names":["<toplevel>","DEFAULT_RULES","GUARDED_PAIR","REPORT","findings","test_reused_source_requires_one_match_per_owner"]}

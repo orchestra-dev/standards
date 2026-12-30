@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/shell_architecture.py","names":["<toplevel>","EXTERNAL_IO","GUIDANCE","MIN_STORES","PATH_CONTEXT","PROCESS","PROCESS_READS","PROGRAMS","SHARED_STORES","SHELL_IO","container_findings","destinations","inside","inspect_shell","io_findings","shared_findings","shared_message","store","store_imports"]}

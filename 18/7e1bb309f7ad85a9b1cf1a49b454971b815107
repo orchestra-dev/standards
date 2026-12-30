@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_conversions.py::test_diagnoses_the_outer_conversion","case":"from std.collections import duplicates\\nif duplicates(xs): reject()-locations10","body":"b6a4402881f366a6","module":"1db8f638c911fa37","closure":"0f7d07a71de932c60b80ef1ae6ec69f91a8624b3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

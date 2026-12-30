@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_filter_vulture_drops_a_test_class_pytest_collects_in_a_test_class","case":null,"body":"f0047ec472054060","module":"bb98e1d57d2d7134","closure":"d620f8cc6b75ced3182c58ac76b6f94c035d97e1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

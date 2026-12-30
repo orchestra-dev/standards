@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_selection.py","names":["<toplevel>","COMMIT","CONTEXT","CRATE","ROOT","TRUE","VERIFY","check","command_check","passes","planned","project","ran","test_an_empty_checks_selection_plans_no_check_and_is_no_error","unit"]}

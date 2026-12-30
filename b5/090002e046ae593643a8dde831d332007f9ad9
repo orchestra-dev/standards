@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_manifests.py","names":["<toplevel>","APP","WORKSPACE","test_a_folder_without_a_manifest_is_described_by_nothing","test_a_lone_package_is_its_own_workspace_with_its_targets","test_a_manifest_can_name_and_turn_off_its_targets","test_a_workspace_lists_its_members_with_their_path_dependencies","test_an_unreadable_manifest_is_malformed"]}

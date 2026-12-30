@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_tool_output.py::test_a_lint_outcome_without_stale_exceptions_keeps_its_status","case":null,"body":"26ce400bc3b2c0a3","module":"de3643e820fd8919","closure":"7570bd442de3fcb2b4456d9957ae6f2f607720a7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

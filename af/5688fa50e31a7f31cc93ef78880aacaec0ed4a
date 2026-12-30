@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_shared.py","names":["<toplevel>","GLOSSARY","PARTS","PASSED","SCRIPT","SOURCES","repository_check","root","test_unreadable_document_has_no_digest_and_fails_the_check"]}

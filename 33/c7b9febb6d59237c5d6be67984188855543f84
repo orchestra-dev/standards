@@ -1,0 +1,2 @@
+{"path":"packages/typescript/tests/test_catalog.py","body":"e3b0c44298fc1c14","closure":"ac5ea8d2811038daf7611e0a1a0c4833ce80b96d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}
+{"path":"packages/typescript/tests/test_catalog.py","body":"e3b0c44298fc1c14","symbols":["packages/typescript/tests/test_catalog.py::<toplevel>","packages/typescript/tests/test_catalog.py::test_an_oxlint_exception_names_its_plugin_and_rule","packages/typescript/tests/test_catalog.py::test_the_typescript_rules_follow_the_core_rules"],"opened":[]}

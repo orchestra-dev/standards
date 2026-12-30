@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_remedies.py","names":["<toplevel>","CORE_GUARDS","LAZY_IMPORT","apply_rewrites","assert_typed","catalog_examples","catalog_pass","check_project","conflict","make_project","observed","passing_examples","rejections","test_python_remedies_pass_the_assembled_rule_checks"]}

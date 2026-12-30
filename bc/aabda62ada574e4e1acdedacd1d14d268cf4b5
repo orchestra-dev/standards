@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_lint_the_standard_allows_is_drift_when_stricter","case":"","body":"4b44ec1ec146a5b9","module":"ce4e3197e004ce9d","closure":"2b862060849018aecb322da8ca6498867e8f1d83","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

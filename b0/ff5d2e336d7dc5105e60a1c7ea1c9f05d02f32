@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_run_steps.py::test_shell_logic_and_inline_code_fail","case":"echo 'unclosed-an unclosed quote","body":"27a058e2ba783aec","module":"f371e66f2c330a5a","closure":"f9010fe9b14c7999cf736113ea78a18a8f44310f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

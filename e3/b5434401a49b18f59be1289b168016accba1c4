@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_decoding.py","names":["<toplevel>","test_data_validates_a_json_value_as_parsed_data","test_yaml_decodes_into_the_declared_type_or_reports_no_content","test_yaml_reads_only_core_schema_words_as_booleans"]}

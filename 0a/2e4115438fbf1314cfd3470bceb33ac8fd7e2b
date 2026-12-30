@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_isolation.py","names":["<toplevel>","HOST","PROGRAM","REQUEST","ROOT","test_uncontrolled_inputs_preserve_the_host_command_without_a_probe"]}

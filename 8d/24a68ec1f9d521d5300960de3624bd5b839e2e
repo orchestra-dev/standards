@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_only_explicit_sets_of_one_project_enum_are_reported","case":"group = {L.TYPESCRIPT}-0","body":"8ff53d1ee7e2f337","module":"e3b0c44298fc1c14","closure":"13388d79295ffde3f5b52436092ac347290ae716","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

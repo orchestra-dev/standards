@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_leaves_other_rules_and_paths","case":"PUR001:attrs-PUR001:attrs-path6","body":"232646eeee910b90","module":"f70b602c14b7e62c","closure":"dc1a69ccefa2350c5bdb1eecd6a45c62c9b0c8de","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

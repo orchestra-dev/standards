@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_tools.py","names":["<toplevel>","NODE","PROJECT","RUSTUP","pins_checked","test_a_project_with_its_own_toolchain_needs_no_rust_pin"]}

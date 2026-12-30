@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_record_formats.py::test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged","case":"a.py-path.write_text(data=text)\\n-lines1","body":"890b2f2f99c278d9","module":"e3b0c44298fc1c14","closure":"da074f9ef7a5a6e0141e03b6810eebe7c1b7b3dc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

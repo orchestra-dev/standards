@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_record_fields.py::test_record_fields_identify_the_first_non_value_type","case":"Callable[[int], str]-Callable[[int], str]","body":"da020d3efcd702da","module":"7b453bd1202c3a84","closure":"4c6471d375f6e6e7ff2094b8def629951bcd7c53","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

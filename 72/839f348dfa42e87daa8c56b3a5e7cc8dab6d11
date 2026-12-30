@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_drift.py::test_oxlint_validate_names_the_standard_config_holding_a_bad_severity","case":null,"body":"92190b0fc2f665b1","module":"3e96be81020ddd74","closure":"873c69cfb71a5a3b17f31e4d307c157f15e46f76","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

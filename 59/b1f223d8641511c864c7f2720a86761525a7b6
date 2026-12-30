@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_selection.py::test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it","case":null,"body":"98b9702519526a86","module":"4841bfcdbf80709f","closure":"4a849af77f052e5db647c4194e07b1c18a25282c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

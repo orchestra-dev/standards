@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_exception_leaves_other_rules_and_paths","case":"E501-E501-path1","body":"232646eeee910b90","module":"f70b602c14b7e62c","closure":"33b6aefb9977166c94693bff3e6f9e1b74bb84aa","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

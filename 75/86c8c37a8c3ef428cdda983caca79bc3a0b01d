@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/fn_lines.py","names":["<toplevel>","LAYOUT_ENDS","LIMIT","MULTILINE_LITERALS","RULE","body_tokens","charged_rows","code_rows","ends_with_layout","is_layout_end","previous_code","within_limit"]}

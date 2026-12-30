@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_drift.py::test_a_resolved_oxlint_config_with_an_unknown_severity_is_named","case":"config/oxlint.config.ts","body":"cdf66e03357c02b4","module":"3e96be81020ddd74","closure":"a69e6f819aea6294d96eeeaa12c3096d0625a416","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

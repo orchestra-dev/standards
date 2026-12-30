@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_syntax.py","names":["<toplevel>","CONFIG","DATA","ITEM","LEFT","PROFILE","RIGHT","RULE","UTILITY","checked","declared","local","local_clone","report","scan","test_rule_addition_and_file_edit_select_different_work_in_one_pass","validated"]}

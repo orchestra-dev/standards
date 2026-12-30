@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_type_interface.py::test_unproven_bodies_cannot_hide_an_edit","case":"def f(value: int) -> int:\\n    total = 2 * value  # pyright: ignore\\n    return total\\n","body":"dc64b689cff97679","module":"e3b0c44298fc1c14","closure":"412a7ce70db50a61ae3d1bc9bd65fd823f5c10f7","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_items.py::test_vulture_and_ast_grep_name_a_decorated_method_alike","case":null,"body":"c8633b3e876adf10","module":"73fc7001659cb341","closure":"277886f024097108c63ecf51e5621f11d0b40e07","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

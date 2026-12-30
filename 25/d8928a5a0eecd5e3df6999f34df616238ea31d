@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_pins.py","names":["<toplevel>","NpmLock","test_npm_install_uses_the_tool_pin","test_package_fragment_uses_the_tool_pins"]}

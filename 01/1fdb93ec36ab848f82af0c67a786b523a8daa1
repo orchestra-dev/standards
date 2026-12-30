@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_pool.py","names":["<toplevel>","test_a_later_open_failure_releases_the_slots_already_taken"]}

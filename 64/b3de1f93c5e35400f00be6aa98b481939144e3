@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_language.py::test_a_project_outside_any_workspace_needs_its_own_lock","case":null,"body":"40e88298a5ea293b","module":"c70a916220515d40","closure":"be71dd7a6543360b68e73c5eaf8c93e23dffe834","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

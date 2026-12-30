@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_automation.py","names":["<toplevel>","ACTION","SCRIPTED","UNQUOTED","WORKFLOW","linting","test_workflows_checks_the_steps_of_an_action_without_actionlint","uvx"]}

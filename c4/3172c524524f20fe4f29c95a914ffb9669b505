@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_layers.py::test_only_a_shell_package_may_import_node_modules","case":null,"body":"4ec07cbf09942d8f","module":"c0af16111956c466","closure":"b6342ead2217ff54c2d83ed825b1d94a78dfa7d5","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

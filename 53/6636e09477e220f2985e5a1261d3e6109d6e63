@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_scan_process.py::test_failed_probe_leaves_one_fresh_host_invocation","case":"refusal2","body":"e466c3a106bb2a49","module":"1a4eb8c3fdf60fed","closure":"b61c8cfd01f958052b41b404c40701a926454b89","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

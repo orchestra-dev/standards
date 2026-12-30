@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_type_checker.py::test_the_node_client_rechecks_consumers_of_an_inferred_type","case":null,"body":"dfe2d17773a6cad7","module":"598893aae4f3ee1b","closure":"3c532a6d6d785f45c3ca7db1d5601c24bf651d99","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

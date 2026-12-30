@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_knip.py::test_a_project_without_a_knip_config_has_an_empty_knip_json","case":null,"body":"4804a6c0f4a139c4","module":"60a6aaf46b22166f","closure":"281ab6b162d5afc608a3af27acd09053fb90c0ee","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_cache.py::test_a_failed_command_drops_its_index_and_observations","case":null,"body":"606b3ce1d9383bf9","module":"e3b0c44298fc1c14","closure":"4fe656f6de38ca9e80fd18f857b152717b0bb166","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

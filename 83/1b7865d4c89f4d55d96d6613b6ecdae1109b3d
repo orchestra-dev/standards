@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/base/ast_grep.py","names":["<toplevel>","AST_GREP_RECORD","CONFIGS","FILE_DETAILS","GRAMMARS","ITEM","ITEM_RECORD","ONLY_ITEMS","RULE_DETAILS","WITHOUT_ITEMS","case_of","is_rule","rules"]}

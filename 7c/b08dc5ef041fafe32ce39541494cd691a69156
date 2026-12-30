@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_an_external_standards_check_uses_its_checkout_head","case":"StandardsCheckout.LINKED_WORKTREE","body":"a634feee347f6eb7","module":"22422e178dfeba0a","closure":"9f2234727870561ba277fc3d7fd2ab13a1e73a58","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

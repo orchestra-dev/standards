@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_workflows.py","names":["<toplevel>","ACTION","FINDING","SCRIPTED","SHELLCHECK","test_actionlint_fails_on_a_crash_or_an_error_status_without_errors"]}

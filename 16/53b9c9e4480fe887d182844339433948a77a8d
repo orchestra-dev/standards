@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_tools.py::test_every_declared_tool_names_a_pin","case":null,"body":"076a07d3b9ae07b9","module":"8179a4333b59722b","closure":"15cb06ca0e6639159dc6ded4db66cf643955a000","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}
+{"test":"packages/rust/tests/test_tools.py::test_every_declared_tool_names_a_pin","case":null,"body":"076a07d3b9ae07b9","module":"8179a4333b59722b","closure":"80e45a686a7e9d48d6b3746c3b40876c1d248381","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

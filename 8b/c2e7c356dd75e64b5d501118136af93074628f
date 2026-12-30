@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_language.py::test_types_skips_without_uv_and_fails_when_its_environment_does","case":null,"body":"e0103a078a7a468a","module":"c70a916220515d40","closure":"8550eb0c039aa7a83d0f7043caac1fa40b692585","opened":"fd57fcc64e2b7d4596e64cf205ae4034df6e37ba","noted_at":1797785387}

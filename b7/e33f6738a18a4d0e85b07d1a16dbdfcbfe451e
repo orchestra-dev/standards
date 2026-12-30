@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tsgolint.py","names":["<toplevel>","CONFIGS","MERGED","ORIGINAL","OVERRIDES","PAYLOAD","ROOT_FILES","applied","given","headless","test_a_root_program_without_declared_files_lists_only_the_linted"]}

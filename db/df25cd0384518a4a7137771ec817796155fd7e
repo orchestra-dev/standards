@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_report_records.py::test_pydantic_can_replace_the_record_policy_in_either_order","case":"@row()\\n@config(options)\\n@config(strict=True)","body":"0309879ced65a60e","module":"e3b0c44298fc1c14","closure":"89f491e62d9ffa99089d5a93cc8ce9ba6586f299","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797813814}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_an_uncounted_row_beside_counted_rows_keeps_the_limit","case":null,"body":"11a709662a5acd86","module":"f70b602c14b7e62c","closure":"0241745bcbdba942ffa69e3c93900cc90f7aa2fc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

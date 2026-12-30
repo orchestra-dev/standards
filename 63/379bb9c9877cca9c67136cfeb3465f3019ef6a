@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_config.py::test_an_inspection_names_the_config_with_the_unknown_severity","case":"inspection1-path1","body":"55676105abb00f91","module":"1e8036e2347f629a","closure":"3d8792a2f39c8fe75f93d3c82224443134ccf8af","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

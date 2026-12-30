@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_resolved_fixtures.py","names":["<toplevel>","sites","test_workspace_dependency_change_rechecks_unchanged_macro_and_types"]}

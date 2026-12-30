@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/vulture.py","names":["<toplevel>","FUNCTION_HOOKS","GUIDANCE","HOOK_PREFIX","METHOD_HOOKS","bound","broad_entry","filter_vulture","items","qualified","stale","vulture_findings"]}

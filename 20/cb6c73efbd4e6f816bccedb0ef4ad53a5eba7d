@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_wasm.py::test_ambient_services_trap_even_when_the_guest_could_send_a_result","case":"fd_read","body":"ed62414afec90d72","module":"af9674c8097ce813","closure":"4e1ed29c91a093b96be9ee339faea6856eb23abf","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

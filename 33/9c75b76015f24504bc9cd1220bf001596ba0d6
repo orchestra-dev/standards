@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_units.py","names":["<toplevel>","APP","APP_RULES","LIB","PYPROJECT","RULE","SOURCES","TEST_A","TEST_B","TEST_C","changed","checking","checkings","edited","growing","keys_of","root","rules_at","sources","test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other","trace"]}

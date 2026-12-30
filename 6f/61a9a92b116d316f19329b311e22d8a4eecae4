@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_skill_files.py","names":["<toplevel>","generate","project","test_the_command_writes_a_skill_per_enabled_language_with_its_rules","wanted"]}

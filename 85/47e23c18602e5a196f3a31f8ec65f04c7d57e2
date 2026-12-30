@@ -1,0 +1,1 @@
+{"test":"packages/testkit/tests/test_helpers.py::test_a_message_naming_only_the_rule_or_its_escape_fails","case":"suppression `# noqa`; add an entry to exceptions.toml instead","body":"99bfc915f94954fa","module":"0ec63be694262fcb","closure":"d8d1770f0fa7bfb1a1f92c28ec96eff65ee6dc7d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785180}

@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_pins.py","body":"972cda6c727b4467","symbols":["packages/typescript/tests/test_pins.py::<toplevel>","packages/typescript/tests/test_pins.py::NpmLock","packages/typescript/tests/test_pins.py::test_npm_install_uses_the_tool_pin","packages/typescript/tests/test_pins.py::test_package_fragment_uses_the_tool_pins"],"opened":[]}

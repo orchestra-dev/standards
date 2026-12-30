@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_syntax.py::test_unknown_globs_and_linked_rules_cannot_confirm_the_scan","case":null,"body":"cfb630e06c638145","module":"a06bd72eae755cff","closure":"9bd44740129bbf3d1db2fdcc98717d4d5c255ac7","opened":"26b944ab997d238b68e89008596a743efc37e4e7","noted_at":1798416807}

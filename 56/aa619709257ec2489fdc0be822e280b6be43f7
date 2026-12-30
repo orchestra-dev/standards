@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_schemas.py","names":["<toplevel>","A_IS_ONE","COMMENTED","CORE","KEPT","NOT_A_TABLE","REFUSED","TABLE","test_the_core_knows_every_schema_it_declares_but_package_json"]}

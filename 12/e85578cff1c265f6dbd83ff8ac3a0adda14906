@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_type_dependencies.py","names":["<toplevel>","OUTPUT","ROOT","SOURCE","STUBS","SUBJECTS","USER","report","result","test_untracked_consumers_and_package_initializers_are_shared"]}

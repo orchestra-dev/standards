@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/workspace.py","names":["<toplevel>","DECLARED_CORE","GIT_DATABASES","LOCK","UV_SOURCES","dependencies","git_pins","git_pyproject","lock_of","pure","shared_root","sourced_pyproject","trusted_cores","uv_cache","workspace"]}

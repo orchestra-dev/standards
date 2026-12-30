@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_names_must_be_a_list_of_item_paths","case":"names1","body":"e0265b94789ef6ca","module":"f70b602c14b7e62c","closure":"09b514c5641500cb658b77e4be290649061bfd2a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_outcome_publication.py","names":["<toplevel>","CHECKS","KNOWN","MAIN","PARTS","PART_COUNT","REFUSED","REJECTED","SCOPE","checks_at","fixture_at","references","staged_here","test_unscoped_verify_reads_bounded_main_without_the_legacy_ref"]}

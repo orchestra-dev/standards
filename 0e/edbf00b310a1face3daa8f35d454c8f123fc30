@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_drift.py::test_rust_prefers_package_lints_and_clippy_toml","case":null,"body":"82ccca40c579eae8","module":"ce4e3197e004ce9d","closure":"ddb4ff6ca45ecf92e518aadfa6fbc4f603120366","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}
+{"test":"packages/rust/tests/test_drift.py::test_rust_prefers_package_lints_and_clippy_toml","case":null,"body":"82ccca40c579eae8","module":"ce4e3197e004ce9d","closure":"fbea99944d2050976d7c0e510fcd07a8e3c8dab0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898474}

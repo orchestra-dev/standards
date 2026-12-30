@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_collection_calls.py","names":["<toplevel>","BOUNDED","DISCARDED","FALLBACK","LIMIT","PREFIX","REPEATS","duplicate_uses","test_first_duplicate_uses_the_bound_in_the_resolved_api"]}

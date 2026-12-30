@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_runtime_entry.py","names":["<toplevel>","HEADER","PROGRAM","RULE","reported","test_stdio_startup_uses_the_async_sdk_entry"]}

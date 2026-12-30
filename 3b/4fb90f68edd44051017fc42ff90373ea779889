@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/string_dispatch.py","names":["<toplevel>","GUIDANCE","GUIDE","MIN_HANDLERS","arm_of","enum_factory","enum_keys_in","enum_members","explicit_cases","findings","handler_of","member_value","plain_enum_assignment","string_key","table_dispatch"]}

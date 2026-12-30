@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_drift.py","names":["<toplevel>","DOC_LINTS_ALLOWED","DOC_LINT_STANDARDS","EMPTY_MAPPING","RUST_STANDARDS","STANDARD_CARGO","STANDARD_CLIPPY","checked","snapshot","test_rust_lint_missing_from_the_project"]}

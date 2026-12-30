@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_sources.py","names":["<toplevel>","FileKind","test_a_python_docstring_keeps_all_its_lines","test_a_python_shebang_is_no_comment","test_is_source","test_python_comments_and_docstrings","test_python_that_does_not_parse_has_no_docstrings"]}

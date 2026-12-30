@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_partial_or_duplicate_coverage_cannot_pass_a_selected_rule","case":"evidence4","body":"7d5279d6f5aa19ce","module":"19dac89bfe97279f","closure":"a5f07650406647968d31b237fb683becf85074ce","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798068378}

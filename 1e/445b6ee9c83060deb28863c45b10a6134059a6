@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_receipts.py::test_dirty_policy_edits_change_only_the_dependent_receipt_entry","case":null,"body":"a87589f0c23a9947","module":"e3b0c44298fc1c14","closure":"8e1ddd1d2df23b5f40f9b97510d60f72a73af284","opened":"3b52babed6cb69811aba46b0ef3344ea0aea53c9","noted_at":1798416807}

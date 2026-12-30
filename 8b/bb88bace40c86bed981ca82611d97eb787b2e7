@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_remedies.py","names":["<toplevel>","CORE_GUARDS","Example","LAZY_IMPORT","test_a_fix_preserves_extension_of_local_and_imported_typed_dicts","test_every_shipped_python_rewrite_has_a_project_example","test_python_remedies_pass_the_assembled_rule_checks"]}

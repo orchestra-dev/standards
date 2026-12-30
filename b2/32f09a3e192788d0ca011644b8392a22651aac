@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/manifests.py","names":["<toplevel>","BUILD","LAYOUT","LIBRARY","MAIN","MANIFEST","SECTIONS","member_patterns","metadata","package_of","package_payload","workspace_of"]}

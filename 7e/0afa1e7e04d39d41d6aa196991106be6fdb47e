@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/vendor_literals.py","names":["<toplevel>","IMMUTABLE_LITERALS","INSTANCES","MCP_SERVERS","REPOSITORY","REPOSITORY_INSTANCE","SERVER_INSTANCE","call_displays","calls","declarations_in","in_body","initialized","positions","receiver","reported","resolved_nodes","scoped","statements","unbound_names"]}

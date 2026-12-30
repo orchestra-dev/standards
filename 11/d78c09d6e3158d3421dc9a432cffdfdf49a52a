@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_sources.py","names":["<toplevel>","test_a_lint_disable_inside_a_typescript_string_is_no_suppression","test_a_tsx_file_parses_jsx_and_a_ts_file_type_assertions","test_a_typescript_type_assertion_is_no_comment","test_is_source","test_typescript_comment_kinds","test_typescript_literals_hold_no_comments"]}

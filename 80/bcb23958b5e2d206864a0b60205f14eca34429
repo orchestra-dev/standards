@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tool_config.py","names":["<toplevel>","ENFORCED","LAYER_HEAD","LAYER_MAP","LAYER_RULES_OFF","OUTER","OXLINT_CONFIG","STRYKER_PREAMBLE","UI_SETUP","UI_TEXTS","oxlint","test_oxlint_config_untyped_turns_type_aware_rules_off"]}

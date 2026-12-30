@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_rules_admit_only_private_tuple_tables_with_one_direct_reader","case":null,"body":"3fdbd90eb3039fec","module":"19dac89bfe97279f","closure":"da9cacd67308ef3a5bc80e094c44d73fccbc6128","opened":"e9268de3c2cb3d5febfe283090ba857cd14f19ed","noted_at":1798024198}

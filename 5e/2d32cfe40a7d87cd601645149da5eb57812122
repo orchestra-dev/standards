@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_selection.py::test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs","case":null,"body":"e6c6604c935c85b1","module":"4841bfcdbf80709f","closure":"afe66b7606594ff892368cbdb6b511ac19f7bb69","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

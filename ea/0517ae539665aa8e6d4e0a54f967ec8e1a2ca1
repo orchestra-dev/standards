@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_calls.py::test_one_named_exception_waives_both_discarded_comprehension_forms","case":null,"body":"b6ac11d719164e19","module":"1b298dedf048f854","closure":"a896a97ba5d95a7150f083d3398e605c54a3da71","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

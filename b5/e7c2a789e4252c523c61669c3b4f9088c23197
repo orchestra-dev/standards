@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_guard_still_needs_a_supported_record_choice_and_payload","case":"class Row:-stage: choice\\n    note: str | None-row.stage is choice.ready","body":"5a0012dcb7ed2629","module":"e3b0c44298fc1c14","closure":"90da31f53f85c0f77ee8c81b64929e43b93218a9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_pytest_recording.py","names":["<toplevel>","assert_requested_tests","recording_project","test_the_test_recorder_attests_hits_and_collection_for_its_snapshot","tracked_lease","write_nested_property"]}

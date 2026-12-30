@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_assertions.py","names":["<toplevel>","PYTEST","UNITTEST","ruff_codes","test_the_standard_ruff_config_rejects_a_unittest_boolean_assertion"]}

@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_guard_fallback.py","names":["<toplevel>","DEFAULT_RULES","GUARDED_PAIR","REPORT","findings","test_alternatives_must_be_flat_distinct_and_unguarded"]}

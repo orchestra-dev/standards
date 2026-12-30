@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_resolved_fixtures.py","names":["<toplevel>","ARTIFACT","DERIVED_SERDE_SOURCE","EVIDENCE","SELECTED","sites","test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function"]}

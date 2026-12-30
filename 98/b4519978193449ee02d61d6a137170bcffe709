@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_calls.py::test_resolved_collection_calls","case":"eager-next-default-default = next(second, None)\\nnext(first, default)-locations34","body":"924b57f8a2268e69","module":"1b298dedf048f854","closure":"b1c9d717d6956695c2064a08797eaaeaf47ad8d0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

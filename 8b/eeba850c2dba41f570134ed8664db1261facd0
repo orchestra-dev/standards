@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_command_io.py","names":["<toplevel>","ALARM","CANCEL","CAPTURE","PROCESS","SOURCE","reports","test_only_the_owned_group_earns_group_cancellation_advice"]}

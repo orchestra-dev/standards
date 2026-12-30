@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_jsonc.py::test_invalid_jsonc_or_wrong_value_type_fails","case":"[/* limit */ NaN,]","body":"730771d4585f3b22","module":"e3b0c44298fc1c14","closure":"1ce5ecc71e17144a9628d1404e5324e9117e901d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

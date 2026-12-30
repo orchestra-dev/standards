@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/rules/docs/glossary.py","names":["<toplevel>","AUTOLINK","AVOID","BARE_URL","CLOSING","QUALIFIER","SVG_LABELS","SVG_POSITIONS","TERM","UNSEEN","UNSEEN_HTML","carried","declarations","documents","glossary_findings","glossary_lines","glossary_path","governed","is_labelled","is_read","run","terms"]}

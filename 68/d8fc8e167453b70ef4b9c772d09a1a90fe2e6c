@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_a_name_of_an_item_in_a_test_file_is_stale_only_on_the_tests_side","case":null,"body":"1f53720a466393e9","module":"bb98e1d57d2d7134","closure":"c91ed88104d4bd0c299ba19cd5e3f55eb89f72a1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

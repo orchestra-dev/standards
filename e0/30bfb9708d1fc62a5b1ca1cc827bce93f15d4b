@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_only_a_mutation_within_policy_leaves_a_reusable_pass","case":"120","body":"209e3d810dcdb35d","module":"22422e178dfeba0a","closure":"b10b9621cd64edbf134822fb6ba7a51c762a479a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

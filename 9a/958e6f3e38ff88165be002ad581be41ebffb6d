@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rust_api.py","names":["<toplevel>","DOC","EMPTY_TRAIT","EXCEPTED_INDEX","METADATA","ONLY_DATA","PATHS","check","document","dyn","function","generics","span","test_an_unknown_trait_without_a_path_is_named_unknown"]}

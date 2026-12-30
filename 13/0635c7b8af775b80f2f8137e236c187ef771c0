@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_yaml_schema_guidance_stays_with_one_existing_diagnostic","case":"source2-yaml.safe_load-Probe.UNEXCEPTED","body":"48566c85e8c3c8d8","module":"1c7c5235f01d5894","closure":"d8afe9f4b2092791d50a717e033a95c06f3b3149","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797828332}

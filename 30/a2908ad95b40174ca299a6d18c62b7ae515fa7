@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_attribution.py","names":["<toplevel>","EVERY","METADATA","NEXTEST","ROOT","ROOTED","SELECTED","STALE","artifact","attributed","built","evidence","test_a_package_cargo_never_reached_is_not_credited"]}

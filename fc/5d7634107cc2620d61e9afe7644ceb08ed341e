@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/languages/documentation.py","names":["<toplevel>","budgeted","documents","documents_digest","generate","generated_bodies","markdown_digest","markdown_paths_at","rewritten_file","write_generated"]}

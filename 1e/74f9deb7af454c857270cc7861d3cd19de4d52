@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_only_verified_compiler_metadata_survives_the_build","case":null,"body":"0734c3afbc0ddff8","module":"19dac89bfe97279f","closure":"33894bba407f29e88692b653742b40f8c8b72116","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417913}

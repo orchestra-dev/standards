@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_an_external_operation_names_the_destination_at_the_write","case":null,"body":"609cba5808b3bc87","module":"e3b0c44298fc1c14","closure":"def079bd6cef1360327cecb0746b85ca374af668","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799618}

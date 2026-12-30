@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_commands_need_std_in_both_sync_and_async_functions"]}

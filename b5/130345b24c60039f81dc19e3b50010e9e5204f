@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/serde_paths.py","names":["<toplevel>","CodecParameter","DESERIALIZE","DESERIALIZER","PATH_ITEMS","SCOPES","SERIALIZE","SERIALIZER"]}

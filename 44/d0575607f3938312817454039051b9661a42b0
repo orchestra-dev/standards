@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_installed_wheels.py","names":["<toplevel>","CONFIGS","test_the_wheels_include_the_shipped_configuration","verify_payload"]}

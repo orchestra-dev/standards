@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_symbol_index.py","names":["<toplevel>","API","FILES","LOOSE","REQUIRED","USE","callers","evaluated","fresh_scan","local_context","test_local_body_edit_keeps_callers_that_only_need_the_imported_flag","visits"]}

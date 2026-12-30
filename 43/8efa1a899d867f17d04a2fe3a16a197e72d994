@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_runner.py","names":["<toplevel>","CHARGED","COMMAND_CHECK","EDIT","test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded"]}

@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_typescript_format.py::test_a_pattern_with_any_other_part_is_unsupported","case":"packages/a*","body":"f9923e728559f981","module":"ca66e6efe652a21c","closure":"e87eaba7baa0923914676670121feec0285e5941","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

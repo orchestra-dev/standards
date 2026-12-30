@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_vendor_literals.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_vendor_literals.py::<toplevel>","packages/python/tests/test_vendor_literals.py::PATH","packages/python/tests/test_vendor_literals.py::test_only_a_concrete_vendor_argument_accepts_a_display"],"opened":[]}

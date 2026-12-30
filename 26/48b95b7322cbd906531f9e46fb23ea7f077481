@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_metadata_calls.py","names":["<toplevel>","FUNCTIONS","IMPORTS","STEPS","test_an_older_pin_accepts_the_original_calls","test_metadata_compositions_and_shadowed_calls_are_valid","test_retired_metadata_calls_use_the_configured_link_policy"]}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_decoding.py","names":["<toplevel>","test_yaml_reads_only_core_schema_words_as_booleans"]}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_vulture.py::test_filter_vulture_reads_the_files_a_named_exception_covers","case":null,"body":"d06eefa71b90714c","module":"bb98e1d57d2d7134","closure":"46fd5748383a072ce799c8f2ea0cf5c5ba5dcb1c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

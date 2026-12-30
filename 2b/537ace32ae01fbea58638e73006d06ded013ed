@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_type_checker.py::test_only_confirmed_declarations_survive_a_provider_edit","case":null,"body":"95bcdb8cadf5f2fc","module":"598893aae4f3ee1b","closure":"f4f25b7841d872dfb5ad2e486f7567508401132e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

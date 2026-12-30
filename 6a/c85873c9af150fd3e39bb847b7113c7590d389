@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_banned.py::test_a_rule_below_its_file_count_passes","case":null,"body":"bdd5ab6a17375940","module":"6ea990187fab929d","closure":"428a430dfdabac267a62f01a95e2905407daf1d1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"test":"packages/python/tests/test_banned.py::test_a_rule_below_its_file_count_passes","case":null,"body":"bdd5ab6a17375940","module":"6ea990187fab929d","closure":"8e52ae333cd26b9ad7373d8543eb60bde1c52224","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797797065}

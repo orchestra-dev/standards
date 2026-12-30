@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_collection_pipeline.py","names":["<toplevel>","HEADER","PARSE","READ","messages","test_a_one_shot_iterator_gets_a_warning_about_early_failure"]}

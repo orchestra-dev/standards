@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_data_index.py::test_scope_forgets_conflicting_bindings","case":null,"body":"5148a8a7e4ed6027","module":"8a510196ba384f2f","closure":"0a5cbfcbd2189f0af169ca615f7f91526f113d42","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797792624}
+{"test":"packages/python/tests/test_data_index.py::test_scope_forgets_conflicting_bindings","case":null,"body":"5148a8a7e4ed6027","module":"8a510196ba384f2f","closure":"b56376f84cd46d965f9e79c36abe04d5fa73a8de","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

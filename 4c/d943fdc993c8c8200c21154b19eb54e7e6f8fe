@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/attribution.py","names":["<toplevel>","ANALYSES","ERROR","FOUND_WHERE_OWNED","REACHED_ONLY_WHERE_BUILT","TESTS","TEST_FAILURES","failed_among","failed_or_unreached","found_in","found_paths","outside","owners","owning","passed"]}

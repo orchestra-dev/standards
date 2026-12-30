@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_brief_commands.py::test_home_read_failure_stops_before_the_brief_is_written","case":null,"body":"4523d8f319199845","module":"e3b0c44298fc1c14","closure":"8d393826b1e52e3bc13f297f1cc2e67153d27688","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

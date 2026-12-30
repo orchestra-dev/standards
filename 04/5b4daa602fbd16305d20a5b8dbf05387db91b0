@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_division_and_pure_path_joins_do_not_introduce_disk_bindings"]}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_snapshot.py::test_without_file_modes_a_changed_mode_is_not_staged","case":null,"body":"a843df5d8d9d3bf0","module":"e3b0c44298fc1c14","closure":"6298baaee42b149b9fd75fe844be2613c7016d51","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}
+{"test":"checks/tests/test_snapshot.py::test_without_file_modes_a_changed_mode_is_not_staged","case":null,"body":"a843df5d8d9d3bf0","module":"e3b0c44298fc1c14","closure":"be66853db9d176395bb6062fe73fc53483f86975","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}

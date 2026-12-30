@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_a_changed_case_declaration_cannot_publish_a_pass","case":"checks.toml","body":"0109ed54345fb41b","module":"22422e178dfeba0a","closure":"47d0d6aab0aa49e7b6b9f31536a4996f9aa2545b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

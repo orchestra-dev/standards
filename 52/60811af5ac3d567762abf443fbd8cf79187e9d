@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","LAUNCHER","PUBLIC_RESOURCES","SOURCE","checked","test_direct_metadata_reads_keep_link_and_failure_policy"]}

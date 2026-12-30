@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_tables.py","names":["<toplevel>","test_run_extent_requires_a_shared_cursor_and_a_write","test_thresholds_follow_the_comparison_and_the_evaluated_field","test_winner_checks_compare_two_rows_of_the_same_collection"]}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_queue_retention.py::test_only_this_repositorys_successful_queue_run_can_supply_keys","case":"candidate0","body":"2b97c6f8239b60f8","module":"c48b3e8bd06b93dc","closure":"1ed4953e9d31f78ee9f16a9eea60d83f1612a6a6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900753}

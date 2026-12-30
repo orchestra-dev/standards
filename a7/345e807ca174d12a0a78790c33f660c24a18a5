@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_ruff_policy.py::test_runtime_allows_parenthesized_and_aliased_pickle_uses","case":null,"body":"65ca368693a60732","module":"0b37393ec766c51f","closure":"44a7dde6f09913334045a50c0ea38c805844d93d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

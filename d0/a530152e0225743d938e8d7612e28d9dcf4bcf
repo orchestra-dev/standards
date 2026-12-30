@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_lint.py","names":["<toplevel>","CONFIG","FILE","SCOPE","SCRIPTS","local","test_lint_requires_the_expected_count_and_rejects_a_failed_clean_report","test_only_local_checks_can_request_lint_reuse","test_project_configs_and_malformed_exceptions_require_a_fresh_scan","test_zero_exit_alone_is_incomplete"]}

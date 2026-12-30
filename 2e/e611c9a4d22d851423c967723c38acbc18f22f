@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_chained_get.py","body":"e3b0c44298fc1c14","closure":"aa0c45900250ae29797de87f08a0d7e3c30c6cef","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_chained_get.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_chained_get.py::<toplevel>","packages/python/tests/test_chained_get.py::INDEX","packages/python/tests/test_chained_get.py::test_decoded_index_and_raw_payloads","packages/python/tests/test_chained_get.py::test_imported_type_alias_and_record"],"opened":[]}

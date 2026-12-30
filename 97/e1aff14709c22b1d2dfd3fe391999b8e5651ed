@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_read_only.py","names":["<toplevel>","CONFIG","STAGE","session","test_preparation_uses_the_same_isolation_and_read_only_input_as_the_check"]}

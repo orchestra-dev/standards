@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/private_imports.py","names":["<toplevel>","IMPORTED_NAME","PRIVATE_IMPORT","TEST_FOLDERS","allowed_import","import_targets","missed_imports","module_name","module_packages","private_imports","project_of","ruff_target","source_package","test_owns"]}

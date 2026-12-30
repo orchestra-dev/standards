@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_collection_calls.py","names":["<toplevel>","BOUNDED","DISCARDED","FALLBACK","LIMIT","PREFIX","REPEATS","test_one_named_exception_waives_both_discarded_comprehension_forms"]}

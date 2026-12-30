@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_policy.py","names":["<toplevel>","NEEDS","STALE","STD","UNKNOWN","UNTRACKED","test_policy_refuses_an_inline_rust_test_module_and_passes_tests_rs"]}

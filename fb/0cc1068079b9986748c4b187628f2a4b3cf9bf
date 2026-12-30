@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_tool_config.py","names":["<toplevel>","ignored_in","ruff_ignores","test_ruff_config_gives_test_files_the_test_ignores"]}

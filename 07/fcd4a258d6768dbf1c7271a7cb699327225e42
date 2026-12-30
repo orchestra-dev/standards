@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_values.py::test_a_path_is_made_relative_to_its_directory","case":"app/./b/../a.py-app/a.py","body":"e73fe859413ba3cd","module":"723d79c6fd2d1080","closure":"8fb45e2f10ea8e65e8c5c1f2abe3fd9dfd116724","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

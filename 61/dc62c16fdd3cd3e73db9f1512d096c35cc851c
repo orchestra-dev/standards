@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/runtime_mechanisms.py","names":["<toplevel>","CALLBACK","CLASS_CONFIG","LINT","NAMESPACE","REFLECTION","SCHEDULING","SCOPED","SLOTTED_BASE","callback_sites","locations","protocol_sites","reported","schema_hooks"]}

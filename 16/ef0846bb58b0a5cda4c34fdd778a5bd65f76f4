@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_mutant_keys.py::test_membership_uses_only_current_killers_and_changes_the_survivor_key","case":null,"body":"6b2d57a32e78ae4c","module":"e3b0c44298fc1c14","closure":"4df6a716f38d4452da4e5e1ddff9e33f43be55bb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_returns.py::test_collection_return_contract","case":"def tuple(rows): pass\\ndef names(rows): return tuple(row.name for row in rows)-","body":"fb07cba95ce3915c","module":"425d4da18b2a166b","closure":"b4c4296b8f5d3d1f8a809631d1c807be0c14b7d2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

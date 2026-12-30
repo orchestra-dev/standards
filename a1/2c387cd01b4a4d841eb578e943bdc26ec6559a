@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_structure.py::test_a_trivial_wrapper_is_reported","case":"class A:\\n    pass\\n\\ndef f(x):\\n    return A(x)\\n-4:1","body":"dce7273a4af858d6","module":"e0a4e2002b4a9d8a","closure":"ef72b09def7eab1ac0c61744dbd5ca8ea40f3983","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

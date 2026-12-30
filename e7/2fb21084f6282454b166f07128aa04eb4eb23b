@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_manifests.py","names":["<toplevel>","APP","WORKSPACE","by_name","packaged","test_a_workspace_lists_its_members_with_their_path_dependencies"]}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_workflows.py::test_actionlint_fails_on_a_crash_or_an_error_status_without_errors","case":"2-{}-crashed","body":"5aec97a5f8978ddf","module":"d30eeeb9fc08a6d2","closure":"cde730c4e380d3f82e76977ef87a5aeb6430a895","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

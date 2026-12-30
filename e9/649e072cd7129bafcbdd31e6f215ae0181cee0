@@ -1,0 +1,1 @@
+{"test":"packages/testkit/tests/test_helpers.py::test_a_message_naming_the_fix_passes","case":"type comment; fix: use an annotation","body":"b79f795c9037d210","module":"0ec63be694262fcb","closure":"e839bcbc319883b65733a0387ab9475f89beb173","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785180}

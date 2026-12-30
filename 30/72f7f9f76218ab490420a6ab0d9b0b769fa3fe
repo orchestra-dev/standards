@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/languages/payloads.py","names":["<toplevel>","IGNORE_ALERTS","ProjectTable","PyprojectDocument","RuffLintTable","RuffTable","TidyImportsTable","addopts","basedpyright","decode_lock","decode_pyproject","enabled","ignores","import_contract","import_linter","mutmut","pyproject","python_tools","ruff","ruff_lint","uv_sources"]}

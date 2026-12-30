@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_installed_tools.py::test_a_tool_that_cannot_start_or_fails_is_not_installed","case":null,"body":"f011df1cdd1fa245","module":"e4dafc6408204ee2","closure":"273c9c898c9f4f45699d46dcdb662f00e8b82b1b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_snapshot.py::test_outside_a_git_worktree_there_is_no_snapshot","case":null,"body":"ec0f98ac99437270","module":"e3b0c44298fc1c14","closure":"15f129e69a96c758cd11e78d29d32de4eca87fd8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}
+{"test":"checks/tests/test_snapshot.py::test_outside_a_git_worktree_there_is_no_snapshot","case":null,"body":"ec0f98ac99437270","module":"e3b0c44298fc1c14","closure":"c17674202cb958b5f5ab6090d3a912abc89b657b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797901753}

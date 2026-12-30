@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_receipts.py","names":["<toplevel>","PART","evidence","example","local_adapter","subject","test_dirty_policy_edits_change_only_the_dependent_receipt_entry"]}

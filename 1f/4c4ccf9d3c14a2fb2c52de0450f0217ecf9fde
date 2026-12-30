@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_tools.py","names":["<toplevel>","test_every_declared_tool_names_a_pin","test_the_language_names_the_command_that_installs_each_tool","test_the_python_language_reads_no_typescript_lock_pin"]}

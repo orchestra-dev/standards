@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_exceptions.py::test_kind","case":"rust-clippy::shadow_reuse-attribute","body":"2ee4d7a953874724","module":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_exceptions.py::test_kind","packages/rust/tests/test_exceptions.py::<toplevel>","packages/rust/tests/test_exceptions.py::CATALOGS"],"opened":[]}

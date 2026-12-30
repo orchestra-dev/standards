@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_format.py::test_inconsistent_or_missing_target_editions_are_unproven","case":null,"body":"985d3508844504b0","module":"57868c8443cb6016","closure":"7b11306c2d3265ffcb22d745e854bd4412723e1c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

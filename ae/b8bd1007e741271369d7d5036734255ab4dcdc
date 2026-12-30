@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_closure_blocks.py","names":["<toplevel>","test_candidates_keep_files_with_formatter_skips","test_candidates_keep_other_closure_bodies","test_candidates_keep_unreadable_files","test_candidates_locate_each_closure_and_elide_only_its_block","test_candidates_reject_an_elision_that_reassociates_arguments"]}

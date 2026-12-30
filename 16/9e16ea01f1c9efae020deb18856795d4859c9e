@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_rules.py::test_imported_serde_protocol_proof_keeps_the_finding","case":null,"body":"e9481dd28c8eabe8","module":"e3b0c44298fc1c14","closure":"e940d499080b32edac5cd2f493a6677331aa1878","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798062169}

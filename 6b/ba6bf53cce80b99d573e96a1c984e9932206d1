@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_tool_lock.py::test_each_tool_is_checked_against_its_own_pin","case":"@effect/tsgo-EFFECT_TSGO","body":"0c75d33895b77e85","module":"7396154ce22b9d4b","closure":"c37dc80de39d37009573ae1b4e4b0a56ef1f5ae9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

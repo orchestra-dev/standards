@@ -1,0 +1,2 @@
+{"test":"packages/python/tests/test_data_index.py::test_assignments_bind_comprehension_targets","case":null,"body":"7a694c5d4ef6257f","module":"8a510196ba384f2f","closure":"8f2e335d57a8529e915ba5797facf6098adba725","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"test":"packages/python/tests/test_data_index.py::test_assignments_bind_comprehension_targets","case":null,"body":"7a694c5d4ef6257f","module":"8a510196ba384f2f","closure":"c768d69f4140d76630913e7a44ce4bd45d184acb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797792624}

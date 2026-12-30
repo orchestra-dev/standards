@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_runner.py::test_a_deferred_check_keeps_its_checker_and_waits_for_the_runner","case":null,"body":"0ffa97c6f9f5f0e1","module":"22422e178dfeba0a","closure":"d4d63be6b43c34e28a10877810dfecfd1f2737d2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

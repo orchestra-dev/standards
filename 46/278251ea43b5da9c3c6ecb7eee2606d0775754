@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_baselines.py","names":["<toplevel>","BOUNDARY","DECLARED","EXCEPTION","PASSAGE","RATIONALE","REPLAY","SHOT","WITNESS","commit","test_verify_does_not_read_the_worktree_as_the_candidate"]}

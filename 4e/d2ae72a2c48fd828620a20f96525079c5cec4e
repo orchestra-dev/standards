@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_outcome_publication.py","names":["<toplevel>","CHECKS","KNOWN","MAIN","PARTS","PART_COUNT","REFUSED","REJECTED","SCOPE","checks_at","fixture_at","test_a_scoped_run_publishes_its_complete_revision_plan"]}

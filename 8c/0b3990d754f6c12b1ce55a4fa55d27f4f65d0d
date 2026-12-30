@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_selection.py","names":["<toplevel>","COMMIT","CONTEXT","CRATE","ROOT","TRUE","VERIFY","check","passes","planned","project","ran","supplied","test_checks_selects_the_named_checks_in_the_declared_order","unit"]}

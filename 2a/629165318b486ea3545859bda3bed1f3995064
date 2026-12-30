@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_exceptions.py::test_dependencies_over_a_source_file_are_refused","case":null,"body":"b5d7ee374665169a","module":"f70b602c14b7e62c","closure":"96778c73eeff380e7f5212ae72141e96eb356bdc","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

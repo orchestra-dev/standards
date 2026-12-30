@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_cache.py","names":["<toplevel>","test_a_failed_command_drops_its_index_and_observations","test_only_one_command_shares_its_reads_with_workers"]}

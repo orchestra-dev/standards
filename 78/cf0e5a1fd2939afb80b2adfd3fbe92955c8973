@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_tsgolint_program.py::test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config","case":"3-program0","body":"e4dd26d666d2759b","module":"e3b0c44298fc1c14","closure":"86b4b1535854f519ae447303f25828c3bdcbed26","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785363}

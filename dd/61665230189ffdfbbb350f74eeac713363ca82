@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_glossary.py::test_svg_locations_follow_multiline_tags","case":null,"body":"eeb861d5200bffd0","module":"5fef67eac26a9716","closure":"31a914c576ae34ced331ee042829f33cfc7f7ff3","opened":"a79c226c7282f983dc603a189555d1e39a259c31","noted_at":1797799821}
+{"test":"checks/tests/test_glossary.py::test_svg_locations_follow_multiline_tags","case":null,"body":"eeb861d5200bffd0","module":"5fef67eac26a9716","closure":"7dd12ada69b61bea3141caa628753c11e7800808","opened":"a79c226c7282f983dc603a189555d1e39a259c31","noted_at":1797887365}

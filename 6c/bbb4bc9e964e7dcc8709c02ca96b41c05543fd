@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_standards_source.py","names":["<toplevel>","CONFIG","DEFINITION","EXAMPLE","UTILITY","test_a_package_edit_changes_only_the_keys_of_its_readers","test_an_unknown_provider_or_a_link_cannot_prove_a_local_key","test_installed_identity_uses_the_consumer_s_resolved_source_revisions","test_names_modes_membership_and_unknown_files_are_inputs"]}

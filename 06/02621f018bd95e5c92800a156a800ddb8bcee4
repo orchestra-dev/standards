@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_fixtures.py::test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file","case":null,"body":"94ea2eacf7ac8ad7","module":"e3b0c44298fc1c14","closure":"b20da58f434c2bf8dfd8d57419006d417394219a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797789791}

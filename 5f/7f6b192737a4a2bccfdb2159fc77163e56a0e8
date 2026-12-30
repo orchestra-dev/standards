@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_shared_cpus.py","names":["<toplevel>","FILE","MUTANTS","PREAMBLE","RUNTIME","SHARED","SLOTS","diagnostics","test_shared_slots_require_the_project_implementation"]}

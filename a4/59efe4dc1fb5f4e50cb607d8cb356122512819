@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_resolved_visibility.py::test_visibility_keeps_syntax_candidates_without_a_manifest","case":null,"body":"1340ee873a987152","module":"921bb85d79c5b42b","closure":"d4be6505ed88dda0c43889eda6fee96af6261da9","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798585288}

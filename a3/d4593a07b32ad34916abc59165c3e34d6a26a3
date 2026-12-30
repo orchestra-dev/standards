@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_rule_behaviour.py","names":["<toplevel>","CASING","CORE_MANIFEST","NAMED_HELPER","outcome","passes","test_untyped_lint_audit_uses_the_standard_config"]}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_collection_calls.py::test_resolved_collection_calls","case":"eager-next-default-def f(advance): return next(first, advance(second))-locations37","body":"924b57f8a2268e69","module":"1b298dedf048f854","closure":"d1c28ec6fb0a600384cc1017f462377fb0707309","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_scan_process.py","names":["<toplevel>","CONFIG","HOST","LINKED","LOADED","PROFILE","SHIPPED","SOURCE","TARGET","TRACE","VERSION","VISITED","given","host_scan","result","test_an_unisolated_scan_never_probes_the_installed_runtime"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_validation.py","names":["<toplevel>","API","BRIDGE","FILE","HELPERS","IMPORTS","RULE","RUNTIME","findings","test_respects_project_exports_and_source_side"]}

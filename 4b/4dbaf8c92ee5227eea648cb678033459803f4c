@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_outcome_publication.py","names":["<toplevel>","CHECKS","KNOWN","MAIN","PARTS","PART_COUNT","REFUSED","REJECTED","SCOPE","checks_at","fixture_at","references","staged_here","test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin"]}

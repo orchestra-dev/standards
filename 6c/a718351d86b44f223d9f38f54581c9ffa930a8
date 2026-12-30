@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_idioms.py::test_borrowed_and_owned_pairs_and_named_predicates","case":null,"body":"cd538218df2cba0d","module":"e3b0c44298fc1c14","closure":"7528824bb54f1383bddf8889c7eec0c09fb6111b","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798621993}
+{"test":"packages/rust/tests/test_idioms.py::test_borrowed_and_owned_pairs_and_named_predicates","case":null,"body":"cd538218df2cba0d","module":"e3b0c44298fc1c14","closure":"92ac204c6d3293da9436674fe846bb54bfcd4908","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798585288}

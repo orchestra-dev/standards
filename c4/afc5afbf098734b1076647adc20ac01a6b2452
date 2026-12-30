@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cargo_commands.py::test_mutation_options_use_the_test_profile_unless_one_is_declared","case":null,"body":"b8dd4274f5db028a","module":"4433630eb6235ca5","closure":"36e11958a6d36fb36f5397b425d1b8fc830cea45","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785337}

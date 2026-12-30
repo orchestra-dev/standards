@@ -1,0 +1,2 @@
+{"path":"packages/python/tests/test_pytest_recording.py","body":"e3b0c44298fc1c14","closure":"e67e748b32873d29ad01715e1d73591a7f073c98","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}
+{"path":"packages/python/tests/test_pytest_recording.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_pytest_recording.py::<toplevel>","packages/python/tests/test_pytest_recording.py::test_the_test_recorder_attests_hits_and_collection_for_its_snapshot"],"opened":[]}

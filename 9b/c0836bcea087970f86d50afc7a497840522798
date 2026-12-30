@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_enum_rules.py::test_a_string_tag_needs_a_guard_and_two_nullable_fields","case":null,"body":"0dc4ae504b45c275","module":"e3b0c44298fc1c14","closure":"8de64ce33d9f579e142d636fadc4da88fd6379d3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797859985}

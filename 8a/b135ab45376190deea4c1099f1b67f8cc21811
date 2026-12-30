@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_inventory_cli.py","names":["<toplevel>","test_inventory_accepts_a_job_cap_and_deduplicates_selected_rules"]}

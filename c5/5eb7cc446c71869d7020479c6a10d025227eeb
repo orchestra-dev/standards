@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_wasm.py::test_a_partial_or_ambiguous_response_never_succeeds","case":"(call $request (i32.const 0)) (call $request (i32.const 0)) (call $send (i32.const 0) (i32.const 2))","body":"e76495563e66eadf","module":"af9674c8097ce813","closure":"6a325d54aed0972ec7019a54f34d08f79b154ba3","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

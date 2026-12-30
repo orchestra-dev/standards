@@ -1,0 +1,1 @@
+{"path":"packages/rust/src/standards_rust/rules/config.py","names":["<toplevel>","BANS","CARGO_CONFIG","CARGO_MANIFEST","CargoLints.declares","FLAGS","MUTANTS_CONFIG","NEXTEST_CONFIG","NO_LINTS","OPTION_MATCH_ADVICE","UNCOUNTED","cargo_lints","nextest_retries","proptest_cases"]}

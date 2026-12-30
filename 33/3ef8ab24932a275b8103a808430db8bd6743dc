@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_language.py","names":["<toplevel>","ABSENT","ELAPSED","KNOWN","LANGUAGES","OLD","TOOLS","ran","test_verifying_checks_no_installed_tool_against_its_pin"]}

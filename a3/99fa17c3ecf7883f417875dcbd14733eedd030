@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_installed_tools.py::test_the_pinned_python_is_found_through_uv","case":null,"body":"e8a1e31399f5e132","module":"e4dafc6408204ee2","closure":"06e67879c473e2152bc089a31841c3e70344d61a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}

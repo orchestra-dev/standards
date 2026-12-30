@@ -1,0 +1,1 @@
+{"path":"packages/python/src/standards_python/rules/suite_boundaries.py","names":["<toplevel>","GUIDANCE","NO_SUITES","OS_PROCESS_PREFIXES","PROCESS_APIS","judge_process","process_api","process_calls","process_matches","test_sources"]}

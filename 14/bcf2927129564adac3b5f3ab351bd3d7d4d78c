@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_direct_io.py","names":["<toplevel>","DATABASE","ENTERED","LAUNCHER","PUBLIC_RESOURCES","SOURCE","test_io_and_resource_diagnostics_keep_their_order_across_files"]}

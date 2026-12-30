@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_mutmut_coverage.py","names":["<toplevel>","test_a_stale_selection_cannot_leave_a_mutant_uncovered"]}

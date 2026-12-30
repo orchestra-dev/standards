@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rust_cases.py","names":["<toplevel>","CASES","Case","FAILING_SOURCE","LIBRARY","MANIFEST","MODULES","PASSING_SOURCE","crate_findings","test_every_finding_belongs_to_a_case","test_the_profile_reports_each_case_only_in_its_failing_file"]}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_parts.py::test_each_declared_part_is_a_folder","case":null,"body":"79a23ffed5acd43c","module":"32eb8be8af1314a7","closure":"15f8756c5e3d8dea74bb67c40266c8309593172b","opened":"e26b9fc746a0fb16aa150c69e0f3916191b33396","noted_at":1798074794}
+{"test":"checks/tests/test_parts.py::test_each_declared_part_is_a_folder","case":null,"body":"79a23ffed5acd43c","module":"32eb8be8af1314a7","closure":"a22d3a1d0527230bd0b6c65f0f0a950344d913b8","opened":"e26b9fc746a0fb16aa150c69e0f3916191b33396","noted_at":1797785529}

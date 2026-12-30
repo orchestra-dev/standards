@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_pins.py::test_npm_install_uses_the_tool_pin","case":"@cloudflare/oxlint-config-CLOUDFLARE_OXLINT_CONFIG","body":"0eef918c013413a5","module":"e3b0c44298fc1c14","closure":"b2ce47dcab86e002c43c9181b59b4e5e6ae29cce","opened":"ea32255ec7d617b61ff147c0c182456c3c50db7e","noted_at":1797785363}

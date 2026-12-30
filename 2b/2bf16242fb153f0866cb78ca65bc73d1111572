@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_workflows.py","names":["<toplevel>","ACTION","FINDING","SCRIPTED","SHELLCHECK","test_actionlint_fields_are_validated_before_reporting"]}

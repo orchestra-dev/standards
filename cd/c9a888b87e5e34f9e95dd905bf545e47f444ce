@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_python_tool_output.py::test_a_lint_outcome_adds_the_stale_exceptions_after_the_findings","case":"2-2","body":"bff3aae18c58cb7f","module":"de3643e820fd8919","closure":"f828f6d67731cb362552ee424bd6bbe04557f97e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797803188}

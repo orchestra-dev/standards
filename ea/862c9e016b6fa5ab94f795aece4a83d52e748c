@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_boundaries.py","names":["<toplevel>","test_complete_pairs_and_total_indexing","test_native_array_subscripts_need_exact_bounds","test_tuples_count_nested_values_and_the_receiver"]}

@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_closure_blocks.py::test_candidates_keep_files_with_formatter_skips","case":"#[cfg_attr(flag, rustfmt::skip)]","body":"c4689416cfdbe332","module":"e3b0c44298fc1c14","closure":"648b52c5db8dff5b2b6fe0cd50e3ebb578d98026","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797998272}

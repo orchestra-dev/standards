@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_vitest_setup.py","names":["<toplevel>","CONFIG","test_ambiguous_configuration_grants_no_setup_role","test_configured_paths_identify_the_setup_file"]}

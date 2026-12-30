@@ -1,0 +1,2 @@
+{"path":"checks/tests/test_generate_command.py","body":"e3b0c44298fc1c14","closure":"8c065a270285193cf5bb8c056038a8572fd2b625","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"path":"checks/tests/test_generate_command.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_generate_command.py::<toplevel>","checks/tests/test_generate_command.py::test_the_generator_skips_fixture_and_specification_diagrams"],"opened":[]}

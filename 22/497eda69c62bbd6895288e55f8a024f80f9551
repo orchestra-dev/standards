@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_tool_lock.py::test_each_tool_is_checked_against_its_own_pin","case":"@cloudflare/oxlint-config-CLOUDFLARE_OXLINT_CONFIG","body":"9bba664abd820c08","module":"6829230bcaf3b97a","closure":"d658bbfb71cb1f30047fec9e5788f09fe1b349f8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801685}

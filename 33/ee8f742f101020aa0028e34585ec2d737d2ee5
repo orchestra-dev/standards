@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_snapshot.py","names":["<toplevel>","EMPTY_BLOB","GREP","SCRIPT","attempt","commit","committed","dirtied","git","root","taken_in","test_the_real_index_and_the_worktree_are_left_alone","write"]}

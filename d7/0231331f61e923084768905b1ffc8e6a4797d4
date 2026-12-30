@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_queue_retention.py::test_queue_cannot_strip_a_required_audit","case":null,"body":"dc2d3777787383e2","module":"c48b3e8bd06b93dc","closure":"5d7c7c7b3c90bf0705ed5e2337fb5ce5d95b527d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}
+{"test":"checks/tests/test_queue_retention.py::test_queue_cannot_strip_a_required_audit","case":null,"body":"dc2d3777787383e2","module":"c48b3e8bd06b93dc","closure":"ad3bdcfa7d4ba60a685f388f93d7e9ea6f2aaa01","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797900753}

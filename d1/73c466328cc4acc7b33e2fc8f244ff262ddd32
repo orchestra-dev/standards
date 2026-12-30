@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_symbol_index.py::test_local_body_edit_keeps_callers_that_only_need_the_imported_flag","case":null,"body":"654d0d19a3cb0476","module":"40e3500f0898cd85","closure":"6b05d6105a335a3a57327c034d73eb79ea2e3c17","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798417193}

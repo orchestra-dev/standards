@@ -1,0 +1,1 @@
+{"path":"checks/src/checks/runtime/wasm_assets.py","names":["<toplevel>","AST_GREP","HOME","SYNTAX","WASMTIME","loaded","runtime_chunks","syntax_runtime"]}

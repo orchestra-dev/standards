@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_policy.py","names":["<toplevel>","DEAD_ENTRY","KNIP_FILES","MANIFESTS","RESOLVED","STALE","STD","UNTRACKED","test_a_drift_exception_no_longer_allows_a_pnpm_workspace"]}

@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tsgolint_program.py","names":["<toplevel>","Extending","Sent","project","test_both_cli_entry_forms_preserve_the_launcher_status","test_checks_tsgolint_outside_a_run_names_what_it_needs","test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config","test_the_launcher_reports_invalid_settings"]}

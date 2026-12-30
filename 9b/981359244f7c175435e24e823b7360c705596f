@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_rule_behaviour.py","names":["<toplevel>","CASING","CORE_MANIFEST","NAMED_HELPER","names","outcome","passes","test_an_export_only_a_test_imports_fails_unused_naming_it"]}

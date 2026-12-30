@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_admission.py::test_wire_guarantees","case":null,"body":"5c49e4a5270d382c","module":"e3b0c44298fc1c14","closure":"2136e03716807a018eef7b5f8ca1765157ac814d","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798585288}
+{"test":"packages/rust/tests/test_admission.py::test_wire_guarantees","case":null,"body":"5c49e4a5270d382c","module":"e3b0c44298fc1c14","closure":"453700150e67c4f354a1fe3fd8fa958ea6790bdd","opened":"a92a31ebd72a7c4cead299abbde358bd9b91e1d7","noted_at":1798621993}

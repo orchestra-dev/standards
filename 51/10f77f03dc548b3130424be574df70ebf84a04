@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_immutability.py","names":["<toplevel>","HASHED","UNORDERED","checked","findings","test_a_container_looks_up_its_own_field_in_getitem"]}

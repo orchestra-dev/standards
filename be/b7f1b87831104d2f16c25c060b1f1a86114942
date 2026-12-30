@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_inventory_cli.py::test_invalid_inventory_requests_fail_before_building","case":"--check","body":"2254cd3bb560558c","module":"e3b0c44298fc1c14","closure":"b9609626ce6fdfc7e9684745eecd35e5ca804be9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797849262}

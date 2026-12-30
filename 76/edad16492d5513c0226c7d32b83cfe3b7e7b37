@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_script_mode.py","names":["<toplevel>","test_yaml_outside_the_places_only_yaml_is_read_is_a_finding","yaml_modes"]}

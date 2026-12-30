@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_scan_process.py","names":["<toplevel>","CONFIG","HOST","LINKED","LOADED","PROFILE","SHIPPED","SOURCE","TARGET","TRACE","VERSION","VISITED","given","result","test_empty_tracked_file_can_be_reported_as_empty"]}

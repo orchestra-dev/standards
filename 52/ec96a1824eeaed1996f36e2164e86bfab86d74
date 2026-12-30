@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_unused.py::test_a_private_variable_nothing_reads_is_unused","case":null,"body":"2cad268b5ef87ace","module":"93cbc110f3a71c36","closure":"965865488aa32ed01fd7294788e923cf3a307a26","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785387}

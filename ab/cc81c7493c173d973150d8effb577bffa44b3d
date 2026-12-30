@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tsgolint_requests.py","names":["<toplevel>","test_read_normalizes_windows_line_endings","test_read_skips_missing_paths_and_directories","test_the_request_reads_the_settings_only_when_run","test_unreadable_launcher_keeps_the_operating_system_error"]}

@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_command_checks.py::test_a_command_takes_the_pins_its_arguments_name","case":null,"body":"c7c942f2d95d2365","module":"e3b0c44298fc1c14","closure":"089b9b9baa279263eefb77270bd6b45691d5a95f","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}
+{"test":"checks/tests/test_command_checks.py::test_a_command_takes_the_pins_its_arguments_name","case":null,"body":"c7c942f2d95d2365","module":"e3b0c44298fc1c14","closure":"25cd1efad03d4b38921f94af82a5b6ee6b0c438a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797808951}

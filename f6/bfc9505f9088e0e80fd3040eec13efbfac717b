@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_immutability.py","names":["<toplevel>","HASHED","MAPPING","SEQUENCE","UNORDERED","checked","findings","test_provider_application_keeps_ordinary_subscripts_visible"]}

@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_exceptions.py","names":["<toplevel>","CATALOGS","test_an_entry_without_names_may_cover_several_manifests","test_kind","test_names_on_a_rule_whose_findings_carry_no_item_are_refused","test_python_rules_validate_against_their_definitions"]}

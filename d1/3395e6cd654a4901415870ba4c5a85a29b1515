@@ -1,0 +1,2 @@
+{"test":"packages/rust/tests/test_rust_api.py::test_no_exceptions_file_covers_nothing","case":null,"body":"6e2cc5a9c50cdcc5","module":"7db89503e147df15","closure":"bd3d09d7ebdabf81f589e52a9a651377794de843","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797898474}
+{"test":"packages/rust/tests/test_rust_api.py::test_no_exceptions_file_covers_nothing","case":null,"body":"6e2cc5a9c50cdcc5","module":"7db89503e147df15","closure":"c896de671904f9659acf46f5dbded56da3839c64","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797801661}

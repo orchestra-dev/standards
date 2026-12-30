@@ -1,0 +1,1 @@
+{"path":"packages/testkit/src/standards_testkit/fakes.py","names":["<toplevel>","ABSENT","PASS","Spy.__init__","Spy.record","Spy.seen","UNPROVEN"]}

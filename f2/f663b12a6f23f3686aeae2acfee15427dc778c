@@ -1,0 +1,2 @@
+{"test":"checks/tests/test_runner.py::test_a_test_pytest_cannot_collect_fails_only_its_own_unit","case":null,"body":"b92bd50064d44905","module":"22422e178dfeba0a","closure":"55851e27ee67ec45393b3648e7f5def1ce98c19c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797785529}
+{"test":"checks/tests/test_runner.py::test_a_test_pytest_cannot_collect_fails_only_its_own_unit","case":null,"body":"b92bd50064d44905","module":"22422e178dfeba0a","closure":"cc90133121bf9b5690b87d23d77efffcf648686e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797799821}

@@ -1,0 +1,1 @@
+{"test":"checks/tests/test_external.py::test_a_recheck_cannot_verify_until_the_requested_files_are_covered","case":null,"body":"6ce40442abce6e0f","module":"ac62369695c48db3","closure":"5cc4b40f1eebbb8556ebd41b738e4d3d53ccedb1","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798416807}

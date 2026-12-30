@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_doctest_guard.py::test_manifest_cannot_replace_cargo_proof","case":"bin-disabled","body":"a6dedaf18d942273","module":"12a4effc205eba1b","closure":"63f50987e648c9892541ef33489a87d4bfe42f13","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798068378}

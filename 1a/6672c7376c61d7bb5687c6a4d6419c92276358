@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_receipts.py","names":["<toplevel>","PART","evidence","example","subject","test_a_receipt_verifies_the_last_full_run_without_ever_skipping_execution"]}
