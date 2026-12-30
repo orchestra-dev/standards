@@ -205,11 +205,9 @@ def test_an_absent_program_is_the_only_one_not_installed() -> None:
 
 
 def test_a_host_tells_on_a_ticking_clock(work: Path) -> None:
-    ran = host(work, ceiling=7)
+    ran = host(work)
     assert ran.interpreter == "/pinned/bin"
     assert (ran.clock(), ran.clock()) == (0.0, 1.0)
-    assert ran.ceiling == 7
-    assert host(work).ceiling == 3600
     _ = ran.write("out\n")
     _ = ran.tell("err\n")
     assert gone(work / "stdout") == "out\n"
@@ -248,7 +246,6 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
         work,
         fake=fake,
         selection=Selection(),
-        ceiling=3600,
         environment=FrozenOrderedDict.of({"EXTRA": "given"}),
     )
     assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)

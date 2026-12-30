@@ -51,7 +51,6 @@ LANGUAGES: Final[FrozenList[Language]] = FrozenList((
     "typescript",
 ))
 ABSENT: Final = FrozenList(("no-such-program-of-checks",))
-ELAPSED: Final = "checks run: 0.00s elapsed\n"
 TOOLS: Final = faked(PINNED, *ABSENT)
 
 
@@ -151,7 +150,6 @@ def test_a_part_runs_the_checks_of_its_language(
             " pass is recorded; fix: run the checks in a Git checkout with"
             " librarian installed\n"
         ),
-        ELAPSED,
     ))
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
@@ -267,7 +265,7 @@ def test_a_run_of_many_parts_keeps_uncontrolled_outcomes_private(
         == 0
     )
     assert not seen.seen()
-    assert capsys.readouterr().err == ELAPSED
+    assert not capsys.readouterr().err
     assert not recorded_in(origin)
     assert not recorded_in(project)
 
@@ -347,7 +345,7 @@ def test_elapsed_time_includes_failed_commands_and_preserves_precision(
     given = shell(
         work / "project", environment=FrozenOrderedDict.of({"HOME": str(home)})
     )
-    report_total(given, mode="run", started=-451.125, status=1, scope="full")
+    report_total(given, mode="run", started=-1.125, status=1, scope="full")
     target = home / ".local/share/telemetry/standards"
     (path,) = target.glob("metrics-*.jsonl")
     request = decode_json(
@@ -358,7 +356,7 @@ def test_elapsed_time_includes_failed_commands_and_preserves_precision(
     (reading,) = scope.metrics
     assert reading.name == "checks.elapsed"
     (point,) = reading.gauge.data_points
-    assert point.as_double == pytest.approx(451.125)
+    assert point.as_double == pytest.approx(1.125)
     assert attributes(point) == FrozenOrderedDict.of({
         "repo": "project",
         "scope": "full",

@@ -8,7 +8,6 @@ from checks.base import imports
 from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.values import Passed, Verdict
-from checks.cli import host
 from checks.languages import rule_files, skills
 from checks.languages.judging import text_of
 from checks.runtime.adapters import completed
@@ -330,10 +329,7 @@ def apply_rewrites(given: Context, *, rules: Check) -> None:
         (example.path, example.rule) for example in REWRITES
     )
     assert expected <= observed(ran(rules, given=given))
-    shell = shells.shell(
-        given.project, tools=given.tools, environment=given.environment
-    )
-    done = fixed(host(shell, pins=given.pins), context=given, check=rules)
+    done = fixed(context=given, check=rules)
     assert done.verdict.status == Passed(), done.log
     assert FrozenOrderedSet(done.changed) == FrozenOrderedSet(
         example.path for example in REWRITES
@@ -430,9 +426,6 @@ class Imported(Options):
     (rules,) = (
         step for step in completed(python.checks(given)) if step.name == RULES
     )
-    shell = shells.shell(
-        project, tools=given.tools, environment=given.environment
-    )
     for _ in range(2):
         sites = FrozenList(
             (row.path, row.line)
@@ -443,7 +436,7 @@ class Imported(Options):
             ("src/remedies/base.py", 4),
             ("src/remedies/base.py", 12),
         )
-        result = fixed(host(shell, pins=given.pins), context=given, check=rules)
+        result = fixed(context=given, check=rules)
         assert not result.changed
         for name, source in sources.items():
             assert held(project / name) == source

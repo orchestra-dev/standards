@@ -91,7 +91,7 @@ def test_other(project_value, tmp_path):
     assert settings.default.max_examples == 1000
     assert settings.default.derandomize
     assert settings.default.database is None
-    assert settings.default.deadline.total_seconds() == 0.2
+    assert settings.default.deadline is None
 """,
     )
     write_nested_property(project)

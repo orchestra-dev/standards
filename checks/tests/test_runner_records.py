@@ -17,12 +17,10 @@ from checks.base.values import (
     Reason,
     Verdict,
 )
-from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import (
     Check,
     CheckWork,
     Definition,
-    MutationPrecision,
     PerDefinition,
 )
 from checks.plan.selection import Selection
@@ -206,7 +204,7 @@ def test_a_recording_alone_cannot_certify_a_pytest_run(
     )
 
 
-def test_measured_functions_keep_their_verdict_and_still_require_an_audit(
+def test_reported_durations_leave_unaudited_results_unrecorded(
     work: Path,
 ) -> None:
     project = work / "project"
@@ -223,7 +221,7 @@ def test_measured_functions_keep_their_verdict_and_still_require_an_audit(
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict(
-                (item.scope, 487 if item.scope == "lib.py::f" else 8)
+                (item.scope, 7 if item.scope == "lib.py::f" else 2)
                 for item in definitions
             ),
         )
@@ -236,17 +234,21 @@ def test_measured_functions_keep_their_verdict_and_still_require_an_audit(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
-    for _ in range(2):
-        found = run_fake(work, fake=(mutation,), selection=MUTATE)
-        assert FrozenList(found.statuses()) == (
-            ("mutation", "lib.py::f", "passed"),
-            ("mutation", "lib.py::g", "passed"),
-        )
-        assert found.status == 0
-        assert not recorded(work)
+    first = run_fake(work, fake=(mutation,), selection=MUTATE)
+    assert FrozenList(first.statuses()) == (
+        ("mutation", "lib.py::f", "passed"),
+        ("mutation", "lib.py::g", "passed"),
+    )
+    assert first.status == 0
+    assert not recorded(work)
+    second = run_fake(work, fake=(mutation,), selection=MUTATE)
+    assert FrozenList(second.statuses()) == (
+        ("mutation", "lib.py::f", "passed"),
+        ("mutation", "lib.py::g", "passed"),
+    )
 
 
-def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
+def test_partial_timings_do_not_split_future_mutation_runs(
     work: Path,
 ) -> None:
     project = work / "project"
@@ -264,18 +266,14 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
         seen.record(FrozenList(each.scope for each in definitions))
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict.of({
-                ScopeName("lib.py::f"): 120
-            })
+            duration_by_scope=FrozenOrderedDict.of({ScopeName("lib.py::f"): 7})
             if len(seen.seen()) == 1
             else FrozenOrderedDict(),
         )
 
     mutation = Check(
         name="mutation",
-        run=PerDefinition(
-            run=measure, mutation_selection=MutationPrecision.EXACT
-        ),
+        run=PerDefinition(run=measure),
         checkers=FrozenList(),
         units=Units(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
@@ -283,19 +281,15 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     )
     for _ in range(3):
         assert FrozenList(
-            run_fake(
-                work, fake=(mutation,), selection=MUTATE, ceiling=720
-            ).statuses()
+            run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
         ) == (
             ("mutation", "lib.py::f", "passed"),
             ("mutation", "lib.py::g", "passed"),
         )
     assert seen.seen() == (
         ("lib.py::f", "lib.py::g"),
-        ("lib.py::f",),
-        ("lib.py::g",),
-        ("lib.py::f",),
-        ("lib.py::g",),
+        ("lib.py::f", "lib.py::g"),
+        ("lib.py::f", "lib.py::g"),
     )
 
 
@@ -362,125 +356,6 @@ def test_a_covered_check_without_an_enforced_test_runner_executes_every_definiti
     assert run_fake(work, fake=(mutation,), selection=MUTATE).status == 1
     assert given.seen() == (("lib.py::f", "lib.py::g"),) * 4
     assert not recorded(work)
-
-
-@pytest.mark.parametrize(
-    ("ceiling", "message"),
-    FrozenList((
-        (1, "not measured: mutation deadline reached"),
-        (600, "timed out: "),
-    )),
-)
-def test_an_interrupted_mutation_measurement_stays_unrecorded(
-    work: Path,
-    ceiling: int,
-    message: str,
-) -> None:
-    project = work / "project"
-    write(project / "lib.py", text=LIB)
-    write(project / "tests/test_a.py", text=TESTED.format(function="f"))
-    recorded_tests(project)
-
-    @defer
-    def mutated(
-        _: Context,
-        *,
-        definitions: OrderedSequence[Definition],
-    ) -> Verdict:
-        assert definitions
-        raise CheckTimeoutError(ended=FrozenList())
-
-    mutation = Check(
-        name="mutation",
-        run=PerDefinition(run=mutated),
-        checkers=FrozenList(),
-        units=Units(
-            grain=PerMutant(
-                by="test",
-                files=Matching(wanted=is_lib_py),
-            ),
-        ),
-    )
-    found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
-    assert FrozenList(found.statuses()) == (
-        ("mutation", "lib.py::f", "failed"),
-        ("mutation", "lib.py::g", "failed"),
-    )
-    (unmeasured, _) = found.of("mutation")
-    assert unmeasured.logged is not None
-    told = Path(unmeasured.logged.log).read_text(encoding="utf-8")
-    assert told.startswith(message)
-    assert recorded(work) == ()
-
-
-def test_a_timeout_fails_only_the_interrupted_units(
-    work: Path,
-) -> None:
-    project = work / "project"
-    write(project / "lib.py", text=LIB)
-    for name, function in (("a", "f"), ("b", "g")):
-        write(
-            project / f"tests/test_{name}.py",
-            text=TESTED.format(function=function),
-        )
-    recorded_tests(project)
-    given = Spy[FrozenList[str]]()
-
-    @defer
-    def mutated(
-        _: Context,
-        *,
-        definitions: OrderedSequence[Definition],
-    ) -> Verdict:
-        scopes = FrozenList(each.scope for each in definitions)
-        given.record(scopes)
-        if "lib.py::g" in scopes:
-            raise CheckTimeoutError(ended=FrozenList())
-        return Verdict(
-            status=Passed(),
-            duration_by_scope=FrozenOrderedDict.of({
-                ScopeName("lib.py::f"): 120
-            }),
-        )
-
-    mutation = Check(
-        name="mutation",
-        run=PerDefinition(run=mutated),
-        checkers=FrozenList(),
-        units=Units(
-            grain=PerMutant(
-                by="test",
-                files=Matching(wanted=is_lib_py),
-            ),
-        ),
-    )
-    found = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert FrozenList(found.statuses()) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
-    )
-    assert given.seen() == (
-        ("lib.py::f", "lib.py::g"),
-        ("lib.py::f",),
-        ("lib.py::g",),
-    )
-    assert not recorded(work)
-    assert FrozenList(
-        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
-    ) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
-    )
-    assert given.seen().count(("lib.py::g",)) == 2
-
-    write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
-    assert FrozenList(
-        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
-    ) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
-    )
-    assert given.seen()[-2:] == (("lib.py::f",), ("lib.py::g",))
 
 
 def test_an_empty_test_selection_can_run_and_verify(work: Path) -> None:

@@ -43,7 +43,6 @@ class CheckLine:
 @record
 class Indexing:
     refreshes: int = 0
-    seconds: float = 0.0
 
 
 @final

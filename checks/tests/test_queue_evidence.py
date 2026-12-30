@@ -74,8 +74,7 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
     output = capsys.readouterr()
     assert "after checking eligibility" in output.out
-    assert output.err.count("checks queue:") == 1
-    assert output.err.rstrip().endswith("s elapsed")
+    assert "s elapsed" not in output.err
     exported = read_evidence(receipt(project, folder=directory))
     assert not exported.passes
     assert exported.receipt.checkout.commit == revision(project)

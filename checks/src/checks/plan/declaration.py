@@ -25,11 +25,6 @@ lazy from checks.base.values import Verdict
 lazy from checks.plan.units import Units
 
 
-class MutationPrecision(Enum):
-    SCOPED = auto()
-    EXACT = auto()
-
-
 @final
 @record
 class SeparateStreams:
@@ -127,7 +122,6 @@ class DefinitionStep(Protocol):
 @stateful
 class PerDefinition:
     run: DefinitionStep
-    mutation_selection: MutationPrecision = MutationPrecision.SCOPED
 
 
 @final

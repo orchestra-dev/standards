@@ -26,7 +26,6 @@ FAILING: Final[FrozenOrderedSet[Status]] = FrozenOrderedSet((
     "failed",
     "unproven",
 ))
-PASSING: Final[FrozenOrderedSet[Status]] = FrozenOrderedSet(("passed", "flaky"))
 EXIT_CODES: Final[FrozenList[RunStatus]] = FrozenList((
     "passed",
     "failed",
@@ -38,7 +37,6 @@ EXIT_CODES: Final[FrozenList[RunStatus]] = FrozenList((
 @record
 class Logged:
     log: str
-    seconds: float
 
 
 @final

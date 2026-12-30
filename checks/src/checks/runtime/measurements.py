@@ -6,7 +6,7 @@ from json import dumps
 from pathlib import Path
 from secrets import token_hex
 from time import time_ns
-from typing import Final, Literal, Never, final
+from typing import Final, Never, final
 lazy from collections.abc import Callable
 
 from std.codec import Json
@@ -108,15 +108,11 @@ def write(
     _ = readings ^ output > run(core_limit=1)
 
 
-type Ending = Literal["completed", "timeout"]
-
-
 @final
 @record
 class Interval:
     started_ns: int
     ended_ns: int
-    ending: Ending
 
 
 @final
@@ -142,12 +138,10 @@ def opening_check() -> int | None:
     return time_ns()
 
 
-def ended_check(started_ns: int, *, ending: Ending = "completed") -> None:
+def ended_check(started_ns: int) -> None:
     if not (trace := _active.get()):
         return
-    interval = Interval(
-        started_ns=started_ns, ended_ns=time_ns(), ending=ending
-    )
+    interval = Interval(started_ns=started_ns, ended_ns=time_ns())
     _ = _active.set(replace(trace, check=interval))
 
 
@@ -211,11 +205,7 @@ def check_spans(
     interval = trace.check
     if not interval or not scopes:
         return FrozenList()
-    outcome = (
-        "failed"
-        if interval.ending == "timeout"
-        else status_name(declared_status(verdict))
-    )
+    outcome = status_name(declared_status(verdict))
     attributes: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict.of({
         **trace.tags,
         **scope_timings(scopes, verdict=verdict),

@@ -160,22 +160,17 @@ def test_the_record_field_marks_a_check_line() -> None:
     )
 
 
-def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
-    logged = Logged(log="/logs/lint.log", seconds=1.5)
-    ran = replace(check("passed"), logged=logged)
+def test_a_check_stream_only_reports_the_log_location() -> None:
+    ran = replace(check("passed"), logged=Logged(log="/logs/lint.log"))
     line = compact(ran)
+    assert "seconds" not in line
     assert compact(decode_json(line, schema=CheckLine)) == line
-    untimed = SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}')
-    assert isinstance(
-        Json(CheckLine).parse(untimed),
-        Err,
-    )
 
 
 def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
     line = (
         '{"status":"passed","errors":[],"logs":"/logs/run",'
-        '"indexing":{"refreshes":2,"seconds":3.5},"record":"run"}\n'
+        '"indexing":{"refreshes":2},"record":"run"}\n'
     )
     written = Spy[str]()
 
@@ -185,7 +180,7 @@ def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
             status="passed",
             errors=FrozenList(),
             logs="/logs/run",
-            indexing=Indexing(refreshes=2, seconds=3.5),
+            indexing=Indexing(refreshes=2),
         ),
     )
     emit(written.record, record=check("skipped"))

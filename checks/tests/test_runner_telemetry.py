@@ -1,17 +1,10 @@
-from dataclasses import replace
 from pathlib import Path
 lazy from collections.abc import Iterator
 
 from standards_testkit.fakes import Spy, check
 from standards_testkit.helpers import decode_json
 from standards_testkit.runner import (
-    FakeLanguage,
-    host,
-    recorded,
     run_fake,
-    started,
-    synced_run,
-    told,
     write,
 )
 from std.collections import (
@@ -21,7 +14,6 @@ from std.collections import (
 )
 
 from checks.base.values import Passed, Verdict
-from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import Check, Definition, PerDefinition
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerMutant, Units
@@ -213,88 +205,6 @@ def test_each_unaudited_execution_has_its_own_batch_span(
     assert observed == expected
 
 
-@defer
-def split_on_timeout(
-    _: Context,
-    *,
-    definitions: OrderedSequence[Definition],
-) -> Verdict:
-    match definitions:
-        case [_, _, *_]:
-            raise CheckTimeoutError(ended=FrozenList())
-        case _:
-            return Verdict(status=Passed())
-
-
-def test_a_completed_batch_without_individual_timings_executes_once(
-    work: Path,
-) -> None:
-    write_tested(work / "project")
-    recorded_tests(work / "project")
-    elapsed = Spy[int]()
-
-    def clock() -> float:
-        return sum(elapsed.seen(), 0.0)
-
-    @defer
-    def mutated(
-        _: Context,
-        *,
-        definitions: OrderedSequence[Definition],
-    ) -> Verdict:
-        assert len(definitions) == 2
-        elapsed.record(413)
-        return Verdict(status=Passed())
-
-    mutation = Check(
-        name="mutation",
-        run=PerDefinition(run=mutated),
-        checkers=FrozenList(),
-        units=Units(
-            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
-        ),
-    )
-    begun = started(
-        work,
-        fake=FakeLanguage(declared=FrozenList((mutation,))),
-        selection=MUTATE,
-    )
-    kept = replace(host(work), clock=clock)
-    found = told(work, status=synced_run(begun, kept=kept))
-    assert elapsed.seen() == (413,)
-    assert FrozenList(found.statuses()) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "passed"),
-    )
-    assert not recorded(work)
-
-
-def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
-    project = work / "project"
-    write_tested(project)
-    recorded_tests(project)
-    mutation = Check(
-        name="mutation",
-        run=PerDefinition(run=split_on_timeout),
-        checkers=FrozenList(),
-        units=Units(
-            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
-        ),
-    )
-    home = work / "home"
-    environment = FrozenOrderedDict.of({"HOME": str(home)})
-    found = run_fake(
-        work, fake=(mutation,), selection=MUTATE, environment=environment
-    )
-    (combined, first, last, parent) = telemetry_lines(home)
-    assert found.status == 0
-    assert parent.name == "run"
-    assert attributes(combined).get("scope") == '["lib.py::f","lib.py::g"]'
-    assert attributes(combined).get("outcome") == "failed"
-    assert attributes(first).get("outcome") == "passed"
-    assert attributes(last).get("outcome") == "passed"
-
-
 def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     write_tested(work / "project")
     recorded_tests(work / "project")
@@ -308,7 +218,7 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict(
-                (item.scope, 413)
+                (item.scope, 3)
                 for item in definitions
                 if item.scope == "lib.py::f"
             ),
@@ -330,5 +240,5 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     assert found.status == 0
     child, _ = telemetry_lines(home)
     assert attributes(child).get("units") == "2"
-    assert attributes(child).get("scope_seconds") == '{"lib.py::f":413}'
+    assert attributes(child).get("scope_seconds") == '{"lib.py::f":3}'
     assert attributes(child).get("outcome") == "passed"

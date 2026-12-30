@@ -4,7 +4,6 @@ lazy from pathlib import Path
 
 import pytest
 from checks.base.values import Failed, Passed
-from checks.cli import host
 from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
@@ -88,8 +87,6 @@ def test_the_pinned_formatter_expands_a_wrapped_header_once(
     (check,) = (
         step for step in completed(checks(given)) if step.name == "format"
     )
-    shell = shells.shell(root, tools=given.tools, environment=given.environment)
-    runner = host(shell, pins=given.pins)
     verdict = shells.checked("python", check="format", given=given)
     assert isinstance(verdict.status, Failed)
     (finding,) = verdict.findings
@@ -99,16 +96,12 @@ def test_the_pinned_formatter_expands_a_wrapped_header_once(
         "multiline-parameter-comma",
     )
     assert (root / "subject.py").read_bytes() == BEFORE.encode()
-    assert isinstance(
-        fixed(runner, context=given, check=check).verdict.status, Passed
-    )
+    assert isinstance(fixed(context=given, check=check).verdict.status, Passed)
     assert (root / "subject.py").read_bytes() == AFTER.encode()
     assert isinstance(
         shells.checked("python", check="format", given=given).status, Passed
     )
-    assert isinstance(
-        fixed(runner, context=given, check=check).verdict.status, Passed
-    )
+    assert isinstance(fixed(context=given, check=check).verdict.status, Passed)
     assert (root / "subject.py").read_bytes() == AFTER.encode()
 
 
@@ -123,10 +116,6 @@ def test_the_formatter_wraps_an_overlong_single_line_and_finishes_in_one_fix(
     (check,) = (
         step for step in completed(checks(given)) if step.name == "format"
     )
-    shell = shells.shell(root, tools=given.tools, environment=given.environment)
-    runner = host(shell, pins=given.pins)
-    assert isinstance(
-        fixed(runner, context=given, check=check).verdict.status, Passed
-    )
+    assert isinstance(fixed(context=given, check=check).verdict.status, Passed)
     assert (root / "subject.py").read_bytes() == AFTER.encode()
-    assert not fixed(runner, context=given, check=check).changed
+    assert not fixed(context=given, check=check).changed

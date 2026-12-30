@@ -136,7 +136,7 @@ def controlled(recipe: str) -> RunnerProfile:
     )
 
 
-def host(tmp_path: Path, *, ceiling: int = 3600) -> Host:
+def host(tmp_path: Path) -> Host:
     ticks = count()
 
     def clock() -> float:
@@ -148,7 +148,6 @@ def host(tmp_path: Path, *, ceiling: int = 3600) -> Host:
         clock=clock,
         write=partial(appended, path=tmp_path / "stdout"),
         tell=partial(appended, path=tmp_path / "stderr"),
-        ceiling=ceiling,
     )
 
 
@@ -249,7 +248,6 @@ def run_fake(
     *,
     fake: FakeLanguage | Iterable[Check],
     selection: Selection | None = None,
-    ceiling: int = 3600,
     environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Told:
     given = (
@@ -263,7 +261,7 @@ def run_fake(
         selection=selection,
         environment=environment,
     )
-    status = synced_run(begun, kept=host(work, ceiling=ceiling))
+    status = synced_run(begun, kept=host(work))
     return told(work, status=status)
 
 

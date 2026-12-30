@@ -51,7 +51,6 @@ from checks.plan.declaration import (
     Command,
     JobAllocation,
     MergedStreams,
-    MutationPrecision,
     PerDefinition,
     Rule,
     Toolchain,
@@ -1943,7 +1942,6 @@ def mutation(
             name="mutation",
             run=PerDefinition(
                 run=partial(mutated, shell=shell),
-                mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
             shipped=TEST_PLUGINS,

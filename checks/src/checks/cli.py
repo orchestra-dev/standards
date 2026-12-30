@@ -505,7 +505,6 @@ def report_total(
     scope: str,
 ) -> None:
     elapsed = shell.clock() - started
-    _ = shell.tell(f"checks {mode}: {elapsed:.2f}s elapsed\n")
     measurements.elapsed(
         shell, mode=mode, scope=scope, seconds=elapsed, status=status
     )
@@ -797,7 +796,6 @@ def queue_reused(
     number = queue_proof.pr_number(shell, mode=mode)
     if number is None:
         return False
-    started = shell.clock()
     proof = pinned_proof(
         shell, number=number, parts=parts, mode=mode, installed=pins
     )
@@ -805,9 +803,8 @@ def queue_reused(
         return False
     match queue_proof.reused(proof):
         case Ok(value=True) if still_proven(shell, parts=parts):
-            elapsed = shell.clock() - started
             _ = shell.write(
-                f"checks verify: reused complete pass after checking eligibility ({elapsed:.2f}s)\n"
+                "checks verify: reused complete pass after checking eligibility\n"
             )
             return True
         case Err(error) if mode is ProofMode.QUEUE:
@@ -1104,9 +1101,9 @@ def explored(
     *,
     part_name: str,
     targets: OrderedSequence[str],
-    seconds: int,
+    seconds: int | None,
 ) -> int:
-    if seconds <= 0:
+    if seconds is not None and seconds <= 0:
         _ = shell.tell("checks explore: --seconds must be a positive integer\n")
         return 2
     if any(target.startswith("-") for target in targets):
