@@ -8,7 +8,7 @@ Use [uv](https://docs.astral.sh/uv/) to add `checks` and each language package a
 
 ## Running
 
-Run these commands at the project root.
+For Standards pull requests, test the changed behavior locally and leave the full run to the [merge queue](docs/outcome-retention.md). For a standalone full run, use these commands at the project root.
 
 ```bash
 uv run --locked checks run

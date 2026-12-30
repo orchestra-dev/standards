@@ -47,6 +47,26 @@ EXAMPLES_IN: Final = (
     " Each rule's failing and passing example is in"
     f" [{EXAMPLES_FILE}]({EXAMPLES_FILE})."
 )
+VERIFICATION: Final = (
+    "## Verification",
+    "",
+    (
+        "- Test changed behavior and affected callers locally. If the merge"
+        " group runs `checks verify --reuse-proof`, leave the full run to the"
+        " merge queue. Librarian decides which results still apply."
+    ),
+    (
+        "- If the project requires local proof, use `checks verify` first when"
+        " evidence may exist. Run `checks run` once for missing evidence, then"
+        " confirm with `checks verify` in the same checkout."
+    ),
+    (
+        "- Join an existing run for the same inputs. Watch it for completion"
+        " and continue independent work. Never poll or wait while that work"
+        " remains. Reproduce failures with focused tests before resubmitting."
+    ),
+    "",
+)
 ONLY_CORE: Final = "These rules apply only to core modules."
 SETTINGS_SAY: Final = (
     " A core module imports only core modules, the pure standard library"
@@ -375,6 +395,7 @@ def skill_text(skill: Skill) -> str:
         WRITTEN_BY
         + (EXAMPLES_IN if next(examples(skill), None) is not None else ""),
         "",
+        *(VERIFICATION if skill.language == REPOSITORY else ()),
         *(
             line
             for topic, members in skill.guidance.items()

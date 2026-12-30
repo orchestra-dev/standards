@@ -831,6 +831,8 @@ def queue_verified(
         if name not in QUEUE_TOKENS
     )
     placed = replace(shell, environment=environment | selected(pins))
+    if status := verified_ratchets(placed):
+        return status
     remote = Remote(
         folder=shell.folder,
         mode="verify",
@@ -839,13 +841,12 @@ def queue_verified(
         tell=shell.tell,
     )
     with without_queue_tokens():
-        status = synced(
+        return synced(
             remote,
             launch=partial(
                 queue_concluded, shell=placed, pins=pins, parts=parts
             ),
         )
-    return max(status, verified_ratchets(placed))
 
 
 def queue_concluded(

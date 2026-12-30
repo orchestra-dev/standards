@@ -100,6 +100,17 @@ def test_queue_rechecks_exception_counts_against_its_first_parent(
     assert reused.err == ordinary.err
 
 
+def test_queue_rejects_higher_counts_before_running_unproven_checks(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fresh, _ = queued(tmp_path, scenario=QueueCase.RAISED_COUNTS)
+    supplied = queue_event(delta_fixture(fresh, status=0))
+    assert commanded(supplied, given=("verify", "--reuse-proof")) == 1
+    assert "raises `count` from 1 to 2" in capsys.readouterr().err
+    assert not (tmp_path / "calls").exists()
+
+
 def test_queue_falls_back_when_origin_retires_the_source_snapshot(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
