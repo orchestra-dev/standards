@@ -6,6 +6,14 @@ Pin Standards with outcome snapshot support and adapt the verification, retentio
 
 Use the same Standards, Librarian and std revisions for the runner and publisher. On a clean checkout of the current main tip, set `LIBRARIAN_OUTCOME_SCOPE=main` and run `checks run`, then `checks verify`. A PR or merge scope needs the published main snapshot. Set `LIBRARIAN_OUTCOME_RETENTION=enabled` on the repository when the verification and retention workflows are in place. Existing projects can keep earlier refs. Retired formats cannot prove a pass.
 
+## Verify a queued change once
+
+Check the merge group command. With `checks verify --reuse-proof`, test the change and affected callers locally and let the queue run every unit that lacks eligible evidence. Use Librarian's `impact` to find related tests. Include changes to fixtures and configuration when choosing tests. A local receipt cannot satisfy the merge group. Running the full project before committing would repeat the fresh executions in the queue.
+
+One agent watches the queued revision. Continue independent work on a separate branch without changing the queued head. If nothing else is ready, report the pending run and resume on notification. On failure, read the failing step and reproduce it locally before submitting a fix. Avoid blind retries.
+
+A queue that runs only `checks verify` needs evidence in advance. Follow that project's publication requirements. For standalone verification, try `checks verify` when evidence may already exist. If evidence is missing, run `checks run` once and confirm with `checks verify` in the same checkout.
+
 ## Reuse a pass
 
 On an origin with bounded outcomes, `checks run` and `checks verify` select the current main revision or the exact head of a unique open GitHub pull request targeting main. When the scope cannot be confirmed, `checks verify` reads the main snapshot and `checks run` keeps observations local. Set `LIBRARIAN_OUTCOME_SCOPE=main` or `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` to select a scope explicitly. `checks run` stages observations for the starting commit and publishes those whose keys match the complete plan for that clean checkout. A run can publish observations even when you select only some parts or a check fails. Observations from a dirty checkout or an unavailable origin stay local. With outcome retention enabled, the merge queue requires the queue membership to resolve and reads main and the queued pull requests. A permissionless close workflow signals the trusted retention workflow. The latter checks live PR state for existing snapshot refs and runs current main or its verified ancestors. Main pushes and an hourly sweep also reconcile closures when the signal is absent or delayed, including for forks. An in-repository Standards checkout uses the merge revision's tools. When updating an external Standards pin, reconcile pending merges using their original pin before switching the workflow.

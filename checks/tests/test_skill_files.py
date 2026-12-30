@@ -92,6 +92,21 @@ def test_the_command_writes_a_skill_per_enabled_language_with_its_rules(
     )
 
 
+def test_every_project_gets_the_queue_policy_once_in_its_repository_skill(
+    project: Path,
+    tmp_path: Path,
+) -> None:
+    _ = generate(project, tmp_path=tmp_path)
+    path = project / ".agents/skills/standards-repository/SKILL.md"
+    written = path.read_text(encoding="utf-8")
+    assert written.count("## Verification") == 1
+    assert "checks verify --reuse-proof" in written
+    assert "leave the full run to the merge queue" in written
+    assert "continue independent work" in written
+    assert "checks run" in written
+    assert "## Verification" not in (project / SKILL_MD).read_text()
+
+
 def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
     project: Path,
     tmp_path: Path,

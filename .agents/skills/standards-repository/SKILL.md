@@ -7,6 +7,12 @@ description: The standards' rules for the repository's files. Use whenever you w
 
 `checks skills` writes this file from the rules the project enables; change a rule, then rerun it.
 
+## Verification
+
+- Test changed behavior and affected callers locally. If the merge group runs `checks verify --reuse-proof`, leave the full run to the merge queue. Librarian decides which results still apply.
+- If the project requires local proof, use `checks verify` first when evidence may exist. Run `checks run` once for missing evidence, then confirm with `checks verify` in the same checkout.
+- Join an existing run for the same inputs. Watch it for completion and continue independent work. Never poll or wait while that work remains. Reproduce failures with focused tests before resubmitting.
+
 ## Text
 
 - write behaviour as tests, names and types, research as a research issue, and agent skills under `.agents/skills`; keep the repository's few Markdown files within their line budgets (`markdown`)
