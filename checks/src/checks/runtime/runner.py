@@ -1719,6 +1719,10 @@ def unread(unfetched: NoteFailure | None, *, run: Run) -> FrozenList[str]:
 
 def finished(session: Session, *, state: State) -> int:
     status = state_status(state)
+    step = Step(
+        project=session.run.project.as_posix(),
+        stage=session.run.selection.stage,
+    )
     if (
         status == "passed"
         and session.run.selection.mode in {"run", "queue"}
@@ -1727,10 +1731,7 @@ def finished(session: Session, *, state: State) -> int:
         journal = session.host.journal
         if state.coverage is not None:
             librarian.shell.execution.record(
-                Step(
-                    project=session.run.project.as_posix(),
-                    stage=session.run.selection.stage,
-                ),
+                step,
                 run=journal.run,
                 folder=journal.temp,
                 coverage=state.coverage,
@@ -1741,9 +1742,7 @@ def finished(session: Session, *, state: State) -> int:
         and session.run.environment.get(queue_evidence.DIRECTORY)
     ):
         queue_evidence.write_keys(
-            queue_evidence.part_file(
-                session.run.logs.parent, project=session.run.project
-            ),
+            queue_evidence.part_file(session.run.logs.parent, step=step),
             commit=session.run.environment.get("GITHUB_SHA", ""),
             keys=state.written,
         )

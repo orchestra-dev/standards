@@ -116,9 +116,9 @@ def stages_of(mode: Mode, *, scope: RunScope = "full") -> FrozenList[Stage]:
     match mode:
         case "run" if scope == "static":
             return FrozenList(("fast",))
-        case "run":
+        case "run" | "queue":
             return FrozenList(("fast", "slow"))
-        case "verify" | "mutate" | "queue":
+        case "verify" | "mutate":
             return FrozenList(("all",))
         case _:
             assert_never(mode)

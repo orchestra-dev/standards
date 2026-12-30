@@ -5,7 +5,6 @@ lazy from collections.abc import Iterable, Iterator
 import pygit2
 import std.files
 from librarian.core import outcomes
-from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
 from librarian.core.receipts import Checkout, Coverage, Receipt, Refused
@@ -19,6 +18,7 @@ from librarian.shell.results import private_outcomes
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, catching, raised
 from std.runtime import run
+lazy from librarian.core.receipts import Step
 lazy from librarian.shell.results import OutcomeStore
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -28,6 +28,7 @@ from checks.plan.receipts import (
     evidence_text,
     run_name,
 )
+from checks.plan.selection import stages_of
 from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.outcome_plan import clean_commit
@@ -45,10 +46,8 @@ def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
     raised(data >> std.files.write(bytes, mode="exclusive") >> path > run)
 
 
-def part_file(folder: Path, *, project: Path) -> Path:
-    return (
-        folder / f"written-{content_digest(project.as_posix().encode())}.json"
-    )
+def part_file(folder: Path, *, step: Step) -> Path:
+    return folder / f"written-{step.identity()}.json"
 
 
 def part_keys(files: Iterable[Path], *, commit: str) -> Iterator[Key]:
@@ -91,7 +90,8 @@ def confirmed_parts(
     projects: Iterable[Path],
     commit: str,
 ) -> OrderedMapping[str, outcomes.Evidence]:
-    files = (part_file(root.folder, project=project) for project in projects)
+    steps = receipts.steps(projects, stages=stages_of("queue"))
+    files = (part_file(root.folder, step=step) for step in steps)
     return confirmed(
         private_outcomes(repo, name=root.run),
         commit=commit,
@@ -106,7 +106,7 @@ def coverage_of(
 ) -> Coverage:
     if not parts:
         return Coverage()
-    stages = FrozenList(("all",))
+    stages = stages_of("queue")
     match collect(
         root.temp,
         run=root.run,
