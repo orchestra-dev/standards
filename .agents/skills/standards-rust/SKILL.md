@@ -15,7 +15,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)
 - discard a value with `let _ = value;`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-fn`)
 - Use at most three words for one operation or value. Preserve external labels and descriptive test names. A product can name its two fields with `And`. Split distinct enum cases joined by `Or`. (`name-words`)
-- Use `is_`, `has_`, `can_`, `should_` or a standard predicate verb such as `contains` or `intersects`. Give a state change a named outcome such as `Changed` or `Unchanged`. (`predicate-name`)
+- Use `is_`, `has_`, `can_`, `should_` or a standard predicate verb such as `contains` or `intersects`. Borrow inputs immutably. For a state change, name the operation and its outcome. Preserve the order of calls. (`predicate-name`)
 
 ## Immutability
 
@@ -96,7 +96,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - pass the bounded value directly. Validate when converting a raw number or narrowing to a different range. (`bounded-value-recheck`)
 - enforce the variant's range in its payload type or validate a private representation on every construction path. Test construction and deserialization at the last accepted and first rejected values (`checked-variant`)
 - Expose slices so callers can replace elements while the owner preserves its checked length. (`checked-vector-escape`)
-- return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours (`choose-unit`)
+- Use `Result<(), E>` for a fallible action and propagate its error with `?`. Name ordinary outcomes in an enum. Use `bool` for a read-only question such as `is_empty`. (`choose-unit`)
 - Serialize the vector newtype directly. Keep the fallible conversion on decode. (`cloned-wire-vector`)
 - Reject invalid authored quantities during constant evaluation. Pass checked values to constructors. Apply a specified default or saturation explicitly when reading the input. (`constant-fallback`)
 - Derive standard value traits, serde serialization, thiserror's `Error` and `enum_map::Enum` for total map keys. Write other behaviour as a function. (`construct-derive`)
@@ -172,7 +172,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Preserve failures with `?` or collect into a Result. When searching among domain values, `filter_map` can skip conversions rejected by `TryFrom`. Keep integer conversion errors visible. (`iterator-result-loss`)
 - open or read the file once and match the result, `Err(error) if error.kind() == ErrorKind::NotFound => ..` (`lbyl-isfile-before-open`)
 - propagate the parse error with `?`, or match it and name the case, `Err(error) => Err(ConfigError::Port(error))` (`parse-and-fallback-exception`)
-- select fixture tests in the runner. Use a reasoned ignore only when the fixture job runs ignored tests. Propagate or report a failed read or validation. For an optional file handle NotFound explicitly (`required-fixture`)
+- Select fixture tests by target in the runner. Use a reasoned ignore only when the fixture job runs ignored tests. Read required inputs directly and report read or validation failures. For optional files, handle NotFound explicitly and propagate other errors. (`required-fixture`)
 - propagate the error with `?`, or match the error variants that have a real fallback by name and propagate the rest, `Err(ReadError::Missing) => Ok(Config::default()), Err(other) => Err(other)` (`sentinel-fallback-function`)
 - write a plain `#[source]` on the one field of a `thiserror::Error` struct or variant that holds its cause. The context names the failed operation while the cause keeps its type and source chain, and one cause per error keeps one chain. (`source-field`)
 - name the type for the failure it reports, as in `LoadError`, or return it as a `Result`'s error, and give a struct named fields; a type that reports no failure derives no `thiserror::Error` (`thiserror-host`)

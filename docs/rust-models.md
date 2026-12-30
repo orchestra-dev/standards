@@ -394,10 +394,55 @@ independent of the transition code.
 
 ### Keep predicate answers local
 
-Use a predicate to answer a question at the point of decision. A guard
-can return early and a final match arm can combine conditions with
-`&&` or `||`. Preserve the order and skipped evaluations. When a choice
-travels to another operation or survives a turn, give its cases names.
+A predicate answers a question at the point of decision. A caller can
+ask `timer.is_finished()` twice without ticking the timer. Take shared
+references for borrowed inputs. For an operation that advances state,
+name the action and the outcome the caller needs.
+
+```rust
+struct Timer {
+    remaining: u16,
+}
+
+enum Tick {
+    Counting,
+    ReachedZero,
+}
+
+impl Timer {
+    fn is_finished(&self) -> bool {
+        self.remaining == 0
+    }
+
+    fn tick(&mut self) -> Tick {
+        self.remaining = self.remaining.wrapping_sub(1);
+        match self.remaining {
+            0 => Tick::ReachedZero,
+            _ => Tick::Counting,
+        }
+    }
+}
+```
+
+Here a tick from one reaches zero. The next tick wraps to the maximum.
+Keep the event distinct from checking whether a stopped timer is at zero.
+Pass through an existing outcome type when it already describes the action.
+When a decision travels to another operation or survives a turn, give its
+cases names.
+
+If an action can fail, return `Result<(), E>` when success needs no
+payload. Keep the error from the failed step. For example, a balance
+can check the next total with `checked_add(amount).ok_or(Fault::Overflow)?`
+before writing it. Test that overflow leaves the balance unchanged.
+A successful step can also yield no value. Use `Result<Option<T>, E>`
+when the caller needs to distinguish that outcome from failure.
+
+Use `filter` to select a value. Apply an impact or consume a pending event
+in a named step. Preserve the order and skipped evaluations of `&&` and
+`||`. Check both the result and the next state when a step is skipped.
+Review aliases, nested borrows and interior mutation separately. The
+signature check sees direct mutable references on Boolean functions.
+
 Keep a primitive integer mask as a number. In `bits & !mask`, the
 complement clears the selected bits without making a Boolean choice.
 
@@ -424,6 +469,28 @@ complement clears the selected bits without making a Boolean choice.
    Include the result the caller needs in the corresponding case. Independent
    effects can occur together and belong in separate fields. Test ordering
    when more than one effect occurs.
+
+### Select fixture tests in the runner
+
+Keep parser tests runnable with in-memory examples. Put checks that read
+repository documents in a named integration target. A job with those
+documents selects the target. Once selected, the test must check its inputs.
+
+A guard such as `if !marker.is_file() { return Ok(()); }` can hide a
+missing document or a permission error behind a passing test. Read the
+required file directly and let the test report either failure.
+
+```rust
+#[test]
+fn documented_entries() -> std::io::Result<()> {
+    let text = std::fs::read_to_string("docs/entries.md")?;
+    check_entries(&text)
+}
+```
+
+Remove a required document and verify that the selected test fails.
+Repeat with the unrelated marker missing. For a genuinely optional file,
+match `ErrorKind::NotFound` explicitly and propagate other errors.
 
 ### Let the expectation decide what to check
 
@@ -474,28 +541,32 @@ A shared iterator can stop early during `take(run.cells)`. Short runs can
 also leave old data in the destination. Validate the entire plan before
 the first write. Count explicit gaps and retained regions exactly once.
 
-For a fixed-size map with a retained suffix, a private plan constructor
-can subtract the suffix from the capacity and then subtract each run.
+For a fixed number of runs, let the plan own the array. Subtract the
+retained suffix from the map capacity and require the runs to fill
+exactly the remaining space.
 
 ```rust
-struct FillPlan(&'static [Run]);
+struct FillPlan {
+    runs: [Run; RUN_COUNT],
+}
 
 impl FillPlan {
-    const fn keeping_last(runs: &'static [Run], keep: usize) -> Option<Self> {
+    const fn keeping_last(runs: [Run; RUN_COUNT], keep: usize) -> Option<Self> {
         let Some(space) = MAP_CELLS.checked_sub(keep) else { return None };
-        if covers(runs, space) { Some(Self(runs)) } else { None }
+        match remaining_cells(&runs, space) {
+            Some(0) => Some(Self { runs }),
+            Some(_) | None => None,
+        }
     }
 }
 
-const fn covers(runs: &[Run], remaining: usize) -> bool {
-    let Some((run, rest)) = runs.split_first() else { return remaining == 0 };
-    match remaining.checked_sub(run.cells) {
-        Some(space) => covers(rest, space),
-        None => false,
-    }
+const fn remaining_cells(runs: &[Run], capacity: usize) -> Option<usize> {
+    let Some((first, rest)) = runs.split_first() else { return Some(capacity) };
+    let Some(space) = capacity.checked_sub(first.cells) else { return None };
+    remaining_cells(rest, space)
 }
 
-const PLAN: FillPlan = FillPlan::keeping_last(&RUNS, 1)
+const PLAN: FillPlan = FillPlan::keeping_last(RUNS, 1)
     .expect("fill all but the last cell");
 ```
 

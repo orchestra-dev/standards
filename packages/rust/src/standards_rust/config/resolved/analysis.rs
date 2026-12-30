@@ -287,10 +287,10 @@ pub(crate) fn inspect(
         .ok_or_else(|| io::Error::other("missing Cargo manifest folder"))?
         .join("Cargo.toml");
     let mut analysis = Analysis::new(tcx, mode, destinations, ours);
+    analysis.tests = crate::fixtures::entries(tcx);
     crate::enums::pairs(&mut analysis);
     if mode == Mode::Inventory {
         analysis.transitions = crate::transitions::constructors(tcx);
-        analysis.tests = crate::fixtures::entries(tcx);
         crate::model::records(&mut analysis);
     }
     crate::wire::declarations(&mut analysis);
@@ -312,6 +312,7 @@ pub(crate) fn inspect(
         traits::body(&mut scan, owner);
         crate::traversal::declaration(&mut scan);
         crate::capacity::constructor(&mut scan);
+        crate::fixtures::required(&mut scan, body.value);
         scan.visit_body(body);
     }
     storage::declarations(&mut analysis);

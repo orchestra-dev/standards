@@ -1,18 +1,51 @@
 id: predicate-name
 language: rust
 severity: error
-message: "this fn returns `bool` under a name that doesn't ask a question"
-note: "Use `is_`, `has_`, `can_`, `should_` or a standard predicate verb such as `contains` or `intersects`. Give a state change a named outcome such as `Changed` or `Unchanged`."
+message: "a Boolean result calls for a question name and read-only inputs"
+note: "Use `is_`, `has_`, `can_`, `should_` or a standard predicate verb such as `contains` or `intersects`. Borrow inputs immutably. For a state change, name the operation and its outcome. Preserve the order of calls."
 metadata:
   topic: naming
+utils:
+  grouped:
+    kind: tuple_type
+    not: { has: { regex: "^,$" } }
+  exclusive-reference:
+    kind: reference_type
+    has: { kind: mutable_specifier }
+  exclusive:
+    any:
+      - kind: self_parameter
+        all:
+          - has: { regex: '^&$' }
+          - has: { kind: mutable_specifier }
+      - kind: parameter
+        has:
+          field: type
+          any:
+            - matches: exclusive-reference
+            - all:
+                - matches: grouped
+                - has:
+                    stopBy: { not: { matches: grouped } }
+                    matches: exclusive-reference
 rule:
   any:
     - kind: function_item
     - kind: function_signature_item
-  has: { field: return_type, regex: ^bool$ }
+  has:
+    field: return_type
+    any:
+      - matches: bool-scalar
+      - all:
+          - matches: grouped
+          - has:
+              stopBy: { not: { matches: grouped } }
+              matches: bool-scalar
   not:
     any:
-      - has: { field: name, regex: ^(is|has|can|should|contains|intersects|starts_with|ends_with|any|all|eq|matches)(_|$) }
+      - all:
+          - has: { field: name, regex: ^(is|has|can|should|contains|intersects|starts_with|ends_with|any|all|eq|matches)(_|$) }
+          - not: { has: { field: parameters, has: { matches: exclusive } } }
       - inside:
           kind: declaration_list
           inside: { kind: impl_item, has: { field: trait, pattern: $TRAIT } }

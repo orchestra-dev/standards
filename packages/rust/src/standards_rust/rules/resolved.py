@@ -245,6 +245,7 @@ RULES: Final = FrozenOrderedSet[str]((
     "narrow-zip-counter",
     "redundant-option-default",
     "duplicate-fixture-enum",
+    "required-fixture",
     "checked-vector-escape",
     "cloned-wire-vector",
     "zip-pairs-by-position",
