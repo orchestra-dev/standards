@@ -2,9 +2,15 @@ id: break
 language: rust
 severity: error
 message: "This `break` interrupts iteration over a sequence"
-note: "Use an iterator adapter for a sequence. Keep `break` in a polling loop, a state walk or a `while let` that drains a pull source."
+note: "Use an iterator adapter for a sequence. Keep `break` for polling, state walks and streams such as `reader.lines()` that stop when a receiver closes."
 metadata:
   topic: control-flow
 rule:
   kind: break_expression
-  not: { matches: state-loop }
+  not:
+    any:
+      - matches: state-loop
+      - inside:
+          stopBy: { any: [{ kind: for_expression }, { kind: closure_expression }, { kind: function_item }] }
+          kind: for_expression
+          has: { field: value, pattern: $READER.lines() }

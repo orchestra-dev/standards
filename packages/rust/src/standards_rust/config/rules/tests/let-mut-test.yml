@@ -10,6 +10,9 @@ valid:
   - "fn names(hosts: &[Host]) -> Vec<Name> { let mut names: Vec<Name> = hosts.iter().map(Host::name).collect(); names.sort(); names }"
   - "fn rank() { let mut rows: Vec<Row> = input.collect(); rows.sort_by_key(Row::key); }"
   - "fn rank() { let mut rows = Vec::from_iter(input); rows.sort_by(compare); }"
+  - "fn read() { let mut rows = Vec::new(); while let Some(row) = text.read_line(&mut line, rows.len())? { rows.push(row); } }"
+  - "fn read() { let mut line = String::new(); while reader.read_line(&mut line)? != 0 { line.clear(); } }"
+  - "fn read() { let mut line = String::new(); while let Some(row) = log.read_line(&mut reader, &mut line, n)? { save(row); } }"
 invalid:
   - "async fn body(mut reader: Reader) -> Result<Vec<u8>, Lost> { let mut buf = Vec::new(); reader.read_to_end(&mut buf).await.map_err(Lost::Read)?; Ok(buf) }"
   - "fn hits(t: &Type) -> Vec<Hit> { let mut hits = vec![]; hits.push(mark(t)); hits }"
@@ -21,3 +24,5 @@ invalid:
   - "fn queue() -> Queue { let mut queue = std::collections::VecDeque::new(); queue.push_back(Job::First); Queue(queue) }"
   - "fn rank() { let mut rows = input.collect(); others.sort_by_key(Row::key); }"
   - "fn rank() { let mut rows = input.collect(); rows.push(extra); rows.sort(); }"
+  - "fn read() { let mut rows = Vec::new(); while let Some(row) = text.read_line(&mut line, other.len())? { rows.push(row); } }"
+  - "fn read() { let mut line = String::new(); while reader.read_line(&mut other)? != 0 { line.push_str(&other); } }"

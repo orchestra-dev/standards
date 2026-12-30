@@ -6,6 +6,7 @@ valid:
   - "struct Done; fn finish() -> Result<Done, Lost> { Ok(()).map(|_| Done) }"
   - "fn finish(x: X) { match x { X::Stop => (), X::Go => go() } }"
   - "fn clear() { values.map(|_| ()); }"
+  - "#[test] fn units() { let units = Vec::from([()]); }"
 invalid:
   - "enum Done { Now(Signal) } fn finish() -> Done { Done::Now(()) }"
   - "fn finish() -> Signal { let done = (); Signal::from(done) }"
@@ -16,3 +17,4 @@ invalid:
   - "struct Link; impl Link { fn new(done: Signal) -> Self { Self } } fn run() -> Link { Link::new(()) }"
   - "enum Done { Now(Signal) } impl Done { fn now() -> Self { Self::Now(()) } }"
   - "struct Row { phase: () } fn row() -> Row { Row { phase: () } }"
+  - "fn units() { let units = Vec::from([()]); }"

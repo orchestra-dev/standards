@@ -26,8 +26,11 @@ valid:
   - "const fn table(rows: &'static [Row]) -> Table { Table(rows) }"
   - "fn table() -> &'static [Row] { TABLE }"
   - "impl<'a> View<'a> { fn new(rows: Rows<'a>) -> Self { Self { rows } } }"
+  - "fn labels(names: &'static [&'static str]) -> Report { Report { names } }"
+  - "impl<'a, T> View<'a, T> { fn finish(self) -> Turn<'a, T> { self.turn } }"
 invalid:
   - "fn show<'_name>(f: &mut fmt::Formatter<'_name>) -> fmt::Result { f.write_str(\"guard\") }"
   - "fn first<'a>(name: &'a str) -> &'a str { name }"
   - "fn keep(bytes: &'static [u8]) -> Packet { Packet::from(bytes) }"
   - "impl X { fn view<'a>(&'a self, other: &View) -> &'a Row { &self.row } }"
+  - "impl<'a, T> View<'a, T> { fn finish(self) -> Turn<'static, T> { load() } }"

@@ -12,6 +12,7 @@ valid:
   - "fn first(hosts: &[Host]) -> Option<&Host> { hosts.iter().find(|host| host.is_live()) }"
   - "const SOUND_3_QUEUE_END: u32 = 0;"
   - "const NMI_FRAME_COUNTER_INCLUDING_LAG: Word = Word { name: \"NMI_FRAME_COUNTER_INCLUDING_LAG\" };"
+  - "#[derive(Deserialize)] enum Rule { ActivateTheFirstRoom }"
 invalid:
   - "fn read_retry_delay_ms(attempt: Attempt) -> u64 { attempt.delay() }"
   - "struct RetryDelayMillisValue { value: u64 }"
@@ -27,3 +28,5 @@ invalid:
   - "trait Visit { fn visit_impl_item_fn(&mut self, item: &ImplItemFn); }"
   - "fn isTheLastOne(hosts: &[Host]) -> Host { hosts.last() }"
   - "const SOUND_3_QUEUE_END_LIMIT: u32 = 0;"
+  - "enum Rule { ActivateTheFirstRoom }"
+  - "#[derive(Deserialize)] enum Rules { ActivateTheFirstRoom, None }"

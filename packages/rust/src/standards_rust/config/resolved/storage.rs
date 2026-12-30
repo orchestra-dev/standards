@@ -69,11 +69,13 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
             rustc_hir::FnRetTy::Return(ty) => Some(ty),
             rustc_hir::FnRetTy::DefaultReturn(_) => None,
         };
-        for (ty, _) in decl
+        let positions = decl
             .inputs
             .iter()
             .chain(output)
-            .zip(declaration.inputs_and_output)
+            .zip(declaration.inputs_and_output);
+        for (ty, _) in positions
+            .clone()
             .filter(|(_, value)| crate::map_entries::contains_tuple(*value))
         {
             analysis.record(
@@ -81,6 +83,10 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
                 "trait-tuple",
                 "The trait specifies this signature".into(),
             );
+        }
+        for (ty, _) in positions.filter(|(_, value)| value.is_bool()
+                || matches!(value.kind(), ty::Ref(_, inner, _) if inner.is_str())) {
+            analysis.record((id, ty.span), "trait-scalar", "The library specifies this scalar".into());
         }
     }
     if analysis.mode == Mode::Inventory {

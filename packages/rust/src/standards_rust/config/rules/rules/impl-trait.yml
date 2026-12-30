@@ -2,7 +2,7 @@ id: impl-trait
 language: rust
 severity: error
 message: "This workspace trait hides an operation that can live on the implementing type"
-note: "Keep standard and dependency traits, extension methods on library types and workspace traits with several implementations, including test doubles. Prefer an inherent method for a single local implementation."
+note: "Keep library contracts, extension methods, blanket implementations that group bounds and workspace traits with several implementations. Prefer an inherent method for one local implementation."
 metadata:
   topic: types
 rule:

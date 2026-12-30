@@ -23,7 +23,11 @@ rule:
                   field: body
                   has:
                     kind: function_item
-                    has: { field: parameters, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+                    any:
+                      - has: { field: parameters, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
+                      - all:
+                          - has: { field: parameters, has: { kind: self_parameter, regex: '^(mut\s+)?self$' } }
+                          - has: { field: return_type, has: { kind: lifetime, pattern: $LIFE, stopBy: end } }
         - inside:
             kind: type_item
             stopBy: { kind: block }

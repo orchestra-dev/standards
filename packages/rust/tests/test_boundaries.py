@@ -114,7 +114,6 @@ fn comparisons(a: &[u8], b: &[u8]) {
         ("construct-expr-index", 4),
         ("zip-pairs-by-position", 9),
         ("zip-pairs-by-position", 10),
-        ("zip-pairs-by-position", 12),
         ("zip-pairs-by-position", 14),
         ("zip-pairs-by-position", 16),
         ("zip-pairs-by-position", 19),

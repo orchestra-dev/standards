@@ -1,0 +1,15 @@
+id: callback-alias
+language: rust
+rule:
+  kind: type_item
+  all:
+    - has:
+        kind: type_parameters
+        has: { kind: lifetime_parameter, has: { kind: lifetime, pattern: $LIFE } }
+        not: { has: { any: [{ kind: type_parameter }, { kind: const_parameter }] } }
+    - has:
+        field: type
+        kind: bounded_type
+        all:
+          - has: { kind: dynamic_type, regex: '^dyn\s+((std|core)::ops::)?Fn(Mut|Once)?\s*\(' }
+          - has: { kind: lifetime, pattern: $LIFE }

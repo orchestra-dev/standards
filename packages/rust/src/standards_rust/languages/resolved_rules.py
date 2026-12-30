@@ -65,7 +65,9 @@ EXACT_PROOF: Final = FrozenOrderedDict.of({
 })
 
 COVERING_PROOFS: Final = FrozenOrderedDict.of({
-    "impl-trait-arg": ("shared-bound",),
+    "impl-trait-arg": ("shared-bound", "library-input"),
+    "static-str": ("trait-scalar",),
+    "bool-position": ("trait-scalar",),
     "construct-generics-assoc-binding": ("shared-bound",),
     "serde-keys": ("checked-serde",),
     "tuple-ours": ("tuple-arguments", "trait-tuple"),
@@ -172,7 +174,7 @@ def kept_syntax(
             return False
         case "construct-macro":
             required = (
-                ("test-trait-body",)
+                ("test-trait-body", "test-stub")
                 if match.macro in {"panic", "core::panic", "std::panic"}
                 and RUST_CODE.side(match.path) == "tests"
                 else ()

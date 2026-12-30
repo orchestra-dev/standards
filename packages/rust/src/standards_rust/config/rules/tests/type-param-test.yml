@@ -13,7 +13,10 @@ valid:
   - "impl<T: Clone> Tagged<T> { fn copied(&self) -> T { self.value.clone() } }"
   - "const fn hold<T: Copy>(x: T) -> T { x }"
   - "fn read<T: DeserializeOwned>(b: &[u8]) -> T { read(b) }"
+  - "struct Row; pub struct Rows<T = Row>(Vec<T>);"
 invalid:
   - "struct Tagged<T = u8> { value: T }"
   - "trait Show {} fn show<T: Show>(v: T) {}"
   - "trait Show {} fn show<T: Clone + Show>(v: T) {}"
+  - "struct Row; struct Rows<T = Row>(Vec<T>);"
+  - "pub struct Rows<T = u8>(Vec<T>);"

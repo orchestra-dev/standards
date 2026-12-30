@@ -26,6 +26,8 @@ valid:
   - "fn test() { assert!((lo..hi).contains(&x), \"in range\"); }"
   - "#[cfg(test)] impl Turn for Fake { fn turn(&self) { panic!(\"unexpected\") } }"
   - "fn test() { assert!(a >= b, \"bound\"); }"
+  - "#[test] fn units() { let units = vec![()]; }"
+  - "#[test] fn drops() { std::panic::catch_unwind(move || { panic!(\"original\"); }); }"
 invalid:
   - 'const fn panic_instead_of_error() -> Code { panic!("missing code") }'
   - "fn view() -> Element { rsx! { div {} } }"
@@ -38,3 +40,6 @@ invalid:
   - "fn run() { assert!(x < y); }"
   - "fn test() { assert!(rows.contains(&x), \"found\"); }"
   - "impl Turn for Game { fn turn(&self) { panic!(\"unexpected\") } }"
+  - "fn run() { std::panic::catch_unwind(|| panic!(\"boom\")); }"
+  - "#[test] fn panics() { run(|| panic!(\"boom\")); }"
+  - "#[test] fn units() { let units = vec![compute()]; }"

@@ -2,7 +2,7 @@ id: bool-literal
 language: rust
 severity: error
 message: "`true` or `false` stands here as a bare flag"
-note: "Name stored states and choices in your own API. Use Boolean literals for predicate arms, constant callbacks, trait results, test inputs and Boolean parameters required by a library."
+note: "Name stored states and choices in your own API. Keep direct predicate answers and guards, constant callbacks, trait results, test inputs and Boolean parameters required by a library."
 metadata:
   topic: naming
 rule:
@@ -10,6 +10,13 @@ rule:
   not:
     any:
       - matches: in-test
+      - inside: { kind: let_declaration, field: pattern, has: { field: alternative, kind: block } }
+      - inside:
+          kind: return_expression
+          inside:
+            stopBy: { any: [{ kind: function_item }, { kind: closure_expression }] }
+            kind: function_item
+            has: { field: return_type, regex: ^bool$ }
       - inside: { kind: match_arm, field: value }
       - inside:
           kind: closure_expression

@@ -230,7 +230,15 @@ fn projection<'tcx>(
     };
     let call = body.call(collect)?;
     let adapter = iterator(body, &body.call(map)?)?;
-    if call.receiver?.hir_id != map.hir_id
+    let receiver = call.receiver?;
+    let extend = matches!(call.args, [input] if input.hir_id == map.hir_id)
+        && tcx.trait_of_assoc(call.def).is_some_and(|id| {
+            !id.is_local()
+                && tcx.crate_name(id.krate).as_str() == "core"
+                && tcx.item_name(id).as_str() == "Extend"
+        })
+        && tcx.item_name(call.def).as_str() == "extend";
+    if (!extend && receiver.hir_id != map.hir_id)
         || !matches!(adapter.as_str(), "map" | "filter_map")
         || pair.span.from_expansion()
         || body.analysis.has_macro(expr.span)
@@ -238,10 +246,19 @@ fn projection<'tcx>(
     {
         return None;
     }
-    let ty = body.ty(collect);
-    match iterator(body, &call)?.as_str() {
+    let ty = if extend {
+        body.ty(receiver).peel_refs()
+    } else {
+        body.ty(collect)
+    };
+    let operation = if extend {
+        tcx.item_name(call.def)
+    } else {
+        iterator(body, &call)?
+    };
+    match operation.as_str() {
         "unzip" => (),
-        "collect" => {
+        "collect" | "extend" => {
             let target = collection(tcx, ty, sym::Result)
                 .or_else(|| collection(tcx, ty, sym::Option))
                 .map_or(ty, |args| args.type_at(0));

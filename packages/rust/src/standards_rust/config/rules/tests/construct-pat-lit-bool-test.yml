@@ -3,8 +3,10 @@ valid:
   - "fn light(state: State) -> Light { match state { State::On => Light::Bright, State::Off => Light::Dark } }"
   - "fn same(value: Flag) -> Check { match value { flag if flag == true => Check::Yes, _ => Check::No } }"
   - "fn open() -> Gate { Gate::new(true) }"
+  - "fn load() -> Option<Row> { let true = input.ready() else { return None; }; input.read() }"
 invalid:
   - "fn light(on: bool) -> Light { match on { true => Light::Bright, false => Light::Dark } }"
   - "fn light(state: Option<bool>) -> Light { match state { Some(true) => Light::Bright, _ => Light::Dark } }"
   - "fn light(pair: (bool, u8)) -> Light { match pair { (false, 1) => Light::Dark, _ => Light::Bright } }"
   - "fn light(lamp: Lamp) -> Light { match lamp { Lamp { on: true } => Light::Bright, _ => Light::Dark } }"
+  - "fn run() { if let true = input.ready() { process(input); } }"

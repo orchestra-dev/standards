@@ -2,9 +2,14 @@ id: construct-pat-lit-bool
 language: rust
 severity: error
 message: "a `true` or `false` pattern, which matches a flag where an enum would name the states"
-note: "match on an enum of ours that names the two states"
+note: "Match named enum variants for stored choices. Use a Boolean pattern for an immediate `let ... else` guard."
 metadata:
   topic: control-flow
 rule:
   kind: boolean_literal
   matches: in-pattern
+  not:
+    inside:
+      kind: let_declaration
+      field: pattern
+      has: { field: alternative, kind: block }

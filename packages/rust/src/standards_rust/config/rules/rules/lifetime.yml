@@ -20,6 +20,8 @@ rule:
       - inside: { stopBy: end, matches: trait-impl }
       - matches: static-str
       - regex: "^'static$"
+        inside: { kind: reference_type, has: { field: type, regex: '^\[\s*&\s*''static\s+str\s*\]$' } }
+      - regex: "^'static$"
         inside:
           stopBy: { kind: block }
           any:

@@ -69,9 +69,19 @@ fn observe<'tcx>(analysis: &mut Analysis<'tcx>, value: Ty<'tcx>) {
 }
 
 fn declaration<'tcx>(analysis: &mut Analysis<'tcx>, value: Ty<'tcx>) {
-    for arg in value.walk() {
-        if let Some(ty) = arg.as_type() {
-            observe(analysis, ty);
+    for ty in value.walk().filter_map(ty::GenericArg::as_type) {
+        observe(analysis, ty);
+        let ty::Adt(adt, args) = *ty.kind() else {
+            continue;
+        };
+        if analysis.external(adt.did())
+            || !args.types().any(|arg| key(arg.peel_refs()).is_some())
+        {
+            continue;
+        }
+        for field in adt.all_fields() {
+            let field_type = field.ty(analysis.tcx, args).skip_norm_wip();
+            observe(analysis, field_type);
         }
     }
 }
@@ -195,12 +205,16 @@ pub(crate) fn finish(analysis: &mut Analysis<'_>) {
         };
         let def = id.to_def_id();
         let eligible = key(ty).is_some() && comparison.complete();
-        if let ty::Adt(adt, args) = ty.kind() {
-            let fields = adt
-                .all_fields()
-                .filter_map(|field| key(field.ty(tcx, *args).skip_norm_wip()));
-            analysis.ordered.keys.extend(fields.map(AdtDef::did));
-        }
+        let ty::Adt(adt, args) = ty.kind() else {
+            continue;
+        };
+        let fields = adt.all_fields().filter_map(|field| {
+            let value = field.ty(tcx, *args).skip_norm_wip();
+            let inner = collection(tcx, value, sym::Option)
+                .map_or(value, |options| options.type_at(0));
+            key(inner)
+        });
+        analysis.ordered.keys.extend(fields.map(AdtDef::did));
         let evidence = if eligible {
             Declaration::of(analysis, def)
         } else {

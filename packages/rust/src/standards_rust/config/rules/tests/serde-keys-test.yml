@@ -18,6 +18,9 @@ valid:
   - "struct Bytes(#[serde(with = \"serde_big_array::BigArray\")] pub [u8; 256]);"
   - "struct Extra { #[serde(with = \"serde_big_array\")] bytes: [u8; 64] }"
   - "#[serde(try_from = \"[i16; 4]\", into = \"[i16; 4]\")] struct Bounds([i16; 4]);"
+  - "struct Row { #[serde(serialize_with = \"encode\")] item: Option<Item> }"
+  - "#[serde(bound = \"\")] struct Rows<F: Family>(Vec<F::Row>);"
+  - "#[serde(bound = \"\")] enum Row<F: Family> { Show(F::Show) }"
 invalid:
   - '#[derive(Deserialize)] #[serde(deny_unknown_fields, flatten)] struct File { count: usize }'
   - "#[derive(Serialize, Deserialize)] struct Flattened { #[serde(flatten)] value: Inner }"
@@ -32,3 +35,8 @@ invalid:
   - "struct Row { #[serde(with = \"BigArray\")] bytes: [u8; 32] }"
   - "struct Row { #[serde(with = \"BigArray\")] bytes: Vec<u8> }"
   - "#[serde(try_from = \"[i16]\")] struct Bounds([i16; 4]);"
+  - "struct Row { #[serde(serialize_with = \"encode\")] item: Item }"
+  - "struct Row { #[serde(serialize_with = \"encode\", flatten)] item: Option<Item> }"
+  - "#[serde(bound = \"\")] struct Rows<T>(Vec<T>);"
+  - "#[serde(bound = \"\", flatten)] struct Rows<F: Family>(Vec<F::Row>);"
+  - "struct Rows<F: Family> { #[serde(bound = \"\")] x: F::Row }"

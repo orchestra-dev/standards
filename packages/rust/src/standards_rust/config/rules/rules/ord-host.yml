@@ -2,7 +2,7 @@ id: ord-host
 language: rust
 severity: error
 message: "this order needs a newtype or a proven ordered collection key"
-note: "Derive order for newtypes and for keys used in ordered collections across workspace and test targets. Preserve ordering required by a containing derive. Keep enum priority and numeric identity independent of declaration order."
+note: "Derive order for newtypes and for ordered keys, including keys in generic wrappers. Preserve ordering required by a containing derive. Keep enum priority and numeric identity independent of declaration order."
 metadata:
   topic: types
 utils:

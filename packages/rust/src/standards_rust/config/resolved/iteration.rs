@@ -80,6 +80,16 @@ fn discarded_error<'tcx>(
         && integer_conversion(body, result.first()?).is_some()
     {
         Some(Loss::Integer)
+    } else if method.as_str() == "filter_map"
+        && let Some(conversion) = body.call(result.first()?)
+        && let Some(owner) = tcx.trait_of_assoc(conversion.def)
+        && tcx.is_diagnostic_item(sym::TryFrom, owner)
+        && let ty::Adt(_, args) = body.ty(result.first()?).kind()
+        && let ty::Adt(output, _) = args.type_at(0).kind()
+        && !body.analysis.external(output.did())
+        && matches!(body.ty(conversion.first()?).kind(), ty::Adt(input, _) if !body.analysis.external(input.did()))
+    {
+        None
     } else {
         Some(Loss::Failure)
     }
