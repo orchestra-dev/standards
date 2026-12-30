@@ -15,6 +15,7 @@ valid:
   - "fn load<'a>(rows: impl IntoIterator<Item = &'a Row>) {}"
   - "type Table<'a> = Rows<'a>;"
   - "impl<'a> View<'a> { fn new(rows: Rows<'a>) -> Self { Self { rows } } }"
+  - "impl<'a, T> View<'a, T> { fn finish(self) -> Turn<'a, T> { self.turn } }"
 invalid:
   - "fn first<'a>(name: &'a str) -> &'a str { name }"
   - "impl<'a> View<'a> { fn bytes(&self) -> &'a [u8] { self.bytes } }"
@@ -23,3 +24,4 @@ invalid:
   - "impl X { fn view<'a>(&'a self, other: &View) -> &'a Row { &self.row } }"
   - "struct Empty<'a> { id: usize }"
   - "fn read<'a, 'de, D: Deserializer<'de>>(input: D, spare: &'a Row) {}"
+  - "impl<'a, T> View<'a, T> { fn finish(self) -> Turn<'static, T> { load() } }"

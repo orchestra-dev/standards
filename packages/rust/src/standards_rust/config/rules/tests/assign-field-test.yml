@@ -24,6 +24,7 @@ valid:
   - "fn fill() { for ((slot, &a), &b) in rows.iter_mut().zip(left).zip(right) { *slot = a + b; } }"
   - "const fn advance(mut rows: &[Row]) { while let [row, rest @ ..] = rows { rows = rest; } }"
   - "const fn fill() { match (a, rows) { (x, [slot, rest @ ..]) => { *slot = x; }, _ => {} } }"
+  - "fn set() { let slot = pos.and_then(|p| self.rows.get_mut(p.y)?.get_mut(p.x)); if let Some(cell) = slot { *cell = value; } }"
 invalid:
   - "impl Log { fn head(&self, seen: Seen) { seen.seq = self.head; } }"
   - "fn reset(mut n: u64) -> u64 { n = 0; n }"
@@ -38,3 +39,4 @@ invalid:
   - "fn put(x: &mut u8) { if let Some(slot) = rows.first_mut() { *x = 1; } }"
   - "fn put(x: &mut u8) { *x = 1; let x = rows.first_mut()?; }"
   - "fn put() { for (a,b) in rows.iter_mut().zip(others) { *b = 1; } }"
+  - "fn set() { let slot = rows.get_mut(n); if let Some(cell) = other { *cell = value; } }"

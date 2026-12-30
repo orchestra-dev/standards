@@ -449,3 +449,27 @@ fn catalogue() -> Map<Cue, Clip> {
     )
     assert accepted(missing, one, two) == 0
     assert accepted(repeated, one, two) == 0
+
+
+def test_order_follows_the_key_parameter_through_wrappers(
+    tmp_path: Path,
+) -> None:
+    assert map_findings(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "Cargo.toml": MANIFEST,
+            "src/lib.rs": """use std::collections::BTreeMap;
+struct Table<K, V> { rows: BTreeMap<K, V> }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Place<const LIMIT: usize> { at: usize }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Value { One, Two }
+struct Rows { data: Table<Place<5>, Value> }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Group { One, Two }
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Slot { key: Option<Group> }
+struct Board { slots: Table<Slot, u8> }
+""",
+        }),
+    ) == ("src/lib.rs:5: ord-host",)

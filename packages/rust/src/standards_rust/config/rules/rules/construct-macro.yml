@@ -2,7 +2,7 @@ id: construct-macro
 language: rust
 severity: error
 message: "This macro hides computation outside a supported Rust idiom"
-note: "Use workspace macros for types and implementations. Use `assert_eq!` or `assert_ne!` in tests. Give `assert!` a message for ordered bounds, range membership or a comparison that must omit sensitive values. A test double can panic on an unexpected call."
+note: "Use workspace macros for types and implementations. Use comparison assertions in tests. Keep a message on ordered or sensitive assertions. Tests can exercise unit vectors, panicking doubles and unwinding inside `catch_unwind`."
 metadata:
   topic: functions
 rule:
@@ -27,6 +27,20 @@ rule:
                             not: { follows: { regex: '^,$', stopBy: end } }
                             precedes: { regex: '^\.$', precedes: { regex: '^contains$', precedes: { kind: token_tree } } }
                     - has: { regex: '^,$', precedes: { any: [{ kind: string_literal }, { kind: raw_string_literal }] } }
+      - all:
+          - matches: in-test
+          - any:
+              - has: { field: macro, regex: '^((std|alloc)::)?vec$' }
+                regex: '!\s*\[\s*\(\s*\)\s*,?\s*\]$'
+              - has: { field: macro, regex: '^((std|core)::)?panic$' }
+                inside:
+                  stopBy: { kind: closure_expression }
+                  kind: closure_expression
+                  inside:
+                    kind: arguments
+                    inside:
+                      kind: call_expression
+                      has: { field: function, regex: '^((::)?std::panic::)?catch_unwind$' }
       - all:
           - has: { field: macro, regex: '^((std|core)::)?panic$' }
           - inside:

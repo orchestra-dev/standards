@@ -123,7 +123,20 @@ utils:
                   kind: let_condition
                   all:
                     - has: { field: pattern, kind: tuple_struct_pattern, has: { nthChild: 2, pattern: $SLOT }, regex: "^Some\\(" }
-                    - has: { field: value, matches: checked-slot }
+                    - has:
+                        field: value
+                        any:
+                          - matches: checked-slot
+                          - kind: identifier
+                            pattern: $DEST
+                            inside:
+                              kind: expression_statement
+                              stopBy: end
+                              follows:
+                                kind: let_declaration
+                                all:
+                                  - has: { field: pattern, pattern: $DEST }
+                                  - has: { field: value, matches: checked-slot }
             - follows:
                 stopBy: end
                 kind: let_declaration

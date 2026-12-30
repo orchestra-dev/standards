@@ -12,6 +12,8 @@ valid:
   - "impl Encoder for Input { fn is_human_readable(&self) -> bool { false } }"
   - "#[test] fn inputs() { check(true); }"
   - "fn check() { let keep = |_: &Row| true; }"
+  - "fn is_ready() -> bool { let Some(x) = read() else { return false; }; x.ready() }"
+  - "fn read() -> Option<Row> { let true = available() else { return None; }; load() }"
 invalid:
   - "const HAS_STATE: fn() -> bool = || false;"
   - "const STATE: State = State::from_flag(true);"
@@ -25,3 +27,4 @@ invalid:
   - "fn idle() -> Watch { Watch::new(watch::channel(false)) }"
   - "fn test() { let live = false; }"
   - "fn test() { let keep = |row| send(row, true); }"
+  - "fn run() -> bool { if done() { return send(false); } check() }"

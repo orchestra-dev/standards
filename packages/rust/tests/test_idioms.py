@@ -386,3 +386,195 @@ impl Iterator for Data {
         ("bool-literal", 10),
         ("bool-literal", 11),
     )
+
+
+def test_library_contracts_and_blanket_bounds_preserve_local_choices(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""use std::{fmt::Debug, io::Write as Sink};
+trait Row: Clone + Debug {}
+impl<T: Clone + Debug> Row for T {}
+fn view<T: Row>(row: T) {}
+fn borrowed(row: &impl Row) {}
+fn log(sink: &mut impl Sink, value: &impl Debug, names: &[impl AsRef<str>]) {}
+trait Write { fn send(&self); }
+struct Device;
+impl Write for Device { fn send(&self) {} }
+fn local(sink: &impl Write) {}
+struct Label;
+impl From<bool> for Label {
+    fn from(flag: bool) -> Self { Self }
+}
+impl From<&'static str> for Label {
+    fn from(text: &'static str) -> Self { Self }
+}
+impl Label { fn new(flag: bool, text: &'static str) -> Self { Self } }
+trait Read { fn get(&self) -> u8; }
+impl<T: Copy> Read for T { fn get(&self) -> u8 { 1 } }
+fn read<T: Read>(value: T) {}
+""",
+    )
+    result = checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        sorted(
+            (line, rule)
+            for rule, line in sites(result)
+            if rule
+            in {
+                "type-param",
+                "impl-trait",
+                "impl-trait-arg",
+                "static-str",
+                "bool-position",
+            }
+        )
+    ) == (
+        (9, "impl-trait"),
+        (10, "impl-trait-arg"),
+        (12, "bool-position"),
+        (15, "static-str"),
+        (18, "bool-position"),
+        (18, "static-str"),
+        (20, "impl-trait"),
+        (21, "type-param"),
+    )
+
+
+def test_zip_requires_the_same_lengths_on_the_path_to_the_pair(
+    tmp_path: Path,
+) -> None:
+    crate(
+        tmp_path,
+        source="""fn pair(a: &[u8], b: &[u8], c: &[u8], n: usize) -> Option<()> {
+    if a.len() == b.len() {
+        let _ = a.iter().zip(b);
+    } else {
+        let _ = a.iter().zip(b);
+    }
+    if a.len() == c.len() { let _ = a.iter().zip(b); }
+    let x = a.get(..n)?;
+    let y = b.get(..n)?;
+    let _ = x.iter().zip(y);
+    let _ = x.iter().zip(c);
+    let bytes = a.get(..n.checked_mul(2)?)?;
+    let (words, _) = bytes.as_chunks::<2>();
+    let _ = words.iter().zip(y);
+    let (other, _) = bytes.as_chunks::<4>();
+    let _ = other.iter().zip(y);
+    assert_eq!(a.len(), b.len());
+    assert_eq!(a.len(), c.len());
+    let _ = a.iter().zip(b).zip(c);
+    Some(())
+}
+fn changed(mut a: Vec<u8>, b: &[u8]) {
+    assert_eq!(a.len(), b.len());
+    a.pop();
+    let _ = a.iter().zip(b);
+}
+""",
+    )
+    assert FrozenList(
+        line
+        for rule, line in sites(compiler_verdict(tmp_path))
+        if rule == "zip-pairs-by-position"
+    ) == (5, 7, 11, 16, 25)
+
+
+def test_extend_pairs_domain_conversions_and_callback_stubs(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""use std::collections::BTreeMap;
+struct Raw(u8);
+pub struct Row(u8);
+impl TryFrom<Raw> for Row {
+    type Error = ();
+    fn try_from(value: Raw) -> Result<Row, ()> { Ok(Row(value.0)) }
+}
+fn choose(input: Vec<Raw>, map: &mut BTreeMap<u8, Option<u8>>) {
+    let rows = input.into_iter().filter_map(|raw| Row::try_from(raw).ok());
+    map.extend(rows.map(|row| (row.0, None)));
+    let mut pairs = Vec::new();
+    pairs.extend((0..8).map(|n| (n, n)));
+}
+pub struct Items<T = Row> { rows: Vec<T> }
+struct Private<T = Row>(T);
+pub struct Scalar<T = u8>(T);
+fn ordinary(_: Raw) -> Row { panic!("unexpected") }
+""",
+    )
+    tests = project / "tests"
+    tests.mkdir()
+    _ = (tests / "callbacks.rs").write_text(
+        """fn rejected(_: &[u8]) -> Option<u8> { panic!("unexpected callback") }
+fn action(value: u8) -> u8 { panic!("unexpected {value}") }
+"""
+    )
+    result = checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert FrozenList(
+        sorted(
+            (str(row.path), row.line, row.rule)
+            for row in result.findings
+            if row.rule
+            in {
+                "tuple-ours",
+                "type-param",
+                "iterator-result-loss",
+                "construct-macro",
+            }
+        )
+    ) == (
+        ("src/lib.rs", 12, "tuple-ours"),
+        ("src/lib.rs", 15, "type-param"),
+        ("src/lib.rs", 16, "type-param"),
+        ("src/lib.rs", 17, "construct-macro"),
+        ("tests/callbacks.rs", 2, "construct-macro"),
+    )
+
+
+def test_zip_accepts_bounded_reads_and_predicates_using_both_sides(
+    tmp_path: Path,
+) -> None:
+    crate(
+        tmp_path,
+        source="""fn read(a: &[u8], b: &[u8], c: &[u8], n: usize, start: usize,
+        cursor: &mut std::slice::Iter<'_, u8>) -> Option<()> {
+    let _ = a.iter().zip(&mut *cursor);
+    let values: Vec<u8> = cursor.take(a.len()).copied().collect();
+    let _ = a.iter().zip(values);
+    let _ = a.iter().zip(b.iter().take(c.len()));
+    let padded = b.iter().chain(std::iter::repeat(&0));
+    let _ = padded.zip(a);
+    let _ = b.iter().chain(std::iter::once(&0)).zip(a);
+    let size = n.checked_mul(2)?;
+    let bytes = Some(a).and_then(|s| s.get(..size))?;
+    let (chunks, _) = bytes.as_chunks::<2>();
+    let marks = Some(b).and_then(|s| s.get(..n))?;
+    let _ = chunks.iter().zip(marks);
+    let span = start..start.checked_add(c.len())?;
+    let x = a.get(span.clone())?;
+    let y = b.get(span)?;
+    let _ = x.iter().zip(y).zip(c);
+    let _ = x.iter().zip(a);
+    let _ = a.iter().zip(b).all(|(x, y)| x.eq(y));
+    let _ = a.iter().zip(b).enumerate().all(|(i, (&x, y))| i == 0 && x == *y);
+    let _ = a.iter().zip(b).enumerate().all(|(i, (x, _))| i == usize::from(*x));
+    let _ = a.iter().zip(b).all(|(x, _y)| x.eq(&0));
+    Some(())
+}
+""",
+    )
+    assert FrozenList(
+        line
+        for rule, line in sites(compiler_verdict(tmp_path))
+        if rule == "zip-pairs-by-position"
+    ) == (6, 9, 19, 22, 23)

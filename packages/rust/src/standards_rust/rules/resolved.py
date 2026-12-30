@@ -53,7 +53,10 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     "shared-bound",
     "api-boolean",
     "trait-tuple",
+    "library-input",
+    "trait-scalar",
     "test-trait-body",
+    "test-stub",
     "const-widening",
 ))
 
@@ -187,7 +190,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
     RuleId("iterator-result-loss"): Guided(
-        note="Keep failure distinct from absence. Collect into a Result, propagate each error with `?` or explicitly match the errors a search may skip. Stop at the first match or error in input order.",
+        note="Preserve failures with `?` or collect into a Result. When searching among domain values, `filter_map` can skip conversions rejected by `TryFrom`. Keep integer conversion errors visible.",
         topic=Topic.ERRORS,
     ),
     RuleId("fold-accumulator"): Guided(

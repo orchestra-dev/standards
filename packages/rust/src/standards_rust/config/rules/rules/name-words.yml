@@ -52,6 +52,18 @@ rule:
           - kind: enum_item
           - kind: union_item
           - kind: enum_variant
+            not:
+              inside:
+                kind: enum_variant_list
+                all:
+                  - not: { has: { nthChild: { position: 2, ofRule: { kind: enum_variant } } } }
+                  - not: { has: { kind: attribute_item, regex: '\brename\b' } }
+                  - inside:
+                      kind: enum_item
+                      follows:
+                        stopBy: { not: { kind: attribute_item } }
+                        kind: attribute_item
+                        regex: '^#\[derive\([^)]*\bDeserialize\b'
           - kind: field_declaration
           - kind: trait_item
           - kind: type_item

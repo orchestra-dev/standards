@@ -152,12 +152,34 @@ fn parameter_bounds(
         let Some(generics) = tcx.hir_node_by_def_id(owner).generics() else {
             continue;
         };
-        let local = generics
+        let traits = generics
             .bounds_for_param(id)
             .flat_map(|bound| bound.bounds)
             .filter_map(|bound| {
                 Some((bound.span(), bound.trait_ref()?.trait_def_id()?))
             })
+            .collect::<Vec<_>>();
+        let library_input = |&(_, bound)| {
+            analysis.external(bound)
+                && (matches!(
+                    tcx.get_diagnostic_name(bound)
+                        .as_ref()
+                        .map(rustc_span::Symbol::as_str),
+                    Some("IoWrite" | "FmtWrite" | "Debug" | "AsRef" | "Borrow")
+                ) || matches!(
+                    tcx.def_path_str(bound).as_str(),
+                    "winnow::Parser" | "winnow::parser::Parser"
+                ))
+        };
+        if synthetic && !traits.is_empty() && traits.iter().all(library_input) {
+            analysis.record(
+                (owner, param.span),
+                "library-input",
+                "The argument implements a library contract".into(),
+            );
+        }
+        let local = traits
+            .into_iter()
             .filter(|&(_, bound)| ours(bound))
             .collect::<Vec<_>>();
         let subjects = local
@@ -175,7 +197,11 @@ fn parameter_bounds(
             );
             analysis.relate(span, "trait-input", &[trait_id]);
         }
-        if default.is_some() {
+        let public_record_default = default.is_some()
+            && tcx.def_kind(owner) == DefKind::Struct
+            && tcx.visibility(owner).is_public()
+            && matches!(tcx.type_of(id).instantiate_identity().skip_norm_wip().kind(), ty::Adt(adt, _) if adt.did().is_local());
+        if default.is_some() && !public_record_default {
             analysis.record(
                 (owner, param.span),
                 "type-param",
@@ -265,6 +291,27 @@ fn implementations(
         tcx.iter_local_def_id().filter_map(workspace_impl)
     {
         let trait_id = reference.def_id;
+        if matches!(reference.self_ty().kind(), ty::Param(_))
+            && tcx.associated_item_def_ids(trait_id).is_empty()
+            && tcx
+                .explicit_implied_clauses_of(trait_id)
+                .skip_binder()
+                .iter()
+                .filter_map(|(clause, _)| clause.as_trait_clause())
+                .any(|bound| {
+                    let parent = bound.skip_binder().trait_ref;
+                    parent.self_ty().is_param(0) && parent.def_id != trait_id
+                })
+        {
+            let _ = bounds.insert(trait_id);
+            analysis.record(
+                (id, span),
+                "blanket-bound",
+                "This blanket implementation groups trait bounds".into(),
+            );
+            analysis.relate(span, "blanket-bound", &[trait_id]);
+            continue;
+        }
         if let ty::Adt(adt, _) = reference.self_ty().kind()
             && !ours(adt.did())
             && tcx
@@ -310,6 +357,25 @@ fn implementations(
 pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
     let tcx = body.analysis.tcx;
     let def_id = owner.to_def_id();
+    if tcx.sess.opts.test
+        && tcx.def_kind(def_id) == DefKind::Fn
+        && !tcx.def_span(owner).from_expansion()
+        && let function = tcx.hir_body_owned_by(owner)
+        && !function.params.is_empty()
+        && function
+            .params
+            .iter()
+            .all(|param| matches!(param.pat.kind, rustc_hir::PatKind::Wild))
+        && let value = function.value.peel_blocks()
+        && value.span.from_expansion()
+        && body.ty(value).is_never()
+    {
+        body.record(
+            value.span,
+            "test-stub",
+            "A test callback rejects every invocation".into(),
+        );
+    }
     if tcx.def_kind(def_id) != DefKind::AssocFn {
         return;
     }

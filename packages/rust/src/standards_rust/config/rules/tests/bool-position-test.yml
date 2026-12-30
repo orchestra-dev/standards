@@ -8,6 +8,7 @@ valid:
   - "const fn holds_values() -> (core::primitive::bool) { Self::ENDS.is_some() }"
   - "fn route() { let same = |left: Tile| -> bool { left.is_ready() }; let ready = same(tile); if ready {} match (a.is_ready(), b.is_ready()) { _ => {} } }"
   - '#[derive(Serialize, Deserialize)] #[serde(rename_all = "snake_case")] enum SpriteClip { Wraps, LeavesOut(SpriteSpan), Parks, Sinks, SinksWithColumnCarry }'
+  - "#[test] fn refuses() { assert_eq!(decode::<bool>(&raw), Err(Error::Boolean)); }"
 invalid:
   - "const CLOSED: bool = false;"
   - "impl Flags { const ON: bool = true; }"
@@ -32,3 +33,4 @@ invalid:
   - "fn watch_live(live: watch::Receiver<bool>) -> Watcher { Watcher::new(live) }"
   - "fn ready(a: Seq, b: Seq) { let same: bool = a.is_after(b); }"
   - "#[derive(Debug)] struct Flags { #[serde(default)] all: bool }"
+  - "#[test] fn stores() { let x: bool = true; }"

@@ -64,6 +64,14 @@ rule:
   kind: unit_expression
   not:
     any:
+      - matches: in-test
+        inside:
+          kind: array_expression
+          inside:
+            kind: arguments
+            inside:
+              kind: call_expression
+              has: { field: function, regex: '^Vec::from$' }
       - inside: { kind: match_arm, field: value }
       - inside: { kind: closure_expression, field: body }
       - inside:

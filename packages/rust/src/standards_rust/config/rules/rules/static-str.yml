@@ -2,10 +2,25 @@ id: static-str
 language: rust
 severity: error
 message: "This static string carries a value outside a literal label or table"
-note: "Keep literal names as `&'static str` and preserve table labels. Give each failure a named error variant. Borrow runtime text from the caller."
+note: "Keep literal labels in slices, vectors, named errors and tables. Preserve library signatures. Borrow runtime text from the caller and give each failure a named variant."
 metadata:
   topic: text
 utils:
+  registry:
+    kind: struct_item
+    has:
+      field: body
+      has:
+        kind: field_declaration
+        has:
+          field: type
+          kind: reference_type
+          all:
+            - has: { kind: lifetime, regex: ^'static$ }
+            - has:
+                field: type
+                kind: array_type
+                has: { field: element, kind: generic_type, has: { field: type, pattern: $ROW } }
   table-of-rows:
     kind: const_item
     has:
@@ -37,6 +52,64 @@ rule:
     - has: { field: type, regex: ^str$ }
   not:
     any:
+      - inside:
+          kind: field_declaration
+          field: type
+          inside:
+            stopBy: end
+            kind: enum_variant
+            follows:
+              stopBy: { not: { kind: attribute_item } }
+              kind: attribute_item
+              regex: '^#\[error\('
+      - inside:
+          kind: field_declaration
+          field: type
+          has: { field: name, regex: '^(name|label)$' }
+          inside:
+            kind: field_declaration_list
+            inside:
+              kind: struct_item
+              all:
+                - has: { field: name, pattern: $ROW }
+                - inside: { kind: source_file, stopBy: end, has: { stopBy: end, matches: registry } }
+      - inside:
+          field: return_type
+          stopBy: end
+          kind: function_item
+          all:
+            - has: { field: return_type, regex: '^Option\s*<\s*&\s*''static\s+str\s*>$' }
+            - has:
+                field: body
+                has: { pattern: 'Some($ENTRY.$FIELD)', regex: '\.(name|label)\s*\)$' }
+            - inside:
+                kind: declaration_list
+                inside:
+                  kind: impl_item
+                  all:
+                    - has: { field: type, kind: generic_type, has: { field: type, pattern: $TABLE } }
+                    - inside:
+                        kind: source_file
+                        stopBy: end
+                        has: { kind: struct_item, stopBy: end, matches: registry, has: { field: name, pattern: $TABLE } }
+      - inside:
+          kind: array_type
+          field: element
+          not: { has: { field: length, regex: . } }
+      - inside:
+          kind: type_arguments
+          inside: { kind: generic_type, has: { field: type, regex: '(^|::)Vec$' } }
+      - inside:
+          kind: parameter
+          field: type
+          has: { field: pattern, kind: identifier, pattern: $LABEL }
+          inside:
+            kind: parameters
+            inside:
+              kind: function_item
+              has:
+                field: body
+                has: { stopBy: end, kind: shorthand_field_initializer, pattern: $LABEL, regex: '^(name|label)$' }
       - inside:
           kind: field_declaration
           field: type

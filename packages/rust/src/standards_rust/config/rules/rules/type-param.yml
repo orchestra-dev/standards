@@ -2,13 +2,29 @@ id: type-param
 language: rust
 severity: error
 message: "This type parameter hides a default or selects a workspace implementation"
-note: "State type arguments explicitly. Keep standard and library bounds and workspace bounds with several implementations. Prefer a concrete type when one implementation supplies the behaviour."
+note: "Keep standard and library bounds, blanket traits that group bounds and workspace traits with multiple implementations. A public struct may default to a named local type. Otherwise state the type explicitly."
 metadata:
   topic: types
 rule:
   kind: type_parameter
   any:
     - has: { field: default_type, regex: . }
+      not:
+        all:
+          - has: { field: default_type, kind: type_identifier, pattern: $DEFAULT }
+          - inside:
+              kind: type_parameters
+              inside:
+                kind: struct_item
+                all:
+                  - has: { kind: visibility_modifier, regex: ^pub$ }
+                  - inside:
+                      kind: source_file
+                      stopBy: end
+                      has:
+                        stopBy: end
+                        any: [{ kind: struct_item }, { kind: enum_item }]
+                        has: { field: name, pattern: $DEFAULT }
     - all:
         - not: { inside: { stopBy: end, matches: trait-impl } }
         - has:

@@ -6,7 +6,9 @@ valid:
   - "async fn drive(inbox: Inbox) -> Outcome { 'outer: loop { match inbox.recv().await { Some(msg) => handle(msg), None => break 'outer } } }"
   - "fn walk() { while let Some(x) = stack.pop() { if x.ready() { break; } visit(x); } }"
   - "fn poll() { loop { if stale() { break; } read(); } }"
+  - "fn forward() { for line in reader.lines() { if tx.send(line).is_err() { break; } } }"
 invalid:
   - "fn first(rows: &[Row]) { for row in rows { if row.live() { break; } } }"
   - "fn first(rows: &[Row]) -> Row { 'found: { break 'found rows.head() } }"
   - "fn poll() { loop { for x in rows { if stale(x) { break; } } } }"
+  - "fn forward() { for line in reader.lines() { for word in words { if end(word) { break; } } } }"

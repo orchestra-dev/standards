@@ -2,7 +2,7 @@ id: verbose-dict-update
 language: rust
 severity: error
 message: "this `for` loop only inserts or pushes one value per item, perhaps under an `if`"
-note: "Build a new collection with `filter`, `map` and `collect`. For fallible items use `collect::<Result<Vec<_>, _>>()?`. To add to an existing collection use `extend` when the order and duplicate policy agree. Preserve which updates survive failure."
+note: "Keep insertion loops inside `Extend::extend` and `FromIterator::from_iter` and loops that check the destination before pushing each first occurrence. Use `filter`, `map` and `collect` for independent items. Use `extend` when the order, duplicate policy and updates before failure agree."
 metadata:
   topic: collections
 utils:
@@ -44,3 +44,26 @@ rule:
                 all:
                   - has: { field: consequence, matches: only-add }
                   - not: { has: { field: alternative, kind: else_clause } }
+  not:
+    any:
+      - inside:
+          stopBy: { kind: function_item }
+          kind: function_item
+          any:
+            - has: { field: name, regex: ^extend$ }
+              inside:
+                kind: declaration_list
+                inside: { kind: impl_item, has: { field: trait, regex: '(^|::)Extend\s*<' } }
+            - has: { field: name, regex: ^from_iter$ }
+              inside:
+                kind: declaration_list
+                inside: { kind: impl_item, has: { field: trait, regex: '(^|::)FromIterator\s*<' } }
+      - has:
+          field: body
+          has:
+            kind: expression_statement
+            has:
+              kind: if_expression
+              all:
+                - has: { field: condition, pattern: '!$SEEN.contains($ITEM)' }
+                - has: { field: consequence, has: { kind: expression_statement, has: { pattern: '$SEEN.push($ITEM)' } } }

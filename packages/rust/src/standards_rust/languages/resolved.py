@@ -649,7 +649,18 @@ def implementations(rows: OrderedSequence[ReportFields]) -> OrderedSet[str]:
         site for report in rows for site in locations(report)
     )
     counts = tally(site.subject for site in sites)
-    return FrozenOrderedSet(name for name, count in counts.items() if count > 1)
+    aliases = (
+        row
+        for report in rows
+        for row in report.get("findings")
+        if row.get("rule") == "blanket-bound"
+    )
+    blanket = FrozenOrderedSet(
+        subject for row in aliases for subject in row.get("subjects", ())
+    )
+    return blanket | FrozenOrderedSet(
+        name for name, count in counts.items() if count > 1
+    )
 
 
 def workspace_finding(
@@ -695,7 +706,7 @@ def reviewed(
     findings = (
         diagnostic
         for row in fields.get("findings")
-        if row.get("rule") != "extension-impl"
+        if row.get("rule") not in {"extension-impl", "blanket-bound"}
         and (
             diagnostic := workspace_finding(row, shared=shared, ordered=ordered)
         )

@@ -9,6 +9,9 @@ valid:
     type SpriteSet = Bounded<u8, 0, LAST_SET>;
     type TileSet = Bounded<u8, 0, LAST_SET>;
   - "type Ports = Vec<u16>;"
+  - "type Check<'a> = dyn FnMut(&Row) -> Result<(), Error> + 'a;"
 invalid:
   - "pub type Result<T> = std::result::Result<T, Error>;"
   - "type Duplicate = crate::Row;"
+  - "type Check<'a> = dyn Handle + 'a;"
+  - "type Check<'a, T> = dyn FnMut(T) + 'a;"

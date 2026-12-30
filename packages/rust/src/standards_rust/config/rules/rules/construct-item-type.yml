@@ -2,7 +2,7 @@ id: construct-item-type
 language: rust
 severity: error
 message: "This alias renames a path or hides generic parameters"
-note: "Use the original name for a plain type. An alias can name a concrete instantiation such as `type Byte = Bounded<u8, 0, 255>`. Use a newtype for a distinct role."
+note: "Use the original name for a plain type and a newtype for a distinct role. An alias can name a concrete instantiation or a callback with an explicit lifetime."
 metadata:
   topic: types
 rule:
@@ -11,9 +11,11 @@ rule:
     - has: { kind: type_parameters }
     - has: { field: type, any: [{ kind: type_identifier }, { kind: scoped_type_identifier }, { kind: primitive_type }] }
   not:
-    inside:
-      kind: declaration_list
-      inside:
-        any:
-          - kind: impl_item
-          - kind: trait_item
+    any:
+      - matches: callback-alias
+      - inside:
+          kind: declaration_list
+          inside:
+            any:
+              - kind: impl_item
+              - kind: trait_item

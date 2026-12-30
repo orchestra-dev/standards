@@ -2,7 +2,7 @@ id: serde-keys
 language: rust
 severity: error
 message: "this `#[serde]` attribute sets a key outside the wire format's shared set"
-note: "Use a named wire type or a fixed array with `try_from`, `from` or `into` on the container. Rebuild a private skipped index on every successful `try_from` path. Use `serde_big_array::BigArray` for fixed arrays longer than 32 elements."
+note: "Use a named wire type or fixed array with `try_from`, `from` or `into`. Rebuild a skipped index on every successful `try_from` path. Use `serde_big_array::BigArray` for long arrays. Keep `serialize_with` for optional fields and an empty `bound` when a generic family supplies the required bounds."
 metadata:
   topic: types
 utils:
@@ -76,6 +76,24 @@ rule:
             not:
               any:
                 - matches: conversion
+                - regex: ^serialize_with$
+                  precedes: { regex: '^=$', precedes: { kind: string_literal, regex: '^"(\w+::)*\w+"$' } }
+                  inside:
+                    kind: attribute_item
+                    stopBy: end
+                    precedes:
+                      stopBy: { not: { kind: attribute_item } }
+                      kind: field_declaration
+                      has: { field: type, kind: generic_type, has: { field: type, regex: '(^|::)Option$' } }
+                - regex: ^bound$
+                  precedes: { regex: '^=$', precedes: { kind: string_literal, regex: '^""$' } }
+                  inside:
+                    kind: attribute_item
+                    stopBy: end
+                    precedes:
+                      stopBy: { not: { kind: attribute_item } }
+                      any: [{ kind: struct_item }, { kind: enum_item }]
+                      has: { kind: type_parameters, has: { kind: type_parameter, has: { field: bounds, regex: . } } }
                 - { regex: ^(transparent|deny_unknown_fields|tag|content|rename_all|rename|untagged|skip_serializing_if|other)$ }
         - has: { kind: crate }
         - has:
