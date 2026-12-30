@@ -9,13 +9,13 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Naming
 
-- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. (`bool-literal`)
+- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn has_values() -> bool { RANGE.is_some() }`. (`bool-literal`)
 - name the value in a `const` item (`construct-expr-const-block`)
 - Name the value or use `let _ =` for an unused infallible result. Propagate errors first, as in `let _ = save()?;`. (`construct-expr-infer`)
 - discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)
 - discard a value with `let _ = value;`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-fn`)
 - name the one thing it holds or does in at most 3 words, `retry_delay` or `RetryDelay`; split a name joined by `and` or `or` into one definition per part (`name-words`)
-- name a predicate fn with `is_`, `has_`, `can_` or `should_` and the question it answers, such as `is_empty` (`predicate-name`)
+- Start a query with `is_`, `has_`, `can_` or `should_` and borrow inputs immutably. For a state change, name the operation and its outcome. Preserve which calls run and in what order. (`predicate-name`)
 
 ## Immutability
 
@@ -94,12 +94,12 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 ## Types
 
 - write the length as an integer literal, `[u8; 32]`, or name it as a constant, `[Provider; COUNT]`. A length in the type makes the count a compiler check, as `[Duration; 4]` does for a four-step schedule; a list whose length is incidental stays a `const` slice, `&[T]`, so no one counts it by hand. (`array-type`)
-- name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures. (`bool-position`)
+- name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn has_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures. (`bool-position`)
 - Store the keys for membership or represent retained cases with a named enum. (`bool-storage`)
 - pass the bounded value directly. Validate when converting a raw number or narrowing to a different range. (`bounded-value-recheck`)
 - enforce the variant's range in its payload type or validate a private representation on every construction path. Test construction and deserialization at the last accepted and first rejected values (`checked-variant`)
 - Expose slices so callers can replace elements while the owner preserves its checked length. (`checked-vector-escape`)
-- return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours (`choose-unit`)
+- Use `Result<(), E>` for a fallible action and propagate its error with `?`. Name ordinary outcomes in an enum. Use `bool` for a read-only question such as `is_empty`. (`choose-unit`)
 - Serialize the vector newtype directly. Keep the fallible conversion on decode. (`cloned-wire-vector`)
 - Reject invalid authored quantities during constant evaluation. Pass checked values to constructors. Apply a specified default or saturation explicitly when reading the input. (`constant-fallback`)
 - derive only those traits, and write any other behaviour as a function of ours (`construct-derive`)

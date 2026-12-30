@@ -1,10 +1,19 @@
 id: choose-unit
 language: rust
 severity: error
-message: "`Option<()>` is a type here, where it answers yes or no without naming the question"
-note: "return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours"
+message: "`Option<()>` leaves the meaning of `None` implicit"
+note: "Use `Result<(), E>` for a fallible action and propagate its error with `?`. Name ordinary outcomes in an enum. Use `bool` for a read-only question such as `is_empty`."
 metadata:
   topic: types
 rule:
   kind: generic_type
-  regex: ^(::)?((std|core)::option::)?Option\s*<\s*\(\s*\)\s*>$
+  all:
+    - has: { field: type, regex: '^(::\s*)?((std|core)\s*::\s*option\s*::\s*)?(r#)?Option$' }
+    - has:
+        field: type_arguments
+        has: { kind: unit_type }
+        not:
+          has:
+            nthChild:
+              position: 2
+              ofRule: { not: { any: [{ kind: block_comment }, { kind: line_comment }] } }
