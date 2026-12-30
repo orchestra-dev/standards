@@ -65,7 +65,6 @@ from checks.plan.declaration import (
     JobAllocation,
     PerDefinition,
     ProgramLookup,
-    Timing,
     Toolchain,
     Whole,
 )
@@ -2589,7 +2588,6 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             tools=STRYKER_TOOLS,
             options=CheckOptions(
                 jobs=JobAllocation.SHARED,
-                timing=Timing.REPORT,
                 toolchain=Toolchain.PINNED,
             ),
         ),

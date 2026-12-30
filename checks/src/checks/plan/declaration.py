@@ -61,11 +61,6 @@ class JobAllocation(Enum):
     SHARED = auto()
 
 
-class Timing(Enum):
-    NORMAL = auto()
-    REPORT = auto()
-
-
 class Launch(Protocol):
     @staticmethod
     def __call__(invocation: Invocation, /) -> Effect[Finished]: ...
@@ -240,7 +235,6 @@ class Rule[Judge]:
 class CheckOptions:
     toolchain: Toolchain = Toolchain.SYSTEM
     jobs: JobAllocation = JobAllocation.SINGLE
-    timing: Timing = Timing.NORMAL
     workspace: Workspace = Workspace.CHECKOUT
 
 
