@@ -423,17 +423,6 @@ def observations_of(
     )
 
 
-def within_budget(
-    definitions: Iterable[Definition],
-    *,
-    durations: OrderedMapping[ScopeName, int],
-    limit: int,
-) -> Iterator[Definition]:
-    return (
-        each for each in definitions if durations.get(each.scope, 0) <= limit
-    )
-
-
 def mutation_observations(
     run: MutmutRun,
     *,

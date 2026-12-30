@@ -13,7 +13,7 @@ from checks.runtime.git import worktree
 from checks.runtime.runner import Attempt, Chosen, executed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Check, Context
-lazy from checks.runtime.runner import Host, Prepared
+lazy from checks.runtime.runner import Prepared
 
 
 @final
@@ -32,11 +32,10 @@ def blobs(project: Path) -> OrderedMapping[str, str]:
     )
 
 
-def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
+def fixed(*, context: Context, check: Check) -> Fixed:
     project = context.project
     before = blobs(project)
     ran = executed(
-        host,
         attempt=Attempt(context=context),
         check=replace(check, run=check.fix),
         chosen=Chosen(selected=FrozenOrderedSet()),
@@ -54,13 +53,12 @@ def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
 
 
 def refixed(
-    host: Host,
     *,
     context: Context,
     check: Check,
     earlier: Fixed,
 ) -> Fixed:
-    later = fixed(host, context=context, check=check)
+    later = fixed(context=context, check=check)
     return replace(
         later,
         changed=earlier.changed | later.changed,
@@ -68,18 +66,17 @@ def refixed(
 
 
 def settled(
-    host: Host,
     *,
     context: Context,
     checks: Iterable[Check],
 ) -> Iterator[Fixed]:
     first = FrozenList(
-        (check, fixed(host, context=context, check=check)) for check in checks
+        (check, fixed(context=context, check=check)) for check in checks
     )
     if not any(found.changed for _, found in first[1:]):
         return (found for _, found in first)
     return (
-        refixed(host, context=context, check=check, earlier=earlier)
+        refixed(context=context, check=check, earlier=earlier)
         for check, earlier in first
     )
 
@@ -92,7 +89,6 @@ def fixes(found: Prepared) -> OrderedSequence[Fixed]:
     )
     return FrozenList(
         settled(
-            session.host,
             context=found.project.context,
             checks=(check for check in declared if check.fix),
         )

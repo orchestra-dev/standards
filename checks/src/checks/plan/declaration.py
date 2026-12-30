@@ -25,11 +25,6 @@ lazy from checks.base.values import Verdict
 lazy from checks.plan.units import Units
 
 
-class MutationPrecision(Enum):
-    SCOPED = auto()
-    EXACT = auto()
-
-
 @final
 @record
 class SeparateStreams:
@@ -59,11 +54,6 @@ class Workspace(Enum):
 class JobAllocation(Enum):
     SINGLE = auto()
     SHARED = auto()
-
-
-class Timing(Enum):
-    NORMAL = auto()
-    REPORT = auto()
 
 
 class Launch(Protocol):
@@ -132,7 +122,6 @@ class DefinitionStep(Protocol):
 @stateful
 class PerDefinition:
     run: DefinitionStep
-    mutation_selection: MutationPrecision = MutationPrecision.SCOPED
 
 
 @final
@@ -240,7 +229,6 @@ class Rule[Judge]:
 class CheckOptions:
     toolchain: Toolchain = Toolchain.SYSTEM
     jobs: JobAllocation = JobAllocation.SINGLE
-    timing: Timing = Timing.NORMAL
     workspace: Workspace = Workspace.CHECKOUT
 
 

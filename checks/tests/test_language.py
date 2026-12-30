@@ -50,9 +50,6 @@ LANGUAGES: Final[FrozenList[Language]] = FrozenList((
     "typescript",
 ))
 ABSENT: Final = FrozenList(("no-such-program-of-checks",))
-ELAPSED: Final = (
-    "checks run: 0.00s elapsed, within the 300s target (report only)\n"
-)
 TOOLS: Final = faked(PINNED, *ABSENT)
 
 
@@ -152,7 +149,6 @@ def test_a_part_runs_the_checks_of_its_language(
             " pass is recorded; fix: run the checks in a Git checkout with"
             " librarian installed\n"
         ),
-        ELAPSED,
     ))
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
@@ -268,7 +264,7 @@ def test_a_run_of_many_parts_keeps_uncontrolled_outcomes_private(
         == 0
     )
     assert not seen.seen()
-    assert capsys.readouterr().err == ELAPSED
+    assert not capsys.readouterr().err
     assert not recorded_in(origin)
     assert not recorded_in(project)
 

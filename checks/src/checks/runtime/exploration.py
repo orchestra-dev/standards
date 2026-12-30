@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Final, Never
 
@@ -11,7 +12,6 @@ from checks.runtime.budget import bounded
 lazy from checks.plan.declaration import Command, Context, Finished
 lazy from checks.plan.host import Write
 
-BUDGET: Final = 600
 EXPIRED: Final = 124
 USAGE: Final = 2
 
@@ -44,9 +44,9 @@ def attempted(
     *,
     command: Effect[Command | None],
     log: Path,
-    seconds: int,
+    seconds: int | None,
 ) -> Finished | None:
-    with bounded(seconds):
+    with bounded(seconds) if seconds is not None else nullcontext():
         return completed(launched(command, context=context, log=log))
 
 
@@ -54,7 +54,7 @@ def run(
     context: Context,
     *,
     command: Effect[Command | None],
-    seconds: int,
+    seconds: int | None,
     write: Write,
 ) -> int:
     log = context.logs / "explore.log"

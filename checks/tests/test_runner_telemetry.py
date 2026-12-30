@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, final
 lazy from collections.abc import Iterator
@@ -6,13 +5,8 @@ lazy from collections.abc import Iterator
 from standards_testkit.fakes import Spy, check
 from standards_testkit.helpers import decode_json
 from standards_testkit.runner import (
-    FakeLanguage,
-    host,
     recorded,
     run_fake,
-    started,
-    synced_run,
-    told,
     write,
 )
 from std.collections import (
@@ -25,7 +19,6 @@ from std.record import record
 from std.schema import Pattern, camel, keyed
 
 from checks.base.values import Passed, Verdict
-from checks.plan.budget import OverBudgetError
 from checks.plan.declaration import Check, Definition, PerDefinition
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerMutant, Units
@@ -319,28 +312,11 @@ def test_each_unaudited_execution_has_its_own_batch_span(
     assert observed == expected
 
 
-@defer
-def split_on_timeout(
-    _: Context,
-    *,
-    definitions: OrderedSequence[Definition],
-) -> Verdict:
-    match definitions:
-        case [_, _, *_]:
-            raise OverBudgetError(ended=FrozenList())
-        case _:
-            return Verdict(status=Passed())
-
-
-def test_a_long_scoped_batch_without_timings_measures_each_unit(
+def test_scope_metrics_share_one_batch_span(
     work: Path,
 ) -> None:
     write_tested(work / "project")
     recorded_tests(work / "project")
-    elapsed = Spy[int]()
-
-    def clock() -> float:
-        return sum(elapsed.seen(), 0.0)
 
     @defer
     def mutated(
@@ -348,12 +324,16 @@ def test_a_long_scoped_batch_without_timings_measures_each_unit(
         *,
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
-        match definitions:
-            case [one]:
-                elapsed.record(119 if one.scope == "lib.py::f" else 121)
-            case _:
-                elapsed.record(240)
-        return Verdict(status=Passed())
+        assert FrozenList(item.scope for item in definitions) == (
+            "lib.py::f",
+            "lib.py::g",
+        )
+        return Verdict(
+            status=Passed(),
+            duration_by_scope=FrozenOrderedDict(
+                (item.scope, number) for number, item in enumerate(definitions)
+            ),
+        )
 
     mutation = Check(
         name="mutation",
@@ -363,48 +343,33 @@ def test_a_long_scoped_batch_without_timings_measures_each_unit(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
         ),
     )
-    begun = started(
+    home = work / "home"
+    found = run_fake(
         work,
-        fake=FakeLanguage(declared=FrozenList((mutation,))),
+        fake=(mutation,),
         selection=MUTATE,
+        environment=FrozenOrderedDict.of({"HOME": str(home)}),
     )
-    kept = replace(host(work), clock=clock)
-    found = told(work, status=synced_run(begun, kept=kept))
-    assert elapsed.seen() == (240, 119, 121)
     assert FrozenList(found.statuses()) == (
         ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
+        ("mutation", "lib.py::g", "passed"),
     )
     assert not recorded(work)
-    again = told(work, status=synced_run(begun, kept=kept))
-    assert FrozenList(again.statuses()) == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "failed"),
-    )
-    assert elapsed.seen() == (240, 119, 121, 240, 119, 121)
-
-
-def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
-    project = work / "project"
-    write_tested(project)
-    recorded_tests(project)
-    mutation = Check(
-        name="mutation",
-        run=PerDefinition(run=split_on_timeout),
-        checkers=FrozenList(),
-        units=Units(
-            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
-        ),
-    )
-    home = work / "home"
-    environment = FrozenOrderedDict.of({"HOME": str(home)})
-    found = run_fake(
-        work, fake=(mutation,), selection=MUTATE, environment=environment
-    )
-    (combined, first, last, parent) = telemetry_lines(home)
-    assert found.status == 0
+    combined, parent = telemetry_lines(home)
     assert parent.name == "run"
     assert attributes(combined).get("scope") == '["lib.py::f","lib.py::g"]'
-    assert attributes(combined).get("outcome") == "failed"
-    assert attributes(first).get("outcome") == "passed"
-    assert attributes(last).get("outcome") == "passed"
+    assert attributes(combined).get("outcome") == "passed"
+    (path,) = (home / ".local/share/telemetry/standards").glob(
+        "metrics-*.jsonl"
+    )
+    request = decode_json(
+        path.read_text(encoding="utf-8"), schema=MetricRequest
+    )
+    (resource,) = request.resource_metrics
+    (scope,) = resource.scope_metrics
+    (reading,) = scope.metrics
+    assert reading.name == "check.duration.seconds"
+    assert FrozenList(
+        (attributes(point).get("scope"), point.as_int)
+        for point in reading.gauge.data_points
+    ) == (("lib.py::f", "0"), ("lib.py::g", "1"))

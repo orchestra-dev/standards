@@ -36,7 +36,6 @@ from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
 from checks.languages.documentation import generate
 from checks.languages.judging import exceptions_at, parent_exceptions_at
-from checks.plan.budget import total_time
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.host import Shell
@@ -475,18 +474,6 @@ def staged(
     )
 
 
-def report_total(
-    shell: Shell,
-    *,
-    mode: Mode,
-    started: float,
-    pins: Pins,
-) -> None:
-    elapsed = shell.clock() - started
-    text = total_time(elapsed, target=pins.budgets.gate)
-    _ = shell.tell(f"checks {mode}: {text}\n")
-
-
 def concluded(
     mode: Mode,
     *,
@@ -513,7 +500,6 @@ def all_checked(
     mode: CommandMode,
     parts: OrderedSequence[Part],
 ) -> int:
-    started = shell.clock()
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
@@ -549,14 +535,11 @@ def all_checked(
         tools=shell.tools,
         tell=shell.tell,
     )
-    status = synced(
+    return synced(
         remote,
         launch=launch,
         share=Sharing.ALLOWED if share else Sharing.LOCAL_ONLY,
     )
-    if mode != "verify":
-        report_total(shell, mode=mode, started=started, pins=pins)
-    return status
 
 
 @do
@@ -719,7 +702,6 @@ def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
 
 
 def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
-    started = shell.clock()
     pins = pinned("verify", shell=shell)
     if pins is None:
         return 2
@@ -728,10 +710,7 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
         if shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
         else ProofMode.REUSE
     )
-    status = proof_checked(shell, parts=parts, mode=mode, pins=pins)
-    if mode is ProofMode.QUEUE:
-        report_total(shell, mode="queue", started=started, pins=pins)
-    return status
+    return proof_checked(shell, parts=parts, mode=mode, pins=pins)
 
 
 def proof_checked(
@@ -775,7 +754,6 @@ def queue_reused(
     number = queue_proof.pr_number(shell, mode=mode)
     if number is None:
         return False
-    started = shell.clock()
     proof = pinned_proof(
         shell, number=number, parts=parts, mode=mode, installed=pins
     )
@@ -783,9 +761,8 @@ def queue_reused(
         return False
     match queue_proof.reused(proof):
         case Ok(value=True) if still_proven(shell, parts=parts):
-            elapsed = shell.clock() - started
             _ = shell.write(
-                f"checks verify: reused complete pass after checking eligibility ({elapsed:.2f}s)\n"
+                "checks verify: reused complete pass after checking eligibility\n"
             )
             return True
         case Err(error) if mode is ProofMode.QUEUE:
@@ -1082,9 +1059,9 @@ def explored(
     *,
     part_name: str,
     targets: OrderedSequence[str],
-    seconds: int,
+    seconds: int | None,
 ) -> int:
-    if seconds <= 0:
+    if seconds is not None and seconds <= 0:
         _ = shell.tell("checks explore: --seconds must be a positive integer\n")
         return 2
     if any(target.startswith("-") for target in targets):

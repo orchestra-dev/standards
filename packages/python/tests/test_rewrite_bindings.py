@@ -3,7 +3,6 @@ from typing import Final
 
 from checks.base.exceptions import RULES
 from checks.base.values import Passed
-from checks.cli import host
 from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
@@ -73,11 +72,7 @@ def test_fixes_bind_names_and_leave_collisions_for_review(
     given = shells.real(project, tools=SUBPROCESSES)
     checks = completed(python.checks(given))
     (rules,) = (check for check in checks if check.name == RULES)
-    shell = shells.shell(
-        project, tools=given.tools, environment=given.environment
-    )
-    runner = host(shell, pins=given.pins)
-    first = fixed(runner, context=given, check=rules)
+    first = fixed(context=given, check=rules)
     assert first.verdict.status == Passed(), first.log
     assert first.changed == FrozenOrderedSet(CHANGED)
     assert_sources(project)
@@ -87,7 +82,7 @@ def test_fixes_bind_names_and_leave_collisions_for_review(
         for issue in ran(lint, given=given).findings
         if issue.rule in {"F811", "F821"}
     )
-    again = fixed(runner, context=given, check=rules)
+    again = fixed(context=given, check=rules)
     assert again.verdict.status == Passed(), again.log
     assert not again.changed
 

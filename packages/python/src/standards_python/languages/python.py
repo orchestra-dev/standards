@@ -51,10 +51,8 @@ from checks.plan.declaration import (
     Command,
     JobAllocation,
     MergedStreams,
-    MutationPrecision,
     PerDefinition,
     Rule,
-    Timing,
     Toolchain,
     Whole,
     Workspace,
@@ -136,7 +134,6 @@ from standards_python.languages.mutation_fates import (
     mutation_work,
     reused,
     scanned_sources,
-    within_budget,
 )
 from standards_python.languages.mutmut_coverage import (
     coverage_discovery,
@@ -1894,11 +1891,7 @@ def score_mutants(
             observe = partial(
                 mutation_observations,
                 ran,
-                definitions=within_budget(
-                    definitions,
-                    durations=durations,
-                    limit=context.pins.budgets.mutation,
-                ),
+                definitions=definitions,
                 selected=FrozenOrderedSet(work.selected),
                 killers=trial.killers,
             )
@@ -1949,7 +1942,6 @@ def mutation(
             name="mutation",
             run=PerDefinition(
                 run=partial(mutated, shell=shell),
-                mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
             shipped=TEST_PLUGINS,
@@ -1960,7 +1952,6 @@ def mutation(
             options=CheckOptions(
                 workspace=Workspace.TRACKED_TREE,
                 jobs=JobAllocation.SHARED,
-                timing=Timing.REPORT,
                 toolchain=Toolchain.PINNED,
             ),
         ),

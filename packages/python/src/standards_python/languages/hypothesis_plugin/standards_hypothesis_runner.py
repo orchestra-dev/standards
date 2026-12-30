@@ -29,7 +29,7 @@ def register_profiles(profile_namespace: str) -> None:
         parent=settings.get_profile("default"),
         derandomize=True,
         database=None,
-        deadline=200,
+        deadline=None,
     )
     settings.register_profile(
         f"{profile_namespace}fast", parent=base, max_examples=50
@@ -41,14 +41,12 @@ def register_profiles(profile_namespace: str) -> None:
         f"{profile_namespace}mutation",
         parent=base,
         max_examples=10,
-        deadline=None,
     )
     settings.register_profile(
         "standards-explore",
         parent=base,
         max_examples=10_000,
         derandomize=False,
-        deadline=None,
     )
 
 

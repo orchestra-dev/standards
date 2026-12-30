@@ -10,7 +10,6 @@ lazy from standards_cli.arguments import Parser
 from checks.plan.briefs import Role
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.selection import RunScope
-from checks.runtime.exploration import BUDGET
 from checks.runtime.queue_proof import ProofMode
 
 
@@ -105,8 +104,8 @@ class Explore:
         Help(text="draw fresh property examples for selected core tests"),
     ]
     seconds: Annotated[
-        int, Help(text=f"wall-clock budget in seconds (default {BUDGET})")
-    ] = BUDGET
+        int | None, Help(text="stop exploration after this many seconds")
+    ] = None
     part: Annotated[str, Positional(metavar="PART")]
     targets: Annotated[
         FrozenList[str],

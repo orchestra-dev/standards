@@ -2,7 +2,6 @@ from contextlib import contextmanager
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
-from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, final
@@ -66,18 +65,15 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
-from checks.plan.budget import OverBudgetError
 from checks.plan.declaration import (
     Check,
     Checker,
-    CheckOptions,
     Command,
     Definition,
     Finished,
     Invocation,
     PerDefinition,
     ProgramLookup,
-    Timing,
     Tools,
     Whole,
 )
@@ -141,7 +137,7 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
         key=passing.key,
         status="passed",
         reason=None,
-        logged=Logged(log=str(work / "logs/format.log"), seconds=1.0),
+        logged=Logged(log=str(work / "logs/format.log")),
         findings=FrozenList(),
     )
     assert failing.logged is not None
@@ -151,7 +147,7 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
         status="failed",
         errors=FrozenList(),
         logs=str(work / "logs"),
-        indexing=Indexing(refreshes=2, seconds=2.0),
+        indexing=Indexing(refreshes=2),
     )
     assert found.status == 1
     assert not found.stderr
@@ -508,7 +504,7 @@ def test_a_test_that_passed_on_its_retry_is_flaky_and_recorded(
     found = run_fake(work, fake=(tests,))
     (result,) = found.checks
     assert result.status == "flaky"
-    assert result.logged == Logged(log=str(work / "logs/test.log"), seconds=1.0)
+    assert result.logged == Logged(log=str(work / "logs/test.log"))
     assert (found.status, found.run.status) == (0, "passed")
     assert recorded(work) == ("passed",)
 
@@ -947,98 +943,6 @@ def test_a_recorded_pass_needs_no_program_to_prove_it(work: Path) -> None:
     )
     assert status == 0
     assert not calls(work)
-
-
-@defer
-def timed_out(context: Context) -> Verdict:
-    appended("påbörjad\n", path=context.logs / "slow.log")
-    raise OverBudgetError(ended=FrozenList())
-
-
-def test_a_check_past_its_budget_fails_with_its_time_and_log(
-    work: Path,
-) -> None:
-    slow = Check(name="slow", run=Whole(run=timed_out), checkers=FrozenList())
-    found = run_fake(work, fake=(slow,), ceiling=1)
-    (result,) = found.of("slow")
-    assert result.status == "failed"
-    log = str(work / "logs/slow.log")
-    assert result.reason is not None
-    assert result.reason.text.startswith("over budget: ")
-    assert result.reason.text.endswith(f"s of 1s; log: {log}")
-    assert read(Path(log)) == f"påbörjad\n{result.reason.text}\n"
-    assert not recorded(work)
-
-
-@defer
-def ended_before_its_log(_: Context) -> Verdict:
-    raise OverBudgetError(ended=FrozenList())
-
-
-def test_a_check_ended_before_it_logs_names_a_log_holding_its_reason(
-    work: Path,
-) -> None:
-    slow = Check(
-        name="slow",
-        run=Whole(run=ended_before_its_log),
-        checkers=FrozenList(),
-    )
-    found = run_fake(work, fake=(slow,), ceiling=1)
-    (result,) = found.of("slow")
-    assert result.reason is not None
-    assert result.reason.text.endswith(f"; log: {work / 'logs/slow.log'}")
-    assert read(work / "logs/slow.log") == f"{result.reason.text}\n"
-
-
-@pytest.mark.parametrize("seconds", FrozenList((119, 120, 121)))
-def test_only_a_mutation_within_policy_leaves_a_reusable_pass(
-    work: Path,
-    seconds: int,
-) -> None:
-    ticks = count(step=seconds)
-
-    def clock() -> float:
-        return float(next(ticks))
-
-    begun = started(
-        work,
-        fake=FakeLanguage(declared=FrozenList((check("mutation"),))),
-        selection=MUTATE,
-    )
-    timed = replace(host(work), clock=clock)
-    found = told(work, status=synced_run(begun, kept=timed))
-    (result,) = found.of("mutation")
-    assert result.logged == Logged(
-        log=str(work / "logs/mutation.log"), seconds=seconds
-    )
-    if seconds <= 120:
-        assert result.status == "passed"
-        assert recorded(work) == ("passed",)
-    else:
-        assert result.status == "failed"
-        assert result.reason is not None
-        assert result.reason.text == (
-            f"mutation [.] over budget, took 121s with a 120s limit. Log {work / 'logs/mutation.log'}"
-        )
-        assert result.reason.fix
-        assert recorded(work) == ()
-    repeated = reported_sync(work, begun=begun)
-    (again,) = repeated.of("mutation")
-    assert again.status == ("recorded" if seconds <= 120 else "passed")
-    assert repeated.status == 0
-
-
-def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
-    mutation = Check(
-        name="mutation",
-        run=Whole(run=ended_before_its_log),
-        checkers=FrozenList(),
-        options=CheckOptions(timing=Timing.REPORT),
-    )
-    for _ in range(2):
-        found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)
-        assert FrozenList(found.statuses()) == (("mutation", ".", "failed"),)
-        assert not recorded(work)
 
 
 def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(

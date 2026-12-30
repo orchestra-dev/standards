@@ -39,7 +39,7 @@ Run `uv lock` and commit `uv.lock` with the configuration. Run the following com
 - A GitHub merge group runs `checks verify --reuse-proof` with read-only access. It checks eligibility again and runs units missing evidence, including every unit that requires fresh execution. [Trusted retention](outcome-retention.md) validates the queue receipt before verification on main.
 - `checks fix [PART...]` applies the pinned formatters and safe lint fixes and names every changed file.
 - `checks generate architecture` refreshes marked architecture sections from the import graph. The Python project declares an import-linter `root_package` in a flat or `src` layout.
-- `checks explore [--seconds N] PART TEST...` draws fresh property examples for the selected tests. The default time limit is 600 seconds. Use pytest node IDs, Cargo test filters or Vitest file filters. Commit a shrunk failure as an explicit example so the next run replays it.
+- `checks explore [--seconds N] PART TEST...` draws fresh property examples for the selected tests. Set `--seconds` only when you want to stop exploration early. Use pytest node IDs, Cargo test filters or Vitest file filters. Commit a shrunk failure as an explicit example so the next run replays it.
 
 ## Inputs
 
@@ -67,13 +67,11 @@ File and directory variables may use absolute paths or paths relative to the par
 
 Standards declares Python compatibility in `requires-python`, its interpreter in `.python-version` and its uv version in `tool.uv.required-version`. Python tool versions come from its lockfile. TypeScript installs its npm tools from the shipped lockfile beside the [tools manifest](../packages/typescript/src/standards_typescript/config/tools/package.json), which specifies the Node version. A missing or mismatched standalone tool reports the install command declared under `[tools]` in Standards' `checks.toml`.
 
-Standards ships the time limits under `[budgets]` in its `checks.toml`. A measured unit may take up to 180 seconds for static checks, 300 seconds for tests and project commands, or 120 seconds for mutation. A slower unit fails and leaves no reusable pass. Reusing a pass costs no time against the limit.
+Elapsed time never changes a check's verdict, splits a batch, triggers a retry or invalidates a Librarian pass. A tool must still finish its work and report a result. The same rules apply locally and in the merge queue.
 
-The runner uses individual timings from test reports when available. It never charges the full batch time to every unit. If a Stryker batch takes longer than the limit, the runner splits it to isolate slow functions. Local runs and the merge queue report elapsed wall time against a five-minute target. Exceeding that target alone does not fail the run.
+`checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match.
 
-`checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match. A timeout leaves incomplete work eligible for retry.
-
-Executed checks write spans under `~/.local/share/telemetry/standards`. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Import them with `tuner collect`. Verification uses Librarian outcomes independently of the telemetry files.
+Executed checks write run and check spans under `~/.local/share/telemetry/standards`. When a tool reports individual timings, `check.duration.seconds` records them by scope. The `mutation.survivors` gauge includes zero counts. Import these measurements with `tuner collect`. Verification uses Librarian outcomes independently of telemetry.
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
 

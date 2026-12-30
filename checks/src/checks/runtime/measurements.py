@@ -6,7 +6,7 @@ from json import dumps
 from pathlib import Path
 from secrets import token_hex
 from time import time_ns
-from typing import Final, Literal, Never, final
+from typing import Final, Never, final
 lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -76,15 +76,11 @@ def write(
     _ = readings ^ output > run(core_limit=1)
 
 
-type Ending = Literal["completed", "timeout"]
-
-
 @final
 @record
 class Interval:
     started_ns: int
     ended_ns: int
-    ending: Ending
 
 
 @final
@@ -109,12 +105,10 @@ def opening_check() -> int | None:
     return time_ns()
 
 
-def ended_check(started_ns: int, *, ending: Ending = "completed") -> None:
+def ended_check(started_ns: int) -> None:
     if not (trace := _active.get()):
         return
-    interval = Interval(
-        started_ns=started_ns, ended_ns=time_ns(), ending=ending
-    )
+    interval = Interval(started_ns=started_ns, ended_ns=time_ns())
     _ = _active.set(replace(trace, check=interval))
 
 
@@ -146,7 +140,34 @@ def checked(
         check=check,
         verdict=verdict,
     )
+    if verdict.duration_by_scope:
+        write_durations(run, scopes=executed, check=check, verdict=verdict)
     _ = _active.set(replace(trace, spans=trace.spans + spans, check=None))
+
+
+def write_durations(
+    started: Run,
+    *,
+    scopes: OrderedSequence[Scoped],
+    check: str,
+    verdict: Verdict,
+) -> None:
+    readings = FrozenList(
+        gauge(
+            "check.duration.seconds",
+            seconds,
+            attributes=FrozenOrderedDict.of({
+                "language": started.package.language,
+                "check": check,
+                "scope": scope.scope,
+            }),
+        )
+        for scope in scopes
+        if (seconds := verdict.duration_by_scope.get(scope.scope)) is not None
+    )
+    with suppress(OSError, NestedRunError):
+        output = write_metrics("standards", root=root_of(started))
+        _ = streamed(readings) ^ output > run(core_limit=1)
 
 
 def check_spans(
@@ -160,11 +181,7 @@ def check_spans(
     interval = trace.check
     if not interval or not scopes:
         return FrozenList()
-    outcome = (
-        "failed"
-        if interval.ending == "timeout"
-        else status_name(declared_status(verdict))
-    )
+    outcome = status_name(declared_status(verdict))
     attributes: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict.of({
         "language": language,
         "check": check,
