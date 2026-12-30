@@ -1,0 +1,22 @@
+[[check]]
+name = "workflow-fixtures"
+command = ["uv", "run", "--frozen", "-q", "--all-packages", "python", "-m", "pytest", "-q", "-m=", "--standards-hypothesis-profile=full", "tests/test_workflow_fixtures.py"]
+tools = ["UV", "PYTHON", "ACTIONLINT", "SHELLCHECK"]
+reads = [
+    "checks/pyproject.toml",
+    "checks/src",
+    "packages/cli/pyproject.toml",
+    "packages/cli/src",
+    "checks/tests/test_workflow_fixtures.py",
+    "packages/python/pyproject.toml",
+    "packages/python/src",
+    "packages/rust/pyproject.toml",
+    "packages/rust/src",
+    "packages/testkit/pyproject.toml",
+    "packages/testkit/src",
+    "packages/typescript/pyproject.toml",
+    "packages/typescript/src/standards_typescript/languages",
+    "packages/typescript/src/standards_typescript/rules",
+    "pyproject.toml",
+    "uv.lock",
+]

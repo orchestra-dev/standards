@@ -40,13 +40,14 @@ from standards_rust.rules.resolved import (
     proven_at_span,
     syntax_evidence,
 )
-from tests.compiler import host_capabilities
+from tests.compiler import fixture_driver, host_capabilities
 from tests.crates import MANIFEST, crate
 
 
 def compiler_verdict(project: Path) -> Verdict:
     given = real(project, tools=SUBPROCESSES)
-    return completed(checked(given))
+    driver = fixture_driver()
+    return completed(checked(given, prebuilt=driver))
 
 
 def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
@@ -129,9 +130,8 @@ def test_workspace_dependency_change_rechecks_unchanged_macro_and_types(
         MANIFEST.replace("example", "binding")
     )
 
-    given = real(tmp_path, tools=SUBPROCESSES)
-    assert completed(checked(given)).status == Passed()
-    assert completed(checked(given)).status == Passed()
+    assert compiler_verdict(tmp_path).status == Passed()
+    assert compiler_verdict(tmp_path).status == Passed()
 
     _ = (provider / "src/lib.rs").write_text(
         """\
@@ -139,10 +139,10 @@ pub type Saved = Option<bool>;
 #[macro_export] macro_rules! matches { ($($value:tt)*) => { false } }
 """
     )
-    verdict = completed(checked(given))
+    verdict = compiler_verdict(tmp_path)
     assert isinstance(verdict.status, Failed)
     assert sites(verdict) == (("bool-storage", 2), ("construct-macro", 3))
-    assert completed(checked(given)) == verdict
+    assert compiler_verdict(tmp_path) == verdict
 
 
 def sites(verdict: Verdict) -> OrderedSequence[tuple[str, int | None]]:
@@ -460,9 +460,9 @@ fn read(previous: Pose) -> Pose {
 
 def field_reports(project: Path, *, source: str) -> FrozenList[Report]:
     crate(project, source=source)
-    reports = ok(
-        analysed(real(project, tools=SUBPROCESSES)) > runtime.run(core_limit=1)
-    )
+    given = real(project, tools=SUBPROCESSES)
+    work = analysed(given, prebuilt=fixture_driver())
+    reports = ok(work > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     return reports
 
@@ -611,7 +611,8 @@ def test_only_targets_compiling_a_source_report_it_as_local(
 #[test] fn answer() { assert_eq!(example::value(), shared::answer()); }
 """
     )
-    inspection = analysed(real(tmp_path, tools=SUBPROCESSES))
+    given = real(tmp_path, tools=SUBPROCESSES)
+    inspection = analysed(given, prebuilt=fixture_driver())
     reports = ok(inspection > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     sources = FrozenOrderedSet(row.target.source for row in reports)

@@ -300,10 +300,14 @@ def test_a_command_check_that_names_nothing_reads_its_whole_part() -> None:
 
 
 def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
-    text = (STANDARDS / "checks.toml").read_text(encoding="utf-8")
-    declared = load(text, "python", None)
     fixtures = FrozenOrderedDict(
-        (entry.name, entry.paths) for entry in declared.entries
+        (entry.name, entry.reads)
+        for part in ("checks", "packages/typescript")
+        for entry in load(
+            (STANDARDS / part / "checks.toml").read_text(encoding="utf-8"),
+            "python",
+            None,
+        ).entries
     )
     typescript = "typescript-fixtures"
     workflow = "workflow-fixtures"

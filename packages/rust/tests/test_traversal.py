@@ -7,6 +7,7 @@ from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 
 from standards_rust.languages.resolved import AnalysisMode, analysed
+from tests.compiler import fixture_driver
 from tests.crates import crate
 from tests.test_resolved_fixtures import compiler_verdict, sites
 
@@ -146,7 +147,9 @@ def check_review(
     lines: OrderedSequence[int],
 ) -> None:
     inventory = analysed(
-        real(project, tools=SUBPROCESSES), mode=AnalysisMode.INVENTORY
+        real(project, tools=SUBPROCESSES),
+        mode=AnalysisMode.INVENTORY,
+        prebuilt=fixture_driver(),
     )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)

@@ -9,6 +9,7 @@ from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet
 
 from standards_rust.languages.resolved import AnalysisMode, analysed
+from tests.compiler import fixture_driver
 from tests.crates import MANIFEST, crate
 
 
@@ -61,7 +62,8 @@ reverse!(North, East, South);
     assert "lib.rs:13" in message
     assert "lib.rs:28" in message
 
-    inspection = analysed(real(tmp_path, tools=SUBPROCESSES))
+    given = real(tmp_path, tools=SUBPROCESSES)
+    inspection = analysed(given, prebuilt=fixture_driver())
     result = ok(inspection > runtime.run(core_limit=1))
     assert isinstance(result, FrozenList)
     assert all(
@@ -73,7 +75,9 @@ reverse!(North, East, South);
 
 def pair_messages(project: Path) -> Iterator[str]:
     given = real(project, tools=SUBPROCESSES)
-    inventory = analysed(given, mode=AnalysisMode.INVENTORY)
+    inventory = analysed(
+        given, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver()
+    )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
     assert (given.logs / "inventory.json").is_file()

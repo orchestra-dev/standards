@@ -12,4 +12,4 @@ Lanes coordinate through librarian's holds. `.mcp.json` gives each session the l
 
 For queued changes, use Librarian's `impact` to find affected callers and run focused tests locally. Leave the full run to the merge queue. For standalone verification, use `checks verify` if evidence may exist. If evidence is missing, run `checks run` once and then `checks verify` in the same checkout.
 
-Watch the PR for completion and continue independent work immediately. Never poll, wait on a merge while other work is ready, or start another full run for the same inputs. Reproduce failures with focused tests before resubmitting. The [merge group](docs/outcome-retention.md) runs `checks verify --reuse-proof` and trusted retention supplies its receipt to main.
+After submitting the PR, start independent work in the same turn. Keep the queued revision unchanged. Defer any watch that ends the turn until all remaining work depends on the result. Never poll or duplicate a run. Reproduce failures with focused tests before resubmitting. The [merge group](docs/outcome-retention.md) runs `checks verify --reuse-proof` and trusted retention supplies its receipt to main.

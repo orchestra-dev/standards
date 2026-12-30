@@ -9,6 +9,7 @@ from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet
 
 from standards_rust.languages.resolved import AnalysisMode, analysed
+from tests.compiler import fixture_driver
 from tests.crates import MANIFEST, crate
 from tests.test_resolved_fixtures import compiler_verdict, sites
 
@@ -513,7 +514,8 @@ fn check(a: Child,b: Ordered,c: Optional,d: Skipped,e: Large) {
     )
     given = real(tmp_path, tools=SUBPROCESSES)
     reports = ok(
-        analysed(given, mode=AnalysisMode.INVENTORY) > runtime.run(core_limit=1)
+        analysed(given, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver())
+        > runtime.run(core_limit=1)
     )
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(
@@ -563,7 +565,8 @@ fn cases(t: &Test) {
     )
     given = real(tmp_path, tools=SUBPROCESSES)
     reports = ok(
-        analysed(given, mode=AnalysisMode.INVENTORY) > runtime.run(core_limit=1)
+        analysed(given, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver())
+        > runtime.run(core_limit=1)
     )
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(
@@ -637,7 +640,8 @@ impl std::ops::DerefMut for Checked {
     )
     given = real(tmp_path, tools=SUBPROCESSES)
     reports = ok(
-        analysed(given, mode=AnalysisMode.INVENTORY) > runtime.run(core_limit=1)
+        analysed(given, mode=AnalysisMode.INVENTORY, prebuilt=fixture_driver())
+        > runtime.run(core_limit=1)
     )
     assert isinstance(reports, FrozenList)
     assert FrozenOrderedSet(

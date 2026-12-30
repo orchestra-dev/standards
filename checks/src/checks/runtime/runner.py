@@ -2017,7 +2017,14 @@ class Prepared:
 
 def prepared(started: Run, *, host: Host) -> Prepared:
     repo = repository(started.project)
-    context = context_of(started)
+    project = project_of(started, context=context_of(started))
+    commands = chosen_command_checks(
+        started.selection, command_checks=project.command_checks.entries
+    )
+    context = replace(
+        project.context,
+        commands=FrozenList(check.command for check in commands),
+    )
     offered = declared(started, context=context)
     selected = chosen_checks(started.selection, checks=offered.checks)
     inputs = (
@@ -2040,7 +2047,7 @@ def prepared(started: Run, *, host: Host) -> Prepared:
     )
     return Prepared(
         session=session,
-        project=project_of(started, context=context),
+        project=project,
         input_error=inputs.error if isinstance(inputs, Err) else None,
     )
 

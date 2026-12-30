@@ -1,5 +1,5 @@
 [[check]]
 name = "rust-cases"
-command = ["uv", "run", "--frozen", "-q", "python", "-m", "pytest", "-q", "tests/test_rust_cases.py"]
+command = ["uv", "run", "--frozen", "-q", "--all-packages", "python", "-m", "pytest", "-q", "-m=", "--standards-hypothesis-profile=full", "tests/test_rust_cases.py"]
 tools = ["RUST"]
 reads = ["packages/rust", "checks", "packages/testkit", "pyproject.toml", "uv.lock", ".python-version", "checks.toml", "packages/typescript/src/standards_typescript/config/tools/package.json", "packages/typescript/src/standards_typescript/config/tools/package-lock.json"]
