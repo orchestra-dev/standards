@@ -2,7 +2,7 @@ id: construct-item-impl-type
 language: rust
 severity: error
 message: "This associated type belongs to a workspace trait"
-note: "Keep associated types required by standard and library contracts such as `Iterator::Item` and `TryFrom::Error`. Prefer concrete types for local operations."
+note: "Keep associated types required by standard and library traits or by a workspace trait with multiple implementations. Use a concrete result for one local operation."
 metadata:
   topic: types
 rule:

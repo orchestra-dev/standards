@@ -75,13 +75,11 @@ def distribution_versions() -> Iterator[tuple[str, str]]:
 
 
 def tool_metadata() -> Iterator[tuple[str, str]]:
-    return (
-        (
-            f".venv/lib/python3/site-packages/{name}-{version}.dist-info/METADATA",
-            f"Name: {name}\nVersion: {version}\n",
-        )
-        for name, version in distribution_versions()
-    )
+    for name, version in distribution_versions():
+        info = f"{name}-{version}.dist-info"
+        folder = f".venv/lib/python3/site-packages/{info}"
+        yield f"{folder}/METADATA", f"Name: {name}\nVersion: {version}\n"
+        yield f"{folder}/RECORD", f"{info}/METADATA,,\n{info}/RECORD,,\n"
 
 
 def tool_lock() -> str:

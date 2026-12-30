@@ -2,7 +2,7 @@ id: closure-param
 language: rust
 severity: error
 message: "this closure parameter has a type annotation, yet it is `mut`, a pattern, or a parameter of a closure that no `let` binds"
-note: "annotate only a plain immutable parameter of a closure bound by `let`, as in `let row = |value: &str| ..`; otherwise drop the annotation, or write a named fn"
+note: "Annotate an immutable name or wildcard on a local closure, as in `let keep = |_: &Row| true`. For other closures, omit the annotation or use a named function."
 metadata:
   topic: functions
 utils:
@@ -18,5 +18,5 @@ rule:
   inside: { kind: closure_parameters }
   any:
     - has: { kind: mutable_specifier }
-    - not: { has: { field: pattern, kind: identifier } }
+    - not: { has: { field: pattern, any: [{ kind: identifier }, { regex: ^_$ }] } }
     - inside: { kind: closure_parameters, inside: { kind: closure_expression, not: { matches: local } } }

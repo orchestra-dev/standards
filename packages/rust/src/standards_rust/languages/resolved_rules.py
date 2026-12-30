@@ -46,12 +46,14 @@ from standards_rust.rules.resolved import (
     syntax_evidence,
 )
 from standards_rust.rules.serde import BOOL_CODEC, codec_matches
+from standards_rust.rules.sources import RUST_CODE
 
 NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 SPAN_PROOF: Final = FrozenOrderedDict.of({
-    "bool-bound": "predicate-use"
+    "bool-bound": "predicate-use",
+    "bool-literal": "api-boolean",
 }) | FrozenOrderedDict((rule, proof) for proof, rule in SOURCE_PROOFS.items())
 EXACT_PROOF: Final = FrozenOrderedDict.of({
     "field-position": "external-position",
@@ -60,6 +62,15 @@ EXACT_PROOF: Final = FrozenOrderedDict.of({
     "construct-expr-infer": "discarded-result-error",
     "assign-field": "discarded-result-error",
     "construct-expr-cast": "const-widening",
+})
+
+COVERING_PROOFS: Final = FrozenOrderedDict.of({
+    "impl-trait-arg": ("shared-bound",),
+    "construct-generics-assoc-binding": ("shared-bound",),
+    "serde-keys": ("checked-serde",),
+    "tuple-ours": ("tuple-arguments", "trait-tuple"),
+    "construct-item-trait": ("construct-item-trait", "trait-bound"),
+    "dyn": ("dyn",),
 })
 
 
@@ -155,28 +166,21 @@ def kept_syntax(
             | "keyed-table"
         ):
             return path not in compiled
-        case "serde-keys":
-            required = "checked-serde"
-        case "tuple-ours":
-            required = "tuple-arguments"
+        case "bool-literal":
+            return RUST_CODE.side(match.path) != "tests"
+        case "construct-macro" if (path, point(match)) in macros:
+            return False
         case "construct-macro":
-            return (path, point(match)) not in macros
-        case "construct-item-trait" | "dyn":
-            return not any(
-                (
-                    row.rule == match.rule
-                    or (
-                        match.rule == "construct-item-trait"
-                        and row.rule == "trait-bound"
-                    )
-                )
-                and overlaps(match, site=row.site, project=project)
-                for row in diagnostics
+            required = (
+                ("test-trait-body",)
+                if match.macro in {"panic", "core::panic", "std::panic"}
+                and RUST_CODE.side(match.path) == "tests"
+                else ()
             )
         case _:
-            required = None
-    return required is None or not any(
-        row.rule == required and overlaps(match, site=row.site, project=project)
+            required = COVERING_PROOFS.get(match.rule, ())
+    return not any(
+        row.rule in required and overlaps(match, site=row.site, project=project)
         for row in diagnostics
     )
 

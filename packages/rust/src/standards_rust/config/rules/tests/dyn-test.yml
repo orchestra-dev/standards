@@ -3,8 +3,10 @@ valid:
   - "struct Listeners { on_open: Listener }"
   - "fn listen(on_open: Listener) -> Listener { Listener::new(on_open) }"
   - "enum Handler { Open(OpenEvent), Close(CloseEvent) }"
+  - "fn listen(on_open: &dyn Fn(Event)) -> Listener { Listener::new(on_open) }"
+  - "struct View<'a> { send: &'a mut dyn FnMut(Event) -> Answer }"
 invalid:
   - "struct Listeners { on_open: Box<dyn Fn(Event)> }"
   - "struct Listeners { on_open: Closure<dyn FnMut(Event)> }"
   - "fn listen(on_open: Closure<dyn FnMut(Event)>) -> Listener { Listener::new(on_open) }"
-  - "fn listen(on_open: &dyn Fn(Event)) -> Listener { Listener::new(on_open) }"
+  - "fn run(x: &dyn Handler) {}"

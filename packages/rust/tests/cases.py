@@ -341,8 +341,8 @@ CASES: Final = FrozenList((
     ),
     *compiled_pair(
         "tuple-arguments",
-        before="pub fn draw(a: u8, b: u8, c: u8, at: (u8, u8)) {}",
-        after="pub struct Point { x: u8, y: u8 } pub fn draw(a: u8, b: u8, c: u8, at: Point) {}",
+        before="pub fn draw(a: u8, b: u8, c: u8, d: u8, e: u8, at: (u8, u8)) {}",
+        after="pub struct Point { x: u8, y: u8 } pub fn draw(a: u8, b: u8, c: u8, d: u8, e: u8, at: Point) {}",
     ),
     *compiled_pair(
         "bool-storage",

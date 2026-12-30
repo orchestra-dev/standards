@@ -2,7 +2,7 @@ id: impl-trait-arg
 language: rust
 severity: error
 message: "`impl Trait` as an argument's type makes the function generic, so the caller's type decides which code runs"
-note: "Accept lazy sequences with `impl IntoIterator<Item = T>` or an iterator trait. Use `impl Fn`, `impl FnMut` or `impl FnOnce` for callbacks. Name the cases of a closed choice in an enum."
+note: "Use `impl IntoIterator<Item = T>` for lazy input and `impl Fn` for callbacks. A workspace trait with multiple implementations can also bound an argument."
 metadata:
   topic: types
 rule:

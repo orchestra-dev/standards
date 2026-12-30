@@ -9,7 +9,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 
 ## Naming
 
-- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. (`bool-literal`)
+- Name stored states and choices in your own API. Use Boolean literals for predicate arms, constant callbacks, trait results, test inputs and Boolean parameters required by a library. (`bool-literal`)
 - Name a computed constant. Keep compile-time assertions beside the generic code whose bounds they check. (`construct-expr-const-block`)
 - Name the value or use `let _ =` for an unused infallible result. Propagate errors first, as in `let _ = save()?;`. (`construct-expr-infer`)
 - discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)
@@ -20,18 +20,18 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 ## Immutability
 
 - keep the array immutable: bind it with `let`, pass it by value or by `&`, and build a changed copy with `map` instead of writing into it. An immutable array keeps its count a fact the compiler checks, and a changed value flows forward as a new array. (`array-value`)
-- Give state changes a named method on the owner. A `&mut self` method can replace its own state or update a slot. Keep local accumulators in the loop that advances them. (`assign-field`)
+- Give state changes a named method on the owner. A `&mut self` method can replace its own state or update a slot. Write through the binding returned by a checked lookup or the destination of an `iter_mut()` zip. Keep local accumulators in the loop that advances them. (`assign-field`)
 - write a `const` (`construct-item-static`)
 - write a `const`, and pass changing state as a value (`construct-item-static-mut`)
 - bind the whole value by name, `number @ 3`, and pass it on instead of changing it. An immutable binding keeps the matched value whole, so the arm passes it on without rebuilding or cloning it. (`ident-at`)
-- Describe a new collection with a literal or an iterator ending in `collect`. Use `format!` for a string. For a sequence of decisions, name the state and its transition. Preserve the first error and the policy for duplicate keys. (`let-mut`)
+- Build collections with a literal or an iterator. Collect into a vector and sort it in place when equal keys must retain every row and its relative order. Use `format!` for a string. Preserve the first error and the policy for duplicate keys. (`let-mut`)
 - match a shared reference, `&pat`, or bind by value; to change state, call a `&mut self` method on its owner. A shared borrow keeps the match read-only, so a value changes only through its owner's methods. (`shared-pattern`)
 
 ## Control flow
 
 - Pass a named predicate result directly. Bind intermediate conditions locally. Give a choice that travels a named type instead of passing an inline comparison or logical expression. Keep assertions and integer conversions direct. (`bool-bound`)
 - Use an iterator adapter for a sequence. Keep `break` in a polling loop, a state walk or a `while let` that drains a pull source. (`break`)
-- Pass a literal, constant, path, direct field or borrow of a field. Use a match when computing the fallback calls a function, including a custom `Deref` implementation. (`choose-default`)
+- Use a literal, path, direct field or borrow of a field. Defer computed defaults with `unwrap_or_else` or a match. Check for custom `Deref` calls. (`choose-default`)
 - For a fixed destination, select the value and write once, as in `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };`. Preserve the order of the condition, receiver, key and value. Name separate steps when any of them has effects. (`conditional-same-target-subscript-assign`)
 - Use one `match` for mutually exclusive cases of a stable value. When both actions can run, name the independent predicates and preserve their order. Check whether the first action changes the second decision. (`consecutive-if-same-variable`)
 - move the block into a function and leave it with its value, or branch with `match` (`construct-expr-block-labeled`)
@@ -74,7 +74,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write the work as an `async fn` and await its call, or run it alongside with `tokio::spawn(async move { .. })`. An `async fn` keeps async work visible as a named function whose signature says it waits, so spawned work is either an awaited call or a block handed to `tokio::spawn`. (`async-block`)
 - Pass a closure directly to a function or method, or bind a local helper and call it in the same scope. Name stored or returned behaviour. (`closure`)
 - Use one expression for a direct projection or predicate. Give a multi-step decision a name and pass that function. For ordered actions write a loop that shows when each action runs and how it can fail. (`closure-block`)
-- annotate only a plain immutable parameter of a closure bound by `let`, as in `let row = |value: &str| ..`; otherwise drop the annotation, or write a named fn (`closure-param`)
+- Annotate an immutable name or wildcard on a local closure, as in `let keep = |_: &Row| true`. For other closures, omit the annotation or use a named function. (`closure-param`)
 - write the work as an `async fn` and pass it by name, as `map(fetch)` (`construct-expr-closure-async`)
 - write a plain closure (`construct-expr-closure-static`)
 - call a safe API that does the same (`construct-expr-unsafe`)
@@ -83,7 +83,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - write the function without `unsafe` (`construct-item-fn-unsafe`)
 - take a slice of the values (`construct-item-fn-variadic`)
 - Generate structs, enums and implementations in workspace macros. A macro can also stringify a captured name. Use a function for ordinary computation. (`construct-item-macro-rules`)
-- Use workspace macros for structs, enums and implementations. Use a function for ordinary computation. In tests use `assert_eq!` or `assert_ne!`. For sensitive values use `assert!(a == b, "context")` to omit both operands. Check fixed bounds with const assertions. (`construct-macro`)
+- Use workspace macros for types and implementations. Use `assert_eq!` or `assert_ne!` in tests. Give `assert!` a message for ordered bounds, range membership or a comparison that must omit sensitive values. A test double can panic on an unexpected call. (`construct-macro`)
 - split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
 - split it into two methods, one that reads the value from `self` and one that takes it as a plain parameter, so each caller says which it means (`optional-param-self-getter-fallback`)
 - put `#[tokio::main]` only on the binary's `async fn main`, and call the other fn from it (`tokio-main`)
@@ -103,17 +103,17 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Use `From` or `TryFrom`. A publicly reachable const helper can widen its single integer argument directly when the conversion is lossless on every target. Local macro expansions follow the same rule. Derive range sizes from the bounded type’s `COUNT`. (`construct-expr-cast`)
 - call the item through its type or trait path, `Type::item` or `Trait::item` (`construct-expr-path-qualified`)
 - borrow with `&` or `&mut` (`construct-expr-raw-addr`)
-- Name a concrete result for a local abstraction. Keep the item type visible on an iterator and preserve associated bindings required by trait methods. (`construct-generics-assoc-binding`)
+- Keep iterator item types and associated bindings required by trait methods or shared workspace bounds. Name a concrete result for a local operation. (`construct-generics-assoc-binding`)
 - pass an integer dimension or checked bound by name or literal. Pass ordinary choices as runtime arguments (`construct-generics-const-arg`)
 - use const parameters for dimensions, capacities and checked ranges. Pass tuning values as function arguments (`construct-generics-const-param`)
 - call the named fn of ours directly in place of the parameter the bound constrains, and pass it owned values (`construct-generics-hrtb`)
 - Write a direct bound on the item's own type parameter inline. Use `where` for a projection or an outer parameter. (`construct-generics-where`)
 - drop the `= value` and map the variant to its value in a `match` (`construct-item-enum-discriminant`)
-- Keep associated types required by standard and library contracts such as `Iterator::Item` and `TryFrom::Error`. Prefer concrete types for local operations. (`construct-item-impl-type`)
+- Keep associated types required by standard and library traits or by a workspace trait with multiple implementations. Use a concrete result for one local operation. (`construct-item-impl-type`)
 - implement only traits that are safe to implement (`construct-item-impl-unsafe`)
 - name the fields in a struct with named fields; a struct of one unnamed field, a newtype, stays allowed (`construct-item-struct-tuple`)
 - Use a unit struct as a trait implementor or a single failure reason. Give stored data named fields. Group distinct failure reasons in an enum. (`construct-item-struct-unit`)
-- Prefer inherent methods for one implementation. A trait can define an associated type or constant for a generic algorithm. Keep host operations in the shell. (`construct-item-trait`)
+- Keep a trait when several workspace types implement the contract, including test doubles. An extension trait can add methods to a library type. Prefer inherent methods for a single local implementation. (`construct-item-trait`)
 - Use the original name for a plain type. An alias can name a concrete instantiation such as `type Byte = Bounded<u8, 0, 255>`. Use a newtype for a distinct role. (`construct-item-type`)
 - write an enum with a variant per case (`construct-item-union`)
 - Use `impl Fn`, `impl FnMut` or `impl FnOnce` for a callback. Name a closed choice in an enum. A function pointer can refer to an enclosing type parameter. (`construct-type-fn-ptr`)
@@ -123,14 +123,14 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - use a reference, `&T` or `&mut T` (`construct-type-ptr`)
 - Write `+` and `-` for total operations on concrete local domain values. Configure exact ordered Clippy operand pairs and keep other arithmetic explicit. (`domain-arithmetic`)
 - Deserialize the domain enum directly when both mappings preserve every variant and its wire name. (`duplicate-fixture-enum`)
-- name the cases in an enum of ours and match on it, or take the one concrete type (`dyn`)
+- Borrow caller callbacks with `&dyn Fn` or `&mut dyn FnMut`. Use a concrete type for one implementation or an enum for a closed choice. (`dyn`)
 - Give stored tuple components names. Use positional access inside the owner and for standard types with public fields. Destructure a standard method's result when both parts matter. (`field-position`)
 - Collect checked conversions into a Result and propagate the failure before using the sequence. (`filter-map-conversion`)
-- Keep standard and dependency trait contracts, including conversions, parsing and formatting. Prefer an inherent method for one workspace implementation. A reviewed `receiver-owned-trait` exception names the receiving crate, production implementation and dependency it keeps out. (`impl-trait`)
-- Accept lazy sequences with `impl IntoIterator<Item = T>` or an iterator trait. Use `impl Fn`, `impl FnMut` or `impl FnOnce` for callbacks. Name the cases of a closed choice in an enum. (`impl-trait-arg`)
+- Keep standard and dependency traits, extension methods on library types and workspace traits with several implementations, including test doubles. Prefer an inherent method for a single local implementation. (`impl-trait`)
+- Use `impl IntoIterator<Item = T>` for lazy input and `impl Fn` for callbacks. A workspace trait with multiple implementations can also bound an argument. (`impl-trait-arg`)
 - Use the bounded type directly for interchangeable values. Give distinct roles their own newtypes over the shared bounded type. Enforce the same range during construction and decoding. (`integer-wrapper-range`)
-- Name the lifetime of a borrowing view. Tie a result to its source when several inputs borrow. Elide lifetimes Rust can infer, as in `fn first(x: &Row) -> &Name`. (`lifetime`)
-- Name a lifetime on a borrowing struct or enum and on an output that must borrow a particular input. Use `'_` in an impl when elision works. (`lifetime-param`)
+- Name the lifetime a view carries through a reference or another view. Preserve static bounds, Serde input lifetimes and distinct mutable borrows. Elide lifetimes Rust can infer, as in `fn first(x: &Row) -> &Name`. (`lifetime`)
+- Name lifetimes that connect a view to its data, select one borrowed input, or bind an item borrowed by an `impl Trait` argument. Use `'_` where elision works. (`lifetime-param`)
 - Choose the active configuration at the boundary. Use it for admission, restoration and the next operation on the same state. Exercise a contrasting configuration and keep independent variants selectable. (`model-configuration-source`)
 - Validate executable data for each role at construction and decode. Use checked types for distinct guarantees such as a finite sequence and a loop. Check empty programs, endings and jump targets. Share the interpreter. (`model-program-roles`)
 - Derive redundant progress from the authoritative position or check agreement when restoring against the current program. Preserve saturation and wraparound. Test the next step and keep independent clocks separate. (`model-restored-progress`)
@@ -143,22 +143,22 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - Store and encode the named cases of a choice in data fields. (`numeric-choice`)
 - give each alternative an enum variant, including the empty case when meaningful. Validate separate wire fields when decoding external data. (`optional-fields-exclusive`)
 - group the required fields in a struct and make the whole value optional. Validate separate wire fields when decoding external data. (`optional-fields-together`)
-- Derive order on a newtype, a named record with fields in priority order, or a unit enum used for deterministic storage. The record or enum must be a key of a standard BTreeMap or BTreeSet. Give business priority an explicit comparison or ordered list. Keep numeric identities independent of declaration order. (`ord-host`)
+- Derive order for newtypes and for keys used in ordered collections across workspace and test targets. Preserve ordering required by a containing derive. Keep enum priority and numeric identity independent of declaration order. (`ord-host`)
 - Require an empty remainder when splitting raw bytes into records. Return an error for a partial record. (`partial-byte-record`)
 - Omit a plain default on an optional named TOML fixture field. Keep custom defaults and decoders. (`redundant-option-default`)
 - derive a wire enum with named cases and update its readers and fixtures (`serde-bool-codec`)
 - derive the wire enum with named cases and update its readers and fixtures to use those cases. Translate native packed bits at the hardware boundary. (`serde-bool-wire`)
 - write a plain `#[serde(default)]` on each field that may be missing, and give the field a type whose `Default` is the missing value, such as `Option<T>`. A default hides an absence decision inside the derive, so it stays on the one field, where a reviewer can check that a missing value means that default and erases no state that needs `Option` or a variant of its own. (`serde-default`)
-- Use a named wire type with `try_from`, `from` or `into` on the container. Rebuild a private skipped index on every successful `try_from` path. Use `serde_big_array::BigArray` for fixed arrays longer than 32 elements. (`serde-keys`)
+- Use a named wire type or a fixed array with `try_from`, `from` or `into` on the container. Rebuild a private skipped index on every successful `try_from` path. Use `serde_big_array::BigArray` for fixed arrays longer than 32 elements. (`serde-keys`)
 - catch unknown tags with a plain `#[serde(other)]` on one unit variant, such as `Other`, of an enum with `#[serde(tag = "..")]`; keep an unknown payload as its own wire type. Unknown tags then become one explicit state; `other` keeps no payload, so a payload that matters gets a wire type of its own. (`serde-other`)
 - derive `Deserialize` on a wire enum with the accepted labels and match its named cases (`serde-wire-enum`)
 - Give each value one owner. Borrow it for a call or pass a key or index. Reserve Arc for values shared across threads. (`shared-owner`)
 - Borrow shared slices in a view. Keep mutable access local to the operation. Store an array when the length is fixed at compile time and use `Box<[T]>` for an owned buffer of runtime length. (`slice`)
 - Use a name, a field path or a constructor as the base of a struct update. Bind a computed branch to a name first. (`struct-update`)
 - propagate the conversion error with `?`, mapping it to a domain error when needed. For an intentionally capped quantity, express the cap before conversion so the bound is explicit. (`try-from-fallback`)
-- Count tuple components recursively. Move related data and its operations to a named domain type. (`tuple-arguments`)
-- Name the parts of owned tuples in signatures and stored data. A pair that borrows a value can stay a tuple. Use tuples for matching and between iterator adapters. When collecting pairs into a map, check the policy for duplicate keys. (`tuple-ours`)
-- State type arguments explicitly. Keep standard and library bounds such as `T: Copy` and `T: Serialize + ?Sized`. For workspace behaviour, use a concrete type or name the cases in an enum. (`type-param`)
+- Count the receiver and tuple components recursively toward the six-input limit. Move related data and its operations to a named domain type. (`tuple-arguments`)
+- Name the parts of owned tuples in stored data and local signatures. Keep borrowed pairs, library trait signatures, matching, iterator adapters and direct map entries. Check duplicate keys before constructing a map. (`tuple-ours`)
+- State type arguments explicitly. Keep standard and library bounds and workspace bounds with several implementations. Prefer a concrete type when one implementation supplies the behaviour. (`type-param`)
 - Use `()` for a library contract, a failure-only `Result<(), E>` or a compile-time assertion. Give meaningful state in your own fields and type arguments a name. (`unit-type`)
 - Name states stored in your own types and arguments. Use `()` for an empty match arm, a closure that discards its input or a library contract such as `Ok(())`. (`unit-value`)
 
@@ -213,7 +213,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - iterate the iterator itself, `for entry in entries.iter().filter(..)`; when the loop changes the collection it reads, write the change as one call such as `retain` (`unnecessary-list-call`)
 - declare a struct with an `Option` field per key and fill it in one literal, `Fields { name, port }`; a map built from items comes from one `collect`, `rows.iter().map(|row| (row.key, row.value)).collect()` (`update-if-present-dict`)
 - Build a new collection with `filter`, `map` and `collect`. For fallible items use `collect::<Result<Vec<_>, _>>()?`. To add to an existing collection use `extend` when the order and duplicate policy agree. Preserve which updates survive failure. (`verbose-dict-update`)
-- Store related values together. Equal-length arrays, optional pairs, typed counters and direct pair comparisons can use zip. Check a narrow counter's range independently. (`zip-pairs-by-position`)
+- Store related values together. Use zip for equal arrays, optional pairs, integer counters, comparisons and writes to destination slots. Check for truncation and counter overflow. (`zip-pairs-by-position`)
 
 ## Text
 
@@ -242,7 +242,7 @@ description: The standards' rules for Rust code. Use whenever you write or edit 
 - put the platform code in a `fn`, `impl`, `use` or `mod` of its own under the `cfg`, with its counterpart under the other predicate; a whole file takes `#![cfg]` as its first line. `cfg` is a compile-time branch; at item level each platform's code reads as a whole item, next to its counterpart. (`cfg-host`)
 - pair each `cfg` `fn`, `impl` and `use` with one under the other predicate in the same file, `#[cfg(unix)] fn socket` with `#[cfg(not(unix))] fn socket`, so every target builds the same names. `cfg` is a compile-time branch; in pairs, both sides stand next to each other and every target has the same names. (`cfg-pair`)
 - Use `cfg` for tests, doctests and platform APIs. Gate target-specific items at compile time. Keep application choices in data. (`cfg-predicate`)
-- Use `#[track_caller]` to report the caller of an assertion helper. Use plain `#[inline]` for a hint. Give ignored fixture tests a reason and run them in the fixture job. Remove attributes that silence checks. (`construct-attribute`)
+- Use `#[default]` on the default enum variant and `#[should_panic]` on a panic test. Share fixture modules with `#[path]`. Use `#[track_caller]` for assertion helpers and plain `#[inline]` for a hint. Give ignored fixture tests a reason. Keep lint settings strict. (`construct-attribute`)
 - call a Rust crate that wraps the foreign code (`construct-item-foreign-mod`)
 - read only `CARGO_PKG_*` and `CARGO_MANIFEST_DIR` at build time; take any other setting from the program's configuration or arguments when it runs. Cargo sets these at build time, so a missing one fails the build instead of the run; any other variable is read when the program runs, with `std::env::var`, which returns a `Result`. (`env`)
 - embed the file once as `const NAME: &str = include_str!("file");` and read it through `NAME`. One constant then names the embedded input, with no file read at run time, and Cargo rebuilds the crate when the file changes. (`include-str`)
@@ -274,7 +274,7 @@ These rules apply only to core modules.
 - Clippy sets `redundant_pub_crate`, `manual_let_else`, `option_if_let_else`, `map_unwrap_or`, `single_match_else`, `missing_errors_doc`, `missing_panics_doc`, `must_use_candidate` to allow.
 - `warn-on-all-wildcard-imports` is `true`.
 - `excessive-nesting-threshold` is `3`.
-- `too-many-arguments-threshold` is `4`.
+- `too-many-arguments-threshold` is `6`.
 - `max-struct-bools` is `0`.
 - `max-fn-params-bools` is `0`.
 - Not `hashbrown::DefaultHashBuilder`: hashes in a nondeterministic order; fix: use alloc::collections::BTreeMap or BTreeSet.
@@ -284,7 +284,7 @@ These rules apply only to core modules.
 - Not `bytes::Buf`: reads advance the buffer, so a result depends on evaluation order; fix: split the bytes with `split_at_checked` and match the parts.
 - Not `serde_json::Value`, `serde_json::Map`, `serde_json::value::RawValue`, `serde_yaml::Value`, `serde_yaml::Mapping`, `serde_yaml_ng::Value`, `serde_yaml_ng::Mapping`, `serde_yml::Value`, `serde_yml::Mapping`, `toml::Value`, `toml::Table`, `serde_value::Value`, `rmpv::Value`, `rmpv::ValueRef`, `serde_cbor::Value`, `ciborium::value::Value`: represents untyped data; fix: define a type for the payload.
 - Not `serde_json::to_value`, `serde_json::from_value`, `serde_yaml::to_value`, `serde_yaml::from_value`, `serde_yaml_ng::to_value`, `serde_yaml_ng::from_value`, `serde_yml::to_value`, `serde_yml::from_value`, `serde_value::to_value`, `serde_cbor::value::to_value`, `serde_cbor::value::from_value`: converts through untyped data; fix: serialize or deserialize a declared type directly.
-- Not `core::option::Option::map_or`, `core::option::Option::map_or_else`, `core::option::Option::unwrap_or_else`, `core::option::Option::is_some_and`, `core::option::Option::is_none_or`, `core::result::Result::map_or`, `core::result::Result::map_or_else`, `core::result::Result::unwrap_or_else`, `core::result::Result::is_ok_and`, `core::result::Result::is_err_and`, `bool::then`, `bool::then_some`: hides a choice in a call; fix: write a `match` or an `if`.
+- Not `bool::then`, `bool::then_some`: hides a choice in a call; fix: write a `match` or an `if`.
 - Not `str::split_at`: panics past the end or off a char boundary; fix: use `split_at_checked` and match the result.
 - Not `slice::split_at`: panics past the end; fix: use `split_at_checked` and match the result.
 - Not `slice::split_at_mut`: panics past the end; fix: use `split_at_mut_checked` and match the result.

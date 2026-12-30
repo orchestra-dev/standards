@@ -2,7 +2,7 @@ id: lifetime-param
 language: rust
 severity: error
 message: "This named lifetime parameter can be elided"
-note: "Name a lifetime on a borrowing struct or enum and on an output that must borrow a particular input. Use `'_` in an impl when elision works."
+note: "Name lifetimes that connect a view to its data, select one borrowed input, or bind an item borrowed by an `impl Trait` argument. Use `'_` where elision works."
 metadata:
   topic: types
 rule:

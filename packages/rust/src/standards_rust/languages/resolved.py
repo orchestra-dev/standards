@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 from typing import (
     Final,
     Literal,
+    NamedTuple,
     Never,
     NewType,
     NotRequired,
@@ -41,6 +42,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
     grouped,
+    tally,
 )
 from std.effect import Effect, Scope, Tracer, TracerPort
 from std.files import FileKind, file_kind
@@ -63,6 +65,12 @@ from standards_rust.rules.resolved import (
     uncovered,
 )
 
+SHARED_EVIDENCE: Final = FrozenOrderedDict.of({
+    "construct-item-trait": "trait-bound",
+    "trait-declaration": "trait-bound",
+    "trait-input": "shared-bound",
+    "type-param": "shared-bound",
+})
 ALL_RULES: Final = FrozenOrderedSet[str]()
 PACKAGE: Final = "standards_rust"
 SOURCES: Final = "config/resolved"
@@ -92,6 +100,7 @@ class DiagnosticFields(TypedDict, closed=True):
     owner: str
     message: str
     proof: NotRequired[SourceProofFields]
+    subjects: NotRequired[FrozenList[str]]
 
 
 class SearchFields(TypedDict, closed=True):
@@ -115,6 +124,8 @@ class ReportFields(TypedDict, closed=True):
     findings: FrozenList[DiagnosticFields]
     allowed_macros: FrozenList[SiteFields]
     lookups: NotRequired[FrozenList[SearchFields]]
+    ordered_uses: NotRequired[FrozenList[str]]
+    positions: NotRequired[FrozenList[str]]
 
 
 CargoPackageId = NewType("CargoPackageId", str)
@@ -613,17 +624,82 @@ def lookup_review(search: SearchFields) -> DiagnosticFields:
     )
 
 
+class Implementation(NamedTuple):
+    subject: str
+    path: Path
+    line: int
+    column: int
+
+
+def implementations(rows: OrderedSequence[ReportFields]) -> OrderedSet[str]:
+    def locations(report: ReportFields) -> Iterator[Implementation]:
+        for row in report.get("findings"):
+            if row.get("rule") not in {"impl-trait", "extension-impl"}:
+                continue
+            site = row.get("site")
+            for subject in row.get("subjects", ()):
+                yield Implementation(
+                    subject,
+                    site.get("path"),
+                    site.get("line"),
+                    site.get("column"),
+                )
+
+    sites = FrozenOrderedSet(
+        site for report in rows for site in locations(report)
+    )
+    counts = tally(site.subject for site in sites)
+    return FrozenOrderedSet(name for name, count in counts.items() if count > 1)
+
+
+def workspace_finding(
+    row: DiagnosticFields,
+    *,
+    shared: OrderedSet[str],
+    ordered: OrderedSet[str],
+) -> DiagnosticFields | None:
+    rule = row.get("rule")
+    subjects = row.get("subjects")
+    if not subjects:
+        return row
+    if rule == "ordered-key":
+        return row if all(name in ordered for name in subjects) else None
+    if not all(name in shared for name in subjects):
+        return None if rule in {"trait-declaration", "trait-input"} else row
+    if rule in {"impl-trait", "construct-item-impl-type"}:
+        return None
+    match SHARED_EVIDENCE.get(rule):
+        case None:
+            return row
+        case evidence:
+            return DiagnosticFields(
+                site=row.get("site"),
+                rule=evidence,
+                owner=row.get("owner"),
+                message="Several workspace implementations use this trait",
+            )
+
+
 def reviewed(
     fields: ReportFields,
     *,
     conflicts: OrderedSet[str],
+    shared: OrderedSet[str],
+    ordered: OrderedSet[str],
 ) -> ReportFields:
-    if not (searches := fields.get("lookups")):
-        return fields
     additional = (
         lookup_review(search)
-        for search in searches
+        for search in fields.get("lookups", ())
         if definition(search) in conflicts
+    )
+    findings = (
+        diagnostic
+        for row in fields.get("findings")
+        if row.get("rule") != "extension-impl"
+        and (
+            diagnostic := workspace_finding(row, shared=shared, ordered=ordered)
+        )
+        is not None
     )
     return ReportFields(
         schema=fields.get("schema"),
@@ -635,7 +711,7 @@ def reviewed(
         target=fields.get("target"),
         features=fields.get("features"),
         files=fields.get("files"),
-        findings=FrozenList((*fields.get("findings"), *additional)),
+        findings=FrozenList((*findings, *additional)),
         allowed_macros=fields.get("allowed_macros"),
     )
 
@@ -655,7 +731,20 @@ def build_reports(
     conflicts = FrozenOrderedSet(
         key for key, entries in tables.items() if disagreeing(entries)
     )
-    return FrozenList(reviewed(row, conflicts=conflicts) for row in rows)
+    shared = implementations(rows)
+    positions = FrozenOrderedSet(
+        name for row in rows for name in row.get("positions", ())
+    )
+    ordered = FrozenOrderedSet(
+        name
+        for row in rows
+        for name in row.get("ordered_uses", ())
+        if name not in positions
+    )
+    return FrozenList(
+        reviewed(row, conflicts=conflicts, shared=shared, ordered=ordered)
+        for row in rows
+    )
 
 
 @std.effect.do

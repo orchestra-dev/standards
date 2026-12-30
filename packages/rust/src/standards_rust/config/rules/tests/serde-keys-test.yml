@@ -17,6 +17,7 @@ valid:
   - "struct Palette { #[serde(with = \"BigArray\")] rows: [u8; 33] }"
   - "struct Bytes(#[serde(with = \"serde_big_array::BigArray\")] pub [u8; 256]);"
   - "struct Extra { #[serde(with = \"serde_big_array\")] bytes: [u8; 64] }"
+  - "#[serde(try_from = \"[i16; 4]\", into = \"[i16; 4]\")] struct Bounds([i16; 4]);"
 invalid:
   - '#[derive(Deserialize)] #[serde(deny_unknown_fields, flatten)] struct File { count: usize }'
   - "#[derive(Serialize, Deserialize)] struct Flattened { #[serde(flatten)] value: Inner }"
@@ -30,3 +31,4 @@ invalid:
   - "struct Cache { #[serde(skip)] index: Index }"
   - "struct Row { #[serde(with = \"BigArray\")] bytes: [u8; 32] }"
   - "struct Row { #[serde(with = \"BigArray\")] bytes: Vec<u8> }"
+  - "#[serde(try_from = \"[i16]\")] struct Bounds([i16; 4]);"

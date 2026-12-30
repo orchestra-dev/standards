@@ -8,12 +8,57 @@ use rustc_span::{
 
 use crate::analysis::{Body, Call};
 
+fn library_inputs<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    call: &Call<'tcx>,
+) {
+    let tcx = body.analysis.tcx;
+    if !body.analysis.external(call.def)
+        || !matches!(
+            tcx.def_kind(call.def),
+            rustc_hir::def::DefKind::Fn | rustc_hir::def::DefKind::AssocFn
+        )
+        || expr.span.from_expansion()
+    {
+        return;
+    }
+    let signature = tcx.fn_sig(call.def).instantiate_identity().skip_binder();
+    let inputs = signature
+        .inputs()
+        .iter()
+        .skip(usize::from(call.receiver.is_some()));
+    for (arg, ty) in call.args.iter().zip(inputs) {
+        if matches!(arg.kind, ExprKind::Tup(_))
+            && matches!(
+                tcx.crate_name(call.def.krate).as_str(),
+                "nom" | "winnow"
+            )
+            && tcx.item_name(call.def).as_str() == "alt"
+        {
+            body.record(
+                arg.span,
+                "trait-tuple",
+                "The parser combines these alternatives".into(),
+            );
+        }
+        if ty.is_bool() && matches!(arg.kind, ExprKind::Lit(_)) {
+            body.record(
+                arg.span,
+                "api-boolean",
+                "The library parameter requires a Boolean".into(),
+            );
+        }
+    }
+}
+
 pub(crate) fn inspect<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
     call: &Call<'tcx>,
 ) {
     let tcx = body.analysis.tcx;
+    library_inputs(body, expr, call);
     if !expr.span.from_expansion()
         && let ty::Adt(adt, _) = body.ty(expr).kind()
         && let Some(kind) = tcx.get_diagnostic_name(adt.did())

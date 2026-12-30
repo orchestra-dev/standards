@@ -1867,7 +1867,7 @@ pub fn undo(p: Point, d: Shift) -> Point { p - d }
     not installed(),
     reason="the nightly toolchain isn't installed",
 )
-def test_inherited_lint_groups_accept_the_match_that_the_method_ban_recommends(
+def test_inherited_lints_allow_match_and_explicit_map_or_advice(
     tmp_path: Path,
 ) -> None:
     matching = (
@@ -1899,22 +1899,13 @@ def test_inherited_lint_groups_accept_the_match_that_the_method_ban_recommends(
         "pub fn size(label: Option<&str>) -> usize { label.map_or(0, str::len) }\n",
         encoding="utf-8",
     )
-    banned = ran(given, "lint", ("model",))
-    assert isinstance(banned.status, Failed)
-    assert FrozenOrderedSet(
-        found.rule for found in banned.findings
-    ) == FrozenOrderedSet(("clippy::disallowed_methods",))
+    assert ran(given, "lint", ("model",)).status == Passed()
     manifest = given.project / "Cargo.toml"
     explicit = manifest.read_text(encoding="utf-8") + (
         'option_if_let_else = { level = "forbid" }\n'
     )
     _ = manifest.write_text(explicit, encoding="utf-8")
-    conflict = ran(given, "lint", ("model",))
-    assert isinstance(conflict.status, Failed)
-    assert conflict.status.reason is not None
-    assert "option_if_let_else" in conflict.status.reason.text
-    assert "Option::map_or" in conflict.status.reason.text
-    assert not conflict.findings
+    assert ran(given, "lint", ("model",)).status == Passed()
     assert manifest.read_text(encoding="utf-8") == explicit
 
 

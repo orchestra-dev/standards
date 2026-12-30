@@ -77,8 +77,10 @@ The `model-` reports select candidates for review. Each needs a caller and a
 behavioral test to establish the relationship. The cast check uses compiler
 evidence at the exact expression. A cast in uncompiled code retains the
 source diagnostic. `zip-pairs-by-position` checks the types of both sequences
-and permits equal-length arrays, `Option::zip`, typed range counters and direct
-pair comparisons. The counter overflow check still applies.
+and permits equal-length arrays, `Option::zip`, integer range counters and direct
+pair comparisons. A loop can zip `iter_mut()` with incoming values when its
+only statement writes through the destination binding. The counter overflow
+check still applies.
 
 [Traversal guidance](rust-models.md#make-the-result-of-a-traversal-clear)
 covers three enforced checks. `iterator-result-loss` detects standard
@@ -151,9 +153,11 @@ the caller even when the method name mentions truncation.
 | `guard-fallback` | An unguarded arm can repeat the guarded pattern with bindings replaced by wildcards. An alternative in an or-pattern can supply the fallback. Keep constants distinct from bindings and review intervening cases separately. |
 | `shared-owner` | A standard `Rc` or its weak pointer appears in a declaration or construction. Give each value one owner and pass a borrow, key or index. |
 | `choose-default` | An `Option` or `Result` can use a direct field or a borrow of that field as its default. Calls and field reads through a custom `Deref` keep the finding. |
-| `construct-macro` | A workspace macro can generate structs, enums and implementations. A directly written `assert_eq!` or `assert_ne!` must resolve to the corresponding standard macro wherever the compiler observes the call. An import can hide a different operation. Check the test scope and the operands separately. |
-| `ord-host` | A named record or unit enum with derived equality and order serves as the key of a standard `BTreeMap` or `BTreeSet`. Direct enum comparisons, casts, sorting and selection of an extreme key keep the finding. Review priority, iteration order and external numbering separately. |
-| `tuple-ours` | A pair may borrow either part, including in a signature. The compiler checks inferred references in expressions. An owned pair goes directly from iterator `map` to a standard map through `collect`, or belongs to a literal array passed to the standard `BTreeMap::from`. Every literal row must use a distinct unit variant of one enum with derived equality and order, and a named, non-generic value. Attributes, macros or incomplete evidence keep the whole array under review. A stored sequence of owned pairs needs named rows. |
+| `construct-macro` | Workspace macros can generate types and implementations. Test comparisons must resolve to the corresponding standard `assert_eq!` or `assert_ne!` macro. Give `assert!` a message when checking ordered bounds, range membership or sensitive values. Test doubles can panic on an unexpected call. |
+| `impl-trait`, `type-param`, `construct-item-impl-type` | Count distinct implementations of the same trait across the workspace, including test targets. Keep generic bounds and associated types for two or more implementations. Extension traits can add methods to a library type. |
+| `bool-literal` | A dependency can require a Boolean parameter. Check the declared input type so a generic argument such as `Some(true)` still prompts review. Keep literal results in predicate arms, trait methods and constant callbacks. |
+| `ord-host` | Look for keys in standard ordered maps and sets, heap entries, records compared or sorted directly, and fields whose containing type derives order. Check every workspace crate and test target. Enum comparisons, casts, sorting and selection of an extreme key still prompt review of declaration order. |
+| `tuple-ours` | Keep borrowed pairs, library trait signatures and direct parser alternatives. An iterator can send a pair directly to `unzip` or collect it into a map, including through `Some` and `Ok`. Stored rows need named fields. |
 | `hash-order` | A loop, positional search, ordered callback or sequence construction consumes the arbitrary traversal of a standard `HashMap` or `HashSet`. |
 | `threshold-order` | A first-match search of a local constant array or slice has a repeated or reversed integer limit. Upper bounds must increase strictly and lower bounds must decrease strictly. |
 | `constant-fallback` | A constant initializer or a local helper it calls directly matches `T::new(integer)`, returns the successful value unchanged and replaces `None` or `Err(_)` with a named constant. |
@@ -171,6 +175,17 @@ the caller even when the method name mentions truncation.
 | `redundant-option-default` | A named optional field in a derived TOML fixture has only a plain default |
 | `model-optional-guard` | A condition checks simultaneous presence of multiple fields on one value |
 | `model-optional-order` | A flattened array collects multiple optional fields from one value in order |
+
+Within each Cargo feature build, compiling one implementation for multiple
+targets counts once. The compiler identifies a trait by its defining crate,
+item path and source location. Aliases refer to the same trait. Two traits
+with the same name in different modules keep separate counts.
+
+For a literal array converted directly to a standard `BTreeMap` or `HashMap`,
+check the whole array. A single row needs no duplicate check. Multiple
+rows need distinct integer literals or distinct unit variants of one enum
+with derived equality and order. Macros, attributes, nested tuples and
+incomplete evidence keep the array under review.
 
 Call selection, lossless constant widening, predicates,
 ordered keys, borrowed pairs, map pairs and previous fields require one observation at the

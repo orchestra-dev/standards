@@ -1,6 +1,6 @@
 use rustc_ast::LitKind;
 use rustc_hir::{
-    Expr, ExprKind,
+    Expr, ExprKind, MatchSource, Node, PatKind, StmtKind, UnOp,
     def::{DefKind, Res},
 };
 use rustc_middle::ty::{self, Ty, TyCtxt};
@@ -128,6 +128,75 @@ fn starts_at_zero(expr: &Expr<'_>) -> bool {
     matches!(expr.kind, ExprKind::Struct(_, [field], _) if matches!(field.expr.kind, ExprKind::Lit(literal) if matches!(literal.node, LitKind::Int(value, _) if value.get() == 0)))
 }
 
+fn slot_write<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+    left: &'tcx Expr<'tcx>,
+) -> Option<()> {
+    let tcx = body.analysis.tcx;
+    let slots = body.call(left)?;
+    if !standard(tcx, &slots) || tcx.item_name(slots.def).as_str() != "iter_mut"
+    {
+        return None;
+    }
+    let Node::Expr(input) = tcx.parent_hir_node(expr.hir_id) else {
+        return None;
+    };
+    let Node::Expr(outer) = tcx.parent_hir_node(input.hir_id) else {
+        return None;
+    };
+    let ExprKind::Match(_, [arm], MatchSource::ForLoopDesugar) = outer.kind
+    else {
+        return None;
+    };
+    let ExprKind::Loop(desugared, ..) = arm.body.kind else {
+        return None;
+    };
+    let [advance] = desugared.stmts else {
+        return None;
+    };
+    let StmtKind::Expr(next) = advance.kind else {
+        return None;
+    };
+    let ExprKind::Match(_, [_, step], MatchSource::ForLoopDesugar) = next.kind
+    else {
+        return None;
+    };
+    let PatKind::Struct(_, [pair], _) = step.pat.kind else {
+        return None;
+    };
+    let PatKind::Tuple([first, _], _) = pair.pat.kind else {
+        return None;
+    };
+    let PatKind::Binding(_, slot, _, None) = first.kind else {
+        return None;
+    };
+    let ExprKind::Block(block, _) = step.body.kind else {
+        return None;
+    };
+    let write = match (block.stmts, block.expr) {
+        ([statement], None) => match statement.kind {
+            StmtKind::Semi(value) | StmtKind::Expr(value) => value,
+            StmtKind::Let(_) | StmtKind::Item(_) => return None,
+        },
+        ([], Some(value)) => value,
+        _ => return None,
+    };
+    let (ExprKind::Assign(place, _, _) | ExprKind::AssignOp(_, place, _)) =
+        write.kind
+    else {
+        return None;
+    };
+    let ExprKind::Unary(UnOp::Deref, binding) = place.kind else {
+        return None;
+    };
+    if body.immutable_local(binding) == Some(slot) {
+        Some(())
+    } else {
+        None
+    }
+}
+
 pub(crate) fn pairing<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
@@ -154,21 +223,22 @@ pub(crate) fn pairing<'tcx>(
             body.record(expr.span, "narrow-zip-counter", "An open-ended counter can overflow before zip stops. Enumerate the sequence and check each index conversion".into());
         }
     }
+    if slot_write(body, expr, left).is_some() {
+        return;
+    }
     for counter in [left, right] {
-        let ty::Adt(range, _) = body.ty(counter).kind() else {
+        let ty::Adt(range, args) = body.ty(counter).kind() else {
             continue;
         };
-        if Some(range.did()) == tcx.lang_items().range_from_struct()
-            && matches!(counter.kind, ExprKind::Struct(..))
-        {
-            return;
-        }
-        if Some(range.did()) == tcx.lang_items().range_inclusive_struct()
-            && let ExprKind::Call(_, [_, end]) = counter.kind
-            && let ExprKind::Path(ref path) = end.kind
-            && let Res::Def(DefKind::AssocConst | DefKind::Const, id) =
-                body.checked.qpath_res(path, end.hir_id)
-            && tcx.item_name(id).as_str() == "MAX"
+        let items = tcx.lang_items();
+        if [
+            items.range_from_struct(),
+            items.range_struct(),
+            items.range_inclusive_struct(),
+        ]
+        .contains(&Some(range.did()))
+            && args.type_at(0).is_integral()
+            && matches!(counter.kind, ExprKind::Struct(..) | ExprKind::Call(..))
         {
             return;
         }

@@ -157,3 +157,19 @@ fn values() {
 """,
         }),
     ) == ("src/checks.rs:4",)
+
+
+def test_only_trait_doubles_can_panic_in_a_test_file(tmp_path: Path) -> None:
+    source = """\
+trait Run { fn turn(&self); }
+struct Never;
+impl Run for Never { fn turn(&self) { panic!("unexpected"); } }
+impl Never { fn call(&self) { panic!("unexpected"); } }
+"""
+    assert comparisons(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "src/lib.rs": source,
+            "tests/double.rs": source,
+        }),
+    ) == ("src/lib.rs:3", "src/lib.rs:4", "tests/double.rs:4")

@@ -92,7 +92,7 @@ def owning_module(name: str, *, read: ReadModule) -> ModuleSource | None:
         (
             found
             for parent in parents
-            if (found := read(str(parent))) is not None
+            if (found := read(str(parent)).source) is not None
         ),
         None,
     )

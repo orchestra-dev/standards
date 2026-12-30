@@ -42,13 +42,14 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
     let location = (id, tcx.def_span(id));
     let parameters = declaration.inputs();
     let count = parameters.iter().copied().map(inputs).sum::<usize>();
-    if count > 4
+    let external_method = matches!(
+        tcx.impl_of_assoc(id.to_def_id()).and_then(|implementation| tcx.impl_opt_trait_ref(implementation)),
+        Some(reference) if analysis.external(reference.instantiate_identity().skip_norm_wip().def_id)
+    );
+    if count > 6
         && count > parameters.len()
         && !location.1.from_expansion()
-        && !matches!(
-            tcx.impl_of_assoc(id.to_def_id()).and_then(|implementation| tcx.impl_opt_trait_ref(implementation)),
-            Some(reference) if !reference.instantiate_identity().skip_norm_wip().def_id.is_local()
-        )
+        && !external_method
     {
         let signature = match tcx
             .hir_node_by_def_id(id)
@@ -58,7 +59,29 @@ fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
             Some(input) => location.1.to(input.span),
             None => location.1,
         };
-        analysis.record((id, signature), "tuple-arguments", format!("this signature takes {count} inputs after expanding tuple parameters. Keep at most four, including the receiver. Move related data and its operations to a named domain type"));
+        analysis.record((id, signature), "tuple-arguments", format!("this signature takes {count} inputs after expanding tuple parameters. Keep at most six, including the receiver. Move related data and its operations to a named domain type"));
+    }
+    if external_method
+        && let Some(decl) = tcx.hir_node_by_def_id(id).fn_decl()
+        && !location.1.from_expansion()
+    {
+        let output = match decl.output {
+            rustc_hir::FnRetTy::Return(ty) => Some(ty),
+            rustc_hir::FnRetTy::DefaultReturn(_) => None,
+        };
+        for (ty, _) in decl
+            .inputs
+            .iter()
+            .chain(output)
+            .zip(declaration.inputs_and_output)
+            .filter(|(_, value)| crate::map_entries::contains_tuple(*value))
+        {
+            analysis.record(
+                (id, ty.span),
+                "trait-tuple",
+                "The trait specifies this signature".into(),
+            );
+        }
     }
     if analysis.mode == Mode::Inventory {
         for input in
@@ -319,6 +342,30 @@ pub(crate) fn expression<'tcx>(
     body: &mut Body<'_, 'tcx>,
     expr: &'tcx Expr<'tcx>,
 ) {
+    if let ExprKind::Tup(_) = expr.kind
+        && let Some(implementation) =
+            body.analysis.tcx.impl_of_assoc(body.owner.to_def_id())
+        && let Some(reference) =
+            body.analysis.tcx.impl_opt_trait_ref(implementation)
+        && body
+            .analysis
+            .external(reference.instantiate_identity().skip_norm_wip().def_id)
+        && let result = body
+            .analysis
+            .tcx
+            .hir_body_owned_by(body.owner)
+            .value
+            .peel_blocks()
+        && crate::serialized::success(body.analysis.tcx, body.checked, result)
+            .hir_id
+            == expr.hir_id
+    {
+        body.record(
+            expr.span,
+            "trait-tuple",
+            "The trait specifies this result".into(),
+        );
+    }
     if let ExprKind::Tup([_, _]) = expr.kind
         && !expr.span.from_expansion()
         && let ty::Tuple(fields) = body.ty(expr).kind()

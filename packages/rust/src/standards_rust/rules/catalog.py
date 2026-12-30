@@ -65,7 +65,7 @@ RUST_RULES: Final = catalog(
         ),
         Rule(
             kind="tuple-arguments",
-            statement="A signature takes at most four inputs including the receiver and all anonymous tuple elements. External trait signatures are exempt.",
+            statement="A signature takes at most six inputs including the receiver and all anonymous tuple elements. External trait signatures are exempt.",
         ),
         Rule(
             kind="numeric-choice",

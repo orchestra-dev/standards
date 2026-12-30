@@ -486,10 +486,10 @@ def lints(
         if own is not None and own.inheritance is CargoInheritance.WORKSPACE
         else own
     )
-    advice = yield from match_advice(
+    advice = match_advice(
         effective or NO_LINTS, standard=standard.lints or NO_LINTS
     )
-    return BANS + advice
+    return FrozenList((*BANS, *advice))
 
 
 def text_at(path: Path) -> Result[str | None, Malformed]:

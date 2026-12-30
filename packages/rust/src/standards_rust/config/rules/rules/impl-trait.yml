@@ -2,7 +2,7 @@ id: impl-trait
 language: rust
 severity: error
 message: "This workspace trait hides an operation that can live on the implementing type"
-note: "Keep standard and dependency trait contracts, including conversions, parsing and formatting. Prefer an inherent method for one workspace implementation. A reviewed `receiver-owned-trait` exception names the receiving crate, production implementation and dependency it keeps out."
+note: "Keep standard and dependency traits, extension methods on library types and workspace traits with several implementations, including test doubles. Prefer an inherent method for a single local implementation."
 metadata:
   topic: types
 rule:

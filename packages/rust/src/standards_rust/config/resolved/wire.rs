@@ -428,7 +428,8 @@ pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
         let ty::Array(_, length) = field_ty.kind() else {
             continue;
         };
-        if !matches!(length.try_to_target_usize(tcx), Some(n) if n > 32) {
+        if !matches!(tcx.try_normalize_erasing_regions(ty::TypingEnv::non_body_analysis(tcx, id), ty::Unnormalized::new(*length)).ok().and_then(|value| value.try_to_target_usize(tcx)), Some(n) if n > 32)
+        {
             continue;
         }
         let arrays = properties(tcx, field).filter(|(_, attr)| {

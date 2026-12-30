@@ -2,7 +2,7 @@ id: zip-pairs-by-position
 language: rust
 severity: error
 message: "`zip` pairs values by position, so they belong together only by their order"
-note: "Store related values together. Equal-length arrays, optional pairs, typed counters and direct pair comparisons can use zip. Check a narrow counter's range independently."
+note: "Store related values together. Use zip for equal arrays, optional pairs, integer counters, comparisons and writes to destination slots. Check for truncation and counter overflow."
 metadata:
   topic: collections
 rule:

@@ -2,20 +2,32 @@ id: construct-attribute
 language: rust
 severity: error
 message: "This attribute changes compilation or diagnostics outside the supported set"
-note: "Use `#[track_caller]` to report the caller of an assertion helper. Use plain `#[inline]` for a hint. Give ignored fixture tests a reason and run them in the fixture job. Remove attributes that silence checks."
+note: "Use `#[default]` on the default enum variant and `#[should_panic]` on a panic test. Share fixture modules with `#[path]`. Use `#[track_caller]` for assertion helpers and plain `#[inline]` for a hint. Give ignored fixture tests a reason. Keep lint settings strict."
 metadata:
   topic: modules
 rule:
   kind: attribute
   not:
     any:
+      - regex: '^default$'
+        inside:
+          kind: attribute_item
+          precedes: { kind: enum_variant, stopBy: { not: { kind: attribute_item } } }
+      - regex: '^path\s*=\s*"[^"]+"$'
+        inside:
+          kind: attribute_item
+          precedes: { kind: mod_item, stopBy: { not: { kind: attribute_item } } }
+      - regex: '^(deny|forbid)\s*\('
+        inside: { kind: inner_attribute_item }
       - regex: '^macro_export$'
         inside:
           kind: attribute_item
           precedes: { matches: item-generator, stopBy: { not: { kind: attribute_item } } }
       - regex: '^((derive|test|cfg|expect|serde|error|from|source|(tracing::)?instrument|(::)?tokio::(main|test))\s*(\(|$)|must_use(\s*=\s*"([^"\\]|\\.)*")?$|track_caller$|inline$|no_std$|cfg_attr\(\s*not\(\s*test\s*\)\s*,\s*no_std\s*\)$)'
       - all:
-          - regex: '^ignore\s*=\s*"[^"]*[^"\s][^"]*"$'
+          - any:
+              - regex: '^should_panic(\s*\(\s*expected\s*=\s*"([^"\\]|\\.)+"\s*,?\s*\))?$'
+              - regex: '^ignore\s*=\s*"[^"]*[^"\s][^"]*"$'
           - inside:
               kind: attribute_item
               any:

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rustc_hir::{
     AssignOpKind, BinOpKind, Expr, ExprKind, GenericParamKind, ItemKind, Node,
     def::DefKind,
@@ -114,7 +116,22 @@ pub(crate) fn declarations(
 ) {
     let tcx = analysis.tcx;
     tcx.hir_walk_toplevel_module(&mut ObjectTypes(analysis));
-    let mut bounds = std::collections::HashSet::new();
+    let mut bounds = parameter_bounds(analysis, ours);
+    implementations(analysis, ours, &mut bounds);
+    for id in tcx
+        .iter_local_def_id()
+        .filter(|&id| tcx.def_kind(id) == DefKind::Trait)
+    {
+        trait_declaration(analysis, id, &bounds);
+    }
+}
+
+fn parameter_bounds(
+    analysis: &mut Analysis<'_>,
+    ours: &impl Fn(DefId) -> bool,
+) -> HashSet<DefId> {
+    let tcx = analysis.tcx;
+    let mut bounds = HashSet::new();
     for id in tcx
         .iter_local_def_id()
         .filter(|&id| tcx.def_kind(id) == DefKind::TyParam)
@@ -122,64 +139,117 @@ pub(crate) fn declarations(
         let Node::GenericParam(param) = tcx.hir_node_by_def_id(id) else {
             continue;
         };
-        if !matches!(
-            param.kind,
-            GenericParamKind::Type {
-                synthetic: false,
-                ..
-            }
-        ) || param.span.from_expansion()
-        {
+        let GenericParamKind::Type {
+            synthetic, default, ..
+        } = param.kind
+        else {
+            continue;
+        };
+        if param.span.from_expansion() {
             continue;
         }
         let owner = tcx.local_parent(id);
         let Some(generics) = tcx.hir_node_by_def_id(owner).generics() else {
             continue;
         };
-        let mut local_bound = false;
-        for bound in generics
+        let local = generics
             .bounds_for_param(id)
             .flat_map(|bound| bound.bounds)
-            .filter_map(|bound| bound.trait_ref()?.trait_def_id())
-            .filter(|&bound| ours(bound))
-        {
-            local_bound = true;
-            let _ = bounds.insert(bound);
+            .filter_map(|bound| {
+                Some((bound.span(), bound.trait_ref()?.trait_def_id()?))
+            })
+            .filter(|&(_, bound)| ours(bound))
+            .collect::<Vec<_>>();
+        let subjects = local
+            .iter()
+            .map(|&(_, trait_id)| trait_id)
+            .collect::<Vec<_>>();
+        if !synthetic {
+            bounds.extend(subjects.iter().copied());
         }
-        if matches!(
-            param.kind,
-            GenericParamKind::Type {
-                default: Some(_),
-                ..
-            }
-        ) || local_bound
-        {
-            analysis.record((owner, param.span), "type-param", "Write the type explicitly and use a concrete type or enum for workspace choices".into());
-        }
-    }
-    for id in tcx
-        .iter_local_def_id()
-        .filter(|&id| tcx.def_kind(id) == DefKind::Trait)
-    {
-        if bounds.contains(&id.to_def_id()) {
+        for (span, trait_id) in local {
             analysis.record(
-                (id, tcx.def_span(id)),
-                "trait-bound",
-                "This trait is a generic bound".into(),
+                (owner, span),
+                "trait-input",
+                "Workspace trait bound".into(),
             );
-        } else if reads_only(tcx, id.to_def_id()) {
-            analysis.record((id, tcx.def_span(id)), "construct-item-trait", "when these readings are stable, pass the caller's values in a plain record. Review absent readings, side effects and when each value is read before changing the call".into());
+            analysis.relate(span, "trait-input", &[trait_id]);
         }
+        if default.is_some() {
+            analysis.record(
+                (owner, param.span),
+                "type-param",
+                "Write the type argument explicitly".into(),
+            );
+            continue;
+        }
+        if subjects.is_empty() {
+            continue;
+        }
+        let rule = if synthetic {
+            "trait-input"
+        } else {
+            "type-param"
+        };
+        analysis.record(
+            (owner, param.span),
+            rule,
+            "Use a concrete type for a single workspace implementation".into(),
+        );
+        analysis.relate(param.span, rule, &subjects);
     }
+    bounds
+}
+
+fn trait_declaration(
+    analysis: &mut Analysis<'_>,
+    id: LocalDefId,
+    bounds: &HashSet<DefId>,
+) {
+    let tcx = analysis.tcx;
+    if bounds.contains(&id.to_def_id()) {
+        analysis.record(
+            (id, tcx.def_span(id)),
+            "trait-bound",
+            "This trait provides a generic bound or extends a library type"
+                .into(),
+        );
+    } else if reads_only(tcx, id.to_def_id()) {
+        analysis.record((id, tcx.def_span(id)), "construct-item-trait", "when these readings are stable, pass the caller's values in a plain record. Review absent readings, side effects and when each value is read before changing the call".into());
+        analysis.relate(
+            tcx.def_span(id),
+            "construct-item-trait",
+            &[id.to_def_id()],
+        );
+    } else {
+        analysis.record(
+            (id, tcx.def_span(id)),
+            "trait-declaration",
+            "Workspace trait".into(),
+        );
+        analysis.relate(
+            tcx.def_span(id),
+            "trait-declaration",
+            &[id.to_def_id()],
+        );
+    }
+}
+
+fn implementations(
+    analysis: &mut Analysis<'_>,
+    ours: &impl Fn(DefId) -> bool,
+    bounds: &mut HashSet<DefId>,
+) {
+    let tcx = analysis.tcx;
     let workspace_impl = |id| {
         if !matches!(tcx.def_kind(id), DefKind::Impl { of_trait: true }) {
             return None;
         }
-        let trait_id = tcx
+        let reference = tcx
             .impl_opt_trait_ref(id)?
             .instantiate_identity()
-            .skip_norm_wip()
-            .def_id;
+            .skip_norm_wip();
+        let trait_id = reference.def_id;
         let Node::Item(item) = tcx.hir_node_by_def_id(id) else {
             return None;
         };
@@ -189,14 +259,34 @@ pub(crate) fn declarations(
         if !ours(trait_id) || item.span.from_expansion() {
             return None;
         }
-        Some((id, implementation.of_trait?.trait_ref.path.span))
+        Some((id, implementation.of_trait?.trait_ref.path.span, reference))
     };
-    for (id, span) in tcx.iter_local_def_id().filter_map(workspace_impl) {
+    for (id, span, reference) in
+        tcx.iter_local_def_id().filter_map(workspace_impl)
+    {
+        let trait_id = reference.def_id;
+        if let ty::Adt(adt, _) = reference.self_ty().kind()
+            && !ours(adt.did())
+            && tcx
+                .associated_item_def_ids(trait_id)
+                .iter()
+                .any(|&item| tcx.associated_item(item).is_method())
+        {
+            let _ = bounds.insert(trait_id);
+            analysis.record(
+                (id, span),
+                "extension-impl",
+                "Extension method on a library type".into(),
+            );
+            analysis.relate(span, "extension-impl", &[trait_id]);
+            continue;
+        }
         analysis.record(
             (id, span),
             "impl-trait",
             "Prefer an inherent method for one workspace implementation".into(),
         );
+        analysis.relate(span, "impl-trait", &[trait_id]);
         let members = tcx.associated_item_def_ids(id);
         let types = members.iter().copied().filter(|&member| {
             tcx.def_kind(member) == DefKind::AssocTy
@@ -207,6 +297,11 @@ pub(crate) fn declarations(
                 (id, tcx.def_span(member)),
                 "construct-item-impl-type",
                 "Name a concrete result for this workspace operation".into(),
+            );
+            analysis.relate(
+                tcx.def_span(member),
+                "construct-item-impl-type",
+                &[trait_id],
             );
         }
     }
@@ -224,6 +319,14 @@ pub(crate) fn body(body: &mut Body<'_, '_>, owner: LocalDefId) {
     let Some(trait_ref) = tcx.impl_opt_trait_ref(implementation) else {
         return;
     };
+    if tcx.sess.opts.test && !tcx.def_span(owner).from_expansion() {
+        let body_span = tcx.hir_body_owned_by(owner).value.span;
+        body.record(
+            body_span,
+            "test-trait-body",
+            "Trait method compiled in a test target".into(),
+        );
+    }
     if !tcx.is_diagnostic_item(
         sym::From,
         trait_ref.instantiate_identity().skip_norm_wip().def_id,

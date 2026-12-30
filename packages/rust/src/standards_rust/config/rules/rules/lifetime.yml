@@ -2,7 +2,7 @@ id: lifetime
 language: rust
 severity: error
 message: "this named lifetime outside a trait impl constrains how long callers must keep a value alive"
-note: "Name the lifetime of a borrowing view. Tie a result to its source when several inputs borrow. Elide lifetimes Rust can infer, as in `fn first(x: &Row) -> &Name`."
+note: "Name the lifetime a view carries through a reference or another view. Preserve static bounds, Serde input lifetimes and distinct mutable borrows. Elide lifetimes Rust can infer, as in `fn first(x: &Row) -> &Name`."
 metadata:
   topic: types
 utils:
@@ -19,11 +19,23 @@ rule:
       - inside: { kind: lifetime_parameter }
       - inside: { stopBy: end, matches: trait-impl }
       - matches: static-str
-      - matches: required-borrow
       - regex: "^'static$"
         inside:
-          kind: reference_type
-          has: { field: type, kind: array_type }
-          inside:
-            stopBy: end
-            any: [{ kind: const_item }, { kind: static_item }, { kind: field_declaration }]
+          stopBy: { kind: block }
+          any:
+            - kind: trait_bounds
+            - kind: const_item
+            - kind: static_item
+            - kind: generic_type
+              has: { field: type, regex: '(^|::)Cow$' }
+      - matches: required-borrow
+      - regex: "^'static$"
+        inside: { kind: function_item, field: return_type, stopBy: end }
+      - regex: "^'static$"
+        inside:
+          stopBy: { kind: block }
+          any:
+            - kind: field_declaration
+            - kind: ordered_field_declaration_list
+            - kind: function_item
+              has: { kind: function_modifiers, regex: '\bconst\b' }

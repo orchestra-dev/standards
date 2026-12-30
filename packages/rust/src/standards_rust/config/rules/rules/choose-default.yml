@@ -2,7 +2,7 @@ id: choose-default
 language: rust
 severity: error
 message: "`unwrap_or` computes its default here, even when the value is present"
-note: "Pass a literal, constant, path, direct field or borrow of a field. Use a match when computing the fallback calls a function, including a custom `Deref` implementation."
+note: "Use a literal, path, direct field or borrow of a field. Defer computed defaults with `unwrap_or_else` or a match. Check for custom `Deref` calls."
 metadata:
   topic: control-flow
 rule:
