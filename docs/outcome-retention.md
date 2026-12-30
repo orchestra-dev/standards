@@ -22,7 +22,9 @@ The plan contains only keys Librarian allows the runner to reuse. A static finge
 
 A successful full `checks run` writes a separate receipt for checks that require fresh execution. Librarian gives each run a new ID. The receipt binds it to the commit, index, working tree and all selected checks, including checks with reusable outcomes. Run `checks verify` in the same checkout before editing or committing. Verification checks the receipt against the current plan. Each new run executes these checks again.
 
-For plans with only reusable outcomes, `checks verify --publish-proof` with `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` can publish a complete proof. It requires a clean checkout and verifies the current origin evidence in read-only merge scope. Local execution receipts stay private. The queue rechecks eligibility, rejected reads and the exception counts against its base. On a proof miss it runs every unit that lacks an eligible outcome.
+For plans with only reusable outcomes, `checks verify --publish-proof` with `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` can publish a complete proof. It requires a clean checkout and verifies the current origin evidence in read-only merge scope. Local execution receipts stay private. The queue rechecks eligibility, rejected reads and the exception counts against its base.
+
+When a proof is incomplete, the queue runs missing static checks across all parts first. If any part fails, the queue stops before tests, doctests and command checks. A successful run combines both stages into one receipt. Each check belongs to one stage.
 
 ## From the queue to main
 

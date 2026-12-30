@@ -117,13 +117,19 @@ def queue_event(shell_at: Shell) -> Shell:
     )
 
 
-def delta_fixture(project: Path, *, status: int, scope: str = "") -> Shell:
+def delta_fixture(
+    project: Path,
+    *,
+    status: int,
+    scope: str = "",
+    quick_status: int = 0,
+) -> Shell:
     supplied = verify_at(project, scope=scope)
     calls = project.parent / "calls"
 
     def invoke(invocation: Invocation) -> Finished:
         match invocation.argv:
-            case [("quick" | "test") as name]:
+            case [("quick" | "test" | "cases") as name]:
                 assert "GH_TOKEN" not in invocation.env
                 assert "GITHUB_TOKEN" not in invocation.env
                 with calls.open("a", encoding="utf-8") as log:
@@ -131,9 +137,9 @@ def delta_fixture(project: Path, *, status: int, scope: str = "") -> Shell:
                 changed = invocation.env.get("FIXTURE") == "changed"
                 if changed:
                     assert "GITHUB_TOKEN" not in environ
-                return Finished(
-                    status=status if name == "test" and changed else 0
-                )
+                if name == "quick":
+                    return Finished(status=quick_status)
+                return Finished(status=status if changed else 0)
             case _:
                 return PINNED(invocation)
 

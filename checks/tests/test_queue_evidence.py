@@ -22,6 +22,7 @@ from std.result import raised
 from checks.cli import commanded
 from checks.plan import receipts
 from tests.queue_data import (
+    PARTS,
     QueueCase,
     checkout,
     delta_fixture,
@@ -80,6 +81,30 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert exported.receipt.checkout.commit == revision(project)
     assert exported.receipt.run == "github-91-2"
     assert not exported.receipt.coverage.executions
+
+
+@pytest.mark.parametrize("quick_status", FrozenList((0, 1)))
+def test_queue_requires_static_checks_before_tests_and_commands(
+    tmp_path: Path,
+    quick_status: int,
+) -> None:
+    parts = PARTS + '[[check]]\nname = "cases"\ncommand = ["cases"]\n'
+    project, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN, parts=parts)
+    directory = tmp_path / "outgoing"
+    fixture = delta_fixture(
+        project, status=0, scope="merge/17", quick_status=quick_status
+    )
+    supplied = exporting(fixture, directory=directory)
+    result = commanded(supplied, given=("verify", "--reuse-proof"))
+    assert result == quick_status
+    calls = (tmp_path / "calls").read_text()
+    if quick_status:
+        assert calls == "quick\n"
+        assert not any(directory.iterdir())
+        return
+    assert calls == "quick\ntest\ncases\n"
+    exported = read_evidence(receipt(project, folder=directory))
+    assert len(exported.passes) == 3
 
 
 def queued_change(project: Path, *, status: int) -> Shell:
