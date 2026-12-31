@@ -65,6 +65,14 @@ def check_lines(output: str) -> OrderedSequence[CheckLine]:
     )
 
 
+def summaries(errors: str) -> OrderedSequence[str]:
+    return FrozenList(
+        line
+        for line in errors.splitlines()
+        if line.startswith("checks outcome-plan: ")
+    )
+
+
 def test_outcome_plan_lists_all_keys_even_without_observations(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -97,9 +105,14 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
         sorted(key for each in lines if (key := each.key) is not None)
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
-    output = capsys.readouterr().out
+    captured = capsys.readouterr()
+    output = captured.out
     actual = decode_json(output, schema=OutcomePlan)
     assert actual == OutcomePlan(commit=commit, keys=keys, version=1)
+    assert summaries(captured.err) == FrozenList((
+        "checks outcome-plan: one: 1 of 1 units reusable",
+        "checks outcome-plan: two: 1 of 1 units reusable",
+    ))
     assert output == plan_json(actual)
     repo = pygit2.Repository(project)
     assert plan_is_attested(repo, actual)
@@ -403,3 +416,65 @@ tools = ["RUFF"]
     assert before.get("imports") != after.get("imports")
     assert before.get("lint")
     assert before.get("lint") == after.get("lint")
+
+
+def test_outcome_plan_says_why_no_unit_can_share_a_pass(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    commit = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": PARTS,
+            "one/a.py": "VALUE = 1\n",
+            "two/b.py": "VALUE = 2\n",
+        }),
+    )
+    given = shell(
+        project,
+        known=LANGUAGES,
+        environment=GIT | cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("outcome-plan", commit)) == 0
+    captured = capsys.readouterr()
+    actual = decode_json(captured.out, schema=OutcomePlan)
+    assert actual.keys == FrozenList()
+    assert summaries(captured.err) == FrozenList((
+        (
+            "checks outcome-plan: one: 0 of 1 units reusable;"
+            " fresh execution: 1 no execution profile"
+        ),
+        (
+            "checks outcome-plan: two: 0 of 1 units reusable;"
+            " fresh execution: 1 no execution profile"
+        ),
+    ))
+
+
+def test_outcome_plan_names_the_root_part_with_a_dot(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    commit = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART,
+            "a.py": "VALUE = 1\n",
+        }),
+    )
+    given = shell(
+        project,
+        known=LANGUAGES,
+        environment=GIT | cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("outcome-plan", commit)) == 0
+    assert summaries(capsys.readouterr().err) == FrozenList((
+        (
+            "checks outcome-plan: .: 0 of 1 units reusable;"
+            " fresh execution: 1 no execution profile"
+        ),
+    ))

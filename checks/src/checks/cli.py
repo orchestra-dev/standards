@@ -56,6 +56,7 @@ from checks.runtime import (
     runner,
 )
 from checks.runtime.cache import workers
+from checks.runtime.eligibility import summary
 from checks.runtime.fixing import fixes
 from checks.runtime.git import repository, worktree
 from checks.runtime.installed_tools import (
@@ -1053,6 +1054,12 @@ def plan_for(
             return None
         case returned:
             planned = returned.value
+    _ = shell.tell(
+        "".join(
+            f"checks outcome-plan: {summary(batch.eligibility)}\n"
+            for batch in planned
+        )
+    )
     return attested_batches(
         shell, commit=commit, planned=planned, verification=verification
     )
