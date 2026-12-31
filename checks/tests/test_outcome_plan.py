@@ -451,3 +451,30 @@ def test_outcome_plan_says_why_no_unit_can_share_a_pass(
             " fresh execution: 1 no execution profile"
         ),
     ))
+
+
+def test_outcome_plan_names_the_root_part_with_a_dot(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    commit = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART,
+            "a.py": "VALUE = 1\n",
+        }),
+    )
+    given = shell(
+        project,
+        known=LANGUAGES,
+        environment=GIT | cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("outcome-plan", commit)) == 0
+    assert summaries(capsys.readouterr().err) == FrozenList((
+        (
+            "checks outcome-plan: .: 0 of 1 units reusable;"
+            " fresh execution: 1 no execution profile"
+        ),
+    ))

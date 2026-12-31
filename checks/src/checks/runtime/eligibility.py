@@ -82,7 +82,7 @@ def eligibility(plan: verification.Plan) -> Eligibility:
         reason(item.required) for work in plan.checks.values() for item in work
     )
     return Eligibility(
-        part=str(plan.part.path),
+        part=str(plan.part.path) or ".",
         reusable=0 if plan.refusals else reasons.count(None),
         fresh=FrozenOrderedDict(
             (each, count)
