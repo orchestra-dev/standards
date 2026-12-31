@@ -21,7 +21,12 @@ from librarian.core.dependencies import (
     DependencyUnindexed,
     Reinstalled,
 )
-from librarian.core.hermetic import EnvironmentFailed
+from librarian.core.hermetic import (
+    EnvironmentFailed,
+    FixedInput,
+    InputEffect,
+    RunnerProfile,
+)
 from librarian.core.holds import Commit
 from librarian.core.keys import (
     GraphChanged,
@@ -51,7 +56,7 @@ from std.collections import (
 from std.effect import Effect
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching
-lazy from librarian.core.hermetic import RunnerProfile, TreeRun, Unrunnable
+lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import PytestRun
@@ -158,6 +163,7 @@ from checks.runtime.units import (
     observed,
     opened,
     refused,
+    repo_path,
     requests,
     shipped_version,
     test_scopes,
@@ -399,6 +405,50 @@ def arguments_of(check: Check, *, root: Path | None) -> FrozenList[str]:
             return FrozenList()
 
 
+SCRUBBED: Final = FrozenOrderedSet((
+    "PATH",
+    "HOME",
+    "CARGO_HOME",
+    "RUSTUP_HOME",
+    "TMPDIR",
+))
+
+
+def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
+    project: Path = session.run.project
+    match check.recipe, repository_root(session):
+        case str() as recipe, Path() as root:
+            found = repo_path(project / recipe, root=root)
+        case _:
+            found = None
+    return (
+        RunnerProfile(
+            recipe=found,
+            inputs=FrozenOrderedDict(
+                (effect, FixedInput()) for effect in InputEffect
+            ),
+        )
+        if found is not None
+        else None
+    )
+
+
+def declared_profiles(session: Session) -> Iterator[RunnerProfile]:
+    yield from (
+        profile
+        for check in session.declared.checks
+        if (profile := declared_profile(check, session=session)) is not None
+    )
+
+
+def scrubbed(
+    environment: OrderedMapping[str, str],
+) -> Iterator[tuple[str, str]]:
+    yield from (
+        (name, value) for name, value in environment.items() if name in SCRUBBED
+    )
+
+
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     standards: Path = session.run.home
     home = standards.resolve()
@@ -419,7 +469,8 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     return Checking(
         check=check_name(language, check=check.name),
         units=check.units,
-        execution=session.host.profile,
+        execution=session.host.profile
+        or declared_profile(check, session=session),
         arguments=arguments_of(check, root=root),
         checkers=check.checkers,
         version=version_of(versions, outside=revision),
@@ -667,7 +718,12 @@ def executed(
         case Command() as command:
             placed = replace(
                 command,
-                env=context.environment | command.env,
+                env=(
+                    FrozenOrderedDict(scrubbed(context.environment))
+                    if check.recipe is not None
+                    else context.environment
+                )
+                | command.env,
                 cwd=(context.project / command.cwd).as_posix(),
             )
             return commanded(
@@ -1557,10 +1613,13 @@ def bound_state(
     match found:
         case Opened() as opened_library:
             profile = session.host.profile
-            library = (
-                replace(opened_library, enforced=FrozenOrderedSet((profile,)))
-                if profile is not None
-                else opened_library
+            library = replace(
+                opened_library,
+                enforced=FrozenOrderedSet(
+                    (profile,)
+                    if profile is not None
+                    else declared_profiles(session)
+                ),
             )
             selected = inputs_of(
                 session, project=project, library=library, declarations=named
