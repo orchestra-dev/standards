@@ -63,7 +63,7 @@ from librarian.core.units import (
     Whole,
 )
 from librarian.core.verification import ScopeName
-from librarian.shell.interfaces.library import Keys
+from librarian.shell.interfaces.library import CommandGraph, Keys
 from librarian.shell.outcome_scope import OUTCOME_REVISION, OUTCOME_SCOPE
 from std.collections import (
     FrozenList,
@@ -77,6 +77,7 @@ from std.record import record, stateful
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
+lazy from librarian.core.resync import Synced
 lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
@@ -240,6 +241,48 @@ def outcome_environment(
     return inherited | settings
 
 
+@final
+class Graphs:
+    def __init__(self) -> None:
+        self._latest: tuple[CommandGraph, Synced] | None = None
+
+    def _reused(
+        self,
+        project: Path,
+        *,
+        environment: OrderedMapping[str, str] | None,
+    ) -> Keys | None:
+        match self._latest:
+            case graph, synced:
+                found = Keys.at(project, environment=environment, command=graph)
+                return (
+                    found
+                    if isinstance(found, Keys) and found.synced == synced
+                    else None
+                )
+            case _:
+                return None
+
+    def keys(
+        self,
+        project: Path,
+        *,
+        environment: OrderedMapping[str, str] | None = None,
+    ) -> Keys | KeyingRefused | None:
+        reused = self._reused(project, environment=environment)
+        if reused is not None:
+            return reused
+        graph = CommandGraph()
+        fresh = Keys.at(project, environment=environment, command=graph)
+        self._latest = (
+            (graph, fresh.synced) if isinstance(fresh, Keys) else None
+        )
+        return fresh
+
+
+GRAPHS: Final = Graphs()
+
+
 def opened(
     project: Path,
     *,
@@ -249,7 +292,7 @@ def opened(
     supplied = (
         outcome_environment(environment) if environment is not None else None
     )
-    match Keys.at(project, environment=supplied):
+    match GRAPHS.keys(project, environment=supplied):
         case None:
             return NoLibrarian(project=project)
         case Keys() as found:
@@ -268,7 +311,7 @@ class Warmup(Enum):
 
 
 def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
-    match Keys.at(folder):
+    match GRAPHS.keys(folder):
         case Keys() as keys if prepare is Warmup.REACHABILITY:
             keys.analysis.warm_reachability()
         case _:
