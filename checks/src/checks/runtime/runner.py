@@ -126,6 +126,7 @@ from checks.runtime import (
 )
 from checks.runtime.adapters import completed
 from checks.runtime.cache import workers
+from checks.runtime.eligibility import Eligibility, eligibility
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
@@ -1668,6 +1669,7 @@ class PlanKeys:
     mutations: FrozenOrderedSet[str]
     coverage: Coverage
     audited: FrozenOrderedSet[str]
+    eligibility: Eligibility
 
 
 def plan_keys(
@@ -1703,6 +1705,7 @@ def plan_keys(
         coverage=work.coverage(),
         audited=FrozenOrderedSet(work.audited_keys()),
         mutations=FrozenOrderedSet(mutations.plan.keys()),
+        eligibility=eligibility(work),
     )
     return Ok(plan)
 
