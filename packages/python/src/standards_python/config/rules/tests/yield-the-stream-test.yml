@@ -81,3 +81,10 @@ invalid:
             key, val = name.encode(), value.encode()
             parts.extend([key, val])
         return b"".join(parts)
+  - |
+    def rendered(rows):
+        parts: list[bytes] = []
+        for row in rows:
+            [value] = row
+            parts.append(value.encode())
+        return b"".join(parts)

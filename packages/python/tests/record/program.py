@@ -46,7 +46,7 @@ OUTPUTS: Final[FrozenOrderedDict[str, FrozenList[PinName]]] = (
 
 
 def ruff(reports: Iterable[Recorded], rule: str) -> Recorded:
-    (report,) = reports
+    [report] = reports
     items = decode_json(report.text, schema=FrozenList[RuffFinding])
     checked_status(report, expected=1 if items else 0)
     if any(not item.get("code") for item in items):
@@ -65,7 +65,7 @@ def actionlint_rule(line: str) -> str:
 
 
 def actionlint(reports: Iterable[Recorded], rule: str) -> Recorded:
-    (report,) = reports
+    [report] = reports
     lines = FrozenList(workflows.reported_lines(report.text))
     checked_status(report, expected=1 if lines else 0)
     selected = "".join(

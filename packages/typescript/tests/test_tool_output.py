@@ -48,7 +48,7 @@ ROW: Final = """{
 
 def diagnostic(text: str) -> OxlintDiagnostic:
     item = decode_json(text, schema=OxlintItem)
-    (found,) = oxlint_diagnostics(OxlintReport(diagnostics=FrozenList((item,))))
+    [found] = oxlint_diagnostics(OxlintReport(diagnostics=FrozenList((item,))))
     return found
 
 
@@ -144,9 +144,9 @@ def test_an_oxlint_report_keeps_its_status() -> None:
 
 
 def test_knip_symbols_are_named_with_their_namespace() -> None:
-    (first,) = knip_group(symbol('{"name": "a"}'))
-    (spaced,) = knip_group(symbol('{"name": "a", "namespace": "ns"}'))
-    (blank,) = knip_group(symbol('{"name": "a", "namespace": ""}'))
+    [first] = knip_group(symbol('{"name": "a"}'))
+    [spaced] = knip_group(symbol('{"name": "a", "namespace": "ns"}'))
+    [blank] = knip_group(symbol('{"name": "a", "namespace": ""}'))
     assert first.named() == "a"
     assert spaced.named() == "ns.a"
     assert blank.named() == "a"

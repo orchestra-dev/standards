@@ -314,13 +314,13 @@ def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
         result("types", ".", "k3", "recorded"),
     )
     lint, _ = found.checks
-    (pending,) = lint.scopes
+    [pending] = lint.scopes
     assert pending.keys == ("k2",)
     assert FrozenList(ran(found)) == (("lint", ("crate",)),)
 
 
 def test_a_check_with_no_unit_has_nothing_to_run_or_prove() -> None:
-    (lint,) = planned(COMMIT, (check("lint"),), passes()).checks
+    [lint] = planned(COMMIT, (check("lint"),), passes()).checks
     assert lint.scopes == ()
 
 

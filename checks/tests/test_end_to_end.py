@@ -96,7 +96,7 @@ def test_a_suite_starts_the_program_up_to_the_cap() -> None:
 
 def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
     over = FrozenList(runs(E2E_RUNS + 1))
-    (found,) = started(over, suites=SUITES)
+    [found] = started(over, suites=SUITES)
     assert found.line == E2E_RUNS + 1
     assert f"{E2E_RUNS + 1} times" in found.message
     assert f"cap of {E2E_RUNS}" in found.message

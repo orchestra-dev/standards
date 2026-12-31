@@ -48,7 +48,7 @@ def test_a_run_keeps_its_logs_and_removes_its_temp(tmp_path: Path) -> None:
     with owned(tmp_path) as root:
         _ = (root.temp / "pytest-0").mkdir()
         folder = logs_in(root, name="a")
-    (kept,) = tmp_path.iterdir()
+    [kept] = tmp_path.iterdir()
     assert kept.name.startswith(f"checks-run-{getpid()}-")
     assert folder.name.startswith("a.")
     assert FrozenList(kept.iterdir()) == (folder,)

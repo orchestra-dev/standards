@@ -155,9 +155,9 @@ def real(project: Path, *, tools: Tools) -> Context:
 
 
 def declared(language: str, *, check: str, given: Context) -> Check:
-    (load,) = (found for name, found in languages().items() if name == language)
+    [load] = (found for name, found in languages().items() if name == language)
     package = ok(load())
-    (found,) = (
+    [found] = (
         step for step in completed(package.checks(given)) if step.name == check
     )
     return found

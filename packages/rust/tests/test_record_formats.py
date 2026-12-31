@@ -151,7 +151,7 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
 def test_a_field_callee_binds_its_base_before_the_dot() -> None:
     syntax = parse("a.rs", text="fn f() { disk.write(path); }\n").syntax
     assert isinstance(syntax, Node)
-    (call,) = (
+    [call] = (
         node
         for node in named_children(syntax)
         if node.type == "call_expression"

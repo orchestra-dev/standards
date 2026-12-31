@@ -78,7 +78,7 @@ def test_equivalent_mounts_reuse_test_pass(
         environment=fixtures.environment(),
     )
     assert first.status == 0
-    (baseline,) = first.of("test")
+    [baseline] = first.of("test")
     alias = tmp_path / "alias.bin"
     assert alias.write_bytes(b"rom") == 3
     copied = copytree(fixtures.cache, tmp_path / "copied-cache")
@@ -113,8 +113,8 @@ def test_external_input_changes_only_the_test_key(
         environment=fixtures.environment(),
     )
     assert first.status == 0
-    (baseline,) = first.of("test")
-    (lint,) = first.of("lint")
+    [baseline] = first.of("test")
+    [lint] = first.of("lint")
     if input_name == "ROM":
         _ = fixtures.rom.write_bytes(b"changed")
     elif input_name == "CACHE":
@@ -127,7 +127,7 @@ def test_external_input_changes_only_the_test_key(
             mode="beta" if input_name == "MODE" else None
         ),
     )
-    (new_test,) = changed.of("test")
+    [new_test] = changed.of("test")
     assert new_test.status == "passed"
     assert new_test.key != baseline.key
     assert FrozenList(changed.of("lint")) == (

@@ -476,7 +476,7 @@ def test_format_checks_with_the_standard_config_and_the_exceptions(
     write(root, files=FrozenOrderedDict.of({"a.py": ""}))
     fake = Fake()
     assert ran(faked(root, fake), "format") == Verdict(status=Passed())
-    (call,) = calls(root)
+    [call] = calls(root)
     standard = f"{HOME}/{PYTHON_STANDARD}"
     ruff = f"-q ruff@{PINS.RUFF}"
     excepted = "lint.extend-per-file-ignores"
@@ -586,7 +586,7 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
             ),
         )),
     )
-    (call,) = calls(root)
+    [call] = calls(root)
     assert (
         f" check --config {RUFF_EXCLUDED} --config lint.extend-per-file-ignores"
         in call
@@ -804,7 +804,7 @@ def test_lint_reports_an_exception_no_ruff_finding_needs(root: Path) -> None:
     fake = Fake(found="[]", shown=str(root / "a.py"), probed="[]")
     verdict = ran(faked(root, fake), "lint")
     assert isinstance(verdict.status, Failed)
-    (stale,) = verdict.findings
+    [stale] = verdict.findings
     assert (stale.rule, str(stale.path)) == ("ruff", "exceptions.toml")
     assert "matches no finding" in stale.message
     assert len(calls(root)) == 3
@@ -875,7 +875,7 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
             ),
         )),
     )
-    (call,) = calls(root)
+    [call] = calls(root)
     assert call == (
         f"-q basedpyright@{PINS.BASEDPYRIGHT} --project"
         f" {given.logs.as_posix()} --pythonpath /usr/bin/python3"
@@ -902,7 +902,7 @@ def test_types_reads_a_config_the_project_keeps(root: Path) -> None:
     )
     fake = Fake(probed='{"generalDiagnostics": []}')
     assert ran(faked(root, fake), "types") == Verdict(status=Passed())
-    (call,) = calls(root)
+    [call] = calls(root)
     assert " --project pyproject.toml " in call
 
 
@@ -917,7 +917,7 @@ def test_types_passes_files_in_path_text_order(root: Path) -> None:
     )
     fake = Fake(probed='{"generalDiagnostics": []}')
     assert ran(faked(root, fake), "types") == Verdict(status=Passed())
-    (call,) = calls(root)
+    [call] = calls(root)
     assert call.endswith(" --outputjson a.py a/inner.py")
 
 
@@ -940,7 +940,7 @@ def test_the_python_rules_run_in_process_and_report_findings(
     given = context(root)
     verdict = ran(given, "immutability")
     assert isinstance(verdict.status, Failed)
-    (found,) = verdict.findings
+    [found] = verdict.findings
     assert (found.rule, str(found.path), found.line) == (
         "IMM004",
         "src/a.py",
@@ -987,7 +987,7 @@ def test_only_a_root_runtime_role_can_skip_the_collection_rules(
             "pyproject.toml": '[project]\nname = "std"\n',
         }),
     )
-    (found,) = ran(context(component), "immutability").findings
+    [found] = ran(context(component), "immutability").findings
     assert found.rule == "IMM004"
     write(
         root,
@@ -997,7 +997,7 @@ def test_only_a_root_runtime_role_can_skip_the_collection_rules(
     )
     assert ran(context(component), "immutability") == Verdict(status=Passed())
     write(root, files=FrozenOrderedDict.of({"pyproject.toml": ""}))
-    (again,) = ran(context(component), "immutability").findings
+    [again] = ran(context(component), "immutability").findings
     assert again.rule == "IMM004"
 
 
@@ -1011,7 +1011,7 @@ def test_an_adopter_cannot_declare_itself_the_companion(root: Path) -> None:
             ),
         }),
     )
-    (found,) = ran(context(root), "immutability").findings
+    [found] = ran(context(root), "immutability").findings
     assert (found.rule, str(found.path)) == ("IMM004", "src/a.py")
 
 
@@ -1107,7 +1107,7 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
             line=1,
         ),
     )
-    (call,) = calls(root)
+    [call] = calls(root)
     assert call.endswith("--json=stream --include-metadata -- a.py")
 
 
@@ -1217,13 +1217,13 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
     assert rules.get("direct-io") == direct
     assert rules.get("nested-effect-run") == direct
     assert ran(given, "rules", selected=("b.py",)) == Verdict(status=Passed())
-    (finding,) = ran(given, "rules", selected=("a.py",)).findings
+    [finding] = ran(given, "rules", selected=("a.py",)).findings
     assert (finding.rule, str(finding.path), finding.line) == (
         "direct-io",
         "a.py",
         2,
     )
-    (nested,) = ran(given, "rules", selected=("c.py",)).findings
+    [nested] = ran(given, "rules", selected=("c.py",)).findings
     assert (nested.rule, str(nested.path), nested.line) == (
         "nested-effect-run",
         "c.py",
@@ -1312,7 +1312,7 @@ def test_rules_check_a_named_exception_after_scanning_its_files(
     track(root / "exceptions.toml")
     given = faked(root, Fake())
     assert ran(given, "rules", selected=("a.py",)) == Verdict(status=Passed())
-    (stale,) = ran(given, "rules").findings
+    [stale] = ran(given, "rules").findings
     assert "vendor_callback" in stale.message
 
 
@@ -1458,7 +1458,7 @@ def test_unused_reports_what_vulture_found_on_its_side(root: Path) -> None:
     given = context(root)
     verdict = ran(given, "unused")
     assert isinstance(verdict.status, Failed)
-    (found,) = verdict.findings
+    [found] = verdict.findings
     assert (found.rule, str(found.path), found.line) == (
         "unused",
         "src/a.py",
@@ -1598,7 +1598,7 @@ def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(
     )
     assert ran(given, "test") == Verdict(status=Passed())
     _, tested = calls(root, "tree-python")
-    (made,) = temp.iterdir()
+    [made] = temp.iterdir()
     assert made.name.startswith("test.")
     assert f" --basetemp={made} --junitxml=" in tested
 
@@ -1726,7 +1726,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     )
     made = calls(root, "tree-python")
     first, rerun = (call for call in made if "--junitxml=" in call)
-    (collect,) = (call for call in made if "--collect-only" in call)
+    [collect] = (call for call in made if "--collect-only" in call)
     assert (
         f" -m  --standards-hypothesis-profile=full {' '.join((*kept, unfound))} --junitxml="
         in first
@@ -2038,7 +2038,7 @@ def test_vulture_reads_the_uses_in_a_file_excepted_from_unused(
     track(root / "exceptions.toml")
     verdict = swept(root)
     assert isinstance(verdict.status, Failed)
-    (stale,) = found(verdict)
+    [stale] = found(verdict)
     assert stale.startswith("app/library.py:5 unused function 'stale'")
 
 
@@ -2093,7 +2093,7 @@ def test_a_project_s_vulture_config_does_not_relax_unused(root: Path) -> None:
             "pyproject.toml": '[tool.vulture]\nignore_names = ["stale"]\n',
         }),
     )
-    (stale,) = found(swept(root))
+    [stale] = found(swept(root))
     assert "'stale'" in stale
 
 
@@ -2105,7 +2105,7 @@ def test_unused_reads_an_untracked_file(root: Path) -> None:
             "src/ordered/extra.py": EXTRA.replace("never", "_never"),
         }),
     )
-    (dead,) = found(swept(root))
+    [dead] = found(swept(root))
     assert dead.startswith("src/ordered/extra.py:1 ")
 
 
@@ -2135,7 +2135,7 @@ def test_a_test_function_pytest_never_collects_fails_unused_tests(
             "tests/helpers.py": "def test_never_collected():\n    return 1\n",
         }),
     )
-    (uncollected,) = found(swept(root, "unused-tests"))
+    [uncollected] = found(swept(root, "unused-tests"))
     assert uncollected.startswith("tests/helpers.py:1 ")
 
 
@@ -2171,7 +2171,7 @@ def test_a_dead_private_variable_fails_unused(root: Path) -> None:
             "src/pkg/extra.py": "_DEAD = 1\n",
         }),
     )
-    (dead,) = found(swept(root))
+    [dead] = found(swept(root))
     assert "'_DEAD'" in dead
 
 
@@ -2321,7 +2321,7 @@ def test_symbol_rules_enforce_shell_routes_and_exact_suite_approval(
     root: Path,
 ) -> None:
     store_project(root)
-    (finding,) = ran(context(root), "symbol-rules").findings
+    [finding] = ran(context(root), "symbol-rules").findings
     assert finding.rule == "test-shell-boundary"
     assert finding.path == PurePosixPath(STORE_TEST)
     assert (
@@ -2417,7 +2417,7 @@ def test_thread_advice_uses_the_adopters_blocking_effect(
         }),
     )
     given = faked(root, Fake())
-    (finding,) = ran(given, "rules", selected=(path.as_posix(),)).findings
+    [finding] = ran(given, "rules", selected=(path.as_posix(),)).findings
     assert finding.rule == "asyncio-to-thread"
     assert BLOCKING_ADAPTER in finding.message
     assert "catching=OSError" in finding.message
@@ -2450,7 +2450,7 @@ def test_thread_rule_preserves_the_boundary_without_a_usable_adapter(
         }),
     )
     given = faked(root, Fake())
-    (finding,) = ran(given, "rules", selected=("launch.py",)).findings
+    [finding] = ran(given, "rules", selected=("launch.py",)).findings
     assert finding.rule == "asyncio-to-thread"
     assert "std.files" in finding.message
     assert "named shell adapter" in finding.message

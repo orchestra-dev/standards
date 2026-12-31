@@ -16,6 +16,7 @@ utils:
     - any:
       - kind: pattern_list
       - kind: tuple_pattern
+      - kind: list_pattern
       has:
         kind: identifier
         pattern: $X

@@ -227,7 +227,7 @@ def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
         ("lint", ".", "passed"),
         ("bad", ".", "failed"),
     )
-    (lint,) = found.of("lint")
+    [lint] = found.of("lint")
     assert lint.logged is not None
     assert lint.logged.log == str(work / "logs/lint.log")
     assert FrozenList(found.of("other")) == ()

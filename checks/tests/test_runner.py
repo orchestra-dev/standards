@@ -123,8 +123,8 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     work: Path,
 ) -> None:
     found = run_fake(work, fake=(check("format"), check("lint", command=FAIL)))
-    (passing,) = found.of("format")
-    (failing,) = found.of("lint")
+    [passing] = found.of("format")
+    [failing] = found.of("lint")
     assert FrozenList(found.statuses()) == (
         ("format", ".", "passed"),
         ("lint", ".", "failed"),
@@ -171,11 +171,11 @@ def test_a_check_runs_its_effect_once_and_releases_its_scope(
     work: Path,
 ) -> None:
     lint = Check(name="lint", run=Whole(run=deferred), checkers=FrozenList())
-    (first,) = run_fake(work, fake=(lint,)).checks
+    [first] = run_fake(work, fake=(lint,)).checks
     assert first.status == "passed"
-    (scratch,) = read(work / "logs/observed").splitlines()
+    [scratch] = read(work / "logs/observed").splitlines()
     assert not Path(scratch).exists()
-    (again,) = run_fake(work, fake=(lint,)).checks
+    [again] = run_fake(work, fake=(lint,)).checks
     assert again.status == "recorded"
     assert read(work / "logs/observed") == f"{scratch}\n"
 
@@ -274,7 +274,7 @@ def test_a_deferred_check_keeps_its_checker_and_waits_for_the_runner(
 
 
 def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
-    (first,) = run_fake(work, fake=(check("lint"),)).checks
+    [first] = run_fake(work, fake=(check("lint"),)).checks
     assert calls(work) == ("pass",)
     again = run_fake(work, fake=(check("lint"),))
     assert again.checks == (replace(first, status="recorded", logged=None),)
@@ -323,9 +323,9 @@ def test_an_external_standards_check_uses_its_checkout_head(
 
     ran = reported_sync(work, begun=begun)
     assert ran.status == 0, ran.run.errors
-    (first,) = ran.of("lint")
+    [first] = ran.of("lint")
     _ = commit_index(home)
-    (next_head,) = reported_sync(work, begun=begun).of("lint")
+    [next_head] = reported_sync(work, begun=begun).of("lint")
     assert next_head.status == "passed"
     assert next_head.key != first.key
 
@@ -337,7 +337,7 @@ def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
     home.mkdir()
     begun = with_standards_check(work, home=home)
     found = reported_sync(work, begun=begun)
-    (error,) = found.run.errors
+    [error] = found.run.errors
     assert "standards.lint names no function in the checkout" in error
 
 
@@ -351,7 +351,7 @@ def profile_key(work: Path, *, option: str, profile: str) -> str:
     )
     found = run_fake(work, fake=(lint,))
     assert found.status == 0
-    (result,) = found.checks
+    [result] = found.checks
     assert result.key is not None
     return result.key
 
@@ -431,7 +431,7 @@ def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
     tools, seen = watched(work)
     status = run(replace(begun, tools=tools), host=host(work))
     assert status == 0
-    (given,) = seen.seen()
+    [given] = seen.seen()
     assert given.argv == ("pass", "--quiet")
     assert given.cwd == str(work / "project/a")
     assert given.env == FrozenOrderedDict.of({
@@ -448,7 +448,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
     work: Path,
 ) -> None:
     found = run_fake(work, fake=(check("lint", command=EDIT), check("format")))
-    (lint,) = found.of("lint")
+    [lint] = found.of("lint")
     assert FrozenList(found.statuses()) == (
         ("lint", ".", "passed"),
         ("format", ".", "passed"),
@@ -463,7 +463,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
         ("lint", ".", "unproven"),
         ("format", ".", "unproven"),
     )
-    (unproven,) = verified.of("lint")
+    [unproven] = verified.of("lint")
     assert unproven.key not in {lint.key, None}
     assert (verified.status, verified.run.status) == (1, "failed")
     assert calls(work) == ("edit", "pass")
@@ -502,7 +502,7 @@ def test_a_test_that_passed_on_its_retry_is_flaky_and_recorded(
 ) -> None:
     tests = Check(name="test", run=flaky, checkers=FrozenList())
     found = run_fake(work, fake=(tests,))
-    (result,) = found.checks
+    [result] = found.checks
     assert result.status == "flaky"
     assert result.logged == Logged(log=str(work / "logs/test.log"))
     assert (found.status, found.run.status) == (0, "passed")
@@ -512,7 +512,7 @@ def test_a_test_that_passed_on_its_retry_is_flaky_and_recorded(
 def test_a_missing_tool_fails_the_check(work: Path) -> None:
     lint = check("lint", command=Command(argv=FrozenList((ABSENT, "check"))))
     found = run_fake(work, fake=(lint,))
-    (failed,) = found.checks
+    [failed] = found.checks
     assert (failed.status, failed.reason) == (
         "failed",
         Reason(text=f"{ABSENT} not installed", fix=f"install {ABSENT}"),
@@ -561,7 +561,7 @@ def test_a_declared_verdict_is_reported_and_nothing_runs(work: Path) -> None:
         checkers=FrozenList(),
     )
     found = run_fake(work, fake=(types,))
-    (result,) = found.checks
+    [result] = found.checks
     assert (result.status, result.reason, result.key) == (
         "skipped",
         Reason(text="no uv.lock", fix=None),
@@ -595,7 +595,7 @@ def test_an_unknown_check_ends_the_run_as_an_error_before_any_runs(
     )
     assert not found.checks
     assert (found.status, found.run.status) == (2, "error")
-    (error,) = found.run.errors
+    [error] = found.run.errors
     assert "the part names the check typo" in error
     assert_lines_name_the_fix(found.run.errors)
     assert not calls(work)
@@ -617,7 +617,7 @@ def test_a_check_the_run_leaves_out_is_not_keyed(work: Path) -> None:
 def test_a_declared_check_is_keyed_and_recorded(work: Path) -> None:
     write(work / "project/checks.toml", text=COMMAND_CHECK)
     found = run_fake(work, fake=())
-    (scrub,) = found.checks
+    [scrub] = found.checks
     assert scrub.status == "passed"
     assert recorded(work) == ("passed",)
     assert FrozenList(
@@ -631,7 +631,7 @@ def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
     for folder in ("home", "project", "logs"):
         (tmp_path / folder).mkdir()
     found = run_fake(tmp_path, fake=(check("lint"),))
-    (result,) = found.checks
+    [result] = found.checks
     assert (result.status, result.key) == ("passed", None)
     assert found.status == 0
     assert found.stderr == unkept(tmp_path / "project")
@@ -667,13 +667,13 @@ def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
     )
     fake = FakeLanguage(declared=FrozenList((tests_lint,)))
     clean = synced_run(started(work, fake=fake), kept=host(work))
-    (before,) = told(work, status=clean).checks
+    [before] = told(work, status=clean).checks
     unstaged(
         work / "project/exceptions.toml",
         text=f'{entry("shared.py", rule="unused")}names = ["kept"]\n',
     )
     excepted = synced_run(started(work, fake=fake), kept=host(work))
-    (after,) = told(work, status=excepted).checks
+    [after] = told(work, status=excepted).checks
     assert after.key == before.key
 
 
@@ -756,7 +756,7 @@ def test_a_command_check_naming_an_untracked_path_fails_the_run(
     found = run_fake(work, fake=(check("lint"),))
     assert not found.checks
     assert (found.status, found.run.status) == (2, "error")
-    (error,) = found.run.errors
+    [error] = found.run.errors
     assert error.startswith("python command scrub: `absent` is no folder")
     assert_lines_name_the_fix(found.run.errors)
     assert not calls(work)
@@ -768,7 +768,7 @@ def test_a_declared_check_whose_program_is_missing_fails(work: Path) -> None:
         text=COMMAND_CHECK.replace('"scrub"', f'"{ABSENT}"'),
     )
     found = run_fake(work, fake=())
-    (scrub,) = found.checks
+    [scrub] = found.checks
     assert (scrub.status, scrub.reason) == (
         "failed",
         Reason(text=f"{ABSENT} not installed", fix=f"install {ABSENT}"),
@@ -959,7 +959,7 @@ def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
             ),
         ),
     )
-    (result,) = found.of("read")
+    [result] = found.of("read")
     assert result.status == "failed"
     assert result.reason is not None
     assert result.reason.text.startswith("broken.txt is not UTF-8: ")
@@ -973,7 +973,7 @@ def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
 def test_a_failed_command_without_a_reason_names_its_last_line(
     work: Path,
 ) -> None:
-    (failing,) = run_fake(work, fake=(check("lint", command=FAIL),)).checks
+    [failing] = run_fake(work, fake=(check("lint", command=FAIL),)).checks
     assert failing.reason == Reason(text="/usr/bin", fix=None)
 
 
@@ -1170,7 +1170,7 @@ def test_a_missing_checker_fails_the_plan(work: Path, mode: Mode) -> None:
     )
     found = run_fake(work, fake=(lint,), selection=Selection(mode=mode))
     assert (found.status, found.run.status) == (2, "error")
-    (error,) = found.run.errors
+    [error] = found.run.errors
     assert error.startswith("python lint: app.judge names no function")
     assert not found.checks
     assert not calls(work)
@@ -1197,7 +1197,7 @@ def test_a_checker_lost_after_running_fails_without_recording(
     found = run_fake(work, fake=(lint,))
     assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert (found.status, found.run.status) == (2, "error")
-    (error,) = found.run.errors
+    [error] = found.run.errors
     assert error.startswith("python lint: app.f names no function")
     assert not recorded(work)
 
@@ -1246,7 +1246,7 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
         project=ready.project,
         errors=FrozenList(),
     )
-    (error,) = replanned.errors
+    [error] = replanned.errors
     assert error.startswith("python mutation: lib.missing names no function")
     assert replanned.plan is not None
     assert not replanned.plan.checks.get("python mutation")
@@ -1261,7 +1261,7 @@ def test_matching_files_with_no_rule_units_fail_the_plan(work: Path) -> None:
     rules = replace(check("lint"), units=Units(grain=PerRule(rules=no_rules)))
     found = run_fake(work, fake=(rules,))
     assert (found.status, found.run.status) == (2, "error")
-    (error,) = found.run.errors
+    [error] = found.run.errors
     assert error.startswith("python lint [a/lib.py]: no rules were supplied")
     assert not found.checks
     assert not calls(work)
@@ -1309,7 +1309,7 @@ def test_a_fresh_rule_scan_reports_once_and_keeps_every_diagnostic(
         unconfined = replace(host(work), profile=None)
         result = synced_run(begin, kept=unconfined)
         report = told(work, status=result)
-        (row,) = report.checks
+        [row] = report.checks
         assert row.scope == "."
         assert row.key is None
         assert row.status == ("failed" if findings else "passed")

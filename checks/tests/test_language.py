@@ -211,7 +211,7 @@ def test_run_fails_a_missing_tool_and_verify_names_the_check(
     assert_names_the_fix(told)
     gone = ('path = "."', 'checks = ["gone"]')
     assert ran(tmp_path, "run", *gone, known=known) == 2
-    (closing,) = capsys.readouterr().out.splitlines()
+    [closing] = capsys.readouterr().out.splitlines()
     assert_lines_name_the_fix(decode_json(closing, schema=RunResult).errors)
 
 
@@ -347,15 +347,15 @@ def test_elapsed_time_includes_failed_commands_and_preserves_precision(
     )
     report_total(given, mode="run", started=-1.125, status=1, scope="full")
     target = home / ".local/share/telemetry/standards"
-    (path,) = target.glob("metrics-*.jsonl")
+    [path] = target.glob("metrics-*.jsonl")
     request = decode_json(
         path.read_text(encoding="utf-8"), schema=MetricRequest
     )
-    (resource,) = request.resource_metrics
-    (scope,) = resource.scope_metrics
-    (reading,) = scope.metrics
+    [resource] = request.resource_metrics
+    [scope] = resource.scope_metrics
+    [reading] = scope.metrics
     assert reading.name == "checks.elapsed"
-    (point,) = reading.gauge.data_points
+    [point] = reading.gauge.data_points
     assert point.as_double == pytest.approx(1.125)
     assert attributes(point) == FrozenOrderedDict.of({
         "repo": "project",

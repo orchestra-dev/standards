@@ -352,7 +352,7 @@ def test_yaml_schema_guidance_stays_with_one_existing_diagnostic(
     policy = ApiPolicy(
         role=None, shell=FrozenOrderedSet((SHELL,)), provided=YAML_API
     )
-    (found,) = yaml_diagnostics(tmp_path, source, policy=policy, probe=probe)
+    [found] = yaml_diagnostics(tmp_path, source, policy=policy, probe=probe)
     assert found.code == "TID251"
     assert api in found.message
     assert "Yaml(Schema).parse(text)" in found.message
@@ -408,17 +408,17 @@ def test_yaml_guidance_requires_a_supported_decoder_and_preserves_core_policy(
     runtime = ApiPolicy(role="runtime", shell=old.shell, provided=YAML_API)
     assert not yaml_diagnostics(tmp_path, SCHEMA, policy=old)
     assert not yaml_diagnostics(tmp_path, SCHEMA, policy=runtime)
-    (plain,) = yaml_diagnostics(tmp_path, SCHEMA, policy=old, path=CORE_INPUT)
+    [plain] = yaml_diagnostics(tmp_path, SCHEMA, policy=old, path=CORE_INPUT)
     assert (
         plain.message
         == "`yaml.safe_load` is banned: decode into a declared schema"
     )
     policy = ApiPolicy(role=None, shell=old.shell, provided=YAML_API)
-    (guided,) = yaml_diagnostics(
+    [guided] = yaml_diagnostics(
         tmp_path, SCHEMA, policy=policy, path=CORE_INPUT
     )
     assert "Yaml(Schema)" in guided.message
-    (custom,) = yaml_diagnostics(
+    [custom] = yaml_diagnostics(
         tmp_path,
         SCHEMA.replace(
             "check(codec.safe_load(data), Config)", "codec.safe_load(data)"

@@ -42,7 +42,7 @@ def expression(text: str) -> expr:
 
 
 def statement(text: str) -> stmt:
-    (node,) = parse(text).body
+    [node] = parse(text).body
     return node
 
 
@@ -145,7 +145,7 @@ def test_bound_targets(
 def test_imported_module(text: str, expected: tuple[str, str]) -> None:
     node = statement(text)
     assert isinstance(node, Import)
-    (alias,) = node.names
+    [alias] = node.names
     assert imported_module(alias) == expected
 
 
@@ -181,7 +181,7 @@ def test_assignments(
 def test_assignments_bind_comprehension_targets() -> None:
     comprehension = expression("[m for m in re.finditer('a', b)]")
     assert isinstance(comprehension, ListComp)
-    (generator,) = comprehension.generators
+    [generator] = comprehension.generators
     assert FrozenList(assignments(generator, bindings=MODULES)) == (
         ("m", "match"),
     )

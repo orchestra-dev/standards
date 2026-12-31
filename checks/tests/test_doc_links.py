@@ -308,7 +308,7 @@ def test_a_part_reports_a_code_span_under_its_own_path() -> None:
 def test_an_inline_token_without_a_source_map_starts_on_the_first_line() -> (
     None
 ):
-    (parsed,) = MarkdownIt().parseInline("`docs/gone.md`")
+    [parsed] = MarkdownIt().parseInline("`docs/gone.md`")
     inline = replace(parsed, map=None)
     assert [found.line for found in inline_spans(inline)] == [1]
 

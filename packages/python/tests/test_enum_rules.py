@@ -180,7 +180,7 @@ SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
         exceptions=load(None),
         index=partial(indexed, root=tmp_path),
     )
-    (finding,) = outcome.findings
+    [finding] = outcome.findings
     assert finding.path == PurePosixPath("capabilities.py")
     assert finding.rule == "enum-member-set"
     assert finding.line == 4
@@ -291,7 +291,7 @@ reason = "The external API asks for these two languages together."
 """),
         index=partial(indexed, root=tmp_path),
     )
-    (finding,) = outcome.findings
+    [finding] = outcome.findings
     assert finding.rule == "enum-member-set"
     assert "SCRIPTS" in finding.message
 
@@ -402,7 +402,7 @@ def test_a_guard_relates_the_choice_to_a_field_on_that_record(
     field: str,
 ) -> None:
     text = TARGETED + f"def validate(row: Request):\n    {body}\n"
-    (message,) = discriminator_messages(tmp_path, text)
+    [message] = discriminator_messages(tmp_path, text)
     assert f"`{choice}`" in message
     assert f"`{field}`" in message
     assert "independent" in message
@@ -477,7 +477,7 @@ class Symbol:
 def validate(symbol: Symbol):
     {validation}
 """
-    (message,) = discriminator_messages(tmp_path, source)
+    [message] = discriminator_messages(tmp_path, source)
     assert "`kind`" in message
     assert "`name_at`" in message
 
@@ -495,7 +495,7 @@ def check(row: Row):
     if row["state"] == 1 and row["note"] is not None:
         raise ValueError()
 """
-    (message,) = discriminator_messages(tmp_path, source)
+    [message] = discriminator_messages(tmp_path, source)
     assert "`state`" in message
     assert "`note`" in message
 
@@ -516,7 +516,7 @@ def check(row: Row):
     if row.tag == "created" and row.before is not None:
         raise ValueError()
 """
-    (message,) = discriminator_messages(tmp_path, source)
+    [message] = discriminator_messages(tmp_path, source)
     assert "`before`" in message
     assert not discriminator_messages(
         tmp_path, source.replace("after: str | None", "after: str")
@@ -553,7 +553,7 @@ reason = "The remote API owns the request layout."
 """),
         index=partial(indexed, root=tmp_path),
     )
-    (finding,) = outcome.findings
+    [finding] = outcome.findings
     assert finding.rule == "record-tagged-union-discriminator"
     assert "`note`" in finding.message
 

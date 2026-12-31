@@ -594,7 +594,7 @@ def test_a_component_with_an_effect_hook_or_a_browser_global_fails_lint() -> (
     found = outcome("ui-bans")
     assert not passes(found)
     for path, (rule, _) in UI_BANS.items():
-        (line,) = lines_naming(found, PurePosixPath(path))
+        [line] = lines_naming(found, PurePosixPath(path))
         assert rule in line, (rule, line)
     assert TOGGLED_PATH not in shown(found)
 
@@ -603,7 +603,7 @@ def test_the_bans_of_every_layer_still_fail_lint_in_the_ui() -> None:
     found = outcome("ui-everywhere")
     assert not passes(found)
     for path, (rule, _) in UI_EVERYWHERE.items():
-        (line,) = lines_naming(found, PurePosixPath(path))
+        [line] = lines_naming(found, PurePosixPath(path))
         assert rule in line, (rule, line)
 
 
@@ -636,7 +636,7 @@ def test_lint_reports_a_purity_exception_after_its_import_is_removed() -> None:
 def test_oxlint_uses_the_projects_imports_plugins_and_paths() -> None:
     lint = outcome("local-plugins-lint")
     assert not passes(lint)
-    (finding,) = (line for line in lint.lines if "Local lint rule ran." in line)
+    [finding] = (line for line in lint.lines if "Local lint rule ran." in line)
     assert finding.startswith(f"{LOCAL_ROOT}/selected.ts:"), finding
     drift = outcome("local-plugins-drift")
     text = shown(drift)

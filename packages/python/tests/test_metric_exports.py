@@ -101,7 +101,7 @@ def test_resolved_finite_otlp_append_is_reported_once(
     tmp_path: Path,
     source: str,
 ) -> None:
-    (line,) = diagnostics(tmp_path, source)
+    [line] = diagnostics(tmp_path, source)
     assert line > len(PREAMBLE.splitlines())
 
 
@@ -192,7 +192,7 @@ def test_only_guide_projects_with_the_metric_consumer(tmp_path: Path) -> None:
 def test_named_exception_covers_one_export(tmp_path: Path) -> None:
     note = entry(str(FILE), rule="metric-export")
     both = POINTS + WRITER.replace("READING", DELTA)
-    (line,) = diagnostics(
+    [line] = diagnostics(
         tmp_path, both, exceptions=note + 'names = ["export"]\n'
     )
     assert line > len((PREAMBLE + POINTS).splitlines())

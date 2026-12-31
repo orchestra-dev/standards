@@ -32,7 +32,7 @@ def messages(source: str) -> OrderedSequence[str]:
 
 
 def test_the_remedy_names_the_builder_and_the_resolved_aliases() -> None:
-    (message,) = messages(HEADER + CHAIN)
+    [message] = messages(HEADER + CHAIN)
     assert "invoke(resolve) >> since >> invoke > enter" in message
     qualified = "from std import command as tools, runtime, result\n"
     source = (
@@ -41,7 +41,7 @@ def test_the_remedy_names_the_builder_and_the_resolved_aliases() -> None:
         .replace("enter", "runtime.run")
         .replace("Refused", "result.Err")
     )
-    (second,) = messages(qualified + HEADER + source)
+    [second] = messages(qualified + HEADER + source)
     assert (
         "tools.command(resolve) >> since >> tools.command > runtime.run"
         in second
@@ -54,7 +54,7 @@ def test_a_call_form_can_forward_the_unchanged_error() -> None:
     ).replace(
         "invoke(since(base.value)) > enter", "enter(invoke(since(base.value)))"
     )
-    (message,) = messages(HEADER + source)
+    [message] = messages(HEADER + source)
     assert "invoke(resolve) >> since >> invoke > enter" in message
 
 

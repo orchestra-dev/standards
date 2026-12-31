@@ -57,7 +57,7 @@ class PartRun:
         )
 
     def log(self, check: str) -> str:
-        (result,) = (found for found in self.checks if found.check == check)
+        [result] = (found for found in self.checks if found.check == check)
         log = result.logged.log if result.logged else ""
         return Path(log).read_text(encoding="utf-8")
 

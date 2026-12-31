@@ -68,7 +68,7 @@ def test_record_fields_identify_the_first_non_value_type(
         f"{IMPORTS}\n@row\nclass Row:\n    value: {annotation}\n"
         "\nclass Later:\n    pass\n"
     )
-    (message,) = diagnoses(tmp_path, text)
+    [message] = diagnoses(tmp_path, text)
     assert f"Row.value` holds `{invalid}`" in message
     assert "frozen collection" in message
 
@@ -197,7 +197,7 @@ class Row:
     explicit: WithDefault[str]
     defaulted: WithDefault
 """
-    (message,) = diagnoses(tmp_path, text)
+    [message] = diagnoses(tmp_path, text)
     assert "Row.defaulted` holds `dict[str, int]`" in message
 
 
@@ -219,7 +219,7 @@ class Row:
         context(tmp_path), files=(PurePosixPath("app.py"),)
     )
     assert isinstance(result, Ok)
-    (finding,) = result.value.findings
+    [finding] = result.value.findings
     assert finding.rule == "record-field-value-type"
     assert "Row.held` holds `object`" in finding.message
 

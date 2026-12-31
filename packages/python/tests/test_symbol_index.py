@@ -75,8 +75,8 @@ def test_two_importers_keep_independent_exceptions(tmp_path: Path) -> None:
     )
     root = callers(tmp_path, exceptions=waiver)
     given = context(root)
-    (symbol,) = ok(symbol_rules_judged(given, files=FILES)).findings
-    (boolean,) = ok(bool_rules_judged(given, files=FILES)).findings
+    [symbol] = ok(symbol_rules_judged(given, files=FILES)).findings
+    [boolean] = ok(bool_rules_judged(given, files=FILES)).findings
     assert (symbol.path, symbol.line) == (PurePosixPath("second.py"), 3)
     assert (boolean.path, boolean.line) == (PurePosixPath("first.py"), 2)
     write(root, files=FrozenOrderedDict.of({API: REQUIRED}))

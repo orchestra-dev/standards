@@ -323,7 +323,7 @@ class Node:
         (_, _, report), (_, _, hints) = (
             output.partition("=") for output in after(argv, "--output-file")
         )
-        (config,) = after(argv, "--config")
+        [config] = after(argv, "--config")
         label = KNIP_CONFIGS.get(Path(config).name, "knip-audit")
         self.wrote(Path(report), label)
         self.wrote(Path(hints), "knip-hints")
@@ -331,14 +331,14 @@ class Node:
 
     def npx(self, cwd: Path, argv: OrderedSequence[str]) -> Finished:
         if "vitest" in argv:
-            (report,) = (
+            [report] = (
                 given.removeprefix("--outputFile.json=")
                 for given in argv
                 if given.startswith("--outputFile.json=")
             )
             self.wrote(Path(report), "vitest")
             return self.said("vitest", "vitest printed\n")
-        (config,) = after(argv, "run")
+        [config] = after(argv, "run")
         text = (cwd / config).read_text(encoding="utf-8")
         report = next(STRYKER_REPORT.finditer(text)).group(1)
         self.wrote(Path(report), "stryker")
@@ -557,12 +557,12 @@ def test_format_checks_the_selected_packages_with_the_standard_config(
     )
     verdict = ran(given(tools, node), "format", FrozenList(("packages/a",)))
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert (finding.rule, finding.path) == (
         "oxfmt",
         PurePosixPath("packages/a/src/x.ts"),
     )
-    (call,) = calls(tools)
+    [call] = calls(tools)
     standard = (
         STANDARDS
         / "packages/typescript/src/standards_typescript/config/.oxfmtrc.json"
@@ -592,7 +592,7 @@ def test_format_keeps_a_project_config_and_checks_every_file(
     assert ran(given(tools, node), "format", FrozenList()) == Verdict(
         status=Passed(),
     )
-    (call,) = calls(tools)
+    [call] = calls(tools)
     assert "--config=" not in call
     assert "src/y.ts" in call.split()
 
@@ -651,7 +651,7 @@ def test_types_reports_the_errors_effect_tsgo_found(tools: Path) -> None:
             Finding(rule="TS5083", message="Cannot read file 'missing.json'."),
         )),
     )
-    (call,) = calls(tools)
+    [call] = calls(tools)
     config = tools.parent / "logs/tsconfig.json"
     assert call.endswith(f" tsc@{PINS.TYPESCRIPT} -p {config.as_posix()}")
     real = tools.resolve().as_posix()
@@ -708,7 +708,7 @@ def test_exceptions_read_the_oxlint_configs_a_project_config_resolves_to(
     )
     verdict = ran(given(tools, node), "exceptions", FrozenList())
     assert verdict == Verdict(status=Failed())
-    (printed,) = calls(tools)
+    [printed] = calls(tools)
     found = search(r" (\S+) (\S+) --config=\1 --print-config$", printed)
     assert found is not None
     virtual, generated = found.groups()
@@ -863,7 +863,7 @@ def test_lint_reports_the_problems_in_oxlint_json(tools: Path) -> None:
         in log
     )
     assert "src/broken.ts: Parse error [Warning/oxlint]" in log
-    (linted,) = (
+    [linted] = (
         call for call in calls(tools) if "oxlint.config.mjs --config" in call
     )
     assert "--format=json src/masked.ts" in linted
@@ -950,7 +950,7 @@ def test_lint_reports_an_exception_no_lint_problem_matches(tools: Path) -> None:
     node = Node(texts=FrozenOrderedDict.of({"files": "src/a.ts\n"}))
     verdict = ran(given(tools, node), "lint", FrozenList())
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.rule == "stale-exception"
     assert finding.path == PurePosixPath("exceptions.toml")
     assert "src/a.ts, lint/eslint/no-bitwise" in finding.message
@@ -978,7 +978,7 @@ def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
     )
     verdict = ran(given(tools, node), "unused", FrozenList())
     assert verdict == Verdict(status=Failed(), findings=UNUSED_FINDINGS)
-    (call,) = knip_calls(tools)
+    [call] = knip_calls(tools)
     report = (tools.parent / "logs/knip.json").as_posix()
     assert ends(
         call,
@@ -1131,7 +1131,7 @@ def test_unused_tests_reports_knip_issues_and_names_no_finding_matches(
         status=Failed(),
         findings=FrozenList((*UNUSED_FINDINGS, stale)),
     )
-    (call,) = knip_calls(tools)
+    [call] = knip_calls(tools)
     assert "--production" not in call
     assert call.endswith(
         " --config node_modules/.cache/standards/knip-tests.json",
@@ -1166,7 +1166,7 @@ def test_unused_tests_audits_an_unused_exception_against_both_reports(
     node = Node()
     verdict = ran(given(tools, node), "unused-tests", FrozenList())
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.rule == "stale-exception"
     assert "src/*.ts, unused" in finding.message
     tests, production, audit = knip_calls(tools)
@@ -1234,7 +1234,7 @@ def test_unused_tests_fails_on_a_name_matching_no_finding_alone(
     node = Node(texts=FrozenOrderedDict.of({"knip-hints": HINTS}))
     verdict = ran(given(tools, node), "unused-tests", FrozenList())
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.rule == "stale-exception"
     assert "unused name `cargo` matches no finding" in finding.message
 
@@ -1580,7 +1580,7 @@ def test_the_tests_run_on_a_vitest_config_the_project_keeps(
     assert ran(given(npx, node), "test", FrozenList()) == Verdict(
         status=Passed(),
     )
-    (call,) = npx_calls(npx)
+    [call] = npx_calls(npx)
     assert "--config" not in call
     assert not (npx / "node_modules/.cache/standards").exists()
 
@@ -1612,7 +1612,7 @@ def vitest_key(project: Path, *, test: str) -> str:
     )
     assert not isinstance(chosen, Unknown)
     unit = Unit(check=chosen, subject=NamedTest(file=file, name=""))
-    (key,) = library.keys.analysis.static_unit_keys((unit,)).values()
+    [key] = library.keys.analysis.static_unit_keys((unit,)).values()
     assert isinstance(key, str)
     return key
 
@@ -1651,7 +1651,7 @@ def check_keys(
         assert not planned.unknown
         assert planned.plan == current.plan
     assert current.plan is not None
-    (scopes,) = current.plan.checks.values()
+    [scopes] = current.plan.checks.values()
     return FrozenOrderedDict(
         (str(scope.scope), str(scope.fingerprint)) for scope in scopes
     )
@@ -1944,7 +1944,7 @@ def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
         survivors=FrozenOrderedDict.of({A.scope: 1, B.scope: 0}),
     )
     report = (npx.parent / "logs/stryker.json").as_posix()
-    (call,) = npx_calls(npx)
+    [call] = npx_calls(npx)
     assert call == (
         "--no-install stryker run node_modules/.cache/standards/stryker.config.mjs"
         " --concurrency 1"
@@ -2160,7 +2160,7 @@ def test_partial_vitest_records_keep_defaults_and_require_external_keys() -> (
     root = PurePosixPath("project")
     match vitest_verdict(text, root=root, status=1):
         case Ok(verdict):
-            (found,) = verdict.findings
+            [found] = verdict.findings
             assert found.message == "fails without a message"
             assert found.line == 4
         case _:

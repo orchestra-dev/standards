@@ -70,11 +70,9 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
         environment=environment,
     )
     assert len(run.checks) == 1, run.output
-    (result,) = run.checks
+    [result] = run.checks
     log = run.log("workflows")
-    (issue,) = (
-        line for line in log.splitlines() if line.startswith(".github/")
-    )
+    [issue] = (line for line in log.splitlines() if line.startswith(".github/"))
     assert result.status == "failed"
     assert issue.startswith(f"{WORKFLOW}:6:")
     assert "[workflows/expression]" in issue

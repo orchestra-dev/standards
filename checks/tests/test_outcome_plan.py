@@ -306,7 +306,7 @@ def test_plan_covers_current_aggregate_mutation_keys(
         environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("mutate",)) == 0
-    (done,) = check_lines(capsys.readouterr().out)
+    [done] = check_lines(capsys.readouterr().out)
     assert done.check == "mutation"
     assert done.key
     checked = tmp_path / "verification.json"

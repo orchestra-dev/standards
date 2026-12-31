@@ -81,7 +81,7 @@ def test_load_without_a_file_has_no_command_checks() -> None:
 
 def test_load_reports_invalid_toml() -> None:
     loaded = load("[[check]\n", "rust", ())
-    (problem,) = loaded.problems
+    [problem] = loaded.problems
     assert problem.startswith("checks.toml: ")
     assert loaded.entries == ()
 
@@ -229,7 +229,7 @@ tools = ["DX", "NODE"]
 def test_a_command_takes_the_pins_its_arguments_name() -> None:
     loaded = load(PINNING, "rust", PACKAGES)
     assert loaded.problems == ()
-    (command_check,) = loaded.entries
+    [command_check] = loaded.entries
     pins = pinned(FrozenOrderedDict.of({"DX": "0.7.10", "NODE": "26.13.1"}))
     assert FrozenList(
         argv(
@@ -248,7 +248,7 @@ def test_a_command_takes_the_pins_its_arguments_name() -> None:
 
 
 def test_a_command_is_keyed_as_the_line_a_shell_would_read() -> None:
-    (command_check,) = load(PINNING, "rust", PACKAGES).entries
+    [command_check] = load(PINNING, "rust", PACKAGES).entries
     assert (
         line(command_check)
         == "fetch --from 'dx==$DX' '$NODE$DX' '$1 $dx $OTHER' 'a b'"

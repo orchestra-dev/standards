@@ -83,7 +83,7 @@ def test_known_row_step_on_a_record_names_the_distinct_inputs(
     chain: str,
 ) -> None:
     source = COMMAND.replace("report >> rule_id", chain)
-    (message,) = reports(tmp_path, source)
+    [message] = reports(tmp_path, source)
     assert "Finding" in message
     assert "Report" in message
     assert "streamed(report)" in message
@@ -93,7 +93,7 @@ def test_known_row_step_on_a_record_names_the_distinct_inputs(
 def test_the_record_and_row_can_be_imported(tmp_path: Path) -> None:
     models = "from models import Finding as Item, Report as Results\n"
     command = COMMAND.replace("Finding", "Item").replace("Report", "Results")
-    (message,) = reports(tmp_path, command, models=models)
+    [message] = reports(tmp_path, command, models=models)
     assert "Finding" in message
 
 

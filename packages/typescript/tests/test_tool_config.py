@@ -73,7 +73,7 @@ def test_oxlint_config_turns_off_a_scoped_plugins_rule() -> None:
         texts,
         OxlintSetup(config="/std/oxlint.config.ts", cwd="/work"),
     )
-    (config,) = outcome.writes.values()
+    [config] = outcome.writes.values()
     assert (
         '{ files: ["a.ts"], rules: { "@nkzw/no-instanceof": "off" } },'
         in config
@@ -92,7 +92,7 @@ def test_oxlint_config_uses_project_relative_globs_on_windows() -> None:
         texts,
         OxlintSetup(config="conf/oxlint.config.ts", cwd="C:\\work"),
     )
-    (config,) = outcome.writes.values()
+    [config] = outcome.writes.values()
     assert (
         web_fixture(
             "test_tool_config/oxlint-config-uses-project-relative-globs-on-windows.ts"
@@ -107,7 +107,7 @@ def test_oxlint_config_imports_the_config_by_an_escaped_file_url() -> None:
         FrozenOrderedDict(),
         OxlintSetup(config="my std/oxlint.config.ts", cwd="/work"),
     )
-    (config,) = outcome.writes.values()
+    [config] = outcome.writes.values()
     assert (
         web_fixture(
             "test_tool_config/oxlint-config-imports-the-config-by-an-escaped-file-url.ts"
@@ -123,7 +123,7 @@ def test_oxlint_config_imports_the_standard_named() -> None:
         standard="/run/oxlint.config.ts",
     )
     outcome = oxlint(FrozenOrderedDict(), setup)
-    (config,) = outcome.writes.values()
+    [config] = outcome.writes.values()
     imports = web_fixture(
         "test_tool_config/oxlint-config-imports-the-standard-named-imports.ts"
     )
@@ -139,7 +139,7 @@ def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
             analysis=OxlintAnalysis.SYNTAX,
         ),
     )
-    (config,) = outcome.writes.values()
+    [config] = outcome.writes.values()
     assert config == (
         web_fixture(
             "test_tool_config/oxlint-config-untyped-turns-type-aware-rules-off.ts"
@@ -193,7 +193,7 @@ def test_stryker_wraps_a_kept_vitest_config_to_apply_the_property_profile() -> (
         setup, report="logs/stryker.json", templates=stryker_templates()
     )
     outcome = ok(result)
-    (wrapper,) = outcome.writes.values()
+    [wrapper] = outcome.writes.values()
     assert (
         'configFile: "node_modules/.cache/standards/vitest.fast-check.config.ts"'
         in wrapper

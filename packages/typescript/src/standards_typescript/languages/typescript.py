@@ -1268,7 +1268,7 @@ def resolved(
         setup, inspection=inspection, templates=oxlint_templates()
     )
     written_out(written.writes)
-    (generated,) = written.lines
+    [generated] = written.lines
     project_config = logs / "oxlint.project.json"
     standard_config = logs / "oxlint.standard.json"
     status = (
@@ -1976,7 +1976,7 @@ def knip_config(
         case Verdict():
             return found
         case _:
-            (config,) = found.lines
+            [config] = found.lines
     return config
 
 
@@ -2350,7 +2350,7 @@ def stryker_configured(
         case Verdict():
             return found
         case _:
-            (written,) = found.lines
+            [written] = found.lines
     return written
 
 

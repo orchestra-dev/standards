@@ -34,7 +34,7 @@ utils:
     kind: assignment
     has:
       field: left
-      any: [{ kind: identifier }, { kind: pattern_list }, { kind: tuple_pattern }]
+      any: [{ kind: identifier }, { kind: pattern_list }, { kind: tuple_pattern }, { kind: list_pattern }]
       not:
         has:
           stopBy: end

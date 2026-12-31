@@ -107,7 +107,7 @@ def test_tool_or_lock_consumes_the_machine_count(
     tmp_path: Path,
     source: str,
 ) -> None:
-    (line,) = diagnostics(tmp_path, source)
+    [line] = diagnostics(tmp_path, source)
     assert line > len(PREAMBLE.splitlines())
 
 
@@ -189,7 +189,7 @@ def test_shared_slots_require_the_project_implementation(
 
 def test_reservation_exception_stays_inside_one_check(tmp_path: Path) -> None:
     note = entry(str(FILE), rule="shared-cpu-reservation")
-    (line,) = diagnostics(
+    [line] = diagnostics(
         tmp_path,
         MUTANTS + MUTANTS.replace("check(", "second("),
         exceptions=note + 'names = ["check"]\n',

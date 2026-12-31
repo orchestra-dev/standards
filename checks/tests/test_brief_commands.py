@@ -26,7 +26,7 @@ def captured(call: Invocation) -> str:
     assert call.streams.stdin is not None
     text = call.streams.stdin.decode()
     canvas = ok(Json(Canvas).parse(text))
-    (block,) = canvas.blocks
+    [block] = canvas.blocks
     return f"# {canvas.title}\n\n{block.prose.text}\n"
 
 

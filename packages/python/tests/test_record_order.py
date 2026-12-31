@@ -77,7 +77,7 @@ def test_earlier_record_accepts_every_untagged_later_value(
     tmp_path: Path,
     call: str,
 ) -> None:
-    (issue,) = reports(tmp_path, call)
+    [issue] = reports(tmp_path, call)
     assert "Summary" in issue
     assert "Ready" in issue
     assert "kind" in issue
@@ -90,14 +90,14 @@ def test_known_integer_literals_establish_the_same_wire_type(
     tmp_path: Path,
 ) -> None:
     schema = EVENT.replace("id: int", "id: Value[4]")
-    (issue,) = reports(tmp_path, PIPE, schema=schema)
+    [issue] = reports(tmp_path, PIPE, schema=schema)
     assert "Summary" in issue
     assert "kind" in issue
 
 
 def test_imported_schema_alias_in_a_pipeline(tmp_path: Path) -> None:
     aliases = "from events import Event as Message\ntype Input = Message\n"
-    (issue,) = reports(tmp_path, PIPE.replace("Event", "Input"), schema=aliases)
+    [issue] = reports(tmp_path, PIPE.replace("Event", "Input"), schema=aliases)
     assert "Summary" in issue
     assert "kind" in issue
 
@@ -113,7 +113,7 @@ def test_shared_keys_and_lost_fields_use_their_wire_names(
         .replace("id: int", "event_id: int")
         .replace("kind:", "event_kind:")
     )
-    (issue,) = reports(tmp_path, PIPE, schema=shapes)
+    [issue] = reports(tmp_path, PIPE, schema=shapes)
     assert "eventKind" in issue
     assert "event_kind" not in issue
 

@@ -97,7 +97,7 @@ def test_a_wrapper_holds_only_the_absolute_import_and_guard(
     files = FrozenOrderedDict.of({**SOURCES, path: wrapper})
     verdict = judged(tmp_path / "project", files=files)
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.path == PurePosixPath(path)
     assert "must contain only" in finding.message
 
@@ -111,7 +111,7 @@ def test_the_guard_outside_a_launcher_names_its_destination(
     })
     verdict = judged(tmp_path / "project", files=files)
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.path == PurePosixPath(path)
     assert finding.line == 1
     assert "__main__.py" in finding.message
@@ -140,6 +140,6 @@ def test_a_wrapper_imports_main_from_the_project_shell(
     })
     verdict = judged(tmp_path / "project", files=files)
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.path == PurePosixPath(path)
     assert f"{implementation!r} is not one" in finding.message

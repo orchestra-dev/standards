@@ -22,9 +22,9 @@ def collected(path: PurePosixPath) -> bool:
 
 def assert_missing_audit(result: Told) -> None:
     assert result.status == INCOMPLETE
-    (test,) = result.of("test")
+    [test] = result.of("test")
     assert test.status == "passed"
-    (problem,) = result.run.errors
+    [problem] = result.run.errors
     assert test.scope in problem
     assert "needs a complete passing audit" in problem
 

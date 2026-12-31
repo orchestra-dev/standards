@@ -212,12 +212,12 @@ def passing_examples() -> OrderedMapping[str, Example]:
 
 
 def catalog_pass() -> str:
-    (case,) = (
+    [case] = (
         case
         for case in CASES
         if case.record == LAZY_IMPORT and not case.findings
     )
-    (source,) = case.files.values()
+    [source] = case.files.values()
     return source
 
 
@@ -354,8 +354,8 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     root = make_project(tmp_path / "project", examples=examples)
     given = shells.real(root, tools=SUBPROCESSES)
     checks = completed(python.checks(given))
-    (symbols,) = (check for check in checks if check.name == "symbol-rules")
-    (rules,) = (check for check in checks if check.name == RULES)
+    [symbols] = (check for check in checks if check.name == "symbol-rules")
+    [rules] = (check for check in checks if check.name == RULES)
     expected = FrozenOrderedSet((
         (rule_path(SPECIALISE_THE_CALL), SPECIALISE_THE_CALL),
         (rule_path(RETRY_WITH_SCHEDULE), RETRY_WITH_SCHEDULE),
@@ -423,7 +423,7 @@ class Imported(Options):
     })
     project = tracked_project(tmp_path / "project", files=sources)
     given = shells.real(project, tools=SUBPROCESSES)
-    (rules,) = (
+    [rules] = (
         step for step in completed(python.checks(given)) if step.name == RULES
     )
     for _ in range(2):

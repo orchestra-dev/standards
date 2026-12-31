@@ -94,7 +94,7 @@ def test_a_rust_comment_names_what_it_precedes() -> None:
 
 
 def inline_modules(text: str) -> FrozenList[int]:
-    ((_, syntax),) = rust_trees(
+    [(_, syntax)] = rust_trees(
         FrozenOrderedDict.of({"a.rs": rust_source(text)})
     )
     return FrozenList(inline_test_modules(syntax))
@@ -177,7 +177,7 @@ def test_an_attribute_that_is_not_cfg_test_is_not_test_only() -> None:
 
 
 def test_each_cfg_predicate_says_whether_it_requires_test() -> None:
-    (item,) = attribute_items("#[cfg(test, unix, all(test), all(unix))]\n")
+    [item] = attribute_items("#[cfg(test, unix, all(test), all(unix))]\n")
     _, tree = attribute_of(item).named_children
     conditions = predicates(tree)
     assert FrozenList(map(requires_test, conditions)) == (

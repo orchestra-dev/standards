@@ -89,7 +89,7 @@ def test_doc_links_recheck_a_renamed_python_definition(work: Path) -> None:
 
     write(module, text="def decode(): ...\n")
     changed = docs_run(work, project=project)
-    (stale,) = changed.of("doc-links")
+    [stale] = changed.of("doc-links")
     assert (changed.status, stale.status) == (1, "failed")
     assert stale.key
     assert stale.key != docs_keys(before).get("doc-links")
@@ -120,7 +120,7 @@ def test_doc_links_follow_reexports_to_the_part_that_defines_them(
     assert docs_run(work, project=project).status == 0
 
     write(module, text="class Entry:\n    def fetch(self): ...\n")
-    (changed,) = docs_run(work, project=project).of("doc-links")
+    [changed] = docs_run(work, project=project).of("doc-links")
     assert changed.status == "failed"
 
 
@@ -255,10 +255,10 @@ def test_documentation_keys_retain_check_implementation_reads(
         checkers=(Checker(module=module_name("app"), qualname="judge"),),
     )
     fake = FakeLanguage(declared=FrozenList(), made=FrozenList((links,)))
-    (before,) = run_fake(work, fake=fake).of("doc-links")
+    [before] = run_fake(work, fake=fake).of("doc-links")
     assert before.key
     write(checker, text="def judge() -> int:\n    return 2\n")
-    (after,) = run_fake(work, fake=fake).of("doc-links")
+    [after] = run_fake(work, fake=fake).of("doc-links")
     assert after.key
     assert after.key != before.key
 
@@ -283,7 +283,7 @@ def test_doc_links_key_distinguishes_different_kinds_of_path_targets(
 
 
 def mode_log(found: Told) -> str:
-    (result,) = found.of("mode")
+    [result] = found.of("mode")
     assert result.logged is not None
     return read(Path(result.logged.log))
 
@@ -406,7 +406,7 @@ def test_a_nested_parts_pass_cannot_cover_the_repository_root(
     assert missing.status == 1
     failed = reported_sync(work, begun=given)
     assert failed.status == 1
-    (result,) = failed.of("parts")
+    [result] = failed.of("parts")
     assert result.key != docs_keys(passed).get("parts")
     assert FrozenOrderedSet(
         str(hit.path) for hit in result.findings

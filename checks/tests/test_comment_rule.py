@@ -60,8 +60,8 @@ def test_a_licence_header_and_kept_comments_pass(
 
 
 def test_a_comment_fails_with_the_failure_its_reader_names() -> None:
-    (docstring,) = failed(source('"""Copyright 2026 A."""\n', 1))
-    (comment,) = failed(source("x\n# Copyright 2026 A\n"))
+    [docstring] = failed(source('"""Copyright 2026 A."""\n', 1))
+    [comment] = failed(source("x\n# Copyright 2026 A\n"))
     assert docstring == Issue(
         location="a:1",
         message=f"doc; {RESHAPE}",
@@ -102,7 +102,7 @@ def test_a_marker_names_the_tool_it_silences() -> None:
     marked = FrozenOrderedDict.of({
         "a": FrozenList((Comment(line=2, kind="line", text="# skip"),)),
     })
-    (issue,) = marker_issues(tools, markers=marked)
+    [issue] = marker_issues(tools, markers=marked)
     assert issue.location == "a:2"
     assert issue.message.startswith("`# skip` silences second; fix: ")
 

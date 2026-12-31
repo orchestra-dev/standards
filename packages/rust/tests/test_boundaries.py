@@ -26,7 +26,7 @@ impl From<(u8,u8,u8,u8,u8,u8,u8)> for Point {
     )
     verdict = compiler_verdict(tmp_path)
     assert sites(verdict) == (("tuple-arguments", 3),)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert "7 inputs" in finding.message
 
 

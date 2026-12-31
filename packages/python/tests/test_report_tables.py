@@ -141,7 +141,7 @@ def missing():
         exceptions=load(exception + 'names = ["documented"]\n'),
         index=partial(indexed, root=tmp_path),
     )
-    (found,) = outcome.findings
+    [found] = outcome.findings
     assert found.rule == "no-report-tables"
     assert found.line == len(text.splitlines())
     assert "span" in found.message
@@ -222,7 +222,7 @@ def missing():
         exceptions=load(exception + 'names = ["documented"]\n'),
         index=partial(indexed, root=tmp_path),
     )
-    (found,) = outcome.findings
+    [found] = outcome.findings
     assert found.rule == "telemetry-over-logging"
     assert found.line == len(text.splitlines())
     assert "Effect.traced" in found.message
