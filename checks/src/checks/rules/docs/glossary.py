@@ -259,7 +259,7 @@ def markdown_parts(inline: Token, *, start: int) -> Iterator[tuple[int, str]]:
 
 def html_label(block: Token) -> Label:
     start, _ = block.map or FrozenList[int]()
-    (inline,) = markdown().parseInline(block.content)
+    [inline] = markdown().parseInline(block.content)
     parts = markdown_parts(inline, start=start + 1)
     return label_at(FrozenList(parts))
 

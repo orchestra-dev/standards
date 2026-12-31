@@ -54,7 +54,7 @@ def test_routes_preserve_nonzero_status_and_raw_output(
     options: str,
     expected: str,
 ) -> None:
-    (note,) = reports(f"def execute(): return invoke(argv, {options})")
+    [note] = reports(f"def execute(): return invoke(argv, {options})")
     assert expected in note
     assert "executed" in note
     assert "OSError" in note
@@ -62,7 +62,7 @@ def test_routes_preserve_nonzero_status_and_raw_output(
 
 
 def test_checking_the_status_keeps_failures_and_the_encoding_decision() -> None:
-    (note,) = reports(
+    [note] = reports(
         "def start(): return sp.run(argv, text=True, capture_output=True, check=True)"
     )
     assert "CommandFailed" in note
@@ -71,7 +71,7 @@ def test_checking_the_status_keeps_failures_and_the_encoding_decision() -> None:
 
 
 def test_shadowed_stream_constants_do_not_prove_a_merge() -> None:
-    (note,) = reports(
+    [note] = reports(
         "def start(together): return invoke(argv, stdout=sp.PIPE, stderr=together)"
     )
     assert "stderr=MERGED" not in note
@@ -99,7 +99,7 @@ CAPTURE: Final = """async def start(argv):
 
 
 def test_a_private_temporary_file_is_only_a_merged_capture() -> None:
-    (note,) = reports(CAPTURE)
+    [note] = reports(CAPTURE)
     assert "stderr=MERGED" in note
     assert "temporary file" in note
     assert "ToFile" not in note
@@ -111,7 +111,7 @@ def test_a_private_temporary_file_is_only_a_merged_capture() -> None:
         CAPTURE.replace("log.read()", "log.read(1024)"),
         CAPTURE.replace("stderr=together", "stderr=sp.PIPE"),
     ):
-        (other,) = reports(source)
+        [other] = reports(source)
         assert "temporary file" not in other
 
 
@@ -129,7 +129,7 @@ def launch():
 
 
 def test_foreground_group_with_a_single_command_deadline() -> None:
-    (note,) = reports(CANCEL)
+    [note] = reports(CANCEL)
     assert "executed(argv, group=True).limited(seconds=seconds)" in note
     assert "TimedOut" in note
     assert "stderr=MERGED" in note
@@ -158,7 +158,7 @@ def test_only_the_owned_group_earns_group_cancellation_advice(
     before: str,
     after: str,
 ) -> None:
-    (note,) = reports(CANCEL.replace(before, after))
+    [note] = reports(CANCEL.replace(before, after))
     assert "group=True" not in note
 
 
@@ -175,7 +175,7 @@ def execute(argv):
 
 
 def test_a_single_command_alarm_does_not_cover_a_whole_part() -> None:
-    (note,) = reports(ALARM)
+    [note] = reports(ALARM)
     assert "group=True" in note
     assert "descendants" in note
     for text in (
@@ -185,5 +185,5 @@ def test_a_single_command_alarm_does_not_cover_a_whole_part() -> None:
         ALARM.replace("child.kill()", "child.terminate()"),
         ALARM.replace("signals.alarm(0)", "unrelated()"),
     ):
-        (other,) = reports(text)
+        [other] = reports(text)
         assert "group=True" not in other

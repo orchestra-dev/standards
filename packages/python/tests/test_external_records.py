@@ -62,7 +62,7 @@ def reports(
 
 
 def test_exact_external_names_preserve_the_choice(tmp_path: Path) -> None:
-    (message,) = reports(tmp_path)
+    [message] = reports(tmp_path)
     assert "AssistantDelta" in message
     assert "AssistantMessage" in message
     assert "json.External[" in message
@@ -75,7 +75,7 @@ def test_the_wire_name_matches_the_declaration_through_imports(
     tmp_path: Path,
 ) -> None:
     imports = "from events import AssistantDelta as Delta, AssistantMessage\n"
-    (message,) = reports(
+    [message] = reports(
         tmp_path,
         DISPATCH.replace("body, AssistantDelta", "body, Delta"),
         declarations=imports,

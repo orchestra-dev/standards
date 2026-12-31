@@ -86,7 +86,7 @@ def test_exceptions_reports_a_file_it_cannot_decode(root: Path) -> None:
     given = context(root)
     verdict = ran(exceptions(given), given=given)
     assert isinstance(verdict.status, Failed)
-    (line,) = log(given, check="exceptions").splitlines()
+    [line] = log(given, check="exceptions").splitlines()
     assert line.startswith("exceptions: ")
     assert "pyproject.toml" in line
     assert "Invalid TOML" in line

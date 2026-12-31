@@ -71,12 +71,12 @@ def test_fixes_bind_names_and_leave_collisions_for_review(
     )
     given = shells.real(project, tools=SUBPROCESSES)
     checks = completed(python.checks(given))
-    (rules,) = (check for check in checks if check.name == RULES)
+    [rules] = (check for check in checks if check.name == RULES)
     first = fixed(context=given, check=rules)
     assert first.verdict.status == Passed(), first.log
     assert first.changed == FrozenOrderedSet(CHANGED)
     assert_sources(project)
-    (lint,) = (check for check in checks if check.name == "lint")
+    [lint] = (check for check in checks if check.name == "lint")
     assert not FrozenList(
         issue
         for issue in ran(lint, given=given).findings

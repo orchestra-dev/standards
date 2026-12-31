@@ -81,7 +81,7 @@ def test_the_same_single_parameter_prefers_a_positional_argument(
     definitions: str,
     consumer: str,
 ) -> None:
-    (finding,) = reported(tmp_path, definitions=definitions, consumer=consumer)
+    [finding] = reported(tmp_path, definitions=definitions, consumer=consumer)
     assert finding.path == PurePosixPath("use.py")
     assert finding.line == len(consumer.splitlines())
     assert "positionally" in finding.message

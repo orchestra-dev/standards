@@ -60,7 +60,7 @@ def reports(
     )),
 )
 def test_logged_command_uses_the_new_routes(tmp_path: Path, text: str) -> None:
-    (message,) = reports(tmp_path, text)
+    [message] = reports(tmp_path, text)
     assert 'ToFile(path=log, mode="append")' in message
     assert "stderr=MERGED" in message
     assert ">> checked" in message
@@ -123,5 +123,5 @@ def second(): return invoke(argv, log=out)
     waiver = (
         entry(FILE.as_posix(), rule="logged-command") + 'names = ["first"]\n'
     )
-    (remaining,) = reports(tmp_path, code, exceptions=waiver)
+    [remaining] = reports(tmp_path, code, exceptions=waiver)
     assert ">> checked" in remaining

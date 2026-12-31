@@ -78,7 +78,7 @@ FROZEN_EXAMPLE: Final = (
 def test_a_skill_lists_each_guided_rule_once_under_its_topic_in_topic_order() -> (
     None
 ):
-    (skill,) = skills(
+    [skill] = skills(
         (NAMED, FROZEN, BARE, NAMED),
         profiles=FrozenOrderedDict[str, FrozenList[Profile]](),
         settings=FrozenOrderedDict[str, FrozenList[CoreSettings]](),
@@ -99,7 +99,7 @@ def test_a_skill_lists_each_guided_rule_once_under_its_topic_in_topic_order() ->
 
 def test_a_language_with_only_a_profile_still_gets_a_skill() -> None:
     profile = Profile(tool=Linter.CLIPPY, summary=FrozenList(("deny all",)))
-    (skill,) = skills(
+    [skill] = skills(
         (),
         profiles=FrozenOrderedDict.of({"rust": (profile,)}),
         settings=FrozenOrderedDict[str, FrozenList[CoreSettings]](),
@@ -112,7 +112,7 @@ def test_a_language_with_only_a_profile_still_gets_a_skill() -> None:
 
 
 def test_the_skill_file_holds_each_note_and_the_examples_its_snippets() -> None:
-    (skill,) = skills(
+    [skill] = skills(
         (NAMED, FROZEN),
         profiles=FrozenOrderedDict[str, FrozenList[Profile]](),
         settings=FrozenOrderedDict[str, FrozenList[CoreSettings]](),
@@ -155,7 +155,7 @@ def test_drift_names_each_skill_file_that_differs_or_is_missing() -> None:
 def test_a_core_rule_renders_under_core_modules_with_the_settings_that_name_them() -> (
     None
 ):
-    (skill,) = skills(
+    [skill] = skills(
         (NAMED, PURE_CORE),
         profiles=FrozenOrderedDict[str, FrozenList[Profile]](),
         settings=FrozenOrderedDict.of({"python": (SETTINGS,)}),
@@ -175,7 +175,7 @@ def test_a_core_rule_renders_under_core_modules_with_the_settings_that_name_them
 
 
 def test_a_part_with_no_declared_pure_modules_says_so() -> None:
-    (skill,) = skills(
+    [skill] = skills(
         (),
         profiles=FrozenOrderedDict.of({"python": ()}),
         settings=FrozenOrderedDict.of({
@@ -195,7 +195,7 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
 
 
 def test_a_skill_without_core_rules_or_settings_has_no_core_section() -> None:
-    (skill,) = skills(
+    [skill] = skills(
         (NAMED,),
         profiles=FrozenOrderedDict[str, FrozenList[Profile]](),
         settings=FrozenOrderedDict[str, FrozenList[CoreSettings]](),
@@ -204,7 +204,7 @@ def test_a_skill_without_core_rules_or_settings_has_no_core_section() -> None:
 
 
 def test_a_skill_without_examples_writes_no_examples_file() -> None:
-    (skill,) = skills(
+    [skill] = skills(
         (NAMED,),
         profiles=FrozenOrderedDict[str, FrozenList[Profile]](),
         settings=FrozenOrderedDict[str, FrozenList[CoreSettings]](),

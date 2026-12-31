@@ -46,7 +46,7 @@ def test_rule_cases_test_the_selected_rules_of_each_config(
     )
     tracked(root)
     given = context(root, tools=faked(rule_tested))
-    (check,) = rule_cases(given)
+    [check] = rule_cases(given)
     assert check.tools == ("AST_GREP",)
     assert ran(check, given=given) == Verdict(
         status=Failed(),

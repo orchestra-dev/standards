@@ -117,7 +117,7 @@ def test_validates_one_value_without_running_a_pipeline(
     tmp_path: Path,
     source: str,
 ) -> None:
-    (line,) = findings(tmp_path, source)
+    [line] = findings(tmp_path, source)
     assert line > len(IMPORTS.splitlines())
 
 
@@ -195,7 +195,7 @@ def test_respects_project_exports_and_source_side(tmp_path: Path) -> None:
 def test_one_named_validation_can_keep_its_runtime(tmp_path: Path) -> None:
     note = entry(str(FILE), rule=RULE) + 'names = ["loaded"]\n'
     pair = RUNTIME + RUNTIME.replace("loaded", "other")
-    (line,) = findings(tmp_path, pair, exceptions=note)
+    [line] = findings(tmp_path, pair, exceptions=note)
     assert line == len((IMPORTS + pair).splitlines())
 
 
@@ -211,7 +211,7 @@ def test_sync_runner_can_delegate_the_same_work_to_a_thread(
             return worker.submit(runtime.run, work, core_limit=1).result()
     return runtime.run(work, core_limit=1)""",
     )
-    (line,) = findings(tmp_path, caller, modules=(wrapper, API))
+    [line] = findings(tmp_path, caller, modules=(wrapper, API))
     assert line == len((IMPORTS + caller).splitlines())
     other = wrapper.replace("runtime.run, work", "runtime.run, something")
     assert not FrozenList(findings(tmp_path, caller, modules=(other, API)))

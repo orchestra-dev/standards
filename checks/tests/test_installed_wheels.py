@@ -21,7 +21,7 @@ def verify_payload(
     *,
     sources: Iterable[tuple[str, Path]],
 ) -> None:
-    (wheel,) = (path for path in wheels if path.name.startswith(f"{name}-"))
+    [wheel] = (path for path in wheels if path.name.startswith(f"{name}-"))
     with ZipFile(wheel) as archive:
         for installed, original in sources:
             assert archive.read(installed) == original.read_bytes(), installed

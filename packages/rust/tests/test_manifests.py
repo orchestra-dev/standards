@@ -122,7 +122,7 @@ def test_a_lone_package_is_its_own_workspace_with_its_targets(
         root,
         f"{root}/target",
     )
-    (package,) = found.packages
+    [package] = found.packages
     assert package.manifest_path == PurePosixPath(f"{root}/Cargo.toml")
     assert (package.metadata, package.publish, package.dependencies) == (
         None,
@@ -190,7 +190,7 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     found = packaged(tmp_path, CARGO_TARGET_DIR="out")
     root = tmp_path.as_posix()
     assert found.target_directory == f"{root}/out"
-    (package,) = found.packages
+    [package] = found.packages
     assert package.targets == (
         TargetPayload(
             name="core_lib",
@@ -222,7 +222,7 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     write(
         tmp_path, files=FrozenOrderedDict.of({"src/lib.rs": "", "build.rs": ""})
     )
-    (bare,) = packaged(tmp_path).packages
+    [bare] = packaged(tmp_path).packages
     assert bare.targets == (
         TargetPayload(
             name="p",

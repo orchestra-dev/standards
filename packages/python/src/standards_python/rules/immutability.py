@@ -14,6 +14,8 @@ from ast import (
     NotIn,
     Set,
     SetComp,
+    Starred,
+    Store,
     Subscript,
     Tuple,
     TypeAlias,
@@ -79,6 +81,10 @@ RAW_ELEMENT_ACCESS: Final = Rule(
     code="IMM007",
     advice="raw element access; fix: use a named field, mapping lookup, iteration, or unpacking",
 )
+SINGLE_ITEM_TARGET: Final = Rule(
+    code="IMM008",
+    advice="single-item tuple target; fix: use square brackets to unpack exactly one item, as in [item] = items",
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(HASH_ORDERED_SET.code): Guided(
         note=(
@@ -106,6 +112,14 @@ GUIDANCE: Final = FrozenOrderedDict.of({
             " names and check `position < 0 or position >= len(items)`. Return"
             " the invalid-position error in the guard, then read"
             " `items[position]` in the next statement"
+        ),
+        topic=Topic.COLLECTIONS,
+    ),
+    RuleId(SINGLE_ITEM_TARGET.code): Guided(
+        note=(
+            "use `[item] = items` to unpack exactly one item. Both"
+            " `(item,) = items` and `item, = items` hide the length check"
+            " in a comma. Unpacking raises `ValueError` for empty or longer inputs"
         ),
         topic=Topic.COLLECTIONS,
     ),
@@ -338,11 +352,29 @@ def raw_element_accesses(
     )
 
 
+def single_item_targets(tree: Module) -> Iterator[Finding]:
+    for node in walk(tree):
+        match node:
+            case Tuple(ctx=Store(), elts=[target]) if not isinstance(
+                target, Starred
+            ):
+                yield Finding(
+                    item=UNNAMED,
+                    line=node.lineno,
+                    column=node.col_offset,
+                    code=SINGLE_ITEM_TARGET.code,
+                    message=SINGLE_ITEM_TARGET.advice,
+                )
+            case _:
+                pass
+
+
 def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
     return FrozenList((
         *hash_ordered_sets(tree),
         *unordered_annotations(tree),
         *raw_element_accesses(tree, kinds=kinds),
+        *single_item_targets(tree),
     ))
 
 

@@ -63,7 +63,7 @@ def test_an_e2e_suite_past_the_cap_fails_on_its_last_run(
         declared=f'[[e2e]]\npath = "{SUITE}"\n',
     )
     assert found.status == Failed()
-    (finding,) = found.findings
+    [finding] = found.findings
     assert (finding.rule, finding.line) == (STARTS_OWN_PROGRAM, E2E_RUNS + 2)
 
 

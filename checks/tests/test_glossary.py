@@ -394,7 +394,7 @@ def test_svg_labels_are_whole_text_elements(
 
 
 def test_only_the_text_an_autolink_opens_is_hidden() -> None:
-    (inline,) = MarkdownIt().parseInline(
+    [inline] = MarkdownIt().parseInline(
         "see <https://example.com> or [factory](factory)",
     )
     assert FrozenList(markdown_parts(inline, start=3)) == (

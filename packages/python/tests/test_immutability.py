@@ -501,3 +501,39 @@ def test_provider_application_keeps_ordinary_subscripts_visible(
         f"{use}\n"
     )
     assert sum("IMM007" in line for line in findings(source)) == count
+
+
+@pytest.mark.parametrize(
+    "source",
+    FrozenList((
+        "item, = items",
+        "(item,) = items",
+        "((key, value),) = pairs",
+        "first, (second,) = pair",
+        "for item, in rows: pass",
+        "values = tuple(item for (item,) in rows)",
+        "with opened() as (item,): pass",
+    )),
+)
+def test_single_item_tuple_target_is_reported(source: str) -> None:
+    [finding] = findings(source)
+    assert finding.endswith(
+        "IMM008 single-item tuple target; fix: use square brackets to unpack exactly one item, as in [item] = items"
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    FrozenList((
+        "[item] = items",
+        "[(key, value)] = pairs",
+        "first, second = pair",
+        "(*items,) = values",
+        "value = (item,)",
+        "(item) = value",
+        "del (item,)",
+        "match value:\n    case (item,): pass",
+    )),
+)
+def test_other_tuple_uses_and_bracket_targets_are_allowed(source: str) -> None:
+    assert findings(source) == ()

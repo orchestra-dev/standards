@@ -70,7 +70,7 @@ def test_load_without_a_file_or_parts_declares_none() -> None:
     )),
 )
 def test_load_names_each_problem(text: str, problem: str) -> None:
-    (found,) = parts(text).problems
+    [found] = parts(text).problems
     assert problem in found
 
 
@@ -185,7 +185,7 @@ test-trees = ["CACHE"]
         languages=FrozenList(("rust",)),
     )
     assert not result.problems
-    (part,) = result.entries
+    [part] = result.entries
     assert part.test_env == ("MODE",)
     assert part.test_file_variables == ("ROM",)
     assert part.test_trees == ("CACHE",)
@@ -203,7 +203,7 @@ def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
         languages=FrozenList(("rust",)),
     )
     assert not result.entries
-    (problem,) = result.problems
+    [problem] = result.problems
     assert f"`{key}`" in problem
 
 

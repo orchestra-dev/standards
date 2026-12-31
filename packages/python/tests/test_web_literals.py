@@ -88,7 +88,7 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
 )
 def test_web_source_is_reported(asset: str, *, target: str) -> None:
     source = fixture(asset)
-    (finding,) = findings(parse(f"content = {source!r}"))
+    [finding] = findings(parse(f"content = {source!r}"))
     assert (finding.line, finding.column) == (1, 10)
     assert target in finding.message
 

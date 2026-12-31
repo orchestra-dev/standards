@@ -94,7 +94,7 @@ def test_compiler_messages_keep_only_compiler_messages() -> None:
         }),
         default=dict,
     )
-    (found,) = messages(artifact, "plain text", record("used `unwrap()`"))
+    [found] = messages(artifact, "plain text", record("used `unwrap()`"))
     assert found.message.message == "used `unwrap()`"
     assert found.target.src_path == PurePosixPath(MAIN)
     assert messages() == FrozenList()
@@ -195,7 +195,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
 
 
 def test_compiler_messages_decode_the_diagnostic() -> None:
-    (found,) = messages(record("x", spans=(span(line=None),), rendered="r"))
+    [found] = messages(record("x", spans=(span(line=None),), rendered="r"))
     payload = dumps(
         FrozenOrderedDict.of({
             "message": "x",

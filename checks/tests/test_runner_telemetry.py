@@ -77,13 +77,13 @@ def test_survivor_gauges_keep_the_function_and_zero_counts(work: Path) -> None:
     )
     assert found.status == 0
     target = home / ".local/share/telemetry/standards"
-    (path,) = target.glob("metrics-*.jsonl")
+    [path] = target.glob("metrics-*.jsonl")
     request = decode_json(
         path.read_text(encoding="utf-8"), schema=MetricRequest
     )
-    (resource,) = request.resource_metrics
-    (scope,) = resource.scope_metrics
-    (reading,) = scope.metrics
+    [resource] = request.resource_metrics
+    [scope] = resource.scope_metrics
+    [reading] = scope.metrics
     assert reading.name == "mutation.survivors"
     first, last = reading.gauge.data_points
     assert (first.as_int, last.as_int) == ("3", "0")
@@ -116,7 +116,7 @@ def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:
             child.start_time_unix_nano
         )
         assert int(child.end_time_unix_nano) <= int(parent.end_time_unix_nano)
-    (format_result,) = found.of("format")
+    [format_result] = found.of("format")
     assert attributes(passed) == FrozenOrderedDict.of({
         "language": "python",
         "repo": "project",

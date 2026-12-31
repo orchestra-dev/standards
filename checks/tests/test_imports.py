@@ -43,7 +43,7 @@ def test_a_source_names_the_module_its_path_holds() -> None:
 
 
 def first(text: str) -> ImportFrom:
-    (node,) = parse(text).body
+    [node] = parse(text).body
     assert isinstance(node, ImportFrom)
     return node
 
@@ -84,7 +84,7 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
     tree = parse("import a.b, c\nif True:\n    from .d import e, f\n")
     plain, nested = tree.body
     assert isinstance(nested, If)
-    (inner,) = nested.body
+    [inner] = nested.body
     origin = ModuleSource(module=module_name("app.core"))
     assert FrozenList(
         imported(tree, origin=origin),

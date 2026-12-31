@@ -98,7 +98,7 @@ def test_generated_message_decode_has_one_boundary(
     tmp_path: Path,
     source: str,
 ) -> None:
-    (line,) = diagnostics(tmp_path, source)
+    [line] = diagnostics(tmp_path, source)
     assert line == next(
         i
         for i, s in enumerate((IMPORTS + source).splitlines(), 1)
@@ -138,7 +138,7 @@ def test_unproven_or_partial_input_does_not_trigger_a_codec_migration(
 def test_wire_reader_requires_tag_dispatch_and_varint_decoding(
     tmp_path: Path,
 ) -> None:
-    (line,) = diagnostics(tmp_path, WIRE)
+    [line] = diagnostics(tmp_path, WIRE)
     assert line == next(
         i
         for i, s in enumerate((IMPORTS + WIRE).splitlines(), 1)

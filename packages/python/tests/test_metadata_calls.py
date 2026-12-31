@@ -68,7 +68,7 @@ def test_retired_metadata_calls_use_the_configured_link_policy(
     tmp_path: Path,
     text: str,
 ) -> None:
-    (message,) = reports(tmp_path, text)
+    [message] = reports(tmp_path, text)
     assert "path >> file_size" in message
     assert "path >> file_kind" in message
     assert "follow_symlinks=False" in message

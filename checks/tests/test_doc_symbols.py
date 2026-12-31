@@ -34,7 +34,7 @@ Use `demo.parse`, `src/demo.py`, `demo.py`, `demo.html`, `demo.pyw`, `uv run che
     })
     write(tmp_path, files=files)
     scope = scope_of(map(PurePosixPath, files), prefix=ROOT)
-    (found,) = ok(link_texts(tmp_path, scope=scope)).references
+    [found] = ok(link_texts(tmp_path, scope=scope)).references
     assert found.content == "demo.parse"
     assert ok(linked(tmp_path, scope=scope) > runtime.run).status == 0
 

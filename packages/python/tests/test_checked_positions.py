@@ -26,7 +26,7 @@ def sample_at(samples: FrozenList[int], position: int) -> int:
         ("return samples[position]", 1),
         ("return samples[-1]", 1),
         ("return samples[position : position + 1]", 0),
-        ("sample, = samples[position : position + 1]\n    return sample", 1),
+        ("[sample] = samples[position : position + 1]\n    return sample", 1),
         (
             "a, *between, b = samples[position : end + 1]\n    return a, b",
             0,
@@ -35,10 +35,10 @@ def sample_at(samples: FrozenList[int], position: int) -> int:
             "[sample] = samples[position : 1 + position]\n    return sample",
             1,
         ),
-        ("sample, = samples[-2 : -2 + 1]\n    return sample", 0),
-        ("sample, = samples[position : other + 1]\n    return sample", 0),
+        ("[sample] = samples[-2 : -2 + 1]\n    return sample", 0),
+        ("[sample] = samples[position : other + 1]\n    return sample", 0),
         (
-            "sample, = samples[position : position + 1 : 2]\n    return sample",
+            "[sample] = samples[position : position + 1 : 2]\n    return sample",
             0,
         ),
     )),
@@ -83,7 +83,7 @@ def test_singleton_unpack_inside_container_implementation_is_allowed() -> None:
         judged("""\
 class One:
     def __getitem__(self, position):
-        item, = self.samples[position : position + 1]
+        [item] = self.samples[position : position + 1]
         return item
 """)
         == ()

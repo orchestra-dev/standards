@@ -50,7 +50,7 @@ reverse!(North, East, South);
 """,
     )
     pairs = FrozenOrderedSet(pair_messages(tmp_path))
-    (message,) = pairs
+    [message] = pairs
     assert "input::Heading" in message
     assert "output::Heading" in message
     assert "[North, East, South]" in message
@@ -192,7 +192,7 @@ convert!(Draft, Published);
     _ = (tmp_path / "Cargo.toml").write_text(
         MANIFEST + '\n[dependencies]\nprovider = { path = "provider" }\n'
     )
-    (message,) = FrozenOrderedSet(pair_messages(tmp_path))
+    [message] = FrozenOrderedSet(pair_messages(tmp_path))
     assert "provider::Heading" in message
     assert "repr(u16)" in message
     assert "derive(serde::Serialize)" in message

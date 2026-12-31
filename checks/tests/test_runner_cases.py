@@ -127,7 +127,7 @@ def test_a_manifest_edit_rekeys_only_the_changed_selector(work: Path) -> None:
     assert (kept.key, kept.status) == (second.key, "recorded")
     assert calls(work) == ("tools/runner",)
     write(manifest, text=SECOND_RUN)
-    (remaining,) = run_fake(work, fake=()).checks
+    [remaining] = run_fake(work, fake=()).checks
     assert (remaining.key, remaining.status) == (second.key, "recorded")
     assert not calls(work)
 
@@ -182,7 +182,7 @@ def test_a_case_reports_every_difference_and_keeps_no_pass(
 
     tools = faked(differences)
     observed = reported_sync(work, begun=replace(begun, tools=tools))
-    (failed,) = observed.checks
+    [failed] = observed.checks
     assert failed.status == "failed"
     assert FrozenList(f.message for f in failed.findings) == (
         "vents differ",
@@ -248,9 +248,9 @@ def test_a_case_without_any_paths_still_depends_on_the_entire_part(
         work / "project/checks.toml",
         text=PLAYED.replace('reads = ["app.py"]', ""),
     )
-    (first,) = run_fake(work, fake=()).checks
+    [first] = run_fake(work, fake=()).checks
     write(work / "project/a/lib.py", text="A = 42\n")
-    (again,) = run_fake(work, fake=()).checks
+    [again] = run_fake(work, fake=()).checks
     assert again.status == "passed"
     assert first.key != again.key
     assert calls(work) == ("tools/runner", "tools/runner")

@@ -100,7 +100,7 @@ def test_each_file_takes_the_layer_of_its_nearest_package() -> None:
         ),
         texts,
     )
-    (document,) = outcome.lines
+    [document] = outcome.lines
     assert outcome.status == 0
     assert decode_json(document, schema=list[dict[str, str]]) == [
         FrozenOrderedDict.of({
@@ -249,7 +249,7 @@ def restriction(override: ImportOverride) -> Restriction:
 def group(override: ImportOverride) -> FrozenList[str]:
     patterns = restriction(override).get("patterns")
     assert patterns is not None
-    (pattern,) = patterns
+    [pattern] = patterns
     return FrozenList(pattern.get("group"))
 
 
@@ -811,7 +811,7 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
     result = laid_out(
         (file.as_posix() for file in selected), FrozenOrderedDict()
     )
-    (code,) = result.lines
+    [code] = result.lines
     assert decode_json(code, schema=list[dict[str, str]]) == [
         FrozenOrderedDict.of({
             "layer": "core",
@@ -824,7 +824,7 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
             "path": "src/view.tsx",
         }),
     ]
-    (all_files,) = laid_out(files, FrozenOrderedDict()).lines
+    [all_files] = laid_out(files, FrozenOrderedDict()).lines
     assert len(decode_json(all_files, schema=list[dict[str, str]])) == len(
         files,
     )
@@ -834,7 +834,7 @@ def test_the_layer_map_round_trips_tabs_and_newlines_in_paths() -> None:
     folder = "ui\tpackage"
     path = f"{folder}/new\nview.tsx"
     texts = FrozenOrderedDict.of({f"{folder}/package.json": manifest("ui")})
-    (document,) = laid_out((path,), texts).lines
+    [document] = laid_out((path,), texts).lines
     assert decode_json(document, schema=list[dict[str, str]]) == [
         FrozenOrderedDict.of({"layer": "ui", "folder": folder, "path": path}),
     ]

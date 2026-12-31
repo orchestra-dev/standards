@@ -111,7 +111,7 @@ def test_one_construction_can_be_executed_twice(
     tmp_path: Path,
     expression: str,
 ) -> None:
-    (message,) = reports(tmp_path, expression)
+    [message] = reports(tmp_path, expression)
     assert "one-shot" in message
     assert "step(numbered) >> each(parse_line)" in message
     assert "@stream" in message

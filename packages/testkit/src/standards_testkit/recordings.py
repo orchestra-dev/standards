@@ -95,7 +95,7 @@ def decoded(text: str) -> Recording:
 
 
 def run_logs(output: str) -> str:
-    (logs,) = (
+    [logs] = (
         ok(Json(RunResult).parse(line)).logs
         for line in output.splitlines()
         if line.endswith('"record":"run"}')

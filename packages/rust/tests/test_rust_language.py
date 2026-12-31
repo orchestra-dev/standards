@@ -170,7 +170,7 @@ def finished(
 
 
 def junit_path(words: OrderedSequence[str]) -> Path:
-    (config,) = (
+    [config] = (
         word.removeprefix("standards:")
         for word in words
         if word.startswith("standards:")
@@ -357,7 +357,7 @@ class Cargo:
         return finished(invocation, self.nextest, err=self.nextest_log)
 
     def mutated(self, words: OrderedSequence[str]) -> Finished:
-        (output,) = (
+        [output] = (
             path for flag, path in pairwise(words) if flag == "--output"
         )
         report = Path(output) / "mutants.out"
@@ -779,13 +779,13 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
         written.count("error: used `unwrap()`\n  --> app/src/main.rs:3:5") == 1
     )
     assert "could not compile `app`" in written
-    (call,) = linted.called()
+    [call] = linted.called()
     clippy = (
         f"{TOOLCHAIN} clippy --keep-going --all-targets --workspace --no-deps"
         " --message-format=json -- -D warnings"
     )
     assert call.startswith(clippy)
-    (invocation,) = linted.calls()
+    [invocation] = linted.calls()
     assert invocation.wrapper == "sccache"
     folder = Path(invocation.clippy_config)
     config = (folder / "clippy.toml").read_text(encoding="utf-8")
@@ -959,7 +959,7 @@ def test_lint_builds_incrementally_without_sccache(cargo: Cargo) -> None:
     environment = FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"})
     incremental = replace(cargo, environment=environment)
     assert incremental.ran("lint", ("core",)) == Verdict(status=Passed())
-    (recorded,) = incremental.environments()
+    [recorded] = incremental.environments()
     assert recorded.startswith("none ")
     assert not FrozenList(incremental.called("sccache"))
 
@@ -968,7 +968,7 @@ def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
     environment = FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"})
     wrapped = replace(cargo, environment=environment)
     assert wrapped.ran("lint", ("core",)) == Verdict(status=Passed())
-    (recorded,) = wrapped.environments()
+    [recorded] = wrapped.environments()
     assert recorded.startswith("other ")
     assert not FrozenList(wrapped.called("sccache"))
     noise = replace(
@@ -1043,7 +1043,7 @@ def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
         cargo, missing=FrozenList((*TESTERS, "sccache")), clippy=101
     )
     assert isinstance(unwrapped.ran("lint", ("core",)).status, Failed)
-    (environment,) = unwrapped.environments()
+    [environment] = unwrapped.environments()
     assert environment.startswith("none ")
     assert (
         replace(cargo, missing=FrozenList(("cargo",))).ran("lint") == NO_CARGO
@@ -1056,7 +1056,7 @@ def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
         files=FrozenOrderedDict.of({"clippy.toml": 'msrv = "1.80"\n'}),
     )
     assert cargo.ran("lint") == Verdict(status=Passed())
-    (invocation,) = cargo.calls()
+    [invocation] = cargo.calls()
     config = Path(invocation.clippy_config) / "clippy.toml"
     assert 'msrv = "1.80"' in config.read_text(encoding="utf-8")
     write(cargo.root, files=FrozenOrderedDict.of({"clippy.toml": "not toml ["}))
@@ -1190,7 +1190,7 @@ def documented(project: Path, version: int) -> None:
 
 
 def test_api_documents_each_library_as_rustdoc_json(cargo: Cargo) -> None:
-    (version,) = FORMATS
+    [version] = FORMATS
     documented(cargo.root, version)
     assert cargo.ran("api", ("core",)) == Verdict(status=Passed())
     assert cargo.last_call() == (
@@ -1210,7 +1210,7 @@ def test_api_documents_each_library_as_rustdoc_json(cargo: Cargo) -> None:
 
 
 def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
-    (version,) = FORMATS
+    [version] = FORMATS
     documented(cargo.root, version)
     write(
         cargo.root,

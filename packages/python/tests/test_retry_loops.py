@@ -61,7 +61,7 @@ def messages(source: str) -> Iterator[str]:
 def test_retries_name_the_failure_and_count_the_initial_attempt(
     source: str,
 ) -> None:
-    (line,) = messages(source)
+    [line] = messages(source)
     assert "retry(on=Pending)[schedule](body)" in line
     assert "take(n - 1)" in line
     assert "publication" in line
@@ -106,5 +106,5 @@ def test_distinct_work_and_unresolved_delays_are_left_alone(
     )),
 )
 def test_obsolete_repetition_requires_a_known_effect(source: str) -> None:
-    (line,) = messages(source)
+    [line] = messages(source)
     assert "Effect.repeated" in line

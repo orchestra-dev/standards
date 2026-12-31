@@ -371,7 +371,7 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
     scope, outcome = bad
     assert scope == "one project/app.py"
     assert isinstance(outcome, outcomes.Failed)
-    (diagnostic,) = outcome.findings
+    [diagnostic] = outcome.findings
     assert diagnostic.rule == "one"
     assert str(diagnostic.path) == "project/app.py"
     assert diagnostic.span is not None
@@ -647,7 +647,7 @@ def symbol_fingerprints(library: Opened, *, root: Path) -> FrozenList[str]:
     check = checking("symbol-rules", given=units.SYMBOL_RULES)
     batch = keyed((check,), growing=growing(library, root=root))
     assert not batch.unknown
-    (unit,) = batch.plan.checks.get(check.check, FrozenList())
+    [unit] = batch.plan.checks.get(check.check, FrozenList())
     return FrozenList((unit.fingerprint,))
 
 

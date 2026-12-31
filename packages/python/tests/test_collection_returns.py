@@ -269,7 +269,7 @@ def test_collection_return_contract(
         if item.rule == RETURN_THE_STREAM
     )
     if expected:
-        (message,) = found
+        [message] = found
         assert expected in message
     else:
         assert found == ()

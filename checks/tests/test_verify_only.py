@@ -101,7 +101,7 @@ def test_a_verdict_that_skips_the_merge_queue_fails() -> None:
         load(None),
         FrozenOrderedDict.of({STANDARDS: SKIPPED_VERDICT}),
     )
-    (finding,) = outcome.findings
+    [finding] = outcome.findings
     assert finding.rule == "workflows/skipped-check"
     assert finding.message == (
         "job `verdict` reports `checks / verdict` but skips `merge_group`, so"

@@ -47,7 +47,7 @@ def reported(
 )
 def test_stdio_startup_uses_the_async_sdk_entry(body: str) -> None:
     text = HEADER + body
-    (found,) = reported(text, root=Path.cwd())
+    [found] = reported(text, root=Path.cwd())
     assert "run_stdio_async" in found.message
     assert "serve(server) > run" in found.message
     assert found.line == len(text.splitlines())
@@ -72,7 +72,7 @@ def test_a_factory_returning_the_sdk_server_identifies_its_launcher(
         "def launch():\n"
         "    tools.build('files').run()\n"
     )
-    (found,) = reported(text, root=tmp_path)
+    [found] = reported(text, root=tmp_path)
     assert found.line == 4
     waiver = entry("app.py", rule=RULE) + 'names = ["launch"]\n'
     assert not reported(text, root=tmp_path, exceptions=waiver)

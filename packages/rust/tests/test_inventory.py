@@ -76,7 +76,7 @@ def test_only_the_selected_rules_change_the_status_and_report(
         )
     )
     if status:
-        (finding,) = summary.findings
+        [finding] = summary.findings
         assert (finding.rule, finding.site.path, finding.site.line) == (
             rule,
             PurePosixPath("src/lib.rs"),

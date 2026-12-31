@@ -239,7 +239,7 @@ def test_a_fixture_reaches_shell_modules_through_another_fixture_and_helper() ->
 
     findings = evaluate(sources, shell=SHELL)
 
-    ((_, finding),) = findings
+    [(_, finding)] = findings
     assert (
         "conftest.py::backend -> tests/helper.py -> src/app/fs.py"
         in finding.message
@@ -283,7 +283,7 @@ def test_shell_evaluation_uses_tracked_imports_and_approved_suites(
     if approval:
         assert not findings
     else:
-        (finding,) = findings
+        [finding] = findings
         assert finding.path == TEST
         assert finding.rule == SHELL_BOUNDARY
 
@@ -300,6 +300,6 @@ def test_a_colocated_suite_counts_imported_modules_once_and_omits_itself() -> (
     both = sources | FrozenOrderedDict.of({
         local: "from app import db, fs\ndef test_store(): return db.open(), fs.open()\n",
     })
-    ((file, finding),) = evaluate(both, shell=paths)
+    [(file, finding)] = evaluate(both, shell=paths)
     assert file == local
     assert "src/app/fs.py" in finding.message

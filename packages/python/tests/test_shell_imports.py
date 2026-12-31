@@ -121,7 +121,7 @@ def test_imports_check_reports_path_scoped_io_and_shared_ownership(
     logs = tmp_path / "logs"
     logs.mkdir()
     given = context(root, logs=logs)
-    (check,) = (
+    [check] = (
         check for check in completed(checks(given)) if check.name == "imports"
     )
     verdict = verdicts.ran(check, given=given)

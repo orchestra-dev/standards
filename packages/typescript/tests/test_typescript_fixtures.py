@@ -202,7 +202,7 @@ def verdict_of(result: CheckLine) -> Verdict:
 
 
 def tally(verdict: Verdict) -> str:
-    (line,) = (
+    [line] = (
         line
         for line in verdict.findings.splitlines()
         if line.strip().startswith("Tests ")
@@ -518,7 +518,7 @@ def assert_full(test: Verdict | None) -> None:
 def assert_one_install(home: Path) -> None:
     lock = TYPESCRIPT / "tools" / "package-lock.json"
     digest = sha256(lock.read_bytes()).hexdigest()[:16]
-    (install,) = (home / "cache" / "standards" / "typescript-tools").iterdir()
+    [install] = (home / "cache" / "standards" / "typescript-tools").iterdir()
     assert install.name == digest
     assert FrozenOrderedSet(
         path.name for path in install.iterdir()

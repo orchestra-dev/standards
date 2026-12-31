@@ -104,7 +104,7 @@ class MetricRequest:
 
 
 def attribute_value(item: TelemetryAttribute) -> str:
-    (text,) = item.value.values()
+    [text] = item.value.values()
     return text
 
 

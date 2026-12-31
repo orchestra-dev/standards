@@ -73,7 +73,7 @@ def paths_absent(root, paths):
     )),
 )
 def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
-    (found,) = violations("def make():\n    return " + expression)
+    [found] = violations("def make():\n    return " + expression)
     assert found.line == 2
 
 
@@ -132,7 +132,7 @@ def test_plain_data_can_nest_across_aliases_and_imported_modules(
 
 def test_a_record_adds_no_operation_and_cannot_hide_an_inner_pipeline() -> None:
     assert not violations(RECORDS + "v = emit(Reason(normalize(message)))\n")
-    (found,) = violations(
+    [found] = violations(
         RECORDS + "v = emit(Reason(normalize(load(source))))\n"
     )
     assert "normalize" in found.message
@@ -165,12 +165,12 @@ def test_an_exception_belongs_to_the_enclosing_function() -> None:
         "def second():\n    return a(b(c(y)))\n"
     )
     exceptions = entry("consumer.py", rule=RULE) + 'names = ["first"]\n'
-    (found,) = violations(code, exceptions=exceptions)
+    [found] = violations(code, exceptions=exceptions)
     assert found.line == 4
 
 
 def test_one_diagnostic_lists_all_deep_arguments_in_execution_order() -> None:
-    (found,) = violations(
+    [found] = violations(
         "output = combine(clean(read(path)), level(), other=format_staged(sort(load(xs))))\n"
     )
     assert "read → clean → combine" in found.message
@@ -179,7 +179,7 @@ def test_one_diagnostic_lists_all_deep_arguments_in_execution_order() -> None:
 
 
 def test_data_arguments_do_not_duplicate_a_shared_operation_path() -> None:
-    (found,) = violations(
+    [found] = violations(
         RECORDS + "out = emit(clean(read(Reason(key), Reason(name))))\n"
     )
     assert found.message.count("read → clean → emit") == 1

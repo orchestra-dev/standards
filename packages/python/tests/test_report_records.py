@@ -62,7 +62,7 @@ def test_pydantic_can_replace_the_record_policy_in_either_order(
     decorators: str,
 ) -> None:
     text = f"{ALIASES}{decorators}\nclass Job:\n    job_limit: int\n"
-    (found,) = judged(tmp_path, text)
+    [found] = judged(tmp_path, text)
     assert found.scope == "record-key-policy"
     assert "keyed" in found.message
     assert "unknown" in found.message
@@ -101,7 +101,7 @@ def another(config):
 def test_only_the_report_projection_gets_the_partial_record_guidance(
     tmp_path: Path,
 ) -> None:
-    (found,) = judged(tmp_path, TYPES + READ)
+    [found] = judged(tmp_path, TYPES + READ)
     assert found.scope == "decode-report-record"
     assert 'unknown="ignore"' in found.message
     assert "keyed" in found.message
@@ -174,13 +174,13 @@ def test_parameter_kind_and_key_order_do_not_change_a_projection(
         "    fullName: str\n    status: str",
         "    status: str\n    fullName: str",
     )
-    (found,) = judged(tmp_path, report + read)
+    [found] = judged(tmp_path, report + read)
     assert found.scope == "decode-report-record"
 
 
 def test_projection_also_recognizes_literal_subscripts(tmp_path: Path) -> None:
     read = READ.replace('payload.get("status")', 'payload["status"]')
-    (found,) = judged(tmp_path, TYPES + read)
+    [found] = judged(tmp_path, TYPES + read)
     assert found.scope == "decode-report-record"
 
 

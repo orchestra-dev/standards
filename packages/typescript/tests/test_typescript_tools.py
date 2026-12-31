@@ -197,7 +197,7 @@ def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
     log = tmp_path / "npm.log"
     assert raised(installed_tools(given, log=log) > runtime.run) == folder
     assert raised(installed_tools(given, log=log) > runtime.run) == folder
-    (call,) = calls(tmp_path / "cache")
+    [call] = calls(tmp_path / "cache")
     _, _, prefix, *_ = call.split()
     assert call == f"ci --prefix {prefix} --no-audit --no-fund --loglevel=error"
     assert Path(prefix).parent == folder.parent

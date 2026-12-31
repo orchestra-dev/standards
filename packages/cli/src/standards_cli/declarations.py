@@ -169,7 +169,7 @@ def accepted(default: object, *, form: object) -> bool:
         case None:
             return form is not scalar_form(form)
         case FrozenList() if get_origin(form) is FrozenList:
-            (item,) = arguments(form)
+            [item] = arguments(form)
             return all(supported(entry, form=item) for entry in default)
         case _:
             return supported(default, form=scalar_form(form))
@@ -213,7 +213,7 @@ def parameter(name: str, *, hint: Annotation, default: object) -> Argument:
         case _:
             pass
     if get_origin(form) is FrozenList:
-        (element,) = arguments(form)
+        [element] = arguments(form)
         field = Parameter(
             name=name,
             style=style,

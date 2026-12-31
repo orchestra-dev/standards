@@ -13,7 +13,7 @@ def test_each_python_recording_names_the_pinned_tool_versions() -> None:
 
 
 def example(name: str) -> Recorded:
-    (found,) = loaded(RECORDED / f"{name}.json").outputs.values()
+    [found] = loaded(RECORDED / f"{name}.json").outputs.values()
     return found
 
 

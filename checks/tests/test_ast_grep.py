@@ -156,7 +156,7 @@ RUST_ITEMS: Final = (
 
 
 def test_a_match_prints_the_rules_note_as_its_fix() -> None:
-    (match,) = parsed(record(note="drop the field's `pub`"))
+    [match] = parsed(record(note="drop the field's `pub`"))
     assert match.message == f"{MESSAGE}; fix: drop the field's `pub`"
 
 
@@ -182,7 +182,7 @@ def test_unrelated_metavariables_keep_the_match(variables: object) -> None:
 
 
 def test_a_match_without_a_note_keeps_its_message() -> None:
-    (match,) = parsed(without("note"))
+    [match] = parsed(without("note"))
     assert match.message == MESSAGE
 
 
@@ -257,7 +257,7 @@ def test_a_rule_reports_once_it_reaches_its_count_in_one_file() -> None:
 def test_an_exception_outside_the_scanned_files_is_left_alone() -> None:
     excepted = entry("src/*.rs", rule=RULE) + entry("src/a.rs", rule="shell")
     assert not judged(files=FrozenList(("lib/a.rs",)), exceptions=excepted)
-    (stale,) = judged(
+    [stale] = judged(
         files=FrozenList(("lib/a.rs", "src/a.rs")),
         exceptions=excepted,
     )
@@ -286,7 +286,7 @@ def test_an_exception_covers_a_match_by_its_rule_id() -> None:
 
 def test_an_exception_without_a_match_is_stale() -> None:
     excepted = entry("src/*.rs", rule=RULE)
-    (stale,) = judged(files=FrozenList(("src/a.rs",)), exceptions=excepted)
+    [stale] = judged(files=FrozenList(("src/a.rs",)), exceptions=excepted)
     assert stale.path == PurePosixPath("exceptions.toml")
 
 
@@ -312,7 +312,7 @@ def test_a_counted_exception_waives_exactly_its_count() -> None:
 
 
 def test_a_counted_exception_fails_naming_the_excess() -> None:
-    (stale,) = judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(1))
+    [stale] = judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(1))
     assert stale.message == (
         f"(src/*.rs, {RULE}) has `count = 1`, but the rule finds 2 here, 1"
         " over; fix: change the code until it finds 1"
@@ -320,7 +320,7 @@ def test_a_counted_exception_fails_naming_the_excess() -> None:
 
 
 def test_a_counted_exception_over_fewer_findings_names_the_count() -> None:
-    (stale,) = judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(3))
+    [stale] = judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(3))
     assert stale.message == (
         f"(src/*.rs, {RULE}) has `count = 3`, but the rule finds 2 here;"
         " fix: write `count = 2`"
@@ -328,7 +328,7 @@ def test_a_counted_exception_over_fewer_findings_names_the_count() -> None:
 
 
 def test_a_counted_exception_without_a_match_is_stale() -> None:
-    (stale,) = judged(files=IN_SRC, exceptions=counted(3))
+    [stale] = judged(files=IN_SRC, exceptions=counted(3))
     assert stale.message.endswith("matches no finding; fix: remove the entry")
 
 
@@ -461,7 +461,7 @@ def test_a_match_outside_every_item_is_not_excused_by_names() -> None:
 
 def test_a_named_item_without_a_match_is_stale() -> None:
     excepted = entry("src/a.rs", rule=RULE) + 'names = ["Shell.ask", "gone"]\n'
-    (stale,) = judged(
+    [stale] = judged(
         match_at(2),
         files=("src/a.rs",),
         exceptions=excepted,

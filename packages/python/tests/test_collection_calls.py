@@ -197,7 +197,7 @@ def test_first_duplicate_uses_the_bound_in_the_resolved_api(
     tmp_path: Path,
     source: str,
 ) -> None:
-    (found,) = duplicate_uses(tmp_path, source=source)
+    [found] = duplicate_uses(tmp_path, source=source)
     assert found.rule == LIMIT
     assert "at_most=1" in found.message
     assert "[None]" in found.message
@@ -244,9 +244,7 @@ def test_unavailable_limit_and_shadowed_consumers_keep_generic_chain(
         (f"def read(repeated): return {expression}", BOUNDED),
         (expression.replace("ids", "ids, at_most=2"), BOUNDED),
     ):
-        (found,) = duplicate_uses(
-            tmp_path, source=source, definition=definition
-        )
+        [found] = duplicate_uses(tmp_path, source=source, definition=definition)
         assert found.rule == "nested-calls"
 
 
@@ -263,7 +261,7 @@ rule = "limit-duplicates"
 names = ["required"]
 reason = "The whole iterator must be consumed to validate its input."
 """
-    (found,) = duplicate_uses(tmp_path, source=source, exceptions=exceptions)
+    [found] = duplicate_uses(tmp_path, source=source, exceptions=exceptions)
     assert (found.rule, found.line) == (LIMIT, 6)
 
 

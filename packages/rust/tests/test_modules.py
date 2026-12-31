@@ -59,7 +59,7 @@ def test_flattening_preserves_owners_after_regrouping_and_local_items() -> None:
         })
     )
     assert first.flattening == regrouped.flattening
-    (finding,) = first.flattening
+    [finding] = first.flattening
     assert finding.path == PurePosixPath("src/scene.rs")
     assert FrozenList(map(str, finding.children)) == FrozenList((
         "crate::scene::boss",
@@ -88,7 +88,7 @@ def test_single_export_uses_parent_without_publishing_encoder() -> None:
         """,
         })
     ).forwarders
-    (forwarding,) = found
+    [forwarding] = found
     assert str(forwarding.consumer) == "crate::played::tiles::Background"
     assert str(forwarding.target) == "crate::encoder::Background"
     assert str(forwarding.alternatives.parent) == "crate::played::Background"
@@ -166,7 +166,7 @@ def test_roots_are_visible_and_partial_sources_do_not_look_empty() -> None:
             "src/orphan.rs": "pub use crate::first::One;",
         })
     )
-    (finding,) = result.flattening
+    [finding] = result.flattening
     assert str(finding.module) == "crate"
     assert result.forwarders == FrozenList()
     assert result.partial_files == FrozenList((PurePosixPath("src/broken.rs"),))

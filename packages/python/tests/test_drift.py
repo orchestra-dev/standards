@@ -523,7 +523,7 @@ def test_contract_drift_names_only_the_missing_shell_container() -> None:
         + shared
         + boundary.replace("app.shell", "app.first.shell")
     )
-    (missing,) = drifted(configured(project, standards=standard))
+    [missing] = drifted(configured(project, standards=standard))
     assert "app.second" in missing.message
     assert "app.second" in missing.rule
     complete = project + boundary.replace("app.shell", "app.second.shell")

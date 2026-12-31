@@ -36,10 +36,10 @@ def messages(source: str) -> Iterator[str]:
 
 
 def test_resolved_linear_steps_name_the_composed_expression() -> None:
-    (line,) = messages(HEADER + BODY)
+    [line] = messages(HEADER + BODY)
     assert "total = price_items >> apply_discounts" in line
     middle = "    gross = yield from (price >> price_items)\n"
-    (longer,) = messages(
+    [longer] = messages(
         HEADER
         + BODY.replace("    return", middle + "    return").replace(
             "price >> apply", "gross >> apply"
@@ -117,5 +117,5 @@ def test_an_existing_step_value_can_be_composed() -> None:
         "@stage\ndef price_items(units: int) -> int:\n    return units * 10",
         "price_items = stage(underlying)",
     )
-    (line,) = messages(alias + BODY)
+    [line] = messages(alias + BODY)
     assert "total = price_items >> apply_discounts" in line

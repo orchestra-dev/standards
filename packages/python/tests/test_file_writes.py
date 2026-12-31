@@ -41,7 +41,7 @@ def test_a_single_write_keeps_its_publication_mode(
     manager: str,
     expected: str,
 ) -> None:
-    (finding,) = detected(
+    [finding] = detected(
         f"    with {manager} as output:\n        _ = output.write(data)\n"
     )
     assert finding.scope == "direct-io"
@@ -77,7 +77,7 @@ def test_staging_next_to_the_destination_reports_one_replacement(
         "            _ = pending.write(data)\n"
         f"        {publication}\n"
     )
-    (finding,) = detected(code)
+    [finding] = detected(code)
     assert finding.scope == "direct-io"
     assert finding.line == 8
     assert f'write({kind}, mode="replace")' in finding.message
@@ -119,7 +119,7 @@ def test_general_io_does_not_imply_a_publication_mode(body: str) -> None:
 
 
 def test_plain_writes_and_other_writers_keep_their_behaviour() -> None:
-    (finding,) = detected("    path.write_text(data)\n")
+    [finding] = detected("    path.write_text(data)\n")
     assert "write(str)" in finding.message
     body = """\
     from std.files import write

@@ -73,7 +73,7 @@ def test_a_failed_batch_over_the_corpus_fails_its_one_unit_and_records_nothing(
     )
     found = run_fake(work, fake=fake)
     assert FrozenList(found.statuses()) == (("test", ".", "failed"),)
-    (whole,) = found.checks
+    [whole] = found.checks
     assert whole.reason == Reason(text="2 tests failed", fix="fix them")
     assert FrozenList(whole.findings) == (
         Finding(rule="test", message="client::wire tests::encodes failed"),

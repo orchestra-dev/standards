@@ -242,7 +242,7 @@ LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 def met(context: Context) -> CheckWork:
     folder = context.project
     (folder / "started").touch()
-    (other,) = (name for name in PARTS if name != folder.name)
+    [other] = (name for name in PARTS if name != folder.name)
     started = folder.parent / other / "started"
     seen = any(started.exists() or sleep(0.1) for _ in range(WAITS))
     ended = LAST_RAN if folder.name == "b" else Passed()
@@ -325,7 +325,7 @@ def part_of(logs: Path) -> str:
 def test_a_run_removes_its_temp_and_keeps_its_logs(tmp_path: Path) -> None:
     check = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
     assert run_in_temp(tmp_path, check=check) == 0
-    (root,) = (tmp_path / "temp").iterdir()
+    [root] = (tmp_path / "temp").iterdir()
     logs = FrozenOrderedSet(part_of(found) for found in sorted(root.iterdir()))
     assert logs == FrozenOrderedSet(PARTS)
 

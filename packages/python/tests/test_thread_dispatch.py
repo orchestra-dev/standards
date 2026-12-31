@@ -38,7 +38,7 @@ def checked(
     )),
 )
 def test_the_import_alone_establishes_the_boundary(text: str) -> None:
-    (finding,) = checked(text).findings
+    [finding] = checked(text).findings
     assert finding.rule == RULE
     assert "std.files" in finding.message
     assert "adapter" in finding.message
@@ -59,7 +59,7 @@ def test_qualified_dispatch_includes_references(
     expression: str,
 ) -> None:
     text = f"{header}\nasync def run(job):\n    return {expression}\n"
-    (finding,) = checked(text).findings
+    [finding] = checked(text).findings
     assert (finding.rule, finding.line) == (RULE, 3)
 
 
@@ -104,10 +104,10 @@ def test_import_guidance_only_changes_for_the_forbidden_operation() -> None:
 )
 def test_only_the_runtime_role_owns_dispatch(path: PurePosixPath) -> None:
     text = "import asyncio\ninvoke = asyncio.to_thread\n"
-    (finding,) = checked(text, path=path).findings
+    [finding] = checked(text, path=path).findings
     assert finding.rule == RULE
     runtime = RuleScope(role="runtime")
-    (remaining,) = checked(text, path=path, scope=runtime).findings
+    [remaining] = checked(text, path=path, scope=runtime).findings
     assert remaining.rule == "import-the-name"
     assert not checked(
         "from asyncio import to_thread", path=path, scope=runtime
@@ -125,7 +125,7 @@ async def adapter(job):
     )
     assert not checked(text, exceptions=exceptions).findings
     extra = text + "dispatch = asyncio.to_thread\n"
-    (finding,) = checked(extra, exceptions=exceptions).findings
+    [finding] = checked(extra, exceptions=exceptions).findings
     assert (finding.rule, finding.line) == (RULE, 4)
     removed = checked("import asyncio\n", exceptions=exceptions)
     assert removed.findings

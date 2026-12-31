@@ -131,10 +131,10 @@ def test_a_transaction_cannot_close_a_connection(
         "direct-io",
         "acquire-in-with",
     ))
-    (ownership,) = (item for item in found if item.rule == "acquire-in-with")
+    [ownership] = (item for item in found if item.rule == "acquire-in-with")
     assert "closing" in ownership.message
     assert "key.managed(acquire, release)(argument)(work)" in ownership.message
-    (io,) = (item for item in found if item.rule == "direct-io")
+    [io] = (item for item in found if item.rule == "direct-io")
     assert "db[acquire](summary)" in io.message
     assert "db.built_by(acquire(path))" in io.message
     assert "catching=Error" in io.message
@@ -241,7 +241,7 @@ def test_unnamed_resources_need_an_api_specific_cleanup(
         "async def execute():\n"
         f"    {step}\n"
     )
-    (finding,) = checked(text).findings
+    [finding] = checked(text).findings
     assert finding.rule == "acquire-in-with"
     assert fix in finding.message
 
@@ -278,7 +278,7 @@ def test_the_manager_releases_the_resource_it_yields(
     managed = PUBLIC_RESOURCES + body
     assert checked(managed + f"        {release}\n").findings == ()
     mismatched = release.replace(f"({name}", "(other")
-    (finding,) = checked(managed + f"        {mismatched}\n").findings
+    [finding] = checked(managed + f"        {mismatched}\n").findings
     assert finding.rule == "acquire-in-with"
 
 
@@ -303,7 +303,7 @@ def test_closing_the_owned_descriptor_releases_its_lock() -> None:
         managed.replace("flock(slot", "flock(other"),
         managed.replace("yield slot", "slot = other\n        yield slot"),
     ):
-        (finding,) = checked(broken).findings
+        [finding] = checked(broken).findings
         assert finding.rule == "acquire-in-with"
 
 
@@ -315,7 +315,7 @@ def test_nonblocking_wait_does_not_prove_the_child_has_exited() -> None:
         "    finally:\n"
         "        wait(pid, flags)\n"
     )
-    (finding,) = checked(text).findings
+    [finding] = checked(text).findings
     assert finding.rule == "acquire-in-with"
 
 
@@ -395,7 +395,7 @@ def test_a_direct_call_requires_an_async_body(
 ) -> None:
     text = f"{imports}def work():\n    {operation}\n"
     sync = checked(text)
-    (finding,) = (found for found in sync.findings if found.rule == "direct-io")
+    [finding] = (found for found in sync.findings if found.rule == "direct-io")
     assert finding.rule == "direct-io"
     assert api in finding.message
     assert alternative in finding.message
@@ -413,7 +413,7 @@ def test_paths_resolve_by_annotation_instead_of_member_name() -> None:
         "    other.read_bytes()\n"
     )
     outcome = checked(text)
-    (finding,) = outcome.findings
+    [finding] = outcome.findings
     assert finding.line == 3
 
 
@@ -470,7 +470,7 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
         + 'names = ["app.shell.example.Store.read.nested"]\n'
     )
     outcome = checked(text, exceptions=exceptions)
-    (finding,) = outcome.findings
+    [finding] = outcome.findings
     assert finding.line == 5
 
     updated = text.replace("print('accepted')", "pass")
@@ -502,7 +502,7 @@ def test_relative_imports_are_not_standard_library_apis() -> None:
 
 def test_a_class_member_does_not_shadow_the_builtin_in_a_method() -> None:
     text = "class Store:\n    def open(self):\n        with open('file'):\n            pass\n"
-    (finding,) = checked(text).findings
+    [finding] = checked(text).findings
     assert "builtins.open" in finding.message
 
 
@@ -569,7 +569,7 @@ def test_a_named_exception_does_not_cover_a_second_module() -> None:
         exceptions=load(excepted),
         standard=FrozenList(),
     )
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert finding.path == other
 
 
@@ -609,7 +609,7 @@ def test_an_effect_body_cannot_start_its_own_runtime(
     operation: str,
 ) -> None:
     text = f"{imports}\n{header}\n    return {operation}\n"
-    (finding,) = checked(text).findings
+    [finding] = checked(text).findings
     assert finding.rule == "nested-effect-run"
     assert finding.line == text.count("\n")
     assert "yield from" in finding.message
@@ -725,7 +725,7 @@ def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
         "    _ = posix_spawnp",
         "    _ = posix_spawnp(program, args, environ)\n    _ = posix_spawnp",
     )
-    (earlier,) = checked(extra, path=path, scope=runtime).findings
+    [earlier] = checked(extra, path=path, scope=runtime).findings
     assert earlier.rule == "acquire-in-with"
     assert earlier.line == 5
     for unsafe in (
@@ -735,7 +735,7 @@ def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
         LAUNCHER.replace("posix_spawnp", "posix_spawn"),
         LAUNCHER.replace("_ = posix_spawnp", "pid = posix_spawnp"),
     ):
-        (violation,) = checked(unsafe, path=path, scope=runtime).findings
+        [violation] = checked(unsafe, path=path, scope=runtime).findings
         assert violation.rule == "acquire-in-with"
 
 
@@ -766,7 +766,7 @@ def test_std_work_already_has_a_runtime(header: str, operation: str) -> None:
         "from std.runtime import run_async as enter\n"
         f"{header}\n    return {operation}\n"
     )
-    (found,) = checked(text).findings
+    [found] = checked(text).findings
     assert found.rule == "nested-effect-run"
     assert "run_async" in found.message
     assert "await work" in found.message
@@ -830,7 +830,7 @@ def test_waiting_for_a_thread_to_run_std_restarts_the_runtime(
         "from std import runtime as rt\n"
         f"{header}{worker}.submit(rt.run, work, core_limit=1).result()\n"
     )
-    (found,) = checked(text).findings
+    [found] = checked(text).findings
     assert found.rule == "nested-effect-run"
     assert "thread" in found.message
     assert "startup" in found.message
@@ -872,7 +872,7 @@ def test_the_runtime_implementation_still_needs_resource_ownership() -> None:
     )
     path = PurePosixPath("src/std/runtime.py")
     scope = RuleScope(role="runtime")
-    (found,) = checked(text, path=path, scope=scope).findings
+    [found] = checked(text, path=path, scope=scope).findings
     assert found.rule == "acquire-in-with"
     assert len(checked(text, scope=scope).findings) == 2
     assert len(checked(text, path=path).findings) == 2
@@ -947,11 +947,11 @@ def test_command_guidance_respects_aliases_scheduling_and_named_waivers() -> (
         entry(SOURCE.as_posix(), rule="direct-io")
         + 'names = ["app.shell.example.one"]\n'
     )
-    (finding,) = checked(text, exceptions=exceptions).findings
+    [finding] = checked(text, exceptions=exceptions).findings
     assert finding.line == 7
     assert finding.rule == "direct-io"
     changed = text.replace("await spawn(*argv)", "executed(argv)")
-    (stale,) = checked(changed, exceptions=exceptions).findings
+    [stale] = checked(changed, exceptions=exceptions).findings
     assert "matches no finding" in stale.message
 
 
@@ -986,13 +986,13 @@ def test_async_hosts_use_the_terminal_in_a_pipeline(operation: str) -> None:
         "async def callback():\n"
         f"    return await {operation}\n"
     )
-    (found,) = checked(source).findings
+    [found] = checked(source).findings
     assert found.rule == "run-async-argument"
     assert found.line == 4
     assert "await (work > run_async)" in found.message
     assert "await (work > run_async(core_limit=1))" in found.message
     assert "inside running work" not in found.message
-    (tested,) = checked(
+    [tested] = checked(
         source, path=PurePosixPath("tests/test_entry.py")
     ).findings
     assert tested.rule == found.rule
@@ -1008,7 +1008,7 @@ async def second():
     waived = entry(SOURCE.as_posix(), rule="run-async-argument") + (
         'names = ["app.shell.example.first"]\n'
     )
-    (found,) = checked(source, exceptions=waived).findings
+    [found] = checked(source, exceptions=waived).findings
     assert found.line == 5
 
 
@@ -1025,7 +1025,7 @@ def test_direct_metadata_reads_keep_link_and_failure_policy(
     expression: str,
 ) -> None:
     code = f"from pathlib import Path\ndef inspect(path: Path): return {expression}\n"
-    (finding,) = checked(code).findings
+    [finding] = checked(code).findings
     assert finding.rule == "direct-io"
     assert "path >> file_stat(follow_symlinks=False)" in finding.message
     assert "path >> file_size" in finding.message
@@ -1058,7 +1058,7 @@ from threading import Thread
 def acquire():
     return {acquisition}
 """
-    (finding,) = checked(source, scope=RuleScope(role="runtime")).findings
+    [finding] = checked(source, scope=RuleScope(role="runtime")).findings
     assert finding.rule == "acquire-in-with"
     assert cleanup in finding.message
     assert "std." not in finding.message
@@ -1075,7 +1075,7 @@ def test_read_text_guidance_preserves_the_callers_text_contract() -> None:
         "def read_config(source: Path):\n"
         "    return source.read_text(encoding='utf-8')\n"
     )
-    (finding,) = checked(source).findings
+    [finding] = checked(source).findings
     assert finding.rule == "direct-io"
     assert "source >> read(str)" in finding.message
     assert "std.files.file_lines(source)" in finding.message
@@ -1116,7 +1116,7 @@ def test_a_file_factory_owned_exclusively_by_entered(
     )
     text = body.replace("file = acquire(opened, catching=OSError)", use)
     assert not checked(text, scope=RuleScope(role="runtime")).findings
-    (read,) = checked(text).findings
+    [read] = checked(text).findings
     assert read.rule == "direct-io"
 
 
@@ -1145,7 +1145,7 @@ def test_entered_does_not_cover_an_escaped_or_unresolved_factory(
     after: str,
 ) -> None:
     changed = ENTERED.replace(before, after)
-    (finding,) = checked(changed, scope=RuleScope(role="runtime")).findings
+    [finding] = checked(changed, scope=RuleScope(role="runtime")).findings
     assert finding.rule == "acquire-in-with"
 
 
@@ -1156,7 +1156,7 @@ def test_entered_checks_the_returned_context_manager() -> None:
     )
     transaction = source.replace('source.open("rb")', "connect(source)")
     runtime = RuleScope(role="runtime")
-    (finding,) = checked(transaction, scope=runtime).findings
+    [finding] = checked(transaction, scope=runtime).findings
     assert finding.rule == "acquire-in-with"
     assert not checked(
         transaction.replace("connect(source)", "closing(connect(source))"),
@@ -1168,7 +1168,7 @@ def test_entered_owns_only_its_returned_resource() -> None:
     source = ENTERED.replace(
         'source.open("rb")', 'open(source.open("rb").read())'
     )
-    (unmanaged,) = checked(source, scope=RuleScope(role="runtime")).findings
+    [unmanaged] = checked(source, scope=RuleScope(role="runtime")).findings
     assert unmanaged.rule == "acquire-in-with"
     assert "pathlib.Path.open" in unmanaged.message
 
@@ -1189,7 +1189,7 @@ def test_only_std_imports_validation_implementations(
     path: PurePosixPath,
     statement: str,
 ) -> None:
-    (found,) = checked(statement, path=path).findings
+    [found] = checked(statement, path=path).findings
     assert found.rule == "std-codecs"
     assert "std.codec.Json" in found.message
     assert not checked(
@@ -1220,7 +1220,7 @@ def read(raw: object):
 )
 def test_the_final_step_passes_work_to_the_runner(expression: str) -> None:
     text = f"from std.runtime import run as execute\nfrom std import runtime as rt\nresult = {expression}\n"
-    (found,) = checked(text).findings
+    [found] = checked(text).findings
     assert found.rule == "run-terminal"
     assert "work > run" in found.message
 
@@ -1233,5 +1233,5 @@ def using_callback(execute, data):
     return execute(data)
 """
     assert not checked(text).findings
-    (found,) = checked(text.replace("def launch", "async def launch")).findings
+    [found] = checked(text.replace("def launch", "async def launch")).findings
     assert found.rule == "nested-effect-run"

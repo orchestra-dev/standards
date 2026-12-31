@@ -219,7 +219,7 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
         languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
     )
     assert commanded(scan, given=("run",)) == 0
-    (stamp,) = evidence(scan).coverage.executions
+    [stamp] = evidence(scan).coverage.executions
     assert stamp
     _ = (base / "tests/sample-test.yml").write_text("invalid: []\n")
     assert commanded(scan, given=("verify",)) == 0

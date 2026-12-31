@@ -57,7 +57,7 @@ def test_the_remedy_keeps_the_schedule_visible(
     options: str,
     expected: str,
 ) -> None:
-    (message,) = messages(HEADER + READ.replace(", at_once=1", options))
+    [message] = messages(HEADER + READ.replace(", at_once=1", options))
     assert f"each(read, {expected})" in message
     if "None" in expected:
         assert "unbounded" in message
@@ -68,7 +68,7 @@ def test_a_one_shot_iterator_gets_a_warning_about_early_failure() -> None:
         "from std.collections import OrderedSequence",
         "from collections.abc import Iterator as OrderedSequence",
     )
-    (message,) = messages(stream + READ)
+    [message] = messages(stream + READ)
     assert "at_once=1" in message
     assert "unread" in message
 
@@ -77,7 +77,7 @@ def test_a_decorated_effect_generator_is_an_operation() -> None:
     flow = HEADER.replace("Effect", "Steps").replace(
         "def read(", "@flow\ndef read("
     )
-    (message,) = messages(flow + READ)
+    [message] = messages(flow + READ)
     assert "each(read, at_once=1)" in message
 
 
@@ -90,7 +90,7 @@ def test_an_async_effect_is_only_an_operation_for_the_effect_collector() -> (
         .replace("effect[str, ValueError]", "result.Ok[str]")
         .replace("def read(", "@effect\nasync def read(")
     )
-    (message,) = messages(program + READ)
+    [message] = messages(program + READ)
     assert "each(read, at_once=1)" in message
     eager = READ.replace("gather(", "result.collected(").replace(
         ", at_once=1", ""
@@ -99,7 +99,7 @@ def test_an_async_effect_is_only_an_operation_for_the_effect_collector() -> (
 
 
 def test_a_single_forwarding_generator_is_a_map() -> None:
-    (message,) = messages(
+    [message] = messages(
         HEADER + READ.replace("map(read, paths)", "(read(p) for p in paths)")
     )
     assert "each(read, at_once=1)" in message

@@ -63,7 +63,7 @@ def test_the_named_rule_exception_covers_specialising_a_call() -> None:
     root = Path.cwd()
     index = partial(indexed, root=root)
     found = run(root, sources=sources, exceptions=load(None), index=index)
-    (finding,) = found.findings
+    [finding] = found.findings
     assert finding.rule == SPECIALISE_THE_CALL
     exceptions = load(entry("m.py", rule=SPECIALISE_THE_CALL))
     waived = run(

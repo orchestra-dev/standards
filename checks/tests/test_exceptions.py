@@ -118,7 +118,7 @@ def parse_entry(
 ) -> Result[ExceptionEntry, Issue]:
     document = FrozenOrderedDict.of({"exception": FrozenList((fields,))})
     text = ok(Toml.render(document))
-    (table,) = ok(decode_exceptions(text)).tables
+    [table] = ok(decode_exceptions(text)).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
 
 
@@ -250,7 +250,7 @@ def test_a_count_must_be_a_whole_number_of_at_least_one(
 ) -> None:
     exceptions = load(entry("a.rs", rule="api") + f"count = {literal}\n")
     assert exceptions.entries == ()
-    (reported,) = exceptions.problems
+    [reported] = exceptions.problems
     issue = Issue(
         location="exceptions.toml",
         message=(
@@ -333,7 +333,7 @@ def test_manifest_names_must_be_a_list_of_names(key: str) -> None:
 
 
 def test_a_manifest_exception_covers_no_finding_on_its_path() -> None:
-    (listed,) = load(
+    [listed] = load(
         entry("package.json", rule="unused") + 'binaries = ["wasm-pack"]\n',
     ).entries
     assert not listed.covers(
@@ -382,7 +382,7 @@ def test_load_without_a_file() -> None:
 def test_load_reports_invalid_toml() -> None:
     exceptions = load("[[exception]\n")
     assert exceptions.entries == ()
-    (problem,) = exceptions.problems
+    [problem] = exceptions.problems
     assert problem.location == "exceptions.toml"
     assert problem.message.startswith("invalid TOML: ")
     assert problem.message.endswith(
@@ -421,7 +421,7 @@ def test_load_keeps_entries_and_reports_problems_in_order() -> None:
 def test_a_rule_excepted_twice_is_shaped_wrong() -> None:
     once = entry("a.py", rule="unused", reason="x") + "names = ['f', 'g']\n"
     assert load(once + entry("b.py", rule="E501", reason="y")).problems == ()
-    (problem,) = load(once + entry("b.py", rule="unused", reason="z")).problems
+    [problem] = load(once + entry("b.py", rule="unused", reason="z")).problems
     assert problem == Issue(
         location="exceptions.toml",
         message=(
@@ -634,7 +634,7 @@ def test_binaries_over_several_manifests_are_refused_with_the_fix() -> None:
 
 def test_dependencies_over_a_source_file_are_refused() -> None:
     exceptions = load(entry("a.ts", rule="unused") + 'dependencies = ["a"]\n')
-    (issue,) = validate(
+    [issue] = validate(
         UNUSED_RULES,
         exceptions=exceptions,
         files=FrozenList(("a.ts",)),

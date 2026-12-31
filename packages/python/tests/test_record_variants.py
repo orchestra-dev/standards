@@ -85,7 +85,7 @@ def reported(root: Path, *, records: str, consumer: str) -> FrozenList[Finding]:
 
 
 def test_the_only_difference_is_the_label_of_the_result(tmp_path: Path) -> None:
-    (finding,) = reported(tmp_path, records=RECORDS, consumer=CHOICE)
+    [finding] = reported(tmp_path, records=RECORDS, consumer=CHOICE)
     assert finding.path == PurePosixPath("selection.py")
     assert finding.line == 6
     assert finding.rule == IDENTICAL_RECORD_BRANCHES
@@ -125,7 +125,7 @@ def test_branch_syntax_and_keyword_order_do_not_hide_the_same_payload(
     tmp_path: Path,
     branch: str,
 ) -> None:
-    (finding,) = reported(
+    [finding] = reported(
         tmp_path,
         records=f"{RECORDS}\ndef make(kind, name, scope):\n    {branch}\n",
         consumer="",

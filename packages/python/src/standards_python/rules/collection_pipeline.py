@@ -216,7 +216,7 @@ def remedy(call: Call, *, kinds: SymbolKinds) -> str | None:
     collector = qualified(kinds.resolve(call.func))
     if collector not in {EFFECT, RESULT} or len(call.args) != 1:
         return None
-    (argument,) = call.args
+    [argument] = call.args
     if (pair := mapped(argument, kinds=kinds)) is None:
         return None
     step, source = pair

@@ -84,12 +84,12 @@ def test_the_pinned_formatter_expands_a_wrapped_header_once(
     write(root, files=FrozenOrderedDict.of({"subject.py": BEFORE}))
     tracked(root)
     given = shells.real(root, tools=SUBPROCESSES)
-    (check,) = (
+    [check] = (
         step for step in completed(checks(given)) if step.name == "format"
     )
     verdict = shells.checked("python", check="format", given=given)
     assert isinstance(verdict.status, Failed)
-    (finding,) = verdict.findings
+    [finding] = verdict.findings
     assert (finding.path, finding.line, finding.rule) == (
         PurePosixPath("subject.py"),
         2,
@@ -113,7 +113,7 @@ def test_the_formatter_wraps_an_overlong_single_line_and_finishes_in_one_fix(
     write(root, files=FrozenOrderedDict.of({"subject.py": original}))
     tracked(root)
     given = shells.real(root, tools=SUBPROCESSES)
-    (check,) = (
+    [check] = (
         step for step in completed(checks(given)) if step.name == "format"
     )
     assert isinstance(fixed(context=given, check=check).verdict.status, Passed)

@@ -89,7 +89,7 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
 def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
     tree = parse(f"{HEADER}    return {expression}\n")
     kinds = indexed(tree, PurePosixPath("consumer.py"), root=Path.cwd())
-    (found,) = findings(tree, kinds=kinds)
+    [found] = findings(tree, kinds=kinds)
     assert found.scope == "host-filesystem-path"
     assert found.line == len(HEADER.splitlines()) + 1
     assert "`Path`" in found.message

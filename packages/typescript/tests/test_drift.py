@@ -827,7 +827,7 @@ def test_oxlint_validate_fails_a_config_that_extends_no_standard() -> None:
         exceptions=load(None),
     )
     assert outcome.status == 1
-    (line,) = outcome.lines
+    [line] = outcome.lines
     assert line.startswith(EXTENDS)
 
 

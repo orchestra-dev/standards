@@ -39,7 +39,7 @@ def test_guides_a_strict_decoder_and_keeps_the_status_check_first(
     encoding: str,
 ) -> None:
     source = ADAPTER.replace("data.decode)()", f"data.decode)({encoding})")
-    (message,) = messages(source)
+    [message] = messages(source)
     assert "decode(Utf8) >> decode(Json(Schema))" in message
     assert "status" in message
     assert "stderr" in message
@@ -48,7 +48,7 @@ def test_guides_a_strict_decoder_and_keeps_the_status_check_first(
 
 def test_the_older_typed_json_reader_can_be_aliased_but_not_shadowed() -> None:
     source = OLDER + ADAPTER.replace(PARSE, "parsed(text, schema)")
-    (message,) = messages(source)
+    [message] = messages(source)
     assert "decode(Utf8)" in message
     assert not messages(source.replace("data: bytes", "parsed, data: bytes"))
     assert not messages(source.replace("std.decode", "vendor.decode"))

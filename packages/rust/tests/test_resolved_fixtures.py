@@ -514,7 +514,7 @@ def test_previous_field_requires_unique_complete_spans(tmp_path: Path) -> None:
     matches = fallback_matches(PurePosixPath("src/lib.rs"))
     accepted = partial(field_proved, project=project)
     first, _ = reports
-    (outer,) = matches
+    [outer] = matches
     inner = replace(outer, end=Position(line=3, column=27))
     missing = replace(outer, end=None)
     assert not accepted(reports, syntax=FrozenList((missing,)))
@@ -536,7 +536,7 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
     project = repository(tmp_path)
     reports = field_reports(project, source=PREVIOUS_AIM)
     first, second = reports
-    (vote,) = FrozenList(
+    [vote] = FrozenList(
         row for row in first.findings if row.rule == "previous-field"
     )
     assert vote.proof is not None

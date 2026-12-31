@@ -137,7 +137,7 @@ def test_an_untested_mutant_leaves_its_function_passing() -> None:
         run,
         definitions=(found,),
     )
-    (score,) = judged
+    [score] = judged
     assert score.tally == Tally(killed=1, survived=1, uncovered=1)
     assert mutmut_outcome(judged).status == 0
     assert FrozenList(passing_functions(judged)) == (found.scope,)

@@ -236,7 +236,7 @@ def test_findings_report_an_unread_rustdoc_format(
     path: PurePosixPath,
 ) -> None:
     space = workspace(DOCUMENTS, roots=ROOTS, texts=TEXTS)
-    (found,) = findings(
+    [found] = findings(
         space,
         libraries=(
             Library(package="a", root=root, items=UnreadDocument(version=99)),
