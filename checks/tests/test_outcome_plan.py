@@ -478,3 +478,44 @@ def test_outcome_plan_names_the_root_part_with_a_dot(
             " fresh execution: 1 no execution profile"
         ),
     ))
+
+
+RECIPE: Final = "pinned-tools.toml"
+WITH_RECIPE: Final = FrozenOrderedDict.of({
+    "python": partial(
+        loadable,
+        FakeLanguage(declared=FrozenList((replace(TRIM, recipe=RECIPE),))),
+    ),
+})
+
+
+def recipe_summaries(
+    project: Path,
+    *,
+    capsys: pytest.CaptureFixture[str],
+    cache: Path,
+) -> OrderedSequence[str]:
+    given = shell(project, known=WITH_RECIPE, environment=GIT | cache_at(cache))
+    commit = str(pygit2.Repository(project).head.target)
+    assert commanded(given, given=("outcome-plan", commit)) == 0
+    return summaries(capsys.readouterr().err)
+
+
+def test_a_check_with_a_tracked_recipe_can_share_its_pass(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _ = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART,
+            RECIPE: "tool = 1\n",
+            "a.py": "VALUE = 1\n",
+        }),
+    )
+    actual = recipe_summaries(project, capsys=capsys, cache=tmp_path / "cache")
+    assert actual == FrozenList((
+        "checks outcome-plan: .: 1 of 1 units reusable",
+    ))

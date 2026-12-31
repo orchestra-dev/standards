@@ -244,6 +244,7 @@ class Check:
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
     fix: Command | Whole | None = None
+    recipe: str | None = None
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((
@@ -256,6 +257,7 @@ class Check:
             self.shipped,
             self.side,
             self.fix,
+            self.recipe,
         ))
 
     @override

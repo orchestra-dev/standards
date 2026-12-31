@@ -437,6 +437,21 @@ def rustfmt(context: Context, *, flags: Iterable[str] = ()) -> Command:
     )
 
 
+TRIALS: Final = "STANDARDS_TRIAL_PROFILES"
+FORMAT_TRIAL: Final = "rust-format"
+TOOLCHAIN_FILE: Final = "rust-toolchain.toml"
+
+
+def format_recipe(context: Context) -> str | None:
+    trials = context.environment.get(TRIALS, "").split(",")
+    return (
+        TOOLCHAIN_FILE
+        if FORMAT_TRIAL in trials
+        and existing(context, names=(TOOLCHAIN_FILE,)) is not None
+        else None
+    )
+
+
 def standard_unless(
     context: Context,
     *,
@@ -1971,6 +1986,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 name="rustfmt.toml",
             ),
             fix=rustfmt(context),
+            recipe=format_recipe(context),
         ),
         Check(
             name="lint",
