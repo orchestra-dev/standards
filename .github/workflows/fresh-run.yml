@@ -23,6 +23,11 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
+      - name: Cut the checkout off from recorded passes
+        run: |
+          git init -q --bare "$RUNNER_TEMP/no-passes.git"
+          git remote set-url origin "$RUNNER_TEMP/no-passes.git"
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version-file: pyproject.toml
