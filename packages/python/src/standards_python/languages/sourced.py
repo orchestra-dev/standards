@@ -10,10 +10,10 @@ from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
 from checks.languages.judging import (
     exceptions_at,
-    judged,
     readable,
     readable_texts,
     told,
+    verdict_logged,
 )
 from librarian.core.python_bindings import MissingModule
 from librarian.core.symbol_kinds import SymbolKinds
@@ -255,7 +255,7 @@ def checked(
             outcome: Result[Outcome, Malformed] = Err(error)
         case found:
             outcome = Ok(found)
-    verdict = yield from blocking.call(
-        partial(judged, context, check=check, result=outcome)
+    verdict = yield from (
+        context >> verdict_logged(check=check, result=outcome)
     )
     return verdict

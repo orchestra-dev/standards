@@ -1093,6 +1093,7 @@ def typed(context: Context) -> Steps[Verdict, Never]:
     )
 
 
+@blocking.step
 @catching(OSError)
 def oxlint_folder(context: Context, *, run: Path) -> Path:
     source = standard_folder(context)
@@ -1328,9 +1329,9 @@ def oxlinted(
     run = yield from temp_directory(prefix="run.", inside=tools).failing_as(
         unavailable_folder
     )
-    folder = yield from blocking.call(
-        partial(oxlint_folder, context, run=run)
-    ).failing_as(unavailable_folder)
+    folder = yield from (context >> oxlint_folder(run=run)).failing_as(
+        unavailable_folder
+    )
     oxlint = OxlintRun(context=context, tools=tools, run=folder, check=check)
     verdict = yield from judge(oxlint)
     return verdict

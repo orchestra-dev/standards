@@ -24,9 +24,9 @@ from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
     exceptions_at,
-    judged,
     undecoded,
     utf8,
+    verdict_logged,
 )
 from checks.plan.declaration import Context, Finished
 from checks.runtime.adapters import scratch_directory
@@ -1023,9 +1023,7 @@ async def reported(
     rules: Iterable[str],
 ) -> Result[Verdict, Never]:
     result = await report_outcome(context, reports=reports, rules=rules)
-    return await blocking.call(
-        partial(judged, context, check=CHECK, result=result)
-    )
+    return await (context >> verdict_logged(check=CHECK, result=result))
 
 
 def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:

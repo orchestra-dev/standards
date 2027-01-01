@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never
 lazy from collections.abc import Iterator
@@ -53,6 +52,7 @@ def roots_of(
     return FrozenList(sorted(roots))
 
 
+@blocking.step
 @catching(OSError, ValueError)
 def report_modules(root: Path) -> ModuleReport:
     match snapshot_result := worktree(root):
@@ -136,7 +136,7 @@ def report_text(report: ModuleReport, *, min_children: int) -> str:
 
 
 def inspected(root: Path) -> Effect[ModuleReport, OSError | ValueError]:
-    return blocking.call(partial(report_modules, root))
+    return root >> report_modules
 
 
 def project_report(folder: Path) -> Effect[ModuleReport, OSError | ValueError]:

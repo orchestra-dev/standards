@@ -203,6 +203,7 @@ def with_plugin_dependencies(
     return replace(tree, dependencies=FrozenList((folder,)))
 
 
+@blocking.step
 def uses_testkit(project: Path) -> bool:
     match pyproject_loaded(project):
         case Ok(manifest):
@@ -337,7 +338,7 @@ def with_fixture_tools(
     failed = yield from link_programs(tree, folder, programs=programs)
     if failed is not None:
         return failed
-    if (yield from blocking.call(partial(uses_testkit, tree.project))):
+    if (yield from (tree.project >> uses_testkit)):
         yield from link_scip(tree)
     search_path = environment | FrozenOrderedDict.of({
         "PATH": f"{folder}{pathsep}{search}"
