@@ -1,0 +1,4 @@
+[[exception]]
+path = ".github/workflows/fresh-run.yml"
+rule = "workflows/verify-only"
+reason = "The nightly fresh run exists to execute every check without reusing a recorded pass, so a wrongly reused pass cannot stay hidden."

@@ -1,0 +1,46 @@
+name: Fresh run
+
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  fresh:
+    name: fresh / every check without reuse
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version-file: pyproject.toml
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: packages/typescript/src/standards_typescript/config/tools/package.json
+
+      - run: uv python install
+
+      - run: uv sync --frozen -q --all-packages --project checks
+
+      - name: Install the pinned tools
+        env:
+          GOBIN: ${{ runner.temp }}/standards-tools
+        run: |
+          uv run --no-sync -q --project checks python -I -m checks.runtime.queue_tools
+          echo "$RUNNER_TEMP/standards-tools" >> "$GITHUB_PATH"
+
+      - name: Run every check with no recorded passes to reuse
+        run: uv run --no-sync -q --project checks python -I -m checks run
