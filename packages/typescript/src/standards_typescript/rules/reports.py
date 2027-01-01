@@ -4,15 +4,15 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.mutation import Fate, Tally, tallied
+from checks.base.mutation import Fate, Tally, fate_tally
 from checks.base.values import Finding, normalized
 from librarian.core.verification import ScopeName
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import field, record
 from std.schema import camel, keyed
 
@@ -34,7 +34,7 @@ STRYKER_FINISHED: Final = FrozenOrderedSet((
 
 
 def stryker_tally(statuses: Iterable[str]) -> Tally:
-    return tallied(
+    return fate_tally(
         FrozenList(
             fate for status in statuses if (fate := STRYKER_FATES.get(status))
         ),
@@ -158,7 +158,7 @@ def vitest_times(
     *,
     root: PurePath,
 ) -> Iterator[tuple[ScopeName, int]]:
-    by_file = grouped(files, by=partial(test_scope, root=root))
+    by_file = files ^ grouped(by=partial(test_scope, root=root))
     for scope, runs in by_file.items():
         measured = (
             elapsed

@@ -138,12 +138,12 @@ reason = "The fixture intentionally demonstrates both forms."
 
 LIMIT: Final = "limit-duplicates"
 REPEATS: Final = (
-    "from std.collections import duplicates as repeated\n"
+    "from std.consumers import duplicated as repeated\n"
     "from builtins import iter as values\n"
     "from builtins import next as first\n"
-    "import std.collections as group\n"
+    "import std.consumers as group\n"
 )
-BOUNDED: Final = "def duplicates(items, /, *, at_most=None): ...\n"
+BOUNDED: Final = "def duplicated(*, at_most=None): ...\n"
 
 
 def duplicate_uses(
@@ -157,7 +157,7 @@ def duplicate_uses(
         folder,
         files=FrozenOrderedDict.of({
             "std/__init__.py": "",
-            "std/collections.py": definition,
+            "std/consumers.py": definition,
         }),
     )
     outcome = run(
@@ -178,19 +178,19 @@ def duplicate_uses(
 @pytest.mark.parametrize(
     "source",
     FrozenList((
-        "bad = next(iter(repeated(ids)), None)",
-        "bad = first(values(group.duplicates(ids)))",
-        "bad = repeated(ids)[0]",
-        "def check(ids): return bool(repeated(ids))",
-        "def check(ids): return not repeated(ids)",
-        "while repeated(ids): break",
-        "if group.duplicates(ids): refuse()",
-        "if ready and repeated(ids): refuse()",
-        "if not group.duplicates(ids): go()",
-        "assert repeated(ids)",
-        "flag = 1 if repeated(ids) else 0",
-        "if repeated((None, None)): refuse()",
-        "if repeated(key(row) for row in rows): refuse()",
+        "bad = next(iter(ids ^ repeated()), None)",
+        "bad = first(values(ids ^ group.duplicated()))",
+        "bad = (ids ^ repeated())[0]",
+        "def check(ids): return bool(ids ^ repeated())",
+        "def check(ids): return not ids ^ repeated()",
+        "while ids ^ repeated(): break",
+        "if ids ^ group.duplicated(): refuse()",
+        "if ready and ids ^ repeated(): refuse()",
+        "if not ids ^ group.duplicated(): go()",
+        "assert ids ^ repeated()",
+        "flag = 1 if ids ^ repeated() else 0",
+        "if (None, None) ^ repeated(): refuse()",
+        "if (key(row) for row in rows) ^ repeated(): refuse()",
     )),
 )
 def test_first_duplicate_uses_the_bound_in_the_resolved_api(
@@ -207,21 +207,21 @@ def test_first_duplicate_uses_the_bound_in_the_resolved_api(
 @pytest.mark.parametrize(
     "source",
     FrozenList((
-        "if repeated(ids, at_most=None): go()",
-        "if repeated(ids, at_most=2): go()",
-        "if repeated(*args): go()",
-        "if repeated(ids, **options): go()",
-        "if other.duplicates(ids): go()",
-        "if bad := repeated(ids): report(', '.join(bad))",
-        "def check(repeated): return bool(repeated(ids))",
-        "def check(bool): return bool(repeated(ids))",
-        "saved = repeated(ids) or defaults",
-        "bad = repeated(ids)[-1]",
-        "bad = repeated(ids)[False]",
-        "bad = repeated(ids)[0.0]",
-        "bad = repeated(ids)[1:]",
-        "for name in repeated(ids): report(name)",
-        "match repeated(ids):\n    case [one]: only(one)",
+        "if ids ^ repeated(at_most=None): go()",
+        "if ids ^ repeated(at_most=2): go()",
+        "if ids ^ repeated(*args): go()",
+        "if ids ^ repeated(**options): go()",
+        "if ids ^ other.duplicated(): go()",
+        "if bad := ids ^ repeated(): report(', '.join(bad))",
+        "def check(repeated): return bool(ids ^ repeated())",
+        "def check(bool): return bool(ids ^ repeated())",
+        "saved = (ids ^ repeated()) or defaults",
+        "bad = (ids ^ repeated())[-1]",
+        "bad = (ids ^ repeated())[False]",
+        "bad = (ids ^ repeated())[0.0]",
+        "bad = (ids ^ repeated())[1:]",
+        "for name in ids ^ repeated(): report(name)",
+        "match ids ^ repeated():\n    case [one]: only(one)",
     )),
 )
 def test_duplicate_limits_preserve_all_results_and_unresolved_calls(
@@ -234,15 +234,15 @@ def test_duplicate_limits_preserve_all_results_and_unresolved_calls(
 def test_unavailable_limit_and_shadowed_consumers_keep_generic_chain(
     tmp_path: Path,
 ) -> None:
-    expression = "next(iter(repeated(ids)), None)"
+    expression = "show(next(iter(ids ^ repeated()), None))"
     for source, definition in (
-        (expression, "def duplicates(items): ..."),
-        (expression, "def duplicates(items, **options): ..."),
+        (expression, "def duplicated(): ..."),
+        (expression, "def duplicated(**options): ..."),
         (expression, ""),
         (f"def read(next): return {expression}", BOUNDED),
         (f"def read(iter): return {expression}", BOUNDED),
         (f"def read(repeated): return {expression}", BOUNDED),
-        (expression.replace("ids", "ids, at_most=2"), BOUNDED),
+        (expression.replace("repeated()", "repeated(at_most=2)"), BOUNDED),
     ):
         [found] = duplicate_uses(tmp_path, source=source, definition=definition)
         assert found.rule == "nested-calls"
@@ -252,8 +252,8 @@ def test_duplicate_limits_keep_the_named_exception_local(
     tmp_path: Path,
 ) -> None:
     source = (
-        "def required(ids): return next(iter(repeated(ids)), None)\n"
-        "def other(ids): return bool(repeated(ids))\n"
+        "def required(ids): return next(iter(ids ^ repeated()), None)\n"
+        "def other(ids): return bool(ids ^ repeated())\n"
     )
     exceptions = """[[exception]]
 path = "app.py"
@@ -267,6 +267,6 @@ reason = "The whole iterator must be consumed to validate its input."
 
 def test_a_longer_chain_keeps_its_own_pipeline_guidance(tmp_path: Path) -> None:
     found = duplicate_uses(
-        tmp_path, source="show(next(iter(repeated(ids)), None))"
+        tmp_path, source="show(next(iter(ids ^ repeated()), None))"
     )
     assert FrozenList(issue.rule for issue in found) == ("nested-calls", LIMIT)

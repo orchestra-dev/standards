@@ -2,6 +2,8 @@ from ast import (
     AnnAssign,
     Assert,
     Assign,
+    BinOp,
+    BitXor,
     BoolOp,
     Call,
     Constant,
@@ -61,14 +63,16 @@ CONVERSION: Final = Guided(
         "keep first-seen unique values in an `OrderedSet` and use an"
         " `OrderedSequence` when positions matter. Accept `Iterable` for"
         " one traversal or `OrderedCollection` for repeatable traversal."
-        " Use `duplicates` from std.collections to test for duplicates"
+        " Use `items ^ duplicated()` with `duplicated` from std.consumers"
+        " to test for duplicates"
     ),
     topic=Topic.COLLECTIONS,
 )
 LIMIT: Final = Guided(
     note=(
-        "when your std pin supports the limit, use `if duplicates(ids, at_most=1):`"
-        " for a truth test. To name the first hit, use `match duplicates(ids, at_most=1):`"
+        "when your std pin supports the limit, use"
+        " `if ids ^ duplicated(at_most=1):` for a truth test. To name the first"
+        " hit, use `match ids ^ duplicated(at_most=1):`"
         " with `case [repeated]:` and `case _:`. A repeated `None` gives `[None]`."
         " No hit gives `[]`. In `ABBA`, the repeated value is `B` and the final"
         " `A` stays unread. Pass computed keys as a generator."
@@ -201,18 +205,16 @@ def conversion(node: AST, *, kinds: SymbolKinds) -> Finding | None:
             return None
 
 
-def supports_limit(call: Call, *, kinds: SymbolKinds) -> bool:
-    match call:
-        case Call(args=[argument], keywords=[]) if not isinstance(
-            argument, Starred
-        ):
+def supports_limit(reduced: expr, *, kinds: SymbolKinds) -> bool:
+    match reduced:
+        case BinOp(op=BitXor(), right=Call(args=[], keywords=[]) as reduction):
             pass
         case _:
             return False
-    target = kinds.resolve(call.func)
+    target = kinds.resolve(reduction.func)
     if target is None or (target.module, target.name) != (
-        "std.collections",
-        "duplicates",
+        "std.consumers",
+        "duplicated",
     ):
         return False
     match kinds.definition(target):
@@ -228,7 +230,7 @@ def first_duplicate(node: Call, *, kinds: SymbolKinds) -> bool:
     match node:
         case Call(
             args=[
-                Call(args=[Call() as repeated], keywords=[]) as source,
+                Call(args=[BinOp() as repeated], keywords=[]) as source,
                 *rest,
             ],
             keywords=[],
@@ -242,13 +244,13 @@ def first_duplicate(node: Call, *, kinds: SymbolKinds) -> bool:
             return False
 
 
-def truth_calls(test: expr) -> Iterator[Call]:
+def truth_operands(test: expr) -> Iterator[BinOp]:
     match test:
-        case Call():
+        case BinOp():
             yield test
         case BoolOp(values=values):
             for value in values:
-                yield from truth_calls(value)
+                yield from truth_operands(value)
         case _:
             pass
 
@@ -258,7 +260,7 @@ def limited_uses(node: AST, *, kinds: SymbolKinds) -> Iterator[expr]:
         case Call() if first_duplicate(node, kinds=kinds):
             yield node
         case Subscript(
-            value=Call() as repeated, slice=Constant(value=int(0)) as key
+            value=BinOp() as repeated, slice=Constant(value=int(0)) as key
         ) if key.value is not False:
             if supports_limit(repeated, kinds=kinds):
                 yield node
@@ -270,11 +272,11 @@ def limited_uses(node: AST, *, kinds: SymbolKinds) -> Iterator[expr]:
             | UnaryOp(op=Not(), operand=test)
         ):
             yield from (
-                call
-                for call in truth_calls(test)
-                if supports_limit(call, kinds=kinds)
+                reduced
+                for reduced in truth_operands(test)
+                if supports_limit(reduced, kinds=kinds)
             )
-        case Call(args=[Call() as repeated], keywords=[]) if called(
+        case Call(args=[BinOp() as repeated], keywords=[]) if called(
             node, kinds=kinds
         ) == ("builtins", "bool") and supports_limit(repeated, kinds=kinds):
             yield node

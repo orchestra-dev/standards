@@ -4,7 +4,8 @@ from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, grouped
+from std.collections import FrozenList, FrozenOrderedDict
+from std.consumers import grouped
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -83,7 +84,7 @@ def rewritten(
     prefix: str,
     candidates: OrderedSequence[Candidate],
 ) -> Iterator[tuple[str, Candidate | None]]:
-    locations = grouped(candidates, by=after)
+    locations = candidates ^ grouped(by=after)
     for line, original in enumerate(text.splitlines(), start=1):
         yield original, None
         choices = sorted(locations.get(line, ()), key=depth, reverse=True)
@@ -126,7 +127,7 @@ def overlays(
     sources: OrderedMapping[PurePosixPath, str],
     candidates: OrderedSequence[Candidate],
 ) -> OrderedMapping[PurePosixPath, Overlay]:
-    groups = grouped(candidates, by=candidate_path)
+    groups = candidates ^ grouped(by=candidate_path)
     return FrozenOrderedDict(
         (path, overlay(text, candidates=hits))
         for path, hits in groups.items()

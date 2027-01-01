@@ -24,8 +24,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.effect import Scope, Steps, do
 from std.record import replace
 from std.schema import Malformed
@@ -216,7 +216,7 @@ def adjusted(
     diagnostics = syntax_evidence(
         syntax, reports=reports, project=project, hashes=hashes
     )
-    by_source = grouped(diagnostics, by=source)
+    by_source = diagnostics ^ grouped(by=source)
     no_diagnostics = FrozenList[Diagnostic]()
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))

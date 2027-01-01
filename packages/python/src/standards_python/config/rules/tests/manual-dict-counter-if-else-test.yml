@@ -3,11 +3,12 @@ valid:
   - |
     from collections.abc import Iterable
 
-    from std.collections import OrderedMapping, tally
+    from std.collections import OrderedMapping
+    from std.consumers import tallied
 
 
     def counts(words: Iterable[str]) -> OrderedMapping[str, int]:
-        return tally(words)
+        return words ^ tallied()
   - |
     def f(words):
         return FrozenOrderedDict.of(Counter(words))
