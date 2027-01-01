@@ -1,7 +1,8 @@
 from pathlib import Path, PurePosixPath
-from typing import assert_never
+from typing import Final, assert_never
 lazy from collections.abc import Iterable, Iterator
 
+from std import blocking
 from std.collections import FrozenList, OrderedSequence
 from std.result import Err, Ok, Steps, do
 from std.schema import Malformed
@@ -41,6 +42,9 @@ def scoped(context: Context, *, taken: Snapshot) -> Steps[Scope, Malformed]:
         prefix=PurePosixPath(taken.prefix),
         parts=(yield from parts_of(context, folder=taken.root)),
     )
+
+
+scope_read: Final = blocking.step(scoped)
 
 
 def owned(scope: Scope, *, entries: Iterable[Entry]) -> OrderedSequence[Entry]:

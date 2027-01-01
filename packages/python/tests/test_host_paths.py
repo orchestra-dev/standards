@@ -24,7 +24,7 @@ import std.files as files
 from std.record import record
 
 type Entry = TreeName
-identify = metadata(follow_symlinks=True) >> fingerprint
+identify = metadata >> fingerprint
 size = file_size
 inspect_size = size >> render
 
@@ -42,7 +42,7 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
     "expression",
     FrozenList((
         "name >> files.read(Json(Config))",
-        "file_stat(rule.config, follow_symlinks=False)",
+        "rule.config >> files.link_stat",
         "files.renamed(root, to=name)",
         "files.renamed(name, to=root)",
         "files.file_lines(name)",
@@ -52,7 +52,7 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
         "name >> resolved_path",
         "name >> kind",
         "rule.config >> files.file_size",
-        "name >> metadata(follow_symlinks=False)",
+        "name >> metadata",
         "name >> identify",
         "name >> inspect_size",
         "name >> (file_size >> render)",
@@ -100,7 +100,7 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
     "expression",
     FrozenList((
         "root / rule.config >> load(bytes)",
-        "root / name >> file_stat(follow_symlinks=False)",
+        "root / name >> file_stat",
         "root / name >> kind",
         "files.file_lines(root / name)",
         "rows(root / rule.config, block_size=512)",
@@ -146,7 +146,7 @@ from pathlib import PurePosixPath
 from std.files import read, write, file_kind, file_stat
 
 def details(name: PurePosixPath, file_kind, file_stat):
-    return name >> file_kind, name >> file_stat(follow_symlinks=True)
+    return name >> file_kind, name >> file_stat
 
 def consume(name: PurePosixPath, open, read, write):
     return open(name), name >> read(bytes), content >> write(bytes) >> name

@@ -39,6 +39,8 @@ from checks.languages.judging import (
     readable_texts,
     ruled,
     text_of,
+    text_read,
+    texts_read,
     told,
     undecoded,
 )
@@ -158,12 +160,14 @@ from standards_python.languages.sourced import (
     checked,
     cli_main_judged,
     declared_exceptions,
+    exceptions_declared,
     indexed,
     judge_sources,
     project_index,
     project_role,
     pyproject_at,
     pyproject_loaded,
+    pyproject_read,
     sourced,
 )
 from standards_python.languages.tool_reports import (
@@ -523,6 +527,7 @@ def parameter_edits(
     return Verdict(status=Passed())
 
 
+@blocking.step
 @do
 def format_arguments(
     context: Context,
@@ -544,9 +549,7 @@ def format_checked(
     *,
     mode: Formatting,
 ) -> std.effect.Steps[Verdict, Malformed]:
-    argv = yield from blocking.call(
-        partial(format_arguments, context, mode=mode)
-    )
+    argv = yield from (context >> format_arguments(mode=mode))
     match (yield from parameter_edits(context, mode=mode)):
         case None | Verdict(status=Passed()):
             pass
@@ -1057,6 +1060,7 @@ def mapped_report(
     return mapped
 
 
+@blocking.step
 def pytest_report(
     context: Context,
     *,
@@ -1141,14 +1145,8 @@ def pytested(
     contents = yield from mapped_report(tree, report)
     if status == NOT_STARTED:
         return failed_start()
-    verdict = yield from blocking.call(
-        partial(
-            pytest_report,
-            context,
-            check=check,
-            contents=contents,
-            status=status,
-        )
+    verdict = yield from (
+        context >> pytest_report(check=check, contents=contents, status=status)
     )
     return Unfound(failed=verdict) if status == USAGE_ERROR else verdict
 
@@ -1319,6 +1317,7 @@ def tests(
     ))
 
 
+@blocking.step
 def mutation_verdict(
     context: Context,
     *,
@@ -1660,10 +1659,9 @@ def ready_mutations(
     unmutated: OrderedSequence[str],
 ) -> std.effect.Steps[MutationWork | Verdict, Malformed | OSError]:
     match (
-        yield from blocking.call(
-            partial(
-                planned_mutations,
-                tree,
+        yield from (
+            tree
+            >> planned_mutations(
                 definitions=definitions,
                 plan_mutations=plan_mutations,
                 unmutated=unmutated,
@@ -1684,6 +1682,7 @@ def ready_mutations(
             return outcome
 
 
+@blocking.step
 @do
 def planned_mutations(
     tree: PythonTree,
@@ -1751,6 +1750,7 @@ def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
     return digest.hexdigest()
 
 
+@blocking.step
 @do
 def reusable_generation(
     project: Path,
@@ -1797,18 +1797,14 @@ def run_mutants(
     context = tree.context
     project = context.logs
     inputs = yield from mutant_inputs(context)
-    previous = yield from blocking.call(
-        partial(readable, project, path=MUTANTS_RUN)
-    )
+    previous = yield from (project >> text_read(path=MUTANTS_RUN))
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
     marker = (
         run_stamp.encode() >> std.files.write(bytes) >> project / MUTANTS_RUN
     )
-    reusable = yield from blocking.call(
-        partial(reusable_generation, project, inputs=inputs)
-    )
+    reusable = yield from (project >> reusable_generation(inputs=inputs))
     if not reusable:
         yield from reset_mutants(project, inputs=inputs)
     yield from marker
@@ -1900,9 +1896,7 @@ def score_mutants(
             yield from blocking.call(
                 partial(observed.plan.observe, observations)
             )
-    verdict = yield from blocking.call(
-        partial(mutation_verdict, context, scores=scores)
-    )
+    verdict = yield from (context >> mutation_verdict(scores=scores))
     return replace(
         verdict,
         duration_by_scope=durations,
@@ -1970,10 +1964,8 @@ def guarded_calls(
 ) -> std.effect.Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from blocking.call(partial(declared_exceptions, context))
-    sources = yield from blocking.call(
-        partial(readable_texts, root, paths=files)
-    )
+    exceptions = yield from (context >> exceptions_declared)
+    sources = yield from (root >> texts_read(paths=files))
     return vendor_calls.run(
         manifest,
         sources=sources,
@@ -2068,10 +2060,8 @@ def rewrite_sources(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Verdict, Verdict | Malformed]:
-    project = yield from blocking.call(
-        partial(pyproject_loaded, context.project)
-    )
-    exceptions = yield from blocking.call(partial(declared_exceptions, context))
+    project = yield from (context.project >> pyproject_read)
+    exceptions = yield from (context >> exceptions_declared)
     verdict = yield from vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
@@ -2295,11 +2285,9 @@ def failure_overlap_judged(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError, Scope]:
-    excepted = yield from blocking.call(partial(declared_exceptions, context))
+    excepted = yield from (context >> exceptions_declared)
     root = context.project.absolute()
-    sources = yield from blocking.call(
-        partial(readable_texts, root, paths=files)
-    )
+    sources = yield from (root >> texts_read(paths=files))
 
     def overlays() -> OrderedMapping[PurePosixPath, failure_probes.Overlay]:
         index = partial(indexed, root=root)
@@ -2465,13 +2453,9 @@ def vultured(
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     caller_paths = yield from callers(context, side=side)
     test_paths = (yield from callers(context, side="tests")) if paired else None
-    manifest = yield from blocking.call(partial(pyproject_loaded, cwd))
-    sources = yield from blocking.call(
-        partial(
-            readable_texts,
-            cwd,
-            paths=(*files, *caller_paths, *(test_paths or ())),
-        )
+    manifest = yield from (cwd >> pyproject_read)
+    sources = yield from (
+        cwd >> texts_read(paths=(*files, *caller_paths, *(test_paths or ())))
     )
     reach = unused.Reach(
         callers=caller_paths,
@@ -2659,12 +2643,11 @@ def checks(context: Context) -> std.effect.Steps[FrozenList[Check], Never]:
         if (yield from locked(context))
         else ImportEnvironment.ISOLATED
     )
-    declared = yield from blocking.call(
-        partial(declared_checks, context, environment=environment)
-    )
+    declared = yield from (context >> declared_checks(environment=environment))
     return declared
 
 
+@blocking.step
 def declared_checks(
     context: Context,
     *,

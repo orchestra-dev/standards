@@ -43,6 +43,7 @@ from checks.plan.declaration import (
     CheckOptions,
     Command,
     JobAllocation,
+    Launches,
     ProgramLookup,
     Rule,
     Toolchain,
@@ -1591,6 +1592,7 @@ def mutants_run(
     )
 
 
+@blocking.step
 def selected_mutants(
     context: Context,
     *,
@@ -1612,11 +1614,7 @@ def mutated(
     *,
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Never]:
-    match (
-        yield from blocking.call(
-            partial(selected_mutants, context, selected=selected)
-        )
-    ):
+    match (yield from (context >> selected_mutants(selected=selected))):
         case Verdict() as verdict:
             return verdict
         case options:
@@ -1992,6 +1990,7 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             options=CheckOptions(toolchain=Toolchain.PINNED),
+            launches=Launches.PINNED,
             shipped=FrozenList(lint_standards(context)),
         ),
         *(

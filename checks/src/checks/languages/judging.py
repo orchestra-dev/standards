@@ -4,6 +4,7 @@ from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
 import std.result
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -41,6 +42,9 @@ def readable(root: Path, *, path: PurePath) -> Result[str | None, Malformed]:
     return decoded_text(found.read_bytes(), path=path)
 
 
+text_read: Final = blocking.step(readable)
+
+
 def decoded_text(contents: bytes, *, path: PurePath) -> Result[str, Malformed]:
     unreadable = partial(unreadable_at, path=path)
     return utf8(contents).failing_as(unreadable)
@@ -74,6 +78,9 @@ def readable_texts[P: PurePath](
     return FrozenOrderedDict(
         (path, text) for path, text in entries if text is not None
     )
+
+
+texts_read: Final = blocking.step(readable_texts)
 
 
 def loaded_exceptions(text: str | None) -> Exceptions:
@@ -181,6 +188,9 @@ def judged(
             return verdict
         case outcome:
             return told(context, check=check, outcome=outcome)
+
+
+verdict_logged: Final = blocking.step(judged)
 
 
 def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:

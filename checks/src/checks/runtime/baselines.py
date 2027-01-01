@@ -388,10 +388,7 @@ def compared(trees: Trees, *, root: Path) -> Iterator[str]:
 def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
     candidate = file(tree, path=path)
     current = root / path
-    match result := (
-        current >> std.files.file_stat(follow_symlinks=False)
-        > run(core_limit=1)
-    ):
+    match result := (current >> std.files.link_stat > run(core_limit=1)):
         case Err(FileNotFoundError() | NotADirectoryError()):
             return candidate is None
         case Ok(info):

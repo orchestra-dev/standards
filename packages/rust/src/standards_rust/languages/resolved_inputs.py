@@ -18,7 +18,7 @@ from librarian.core.keys import Key
 from std import blocking, result
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Effect, Scope, settled
-from std.files import FileKind, file_kind, file_stat, read
+from std.files import FileKind, file_kind, link_stat, read
 from std.result import Err, Ok
 from std.schema import Malformed
 from std.stream import each
@@ -162,7 +162,7 @@ def package_directory(path: Path) -> std.effect.Steps[bool, OSError]:
 
 @std.effect.do
 def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
-    metadata = yield from (item >> file_stat(follow_symlinks=False))
+    metadata = yield from (item >> link_stat)
     if S_ISLNK(metadata.st_mode):
         error = OSError(str(item))
         yield from Err(error)

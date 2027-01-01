@@ -62,6 +62,7 @@ from checks.plan.declaration import (
     Command,
     Context,
     JobAllocation,
+    Launches,
     PerDefinition,
     ProgramLookup,
     Toolchain,
@@ -1036,6 +1037,7 @@ def format_check(context: Context) -> Check:
         ),
         tools=FrozenList(("OXFMT",)),
         options=CheckOptions(toolchain=Toolchain.PINNED),
+        launches=Launches.PINNED,
         fix=Whole(run=reformatted),
     )
 
@@ -1093,6 +1095,7 @@ def typed(context: Context) -> Steps[Verdict, Never]:
     )
 
 
+@blocking.step
 @catching(OSError)
 def oxlint_folder(context: Context, *, run: Path) -> Path:
     source = standard_folder(context)
@@ -1328,9 +1331,9 @@ def oxlinted(
     run = yield from temp_directory(prefix="run.", inside=tools).failing_as(
         unavailable_folder
     )
-    folder = yield from blocking.call(
-        partial(oxlint_folder, context, run=run)
-    ).failing_as(unavailable_folder)
+    folder = yield from (context >> oxlint_folder(run=run)).failing_as(
+        unavailable_folder
+    )
     oxlint = OxlintRun(context=context, tools=tools, run=folder, check=check)
     verdict = yield from judge(oxlint)
     return verdict
@@ -2612,6 +2615,7 @@ TYPES: Final = Check(
     units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
     options=CheckOptions(toolchain=Toolchain.PINNED),
+    launches=Launches.PINNED,
 )
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
@@ -2767,6 +2771,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             units=LINT,
             tools=LINT_TOOLS,
             options=CheckOptions(toolchain=Toolchain.PINNED),
+            launches=Launches.PINNED,
         ),
         *((TYPES,) if compiler.is_file() else ()),
         *(PACKAGE_CHECKS if manifest_path.is_file() else ()),
