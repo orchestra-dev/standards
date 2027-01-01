@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple, final
@@ -25,7 +24,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record
+from std.record import record, replace
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions

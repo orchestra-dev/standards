@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePath, PurePosixPath
 from typing import Final, Never, Protocol, final, override
@@ -8,7 +7,7 @@ lazy from pathlib import Path
 from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import settled
-from std.record import record, stateful
+from std.record import field, record, stateful
 from std.result import Ok
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from std.collections import OrderedSequence

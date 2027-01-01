@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -8,6 +7,7 @@ from pygit2.enums import ResetMode
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.worktrees import track
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 
 from checks.cli import commanded
 from checks.plan.declaration import Command

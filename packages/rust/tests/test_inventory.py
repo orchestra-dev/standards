@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -8,6 +7,7 @@ from standards_testkit.helpers import decode_json, ok
 from standards_testkit.shells import faked, printed, real
 from std import runtime, telemetry
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import replace
 from std.result import Ok
 
 from standards_rust.languages.inventory import Summary, inspected

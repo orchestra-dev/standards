@@ -1,5 +1,4 @@
 from ast import Attribute, ImportFrom, Load
-from dataclasses import replace
 from typing import Final
 lazy from ast import AST
 lazy from collections.abc import Iterator
@@ -7,6 +6,7 @@ lazy from collections.abc import Iterator
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
 from std.collections import FrozenOrderedDict
+from std.record import replace
 
 from standards_python.rules.catalog import THREAD_DISPATCH
 from standards_python.rules.data_index import reference

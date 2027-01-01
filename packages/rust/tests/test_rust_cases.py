@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from pathlib import Path
@@ -15,7 +14,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import record
+from std.record import record, replace
 
 
 @final

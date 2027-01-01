@@ -1,5 +1,4 @@
 from asyncio import Event, Queue, wait_for
-from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final, Never
@@ -16,6 +15,7 @@ from std.collections import (
 )
 from std.command import Exited
 from std.effect import Effect, Scope, Steps, do, effect, settled
+from std.record import replace
 from std.result import Err, Ok, value
 
 from checks.plan.declaration import (

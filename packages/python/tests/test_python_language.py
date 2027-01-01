@@ -1,4 +1,3 @@
-from dataclasses import field, replace
 from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
@@ -52,7 +51,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import field, record, replace
 from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping

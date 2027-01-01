@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -14,7 +13,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
+from std.record import record, replace
 lazy from checks.base.guidance import Guided
 lazy from checks.base.values import Outcome
 

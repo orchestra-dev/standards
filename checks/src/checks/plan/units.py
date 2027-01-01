@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, Never, Protocol, assert_never, final, override
@@ -21,7 +20,7 @@ from librarian.core.units import (
 )
 from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, stateful
+from std.record import field, record, stateful
 lazy from librarian.core.keys import Key
 lazy from librarian.core.probes import Scan
 lazy from librarian.core.tree import RepoPath

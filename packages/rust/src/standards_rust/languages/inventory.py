@@ -1,6 +1,5 @@
 import os
 import sys
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import final
@@ -20,7 +19,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Scope, Steps, Tracer, TracerPort, do
-from std.record import record
+from std.record import record, replace
 from std.schema import Malformed
 
 from standards_rust.languages.resolved import (

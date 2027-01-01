@@ -27,7 +27,6 @@ from ast import (
     compare,
     walk,
 )
-from dataclasses import replace
 from typing import Final
 lazy from ast import expr, pattern
 lazy from collections.abc import Iterator
@@ -41,6 +40,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.record import replace
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet

@@ -1,5 +1,4 @@
 from collections.abc import Iterable, Iterator
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from glob import escape
@@ -78,7 +77,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, collected
 from std.files import allocate_directory
-from std.record import record, stateful
+from std.record import record, replace, stateful
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 from std.stream import each

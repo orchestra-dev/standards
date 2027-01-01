@@ -16,7 +16,6 @@ from ast import (
     expr,
     walk,
 )
-from dataclasses import replace
 from typing import Final, final
 lazy from ast import Module, stmt
 lazy from collections.abc import Iterator
@@ -24,7 +23,7 @@ lazy from collections.abc import Iterator
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import stateful
+from std.record import replace, stateful
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import DEPENDENT_COMMANDS

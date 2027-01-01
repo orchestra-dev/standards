@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import PurePosixPath
@@ -18,7 +17,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import record, replace
 lazy from librarian.core.keys import Part
 lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys

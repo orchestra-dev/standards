@@ -1,4 +1,3 @@
-from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
@@ -6,7 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 from librarian.core import execution, outcomes, verification
 from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, stateful
+from std.record import field, record, replace, stateful
 lazy from librarian.core.keys import Key, Part
 lazy from std.collections import OrderedSequence
 

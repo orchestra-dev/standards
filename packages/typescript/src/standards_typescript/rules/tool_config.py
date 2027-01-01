@@ -1,5 +1,4 @@
 import re
-from dataclasses import field, replace
 from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePath, PurePosixPath
@@ -17,7 +16,7 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedMapping,
 )
-from std.record import record
+from std.record import field, record, replace
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.package_json import PackageManifest

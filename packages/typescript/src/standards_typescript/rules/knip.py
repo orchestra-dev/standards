@@ -1,4 +1,3 @@
-from dataclasses import field, replace
 from fnmatch import fnmatchcase
 from json import dumps
 from pathlib import PurePosixPath
@@ -49,7 +48,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import field, record, replace
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 

@@ -1,10 +1,9 @@
-from dataclasses import replace
 from pathlib import Path
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, replace
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.git_index import project_entries

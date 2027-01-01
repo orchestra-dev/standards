@@ -1,5 +1,4 @@
 from contextlib import contextmanager
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from os import pathsep
@@ -50,7 +49,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, Steps, do
 from std.files import temp_directory
-from std.record import record
+from std.record import record, replace
 from std.result import Ok, Result, raised, value
 from std.schema import Malformed
 

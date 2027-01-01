@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from json import dumps
 from os import environ
@@ -73,7 +72,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record, stateful
+from std.record import record, replace, stateful
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome

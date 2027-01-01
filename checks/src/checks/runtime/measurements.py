@@ -1,6 +1,5 @@
 from contextlib import suppress
 from contextvars import ContextVar
-from dataclasses import field, replace
 from functools import partial
 from json import dumps
 from pathlib import Path
@@ -12,7 +11,7 @@ lazy from collections.abc import Callable
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Failed, Span, Succeeded, effect
-from std.record import record, stateful
+from std.record import field, record, replace, stateful
 from std.result import Ok
 from std.runtime import NestedRunError, run
 from std.stream import streamed

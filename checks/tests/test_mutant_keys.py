@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 
 from librarian.core import units
@@ -25,6 +24,7 @@ from librarian.core.units import (
     Unit,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import replace
 
 from checks.base.mutation import KilledBy
 from checks.base.values import Finding

@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 from hypothesis import assume, given, strategies
 from librarian.core.units import Unit
 from librarian.core.verification import ScopeName
@@ -10,6 +8,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.record import replace
 
 from checks.base.values import Finding, Verdict
 from checks.plan.selection import credited

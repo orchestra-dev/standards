@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
@@ -18,7 +17,7 @@ from std.collections import (
     OrderedSet,
     tally,
 )
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from checks.base.markup import XmlElement

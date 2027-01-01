@@ -1,8 +1,8 @@
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from standards_testkit.shells import shell
+from std.record import replace
 
 from checks.cli import commanded
 from tests.skill_data import (

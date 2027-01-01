@@ -1,4 +1,3 @@
-from dataclasses import field
 from functools import partial
 from math import ceil, isfinite
 from pathlib import PurePath, PurePosixPath
@@ -14,7 +13,7 @@ from std.collections import (
     FrozenOrderedSet,
     grouped,
 )
-from std.record import record
+from std.record import field, record
 from std.schema import camel, keyed
 
 UNSCORED: Final = FrozenOrderedDict.of({

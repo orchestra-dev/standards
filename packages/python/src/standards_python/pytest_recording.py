@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from itertools import chain
 from os import environ
@@ -17,7 +16,7 @@ from librarian.shell.application import (
 from librarian.shell.interfaces.recorder import start_recording
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import stateful
+from std.record import replace, stateful
 from std.result import catching, raised
 from std.runtime import run
 lazy from librarian.core.recordings import CaseRecording, Recording, Unrecorded

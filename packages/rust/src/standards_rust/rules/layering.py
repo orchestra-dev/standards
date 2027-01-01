@@ -1,11 +1,10 @@
-from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, listing
 from std.collections import FrozenList, OrderedSequence
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 

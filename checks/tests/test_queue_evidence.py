@@ -1,4 +1,3 @@
-from dataclasses import replace
 from io import StringIO
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from librarian.shell.results import Results, outcomes_at
 from standards_testkit.helpers import GIT
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import raised
 
 from checks.cli import commanded

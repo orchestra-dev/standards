@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import StrEnum, auto
 from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
@@ -9,7 +8,7 @@ from checks.base.globs import Glob, InvalidGlob
 from checks.base.schema import FrozenJsonValue, Schema
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 

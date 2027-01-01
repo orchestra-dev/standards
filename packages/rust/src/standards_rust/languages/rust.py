@@ -1,5 +1,4 @@
 import os
-from dataclasses import replace
 from enum import Enum
 from functools import partial
 from importlib import resources
@@ -70,7 +69,7 @@ from std.collections import (
     grouped,
 )
 from std.files import allocate_directory
-from std.record import record
+from std.record import record, replace
 from std.result import Err, Ok, Result, Steps, catching, collected, do, raised
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions

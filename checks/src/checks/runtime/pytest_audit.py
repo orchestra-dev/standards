@@ -1,5 +1,4 @@
 from concurrent.futures import Future
-from dataclasses import field, replace
 from functools import partial
 from pathlib import Path
 from typing import Final, Never, final
@@ -8,7 +7,7 @@ from librarian.core.execution import audit_units
 from librarian.shell.pytest_audit import PytestRun
 from std.collections import FrozenList
 from std.effect import Steps, do
-from std.record import stateful
+from std.record import field, replace, stateful
 lazy from librarian.core.units import Unit
 lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys

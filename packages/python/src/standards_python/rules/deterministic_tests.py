@@ -8,7 +8,6 @@ from ast import (
     Module,
     walk,
 )
-from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Final
@@ -23,6 +22,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
+from std.record import replace
 from std.result import Ok
 lazy from checks.base.exceptions import RuleId
 

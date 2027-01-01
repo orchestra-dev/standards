@@ -1,4 +1,3 @@
-from dataclasses import asdict, replace
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
@@ -11,6 +10,7 @@ from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
 from std.codec import Json
 from std.collections import FrozenList
+from std.record import asdict, replace
 from std.result import Err
 lazy from std.collections import OrderedSequence
 

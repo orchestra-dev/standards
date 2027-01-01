@@ -1,5 +1,4 @@
 import re
-from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
@@ -8,6 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 import std.result
 from std.codec import Json, JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence

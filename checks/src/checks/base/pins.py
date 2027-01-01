@@ -1,8 +1,7 @@
-from dataclasses import field, fields
 from typing import Final, Literal, TypeIs, final
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import field, fields, record
 
 type PinName = Literal[
     "UV",

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import cache, partial, wraps
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, Protocol
@@ -31,6 +30,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, Scope
+from std.record import replace
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict

@@ -1,9 +1,8 @@
-from dataclasses import field
 from enum import Enum, auto
 from typing import Literal, final, override
 
 from std.collections import FrozenList
-from std.record import record, stateful
+from std.record import field, record, stateful
 
 type Kind = Literal["line", "block", "doc", "docstring"]
 

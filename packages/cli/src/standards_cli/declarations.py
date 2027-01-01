@@ -1,5 +1,4 @@
 from annotationlib import Format
-from dataclasses import MISSING, fields, is_dataclass
 from enum import Enum
 from itertools import pairwise
 from pathlib import Path
@@ -14,11 +13,11 @@ from typing import (
     get_type_hints,
 )
 lazy from collections.abc import Callable, Iterator
-lazy from dataclasses import Field
 
 from std.collections import FrozenList, FrozenOrderedDict, duplicates, tally
-from std.record import stateful
+from std.record import MISSING, fields, is_record, stateful
 lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.record import Field
 
 from standards_cli.schema import Flag, Flags, Help, Parameter, Positional, Tag
 lazy from standards_cli.schema import Style
@@ -290,7 +289,7 @@ def declared(
     parents: OrderedSequence[object],
 ) -> Argument | Child:
     hint = annotation(form)
-    if not any(is_dataclass(form) for form in variants(hint.form)):
+    if not any(is_record(form) for form in variants(hint.form)):
         return parameter(item.name, hint=hint, default=item.default)
     if hint.metadata or item.default is not MISSING:
         raise invalid(
@@ -322,7 +321,7 @@ def checked_fields(members: OrderedSequence[Field[object]]) -> None:
 
 def command(variant: object, *, parents: OrderedSequence[object]) -> Command:
     match variant:
-        case type(__dataclass_params__=object(frozen=True)) if is_dataclass(
+        case type(__dataclass_params__=object(frozen=True)) if is_record(
             variant
         ):
             pass

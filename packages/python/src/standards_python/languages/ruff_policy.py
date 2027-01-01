@@ -1,5 +1,4 @@
 from ast import Attribute, Call, Import, ImportFrom, Name, walk
-from dataclasses import replace
 from enum import Enum
 from itertools import islice
 from pathlib import Path, PurePosixPath
@@ -18,7 +17,7 @@ from std.collections import (
     FrozenOrderedSet,
     grouped,
 )
-from std.record import record, stateful
+from std.record import record, replace, stateful
 from std.result import Ok, catching
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context

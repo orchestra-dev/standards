@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import PurePosixPath
@@ -11,7 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import record, stateful
+from std.record import field, record, stateful
 lazy from std.collections import OrderedMapping
 lazy from std.effect import Effect
 lazy from std.schema import Malformed

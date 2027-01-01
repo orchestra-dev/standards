@@ -1,5 +1,4 @@
 import re
-from dataclasses import field, replace
 from functools import partial
 from itertools import chain
 from pathlib import PurePosixPath
@@ -15,7 +14,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import field, record, replace
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping

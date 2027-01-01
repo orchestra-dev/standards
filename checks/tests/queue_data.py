@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from os import environ
@@ -13,6 +12,7 @@ from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import PINNED, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.record import replace
 
 from checks.base.pins import PYTHON_TOOLS
 from checks.base.values import Reason, Skipped, Verdict

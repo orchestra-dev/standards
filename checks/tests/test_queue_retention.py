@@ -1,4 +1,3 @@
-from dataclasses import replace
 from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
@@ -24,6 +23,7 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import Exited
 from std.effect import settled
+from std.record import replace
 from std.result import Err, Ok, raised
 from std.runtime import TestClock, run
 lazy from std.collections import OrderedSequence

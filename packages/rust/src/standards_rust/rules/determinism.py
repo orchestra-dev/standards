@@ -1,4 +1,3 @@
-from dataclasses import replace
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -11,7 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record
+from std.record import record, replace
 from tree_sitter import Parser
 lazy from checks.base.comments import Source
 lazy from checks.base.sides import Side

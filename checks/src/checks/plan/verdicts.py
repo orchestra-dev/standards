@@ -1,8 +1,8 @@
-from dataclasses import replace
 from typing import Final, assert_never
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
+from std.record import replace
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 lazy from checks.base.values import Finding

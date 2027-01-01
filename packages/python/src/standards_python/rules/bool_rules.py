@@ -15,7 +15,6 @@ from ast import (
     Tuple,
     walk,
 )
-from dataclasses import replace
 from enum import Enum
 from typing import Final
 lazy from ast import expr
@@ -32,6 +31,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
+from std.record import replace
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 

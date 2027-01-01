@@ -1,5 +1,4 @@
 import re
-from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from re import DOTALL, Pattern
@@ -7,7 +6,7 @@ from typing import Final, Protocol, final, override
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record, stateful
+from std.record import field, record, stateful
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.base.exceptions import (

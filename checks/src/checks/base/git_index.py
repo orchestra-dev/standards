@@ -1,4 +1,3 @@
-from dataclasses import replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from typing import final
@@ -6,7 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import record, replace
 from std.result import Ok, Result
 
 

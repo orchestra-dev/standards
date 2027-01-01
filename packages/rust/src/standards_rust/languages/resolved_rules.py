@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
@@ -28,6 +27,7 @@ from std.collections import (
     grouped,
 )
 from std.effect import Scope, Steps, do
+from std.record import replace
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 

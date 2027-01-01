@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
@@ -16,7 +15,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 

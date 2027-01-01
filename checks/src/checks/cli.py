@@ -1,7 +1,6 @@
 import os
 import sys
 from contextlib import contextmanager
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
@@ -25,6 +24,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.record import replace
 from std.result import Err, Ok, Steps, catching, collected, do
 lazy from std.result import Result
 

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from functools import lru_cache, partial
 from itertools import starmap
@@ -31,7 +30,7 @@ from std.collections import (
 )
 from std.consumers import collect, fold
 from std.effect import catching, effect, settled
-from std.record import record, stateful
+from std.record import record, replace, stateful
 from std.result import Ok, Result, Steps, collected, do, raised, value
 from std.stream import streamed
 lazy from checks.base.git_index import Snapshot

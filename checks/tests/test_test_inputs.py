@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 from shutil import copytree
 from typing import Final, final
@@ -8,7 +7,7 @@ import pytest
 from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, replace
 lazy from std.collections import OrderedMapping
 
 from checks.plan.selection import Selection

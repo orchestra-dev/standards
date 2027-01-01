@@ -1,4 +1,3 @@
-from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -13,7 +12,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import stateful
+from std.record import field, stateful
 from std.result import Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.markup import XmlElement

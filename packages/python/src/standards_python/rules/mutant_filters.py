@@ -7,7 +7,6 @@ from ast import (
     stmt,
     unparse,
 )
-from dataclasses import replace
 from types import CodeType
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -22,7 +21,7 @@ from std.collections import (
     OrderedSet,
     tally,
 )
-from std.record import record
+from std.record import record, replace
 
 from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
 

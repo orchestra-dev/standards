@@ -1,4 +1,3 @@
-from dataclasses import field
 from functools import partial
 from itertools import count
 from os import pathsep
@@ -40,7 +39,7 @@ from std.collections import (
     OrderedMapping,
 )
 from std.effect import Effect
-from std.record import record, stateful
+from std.record import field, record, stateful
 from std.result import Err, Ok, Result
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context

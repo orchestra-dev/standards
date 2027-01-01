@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -15,7 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, stateful
+from std.record import record, replace, stateful
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 

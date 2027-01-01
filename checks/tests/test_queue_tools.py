@@ -1,8 +1,7 @@
-from dataclasses import replace
-
 import pytest
 from standards_testkit.helpers import PINS, ok
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import Err
 
 from checks.runtime.queue_tools.program import command

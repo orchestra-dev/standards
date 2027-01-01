@@ -1,5 +1,4 @@
 import re
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
@@ -11,6 +10,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.record import replace
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 

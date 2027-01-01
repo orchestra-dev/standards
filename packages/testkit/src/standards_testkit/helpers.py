@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from os import defpath, devnull
 from pathlib import PurePosixPath
@@ -26,6 +25,7 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedMapping,
 )
+from std.record import replace
 from std.result import Err, Ok, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import Manifests

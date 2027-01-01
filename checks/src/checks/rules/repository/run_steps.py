@@ -1,5 +1,4 @@
 import re
-from dataclasses import field
 from enum import Enum, auto
 from itertools import takewhile
 from pathlib import PurePosixPath
@@ -7,7 +6,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import field, record
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.base.schema import Schema

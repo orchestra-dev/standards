@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import PurePath, PurePosixPath
 from typing import Literal, final
 lazy from collections.abc import Iterable, Iterator
@@ -12,7 +11,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
+from std.record import record, replace
 lazy from checks.plan.declaration import Definition
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE

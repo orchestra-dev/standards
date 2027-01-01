@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 
 import pygit2
@@ -18,6 +17,7 @@ from standards_testkit.runner import (
     told,
 )
 from std.collections import FrozenList
+from std.record import replace
 
 from checks.runtime.runner import UNFETCHED, UNSTORED, Remote, synced
 from tests.runner_data import FAIL, PLAN

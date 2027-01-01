@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -15,6 +14,7 @@ from standards_testkit.shells import context
 from standards_testkit.worktrees import held, tracked, tracked_project, write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.record import replace
 from std.result import Ok, Result
 from std.schema import Malformed
 
