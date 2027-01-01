@@ -227,12 +227,18 @@ RUNTIME_RULES: Final = FrozenOrderedSet[str]((
     "IMM004",
     "IMM005",
     "IMM006",
+    "PLR0904",
     "PUR003",
+    "acquire-in-with",
+    "class-method-count",
+    "effects-are-collaborators",
     "immutable-constructors",
     "immutable-literals",
     "no-dataclass",
     "no-fromkeys",
+    "record-field-value-type",
     "records-come-from-std",
+    "test-shell-boundary",
     "variadic-tuple",
 ))
 PYPROJECT: Final[Schema[Pyproject]] = Schema(name="Pyproject")
