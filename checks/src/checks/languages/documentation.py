@@ -242,6 +242,7 @@ def budgeted(
     )
 
 
+@step
 @do
 def rewritten_file(
     path: PurePosixPath,
@@ -283,7 +284,7 @@ def generate(
     source = yield from documents(taken.root, scope=scope)
     body = source.generated.get(name, "")
     changed = yield from collected(
-        rewritten_file(path, text=text, name=name, body=body)
+        path >> rewritten_file(text=text, name=name, body=body)
         for path, text in source.texts.items()
     )
     files = FrozenOrderedDict(
