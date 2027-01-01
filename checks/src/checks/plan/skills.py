@@ -68,6 +68,35 @@ VERIFICATION: Final = (
     ),
     "",
 )
+PULL_REQUESTS: Final = (
+    "## Pull requests",
+    "",
+    (
+        "- Give each pull request one concern that is reviewed by itself. A"
+        " change that stands alone is one pull request, and changes that do"
+        " not build on each other are separate pull requests."
+    ),
+    (
+        "- When changes in one repository build on each other, open them as a"
+        " stack: one branch a layer with the foundation at the bottom, each"
+        " pull request based on the branch below it and the bottom one on the"
+        " default branch. Link them with `gh stack submit --auto`, or with"
+        " `POST /repos/{owner}/{repo}/stacks` and the pull request numbers"
+        " from the bottom up."
+    ),
+    (
+        "- Plan the layers before writing. Fix a layer on its own branch, then"
+        " run `gh stack rebase --upstack` and `gh stack push` so the layers"
+        " above carry the fix and the stack stays linear."
+    ),
+    (
+        "- Merge from the bottom up. Queueing a layer queues every layer below"
+        " it, and a layer the queue ejects takes the layers above it. A stack"
+        " cannot cross repositories, so order those changes by the pin each"
+        " repository takes."
+    ),
+    "",
+)
 ONLY_CORE: Final = "These rules apply only to core modules."
 SETTINGS_SAY: Final = (
     " A core module imports only core modules, the pure standard library"
@@ -397,6 +426,7 @@ def skill_text(skill: Skill) -> str:
         + (EXAMPLES_IN if next(examples(skill), None) is not None else ""),
         "",
         *(VERIFICATION if skill.language == REPOSITORY else ()),
+        *(PULL_REQUESTS if skill.language == REPOSITORY else ()),
         *(
             line
             for topic, members in skill.guidance.items()
