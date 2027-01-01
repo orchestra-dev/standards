@@ -2213,7 +2213,7 @@ def symbol_rules_judged(
 ) -> Steps[Outcome, Malformed]:
     manifest = yield from pyproject_loaded(context.project)
     root = context.project
-    exceptions = yield from exceptions_at(context.project)
+    exceptions = yield from declared_exceptions(context)
     sources = yield from readable_texts(context.project, paths=files)
     suites = yield from end_to_end_at(context)
     if suites.problems:
