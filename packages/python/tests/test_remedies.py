@@ -18,6 +18,7 @@ from standards_testkit import shells
 from standards_testkit.helpers import STANDARDS, ok
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import held, tracked, tracked_project, write
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -245,7 +246,7 @@ def assert_typed(
     )
     status = completed(checking)
     assert isinstance(status, int), status
-    findings = ok(python.type_report(given))
+    findings = ok(python.type_report(given) > runtime.run)
     assert not findings, "\n".join(
         conflict(found, producers=producers) for found in findings
     )
