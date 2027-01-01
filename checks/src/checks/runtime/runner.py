@@ -81,6 +81,7 @@ from checks.plan.declaration import (
     Command,
     Finished,
     JobAllocation,
+    Launch,
     Launches,
     PerDefinition,
     ProgramLookup,
@@ -417,13 +418,27 @@ SCRUBBED: Final = FrozenOrderedSet((
     "TMPDIR",
 ))
 
+CARRIED: Final = SCRUBBED | FrozenOrderedSet((
+    "LANG",
+    "LC_ALL",
+    "XDG_CACHE_HOME",
+    "XDG_DATA_HOME",
+    "UV_CACHE_DIR",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "NODE_EXTRA_CA_CERTS",
+))
+
 
 def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
     project: Path = session.run.project
     match check.recipe, check.launches, repository_root(session):
         case str() as recipe, _, Path() as root:
             found = repo_path(project / recipe, root=root)
-        case None, Launches.NONE, Path() as root:
+        case None, Launches.NONE | Launches.PINNED, Path() as root:
             found = repo_path(root / CHECKS_TOML, root=root)
         case _:
             found = None
@@ -713,6 +728,34 @@ def sealed(attempt: Attempt, *, check: Check) -> Attempt:
     return replace(attempt, context=replace(attempt.context, tools=tools))
 
 
+def narrowed(
+    invocation: Invocation,
+    /,
+    *,
+    run: Launch,
+    ambient: OrderedMapping[str, str],
+) -> Effect[Finished]:
+    own = FrozenOrderedDict(
+        (name, value)
+        for name, value in invocation.env.items()
+        if name in CARRIED or ambient.get(name) != value
+    )
+    return run(replace(invocation, env=own))
+
+
+def fixed(attempt: Attempt, *, check: Check) -> Attempt:
+    if check.launches is not Launches.PINNED:
+        return attempt
+    context = attempt.context
+    launch = partial(
+        narrowed,
+        run=context.tools.run,
+        ambient=context.environment,
+    )
+    tools = replace(context.tools, run=launch)
+    return replace(attempt, context=replace(context, tools=tools))
+
+
 def launch_checked(
     ran: FinishedRun,
     *,
@@ -765,7 +808,7 @@ def executed(
 ) -> FinishedRun:
     context = attempt.context
     match check.launches, check.run:
-        case (Launches.ANY, _) | (_, Command() | Verdict()):
+        case (Launches.ANY | Launches.PINNED, _) | (_, Command() | Verdict()):
             pass
         case _:
             ran = executed(
@@ -794,7 +837,11 @@ def executed(
         case Verdict() as verdict:
             return FinishedRun(verdict=verdict)
         case Whole(run=run):
-            ran = stepped(attempt=attempt, name=check.name, run=run)
+            ran = stepped(
+                attempt=fixed(attempt, check=check),
+                name=check.name,
+                run=run,
+            )
             return replace(
                 ran, verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes)
             )
