@@ -11,8 +11,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require a stack for a pull request based on another pull request's branch
+      - name: Require a stack once a pull request based on another pull request's branch is updated
         if: >-
+          github.event.action != 'opened' &&
           github.event.pull_request.base.ref != github.event.repository.default_branch &&
           github.event.pull_request.stack == null
         run: exit 2
