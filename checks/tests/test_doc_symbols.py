@@ -34,7 +34,7 @@ Use `demo.parse`, `src/demo.py`, `demo.py`, `demo.html`, `demo.pyw`, `uv run che
     })
     write(tmp_path, files=files)
     scope = scope_of(map(PurePosixPath, files), prefix=ROOT)
-    [found] = ok(link_texts(tmp_path, scope=scope)).references
+    [found] = ok(tmp_path >> link_texts(scope=scope) > runtime.run).references
     assert found.content == "demo.parse"
     assert ok(linked(tmp_path, scope=scope) > runtime.run).status == 0
 
@@ -148,6 +148,6 @@ def test_namespace_packages_can_own_qualified_definitions(
     })
     write(tmp_path, files=files)
     scope = scope_of(map(PurePosixPath, files), prefix=ROOT)
-    found, stale = ok(link_texts(tmp_path, scope=scope)).references
+    found, stale = ok(tmp_path >> link_texts(scope=scope) > runtime.run).references
     assert found.definition == "src/demo/nested/api.py:1:parse"
     assert stale.definition is None
