@@ -560,3 +560,43 @@ def test_a_check_that_launches_nothing_can_share_its_pass(
     assert summaries(capsys.readouterr().err) == FrozenList((
         "checks outcome-plan: .: 1 of 1 units reusable",
     ))
+
+
+def calm(_: Context) -> CheckWork:
+    return settled(Ok(Verdict(status=Passed())))
+
+
+CALM: Final = FrozenOrderedDict.of({
+    "python": partial(
+        loadable,
+        FakeLanguage(
+            declared=FrozenList((
+                Check(
+                    name="calm",
+                    run=Whole(run=calm),
+                    checkers=FrozenList(),
+                    launches=Launches.NONE,
+                ),
+            ))
+        ),
+    ),
+})
+
+
+def test_a_declared_check_runs_while_checks_toml_is_untracked(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _ = committed(project, files=FrozenOrderedDict.of({"a.py": "VALUE = 1\n"}))
+    write(project, files=FrozenOrderedDict.of({"checks.toml": ROOT_PART}))
+    given = shell(
+        project,
+        known=CALM,
+        environment=GIT | cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("run",)) == 0
+    assert [line.status for line in check_lines(capsys.readouterr().out)] == [
+        "passed"
+    ]
