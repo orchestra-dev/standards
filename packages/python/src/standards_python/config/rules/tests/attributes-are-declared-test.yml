@@ -1,10 +1,9 @@
 id: attributes-are-declared
 valid:
   - |
-    from dataclasses import replace
     from typing import final
 
-    from std.record import record
+    from std.record import record, replace
 
 
     @final

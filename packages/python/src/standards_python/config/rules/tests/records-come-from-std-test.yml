@@ -1,12 +1,20 @@
 id: records-come-from-std
 valid:
-  - "from std.record import field, record, replace"
   - |
-    from std.record import asdict, fields, is_record
+    from typing import final
+
+    from std.record import record, replace
 
 
-    def names(source: object) -> tuple[str, ...]:
-        return tuple(each.name for each in fields(source))
+    @final
+    @record
+    class Order:
+        total: int
+
+
+    def charged(order: Order, fee: int) -> Order:
+        return replace(order, total=order.total + fee)
+  - "from std.record import asdict, field, fields, is_record"
   - "from collections import OrderedDict"
   - "import collections.abc"
   - 'SOURCE = "from dataclasses import dataclass"'
