@@ -45,7 +45,7 @@ GUIDANCE: Final = (
     f" {EXCLUSIVE}"
     " Plain writes truncate in place. Keep parent creation and error handling explicit."
     ' For structured data use `write(Toml(Config), mode="replace")` or'
-    ' `write(Json(Config, preserve_type=False), mode="replace")` for untagged JSON.'
+    ' `write(Json(Config, tags=Tags.OMITTED), mode="replace")` for untagged JSON.'
     " Keep the existing serializer when exact bytes matter."
 )
 

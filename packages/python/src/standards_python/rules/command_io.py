@@ -51,12 +51,12 @@ STATUS: Final = (
 )
 LOGGED: Final = (
     'when std provides `checked`, set `output = ToFile(path=log, mode="append")`'
-    " and compose `executed(argv, stdout=output, stderr=MERGED, group=True) >> checked`"
+    " and compose `executed(argv, stdout=output, stderr=MERGED, stops=Stops.GROUP) >> checked`"
     " for CommandFailed on nonzero exit. Apply `.limited(seconds=seconds)` to the composed effect."
 )
 GROUP: Final = (
     "When your std pin supports POSIX process groups, return"
-    " `executed(argv, group=True).limited(seconds=seconds)` for a foreground"
+    " `executed(argv, stops=Stops.GROUP).limited(seconds=seconds)` for a foreground"
     " command. A deadline yields `TimedOut`. Cancellation sends SIGKILL to the"
     " owned group and reaps the direct child. Descendants that leave the group"
     f" may survive. For a shared log, {LOGGED}"
