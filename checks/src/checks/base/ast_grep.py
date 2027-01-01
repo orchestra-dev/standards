@@ -10,7 +10,7 @@ from std.collections import (
     OrderedSequence,
     tally,
 )
-from std.record import field, record, replace
+from std.record import amend, field, record, to
 from std.result import Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedCollection
@@ -341,7 +341,7 @@ def located(
 ) -> Steps[FrozenList[Match], Malformed]:
     matches = yield from parsed(report, records=records)
     return FrozenList(
-        replace(match, item=item_name(match, items=items))
+        amend(match, to(Match, item=item_name(match, items=items)))
         for match in at_threshold(matches)
     )
 

@@ -3,6 +3,11 @@ from pathlib import Path
 lazy from collections.abc import Iterable
 
 import pygit2
+from checks.base.modules import module_name
+from checks.base.values import Passed, Verdict
+from checks.languages.repository import repository_checks
+from checks.plan.declaration import Check, Checker, CheckWork
+from checks.plan.selection import Selection
 from standards_testkit.fakes import Told
 from standards_testkit.helpers import entry
 from standards_testkit.runner import (
@@ -21,17 +26,12 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import settled
-from std.record import replace
+from std.record import amend, replace, to
 from std.result import Ok
+lazy from checks.plan.declaration import Context
 
-from checks.base.modules import module_name
-from checks.base.values import Passed, Verdict
-from checks.languages.repository import repository_checks
-from checks.plan.declaration import Check, Checker, CheckWork
-from checks.plan.selection import Selection
 from tests.runner_data import reported_sync, unstaged
 from tests.web_fixtures import web_fixture
-lazy from checks.plan.declaration import Context
 
 
 def mode_run(
@@ -58,7 +58,7 @@ def documented_check(
         for check in repository_checks(context, policy=whole, scan=scan)
         if check.name == name
     )
-    return replace(found, checkers=FrozenList(checkers))
+    return amend(found, to(Check, checkers=FrozenList(checkers)))
 
 
 def docs_run(work: Path, *, project: Path) -> Told:
@@ -383,7 +383,7 @@ def mode(context: Context) -> Check:
         for check in repository_checks(context, policy=whole, scan=scan)
         if check.name == "mode"
     )
-    return replace(found, checkers=FrozenList())
+    return amend(found, to(Check, checkers=FrozenList()))
 
 
 def test_a_nested_parts_pass_cannot_cover_the_repository_root(

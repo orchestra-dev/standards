@@ -8,17 +8,17 @@ from checks.languages import skills
 from checks.languages.judging import exceptions_at
 from checks.plan.package import Package
 from checks.runtime.process import SUBPROCESSES
+from standards_python.languages.python import LANGUAGE
 from standards_testkit import shells
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import held, tracked, tracked_project, write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok, Result
 from std.schema import Malformed
 
-from standards_python.languages.python import LANGUAGE
 from tests.remedies import CHECKS
 
 PYPROJECT: Final = """\
@@ -51,7 +51,9 @@ def generated(tmp_path: Path) -> str:
         tmp_path,
         standards=str(tmp_path),
         loaders=FrozenOrderedDict.of({
-            "python": partial(loaded, replace(LANGUAGE, formatter=None)),
+            "python": partial(
+                loaded, amend(LANGUAGE, to(Package, formatter=None))
+            ),
         }),
         exceptions=exceptions,
         paths=FrozenList(),

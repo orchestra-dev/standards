@@ -6,6 +6,9 @@ lazy from collections.abc import Iterator
 
 import pygit2
 import pytest
+from checks.plan import receipts
+from checks.plan.queue import ResolutionError
+from checks.runtime.reconcile_outcomes import queue
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
@@ -23,15 +26,11 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import Exited
 from std.effect import settled
-from std.record import replace
+from std.record import amend, replace, to
 from std.result import Err, Ok, raised
 from std.runtime import TestClock, run
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect
-
-from checks.plan import receipts
-from checks.plan.queue import ResolutionError
-from checks.runtime.reconcile_outcomes import queue
 
 
 def answer(status: int, *, problem: bytes = b"") -> Exited:
@@ -242,18 +241,20 @@ VALID: Final = receipts.Evidence(
 
 
 def changed_receipts() -> FrozenList[Receipt]:
-    wrong_commit = replace(PROOF.checkout, commit="f" * 40)
-    wrong_tree = replace(PROOF.checkout, tree="a" * 40)
-    other_checks = replace(PROOF.coverage, executions=FrozenList(("e" * 64,)))
-    missing_binding = replace(PROOF.coverage, bindings=FrozenList())
+    wrong_commit = amend(PROOF.checkout, to(Checkout, commit="f" * 40))
+    wrong_tree = amend(PROOF.checkout, to(Checkout, tree="a" * 40))
+    other_checks = amend(
+        PROOF.coverage, to(Coverage, executions=FrozenList(("e" * 64,)))
+    )
+    missing_binding = amend(PROOF.coverage, to(Coverage, bindings=FrozenList()))
     return FrozenList((
-        replace(PROOF, checkout=wrong_commit),
-        replace(PROOF, checkout=wrong_tree),
-        replace(PROOF, run="github-90-2"),
-        replace(PROOF, run="github-91-1"),
-        replace(PROOF, coverage=Coverage()),
-        replace(PROOF, coverage=other_checks),
-        replace(PROOF, coverage=missing_binding),
+        amend(PROOF, to(Receipt, checkout=wrong_commit)),
+        amend(PROOF, to(Receipt, checkout=wrong_tree)),
+        amend(PROOF, to(Receipt, run="github-90-2")),
+        amend(PROOF, to(Receipt, run="github-91-1")),
+        amend(PROOF, to(Receipt, coverage=Coverage())),
+        amend(PROOF, to(Receipt, coverage=other_checks)),
+        amend(PROOF, to(Receipt, coverage=missing_binding)),
     ))
 
 
@@ -261,10 +262,12 @@ def rejected_evidence() -> Iterator[receipts.Evidence]:
     for receipt in changed_receipts():
         yield replace(VALID, receipt=receipt)
     yield replace(
-        VALID, passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED})
+        VALID,
+        passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED}),
     )
     yield replace(
-        VALID, passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS})
+        VALID,
+        passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS}),
     )
 
 
@@ -290,7 +293,7 @@ def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
 def test_retention_rejects_a_different_plan_even_with_the_same_fresh_checks() -> (
     None
 ):
-    coverage = replace(PROOF.coverage, bindings=FrozenList())
+    coverage = amend(PROOF.coverage, to(Coverage, bindings=FrozenList()))
     with pytest.raises(ResolutionError) as failure:
         _ = queue.accepted(
             canonical(VALID),
@@ -331,12 +334,15 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
     )
     repo = pygit2.Repository(project)
     tree = str(repo.head.peel(pygit2.Commit).tree_id)
-    expected = replace(
+    expected = amend(
         PROOF,
-        checkout=Checkout(commit=revision, tree=tree, index=tree),
+        to(
+            Receipt,
+            checkout=Checkout(commit=revision, tree=tree, index=tree),
+        ),
     )
     plan, verified = tmp_path / "main.json", tmp_path / "verified.json"
-    main = replace(PLAN, commit=revision)
+    main = amend(PLAN, to(OutcomePlan, commit=revision))
     audited = main.keys if proof is Evidence.PYTEST_READS else FrozenList[str]()
     write_plan(
         plan, verified=verified, main=main, expected=expected, audited=audited

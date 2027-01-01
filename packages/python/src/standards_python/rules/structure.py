@@ -43,7 +43,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 
@@ -412,7 +412,9 @@ def function_findings(
             cognitive_complexity(function),
         ),
     )
-    yield from (replace(finding, scope=qualifier) for finding in found)
+    yield from (
+        amend(finding, to(Finding, scope=qualifier)) for finding in found
+    )
 
 
 def findings(module: Module, *, symbols: OrderedSet[str]) -> Iterator[Finding]:

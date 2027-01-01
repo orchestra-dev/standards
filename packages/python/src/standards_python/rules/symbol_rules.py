@@ -15,7 +15,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok
 lazy from checks.base.values import Outcome
 lazy from librarian.core.python_bindings import SymbolFact
@@ -246,9 +246,14 @@ def file_findings(
     items = FrozenList(python_items(path, text=source.text))
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
-        yield replace(
+        yield amend(
             judged,
-            item=ast_grep.item_at_position(path, start=position, items=items),
+            to(
+                Finding,
+                item=ast_grep.item_at_position(
+                    path, start=position, items=items
+                ),
+            ),
         )
 
 

@@ -4,16 +4,6 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
-from librarian.core.keys import Key
-from librarian.core.verification import ScopeName
-from standards_testkit.fakes import Spy
-from standards_testkit.helpers import decode_json
-from std.codec import Json
-from std.collections import FrozenList
-from std.record import asdict, replace
-from std.result import Err
-lazy from std.collections import OrderedSequence
-
 from checks.base.values import Finding, Reason, Skipped
 from checks.plan.results import (
     CheckResult,
@@ -32,6 +22,15 @@ from checks.plan.stream import (
     check_line,
 )
 from checks.runtime.stream import emit
+from librarian.core.keys import Key
+from librarian.core.verification import ScopeName
+from standards_testkit.fakes import Spy
+from standards_testkit.helpers import decode_json
+from std.codec import Json
+from std.collections import FrozenList
+from std.record import amend, asdict, to
+from std.result import Err
+lazy from std.collections import OrderedSequence
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'
@@ -113,7 +112,9 @@ def test_the_origin_is_independent_of_the_key_and_decision(
         decision=Recorded(),
         findings=FrozenList(),
     )
-    expected = replace(check("recorded"), kind=origin, key=key, reason=None)
+    expected = amend(
+        check("recorded"), to(CheckLine, kind=origin, key=key, reason=None)
+    )
     line = check_line(result)
     assert line == expected
     assert decode_json(compact(line), schema=CheckLine) == expected
@@ -161,7 +162,9 @@ def test_the_record_field_marks_a_check_line() -> None:
 
 
 def test_a_check_stream_only_reports_the_log_location() -> None:
-    ran = replace(check("passed"), logged=Logged(log="/logs/lint.log"))
+    ran = amend(
+        check("passed"), to(CheckLine, logged=Logged(log="/logs/lint.log"))
+    )
     line = compact(ran)
     assert "seconds" not in line
     assert compact(decode_json(line, schema=CheckLine)) == line

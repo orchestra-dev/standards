@@ -22,7 +22,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok
 lazy from checks.base.exceptions import RuleId
 
@@ -203,9 +203,12 @@ def diagnostic(
     guide = next(
         guide for defined, guide in GUIDANCE.items() if defined == rule
     )
-    return replace(
+    return amend(
         guided_finding(node, rule=rule, message=message, guide=guide),
-        item=item_at(scope.names),
+        to(
+            Finding,
+            item=item_at(scope.names),
+        ),
     )
 
 

@@ -4,7 +4,7 @@ lazy from collections.abc import Iterable
 
 from std.codec import JsonValue, Recoverable, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 
 from checks.base.ast_grep import (
     Item,
@@ -347,7 +347,7 @@ def ast_grep_match(record: AstGrepRecord) -> Match:
     )
     match record.get("metaVariables"):
         case {"single": {"MACRO": {"text": str(macro)}}}:
-            return replace(match, macro=macro)
+            return amend(match, to(Match, macro=macro))
         case _:
             return match
 

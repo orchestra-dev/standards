@@ -4,7 +4,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
@@ -166,25 +166,28 @@ def run(
         *(step.line for step in unexcepted),
         *map(issue_line, stale(exceptions, errors=parsed, steps=steps)),
     ))
-    return replace(
+    return amend(
         summarized(lines),
-        findings=FrozenList((
-            *(
-                values.Finding(
-                    rule=rule_of(error),
-                    message=error.message,
-                    path=PurePosixPath(error.filepath),
-                    line=error.line,
-                )
-                for error in kept
-            ),
-            *(
-                values.Finding(
-                    rule=step.rule,
-                    message=step.line.removeprefix(f"{step.path}: "),
-                    path=step.path,
-                )
-                for step in unexcepted
-            ),
-        )),
+        to(
+            Outcome,
+            findings=FrozenList((
+                *(
+                    values.Finding(
+                        rule=rule_of(error),
+                        message=error.message,
+                        path=PurePosixPath(error.filepath),
+                        line=error.line,
+                    )
+                    for error in kept
+                ),
+                *(
+                    values.Finding(
+                        rule=step.rule,
+                        message=step.line.removeprefix(f"{step.path}: "),
+                        path=step.path,
+                    )
+                    for step in unexcepted
+                ),
+            )),
+        ),
     )

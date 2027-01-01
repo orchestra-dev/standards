@@ -23,7 +23,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 lazy from checks.plan.results import Status
 lazy from checks.plan.stream import CheckLine
 
@@ -551,7 +551,7 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
     assert_one_install(tmp_path)
     block_npm(tmp_path)
     _ = git(first, "update-ref", "-d", "refs/notes/checks")
-    warm = replace(shared, blocked=tmp_path).run(
+    warm = amend(shared, to(Fixtures, blocked=tmp_path)).run(
         first,
         "format",
         "types",

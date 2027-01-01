@@ -8,18 +8,20 @@ from standards_testkit.helpers import PINS, decode_json, ok
 from standards_testkit.recorded import encoded
 from standards_testkit.recordings import Recorder, decoded, record, stale
 from standards_testkit.shells import faked
+from standards_typescript.languages.typescript import OxlintItem, OxlintReport
 from std import runtime
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.record import replace
+from std.record import amend, replace, to
 from std.result import value
 
-from standards_typescript.languages.typescript import OxlintItem, OxlintReport
 from tests.cases import CASES, RECORDED
 from tests.record.program import COMMAND, OUTPUTS, PROJECTIONS, oxlint
 
 TARGET: Final = next(case for case in CASES if case.record == "bitwise")
-OTHER: Final = replace(TARGET, rule="lint/eslint/no-alert", record="alert")
+OTHER: Final = amend(
+    TARGET, to(Case, rule="lint/eslint/no-alert", record="alert")
+)
 
 
 def test_each_typescript_recording_names_the_pinned_tool_versions() -> None:

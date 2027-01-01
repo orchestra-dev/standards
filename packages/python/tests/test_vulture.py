@@ -7,17 +7,6 @@ import pytest
 from checks.base import values
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Outcome
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import dotted, entry, lines, load
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import replace
-lazy from checks.base.sides import Side
-
 from standards_python.languages import unused
 from standards_python.rules.vulture import (
     Finding,
@@ -31,6 +20,16 @@ from standards_python.rules.vulture import (
     swept_outcome,
     vulture_texts,
 )
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import dotted, entry, lines, load
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, to
+lazy from checks.base.sides import Side
 
 
 def swept(
@@ -662,7 +661,7 @@ def test_a_vulture_line_parses_into_a_finding(
     texts: OrderedMapping[PurePosixPath, str],
     found: Finding,
 ) -> None:
-    assert finding_of(line, texts=texts) == replace(found, line=line)
+    assert finding_of(line, texts=texts) == amend(found, to(Finding, line=line))
 
 
 def test_pytest_runs_no_variable() -> None:

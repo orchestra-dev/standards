@@ -30,7 +30,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, Scope
-from std.record import replace
+from std.record import amend, replace, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
@@ -117,7 +117,7 @@ def declared_exceptions(context: Context) -> Steps[Exceptions, Malformed]:
     declared = yield from pyproject_loaded(context.project)
     role = yield from project_role(context, part=declared)
     exceptions = yield from exceptions_at(context.project)
-    return replace(exceptions, skipped=skipped_rules(role))
+    return amend(exceptions, to(Exceptions, skipped=skipped_rules(role)))
 
 
 @do

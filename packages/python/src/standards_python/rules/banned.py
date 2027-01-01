@@ -13,7 +13,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 lazy from checks.base.guidance import Guided
 lazy from checks.base.values import Outcome
 
@@ -239,7 +239,7 @@ def run(
             }
         )
     )
-    owned = replace(exceptions, entries=entries)
+    owned = amend(exceptions, to(Exceptions, entries=entries))
     return concluded(
         RULES,
         found=FrozenList(

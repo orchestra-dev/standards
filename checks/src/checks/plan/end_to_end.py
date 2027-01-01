@@ -4,7 +4,7 @@ from typing import Final, final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
@@ -104,13 +104,16 @@ def within(loaded: EndToEnd, *, prefix: str) -> Iterator[EndToEndSuite]:
 
 
 def over_cap(run: Match, *, runs: int) -> Match:
-    return replace(
+    return amend(
         run,
-        message=(
-            f"this end-to-end suite starts the whole program {runs} times,"
-            f" past the cap of {E2E_RUNS} for an `[[e2e]]` suite; fix: test"
-            " the rules in process, through their functions or the case"
-            f" runner, and keep at most {E2E_RUNS} runs that test the wiring"
+        to(
+            Match,
+            message=(
+                f"this end-to-end suite starts the whole program {runs} times,"
+                f" past the cap of {E2E_RUNS} for an `[[e2e]]` suite; fix: test"
+                " the rules in process, through their functions or the case"
+                f" runner, and keep at most {E2E_RUNS} runs that test the wiring"
+            ),
         ),
     )
 

@@ -60,19 +60,6 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
-from std import runtime
-from std.codec import JsonValue
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import field, record, replace
-from std.result import Err, Ok, raised
-from std.schema import Malformed
-lazy from checks.plan.declaration import Check
-
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -90,6 +77,19 @@ from standards_typescript.languages.typescript import (
     tools_folder,
     vitest_verdict,
 )
+from std import runtime
+from std.codec import JsonValue
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, field, record, replace, to
+from std.result import Err, Ok, raised
+from std.schema import Malformed
+lazy from checks.plan.declaration import Check
+
 from tests.web_fixtures import web_fixture
 
 ORDER: Final = (
@@ -792,7 +792,7 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
         STANDARDS / "packages/typescript/src/standards_typescript/config",
         runner,
     )
-    own = replace(defaults, logs=tools.parent / "logs")
+    own = amend(defaults, to(Context, logs=tools.parent / "logs"))
     assert ran(own, "exceptions", FrozenList()) == Verdict(status=Passed())
     assert not calls(tools)
 
@@ -809,7 +809,9 @@ def test_the_standards_own_check_leaves_out_their_parts(tmp_path: Path) -> None:
             ),
         }),
     )
-    own = replace(context(config, logs=tmp_path), snapshot=worktree(project))
+    own = amend(
+        context(config, logs=tmp_path), to(Context, snapshot=worktree(project))
+    )
     paths = FrozenList(project_paths(own))
     assert paths == (PurePosixPath("tsconfig.base.json"),)
     assert not any(PurePosixPath("fixtures") in path.parents for path in paths)

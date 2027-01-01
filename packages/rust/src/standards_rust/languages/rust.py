@@ -69,7 +69,7 @@ from std.collections import (
     grouped,
 )
 from std.files import allocate_directory
-from std.record import record, replace
+from std.record import amend, record, replace, to
 from std.result import Err, Ok, Result, Steps, catching, collected, do, raised
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -877,7 +877,7 @@ def clippy_reports(
     packages: OrderedSequence[standards_rust.rules.cargo.Package],
     root: PurePosixPath,
 ) -> std.effect.Steps[FrozenList[ClippyReport], Malformed]:
-    workspace_context = replace(context, project=Path(root))
+    workspace_context = amend(context, to(Context, project=Path(root)))
     batches = yield from clippy_batches(
         workspace_context, scope=scope, packages=packages
     )
@@ -1135,15 +1135,18 @@ def cored_outcome(
     )
     match checked.status:
         case Passed() if not stopped:
-            return replace(checked, unrun=unrun)
+            return amend(checked, to(Verdict, unrun=unrun))
         case _:
-            return replace(
+            return amend(
                 checked,
-                status=Failed(),
-                passed=FrozenOrderedSet(
-                    name for name in selected if name in verified
+                to(
+                    Verdict,
+                    status=Failed(),
+                    passed=FrozenOrderedSet(
+                        name for name in selected if name in verified
+                    ),
+                    unrun=unrun,
                 ),
-                unrun=unrun,
             )
 
 
@@ -1882,43 +1885,49 @@ def rule_scans(context: Context) -> FrozenList[scanning.Scan] | Verdict:
 
 def keyed_rules(check: Check, *, context: Context) -> Check:
     if check.name == "exceptions":
-        return replace(
+        return amend(
             check,
-            shipped=check.shipped
-            + FrozenList(
-                (HOME / "rules" / name).as_posix()
-                for name in (
-                    "drift.py",
-                    "serde.py",
-                    "serde_labels.py",
-                    "serde_paths.py",
-                )
+            to(
+                Check,
+                shipped=check.shipped
+                + FrozenList(
+                    (HOME / "rules" / name).as_posix()
+                    for name in (
+                        "drift.py",
+                        "serde.py",
+                        "serde_labels.py",
+                        "serde_paths.py",
+                    )
+                ),
             ),
         )
     if check.name != "rules":
         return check
     shared_package = resources.files("checks")
     shared = Path(str(shared_package))
-    keyed = replace(
+    keyed = amend(
         check,
-        shipped=check.shipped
-        + FrozenList(
-            path.as_posix()
-            for path in (
-                shared / "base/ast_grep.py",
-                shared / "base/sides.py",
-                shared / "languages/checkout.py",
-                shared / "languages/judging.py",
-                shared / "languages/rule_files.py",
-                shared / "languages/scanning.py",
-                shared / "languages/tools.py",
-                shared / "runtime/payloads.py",
-                HOME / "languages/rust.py",
-                HOME / "rules/catalog.py",
-                HOME / "rules/serde.py",
-                HOME / "rules/serde_paths.py",
-                HOME / "rules/sources.py",
-            )
+        to(
+            Check,
+            shipped=check.shipped
+            + FrozenList(
+                path.as_posix()
+                for path in (
+                    shared / "base/ast_grep.py",
+                    shared / "base/sides.py",
+                    shared / "languages/checkout.py",
+                    shared / "languages/judging.py",
+                    shared / "languages/rule_files.py",
+                    shared / "languages/scanning.py",
+                    shared / "languages/tools.py",
+                    shared / "runtime/payloads.py",
+                    HOME / "languages/rust.py",
+                    HOME / "rules/catalog.py",
+                    HOME / "rules/serde.py",
+                    HOME / "rules/serde_paths.py",
+                    HOME / "rules/sources.py",
+                )
+            ),
         ),
     )
     if existing(context, names=(MANIFEST.as_posix(),)) is None:
@@ -2084,7 +2093,9 @@ def cargo_check(
     configured: OrderedSequence[str],
 ) -> Check:
     return (
-        replace(check, shipped=FrozenList((*check.shipped, *configured)))
+        amend(
+            check, to(Check, shipped=FrozenList((*check.shipped, *configured)))
+        )
         if check.name in names
         else check
     )
@@ -2119,7 +2130,7 @@ def taught(_standards: str) -> Teaching:
         fragment=CARGO_FRAGMENT,
         clippy=CLIPPY_STANDARD,
     )
-    return replace(found, guided=GUIDED)
+    return amend(found, to(Teaching, guided=GUIDED))
 
 
 @std.effect.do

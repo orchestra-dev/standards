@@ -16,7 +16,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Effect, settled
-from std.record import replace
+from std.record import amend, replace, to
 from std.result import Err, Ok, Result
 lazy from std.schema import Malformed
 
@@ -48,13 +48,18 @@ def supported(
         return check
     match setup:
         case Err(error):
-            return replace(
+            return amend(
                 check,
-                run=Verdict(status=Failed(reason=Reason(text=error.message))),
+                to(
+                    Check,
+                    run=Verdict(
+                        status=Failed(reason=Reason(text=error.message))
+                    ),
+                ),
             )
         case _:
             support = FrozenOrderedSet((PurePosixPath(config), *setup.value))
-    return replace(check, units=replace(check.units, support=support))
+    return amend(check, to(Check, units=replace(check.units, support=support)))
 
 
 def keyed(
@@ -64,9 +69,15 @@ def keyed(
     config: str,
 ) -> Iterator[Check]:
     return (
-        replace(
+        amend(
             check,
-            shipped=FrozenList((*check.shipped, (project / config).as_posix())),
+            to(
+                Check,
+                shipped=FrozenList((
+                    *check.shipped,
+                    (project / config).as_posix(),
+                )),
+            ),
         )
         if check.name == RULES and config
         else check

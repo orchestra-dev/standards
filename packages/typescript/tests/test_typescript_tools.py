@@ -22,12 +22,6 @@ from standards_testkit.helpers import (
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls
 from standards_testkit.worktrees import write
-from std import runtime
-from std.codec import JsonValue
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, replace
-from std.result import raised
-
 from standards_typescript.languages.typescript import (
     HOME,
     LOCK,
@@ -42,6 +36,11 @@ from standards_typescript.languages.typescript import (
     unlocked,
 )
 from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
+from std import runtime
+from std.codec import JsonValue
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import amend, record, replace, to
+from std.result import raised
 
 OXFMT: Final = PINS.OXFMT
 KNIP: Final = PINS.KNIP
@@ -75,7 +74,7 @@ class Npm:
             tools=tools,
             environment=FrozenOrderedDict.of({"XDG_CACHE_HOME": str(cache)}),
         )
-        return replace(found, standards=home)
+        return amend(found, to(Context, standards=home))
 
 
 def real_lock() -> Lock:

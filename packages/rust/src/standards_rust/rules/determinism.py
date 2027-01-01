@@ -10,7 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 from tree_sitter import Parser
 lazy from checks.base.comments import Source
 lazy from checks.base.sides import Side
@@ -333,22 +333,25 @@ def syntax_findings(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
 
 def node_scope(node: SyntaxNode, enclosing: Scope) -> Scope:
     entered = (
-        replace(enclosing, side="tests")
+        amend(enclosing, to(Scope, side="tests"))
         if enclosing.side == "sources" and in_test(node)
         else enclosing
     )
     if node.type not in SCOPES:
         return entered
-    return replace(
+    return amend(
         entered,
-        bindings=scope_bindings(node, entered.bindings),
-        side="tests"
-        if any(
-            is_test_only(child)
-            for child in node.named_children
-            if child.type == "inner_attribute_item"
-        )
-        else entered.side,
+        to(
+            Scope,
+            bindings=scope_bindings(node, entered.bindings),
+            side="tests"
+            if any(
+                is_test_only(child)
+                for child in node.named_children
+                if child.type == "inner_attribute_item"
+            )
+            else entered.side,
+        ),
     )
 
 
@@ -428,7 +431,7 @@ def checked_strategies(tree: SyntaxNode, scope: Scope) -> Iterator[Issue]:
 
 def checked_text(text: str, scope: Scope, *, row: int) -> Iterator[Issue]:
     root = Parser(RUST).parse(text.encode()).root_node
-    active = replace(scope, side="tests", offset=scope.offset + row)
+    active = amend(scope, to(Scope, side="tests", offset=scope.offset + row))
     yield from checked_syntax(root, active)
 
 

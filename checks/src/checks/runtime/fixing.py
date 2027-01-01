@@ -3,7 +3,7 @@ from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, replace
+from std.record import amend, record, replace, to
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.git_index import project_entries
@@ -58,9 +58,12 @@ def refixed(
     earlier: Fixed,
 ) -> Fixed:
     later = fixed(context=context, check=check)
-    return replace(
+    return amend(
         later,
-        changed=earlier.changed | later.changed,
+        to(
+            Fixed,
+            changed=earlier.changed | later.changed,
+        ),
     )
 
 

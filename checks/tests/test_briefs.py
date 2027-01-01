@@ -1,17 +1,18 @@
 from pathlib import Path
 
 import pytest
-from standards_testkit.helpers import ok
-from standards_testkit.shells import faked, shell
-from std.collections import FrozenList
-from std.record import replace
-from std.result import Err
-from std.runtime import run
-lazy from std.collections import OrderedSequence
-
 from checks.plan.briefs import IssueId, Section, rendered
 from checks.plan.declaration import Finished
 from checks.runtime.briefs import deliver, prepare
+from standards_testkit.helpers import ok
+from standards_testkit.shells import faked, shell
+from std.collections import FrozenList
+from std.record import amend, replace, to
+from std.result import Err
+from std.runtime import run
+lazy from checks.plan.declaration import Invocation
+lazy from std.collections import OrderedSequence
+
 from tests.brief_data import (
     ACCEPTANCE,
     DONE,
@@ -21,7 +22,6 @@ from tests.brief_data import (
     TICKET,
     payload,
 )
-lazy from checks.plan.declaration import Invocation
 
 
 def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
@@ -49,8 +49,8 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
         (DONE,),
         (GOAL,),
         (DONE, GOAL, GOAL),
-        (DONE, replace(GOAL, text=" ")),
-        (GOAL, replace(DONE, text="\t")),
+        (DONE, amend(GOAL, to(Section, text=" "))),
+        (GOAL, amend(DONE, to(Section, text="\t"))),
     )),
 )
 def test_one_nonempty_target_and_acceptance_are_required(

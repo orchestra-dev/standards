@@ -14,16 +14,15 @@ from librarian.core.hermetic import (
 )
 from librarian.core.verification import ScopeName
 from librarian.shell.application import Librarian
+from standards_python.languages.mutmut_recording import recorded_coverage
 from standards_testkit.helpers import GIT, ok
 from standards_testkit.runner import write
 from standards_testkit.shells import context, declared
 from standards_testkit.verdicts import ran
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace
+from std.record import amend, to
 from std.runtime import run
 lazy from checks.plan.declaration import Context
-
-from standards_python.languages.mutmut_recording import recorded_coverage
 
 
 def recording_project(project: Path) -> pygit2.Repository:
@@ -154,11 +153,14 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
     })
     logs = tmp_path / "logs"
     logs.mkdir()
-    begun = replace(
+    begun = amend(
         context(
             project, environment=environment, tools=SUBPROCESSES, logs=logs
         ),
-        test_tree=lease,
+        to(
+            Context,
+            test_tree=lease,
+        ),
     )
     assert_requested_tests(begun)
     candidates = (

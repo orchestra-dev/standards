@@ -48,7 +48,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import field, record, replace
+from std.record import amend, field, record, to
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
@@ -626,7 +626,7 @@ def run(
     match configured := configure(setup.mode)(
         texts,
         exceptions=(
-            replace(exceptions, entries=FrozenList())
+            amend(exceptions, to(Exceptions, entries=FrozenList()))
             if purpose is ConfigPurpose.AUDIT
             else exceptions
         ),

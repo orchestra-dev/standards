@@ -29,7 +29,7 @@ from std.collections import (
 )
 from std.effect import Scope, Steps, do
 from std.files import temp_directory
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Ok
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context, OutputStreams
@@ -130,10 +130,13 @@ class PythonTree:
                 streams=streams,
             )
         )
-        return replace(
+        return amend(
             done,
-            stdout=self.reported(done.stdout),
-            stderr=self.reported(done.stderr),
+            to(
+                Finished,
+                stdout=self.reported(done.stdout),
+                stderr=self.reported(done.stderr),
+            ),
         )
 
     @do
@@ -200,7 +203,7 @@ def with_plugin_dependencies(
     )
     package = str(files("std"))
     yield from link_directory(folder / "std", source=Path(package))
-    return replace(tree, dependencies=FrozenList((folder,)))
+    return amend(tree, to(PythonTree, dependencies=FrozenList((folder,))))
 
 
 def uses_testkit(project: Path) -> bool:
@@ -352,7 +355,10 @@ def with_fixture_tools(
         if "RUST" in tools
         else search_path
     )
-    return replace(tree, run=replace(tree.run, environment=supplied))
+    return amend(
+        tree,
+        to(PythonTree, run=amend(tree.run, to(TreeRun, environment=supplied))),
+    )
 
 
 @do
@@ -366,7 +372,7 @@ def outside_git(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
     environment = tree.environment | FrozenOrderedDict.of({
         "TMPDIR": str(scratch)
     })
-    return replace(tree, environment=environment)
+    return amend(tree, to(TreeRun, environment=environment))
 
 
 @do
@@ -377,7 +383,7 @@ def with_hypothesis_storage(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
     environment = tree.environment | FrozenOrderedDict.of({
         "STANDARDS_HYPOTHESIS_HOME": str(scratch)
     })
-    return replace(tree, environment=environment)
+    return amend(tree, to(TreeRun, environment=environment))
 
 
 @do

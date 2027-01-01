@@ -78,7 +78,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, collected
 from std.files import allocate_directory
-from std.record import record, replace, stateful
+from std.record import amend, record, replace, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 from std.stream import each
@@ -1130,7 +1130,10 @@ def pytested(
     log = log_of(context, name=check)
     if context.audit_pytest is not None:
         tools = replace(context.tools, run=context.audit_pytest)
-        auditing = replace(tree, context=replace(context, tools=tools))
+        auditing = amend(
+            tree,
+            to(PythonTree, context=amend(context, to(Context, tools=tools))),
+        )
         done = yield from auditing.pytest(flags, log=log)
         status = done.status
     elif (yield from recorder(tree)) == 0:
@@ -1186,15 +1189,18 @@ def pytest_verdict(
 
 
 def unrun_of(ran: Verdict, *, missing: OrderedSequence[str]) -> Verdict:
-    return replace(
+    return amend(
         ran,
-        unrun=FrozenOrderedDict((
-            *ran.unrun.items(),
-            *(
-                (test, Reason(text=f"pytest collects no test {test}"))
-                for test in missing
-            ),
-        )),
+        to(
+            Verdict,
+            unrun=FrozenOrderedDict((
+                *ran.unrun.items(),
+                *(
+                    (test, Reason(text=f"pytest collects no test {test}"))
+                    for test in missing
+                ),
+            )),
+        ),
     )
 
 
@@ -1331,10 +1337,13 @@ def mutation_verdict(
     )
     passed = FrozenOrderedSet(passing_functions(scores))
     owned = FrozenOrderedDict(function_findings(scores))
-    return replace(
+    return amend(
         verdict,
-        passed=passed,
-        owned=owned,
+        to(
+            Verdict,
+            passed=passed,
+            owned=owned,
+        ),
     )
 
 
@@ -1614,7 +1623,7 @@ def types_filtered(
     if not sources:
         return None
     check_types = type_checked(
-        replace(context, project=tree.project),
+        amend(context, to(Context, project=tree.project)),
         check="mutation",
         prefix="mutants-",
         files=FrozenList(
@@ -1679,7 +1688,10 @@ def ready_mutations(
             witness = yield from recorded_coverage(
                 tree.context, work.candidates
             )
-            return replace(work, plan=replace(work.plan, recorded=witness))
+            return amend(
+                work,
+                to(MutationWork, plan=replace(work.plan, recorded=witness)),
+            )
         case outcome:
             return outcome
 
@@ -1903,13 +1915,16 @@ def score_mutants(
     verdict = yield from blocking.call(
         partial(mutation_verdict, context, scores=scores)
     )
-    return replace(
+    return amend(
         verdict,
-        duration_by_scope=durations,
-        unrun=FrozenOrderedDict(
-            (each.definition.scope, Reason(text=unfinished.text()))
-            for each in scores
-            if (unfinished := next(each.unjudged(), None)) is not None
+        to(
+            Verdict,
+            duration_by_scope=durations,
+            unrun=FrozenOrderedDict(
+                (each.definition.scope, Reason(text=unfinished.text()))
+                for each in scores
+                if (unfinished := next(each.unjudged(), None)) is not None
+            ),
         ),
     )
 
@@ -2125,22 +2140,28 @@ def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
         case _:
             return check
     shadowed = FrozenList(hook_bases.shadowed(files))
-    selected = replace(
+    selected = amend(
         rule_grain,
-        arguments=FrozenOrderedDict(
-            (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
+        to(
+            PerRule,
+            arguments=FrozenOrderedDict(
+                (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
+            ),
+            rules=partial(python_rule_paths, shipped=rule_grain.rules),
         ),
-        rules=partial(python_rule_paths, shipped=rule_grain.rules),
     )
     adjusted = replace(
         check.units,
         grain=selected,
         config=FrozenList((*check.units.config, units.LOCK)),
     )
-    return replace(
+    return amend(
         check,
-        units=adjusted,
-        fix=Whole(run=partial(rules_rewritten, files=files)),
+        to(
+            Check,
+            units=adjusted,
+            fix=Whole(run=partial(rules_rewritten, files=files)),
+        ),
     )
 
 

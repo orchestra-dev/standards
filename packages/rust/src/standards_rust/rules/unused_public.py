@@ -24,7 +24,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -633,5 +633,5 @@ def stopped(
 
 def settled(checked: Verdict, *, statuses: OrderedMapping[str, int]) -> Verdict:
     if any(statuses.values()):
-        return replace(UNINDEXED, findings=checked.findings)
+        return amend(UNINDEXED, to(Verdict, findings=checked.findings))
     return checked

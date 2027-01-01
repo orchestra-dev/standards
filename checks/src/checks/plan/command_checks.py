@@ -14,7 +14,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import field, record, replace
+from std.record import amend, field, record, to
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
@@ -409,12 +409,15 @@ def invocation(
     *,
     case: CommandCheck,
 ) -> CommandCheck:
-    return replace(
+    return amend(
         shared,
-        name=f"{shared.name}.{case.name}",
-        command=shared.command + case.command,
-        paths=case_paths(shared, case=case),
-        reads=shared.reads + case.reads,
+        to(
+            CommandCheck,
+            name=f"{shared.name}.{case.name}",
+            command=shared.command + case.command,
+            paths=case_paths(shared, case=case),
+            reads=shared.reads + case.reads,
+        ),
     )
 
 

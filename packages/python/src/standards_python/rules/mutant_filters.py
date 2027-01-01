@@ -21,7 +21,7 @@ from std.collections import (
     OrderedSet,
     tally,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 
 from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
 
@@ -182,7 +182,9 @@ def killed_by_types(
     counts = tally(complaints)
 
     def surplus(complaint: Complaint, *, count: int) -> bool:
-        original = replace(complaint, function=original_of(complaint.function))
+        original = amend(
+            complaint, to(Complaint, function=original_of(complaint.function))
+        )
         return count > counts.get(original, 0)
 
     return FrozenOrderedSet(

@@ -14,7 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, replace, to
 from std.result import Ok, Result
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
@@ -48,7 +48,7 @@ def requirement(text: str) -> str:
 
 def sourced(pyproject: Pyproject) -> Iterator[UvSource]:
     for entry in pyproject.tools.uv_sources:
-        yield replace(entry, name=distribution(entry.name))
+        yield amend(entry, to(UvSource, name=distribution(entry.name)))
 
 
 def inherited(
@@ -60,14 +60,16 @@ def inherited(
     own = FrozenList(sourced(member))
     names = FrozenOrderedSet(entry.name for entry in own)
     shared = FrozenList(
-        replace(entry, path=folder / entry.path)
+        amend(entry, to(UvSource, path=folder / entry.path))
         if entry.path is not None
         else entry
         for entry in sourced(root)
         if entry.name not in names
     )
     merged = FrozenList((*own, *shared))
-    return replace(member, tools=replace(member.tools, uv_sources=merged))
+    return amend(
+        member, to(Pyproject, tools=replace(member.tools, uv_sources=merged))
+    )
 
 
 def dependency_roots(

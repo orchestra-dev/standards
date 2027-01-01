@@ -4,17 +4,6 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
-from standards_testkit.helpers import NO_REPOSITORY, decode_json, ok
-from std.codec import Json
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-)
-from std.record import replace
-from std.result import Err, Ok
-lazy from std.collections import OrderedSet
-
 from checks.base.git_index import (
     Entry,
     GitFailure,
@@ -31,6 +20,17 @@ from checks.runtime.git import (
     tracks_modes,
     untracked,
 )
+from standards_testkit.helpers import NO_REPOSITORY, decode_json, ok
+from std.codec import Json
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+)
+from std.record import amend, to
+from std.result import Err, Ok
+lazy from std.collections import OrderedSet
+
 from tests.snapshot_data import (
     DATA,
     FOLDERS,
@@ -68,7 +68,7 @@ def oracle() -> GitEvidence:
 
 
 def test_snapshot_recordings_require_a_git_version(oracle: GitEvidence) -> None:
-    empty = replace(oracle, version=" ")
+    empty = amend(oracle, to(GitEvidence, version=" "))
     codec = Json(GitEvidence)
     text = ok(codec.render(empty))
     assert isinstance(codec.parse(text), Err)
@@ -392,8 +392,10 @@ def test_tracked_keeps_the_worktree_entries_the_index_holds() -> None:
         root=Path("/work"),
         prefix="",
         tree="tree",
-        index=FrozenList((replace(kept, blob="staged"),)),
+        index=FrozenList((amend(kept, to(Entry, blob="staged")),)),
         worktree=FrozenList((kept, loose)),
         ignored=FrozenList(),
     )
-    assert tracked(taken) == replace(taken, worktree=FrozenList((kept,)))
+    assert tracked(taken) == amend(
+        taken, to(Snapshot, worktree=FrozenList((kept,)))
+    )

@@ -38,24 +38,6 @@ from librarian.core.hermetic import (
     process_limitation,
 )
 from librarian.core.verification import ScopeName
-from standards_testkit import shells, verdicts
-from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
-from standards_testkit.shells import Faked, committed, context, log
-from standards_testkit.worktrees import repository, track, write
-from std import runtime
-from std.codec import JsonValue
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-    OrderedSet,
-)
-from std.record import field, record, replace
-from std.result import Ok
-lazy from checks.plan.declaration import Check
-lazy from std.collections import OrderedMapping
-
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -73,6 +55,23 @@ from standards_python.languages.python import (
 )
 from standards_python.rules.drift import PYTHON_STANDARD
 from standards_python.rules.tool_config import RUFF_EXCLUDED
+from standards_testkit import shells, verdicts
+from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
+from standards_testkit.shells import Faked, committed, context, log
+from standards_testkit.worktrees import repository, track, write
+from std import runtime
+from std.codec import JsonValue
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
+from std.record import amend, field, record, replace, to
+from std.result import Ok
+lazy from checks.plan.declaration import Check
+lazy from std.collections import OrderedMapping
 
 MISSING_TREE_PYTHON: Final = Verdict(
     status=Failed(
@@ -272,7 +271,7 @@ def with_tree(given: Context) -> Context:
             TRACKED_PROCESS, isolation=Isolation.TRACKED_TREE
         ),
     )
-    return replace(given, test_tree=tree)
+    return amend(given, to(Context, test_tree=tree))
 
 
 def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
@@ -807,7 +806,7 @@ def test_lint_reports_an_exception_no_ruff_finding_needs(root: Path) -> None:
     assert (stale.rule, str(stale.path)) == ("ruff", "exceptions.toml")
     assert "matches no finding" in stale.message
     assert len(calls(root)) == 3
-    found = replace(fake, probed=ruff(root / "a.py", "E501", 1))
+    found = amend(fake, to(Fake, probed=ruff(root / "a.py", "E501", 1)))
     assert ran(faked(root, found), "lint") == Verdict(status=Passed())
 
 
@@ -1563,7 +1562,7 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
             f" --standards-hypothesis-profile=full --junitxml={report} -o junit_family=xunit1"
         ),
     )
-    passing = faked(root, replace(fake, test_status=0))
+    passing = faked(root, amend(fake, to(Fake, test_status=0)))
     assert ran(passing, "test") == Verdict(status=Passed())
 
 
@@ -1613,7 +1612,7 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     assert malformed.status.reason is not None
     assert "Invalid XML" in malformed.status.reason.text
     assert "test: Invalid XML" in log(given, check="test")
-    unreported = faked(root, replace(fake, report=None))
+    unreported = faked(root, amend(fake, to(Fake, report=None)))
     assert ran(unreported, "test") == Verdict(status=Failed())
     missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
     assert ran(missing, "test") == MISSING_TREE_PYTHON
@@ -1623,7 +1622,7 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
     )
-    given = replace(faked(root, Fake()), test_tree=None)
+    given = amend(faked(root, Fake()), to(Context, test_tree=None))
     verdict = ran(given, "test")
     assert verdict == Verdict(
         status=Failed(
@@ -1662,7 +1661,7 @@ def test_test_reports_librarian_s_environment_failure(
     failure = EnvironmentFailed(
         command=FrozenList(("uv", "sync", "--frozen")), reason=reason
     )
-    given = replace(faked(root, Fake()), test_tree=failure)
+    given = amend(faked(root, Fake()), to(Context, test_tree=failure))
     assert ran(given, "test") == Verdict(
         status=Failed(
             reason=Reason(
@@ -1916,9 +1915,9 @@ def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     given = definition(PurePosixPath("src/a.py"), "f")
     failing = Fake(mutmut_status=1)
     assert mutation_ran(faked(root, failing), given) == Verdict(status=Failed())
-    unforked = faked(root, replace(failing, fork_status=1))
+    unforked = faked(root, amend(failing, to(Fake, fork_status=1)))
     assert mutation_ran(unforked, given) == NO_FORK
-    nothing = replace(failing, says=NOTHING_MATCHES.decode())
+    nothing = amend(failing, to(Fake, says=NOTHING_MATCHES.decode()))
     assert mutation_ran(faked(root, nothing), given) == Verdict(status=Passed())
     missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
     assert mutation_ran(missing, given) == MISSING_TREE_PYTHON

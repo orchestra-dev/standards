@@ -14,7 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, replace, stateful
+from std.record import amend, record, replace, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 
@@ -210,7 +210,7 @@ def item_report(
 
     def named_scan(scan: Scan) -> Scan:
         files = ast_grep.named_files(scan.files, exceptions=exceptions)
-        return replace(scan, files=FrozenOrderedSet(files))
+        return amend(scan, to(Scan, files=FrozenOrderedSet(files)))
 
     named = (
         named_scan(scan)
@@ -436,7 +436,7 @@ def selected_scans(
 
     def chosen(scan: Scan) -> Scan:
         files = picked(scan.files, selected=selected)
-        return replace(scan, files=FrozenOrderedSet(files))
+        return amend(scan, to(Scan, files=FrozenOrderedSet(files)))
 
     narrowed = FrozenList(map(chosen, standard))
     return with_project(context, scans=narrowed)

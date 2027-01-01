@@ -24,7 +24,7 @@ from librarian.core.probes import Beside, Listing
 from librarian.core.tree import ROOT, Segment
 from librarian.core.units import Interface
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok
 lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedSequence
@@ -210,7 +210,7 @@ def test_units(context: Context) -> Units:
     def wanted(path: PurePosixPath) -> bool:
         return collected_test(path) and str(path) not in separate
 
-    return replace(TESTS, grain=PerCase(files=Matching(wanted=wanted)))
+    return amend(TESTS, to(Units, grain=PerCase(files=Matching(wanted=wanted))))
 
 
 def mutation(mutable: Iterable[PurePosixPath]) -> Units:

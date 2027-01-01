@@ -13,7 +13,7 @@ from librarian.shell.outcome_scope import (
 )
 from librarian.shell.results import Results, has_staged_outcomes
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Err, Ok, catching, value
 lazy from librarian.shell.outcome_plan import OutcomePlan
 
@@ -112,7 +112,7 @@ def local_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
 
 def with_scope(shell: Shell, *, scope: str) -> Shell:
     scoped = FrozenOrderedDict.of({OUTCOME_SCOPE: scope})
-    return replace(shell, environment=shell.environment | scoped)
+    return amend(shell, to(Shell, environment=shell.environment | scoped))
 
 
 def selected_scope(
@@ -157,7 +157,7 @@ def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:
 
 def staged_at(shell: Shell, *, publication: Publication) -> Shell:
     revision = FrozenOrderedDict.of({OUTCOME_REVISION: publication.commit})
-    return replace(shell, environment=shell.environment | revision)
+    return amend(shell, to(Shell, environment=shell.environment | revision))
 
 
 @catching(OSError)

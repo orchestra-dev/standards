@@ -32,7 +32,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -349,7 +349,7 @@ class Records:
         return unparse(shown)
 
     def parent(self, base: expr, *, child: ClassScope) -> ClassScope | None:
-        outer = replace(child.scope, resolution=Resolution.DEFINITION)
+        outer = amend(child.scope, to(Scope, resolution=Resolution.DEFINITION))
         fact = self.definitions.resolve(unsubscripted(base), scope=outer)
         if fact is None or fact in outer.seen:
             return None
@@ -365,8 +365,8 @@ class Records:
         )
         return ClassScope(
             node=record,
-            scope=replace(
-                outer.within(fact), arguments=outer.arguments | bound
+            scope=amend(
+                outer.within(fact), to(Scope, arguments=outer.arguments | bound)
             ),
             anchor=child.anchor or base,
         )
@@ -550,7 +550,9 @@ class Records:
         if bound := self.bound_arguments(fact, arguments, scope=scope):
             return self.invalid_reference(
                 fact,
-                scope=replace(scope, arguments=scope.arguments | bound),
+                scope=amend(
+                    scope, to(Scope, arguments=scope.arguments | bound)
+                ),
                 shown=node,
                 site=site,
             )

@@ -19,7 +19,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Scope, Steps, Tracer, TracerPort, do
-from std.record import record, replace
+from std.record import amend, record, replace, to
 from std.schema import Malformed
 
 from standards_rust.languages.resolved import (
@@ -70,7 +70,7 @@ def prepared(
 def relative(diagnostic: Diagnostic, *, root: PurePosixPath) -> Diagnostic:
     site = diagnostic.site
     local = replace(site, path=site.path.relative_to(root))
-    return replace(diagnostic, site=local)
+    return amend(diagnostic, to(Diagnostic, site=local))
 
 
 def summary(

@@ -72,7 +72,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record, replace, stateful
+from std.record import amend, record, replace, stateful, to
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
@@ -975,7 +975,7 @@ def subject_check(
                     tree=tree,
                 )
             )
-            return replace(check, config=check.config + inputs)
+            return amend(check, to(Check, config=check.config + inputs))
         case _:
             return check
 
