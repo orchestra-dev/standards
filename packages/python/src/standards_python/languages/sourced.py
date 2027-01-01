@@ -89,6 +89,9 @@ def pyproject_loaded(root: Path) -> Result[Pyproject, Malformed]:
             return std.result.Err(failure.error)
 
 
+pyproject_read: Final = blocking.step(pyproject_loaded)
+
+
 def project_role(
     context: Context,
     *,
@@ -118,6 +121,9 @@ def declared_exceptions(context: Context) -> Steps[Exceptions, Malformed]:
     role = yield from project_role(context, part=declared)
     exceptions = yield from exceptions_at(context.project)
     return replace(exceptions, skipped=skipped_rules(role))
+
+
+exceptions_declared: Final = blocking.step(declared_exceptions)
 
 
 @do

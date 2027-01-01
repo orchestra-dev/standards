@@ -42,6 +42,9 @@ def readable(root: Path, *, path: PurePath) -> Result[str | None, Malformed]:
     return decoded_text(found.read_bytes(), path=path)
 
 
+text_read: Final = blocking.step(readable)
+
+
 def decoded_text(contents: bytes, *, path: PurePath) -> Result[str, Malformed]:
     unreadable = partial(unreadable_at, path=path)
     return utf8(contents).failing_as(unreadable)
