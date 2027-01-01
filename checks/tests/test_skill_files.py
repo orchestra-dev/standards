@@ -108,6 +108,26 @@ def test_every_project_gets_the_queue_policy_once_in_its_repository_skill(
     assert "## Verification" not in (project / SKILL_MD).read_text()
 
 
+def test_every_project_gets_the_stack_policy_once_in_its_repository_skill(
+    project: Path,
+    tmp_path: Path,
+) -> None:
+    _ = generate(project, tmp_path=tmp_path)
+    path = project / ".agents/skills/standards-repository/SKILL.md"
+    written = path.read_text(encoding="utf-8")
+    assert written.count("## Pull requests") == 1
+    assert written.index("## Pull requests") > written.index("## Verification")
+    assert "one concern that is reviewed by itself" in written
+    assert "open them as a stack" in written
+    assert "each pull request based on the branch below it" in written
+    assert "`gh stack submit --auto`" in written
+    assert "`POST /repos/{owner}/{repo}/stacks`" in written
+    assert "`gh stack rebase --upstack`" in written
+    assert "Merge from the bottom up" in written
+    assert "A stack cannot cross repositories" in written
+    assert "## Pull requests" not in (project / SKILL_MD).read_text()
+
+
 def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
     project: Path,
     tmp_path: Path,
