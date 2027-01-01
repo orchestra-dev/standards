@@ -1593,6 +1593,7 @@ def mutants_run(
     )
 
 
+@blocking.step
 def selected_mutants(
     context: Context,
     *,
@@ -1614,11 +1615,7 @@ def mutated(
     *,
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Never]:
-    match (
-        yield from blocking.call(
-            partial(selected_mutants, context, selected=selected)
-        )
-    ):
+    match (yield from (context >> selected_mutants(selected=selected))):
         case Verdict() as verdict:
             return verdict
         case options:

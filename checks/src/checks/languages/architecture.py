@@ -1,10 +1,8 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, TypedDict
 lazy from collections.abc import Iterator
 
 from librarian.shell.python_symbols import package_imports
-from std import blocking
 from std.codec import Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.effect import Steps, do, effect
@@ -13,7 +11,9 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from librarian.core.python_bindings import ModuleImports
 
-from checks.languages.judging import readable
+from checks.languages.judging import (
+    text_read,
+)
 
 TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
 PROJECT: Final = PurePosixPath("pyproject.toml")
@@ -132,7 +132,7 @@ def failure(message: str) -> Malformed:
 
 @do
 def diagram(folder: Path) -> Steps[str, Malformed]:
-    text = yield from blocking.call(partial(readable, folder, path=PROJECT))
+    text = yield from (folder >> text_read(path=PROJECT))
     project = yield from Toml(Pyproject).parse(text or "")
     package = yield from project_root(project)
     source = yield from source_root(folder, package=package)

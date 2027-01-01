@@ -41,6 +41,7 @@ def witness_of(context: Context, *, stamp: str) -> Path:
     )
 
 
+@blocking.step
 def stamp_now(context: Context) -> str | None:
     snapshot = worktree(context.project)
     return coverage_context_stamp(replace(context, snapshot=snapshot))
@@ -87,8 +88,7 @@ def run_recording(
     if (
         recorded == 0
         and (yield from regular(output))
-        and (yield from blocking.call(partial(stamp_now, request.tree.context)))
-        == stamp
+        and (yield from (request.tree.context >> stamp_now)) == stamp
     ):
         _ = yield from std.files.renamed(output, to=destination).merged()
     return recorded
@@ -108,10 +108,7 @@ def recording_run(
     )
     context = tree.context
     stamp = yield from blocking.call(partial(coverage_context_stamp, context))
-    if (
-        stamp is None
-        or (yield from blocking.call(partial(stamp_now, context))) != stamp
-    ):
+    if stamp is None or (yield from (context >> stamp_now)) != stamp:
         status = yield from request.called()
         return status
     destination = witness_of(context, stamp=stamp)
