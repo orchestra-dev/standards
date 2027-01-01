@@ -35,17 +35,19 @@ from std.result import (
     raised,
 )
 from std.schema import Malformed
+from std.stream import step
 lazy from librarian.core.python_bindings import ModuleLookup
 
 from checks.base.imports import parsed_module
 from checks.base.values import Outcome, Verdict, summarized
 from checks.languages import architecture
-from checks.languages.checkout import scoped, unworked, worktree_step
+from checks.languages.checkout import scope_read, unworked, worktree_step
 from checks.languages.judging import (
     checkers_of,
-    judged,
     readable,
     readable_texts,
+    texts_read,
+    verdict_logged,
 )
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Check
@@ -55,13 +57,14 @@ from checks.rules.docs import doc_links, glossary, symbols
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.repository import generated, markdown
 from checks.rules.repository.markdown import Specs
-from checks.runtime.git import worktree
+from checks.runtime.git import snapshot_taken
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.git_index import GitFailure, Snapshot
 lazy from checks.plan.declaration import Context
 lazy from checks.rules.docs.doc_links import Scope
 
 
+@blocking.step
 @do
 def markdown_paths_at(folder: Path) -> Steps[PartsFile, Malformed]:
     text = yield from readable(folder, path=CHECKS_TOML)
@@ -149,6 +152,7 @@ def unavailable(problem: SymbolIndexError | SyntaxError | OSError) -> Malformed:
     )
 
 
+@blocking.step
 @do
 def link_texts(
     root: Path,
@@ -165,13 +169,16 @@ def link_texts(
     return Links(texts=sources | targets, references=references)
 
 
-@std.effect.do
-def linked(root: Path, *, scope: Scope) -> std.effect.Steps[Outcome, Malformed]:
-    links = yield from blocking.call(partial(link_texts, root, scope=scope))
+@step
+def link_findings(links: Links, *, scope: Scope) -> Outcome:
     return summarized(
         doc_links.findings(scope, texts=links.texts)
         + FrozenList(symbols.findings(links.references)),
     )
+
+
+def linked(root: Path, *, scope: Scope) -> Effect[Outcome, Malformed]:
+    return root >> link_texts(scope=scope) >> link_findings(scope=scope)
 
 
 @std.effect.do
@@ -203,7 +210,7 @@ def documents(
     *,
     scope: Scope,
 ) -> std.effect.Steps[Documents, Malformed]:
-    allowed = yield from blocking.call(partial(markdown_paths_at, root))
+    allowed = yield from (root >> markdown_paths_at)
     specs = allowed.specs if isinstance(allowed.specs, Specs) else None
     fixtures = allowed.fixtures or FrozenList()
     paths = (
@@ -211,7 +218,7 @@ def documents(
         for path in scope.sources
         if markdown.judged(path, specs=specs, fixtures=fixtures)
     )
-    texts = yield from blocking.call(partial(readable_texts, root, paths=paths))
+    texts = yield from (root >> texts_read(paths=paths))
     bodies = yield from generated_bodies(
         root / scope.prefix, texts=texts.values()
     )
@@ -262,7 +269,7 @@ def generate(
     *,
     name: str,
 ) -> std.effect.Steps[FrozenList[str], Malformed]:
-    taken = yield from blocking.call(partial(worktree, folder)).failing_as(
+    taken = yield from (folder >> snapshot_taken).failing_as(
         unreadable_repository
     )
     scope = scope_of(
@@ -312,7 +319,7 @@ def glossary_texts(
     *,
     paths: Iterable[PurePosixPath],
 ) -> Effect[FrozenOrderedDict[PurePosixPath, str], Malformed]:
-    return blocking.call(partial(readable_texts, root, paths=paths))
+    return root >> texts_read(paths=paths)
 
 
 def defined(
@@ -338,7 +345,7 @@ def scope_judged[T](
     context: Context,
     taken: Snapshot,
 ) -> std.effect.Steps[T, Malformed]:
-    scope = yield from blocking.call(partial(scoped, context, taken=taken))
+    scope = yield from (context >> scope_read(taken=taken))
     result = yield from judge(taken.root, scope=scope)
     return result
 
@@ -356,9 +363,7 @@ async def documented(
         case returned:
             taken = returned.value
     result = await scope_judged(judge, context=context, taken=taken)
-    return await blocking.call(
-        partial(judged, context, check=check, result=result)
-    )
+    return await (context >> verdict_logged(check=check, result=result))
 
 
 def documents_digest(
@@ -389,7 +394,7 @@ def linked_digest(
     *,
     scope: Scope,
 ) -> std.effect.Steps[Key, Malformed]:
-    links = yield from blocking.call(partial(link_texts, root, scope=scope))
+    links = yield from (root >> link_texts(scope=scope))
     found = links.texts
     reached = FrozenOrderedSet(
         target.path
