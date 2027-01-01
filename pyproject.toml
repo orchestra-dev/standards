@@ -10,7 +10,7 @@ members = ["checks", "packages/cli", "packages/testkit", "packages/python", "pac
 standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
-std = { git = "https://github.com/orchestra-dev/std.git", rev = "3ee7df71d1e5f15f796e32d145db31837d5fe334" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "bf3feb2a48b018110e6a4f9751a932058f39a4ec" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "c62511946fb0c2a65ac68bd8e328dd70c44ffd78" }
 
 [tool.librarian]
