@@ -14,7 +14,8 @@ from typing import (
 )
 lazy from collections.abc import Callable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, duplicates, tally
+from std.collections import FrozenList, FrozenOrderedDict
+from std.consumers import duplicated, tallied
 from std.record import MISSING, fields, is_record, stateful
 lazy from std.collections import OrderedSequence
 lazy from std.record import Field
@@ -243,7 +244,7 @@ def checked(parameters: OrderedSequence[Argument]) -> None:
         "--help",
         *(label for item in parameters for label in item.field.labels),
     )
-    if repeated := duplicates(labels):
+    if repeated := (labels ^ duplicated()):
         message = f"Repeated spelling {', '.join(repeated)}"
         raise TypeError(message)
     for item in parameters:
@@ -254,7 +255,7 @@ def checked(parameters: OrderedSequence[Argument]) -> None:
 
 
 def checked_groups(parameters: OrderedSequence[Argument]) -> None:
-    for group, size in tally(map(exclusive, parameters)).items():
+    for group, size in (map(exclusive, parameters) ^ tallied()).items():
         if group is not None and size == 1:
             raise invalid(
                 group, reason="An exclusive group needs at least two options"
@@ -379,7 +380,7 @@ def commands(
     if len(names) != len(records):
         message = "Each subcommand needs a literal command field"
         raise TypeError(message)
-    if repeated := duplicates(names):
+    if repeated := (names ^ duplicated()):
         message = f"Repeated command {', '.join(repeated)}"
         raise TypeError(message)
     return records

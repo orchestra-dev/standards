@@ -22,8 +22,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    duplicates,
 )
+from std.consumers import duplicated
 from std.record import record
 lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Check, Context
@@ -206,8 +206,10 @@ def passing_examples() -> OrderedMapping[str, Example]:
             ),
         ),
     ))
-    assert not duplicates((path for path, _ in examples), at_most=1)
-    assert not duplicates((example.rule for _, example in examples), at_most=1)
+    assert not ((path for path, _ in examples) ^ duplicated(at_most=1))
+    assert not (
+        (example.rule for _, example in examples) ^ duplicated(at_most=1)
+    )
     return FrozenOrderedDict(examples)
 
 

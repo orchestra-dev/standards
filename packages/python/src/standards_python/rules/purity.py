@@ -118,6 +118,7 @@ PURE_MODULES: Final = FrozenOrderedSet(
             "shlex",
             "statistics",
             "std.capabilities",
+            "std.consumers",
             "std.effect",
             "std.result",
             "string",

@@ -11,8 +11,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 from std.result import Ok
 lazy from librarian.core.symbol_kinds import ReadModule
@@ -56,14 +56,11 @@ def module_of(path: PurePosixPath, *, scope: Scope) -> str:
 
 
 def modules(scope: Scope) -> FrozenOrderedDict[str, FrozenList[PurePosixPath]]:
-    return grouped(
-        (
-            path
-            for path in scope.files
-            if path.suffix in {".py", ".pyw"} and not is_data(path)
-        ),
-        by=partial(module_of, scope=scope),
-    )
+    return (
+        path
+        for path in scope.files
+        if path.suffix in {".py", ".pyw"} and not is_data(path)
+    ) ^ grouped(by=partial(module_of, scope=scope))
 
 
 def qualified(content: str, *, roots: OrderedSet[str]) -> str | None:

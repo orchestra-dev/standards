@@ -12,8 +12,8 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 lazy from checks.base.markup import XmlElement
 
@@ -111,7 +111,7 @@ def case_durations(
     *,
     report: XmlElement,
 ) -> Iterator[tuple[ScopeName, int]]:
-    by_scope = grouped(junit_cases(report), by=partial(case_scope, root=root))
+    by_scope = junit_cases(report) ^ grouped(by=partial(case_scope, root=root))
     return (
         (scope, seconds)
         for scope, cases in by_scope.items()

@@ -37,7 +37,7 @@ PREFIX: Final = (
         ("FrozenList(render(x) for x in Unique(xs))", ()),
         ("FrozenList((Unique(xs),))", ()),
         (
-            "from std.collections import duplicates\nif duplicates(xs): reject()",
+            "from std.consumers import duplicated\nif xs ^ duplicated(): reject()",
             (),
         ),
     )),

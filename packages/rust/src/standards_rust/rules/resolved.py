@@ -16,8 +16,8 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    tally,
 )
+from std.consumers import tallied
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 
@@ -326,8 +326,8 @@ def uncovered(
     *,
     observed: Iterable[Target],
 ) -> OrderedSequence[Target]:
-    wanted = tally(expected)
-    found = tally(observed)
+    wanted = expected ^ tallied()
+    found = observed ^ tallied()
     return FrozenList(
         target
         for target in FrozenOrderedSet((*wanted, *found))
@@ -341,15 +341,15 @@ def findings(
     project: PurePosixPath,
 ) -> OrderedSequence[Diagnostic]:
     compiled = FrozenList(reports)
-    owners = tally(
+    owners = (
         path for report in compiled for path in FrozenOrderedSet(report.files)
-    )
-    agreed = tally(
+    ) ^ tallied()
+    agreed = (
         row
         for report in compiled
         for row in FrozenOrderedSet(report.findings)
         if row.rule in REQUIRE_AGREEMENT and row.site.path in report.files
-    )
+    ) ^ tallied()
     diagnostics = FrozenOrderedSet(
         diagnostic
         for report in compiled
@@ -408,11 +408,11 @@ def complete_groups(
     rows: OrderedSequence[Diagnostic],
 ) -> OrderedSequence[Diagnostic]:
     grouped = FrozenOrderedSet(("map-pair", "guard-sibling"))
-    counts = tally(
+    counts = (
         (row.rule, row.site.path, row.proof)
         for row in rows
         if row.rule in grouped
-    )
+    ) ^ tallied()
     return FrozenList(
         row
         for row in rows
@@ -432,19 +432,22 @@ def syntax_evidence(
     project: PurePosixPath,
     hashes: OrderedMapping[PurePosixPath, str],
 ) -> OrderedSequence[Diagnostic]:
-    candidates = tally(
+    candidates = (
         (row.rule, project / row.path, span)
         for row in syntax
         if row.rule in SOURCE_PROOFS.values()
         and (span := source_span(row)) is not None
-    )
+    ) ^ tallied()
     repeated = FrozenOrderedSet(
         key
         for report in reports
-        for key, occurrences in tally(
-            (row.rule, row.site)
-            for row in report.findings
-            if row.rule in SOURCE_PROOFS and row.site.path in report.files
+        for key, occurrences in (
+            (
+                (row.rule, row.site)
+                for row in report.findings
+                if row.rule in SOURCE_PROOFS and row.site.path in report.files
+            )
+            ^ tallied()
         ).items()
         if occurrences > 1
     )

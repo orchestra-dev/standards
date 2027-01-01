@@ -39,8 +39,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    tally,
 )
+from std.consumers import tallied
 from std.result import Ok
 lazy from checks.base.ast_grep import Match
 
@@ -107,7 +107,9 @@ def initialized(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
 
 def scoped(node: AST, *, outer: Bindings) -> Bindings:
     nodes = FrozenList(lexical_nodes(node))
-    counts = tally(name for current in nodes for name in unbound_names(current))
+    counts = (
+        name for current in nodes for name in unbound_names(current)
+    ) ^ tallied()
     shadowed = FrozenOrderedDict((name, "") for name in counts)
     imported = declarations_in(node)
     bindings = (

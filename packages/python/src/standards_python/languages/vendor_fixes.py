@@ -16,8 +16,8 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 from std.result import Steps, do
 from std.schema import Malformed
@@ -221,14 +221,11 @@ def changes(
     decoded = yield from result.collected(
         decode_data(line, Replacement) for line in report.splitlines() if line
     )
-    kept = grouped(
-        (
-            edit
-            for edit in decoded
-            if file_of(edit) in allowed.get(edit.get("ruleId"), ())
-        ),
-        by=file_of,
-    )
+    kept = (
+        edit
+        for edit in decoded
+        if file_of(edit) in allowed.get(edit.get("ruleId"), ())
+    ) ^ grouped(by=file_of)
     return FrozenOrderedDict(
         (path, rewritten(text, edits=edits, path=path))
         for path, text in texts.items()

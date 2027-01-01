@@ -15,8 +15,8 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    grouped,
 )
+from std.consumers import grouped
 from std.effect import Effect, Scope, Steps, do, settled
 from std.files import ensured_directory, write
 from std.record import record, stateful
@@ -173,10 +173,7 @@ def reported(
 ) -> std.result.Steps[ProbeResults, Malformed]:
     def probes(decoded: TypeReport) -> ProbeResults:
         diagnostics = positioned(decoded.get("generalDiagnostics"), paths=paths)
-        indexed = grouped(
-            diagnostics,
-            by=location,
-        )
+        indexed = diagnostics ^ grouped(by=location)
         return FrozenOrderedDict(
             (
                 path,

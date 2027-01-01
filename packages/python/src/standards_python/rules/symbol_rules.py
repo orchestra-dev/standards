@@ -8,13 +8,13 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from checks.base.imports import parsed_module
-from librarian.core.grouping import group
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.consumers import related
 from std.record import record, replace
 from std.result import Ok
 lazy from checks.base.values import Outcome
@@ -287,10 +287,11 @@ def run(
     )
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
 
-    boundaries = group(
+    boundaries = (
         suite_boundaries.shell_violations(
             sources, shell=policy.shell, suites=policy.suites
         )
+        ^ related()
     )
 
     def findings_at(path: PurePosixPath) -> FrozenList[Finding]:

@@ -67,8 +67,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    grouped,
 )
+from std.consumers import grouped
 from std.files import allocate_directory
 from std.record import record, replace
 from std.result import Err, Ok, Result, Steps, catching, collected, do, raised
@@ -818,9 +818,8 @@ def clippy_batches(
             invocation=invocation,
             packages=FrozenList(name for name, _ in members),
         )
-        for invocation, members in grouped(
-            invocations,
-            by=batch_invocation,
+        for invocation, members in (
+            invocations ^ grouped(by=batch_invocation)
         ).items()
     )
 
