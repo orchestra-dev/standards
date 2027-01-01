@@ -253,14 +253,14 @@ def link_programs(
                     )
                 )
             )
-        yield from (folder / name >> symlinked(target))
+        yield from (folder / name >> symlinked(target=target))
     return None
 
 
 @do
 def link_directory(target: Path, *, source: Path) -> Steps[None, OSError]:
     yield from target.parent >> std.files.ensured_directory
-    yield from (target >> symlinked(source, target_is_directory=True))
+    yield from (target >> symlinked(target=source, target_is_directory=True))
 
 
 @do
