@@ -168,6 +168,7 @@ unmatched_ignore_imports_alerting = "none"
 
 [tool.basedpyright]
 typeCheckingMode = "all"
+enableBasedFeatures = true
 
 [tool.pytest]
 strict = true
