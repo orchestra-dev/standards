@@ -59,6 +59,29 @@ jobs:
 
       - run: uv sync --frozen -q --all-packages --project checks
 
+      - id: tools
+        name: Restore the pinned tools that main saved
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: standards-tools-ubuntu-24.04-${{ hashFiles('checks.toml') }}
+          path: |
+            ${{ runner.temp }}/standards-tools
+            ~/.rustup/toolchains/nightly-*
+            ~/.rustup/update-hashes/nightly-*
+            ~/.cache/go-build
+            ~/go/pkg/mod
+
+      - id: indexes
+        name: Restore the indexers and dependency indexes that main saved
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: standards-indexes-ubuntu-24.04-${{ hashFiles('uv.lock', '.python-version', 'packages/typescript/src/standards_typescript/config/tools/package.json') }}
+          path: |
+            ~/.cache/librarian/indexers
+            ~/.cache/librarian/deps
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/update-hashes/1.*
+
       - id: outcomes
         name: Resolve pull requests whose outcomes apply
         if: vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled'
@@ -107,3 +130,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
         run: uv run --no-sync -q --project checks python -I -m checks verify
+
+      - name: Save the indexers and dependency indexes for later runs
+        if: github.event_name == 'push' && steps.indexes.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: ${{ steps.indexes.outputs.cache-primary-key }}
+          path: |
+            ~/.cache/librarian/indexers
+            ~/.cache/librarian/deps
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/update-hashes/1.*
+
+      - id: fill
+        name: Install the pinned tools to save them for the merge queue
+        if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GOBIN: ${{ runner.temp }}/standards-tools
+        run: uv run --no-sync -q --project checks python -I -m checks.runtime.queue_tools
+
+      - name: Save the pinned tools for the merge queue
+        if: steps.fill.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: ${{ steps.tools.outputs.cache-primary-key }}
+          path: |
+            ${{ runner.temp }}/standards-tools
+            ~/.rustup/toolchains/nightly-*
+            ~/.rustup/update-hashes/nightly-*
+            ~/.cache/go-build
+            ~/go/pkg/mod
