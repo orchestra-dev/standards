@@ -40,7 +40,6 @@ from ast import (
     walk,
     withitem,
 )
-from dataclasses import replace
 from enum import Flag, auto
 from functools import partial
 from itertools import pairwise
@@ -57,7 +56,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.record import stateful
+from std.record import replace, stateful
 from std.result import Ok
 lazy from std.collections import OrderedSequence, OrderedSet
 

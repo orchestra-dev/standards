@@ -1,11 +1,10 @@
-from dataclasses import replace
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
-from std.record import record
+from std.record import record, replace
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence

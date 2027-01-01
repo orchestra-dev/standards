@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
@@ -7,6 +6,7 @@ lazy from collections.abc import Iterable
 import std.effect
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import Steps, do
 from std.schema import Malformed
 

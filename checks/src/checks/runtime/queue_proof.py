@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from pathlib import Path
 from typing import Final, final
@@ -9,7 +8,7 @@ from librarian.shell.results import Results
 from pygit2 import Commit, GitError
 from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import stateful
+from std.record import replace, stateful
 from std.result import Err, Ok, catching, value
 lazy from librarian.shell.results import VerificationSnapshot
 lazy from pygit2 import IndexEntry, Repository

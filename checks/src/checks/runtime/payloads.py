@@ -1,10 +1,10 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterable
 
 from std.codec import JsonValue, Recoverable, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 
 from checks.base.ast_grep import (
     Item,

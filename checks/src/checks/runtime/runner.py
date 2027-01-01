@@ -1,5 +1,4 @@
 from contextlib import ExitStack, nullcontext
-from dataclasses import field, replace
 from enum import Enum, auto
 from functools import partial, reduce, wraps
 from os import pathsep
@@ -54,7 +53,7 @@ from std.collections import (
     duplicates,
 )
 from std.effect import Effect
-from std.record import record, stateful
+from std.record import field, record, replace, stateful
 from std.result import Err, Ok, Result, catching
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -23,6 +22,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, settled
+from std.record import replace
 from std.result import Err, Ok
 from std.schema import Malformed
 

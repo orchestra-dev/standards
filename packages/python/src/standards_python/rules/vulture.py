@@ -10,7 +10,6 @@ from ast import (
     arg,
     walk,
 )
-from dataclasses import replace
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
@@ -39,7 +38,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
+from std.record import record, replace
 from std.result import Ok
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side

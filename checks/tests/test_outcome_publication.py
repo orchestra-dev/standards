@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from sys import executable
@@ -21,6 +20,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.worktrees import commit_index
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.cli import commanded

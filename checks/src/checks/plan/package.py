@@ -1,11 +1,10 @@
-from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Protocol, final, override
 lazy from collections.abc import Callable, Iterable
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import stateful
+from std.record import field, stateful
 from std.result import Result
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence

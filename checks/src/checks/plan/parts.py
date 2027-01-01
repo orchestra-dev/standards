@@ -1,12 +1,11 @@
 import re
-from dataclasses import field
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping

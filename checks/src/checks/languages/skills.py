@@ -1,4 +1,3 @@
-from dataclasses import field, replace
 from functools import partial, reduce
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, final
@@ -13,7 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import stateful
+from std.record import field, replace, stateful
 from std.result import Err, Ok, Result, Steps, do, value
 from std.schema import Malformed
 lazy from std.collections import OrderedSet

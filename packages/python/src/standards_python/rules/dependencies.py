@@ -1,5 +1,4 @@
 import re
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, Literal
 from urllib.parse import parse_qs, urlsplit
@@ -15,6 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.record import replace
 from std.result import Ok, Result
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side

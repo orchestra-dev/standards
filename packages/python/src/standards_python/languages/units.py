@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from operator import contains
 from pathlib import PurePosixPath
@@ -25,6 +24,7 @@ from librarian.core.probes import Beside, Listing
 from librarian.core.tree import ROOT, Segment
 from librarian.core.units import Interface
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import replace
 from std.result import Ok
 lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedSequence

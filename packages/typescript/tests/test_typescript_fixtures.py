@@ -1,6 +1,5 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from hashlib import sha256
 from os import defpath, getenv, link, pathsep
 from pathlib import Path
@@ -24,7 +23,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
+from std.record import record, replace
 lazy from checks.plan.results import Status
 lazy from checks.plan.stream import CheckLine
 

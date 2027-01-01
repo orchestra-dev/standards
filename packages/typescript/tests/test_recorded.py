@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -12,6 +11,7 @@ from standards_testkit.shells import faked
 from std import runtime
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.record import replace
 from std.result import value
 
 from standards_typescript.languages.typescript import OxlintItem, OxlintReport

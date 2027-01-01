@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import cache, partial
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -16,7 +15,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record
+from std.record import record, replace
 from std.result import Ok
 lazy from checks.base.values import Outcome
 lazy from librarian.core.python_bindings import SymbolFact

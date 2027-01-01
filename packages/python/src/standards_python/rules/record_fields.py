@@ -15,7 +15,6 @@ from ast import (
     unparse,
     walk,
 )
-from dataclasses import field, replace
 from enum import Enum, auto
 from itertools import islice
 from typing import Final, NamedTuple, final
@@ -33,7 +32,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record, stateful
+from std.record import field, record, replace, stateful
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 

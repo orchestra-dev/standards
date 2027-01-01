@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
@@ -16,6 +15,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.record import replace
 lazy from checks.base.sides import Side
 
 from standards_python.languages import unused

@@ -1,4 +1,3 @@
-from dataclasses import asdict, replace
 from fnmatch import fnmatchcase
 from functools import partial
 from hashlib import sha256
@@ -105,7 +104,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
-from std.record import record, stateful
+from std.record import asdict, record, replace, stateful
 from std.result import Err, Ok, Result, catching, collected, failing, raised
 from std.schema import Malformed, camel, keyed
 lazy from checks.base.exceptions import Exceptions

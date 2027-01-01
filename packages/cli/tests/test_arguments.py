@@ -1,11 +1,10 @@
-from dataclasses import field
 from enum import Enum, auto
 from pathlib import Path
 from typing import Annotated, Literal, final
 
 import pytest
 from std.collections import FrozenList
-from std.record import record
+from std.record import field, record
 
 from standards_cli.arguments import build
 from standards_cli.schema import Flag, Help, Positional

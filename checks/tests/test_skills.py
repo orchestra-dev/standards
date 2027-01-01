@@ -1,8 +1,8 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import replace
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic

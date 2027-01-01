@@ -1,5 +1,4 @@
 import re
-from dataclasses import field
 from functools import cache, reduce
 from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
@@ -11,7 +10,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.record import record
+from std.record import field, record
 lazy from std.collections import (
     OrderedCollection,
     OrderedMapping,

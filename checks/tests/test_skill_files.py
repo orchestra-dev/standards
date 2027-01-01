@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -7,6 +6,7 @@ from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import value
 
 from checks.base.values import Failed, Passed

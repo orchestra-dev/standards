@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
@@ -14,6 +13,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
+from std.record import replace
 
 from checks.base.values import (
     Failed,

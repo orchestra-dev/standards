@@ -1,0 +1,29 @@
+id: records-come-from-std
+valid:
+  - |
+    from typing import final
+
+    from std.record import record, replace
+
+
+    @final
+    @record
+    class Order:
+        total: int
+
+
+    def charged(order: Order, fee: int) -> Order:
+        return replace(order, total=order.total + fee)
+  - "from std.record import asdict, field, fields, is_record"
+  - "from collections import OrderedDict"
+  - "import collections.abc"
+  - 'SOURCE = "from dataclasses import dataclass"'
+invalid:
+  - "from dataclasses import field, replace"
+  - "from dataclasses import dataclass"
+  - "from dataclasses import asdict"
+  - "import dataclasses"
+  - "import dataclasses, re"
+  - |
+    def late() -> None:
+        from dataclasses import fields

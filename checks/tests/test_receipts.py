@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -22,6 +21,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 
 from checks.cli import commanded
 from checks.plan import receipts

@@ -2,7 +2,7 @@ id: attributes-are-declared
 language: python
 severity: error
 message: "`setattr` or `delattr` with a computed name, or a `__setattr__` or `__delattr__` call, reaches past the attributes the class declares"
-note: "write the declared attribute, `self.field = value`, and build a changed frozen record with `dataclasses.replace`"
+note: "write the declared attribute, `self.field = value`, and build a changed frozen record with `replace` from `std.record`"
 metadata:
   category: banned
   topic: types

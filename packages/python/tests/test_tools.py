@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 lazy from pathlib import Path
 
@@ -11,6 +10,7 @@ from standards_testkit import shells
 from standards_testkit.helpers import PINS, ok, pin_files
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 lazy import pytest
 
 from standards_python.languages import python

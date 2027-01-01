@@ -15,7 +15,7 @@ FILE: Final = PurePosixPath("src/app/reader.py")
 RULE: Final = "copied-record-defaults"
 SINGLE: Final = "validate-parsed-value"
 IMPORTS: Final = """\
-from dataclasses import fields as members, MISSING as required, field
+from std.record import fields as members, MISSING as required, field
 from std.collections import FrozenOrderedDict as Table, FrozenList
 from std.result import Ok
 from std.runtime import run
@@ -58,7 +58,7 @@ def findings(
             "std/__init__.py": "",
             "std/codec.py": "def validated(value, schema): ...\ndef decode(schema): ...\n",
             "std/_decode.py": api,
-            "std/record.py": "def record(cls): ...\n",
+            "std/record.py": "def record(cls): ...\ndef fields(record): ...\nMISSING = object()\n",
             "std/result.py": "class Ok: ...\n",
             "std/runtime.py": "def run(work): ...\n",
             "std/collections.py": "class FrozenList: ...\nclass FrozenOrderedDict: ...\n",

@@ -11,7 +11,6 @@ from ast import (
     parse,
     stmt,
 )
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -30,7 +29,7 @@ from checks.base.items import UNNAMED, ItemName
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
-from std.record import record
+from std.record import record, replace
 from std.result import Ok, catching
 lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided

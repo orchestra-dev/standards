@@ -1,5 +1,4 @@
 import os
-from dataclasses import field, replace
 from enum import Enum
 from itertools import pairwise
 from json import dumps
@@ -54,7 +53,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, stateful
+from std.record import field, record, replace, stateful
 from std.result import Err, value
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check

@@ -1,6 +1,7 @@
-from dataclasses import asdict
 from json import dumps
 from typing import Final
+
+from std.record import asdict
 
 lazy from checks.plan.host import Write
 lazy from checks.plan.stream import CheckLine, RunResult

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path
 lazy from collections.abc import Iterable
@@ -22,6 +21,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import settled
+from std.record import replace
 from std.result import Ok
 
 from checks.base.modules import module_name

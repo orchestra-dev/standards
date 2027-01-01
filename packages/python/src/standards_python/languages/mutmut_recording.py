@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final, Never, final
@@ -13,7 +12,7 @@ from std import blocking
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Effect, Scope, Steps, do
-from std.record import stateful
+from std.record import replace, stateful
 from std.result import Ok
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context

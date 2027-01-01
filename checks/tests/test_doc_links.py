@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
@@ -11,6 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.record import replace
 
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,

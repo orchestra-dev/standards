@@ -1,9 +1,8 @@
-from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping

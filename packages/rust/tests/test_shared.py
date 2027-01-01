@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from typing import Final
 lazy from pathlib import Path
@@ -15,6 +14,7 @@ from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
 from std.collections import FrozenOrderedDict
+from std.record import replace
 lazy from checks.plan.declaration import Check, Context
 
 from standards_rust.languages import rust

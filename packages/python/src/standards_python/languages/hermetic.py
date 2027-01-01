@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from importlib.resources import files
 from os import pathsep
@@ -30,7 +29,7 @@ from std.collections import (
 )
 from std.effect import Scope, Steps, do
 from std.files import temp_directory
-from std.record import stateful
+from std.record import replace, stateful
 from std.result import Ok
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context, OutputStreams

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -16,6 +15,7 @@ from standards_testkit.runner import (
 )
 from standards_testkit.shells import faked
 from std.collections import FrozenList
+from std.record import replace
 
 from checks.plan.declaration import Finished, Invocation
 from checks.plan.selection import Selection

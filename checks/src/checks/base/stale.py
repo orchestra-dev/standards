@@ -1,10 +1,9 @@
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
-from std.record import record
+from std.record import record, replace
 
 from checks.base import values
 from checks.base.exceptions import (

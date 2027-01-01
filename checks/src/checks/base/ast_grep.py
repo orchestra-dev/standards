@@ -1,4 +1,3 @@
-from dataclasses import field, replace
 from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -11,7 +10,7 @@ from std.collections import (
     OrderedSequence,
     tally,
 )
-from std.record import record
+from std.record import field, record, replace
 from std.result import Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedCollection

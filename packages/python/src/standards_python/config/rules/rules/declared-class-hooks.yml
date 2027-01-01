@@ -2,7 +2,7 @@ id: declared-class-hooks
 language: python
 severity: error
 message: "a class hook or a metaclass changes how a class or its attributes behave out of sight of the class body"
-note: "declare the fields on the class, and build a changed value with `dataclasses.replace` or a named constructor"
+note: "declare the fields on the class, and build a changed value with `replace` from `std.record` or a named constructor"
 metadata:
   category: banned
   topic: types

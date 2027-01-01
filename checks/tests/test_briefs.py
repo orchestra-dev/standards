@@ -1,10 +1,10 @@
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, shell
 from std.collections import FrozenList
+from std.record import replace
 from std.result import Err
 from std.runtime import run
 lazy from std.collections import OrderedSequence

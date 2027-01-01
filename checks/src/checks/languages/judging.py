@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePath
 from typing import Final, TypeIs
@@ -11,6 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.record import replace
 from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 

@@ -26,7 +26,6 @@ from ast import (
     parse,
     stmt,
 )
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -44,7 +43,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import stateful
+from std.record import replace, stateful
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 

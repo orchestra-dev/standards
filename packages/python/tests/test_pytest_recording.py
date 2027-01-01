@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from sys import executable
 
@@ -20,6 +19,7 @@ from standards_testkit.runner import write
 from standards_testkit.shells import context, declared
 from standards_testkit.verdicts import ran
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.record import replace
 from std.runtime import run
 lazy from checks.plan.declaration import Context
 

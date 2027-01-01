@@ -1,5 +1,4 @@
 import re
-from dataclasses import asdict
 from enum import Enum, StrEnum, auto, unique
 from json import dumps
 from pathlib import PurePath, PurePosixPath
@@ -20,7 +19,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import asdict, record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed, TextForm
 lazy from checks.base.exceptions import Exceptions

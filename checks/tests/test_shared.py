@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -16,6 +15,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import settled
+from std.record import replace
 from std.result import Ok
 
 from checks.base.globs import declared_globs

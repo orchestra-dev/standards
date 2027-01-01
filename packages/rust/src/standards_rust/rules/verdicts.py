@@ -1,10 +1,10 @@
-from dataclasses import replace
 from enum import Enum
 from typing import Final, assert_never
 lazy from collections.abc import Iterable
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedMapping
 

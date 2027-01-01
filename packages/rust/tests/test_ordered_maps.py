@@ -1,4 +1,3 @@
-from dataclasses import replace
 from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Final
@@ -19,6 +18,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.record import replace
 
 from standards_rust.languages.resolved import analysed
 from standards_rust.rules.resolved import Diagnostic, Report, syntax_evidence

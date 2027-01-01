@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath
 lazy from collections.abc import Iterator
@@ -17,6 +16,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Effect, settled
+from std.record import replace
 from std.result import Err, Ok, Result
 lazy from std.schema import Malformed
 

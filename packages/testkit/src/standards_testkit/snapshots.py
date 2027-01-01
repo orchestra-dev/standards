@@ -1,11 +1,10 @@
-from dataclasses import replace
 from typing import final
 lazy from collections.abc import Callable, Iterable
 
 from checks.languages.policies import policy_judged
 from checks.runtime import schemas
 from std.collections import FrozenList, OrderedMapping
-from std.record import stateful
+from std.record import replace, stateful
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.base.values import Outcome
 lazy from checks.languages.policies import Standard

@@ -1,11 +1,10 @@
 import re
-from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, replace
 from std.result import Ok, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping

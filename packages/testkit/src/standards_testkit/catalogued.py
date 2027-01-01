@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import StrEnum, auto
 from itertools import chain
 from pathlib import PurePosixPath
@@ -12,7 +11,7 @@ from std.collections import (
     OrderedCollection,
     OrderedMapping,
 )
-from std.record import record
+from std.record import field, record
 lazy from checks.base.catalog import Catalog, Entry
 lazy from checks.base.values import Outcome
 

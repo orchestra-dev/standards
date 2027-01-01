@@ -1,5 +1,4 @@
 import re
-from dataclasses import field, replace
 from fnmatch import fnmatchcase
 from functools import partial
 from itertools import pairwise
@@ -69,7 +68,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
+from std.record import field, record, replace
 from std.result import Err, Ok, raised
 from std.schema import Malformed
 lazy from checks.plan.declaration import Check

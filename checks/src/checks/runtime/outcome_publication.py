@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from pathlib import Path
 from re import fullmatch
@@ -14,7 +13,7 @@ from librarian.shell.outcome_scope import (
 )
 from librarian.shell.results import Results, has_staged_outcomes
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import stateful
+from std.record import replace, stateful
 from std.result import Err, Ok, catching, value
 lazy from librarian.shell.outcome_plan import OutcomePlan
 

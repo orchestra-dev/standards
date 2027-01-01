@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -27,6 +26,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.worktrees import tracked, with_origin
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import replace
 from std.result import Err
 from std.schema import Malformed
 

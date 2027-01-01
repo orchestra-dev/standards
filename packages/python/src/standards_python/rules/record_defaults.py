@@ -51,6 +51,8 @@ GUIDE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({COPIED_RECORD_DEFAULTS: GUIDE})
 NONE: Final = FrozenOrderedSet[expr]()
 TABLE: Final = "std.collections.FrozenOrderedDict"
+UNSET: Final = FrozenOrderedSet(("dataclasses.MISSING", "std.record.MISSING"))
+LISTED: Final = FrozenOrderedSet(("dataclasses.fields", "std.record.fields"))
 COLLECTIONS: Final = FrozenOrderedSet((
     "std.collections.FrozenList",
     "std.collections.FrozenOrderedSet",
@@ -134,7 +136,7 @@ def fixed(condition: expr, *, target: str, kinds: SymbolKinds) -> bool:
         case Compare(left=left, ops=[IsNot()], comparators=[right]):
             return (
                 member(left, target=target, name="default")
-                and qualified(kinds.resolve(right)) == "dataclasses.MISSING"
+                and qualified(kinds.resolve(right)) in UNSET
             )
         case _:
             return False
@@ -154,7 +156,7 @@ def from_fields(
             is_async=0,
         ) if (
             kinds.resolve(record) == owner
-            and qualified(kinds.resolve(fields)) == "dataclasses.fields"
+            and qualified(kinds.resolve(fields)) in LISTED
             and fixed(guard, target=target, kinds=kinds)
         ):
             return target

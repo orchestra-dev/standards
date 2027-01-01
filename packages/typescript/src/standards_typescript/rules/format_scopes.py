@@ -1,5 +1,4 @@
 import re
-from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable
@@ -19,7 +18,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record
+from std.record import field, record
 from std.result import Err, Result, collected
 from std.schema import Malformed
 lazy from checks.base.git_index import File

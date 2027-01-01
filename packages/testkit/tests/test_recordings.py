@@ -1,4 +1,3 @@
-from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -7,6 +6,7 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import value
 
 from standards_testkit.catalogued import Case, Recorded, fixture_files

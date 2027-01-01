@@ -1,4 +1,3 @@
-from dataclasses import replace
 from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
@@ -26,7 +25,7 @@ from standards_testkit.worktrees import write
 from std import runtime
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, replace
 from std.result import raised
 
 from standards_typescript.languages.typescript import (

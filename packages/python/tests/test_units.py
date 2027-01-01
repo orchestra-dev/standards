@@ -1,4 +1,3 @@
-from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -34,6 +33,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
+from std.record import replace
 
 from standards_python.languages import units
 

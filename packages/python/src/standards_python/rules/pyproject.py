@@ -1,4 +1,3 @@
-from dataclasses import field
 from enum import Enum, StrEnum, auto
 from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal, final
@@ -6,7 +5,7 @@ from typing import Final, Literal, final
 from checks.base.modules import ModuleName, within
 from checks.base.schema import FrozenJsonValue, Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import field, record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedSet
@@ -233,6 +232,7 @@ RUNTIME_RULES: Final = FrozenOrderedSet[str]((
     "immutable-literals",
     "no-dataclass",
     "no-fromkeys",
+    "records-come-from-std",
     "variadic-tuple",
 ))
 PYPROJECT: Final[Schema[Pyproject]] = Schema(name="Pyproject")
