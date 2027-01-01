@@ -571,6 +571,44 @@ def quiet(_: Context) -> Verdict:
     return Verdict(status=Passed())
 
 
+@do
+def launching(context: Context) -> Steps[Verdict, Never, Scope]:
+    asked = Invocation(
+        argv=FrozenList(("tool",)),
+        cwd=str(context.project),
+        env=context.environment | FrozenOrderedDict.of({"OWN": "1"}),
+    )
+    _ = yield from context.tools.run(asked).merged()
+    return Verdict(status=Passed())
+
+
+def test_a_check_with_pinned_tools_launches_them_in_a_fixed_environment(
+    work: Path,
+) -> None:
+    checks = (
+        Check(
+            name="pinned",
+            run=Whole(run=launching),
+            checkers=FrozenList(),
+            launches=Launches.PINNED,
+        ),
+        Check(name="open", run=Whole(run=launching), checkers=FrozenList()),
+    )
+    fake = FakeLanguage(declared=FrozenList(checks))
+    begun = started(
+        work,
+        fake=fake,
+        environment=FrozenOrderedDict.of({"AMBIENT": "x"}),
+    )
+    tools, seen = watched(work)
+    assert run(replace(begun, tools=tools), host=host(work)) == 0
+    [pinned, opened] = seen.seen()
+    assert "AMBIENT" not in pinned.env
+    assert pinned.env.get("OWN") == "1"
+    assert pinned.env.get("PATH") == "/usr/bin"
+    assert opened.env.get("AMBIENT") == "x"
+
+
 def test_a_check_declared_to_launch_nothing_fails_when_it_launches(
     work: Path,
 ) -> None:

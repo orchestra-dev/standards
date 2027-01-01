@@ -58,6 +58,7 @@ class JobAllocation(Enum):
 class Launches(Enum):
     ANY = auto()
     NONE = auto()
+    PINNED = auto()
 
 
 class Launch(Protocol):
