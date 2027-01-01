@@ -2344,6 +2344,19 @@ def test_symbol_rules_enforce_shell_routes_and_exact_suite_approval(
     assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
 
 
+def test_the_runtime_role_lets_a_test_reach_several_shell_modules(
+    root: Path,
+) -> None:
+    store_project(root)
+    manifest = CONTRACT.format("app")
+    role = '[tool.standards]\nrole = "runtime"\n'
+    write(
+        root,
+        files=FrozenOrderedDict.of({"pyproject.toml": f"{manifest}\n{role}"}),
+    )
+    assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
+
+
 def test_symbol_rules_report_invalid_suite_approval(root: Path) -> None:
     store_project(root)
     write(
