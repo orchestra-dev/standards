@@ -22,7 +22,7 @@ from checks.languages.checkout import owned, scoped
 from checks.languages.judging import checkers_of, undecoded
 from checks.languages.rule_files import rule_guide
 from checks.languages.tools import NO_UVX, ast_grep_cli
-from checks.plan.declaration import Check, Whole
+from checks.plan.declaration import Check, Launches, Whole
 from checks.plan.skills import Unguided, unguided_line
 from checks.plan.units import WHOLE, config_names
 from checks.plan.verdicts import NOT_STARTED
@@ -160,6 +160,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
             run=Whole(run=partial(cased, selected=rules)),
             checkers=checkers_of(cased),
             tools=FrozenList(("AST_GREP",)),
+            launches=Launches.PINNED,
             units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),
         ),
     ))

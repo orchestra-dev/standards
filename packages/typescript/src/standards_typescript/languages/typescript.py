@@ -62,6 +62,7 @@ from checks.plan.declaration import (
     Command,
     Context,
     JobAllocation,
+    Launches,
     PerDefinition,
     ProgramLookup,
     Toolchain,
@@ -1036,6 +1037,7 @@ def format_check(context: Context) -> Check:
         ),
         tools=FrozenList(("OXFMT",)),
         options=CheckOptions(toolchain=Toolchain.PINNED),
+        launches=Launches.PINNED,
         fix=Whole(run=reformatted),
     )
 
@@ -2612,6 +2614,7 @@ TYPES: Final = Check(
     units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
     options=CheckOptions(toolchain=Toolchain.PINNED),
+    launches=Launches.PINNED,
 )
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
@@ -2767,6 +2770,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             units=LINT,
             tools=LINT_TOOLS,
             options=CheckOptions(toolchain=Toolchain.PINNED),
+            launches=Launches.PINNED,
         ),
         *((TYPES,) if compiler.is_file() else ()),
         *(PACKAGE_CHECKS if manifest_path.is_file() else ()),

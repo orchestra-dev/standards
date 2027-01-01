@@ -9,7 +9,7 @@ from checks.languages.judging import checkers_of
 from checks.languages.rule_cases import rule_cases
 from checks.languages.scanning import rule_inputs, rules_units
 from checks.languages.skills import skills_check
-from checks.plan.declaration import Check, Whole
+from checks.plan.declaration import Check, Launches, Whole
 from checks.runtime.package import languages
 lazy from checks.plan.declaration import Context, Step, WholeStep
 lazy from checks.plan.units import Config
@@ -30,6 +30,7 @@ def repository_checks(
             run=Whole(run=policy),
             checkers=checkers_of(policy),
             shipped=shipped_paths,
+            launches=Launches.NONE,
         ),
         Check(
             name=RULES,

@@ -43,6 +43,7 @@ from checks.plan.declaration import (
     CheckOptions,
     Command,
     JobAllocation,
+    Launches,
     ProgramLookup,
     Rule,
     Toolchain,
@@ -1993,6 +1994,7 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             options=CheckOptions(toolchain=Toolchain.PINNED),
+            launches=Launches.PINNED,
             shipped=FrozenList(lint_standards(context)),
         ),
         *(
