@@ -1038,6 +1038,7 @@ def types(
         units=units.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
         options=CheckOptions(toolchain=Toolchain.PINNED),
+        launches=Launches.PINNED,
         shipped=standard_unless(context, section="[tool.basedpyright]"),
     )
 
@@ -2513,13 +2514,18 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             judge=failure_overlap_judged,
             units=units.FAILURE_OVERLAP,
             tools=FrozenList(("BASEDPYRIGHT",)),
+            launches=Launches.PINNED,
         ),
         "bool-rules": Rule[SourceJudge](
             judge=judge_sources(bool_rules_judged),
             units=units.BOOLEAN_RULES,
             launches=Launches.NONE,
         ),
-        "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
+        "purity": Rule[SourceJudge](
+            judge=pure,
+            units=units.purity(context),
+            launches=Launches.PINNED,
+        ),
         "structure": Rule[SourceJudge](
             judge=partial(judge_sources(sourced), judge=structure.run),
             units=units.SOURCED,
@@ -2528,6 +2534,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
         GUARDED_VENDOR_CALLS: Rule[SourceJudge](
             judge=guarded_calls,
             units=units.guarded(context),
+            launches=Launches.PINNED,
         ),
         CLI_MAIN: Rule[SourceJudge](
             judge=judge_sources(cli_main_judged),
@@ -2539,12 +2546,14 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             units=units.UNUSED,
             side="sources",
             tools=FrozenList(("VULTURE",)),
+            launches=Launches.PINNED,
         ),
         "unused-tests": Rule[SourceJudge](
             judge=partial(vultured, side="tests"),
             units=units.UNUSED,
             side="tests",
             tools=FrozenList(("VULTURE",)),
+            launches=Launches.PINNED,
         ),
     })
 
@@ -2620,6 +2629,7 @@ def imports(
             checkers=checkers_of(step) if staged else checkers_of(imports),
             units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
+            launches=Launches.PINNED,
             options=CheckOptions(
                 toolchain=Toolchain.PINNED
                 if environment is ImportEnvironment.LOCKED
