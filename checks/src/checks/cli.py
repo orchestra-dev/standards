@@ -511,6 +511,21 @@ def report_total(
     )
 
 
+def phased[T](
+    work: Callable[[], T],
+    *,
+    shell: Shell,
+    mode: Mode,
+    name: str,
+) -> T:
+    started = shell.clock()
+    done = work()
+    measurements.phase(
+        shell, mode=mode, name=name, seconds=shell.clock() - started
+    )
+    return done
+
+
 def concluded(
     mode: Mode,
     *,
@@ -520,13 +535,25 @@ def concluded(
     unfetched: NoteFailure | None,
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
-    warmed(
-        shell.folder,
-        prepare=Warmup.REACHABILITY
-        if mode == "verify" and sum(1 for part in parts if part.path.parts) > 1
-        else Warmup.INDEX,
+    phased(
+        partial(
+            warmed,
+            shell.folder,
+            prepare=Warmup.REACHABILITY
+            if mode == "verify"
+            and sum(1 for part in parts if part.path.parts) > 1
+            else Warmup.INDEX,
+        ),
+        shell=shell,
+        mode=mode,
+        name="index",
     )
-    statuses = staged(mode, parts=parts, shell=placed, pins=pins)
+    statuses = phased(
+        partial(staged, mode, parts=parts, shell=placed, pins=pins),
+        shell=shell,
+        mode=mode,
+        name="checks",
+    )
     complain(failures(mode, statuses=statuses))
     return max(statuses.values(), default=0)
 
@@ -560,7 +587,7 @@ def all_checked(
             publication,
             shell=placed,
             launch=run_checks,
-            plan_at=partial(plan_for, placed, run_notes=RunNotes.FETCHED),
+            plan_at=partial(publication_plan, placed, mode=mode),
         )
         if publication is not None and share
         else run_checks
@@ -878,13 +905,24 @@ def queue_concluded(
 ) -> int:
     if unfetched is not None:
         return 2
-    warmed(
-        shell.folder,
-        prepare=Warmup.REACHABILITY
-        if sum(1 for part in parts if part.path.parts) > 1
-        else Warmup.INDEX,
+    phased(
+        partial(
+            warmed,
+            shell.folder,
+            prepare=Warmup.REACHABILITY
+            if sum(1 for part in parts if part.path.parts) > 1
+            else Warmup.INDEX,
+        ),
+        shell=shell,
+        mode="queue",
+        name="index",
     )
-    statuses = staged("queue", parts=parts, shell=shell, pins=pins)
+    statuses = phased(
+        partial(staged, "queue", parts=parts, shell=shell, pins=pins),
+        shell=shell,
+        mode="queue",
+        name="checks",
+    )
     status = max(statuses.values(), default=0)
     if status:
         _ = shell.tell("checks verify: merge queue checks failed\n")
@@ -1062,6 +1100,20 @@ def plan_for(
     )
     return attested_batches(
         shell, commit=commit, planned=planned, verification=verification
+    )
+
+
+def publication_plan(
+    shell: Shell,
+    *,
+    mode: Mode,
+    commit: str,
+) -> OutcomePlan | None:
+    return phased(
+        partial(plan_for, shell, commit=commit, run_notes=RunNotes.FETCHED),
+        shell=shell,
+        mode=mode,
+        name="publication-plan",
     )
 
 

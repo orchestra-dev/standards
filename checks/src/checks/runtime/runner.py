@@ -296,6 +296,7 @@ class State:
     reached: FrozenList[Reached] = FrozenList()
     coverage: Coverage | None = None
     indexing: Indexing = field(default_factory=Indexing)
+    spent: measurements.Spent = measurements.Spent()
 
     @property
     def plan(self) -> verification.Plan | None:
@@ -1036,6 +1037,23 @@ def rechecked(
     )
 
 
+def timed_recheck(
+    state: State,
+    keys: Keys,
+    /,
+    *,
+    session: Session,
+) -> execution.Rechecked[State]:
+    started = session.host.clock()
+    found = rechecked(state, keys, session=session)
+    seconds = session.host.clock() - started
+    spent = replace(
+        found.state.spent,
+        recheck_seconds=found.state.spent.recheck_seconds + seconds,
+    )
+    return replace(found, state=replace(found.state, spent=spent))
+
+
 def reported(
     session: Session,
     *,
@@ -1368,7 +1386,14 @@ def presented(
                 part=library.part,
                 language=state.project.language,
             )
-    return reported(session, state=state, results=results)
+    counted = replace(
+        state,
+        spent=replace(
+            state.spent,
+            units_reused=state.spent.units_reused + len(selection.settled),
+        ),
+    )
+    return reported(session, state=counted, results=results)
 
 
 def executed_selection(
@@ -1379,6 +1404,7 @@ def executed_selection(
     session: Session,
 ) -> Reply[State]:
     scopes = FrozenList(Scoped(keyed=item) for item in selection.pending)
+    started = session.host.clock()
     match check := selection.check:
         case Check():
             done = checked(
@@ -1394,8 +1420,15 @@ def executed_selection(
             )
         case _:
             assert_never(check)
+    spent = replace(
+        done.spent,
+        checks_seconds=done.spent.checks_seconds
+        + session.host.clock()
+        - started,
+        units_run=done.spent.units_run + len(selection.pending),
+    )
     return Reply(
-        state=replace(done, completed=FrozenList(), audit=None),
+        state=replace(done, completed=FrozenList(), audit=None, spent=spent),
         completed=done.completed,
         audit=done.audit,
     )
@@ -1413,15 +1446,21 @@ def executed_checks(session: Session, *, state: State) -> State:
         and isinstance(session.repo, Ok)
         else None
     )
+    started = session.host.clock()
     run = Checks(keys=library.keys, clock=session.host.clock).execute(
         program,
         initial=state,
         driver=Driver[Declaration, State](
             present=partial(presented, session=session, library=library),
             execute=partial(executed_selection, session=session),
-            recheck=partial(rechecked, session=session),
+            recheck=partial(timed_recheck, session=session),
         ),
         store=store,
+    )
+    measurements.spent(
+        run.state.spent,
+        execute_seconds=session.host.clock() - started,
+        refresh_seconds=run.refresh_seconds,
     )
     previous = run.state.indexing
     indexing = (
@@ -1789,9 +1828,11 @@ class Prepared:
     session: Session
     project: Project
     input_error: str | None
+    seconds: float = 0
 
 
 def prepared(started: Run, *, host: Host) -> Prepared:
+    opened = host.clock()
     repo = repository(started.project)
     project = project_of(started, context=context_of(started))
     commands = chosen_command_checks(
@@ -1824,6 +1865,7 @@ def prepared(started: Run, *, host: Host) -> Prepared:
         session=session,
         project=project,
         input_error=inputs.error if isinstance(inputs, Err) else None,
+        seconds=host.clock() - opened,
     )
 
 
@@ -1922,7 +1964,15 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
                 errors=errors + FrozenList((found.input_error,)),
             ),
         )
-    state = initial(session, project=project, errors=errors)
+    opened = session.host.clock()
+    planned = initial(session, project=project, errors=errors)
+    state = replace(
+        planned,
+        spent=measurements.Spent(
+            prepare_seconds=found.seconds,
+            plan_seconds=session.host.clock() - opened,
+        ),
+    )
     if started.selection.mode != "verify":
         return finished(session, state=carried(session, state=state))
     return verified(session, state=state)
