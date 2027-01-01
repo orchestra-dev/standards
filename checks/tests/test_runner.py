@@ -71,6 +71,7 @@ from checks.plan.declaration import (
     Definition,
     Finished,
     Invocation,
+    Launches,
     PerDefinition,
     ProgramLookup,
     Tools,
@@ -551,6 +552,57 @@ def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(
     )
     assert FrozenList(told.logged for told in in_ci.checks) == (None, None)
     assert not recorded(work)
+
+
+@do
+def asking(context: Context) -> Steps[Verdict, Never, Scope]:
+    asked = Invocation(
+        argv=FrozenList(("uv", "workspace", "dir")),
+        cwd=str(context.project),
+        env=FrozenOrderedDict(),
+    )
+    done = yield from context.tools.run(asked).merged()
+    assert isinstance(done, Finished)
+    return Verdict(status=Passed())
+
+
+@defer
+def quiet(_: Context) -> Verdict:
+    return Verdict(status=Passed())
+
+
+def test_a_check_declared_to_launch_nothing_fails_when_it_launches(
+    work: Path,
+) -> None:
+    checks = (
+        Check(
+            name="loud",
+            run=Whole(run=asking),
+            checkers=FrozenList(),
+            launches=Launches.NONE,
+        ),
+        Check(
+            name="quiet",
+            run=Whole(run=quiet),
+            checkers=FrozenList(),
+            launches=Launches.NONE,
+        ),
+        Check(name="open", run=Whole(run=asking), checkers=FrozenList()),
+    )
+    found = run_fake(work, fake=checks)
+    assert FrozenList(found.statuses()) == (
+        ("loud", ".", "failed"),
+        ("quiet", ".", "passed"),
+        ("open", ".", "passed"),
+    )
+    [loud, _, _] = found.checks
+    assert loud.reason == Reason(
+        text=(
+            "loud is declared to launch nothing, but it asked for"
+            " `uv workspace dir`"
+        ),
+        fix=None,
+    )
 
 
 def test_a_declared_verdict_is_reported_and_nothing_runs(work: Path) -> None:

@@ -23,7 +23,14 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 from checks.base.git_index import hidden_from_status
 from checks.base.values import Passed, Reason, Skipped, Verdict
 from checks.cli import commanded
-from checks.plan.declaration import Check, CheckWork, Command, Context, Whole
+from checks.plan.declaration import (
+    Check,
+    CheckWork,
+    Command,
+    Context,
+    Launches,
+    Whole,
+)
 from checks.plan.stream import CheckLine
 from checks.plan.units import PerFile, Units
 lazy from checks.plan.package import Loader
@@ -517,5 +524,39 @@ def test_a_check_with_a_tracked_recipe_can_share_its_pass(
     )
     actual = recipe_summaries(project, capsys=capsys, cache=tmp_path / "cache")
     assert actual == FrozenList((
+        "checks outcome-plan: .: 1 of 1 units reusable",
+    ))
+
+
+SEALED: Final = FrozenOrderedDict.of({
+    "python": partial(
+        loadable,
+        FakeLanguage(
+            declared=FrozenList((replace(TRIM, launches=Launches.NONE),))
+        ),
+    ),
+})
+
+
+def test_a_check_that_launches_nothing_can_share_its_pass(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    commit = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART,
+            "a.py": "VALUE = 1\n",
+        }),
+    )
+    given = shell(
+        project,
+        known=SEALED,
+        environment=GIT | cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("outcome-plan", commit)) == 0
+    assert summaries(capsys.readouterr().err) == FrozenList((
         "checks outcome-plan: .: 1 of 1 units reusable",
     ))

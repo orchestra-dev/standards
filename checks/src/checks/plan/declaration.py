@@ -55,6 +55,11 @@ class JobAllocation(Enum):
     SHARED = auto()
 
 
+class Launches(Enum):
+    ANY = auto()
+    NONE = auto()
+
+
 class Launch(Protocol):
     @staticmethod
     def __call__(invocation: Invocation, /) -> Effect[Finished]: ...
@@ -221,6 +226,7 @@ class Rule[Judge]:
     side: Side | None = None
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     shipped: FrozenList[str] = field(default_factory=FrozenList)
+    launches: Launches = Launches.ANY
 
 
 @final
@@ -244,6 +250,7 @@ class Check:
     side: Side | None = None
     fix: Command | Whole | None = None
     recipe: str | None = None
+    launches: Launches = Launches.ANY
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((
@@ -257,6 +264,7 @@ class Check:
             self.side,
             self.fix,
             self.recipe,
+            self.launches,
         ))
 
     @override

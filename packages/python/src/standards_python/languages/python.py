@@ -49,6 +49,7 @@ from checks.plan.declaration import (
     CheckOptions,
     Command,
     JobAllocation,
+    Launches,
     MergedStreams,
     PerDefinition,
     Rule,
@@ -2501,9 +2502,12 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
                 judge=inspect_immutability,
             ),
             units=units.RECORD_RULES,
+            launches=Launches.NONE,
         ),
         "symbol-rules": Rule[SourceJudge](
-            judge=judge_sources(symbol_rules_judged), units=units.SYMBOL_RULES
+            judge=judge_sources(symbol_rules_judged),
+            units=units.SYMBOL_RULES,
+            launches=Launches.NONE,
         ),
         FAILURE_OVERLAP: Rule[SourceJudge](
             judge=failure_overlap_judged,
@@ -2511,19 +2515,24 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             tools=FrozenList(("BASEDPYRIGHT",)),
         ),
         "bool-rules": Rule[SourceJudge](
-            judge=judge_sources(bool_rules_judged), units=units.BOOLEAN_RULES
+            judge=judge_sources(bool_rules_judged),
+            units=units.BOOLEAN_RULES,
+            launches=Launches.NONE,
         ),
         "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
         "structure": Rule[SourceJudge](
             judge=partial(judge_sources(sourced), judge=structure.run),
             units=units.SOURCED,
+            launches=Launches.NONE,
         ),
         GUARDED_VENDOR_CALLS: Rule[SourceJudge](
             judge=guarded_calls,
             units=units.guarded(context),
         ),
         CLI_MAIN: Rule[SourceJudge](
-            judge=judge_sources(cli_main_judged), units=units.CLI_MAIN
+            judge=judge_sources(cli_main_judged),
+            units=units.CLI_MAIN,
+            launches=Launches.NONE,
         ),
         "unused": Rule[SourceJudge](
             judge=partial(vultured, side="sources"),
@@ -2549,6 +2558,7 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
         units=row.units,
         tools=row.tools,
         side=row.side,
+        launches=row.launches,
     )
 
 
