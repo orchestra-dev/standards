@@ -171,9 +171,8 @@ FILE_STEPS: Final = FrozenOrderedSet((
     "std.files.exclusive",
     "std.files.shared",
     "std.files.with_suffix",
-    std_api.FILE_STAT,
 ))
-PATH_STEPS: Final = std_api.FILE_STEPS | FrozenOrderedSet((
+PATH_STEPS: Final = std_api.METADATA | FrozenOrderedSet((
     "std.files.ensured_directory",
     "std.files.resolved_path",
     "std.files.unlinked",

@@ -1027,7 +1027,7 @@ def test_direct_metadata_reads_keep_link_and_failure_policy(
     code = f"from pathlib import Path\ndef inspect(path: Path): return {expression}\n"
     [finding] = checked(code).findings
     assert finding.rule == "direct-io"
-    assert "path >> file_stat(follow_symlinks=False)" in finding.message
+    assert "path >> link_stat" in finding.message
     assert "path >> file_size" in finding.message
     assert "OSError" in finding.message
 
