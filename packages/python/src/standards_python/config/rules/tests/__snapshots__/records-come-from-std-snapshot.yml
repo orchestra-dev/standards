@@ -1,0 +1,64 @@
+id: records-come-from-std
+snapshots:
+  ? |
+    def late() -> None:
+        from dataclasses import fields
+  : labels:
+    - source: from dataclasses import fields
+      style: primary
+      start: 24
+      end: 54
+    - source: dataclasses
+      style: secondary
+      start: 29
+      end: 40
+  from dataclasses import asdict:
+    labels:
+    - source: from dataclasses import asdict
+      style: primary
+      start: 0
+      end: 30
+    - source: dataclasses
+      style: secondary
+      start: 5
+      end: 16
+  from dataclasses import dataclass:
+    labels:
+    - source: from dataclasses import dataclass
+      style: primary
+      start: 0
+      end: 33
+    - source: dataclasses
+      style: secondary
+      start: 5
+      end: 16
+  from dataclasses import field, replace:
+    labels:
+    - source: from dataclasses import field, replace
+      style: primary
+      start: 0
+      end: 38
+    - source: dataclasses
+      style: secondary
+      start: 5
+      end: 16
+  import dataclasses:
+    labels:
+    - source: import dataclasses
+      style: primary
+      start: 0
+      end: 18
+    - source: dataclasses
+      style: secondary
+      start: 7
+      end: 18
+  import dataclasses, re:
+    labels:
+    - source: import dataclasses, re
+      style: primary
+      start: 0
+      end: 22
+    - source: dataclasses
+      style: secondary
+      start: 7
+      end: 18

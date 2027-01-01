@@ -1,0 +1,21 @@
+id: records-come-from-std
+valid:
+  - "from std.record import field, record, replace"
+  - |
+    from std.record import asdict, fields, is_record
+
+
+    def names(source: object) -> tuple[str, ...]:
+        return tuple(each.name for each in fields(source))
+  - "from collections import OrderedDict"
+  - "import collections.abc"
+  - 'SOURCE = "from dataclasses import dataclass"'
+invalid:
+  - "from dataclasses import field, replace"
+  - "from dataclasses import dataclass"
+  - "from dataclasses import asdict"
+  - "import dataclasses"
+  - "import dataclasses, re"
+  - |
+    def late() -> None:
+        from dataclasses import fields

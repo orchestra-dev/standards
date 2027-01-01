@@ -2259,6 +2259,20 @@ class Account:
         return f"Hello {self.owner}"
 ```
 
+## `records-come-from-std`
+
+Fails:
+
+```python
+from dataclasses import field, replace
+```
+
+Passes:
+
+```python
+from std.record import field, record, replace
+```
+
 ## `redundant-coerce-to-str`
 
 Fails:

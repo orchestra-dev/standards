@@ -232,6 +232,7 @@ RUNTIME_RULES: Final = FrozenOrderedSet[str]((
     "immutable-literals",
     "no-dataclass",
     "no-fromkeys",
+    "records-come-from-std",
     "variadic-tuple",
 ))
 PYPROJECT: Final[Schema[Pyproject]] = Schema(name="Pyproject")
