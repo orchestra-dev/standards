@@ -13,7 +13,7 @@ members = [
 ]
 overrides = [
     { name = "standards-cli", editable = "packages/cli" },
-    { name = "std", extras = ["protobuf", "shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
+    { name = "std", extras = ["protobuf", "shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" },
 ]
 
 [[package]]
@@ -142,13 +142,13 @@ requires-dist = [
     { name = "actionlint-py" },
     { name = "ast-grep-cli" },
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=b71a2e4eda3e2e254518c22f2e6d15c87cd8d924" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=2276ea97994cbf44bc4c967505ad0bfe2f606d4b" },
     { name = "markdown-it-py" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "shellcheck-py" },
     { name = "standards-cli", editable = "packages/cli" },
-    { name = "std", extras = ["shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
+    { name = "std", extras = ["shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" },
     { name = "tomli-w", specifier = ">=1.2" },
 ]
 
@@ -357,7 +357,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=b71a2e4eda3e2e254518c22f2e6d15c87cd8d924#b71a2e4eda3e2e254518c22f2e6d15c87cd8d924" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=2276ea97994cbf44bc4c967505ad0bfe2f606d4b#2276ea97994cbf44bc4c967505ad0bfe2f606d4b" }
 dependencies = [
     { name = "iniconfig" },
     { name = "mfusepy", marker = "sys_platform == 'linux'" },
@@ -766,7 +766,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" }]
+requires-dist = [{ name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -809,8 +809,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=b71a2e4eda3e2e254518c22f2e6d15c87cd8d924" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=2276ea97994cbf44bc4c967505ad0bfe2f606d4b" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-css", specifier = ">=0.25.0" },
     { name = "tree-sitter-html", specifier = ">=0.23.2" },
@@ -859,9 +859,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=b71a2e4eda3e2e254518c22f2e6d15c87cd8d924" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=2276ea97994cbf44bc4c967505ad0bfe2f606d4b" },
     { name = "standards-cli", editable = "packages/cli" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-rust", specifier = ">=0.24.2" },
@@ -908,7 +908,7 @@ requires-dist = [
     { name = "hypothesis" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" },
 ]
 
 [package.metadata.requires-dev]
@@ -948,7 +948,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-typescript", specifier = ">=0.23.2" },
 ]
@@ -968,7 +968,7 @@ dev = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f#b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=b75a2e58899bf85bc759f4caa385f8f817ff2ec9#b75a2e58899bf85bc759f4caa385f8f817ff2ec9" }
 dependencies = [
     { name = "anyio" },
 ]
