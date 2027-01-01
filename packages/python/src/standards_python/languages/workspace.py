@@ -3,7 +3,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
-from checks.languages.judging import readable, readable_texts
+from checks.languages.judging import text_read, texts_read
 from checks.plan.units import At, Config, item_path, setting_path
 from checks.runtime.git import shown
 from checks.runtime.process import invoked
@@ -29,8 +29,8 @@ from standards_python.languages.files import (
 from standards_python.languages.payloads import decode_lock, decode_pyproject
 from standards_python.languages.sourced import (
     PYPROJECT,
-    declared_exceptions,
-    pyproject_loaded,
+    exceptions_declared,
+    pyproject_read,
 )
 from standards_python.rules import purity
 from standards_python.rules.dependencies import (
@@ -77,14 +77,14 @@ def member_manifests(
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
     folder = yield from workspace(context)
     top = yield from canonical(folder)
-    shared = yield from blocking.call(partial(pyproject_loaded, top))
+    shared = yield from (top >> pyproject_read)
 
     @do
     def inherited_member(
         path: Path,
     ) -> Steps[tuple[Path, Pyproject], Malformed]:
         place = yield from canonical(path)
-        declared = yield from blocking.call(partial(pyproject_loaded, path))
+        declared = yield from (path >> pyproject_read)
         relative = PurePosixPath(top.relative_to(place, walk_up=True))
         return place, inherited(
             declared,
@@ -126,11 +126,11 @@ def shared_root(context: Context) -> Steps[Path | None, Never]:
 
 @do
 def sourced_pyproject(context: Context) -> Steps[Pyproject, Malformed]:
-    own = yield from blocking.call(partial(pyproject_loaded, context.project))
+    own = yield from (context.project >> pyproject_read)
     top = yield from shared_root(context)
     if top is None:
         return own
-    shared = yield from blocking.call(partial(pyproject_loaded, top))
+    shared = yield from (top >> pyproject_read)
     project = yield from canonical(context.project)
     folder = top.relative_to(project, walk_up=True)
     return inherited(own, root=shared, folder=PurePosixPath(folder))
@@ -164,9 +164,7 @@ def git_pins(
         return FrozenList()
     lock = yield from lock_of(context)
     filename = Path(lock.name)
-    text = yield from blocking.call(
-        partial(readable, lock.parent, path=filename)
-    )
+    text = yield from (lock.parent >> text_read(path=filename))
 
     def at_lock(error: Malformed) -> Malformed:
         return error.at(str(lock))
@@ -192,6 +190,7 @@ def uv_cache(context: Context) -> Steps[str, Never]:
     return found.stdout.decode().strip() if found.status == 0 else ""
 
 
+@blocking.step
 def git_pyproject(
     pin: GitPin,
     *,
@@ -237,14 +236,9 @@ def trusted_cores(
     else:
         databases = FrozenList[Path]()
     loaded = yield from collected((
+        *(dependency >> pyproject_read for dependency in found),
         *(
-            blocking.call(partial(pyproject_loaded, dependency))
-            for dependency in found
-        ),
-        *(
-            blocking.call(
-                partial(git_pyproject, pin, cache=cache, databases=databases)
-            )
+            pin >> git_pyproject(cache=cache, databases=databases)
             for pin in pins
         ),
     ))
@@ -262,12 +256,10 @@ def pure(
     files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    declared = yield from blocking.call(partial(pyproject_loaded, root))
-    exceptions = yield from blocking.call(partial(declared_exceptions, context))
+    declared = yield from (root >> pyproject_read)
+    exceptions = yield from (context >> exceptions_declared)
     trusted = yield from trusted_cores(context)
-    sources = yield from blocking.call(
-        partial(readable_texts, root, paths=files)
-    )
+    sources = yield from (root >> texts_read(paths=files))
     return purity.run(
         declared,
         sources=sources,
