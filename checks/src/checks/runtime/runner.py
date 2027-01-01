@@ -3,7 +3,7 @@ from enum import Enum, auto
 from functools import partial, reduce, wraps
 from os import pathsep
 from pathlib import Path, PurePosixPath
-from typing import Final, Protocol, assert_never, final
+from typing import Final, Never, Protocol, assert_never, final
 lazy from collections.abc import (
     Callable,
     Iterable,
@@ -12,6 +12,7 @@ lazy from collections.abc import (
 lazy from contextlib import AbstractContextManager
 
 import librarian.shell.execution
+import std.files
 from librarian.core import execution, verification
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
@@ -52,7 +53,7 @@ from std.collections import (
     OrderedSet,
     duplicates,
 )
-from std.effect import Effect
+from std.effect import Effect, Steps, do
 from std.record import field, record, replace, stateful
 from std.result import Err, Ok, Result, catching
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
@@ -78,13 +79,17 @@ from checks.plan.command_checks import (
 from checks.plan.declaration import (
     Check,
     Command,
+    Finished,
     JobAllocation,
+    Launches,
     PerDefinition,
     ProgramLookup,
     Toolchain,
+    Tools,
     Whole,
     Workspace,
     program_path,
+    unlocated,
 )
 from checks.plan.results import (
     CheckResult,
@@ -119,7 +124,7 @@ from checks.plan.selection import (
 )
 from checks.plan.stream import Indexing, RunResult, check_line
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
-from checks.plan.verdicts import explained
+from checks.plan.verdicts import NOT_STARTED, explained
 from checks.runtime import (
     measurements,
     notes,
@@ -175,7 +180,7 @@ lazy from checks.base.sides import Files, Side
 lazy from checks.plan.declaration import (
     Context,
     Definition,
-    Tools,
+    Invocation,
     WholeStep,
 )
 lazy from checks.plan.host import Clock, NoteFailure, RunRoot, Write
@@ -415,9 +420,11 @@ SCRUBBED: Final = FrozenOrderedSet((
 
 def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
     project: Path = session.run.project
-    match check.recipe, repository_root(session):
-        case str() as recipe, Path() as root:
+    match check.recipe, check.launches, repository_root(session):
+        case str() as recipe, _, Path() as root:
             found = repo_path(project / recipe, root=root)
+        case None, Launches.NONE, Path() as root:
+            found = repo_path(root / CHECKS_TOML, root=root)
         case _:
             found = None
     return (
@@ -679,6 +686,50 @@ class Attempt:
                     assert_never(ready)
 
 
+@do
+def refused_launch(
+    invocation: Invocation,
+    /,
+    *,
+    marker: Path,
+) -> Steps[Finished, Never, Never]:
+    asked = " ".join(invocation.argv)
+    _ = yield from (asked >> std.files.write(str) >> marker).merged()
+    return Finished(status=NOT_STARTED, stderr=asked.encode())
+
+
+def launch_marker(context: Context, *, name: str) -> Path:
+    return context.logs / f"{name}.launched"
+
+
+def sealed(attempt: Attempt, *, check: Check) -> Attempt:
+    if check.launches is not Launches.NONE:
+        return attempt
+    marker = launch_marker(attempt.context, name=check.name)
+    tools = Tools(
+        run=partial(refused_launch, marker=marker),
+        locate=unlocated,
+    )
+    return replace(attempt, context=replace(attempt.context, tools=tools))
+
+
+def launch_checked(
+    ran: FinishedRun,
+    *,
+    context: Context,
+    check: Check,
+) -> FinishedRun:
+    marker = launch_marker(context, name=check.name)
+    if check.launches is not Launches.NONE or not marker.exists():
+        return ran
+    text = (
+        f"{check.name} is declared to launch nothing, but it asked for"
+        f" `{logged(marker)}`"
+    )
+    failed = Verdict(status=Failed(reason=Reason(text=text)))
+    return replace(ran, verdict=failed)
+
+
 def stepped(*, attempt: Attempt, name: str, run: WholeStep) -> FinishedRun:
     log: Path = log_of(attempt.context, name=name)
     log.touch()
@@ -713,6 +764,16 @@ def executed(
     chosen: Chosen,
 ) -> FinishedRun:
     context = attempt.context
+    match check.launches, check.run:
+        case (Launches.ANY, _) | (_, Command() | Verdict()):
+            pass
+        case _:
+            ran = executed(
+                attempt=sealed(attempt, check=check),
+                check=replace(check, launches=Launches.ANY),
+                chosen=chosen,
+            )
+            return launch_checked(ran, context=context, check=check)
     match check.run:
         case Command() as command:
             placed = replace(

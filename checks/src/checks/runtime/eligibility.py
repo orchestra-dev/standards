@@ -17,6 +17,7 @@ class Fresh(Enum):
     NO_PROFILE = auto()
     UNCONTROLLED = auto()
     UNENFORCED = auto()
+    UNRESOLVED = auto()
     DECLARED = auto()
     TEST_AUDIT = auto()
     MUTATION_WITNESS = auto()
@@ -27,6 +28,7 @@ LABELS: Final = FrozenOrderedDict.of({
     Fresh.NO_PROFILE: "no execution profile",
     Fresh.UNCONTROLLED: "uncontrolled inputs",
     Fresh.UNENFORCED: "execution profile not enforceable here",
+    Fresh.UNRESOLVED: "inputs the index cannot resolve",
     Fresh.DECLARED: "declared to always run",
     Fresh.TEST_AUDIT: "pytest read audit",
     Fresh.MUTATION_WITNESS: "mutation witness",
@@ -48,6 +50,8 @@ class Eligibility:
 
 
 def always(found: AlwaysRuns) -> Fresh:
+    if found.limits:
+        return Fresh.UNRESOLVED
     match found.execution:
         case MissingProfile():
             return Fresh.NO_PROFILE
