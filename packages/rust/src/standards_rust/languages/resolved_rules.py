@@ -7,7 +7,7 @@ from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Failed, Reason, Verdict, reason_of
 from checks.languages.checkout import written_in
-from checks.languages.judging import checkers_of, readable_texts
+from checks.languages.judging import checkers_of, texts_read
 from checks.languages.scanning import ScanPolicy, scanned
 from checks.plan.declaration import (
     Check,
@@ -16,7 +16,6 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -313,12 +312,10 @@ def compiler_policy(
 
 @do
 def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
-    read = partial(
-        readable_texts,
-        context.project,
-        paths=written_in(context, language="rust"),
+    read = context.project >> texts_read(
+        paths=written_in(context, language="rust")
     )
-    match (yield from blocking.call(read).merged()):
+    match (yield from read.merged()):
         case Malformed() as error:
             failure = yield from resolved.unreadable(error, context=context)
             return failure

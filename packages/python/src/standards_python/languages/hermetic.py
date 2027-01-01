@@ -6,7 +6,6 @@ from typing import Final, Never, final
 lazy from collections.abc import Iterable
 
 import std.files
-import std.result
 from checks.base.values import Failed, Reason, Verdict
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -36,6 +35,7 @@ lazy from checks.plan.declaration import Context, OutputStreams
 lazy from librarian.core.hermetic import TreeRun
 
 from standards_python.languages.coverage_context import HYPOTHESIS_PLUGIN
+from standards_python.languages.files import symlinked
 from standards_python.languages.sourced import pyproject_loaded
 from standards_python.rules.pyproject import TEST_SUPPORT, FixtureTool
 
@@ -253,16 +253,14 @@ def link_programs(
                     )
                 )
             )
-        link = partial((folder / name).symlink_to, target)
-        yield from blocking.call(std.result.catching(OSError)(link))
+        yield from (folder / name >> symlinked(target=target))
     return None
 
 
 @do
 def link_directory(target: Path, *, source: Path) -> Steps[None, OSError]:
     yield from target.parent >> std.files.ensured_directory
-    link = partial(target.symlink_to, source, target_is_directory=True)
-    yield from blocking.call(std.result.catching(OSError)(link))
+    yield from (target >> symlinked(target=source, target_is_directory=True))
 
 
 @do
