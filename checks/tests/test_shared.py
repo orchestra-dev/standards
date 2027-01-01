@@ -27,6 +27,7 @@ from checks.plan.declaration import (
     Checker,
     CheckWork,
     Context,
+    Launches,
     Whole,
 )
 from checks.plan.parts import UNFIT_SPECS
@@ -99,6 +100,7 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
         checkers=FrozenList((
             Checker(module=module_name(__name__), qualname="unpoliced"),
         )),
+        launches=Launches.NONE,
     )
     assert scan.units.tool == "ast-grep"
     assert replace(scan, units=PART) == Check(
