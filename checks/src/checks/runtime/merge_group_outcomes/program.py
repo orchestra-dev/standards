@@ -61,6 +61,12 @@ class Base:
 
 @final
 @record(unknown="ignore")
+class Stack:
+    base: Base
+
+
+@final
+@record(unknown="ignore")
 class PullRequest:
     number: int
     head: Head
@@ -68,6 +74,11 @@ class PullRequest:
     state: str
     merge_commit_sha: str | None
     merged_at: str | None
+    stack: Stack | None = None
+
+    def lands_on(self, branch: str) -> bool:
+        target = self.base if self.stack is None else self.stack.base
+        return target.ref == branch
 
 
 @final
@@ -162,9 +173,9 @@ def opened(repository: str) -> OrderedSequence[PullRequest]:
     return FrozenList(
         pr
         for pr in pull_requests(
-            f"repos/{repository}/pulls?state=open&base=main&per_page=100"
+            f"repos/{repository}/pulls?state=open&per_page=100"
         )
-        if pr.state == "open" and pr.base.ref == "main"
+        if pr.state == "open" and pr.lands_on("main")
     )
 
 
