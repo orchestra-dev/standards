@@ -108,6 +108,7 @@ def appended(text: str, *, path: Path) -> None:
         _ = output.write(text)
 
 
+@blocking.step
 def fake_run(invocation: Invocation, *, logs: Path) -> Finished:
     program, *_ = invocation.argv
     first, *_ = invocation.env.get("PATH", "").split(pathsep)
@@ -121,7 +122,7 @@ def fake_run(invocation: Invocation, *, logs: Path) -> Finished:
 
 def fake_tools(logs: Path) -> Tools:
     def run(invocation: Invocation) -> Effect[Finished]:
-        return blocking.call(partial(fake_run, invocation, logs=logs))
+        return invocation >> fake_run(logs=logs)
 
     return Tools(run=run, locate=installed)
 
