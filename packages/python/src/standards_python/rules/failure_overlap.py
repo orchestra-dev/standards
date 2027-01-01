@@ -25,8 +25,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 from std.result import Ok
 lazy from checks.base.exceptions import Exceptions
@@ -261,7 +261,7 @@ def outcome(
     paths: OrderedSequence[PurePosixPath],
     exceptions: Exceptions,
 ) -> Outcome:
-    groups = grouped(candidates, by=candidate_path)
+    groups = candidates ^ grouped(by=candidate_path)
     return completed(
         FAILURE_OVERLAP,
         found=FrozenOrderedDict(

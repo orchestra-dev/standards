@@ -7,10 +7,10 @@ import std.files
 from checks.base.mutation import RecordedCoverage
 from checks.runtime.cache import cache_root
 from checks.runtime.git import worktree
-from librarian.core.grouping import group
 from std import blocking
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import related
 from std.effect import Effect, Scope, Steps, do
 from std.record import replace, stateful
 from std.result import Ok
@@ -153,13 +153,14 @@ def recorded_coverage(
             return None
     selected = FrozenList(candidates)
     targets = FrozenOrderedSet(candidate.scope for candidate in selected)
-    hits = group(
+    hits = (
         FrozenList(
             (symbol, test)
             for test, symbols in cases.items()
             for symbol in symbols
             if symbol in targets
         )
+        ^ related()
     )
     return RecordedCoverage(
         profile=decoded.value.profile,

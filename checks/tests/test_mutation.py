@@ -1,10 +1,10 @@
-from checks.base.mutation import Tally, tallied
+from checks.base.mutation import Tally, fate_tally
 
 
 def test_a_tally_counts_each_fate() -> None:
     fates = ("killed", "survived", "killed", "uncovered", "killed")
-    assert tallied(fates) == Tally(killed=3, survived=1, uncovered=1)
-    assert tallied(()) == Tally()
+    assert fate_tally(fates) == Tally(killed=3, survived=1, uncovered=1)
+    assert fate_tally(()) == Tally()
 
 
 def test_a_tally_reports_its_counts_without_a_judgement() -> None:

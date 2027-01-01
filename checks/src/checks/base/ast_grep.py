@@ -8,8 +8,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    tally,
 )
+from std.consumers import tallied
 from std.record import field, record, replace
 from std.result import Result, Steps, collected, do
 from std.schema import Malformed
@@ -306,7 +306,7 @@ def at_threshold(found: OrderedCollection[Match]) -> FrozenList[Match]:
     def by_location(match: Match) -> tuple[str, tuple[int, int]]:
         return str(match.path), (match.line, match.column)
 
-    in_file = tally((match.rule, match.path) for match in found)
+    in_file = ((match.rule, match.path) for match in found) ^ tallied()
     return FrozenList(
         sorted(
             (

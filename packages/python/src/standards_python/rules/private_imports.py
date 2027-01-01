@@ -14,8 +14,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 from std.result import Ok
 
@@ -91,7 +91,7 @@ def module_packages(
     )
     return FrozenOrderedDict(
         (module, FrozenOrderedSet(owner for _, owner in found))
-        for module, found in grouped(sources, by=module_name).items()
+        for module, found in (sources ^ grouped(by=module_name)).items()
     )
 
 

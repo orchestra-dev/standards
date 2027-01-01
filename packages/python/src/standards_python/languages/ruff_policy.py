@@ -15,8 +15,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record, replace, stateful
 from std.result import Ok, catching
 from std.schema import Malformed
@@ -469,10 +469,9 @@ def policy_findings(
     sources: OrderedMapping[PurePosixPath, str],
     probe: Probe,
 ) -> Iterator[RuffViolation]:
-    files = grouped(
-        (item for item in found if inspected(item, probe=probe, policy=policy)),
-        by=finding_path,
-    )
+    files = (
+        item for item in found if inspected(item, probe=probe, policy=policy)
+    ) ^ grouped(by=finding_path)
     empty = FrozenList[RuffViolation]()
     allowed = FrozenOrderedSet(
         item

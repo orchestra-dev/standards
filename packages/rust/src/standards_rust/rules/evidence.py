@@ -5,7 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY, Exceptions, RuleId
 from checks.base.guidance import Guided, Topic
-from checks.base.mutation import Fate, Tally, tallied
+from checks.base.mutation import Fate, Tally, fate_tally
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Finding, Outcome, summarized
 from std.collections import (
@@ -15,8 +15,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    tally,
 )
+from std.consumers import tallied
 from std.record import field, record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
@@ -283,7 +283,7 @@ def package_scores(
     return (
         (
             package,
-            tallied(
+            fate_tally(
                 FrozenList(
                     fate
                     for item, summary in trials
@@ -315,7 +315,9 @@ def function_survivors(
         )
         - timed_out
     )
-    counts = tally(name for name, summary in named if summary == "MissedMutant")
+    counts = (
+        name for name, summary in named if summary == "MissedMutant"
+    ) ^ tallied()
     return ((name, counts.get(name, 0)) for name in completed)
 
 

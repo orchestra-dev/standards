@@ -4,7 +4,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.imports import source
-from checks.base.mutation import Candidate, Fate, Tally, tallied
+from checks.base.mutation import Candidate, Fate, Tally, fate_tally
 from checks.base.values import Outcome
 from std.collections import (
     FrozenList,
@@ -224,7 +224,7 @@ def function_score(
     measured = FrozenList(results)
     return FunctionScore(
         definition=definition,
-        tally=tallied(
+        tally=fate_tally(
             FrozenList(fate for result in measured if (fate := result.fate())),
         ),
         missed=FrozenList(result for result in measured if result.missed()),

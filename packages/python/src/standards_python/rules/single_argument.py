@@ -23,8 +23,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    tally,
 )
+from std.consumers import tallied
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedMapping
@@ -124,7 +124,7 @@ def parameters(
         for item in tree.body
         if isinstance(item, FunctionDef | AsyncFunctionDef | ClassDef)
     )
-    counts = tally(item.name for item in declarations)
+    counts = (item.name for item in declarations) ^ tallied()
     for item in declarations:
         if counts.get(item.name) != 1:
             continue

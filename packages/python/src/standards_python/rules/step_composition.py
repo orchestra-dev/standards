@@ -17,7 +17,8 @@ lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
-from std.collections import FrozenList, FrozenOrderedDict, duplicates
+from std.collections import FrozenList, FrozenOrderedDict
+from std.consumers import duplicated
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import COMPOSE_FORWARDED_STEPS
@@ -111,7 +112,7 @@ def composition(function: FunctionDef, *, kinds: SymbolKinds) -> str | None:
         for target in statement.targets
         if isinstance(target, Name)
     )
-    if previous in names or duplicates(names, at_most=1):
+    if previous in names or (names ^ duplicated(at_most=1)):
         return None
     steps = FrozenList((
         forwarded(first, source=previous, kinds=kinds, function=function),

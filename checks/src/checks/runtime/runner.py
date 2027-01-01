@@ -51,8 +51,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    duplicates,
 )
+from std.consumers import duplicated
 from std.effect import Effect, Steps, do
 from std.record import field, record, replace, stateful
 from std.result import Err, Ok, Result, catching
@@ -1652,7 +1652,7 @@ def bindings(
         *project.command_checks.entries,
     ))
     names = (declared_name(project.language, check=check) for check in offered)
-    if repeated := duplicates(names, at_most=1):
+    if repeated := (names ^ duplicated(at_most=1)):
         return Err(
             FrozenList(
                 f"duplicate check definition: {name}" for name in repeated
