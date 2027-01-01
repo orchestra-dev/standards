@@ -77,7 +77,7 @@ class PullRequest:
     stack: Stack | None = None
 
     def lands_on(self, branch: str) -> bool:
-        target = self.base if self.stack is None else self.stack.base
+        target = self.stack.base if self.stack is not None else self.base
         return target.ref == branch
 
 

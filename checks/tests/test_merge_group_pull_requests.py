@@ -1,9 +1,11 @@
+from typing import Final
+
 from checks.runtime.merge_group_outcomes.program import PullRequest, decode
 
-OPEN = '"state": "open", "merge_commit_sha": null, "merged_at": null'
-HEAD = '"head": {"sha": "a4bae34"}'
-LOWER = '"base": {"ref": "layer-one"}'
-MAIN = '"base": {"ref": "main"}'
+OPEN: Final = '"state": "open", "merge_commit_sha": null, "merged_at": null'
+HEAD: Final = '"head": {"sha": "a4bae34"}'
+LOWER: Final = '"base": {"ref": "layer-one"}'
+MAIN: Final = '"base": {"ref": "main"}'
 
 
 def pull(fields: str) -> PullRequest:
