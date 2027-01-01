@@ -58,6 +58,7 @@ from std.record import field, record, replace, stateful
 from std.result import Err, Ok, Result, catching
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
+lazy from librarian.core.tree import RepoPath
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import PytestRun
 
@@ -137,7 +138,13 @@ from checks.runtime import (
 from checks.runtime.adapters import completed
 from checks.runtime.cache import workers
 from checks.runtime.eligibility import Eligibility, eligibility
-from checks.runtime.git import repository, resolved, top, tracks_modes
+from checks.runtime.git import (
+    listed,
+    repository,
+    resolved,
+    top,
+    tracks_modes,
+)
 from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
     Input,
@@ -433,13 +440,22 @@ CARRIED: Final = SCRUBBED | FrozenOrderedSet((
 ))
 
 
+def derived_recipe(session: Session, *, root: Path) -> RepoPath | None:
+    match session.repo:
+        case Ok(value=repo):
+            known = CHECKS_TOML in listed(repo)
+            return repo_path(root / CHECKS_TOML, root=root) if known else None
+        case _:
+            return None
+
+
 def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
     project: Path = session.run.project
     match check.recipe, check.launches, repository_root(session):
         case str() as recipe, _, Path() as root:
             found = repo_path(project / recipe, root=root)
         case None, Launches.NONE | Launches.PINNED, Path() as root:
-            found = repo_path(root / CHECKS_TOML, root=root)
+            found = derived_recipe(session, root=root)
         case _:
             found = None
     return (
