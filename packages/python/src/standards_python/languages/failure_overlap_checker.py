@@ -8,7 +8,6 @@ import std.result
 from checks.plan.declaration import Context
 from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked
-from std import blocking
 from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
@@ -24,6 +23,7 @@ from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
+from standards_python.languages.files import symlinked
 from standards_python.languages.tool_reports import Diagnostic, TypeReport
 from standards_python.rules.failure_probes import ProbeDiagnostic
 
@@ -100,8 +100,7 @@ def staged(
         yield from text >> write(str, mode="exclusive") >> target
     for linked in links:
         destination = scratch / linked.relative_to(overlay.repo)
-        link = partial(destination.symlink_to, linked)
-        yield from blocking.call(std.result.catching(OSError)(link))
+        yield from (destination >> symlinked(to=linked))
 
 
 def settings(

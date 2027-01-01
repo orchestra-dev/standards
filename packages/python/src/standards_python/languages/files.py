@@ -32,6 +32,11 @@ async def canonical(path: Path) -> Ok[Path]:
     return Ok(raised(await (path >> std.files.resolved_path)))
 
 
+@blocking.step(catching=OSError)
+def symlinked(link: Path, *, to: Path, directory: bool = False) -> None:
+    link.symlink_to(to, target_is_directory=directory)
+
+
 def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
     paths = scan()
     return FrozenList(sorted(paths))
