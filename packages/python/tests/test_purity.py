@@ -221,6 +221,7 @@ def test_only_core_files_are_checked() -> None:
         "from markdown_it import MarkdownIt\nimport tomli_w\n",
         "from std.result import Ok\nfrom std import result\n",
         "from std.effect import Effect, do\nfrom std import effect\n",
+        "from std.consumers import tallied\n",
         "import tree_sitter\nimport tree_sitter_rust, tree_sitter_typescript\n",
         "import tree_sitter_python\nfrom pydantic_core import from_json\n",
         "from xml.parsers import expat\nimport xml.parsers.expat\n",
