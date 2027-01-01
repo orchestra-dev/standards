@@ -33,12 +33,12 @@ COMMAND_ROUTES: Final = FrozenOrderedSet((
     "std.command.MERGED",
     "std.command.executed",
 ))
-FILE_STAT: Final = "std.files.file_stat"
-FILE_STEPS: Final = FrozenOrderedSet((
+METADATA: Final = FrozenOrderedSet((
     "std.files.file_kind",
     "std.files.file_size",
+    "std.files.file_stat",
+    "std.files.link_stat",
 ))
-METADATA: Final = FILE_STEPS | FrozenOrderedSet((FILE_STAT,))
 BLOCKING: Final = "std.blocking.call"
 RESERVATION: Final = "std.runtime.reserved_cores"
 METRICS: Final = FrozenOrderedSet((
@@ -137,11 +137,8 @@ def supported(api: str, name: str, *, kinds: SymbolKinds) -> bool:
             return checks_dataclass(function(name, kinds=kinds), kinds=kinds)
         case _ if api == EXTERNAL:
             return external_tag(name, kinds=kinds)
-        case _ if api in FILE_STEPS:
+        case _ if api in METADATA:
             return path_step(name, kinds=kinds)
-        case _ if api == FILE_STAT:
-            operation = function(name, kinds=kinds)
-            return operation is not None and configured_stat(operation)
         case _ if api == BLOCKING:
             return blocking_adapter(function(name, kinds=kinds))
         case _:
@@ -174,15 +171,6 @@ def path_step(name: str, *, kinds: SymbolKinds) -> bool:
             case _:
                 pass
     return False
-
-
-def configured_stat(operation: FunctionDef) -> bool:
-    arguments = operation.args
-    return (
-        not arguments.args
-        and not arguments.posonlyargs
-        and any(arg.arg == "follow_symlinks" for arg in arguments.kwonlyargs)
-    )
 
 
 def blocking_adapter(node: FunctionDef | None) -> bool:

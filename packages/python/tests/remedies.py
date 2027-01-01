@@ -318,13 +318,13 @@ lazy from typing import TypeIs
 from std.collections import OrderedSequence
 from std.consumers import NoMatch, find_where
 from std.effect import Effect
-from std.files import file_stat
+from std.files import link_stat
 from std.result import Ok
 from std.stream import streamed
 
 
 def observe(path: Path) -> Effect[stat_result | OSError]:
-    return (path >> file_stat(follow_symlinks=False)).merged()
+    return (path >> link_stat).merged()
 
 
 def missing(observation: stat_result | OSError) -> TypeIs[FileNotFoundError]:

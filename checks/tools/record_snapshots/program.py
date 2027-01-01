@@ -5,7 +5,7 @@ lazy from collections.abc import Iterator
 
 from standards_testkit.helpers import GIT
 from std import blocking
-from std.codec import Json
+from std.codec import Json, Tags
 from std.collections import FrozenOrderedDict
 from std.command import executed
 from std.consumers import collect
@@ -171,7 +171,7 @@ def captured(scratch: Path) -> Steps[GitEvidence, OSError]:
 def refresh() -> Steps[None, OSError | Malformed, Scope | Environment]:
     scratch = yield from temp_directory()
     evidence = yield from captured(scratch)
-    text = yield from Json(GitEvidence, preserve_type=False).render(evidence)
+    text = yield from Json(GitEvidence, tags=Tags.OMITTED).render(evidence)
     yield from (DATA.parent >> ensured_directory)
     yield from (f"{text}\n" >> write(str, mode="replace") >> DATA)
 

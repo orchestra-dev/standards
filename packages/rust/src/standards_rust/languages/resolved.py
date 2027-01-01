@@ -33,7 +33,7 @@ from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
 from std import blocking
-from std.codec import Json, JsonValue
+from std.codec import Json, JsonValue, Tags
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -944,7 +944,7 @@ def inventory_written(
     )
     rows = FrozenList(row for build in builds for row in build)
     encoded = yield from Json(
-        FrozenList[ReportFields], preserve_type=False
+        FrozenList[ReportFields], tags=Tags.OMITTED
     ).render(rows)
     _ = yield from (
         encoded.encode()

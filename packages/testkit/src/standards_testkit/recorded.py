@@ -3,7 +3,7 @@ from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import PinName
-from std.codec import Json
+from std.codec import Json, Tags
 from std.collections import (
     FrozenOrderedDict,
     OrderedCollection,
@@ -28,7 +28,7 @@ class Recording:
 
 
 def encoded(recording: Recording) -> Result[str, Malformed]:
-    return Json(Recording, preserve_type=False).render(recording)
+    return Json(Recording, tags=Tags.OMITTED).render(recording)
 
 
 def stale_pins(

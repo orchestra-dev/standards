@@ -10,7 +10,7 @@ from checks.plan.declaration import Context
 from checks.runtime.git import worktree
 from checks.runtime.process import SUBPROCESSES
 from std import blocking
-from std.codec import Json
+from std.codec import Json, Tags
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -99,7 +99,7 @@ def published(
     selected: OrderedSet[str],
 ) -> Steps[int, Malformed]:
     report = summary(context, reports=reports, selected=selected)
-    line = yield from Json(Summary, preserve_type=False).render(report)
+    line = yield from Json(Summary, tags=Tags.OMITTED).render(report)
     _ = yield from blocking.call(partial(sys.stdout.write, line + "\n"))
     return 1 if report.findings else 0
 
