@@ -100,7 +100,7 @@ def staged(
         yield from text >> write(str, mode="exclusive") >> target
     for linked in links:
         destination = scratch / linked.relative_to(overlay.repo)
-        yield from (destination >> symlinked(to=linked))
+        yield from (destination >> symlinked(linked))
 
 
 def settings(

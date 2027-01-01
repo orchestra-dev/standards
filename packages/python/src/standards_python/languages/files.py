@@ -1,5 +1,6 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
+from typing import Final
 lazy from collections.abc import Callable, Iterable
 
 import std.files
@@ -32,9 +33,7 @@ async def canonical(path: Path) -> Ok[Path]:
     return Ok(raised(await (path >> std.files.resolved_path)))
 
 
-@blocking.step(catching=OSError)
-def symlinked(link: Path, *, to: Path, directory: bool = False) -> None:
-    link.symlink_to(to, target_is_directory=directory)
+symlinked: Final = blocking.step(catching=OSError)(Path.symlink_to)
 
 
 def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
