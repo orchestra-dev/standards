@@ -16,7 +16,7 @@ lazy from collections.abc import Callable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, duplicates, tally
 from std.record import MISSING, fields, is_record, stateful
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedSequence
 lazy from std.record import Field
 
 from standards_cli.schema import Flag, Flags, Help, Parameter, Positional, Tag
@@ -331,7 +331,7 @@ def command(variant: object, *, parents: OrderedSequence[object]) -> Command:
     if variant in parents:
         message = "A recursive subcommand cannot finish parsing"
         raise TypeError(message)
-    hints: OrderedMapping[str, object] = FrozenOrderedDict.of(
+    hints: FrozenOrderedDict[str, object] = FrozenOrderedDict.of(
         get_type_hints(variant, include_extras=True)
     )
     members: OrderedSequence[Field[object]] = FrozenList(fields(variant))
