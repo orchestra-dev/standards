@@ -371,9 +371,12 @@ def test_a_phase_reports_its_seconds_and_returns_the_work(work: Path) -> None:
         work / "project", environment=FrozenOrderedDict.of({"HOME": str(home)})
     )
     expected = 7
+
+    def work_done() -> int:
+        return expected
+
     assert (
-        phased(lambda: expected, shell=given, mode="verify", name="index")
-        == expected
+        phased(work_done, shell=given, mode="verify", name="index") == expected
     )
     target = home / ".local/share/telemetry/standards"
     [path] = target.glob("metrics-*.jsonl")
