@@ -2,13 +2,14 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
-from checks.languages.documentation import link_texts, linked, linked_digest
-from checks.rules.docs.doc_links import scope_of
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
+
+from checks.languages.documentation import link_texts, linked, linked_digest
+from checks.rules.docs.doc_links import scope_of
 lazy from checks.rules.docs.doc_links import Scope
 
 ROOT: Final = PurePosixPath()
