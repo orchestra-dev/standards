@@ -344,7 +344,7 @@ Passes:
 ```python
 from typing import final
 
-from std.record import record, replace
+from std.record import amend, record, to
 
 
 @final
@@ -354,7 +354,7 @@ class Order:
 
 
 def charged(order: Order, fee: int) -> Order:
-    return replace(order, total=order.total + fee)
+    return amend(order, to(Order, total=order.total + fee))
 ```
 
 ## `return-concrete`
@@ -1488,7 +1488,7 @@ Passes:
 ```python
 from typing import final
 
-from std.record import record, replace
+from std.record import amend, record, to
 
 
 @final
@@ -1498,7 +1498,7 @@ class Ticket:
 
 
 def marked(ticket: Ticket, label: str) -> Ticket:
-    return replace(ticket, label=label)
+    return amend(ticket, to(Ticket, label=label))
 ```
 
 ## `bool-numeric-triple-guard`
@@ -2270,7 +2270,7 @@ Passes:
 ```python
 from typing import final
 
-from std.record import record, replace
+from std.record import amend, record, to
 
 
 @final
@@ -2280,7 +2280,7 @@ class Order:
 
 
 def charged(order: Order, fee: int) -> Order:
-    return replace(order, total=order.total + fee)
+    return amend(order, to(Order, total=order.total + fee))
 ```
 
 ## `redundant-coerce-to-str`
