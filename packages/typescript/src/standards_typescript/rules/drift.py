@@ -2,7 +2,7 @@ import re
 from itertools import chain
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -162,7 +162,6 @@ def restricted(value: RuleSetting | None) -> OrderedSequence[str]:
     )
 
 
-@final
 @record
 class OxlintOverride:
     files: FrozenList[Glob]

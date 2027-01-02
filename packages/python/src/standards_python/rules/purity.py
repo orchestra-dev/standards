@@ -27,7 +27,7 @@ from ast import (
 )
 from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
@@ -584,7 +584,6 @@ def module_ports(tree: Module, *, bindings: Bindings) -> Iterator[str]:
         yield from provided_port(node, bindings=bindings)
 
 
-@final
 @stateful
 class CorePorts:
     names: OrderedSet[str]
@@ -747,7 +746,6 @@ def bounds(node: FunctionDef | ClassDef) -> Iterator[expr | None]:
                 pass
 
 
-@final
 @stateful
 class ApiInput:
     name: str

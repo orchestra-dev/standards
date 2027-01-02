@@ -1,7 +1,7 @@
 from enum import Enum
 from pathlib import PurePosixPath
 from re import fullmatch
-from typing import Final, NamedTuple, final
+from typing import Final, NamedTuple
 lazy from collections.abc import Iterable
 
 from checks.base import stale
@@ -271,7 +271,6 @@ class TargetKind(Enum):
     TEST = "test"
 
 
-@final
 @record
 class Target:
     manifest: PurePosixPath
@@ -280,7 +279,6 @@ class Target:
     features: FrozenList[str]
 
 
-@final
 @record
 class Site:
     path: PurePosixPath
@@ -292,7 +290,6 @@ class Site:
     end_byte_column: int
 
 
-@final
 @record
 class SourceProof:
     source_sha256: str
@@ -300,7 +297,6 @@ class SourceProof:
     sites: int
 
 
-@final
 @record
 class Diagnostic:
     site: Site
@@ -310,7 +306,6 @@ class Diagnostic:
     proof: SourceProof | None = None
 
 
-@final
 @record
 class Report:
     target: Target

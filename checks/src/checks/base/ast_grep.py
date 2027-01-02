@@ -1,5 +1,5 @@
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -24,21 +24,18 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Language
 
 
-@final
 @record(unknown="ignore")
 class Position:
     line: int
     column: int
 
 
-@final
 @record(unknown="ignore")
 class Span:
     start: Position
     end: Position
 
 
-@final
 @record
 class Match:
     path: PurePosixPath
@@ -52,7 +49,6 @@ class Match:
     end: Position | None = None
 
 
-@final
 @record
 class Item:
     path: PurePosixPath
@@ -60,7 +56,6 @@ class Item:
     name: str
 
 
-@final
 @record
 class Scanned:
     report: str
@@ -77,7 +72,6 @@ ONLY_ITEMS: Final = FrozenList("--filter", f"^{ITEM}$")
 CONFIGS: Final = FrozenOrderedSet("sgconfig.yml", "sgconfig.yaml")
 
 
-@final
 @record
 class Grammar:
     language: Language
@@ -102,7 +96,6 @@ GRAMMARS: Final = FrozenOrderedDict.of({
 })
 
 
-@final
 @record
 class Rules:
     configs: FrozenOrderedDict[PurePosixPath, PurePosixPath]

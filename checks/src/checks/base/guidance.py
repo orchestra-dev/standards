@@ -1,6 +1,6 @@
 from enum import StrEnum, auto
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 
 from std.record import record
 
@@ -29,7 +29,6 @@ class Reach(StrEnum):
     CORE = auto()
 
 
-@final
 @record
 class Guided:
     note: str

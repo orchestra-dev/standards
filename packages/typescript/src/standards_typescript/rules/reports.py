@@ -1,7 +1,7 @@
 from functools import partial
 from math import ceil, isfinite
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.mutation import Fate, Tally, fate_tally
@@ -39,13 +39,11 @@ def stryker_tally(statuses: Iterable[str]) -> Tally:
     )
 
 
-@final
 @record(unknown="ignore")
 class Line:
     line: int
 
 
-@final
 @keyed(camel)
 @record(unknown="ignore")
 class VitestCase:
@@ -55,7 +53,6 @@ class VitestCase:
     location: Line | None = None
 
 
-@final
 @keyed(camel)
 @record(unknown="ignore")
 class VitestFile:
@@ -67,13 +64,11 @@ class VitestFile:
     end_time: float | None = None
 
 
-@final
 @record(unknown="ignore")
 class StrykerLocation:
     start: Line
 
 
-@final
 @keyed(camel)
 @record(unknown="ignore")
 class StrykerMutant:
@@ -83,7 +78,6 @@ class StrykerMutant:
     replacement: str = ""
 
 
-@final
 @record(unknown="ignore")
 class StrykerFile:
     mutants: FrozenList[StrykerMutant]

@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, NamedTuple, final
+from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
@@ -83,7 +83,6 @@ class FindingOrder(NamedTuple):
     message: str
 
 
-@final
 @record
 class Finding:
     path: PurePosixPath

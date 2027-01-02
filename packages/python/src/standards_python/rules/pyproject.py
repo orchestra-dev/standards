@@ -1,6 +1,6 @@
 from enum import Enum, StrEnum, auto
 from pathlib import PurePath, PurePosixPath
-from typing import Final, Literal, final
+from typing import Final, Literal
 
 from checks.base.modules import ModuleName, within
 from checks.base.schema import FrozenJsonValue, Schema
@@ -30,13 +30,11 @@ class UvOrigin(Enum):
     GIT = auto()
 
 
-@final
 @record
 class VultureConfiguration:
     pass
 
 
-@final
 @record
 class RuffLint:
     select: FrozenList[str] = field(default_factory=FrozenList)
@@ -51,7 +49,6 @@ class RuffLint:
     exclude: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Ruff:
     lint: RuffLint = field(default_factory=RuffLint)
@@ -60,7 +57,6 @@ class Ruff:
     preview: RuffRules = RuffRules.STABLE
 
 
-@final
 @record
 class Basedpyright:
     type_checking_mode: str | None = None
@@ -71,7 +67,6 @@ class Basedpyright:
     )
 
 
-@final
 @record
 class Mutmut:
     do_not_mutate: FrozenList[str] = field(default_factory=FrozenList)
@@ -80,7 +75,6 @@ class Mutmut:
     pytest_add_cli_args: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class LayerSettings:
     coverage: LayerCoverage = LayerCoverage.PARTIAL
@@ -103,7 +97,6 @@ class IgnoreAlert(StrEnum):
     ERROR = auto()
 
 
-@final
 @record
 class ImportOptions:
     indirect: IndirectImports = IndirectImports.FORBID
@@ -111,7 +104,6 @@ class ImportOptions:
     alert: IgnoreAlert = IgnoreAlert.ERROR
 
 
-@final
 @record
 class ImportContract:
     kind: str | None = None
@@ -133,7 +125,6 @@ class ImportContract:
     )
 
 
-@final
 @record
 class ImportLinter:
     root_package: ModuleName | None = None
@@ -166,7 +157,6 @@ def shell_containers(project: ImportLinter) -> OrderedSet[ModuleName]:
     )
 
 
-@final
 @record
 class UvSource:
     name: str
@@ -176,7 +166,6 @@ class UvSource:
     )
 
 
-@final
 @record
 class GitPin:
     name: str
@@ -184,7 +173,6 @@ class GitPin:
     subdirectory: str = ""
 
 
-@final
 @record
 class PythonTools:
     test_tools: FrozenOrderedSet[FixtureTool] = field(
@@ -205,7 +193,6 @@ class PythonTools:
     uv_sources: FrozenList[UvSource] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Pyproject:
     name: str = ""

@@ -1,7 +1,7 @@
 import re
 from functools import cache, reduce
 from pathlib import PurePosixPath
-from typing import Final, Literal, assert_never, final
+from typing import Final, Literal, assert_never
 lazy from collections.abc import Iterable
 
 from librarian.core.verification import ScopeName
@@ -20,7 +20,6 @@ lazy from std.collections import (
 DRIVE: Final = re.compile(r"[A-Za-z]:/")
 
 
-@final
 @record
 class Finding:
     rule: str
@@ -29,30 +28,25 @@ class Finding:
     line: int | None = None
 
 
-@final
 @record
 class Reason:
     text: str
     fix: str | None = None
 
 
-@final
 @record
 class Passed: ...
 
 
-@final
 @record
 class Failed:
     reason: Reason | None = None
 
 
-@final
 @record
 class Flaky: ...
 
 
-@final
 @record
 class Skipped:
     reason: Reason
@@ -62,7 +56,6 @@ type Status = Passed | Failed | Flaky | Skipped
 type StatusName = Literal["passed", "failed", "flaky", "skipped"]
 
 
-@final
 @record
 class Verdict:
     survivors: FrozenOrderedDict[str, int] = field(
@@ -108,7 +101,6 @@ def reason_of(status: Status) -> Reason | None:
             assert_never(status)
 
 
-@final
 @record
 class Outcome:
     survivors: FrozenOrderedDict[str, int] = field(

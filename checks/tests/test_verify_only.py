@@ -2,13 +2,13 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from checks.base.values import Finding
-from checks.rules.repository.run_steps import WorkflowJob
-from checks.rules.repository.verify_only import is_placeholder
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
+from checks.base.values import Finding
+from checks.rules.repository.run_steps import WorkflowJob
+from checks.rules.repository.verify_only import is_placeholder
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"

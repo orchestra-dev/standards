@@ -2,7 +2,7 @@ import re
 from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
+from typing import Final
 from urllib.parse import quote
 lazy from collections.abc import Iterable, Iterator
 lazy from re import Match
@@ -50,7 +50,6 @@ def render(template: str, *, slots: OrderedMapping[str, str]) -> str:
     return TEMPLATE_SLOT.sub(supplied, template)
 
 
-@final
 @record
 class OxlintTemplates:
     imports: str
@@ -59,7 +58,6 @@ class OxlintTemplates:
     active: str
 
 
-@final
 @record
 class StrykerTemplates:
     config_import: str
@@ -135,7 +133,6 @@ def oxlint_layer_config(
     )
 
 
-@final
 @record
 class OxlintSetup:
     config: str
@@ -177,7 +174,6 @@ def oxlint_inspected(
     )
 
 
-@final
 @record
 class OxlintRead:
     texts: FrozenOrderedDict[PurePosixPath, str]
@@ -260,7 +256,6 @@ class MutationLocation(StrEnum):
     IN_PLACE = auto()
 
 
-@final
 @record
 class StrykerFields:
     mutate: FrozenList[str] = FrozenList()
@@ -270,7 +265,6 @@ class StrykerFields:
     location: MutationLocation = MutationLocation.SANDBOX
 
 
-@final
 @record
 class StrykerConfig:
     fields: StrykerFields
@@ -426,7 +420,6 @@ def stryker_wrapper(
     )
 
 
-@final
 @record
 class StrykerSetup:
     config: PurePath

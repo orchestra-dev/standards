@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import absolute, normalized
@@ -43,7 +43,6 @@ MAIN: Final = PurePosixPath("src/main.rs")
 BUILD: Final = PurePosixPath("build.rs")
 
 
-@final
 @record
 class Section:
     kind: str
@@ -71,7 +70,6 @@ LAYOUT: Final = FrozenList(
 )
 
 
-@final
 @record
 class Member:
     folder: str
@@ -114,7 +112,6 @@ def kinds(target: CargoTarget, *, default: str) -> FrozenList[str]:
             assert_never(target)
 
 
-@final
 @record
 class Target:
     name: str

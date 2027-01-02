@@ -1,4 +1,4 @@
-from typing import Literal, assert_never, final
+from typing import Literal, assert_never
 lazy from collections.abc import Iterable
 
 from librarian.core.verification import ScopeName
@@ -24,7 +24,6 @@ from checks.plan.results import (
 lazy from checks.base.values import Finding, Reason
 
 
-@final
 @record
 class CheckLine:
     language: str
@@ -39,13 +38,11 @@ class CheckLine:
     record: Literal["check"] = "check"
 
 
-@final
 @record
 class Indexing:
     refreshes: int = 0
 
 
-@final
 @record
 class RunResult:
     status: RunStatus

@@ -2,7 +2,7 @@ import re
 from itertools import dropwhile
 from pathlib import PurePosixPath
 from re import Match
-from typing import Final, Protocol, assert_never, final
+from typing import Final, Protocol, assert_never
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -33,7 +33,6 @@ DESCRIPTOR_PATTERN: Final = (
 DESCRIPTOR: Final = re.compile(DESCRIPTOR_PATTERN)
 
 
-@final
 @record
 class Occurrence:
     line: int
@@ -50,14 +49,12 @@ class Occurrence:
         return bool(self.roles & IMPORT)
 
 
-@final
 @record
 class Document:
     path: PurePosixPath
     occurrences: FrozenList[Occurrence]
 
 
-@final
 @record
 class Field:
     number: int
@@ -223,14 +220,12 @@ def index(data: bytes) -> Steps[FrozenList[Document], Malformed]:
     return documents
 
 
-@final
 @record
 class Descriptor:
     name: str
     suffix: str
 
 
-@final
 @record
 class Implementation:
     target: str
@@ -253,7 +248,6 @@ def descriptors(text: str) -> FrozenList[Descriptor]:
     return FrozenList.of(map(descriptor, matches))
 
 
-@final
 @record
 class Symbol:
     package: str

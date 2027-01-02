@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 
 from checks.base.schema import Records, Schema, Wanted, decoded
 from std.collections import (
@@ -18,38 +18,32 @@ from standards_rust.rules.rust_paths import RustPath
 FORMATS: Final = FrozenOrderedSet(61)
 
 
-@final
 @record
 class RustdocEnvelope:
     format_version: int | None = None
 
 
-@final
 @record
 class ItemId:
     text: str
 
 
-@final
 @record
 class Reference:
     id: ItemId
     path: RustPath
 
 
-@final
 @record
 class TraitObject:
     traits: FrozenList[Reference]
 
 
-@final
 @record
 class TraitBound:
     trait: Reference
 
 
-@final
 @record
 class FunctionPointer:
     pass
@@ -58,7 +52,6 @@ class FunctionPointer:
 type Effect = TraitObject | TraitBound | FunctionPointer
 
 
-@final
 @record
 class SynchronousItem:
     name: str
@@ -67,7 +60,6 @@ class SynchronousItem:
     effects: FrozenList[Effect]
 
 
-@final
 @record
 class AsyncItem:
     name: str
@@ -79,14 +71,12 @@ class AsyncItem:
 type Item = SynchronousItem | AsyncItem
 
 
-@final
 @record
 class ExplicitImplementation:
     trait: Reference | None = None
     items: FrozenList[ItemId] = FrozenList()
 
 
-@final
 @record
 class GeneratedImplementation:
     trait: Reference | None = None
@@ -96,7 +86,6 @@ class GeneratedImplementation:
 type Implementation = ExplicitImplementation | GeneratedImplementation
 
 
-@final
 @record
 class DocumentedItem:
     crate_id: int
@@ -104,7 +93,6 @@ class DocumentedItem:
     item: Item
 
 
-@final
 @record
 class RustdocDocument:
     index: FrozenOrderedDict[ItemId, DocumentedItem]
@@ -136,7 +124,6 @@ def foreign_methods(
     )
 
 
-@final
 @record
 class Crate:
     items: FrozenList[Item]
@@ -146,7 +133,6 @@ class Crate:
         return str(self.paths.get(trait.id) or trait.path)
 
 
-@final
 @record
 class UnsupportedFormat:
     version: int | None

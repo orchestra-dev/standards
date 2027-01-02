@@ -3,8 +3,6 @@ from pathlib import Path
 
 import pygit2
 import pytest
-from checks.cli import commanded
-from checks.plan import receipts
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
@@ -20,8 +18,9 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
 from std.result import raised
-lazy from checks.plan.host import Shell
 
+from checks.cli import commanded
+from checks.plan import receipts
 from tests.queue_data import (
     PARTS,
     QueueCase,
@@ -34,6 +33,7 @@ from tests.queue_data import (
     verify_at,
 )
 from tests.queue_scenarios import queued
+lazy from checks.plan.host import Shell
 
 
 def exporting(supplied: Shell, *, directory: Path) -> Shell:

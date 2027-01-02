@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Annotated, Final, TypedDict
+from typing import Final, TypedDict, final
 lazy from collections.abc import Iterator
 
 from checks.base.modules import module_name
@@ -12,7 +12,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.schema import Pattern
+from std.schema import Text
 lazy from checks.runtime.schemas import Decode
 lazy from std.collections import OrderedSequence
 
@@ -91,9 +91,15 @@ class MutmutTable(TypedDict, total=False, extra_items=TomlValue):
     pytest_add_cli_args: FrozenList[str]
 
 
-type ImportLinterFlag = (
-    bool | Annotated[str, Pattern(regex=r"(?i)^(true|false)$")]
-)
+@final
+class SwitchText(Text, pattern="(?i)(true|false)"): ...
+
+
+@final
+class AlertLevel(Text, pattern=r"\s*(none|warn|error)?\s*"): ...
+
+
+type ImportLinterFlag = bool | SwitchText
 
 
 class ImportContractTable(TypedDict, total=False, extra_items=TomlValue):
@@ -106,9 +112,7 @@ class ImportContractTable(TypedDict, total=False, extra_items=TomlValue):
     forbidden_modules: FrozenList[str]
     allow_indirect_imports: ImportLinterFlag
     as_packages: ImportLinterFlag
-    unmatched_ignore_imports_alerting: Annotated[
-        str, Pattern(regex=r"^\s*(none|warn|error)?\s*$")
-    ]
+    unmatched_ignore_imports_alerting: AlertLevel
     modules: FrozenList[str]
     ignore_imports: FrozenList[str]
 

@@ -1,7 +1,6 @@
 from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePath, PurePosixPath
-from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -19,21 +18,18 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 
-@final
 @record
 class Merged:
     extends: tuple[str, str]
     document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
-@final
 @record
 class FileRules:
     files: FrozenList[PurePosixPath]
     document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
-@final
 @record
 class Headless:
     configs: FrozenList[FileRules]
@@ -61,7 +57,6 @@ def encoded[V](document: OrderedMapping[str, V]) -> str:
     return dumps(document, default=dict)
 
 
-@final
 @record
 class Overlay:
     merged_path: PurePosixPath
@@ -72,7 +67,6 @@ class Overlay:
     cwd: PurePath
 
 
-@final
 @record
 class Launch:
     binary: str
@@ -81,7 +75,6 @@ class Launch:
     resolved: str
 
 
-@final
 @record
 class Scope:
     rules: FileRules

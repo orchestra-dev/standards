@@ -1,6 +1,6 @@
 from enum import StrEnum, auto
 from pathlib import PurePosixPath
-from typing import Final, Literal, assert_never, final
+from typing import Final, Literal, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -37,7 +37,6 @@ def oxlint_rank(severity: Severity) -> int:
             assert_never(severity)
 
 
-@final
 @record
 class OxlintOverride:
     files: FrozenList[Glob | InvalidGlob] = FrozenList()
@@ -46,7 +45,6 @@ class OxlintOverride:
     )
 
 
-@final
 @record
 class OxlintConfig:
     categories: FrozenOrderedDict[str, FrozenJsonValue] = field(
@@ -77,7 +75,6 @@ class OxlintInheritance(StrEnum):
     STANDALONE = auto()
 
 
-@final
 @record
 class OxlintInspection:
     inheritance: OxlintInheritance
@@ -199,7 +196,6 @@ def oxlint_config_of(
             return std.result.Err(failure.error)
 
 
-@final
 @record
 class TsConfig:
     compiler_options: FrozenOrderedDict[str, FrozenJsonValue] = field(

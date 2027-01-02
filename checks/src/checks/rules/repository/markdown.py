@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -26,7 +26,6 @@ FIX: Final = "fix: put behaviour in tests, names or types, and research in a res
 NO_FIXTURES: Final = FrozenList[PurePosixPath]()
 
 
-@final
 @record
 class Specs:
     folder: PurePosixPath

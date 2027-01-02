@@ -1,4 +1,4 @@
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -32,7 +32,6 @@ PATH_ITEMS: Final = FrozenOrderedSet(
 )
 
 
-@final
 @record
 class CodecParameter:
     name: str

@@ -1,6 +1,6 @@
 from enum import Enum
 from pathlib import PurePosixPath
-from typing import Final, Literal, final
+from typing import Final, Literal
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY, Exceptions, RuleId
@@ -48,20 +48,17 @@ MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
 })
 
 
-@final
 @record
 class FilterMatch:
     status: Literal["matches", "mismatch"]
 
 
-@final
 @record
 class TestSuite:
     status: str
     testcases: FrozenOrderedDict[str, FilterMatch]
 
 
-@final
 @record
 class NextestList:
     suites: FrozenOrderedDict[str, TestSuite]
@@ -100,14 +97,12 @@ class NextestStability(Enum):
     FLAKY = "flaky"
 
 
-@final
 @record
 class NextestRun:
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
     stability: NextestStability = NextestStability.STABLE
 
 
-@final
 @record
 class Ended:
     outcome: XmlElement
@@ -195,19 +190,16 @@ def flaky_run(
     return summarized(lines)
 
 
-@final
 @record
 class Position:
     line: int
 
 
-@final
 @record
 class Span:
     start: Position
 
 
-@final
 @record
 class Mutant:
     file: PurePosixPath
@@ -227,20 +219,17 @@ type Summary = Literal[
 ]
 
 
-@final
 @record
 class Trial:
     mutant: Mutant | None
     summary: Summary
 
 
-@final
 @record
 class MutationReport:
     outcomes: FrozenList[Trial]
 
 
-@final
 @record
 class MutantsRun:
     mutants: Result[FrozenList[Mutant], Malformed]

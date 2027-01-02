@@ -10,6 +10,18 @@ from checks.languages.judging import undecoded
 from checks.plan.declaration import Context
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import (
+    AnalysisMode,
+    ReportFields,
+    analysed,
+    checked,
+    compile_driver,
+    evidence_text,
+    failed,
+    report,
+    reported,
+)
+from standards_rust.rules.resolved import CHECK, Report
 from standards_testkit.shells import real
 from std import runtime
 from std.codec import Json
@@ -24,18 +36,6 @@ from std.result import Err, Ok
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case
 
-from standards_rust.languages.resolved import (
-    AnalysisMode,
-    ReportFields,
-    analysed,
-    checked,
-    compile_driver,
-    evidence_text,
-    failed,
-    report,
-    reported,
-)
-from standards_rust.rules.resolved import CHECK, Report
 from tests.cases import LIBRARY
 
 

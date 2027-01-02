@@ -1,7 +1,7 @@
 from enum import StrEnum, auto
 from itertools import chain
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.catalog import CORE
@@ -24,7 +24,6 @@ def fixture_files(
     return ((PurePosixPath(path), text) for path, text in files.items())
 
 
-@final
 @record
 class Found:
     rule: str
@@ -32,14 +31,12 @@ class Found:
     line: int | None = None
 
 
-@final
 @record
 class Ran:
     statuses: FrozenList[str]
     findings: FrozenList[Found] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Recorded:
     text: str
@@ -49,7 +46,6 @@ class Recorded:
 NO_RECORDS: Final[FrozenOrderedDict[str, Recorded]] = FrozenOrderedDict()
 
 
-@final
 @record
 class Case:
     rule: str

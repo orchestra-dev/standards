@@ -1,4 +1,4 @@
-from typing import Final, final
+from typing import Final
 lazy from pathlib import Path
 
 from librarian.core import outcomes
@@ -14,14 +14,12 @@ RECEIPT: Final = "standards-receipt.json"
 IMPORTED: Final = "STANDARDS_VERIFIED_RECEIPT"
 
 
-@final
 @record
 class Expected:
     coverage: Coverage
     audited: FrozenList[str]
 
 
-@final
 @record
 class Evidence:
     receipt: Receipt

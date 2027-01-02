@@ -1,6 +1,6 @@
 from functools import partial
 from pathlib import Path
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.files
@@ -49,7 +49,6 @@ def stamp_now(context: Context) -> str | None:
     )
 
 
-@final
 @stateful
 class RecordingRun:
     tree: PythonTree

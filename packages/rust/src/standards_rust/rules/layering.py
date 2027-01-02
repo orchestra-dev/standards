@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, listing
@@ -84,7 +84,6 @@ def run(
     return judged(libraries, issues=FrozenList(*issues, *coreless))
 
 
-@final
 @record
 class Layers:
     libraries: FrozenList[str] = field(default_factory=FrozenList)

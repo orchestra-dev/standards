@@ -5,7 +5,7 @@ from json import dumps
 from pathlib import Path
 from secrets import token_hex
 from time import time_ns
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Callable
 
 from std.codec import Json
@@ -120,14 +120,12 @@ def write(
     _ = readings ^ output > run(core_limit=1)
 
 
-@final
 @record
 class Interval:
     started_ns: int
     ended_ns: int
 
 
-@final
 @record
 class Spent:
     prepare_seconds: float = 0
@@ -138,7 +136,6 @@ class Spent:
     units_reused: int = 0
 
 
-@final
 @stateful
 class Trace:
     trace_id: str

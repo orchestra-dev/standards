@@ -11,6 +11,8 @@ from librarian.core.receipts import Checkout, Coverage, Receipt, Refused
 from librarian.shell.execution import collect
 from librarian.shell.outcome_plan import (
     OutcomePlan,
+    Revision,
+    UnitAddress,
     plan_json,
     read_plan,
 )
@@ -40,8 +42,8 @@ DIRECTORY: Final = "STANDARDS_QUEUE_EVIDENCE"
 
 def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
     unique = FrozenOrderedSet.of(keys)
-    ordered = FrozenList.of(sorted(unique))
-    plan = OutcomePlan(commit=commit, keys=ordered)
+    ordered = FrozenList.of(UnitAddress(key) for key in sorted(unique))
+    plan = OutcomePlan(commit=Revision(commit), keys=ordered)
     data = plan_json(plan).encode()
     _ = raised(data >> std.files.New(path) > run)
 

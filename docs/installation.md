@@ -94,7 +94,6 @@ from std.stream import step
 class Depth(Whole, least=0): ...
 
 
-@final
 @about("list a project folder")
 @record
 class Show:

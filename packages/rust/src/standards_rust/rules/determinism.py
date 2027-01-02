@@ -1,6 +1,6 @@
 from itertools import pairwise
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base.exceptions import Issue, RuleId
@@ -107,7 +107,6 @@ SCOPES: Final = FrozenOrderedSet("source_file", "block", "declaration_list")
 type Bindings = OrderedMapping[str, str]
 
 
-@final
 @record
 class Scope:
     path: PurePosixPath

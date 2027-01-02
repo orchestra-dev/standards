@@ -4,6 +4,8 @@ from typing import Final
 from checks.base.values import Failed
 from checks.languages.scanning import applying, with_project
 from checks.runtime.process import SUBPROCESSES
+from standards_python.languages.python import rule_scans
+from standards_python.rules.pyproject import Pyproject
 from standards_testkit.helpers import entry, ok
 from standards_testkit.shells import checked, log, real, reported_findings
 from standards_testkit.worktrees import tracked_project
@@ -13,9 +15,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-
-from standards_python.languages.python import rule_scans
-from standards_python.rules.pyproject import Pyproject
 
 RULE: Final = """\
 id: {rule}

@@ -1,15 +1,12 @@
 id: command-record-parser
 valid:
   - |
-    from typing import final
-
     from std.files import STDOUT
     from std.program import ARGV, Option, Positional, parsed, program
     from std.record import record
     from std.stream import step
 
 
-    @final
     @record
     class Show:
         name: Positional[str] = Positional(text="symbol to show")

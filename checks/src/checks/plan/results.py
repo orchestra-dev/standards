@@ -1,4 +1,4 @@
-from typing import Final, Literal, assert_never, final
+from typing import Final, Literal, assert_never
 lazy from collections.abc import Iterable
 
 from librarian.core.verification import ScopeName
@@ -30,36 +30,30 @@ EXIT_CODES: Final[FrozenList[RunStatus]] = FrozenList(
 )
 
 
-@final
 @record
 class Logged:
     log: str
 
 
-@final
 @record
 class Judged:
     status: values.Status
 
 
-@final
 @record
 class LoggedRun:
     status: values.Status
     logged: Logged
 
 
-@final
 @record
 class Recorded: ...
 
 
-@final
 @record
 class Recalled: ...
 
 
-@final
 @record
 class Unproven: ...
 
@@ -67,7 +61,6 @@ class Unproven: ...
 type Decision = Judged | LoggedRun | Recorded | Recalled | Unproven
 
 
-@final
 @record
 class CheckResult:
     kind: Kind

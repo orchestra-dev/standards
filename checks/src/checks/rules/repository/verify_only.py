@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 from re import Pattern
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
@@ -94,7 +94,6 @@ def skipped(path: PurePosixPath, *, job: str, title: str) -> str:
     )
 
 
-@final
 @record
 class StepFinding:
     rule: str

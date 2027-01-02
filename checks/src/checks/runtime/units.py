@@ -118,13 +118,11 @@ MOUNTED: Final = RepoPath(parts=FrozenList(DEPENDENCIES))
 WHOLE_FILE: Final = ""
 
 
-@final
 @record
 class NoLibrarian:
     project: Path
 
 
-@final
 @stateful
 class Opened:
     keys: Keys
@@ -132,7 +130,6 @@ class Opened:
     enforced: FrozenOrderedSet[RunnerProfile] = FrozenOrderedSet()
 
 
-@final
 @record
 class Shipped:
     paths: FrozenList[Path]
@@ -151,12 +148,10 @@ class ShippedEntry(NamedTuple):
     files: FrozenList[ShippedFile]
 
 
-@final
 @record
 class RepositoryStandards: ...
 
 
-@final
 @record
 class ExternalStandards: ...
 
@@ -164,7 +159,6 @@ class ExternalStandards: ...
 type StandardsSource = RepositoryStandards | ExternalStandards
 
 
-@final
 @stateful
 class Checking:
     check: str
@@ -179,7 +173,6 @@ class Checking:
     execution: ExecutionProfile | None = None
 
 
-@final
 @record
 class Unknown:
     check: str
@@ -193,7 +186,6 @@ class Unknown:
         )
 
 
-@final
 @record
 class Unnamed:
     check: str
@@ -208,7 +200,6 @@ class Unnamed:
         )
 
 
-@final
 @record
 class Unavailable:
     check: str
@@ -824,7 +815,6 @@ def whole_of(grain: PerPart | ProjectedPart, *, part: Part) -> Subject:
     return Whole() if grain.scope is PartScope.WHOLE else InPart(part=part)
 
 
-@final
 @stateful
 class Growing:
     keys: Keys
@@ -981,7 +971,6 @@ def subject_check(
             return check
 
 
-@final
 @record
 class Batch:
     plan: verification.Plan
@@ -1021,7 +1010,6 @@ def refused(refusal: verification.Refusal) -> str:
     )
 
 
-@final
 @record
 class Requests:
     known: FrozenOrderedDict[str, verification.Request]
@@ -1122,7 +1110,6 @@ def owner_at(
             return FrozenList(str(symbol.id))
 
 
-@final
 @stateful
 class Observing:
     grain: Grain

@@ -6,7 +6,7 @@ from os import fdopen
 from pathlib import Path, PurePosixPath
 from secrets import randbits
 from tempfile import mkstemp
-from typing import Final, Never, NotRequired, Protocol, TypedDict, final
+from typing import Final, Never, NotRequired, Protocol, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
@@ -353,7 +353,9 @@ async def sccache_ready(
         / content_digest(socket.encode())
     )
     raised(await (folder >> std.files.ensured_directory))
-    guard = std.files.locked[(folder / "0") >> std.files.exclusive()]
+    guard = std.files.locked[
+        (folder / "0") >> std.files.waiting(std.files.exclusive())
+    ]
     work = guard(sccache_started(context, scratch=scratch))
     return Ok(raised(await work))
 
@@ -767,14 +769,12 @@ def clippy_metadata(
     )
 
 
-@final
 @record
 class ClippyInvocation:
     config: Path
     flags: FrozenList[str]
 
 
-@final
 @record
 class ClippyBatch:
     invocation: ClippyInvocation
@@ -844,7 +844,6 @@ def batch_invocation(pair: tuple[str, ClippyInvocation]) -> ClippyInvocation:
     return invocation
 
 
-@final
 @record
 class ClippyReport:
     packages: FrozenList[str]
@@ -915,7 +914,6 @@ class ClippySelection(Enum):
     PACKAGES = "packages"
 
 
-@final
 @record
 class ClippyOutput:
     json: Path

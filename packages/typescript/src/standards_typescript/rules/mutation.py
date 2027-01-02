@@ -1,5 +1,5 @@
 from pathlib import PurePath, PurePosixPath
-from typing import Literal, final
+from typing import Literal
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
@@ -83,7 +83,6 @@ def holder(
     )
 
 
-@final
 @record
 class FunctionMutants:
     measurement: Literal["complete", "incomplete", "untested"] = "untested"
@@ -107,7 +106,6 @@ def placed_survivor(
     )
 
 
-@final
 @record
 class Placed:
     held: Definition

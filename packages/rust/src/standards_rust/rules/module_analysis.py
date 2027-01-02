@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus
@@ -38,7 +38,6 @@ PRELUDES: Final = FrozenOrderedSet("prelude", "preludes")
 type Modules = OrderedMapping[ModulePath, Module]
 
 
-@final
 @record
 class Flattening:
     path: PurePosixPath
@@ -50,20 +49,17 @@ class Flattening:
     globs: int
 
 
-@final
 @record
 class Restricted:
     owner: RustPath
 
 
-@final
 @record
 class Alternatives:
     parent: RustPath | None = None
     direct: RustPath | Restricted | None = None
 
 
-@final
 @record
 class Forwarding:
     path: PurePosixPath
@@ -75,7 +71,6 @@ class Forwarding:
     alternatives: Alternatives
 
 
-@final
 @record
 class ModuleReport:
     files: int

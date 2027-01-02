@@ -16,7 +16,7 @@ from ast import (
 )
 from enum import Enum
 from itertools import chain
-from typing import Final, final
+from typing import Final
 lazy from ast import Module, expr, stmt
 lazy from collections.abc import Callable, Iterator
 lazy from pathlib import PurePath
@@ -48,7 +48,6 @@ type EnumKeys = OrderedMapping[Member, str]
 type ReadEnumKeys = Callable[[PurePath], EnumKeys]
 
 
-@final
 @record
 class Member:
     line: int
@@ -61,7 +60,6 @@ class ArmEffect(Enum):
     DISCARD = "discard"
 
 
-@final
 @record
 class Arm:
     key: str

@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from pathlib import Path
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 from librarian.shell.outcome_scope import OUTCOME_SCOPE, outcome_scope
@@ -30,7 +30,6 @@ class ProofMode(Enum):
     QUEUE = auto()
 
 
-@final
 @stateful
 class Proof:
     snapshot: VerificationSnapshot

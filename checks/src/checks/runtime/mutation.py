@@ -1,7 +1,7 @@
 from enum import Enum, auto
 from functools import partial
 from pathlib import PurePosixPath
-from typing import Literal, final
+from typing import Literal
 lazy from collections.abc import Iterable, Iterator
 
 from librarian.core.holds import Commit
@@ -89,7 +89,6 @@ def exact_units(
     )
 
 
-@final
 @record
 class TestIndex:
     cases: FrozenOrderedDict[str, Unit]
@@ -131,7 +130,6 @@ class KeyCoverage(Enum):
     COMPLETE = auto()
 
 
-@final
 @record
 class CoveredKeys:
     keyed: MutantKeys

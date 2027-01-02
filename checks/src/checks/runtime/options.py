@@ -21,7 +21,6 @@ class ProofUse(Enum):
     REUSE = "reuse"
 
 
-@final
 @about("run checks without a pass, record the passes and push them")
 @record
 class Run:
@@ -38,7 +37,6 @@ class Run:
     )
 
 
-@final
 @about("verify the evidence for each check")
 @record
 class Verify:
@@ -53,7 +51,6 @@ class Verify:
     )
 
 
-@final
 @about("emit the complete verification keys at a clean checkout's commit")
 @record
 class OutcomePlan:
@@ -65,7 +62,6 @@ class OutcomePlan:
     )
 
 
-@final
 @about("measure mutation survivors")
 @record
 class Mutate:
@@ -76,14 +72,12 @@ class Mutate:
     )
 
 
-@final
 @about("refresh generated sections in project documentation")
 @record
 class Generate:
     name: Positional[Literal["architecture"]] = Positional()
 
 
-@final
 @about("draw fresh property examples for selected core tests")
 @record
 class Explore:
@@ -97,7 +91,6 @@ class Explore:
     )
 
 
-@final
 @about("write the fixes the checks declare and name each file changed")
 @record
 class Fix:
@@ -108,7 +101,6 @@ class Fix:
     )
 
 
-@final
 @about(
     "write agent skills into .agents/skills and name each rule without a note or topic"
 )
@@ -117,7 +109,6 @@ class Skills:
     pass
 
 
-@final
 @about("write a lane brief and record it on the issue")
 @record
 class Brief:

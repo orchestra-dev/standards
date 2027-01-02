@@ -35,7 +35,6 @@ class Children(Whole, least=2): ...
 class Jobs(Whole, least=1): ...
 
 
-@final
 @about("report the module forwarding of a Cargo project")
 @record
 class Modules:
@@ -45,7 +44,6 @@ class Modules:
     )
 
 
-@final
 @about("audit a Cargo workspace with the resolved rules")
 @record
 class Inventory:
@@ -63,7 +61,6 @@ class Inventory:
     )
 
 
-@final
 @record
 class Refused:
     message: str

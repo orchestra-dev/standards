@@ -3,7 +3,7 @@ from enum import Enum, auto
 from functools import reduce
 from itertools import pairwise
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 from unicodedata import category
 from urllib.parse import unquote, urlsplit
 lazy from collections.abc import Iterable, Iterator
@@ -26,7 +26,6 @@ from checks.base.values import normalized, summarized, text
 lazy from checks.base.values import Outcome
 
 
-@final
 @record
 class Link:
     destination: str
@@ -34,7 +33,6 @@ class Link:
     anchor: str
 
 
-@final
 @record
 class Span:
     line: int
@@ -42,7 +40,6 @@ class Span:
     path: PurePosixPath
 
 
-@final
 @record
 class Scope:
     prefix: PurePosixPath
@@ -370,7 +367,6 @@ class TargetLookup(Enum):
     HEADINGS = auto()
 
 
-@final
 @record
 class Target:
     path: PurePosixPath

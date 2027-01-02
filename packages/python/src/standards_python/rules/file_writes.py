@@ -13,7 +13,7 @@ from ast import (
     withitem,
 )
 from itertools import chain, pairwise
-from typing import Final, final
+from typing import Final
 lazy from ast import expr, keyword, stmt
 lazy from collections.abc import Iterator
 
@@ -50,7 +50,6 @@ GUIDANCE: Final = (
 )
 
 
-@final
 @stateful
 class Site:
     opening: Call

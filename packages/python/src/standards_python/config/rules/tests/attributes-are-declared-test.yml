@@ -1,12 +1,9 @@
 id: attributes-are-declared
 valid:
   - |
-    from typing import final
-
     from std.record import amend, record, to
 
 
-    @final
     @record
     class Ticket:
         label: str

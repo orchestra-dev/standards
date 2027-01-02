@@ -2,7 +2,7 @@ from functools import partial
 from itertools import chain
 from os import environ
 from pathlib import Path
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import pytest
@@ -33,7 +33,6 @@ from standards_python.languages.pytest_recording_data import (
 COLLECTED: Final = pytest.StashKey[FrozenOrderedSet[str]]()
 
 
-@final
 @stateful
 class RecordedTree:
     root: Path

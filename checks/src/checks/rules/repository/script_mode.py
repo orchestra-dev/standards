@@ -1,7 +1,7 @@
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from shlex import quote
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 from std.collections import (
@@ -22,7 +22,6 @@ lazy from checks.base.git_index import File
 lazy from checks.base.values import Outcome
 
 
-@final
 @record
 class Modes:
     index: FrozenList[File]
@@ -153,7 +152,6 @@ def stale(
     )
 
 
-@final
 @record
 class Flagged:
     staged: FrozenOrderedSet[PurePosixPath]

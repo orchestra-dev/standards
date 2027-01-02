@@ -13,7 +13,7 @@ from ast import (
     walk,
 )
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterator
 
@@ -51,7 +51,6 @@ GUIDE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({FAILURE_OVERLAP: GUIDE})
 
 
-@final
 @record
 class Candidate:
     path: PurePosixPath

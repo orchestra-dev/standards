@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 import std.files
@@ -29,27 +29,23 @@ lazy from checks.runtime import options
 is_file: Final = blocking.step(Path.is_file)
 
 
-@final
 @record(unknown="ignore")
 class Accepted:
     issue: Ticket
 
 
-@final
 @keyed(pascal)
 @record
 class State:
     valid: Accepted
 
 
-@final
 @record(unknown="ignore")
 class IssueRecord:
     revision: str
     state: State
 
 
-@final
 @record(unknown="ignore")
 class Response:
     record: IssueRecord

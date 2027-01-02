@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, Literal, assert_never, final
+from typing import Final, Literal, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 from librarian.core import execution, outcomes, verification
@@ -42,7 +42,6 @@ MUTATION: Final = "mutation"
 TESTING: Final = FrozenOrderedSet("test", "doctest")
 
 
-@final
 @record
 class Selection:
     mode: Mode = "run"
@@ -50,7 +49,6 @@ class Selection:
     stage: Stage = "all"
 
 
-@final
 @stateful
 class Project:
     language: str
@@ -62,14 +60,12 @@ class Project:
 type Declaration = Check | CommandCheck
 
 
-@final
 @stateful
 class Evidence:
     part: Part
     selections: FrozenOrderedDict[str, execution.Selection[Declaration]]
 
 
-@final
 @record
 class Scoped:
     keyed: verification.Planned | None
@@ -85,7 +81,6 @@ class Scoped:
         return FrozenList()
 
 
-@final
 @stateful
 class Planned[T: (Check, CommandCheck)]:
     declared: T
@@ -93,7 +88,6 @@ class Planned[T: (Check, CommandCheck)]:
     results: OrderedSequence[CheckResult]
 
 
-@final
 @stateful
 class Plan:
     checks: FrozenList[Planned[Check]] = field(default_factory=FrozenList)

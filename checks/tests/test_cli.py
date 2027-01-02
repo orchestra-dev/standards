@@ -6,19 +6,6 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
-from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
-from checks.cli import UNRATCHETED, commanded, ratchet
-from checks.plan.declaration import (
-    Check,
-    CheckWork,
-    Command,
-    Context,
-    Finished,
-    Invocation,
-    Whole,
-)
-from checks.plan.stream import CheckLine, RunResult
-from checks.plan.tools import Tool
 from standards_testkit.helpers import GIT, decode_json, entry
 from standards_testkit.runner import (
     FakeLanguage,
@@ -41,6 +28,20 @@ from std.collections import (
 )
 from std.effect import settled
 from std.result import Ok
+
+from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
+from checks.cli import UNRATCHETED, commanded, ratchet
+from checks.plan.declaration import (
+    Check,
+    CheckWork,
+    Command,
+    Context,
+    Finished,
+    Invocation,
+    Whole,
+)
+from checks.plan.stream import CheckLine, RunResult
+from checks.plan.tools import Tool
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(

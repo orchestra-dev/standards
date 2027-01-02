@@ -1,4 +1,4 @@
-from typing import Final, Never, TypeIs, final
+from typing import Final, Never, TypeIs
 lazy from collections.abc import Iterator
 lazy from datetime import date, datetime, time
 
@@ -23,13 +23,11 @@ type FrozenToml[T] = (
 type FrozenTomlValue = FrozenToml[TomlScalar]
 
 
-@final
 @record
 class Schema[T]:
     name: str
 
 
-@final
 @record
 class Wanted:
     schema: Schema[object]

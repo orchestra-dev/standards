@@ -2,7 +2,7 @@ id: declarations-are-final
 language: python
 severity: error
 message: a module-level name or a concrete class is left open, so code elsewhere can rebind it or subclass it
-note: "annotate the module-level name `Final` and decorate the class `@final`"
+note: "annotate the module-level name `Final` and decorate the class `@final`. A `@record` or `@stateful` class is already final"
 metadata:
   topic: immutability
 utils:
@@ -42,7 +42,7 @@ utils:
         - has: { field: superclasses, has: { matches: open-base } }
         - inside:
             kind: decorated_definition
-            has: { kind: decorator, has: { matches: final-name } }
+            has: { kind: decorator, has: { any: [{ matches: final-name }, { matches: sealed-name }] } }
 rule:
   pattern: $DECLARATION
   any:

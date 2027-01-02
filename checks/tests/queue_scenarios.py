@@ -1,7 +1,6 @@
 lazy from pathlib import Path
 
 from checks.cli import commanded
-
 from tests.queue_data import PARTS, QueueCase, grouped, topic, verify_at
 
 

@@ -1,6 +1,6 @@
 import re
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 from checks.base.package_json import (
@@ -139,7 +139,6 @@ def config_flags(
     return FrozenList.of(() if configs else (f"--config={standard}",))
 
 
-@final
 @record
 class Formatting:
     scopes: FrozenList[str] = field(default_factory=FrozenList)

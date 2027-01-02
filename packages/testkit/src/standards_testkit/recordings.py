@@ -10,7 +10,6 @@ lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
 import std.record
-from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.host import Shell
 from checks.plan.parts import Part
@@ -28,6 +27,7 @@ from std.collections import (
 from std.effect import Steps, do
 lazy from checks.base.pins import PinName, Pins
 
+from checks import cli
 from standards_testkit.catalogued import NO_RECORDS, Recorded
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.recorded import (
@@ -65,14 +65,12 @@ def unprepared(_: Path) -> None:
     return None
 
 
-@final
 @std.record.stateful
 class RuleReports:
     names: FrozenList[str]
     select: Callable[[Iterable[Recorded], str], Recorded]
 
 
-@final
 @std.record.stateful
 class Recorder:
     laid: Callable[[Case], OrderedMapping[str, str]]

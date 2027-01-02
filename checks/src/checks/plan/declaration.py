@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from pathlib import PurePath, PurePosixPath
-from typing import Final, Never, Protocol, final, override
+from typing import Final, Never, Protocol, override
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
@@ -24,13 +24,11 @@ lazy from checks.base.values import Verdict
 lazy from checks.plan.units import Units
 
 
-@final
 @record
 class SeparateStreams:
     stdin: bytes | None = None
 
 
-@final
 @record
 class MergedStreams: ...
 
@@ -81,7 +79,6 @@ class Step(Protocol):
     ) -> CheckWork: ...
 
 
-@final
 @stateful
 class Whole:
     run: WholeStep
@@ -97,7 +94,6 @@ class Whole:
         return hash(self.run)
 
 
-@final
 @record
 class Definition:
     scope: ScopeName
@@ -123,20 +119,17 @@ class DefinitionStep(Protocol):
     ) -> CheckWork: ...
 
 
-@final
 @stateful
 class PerDefinition:
     run: DefinitionStep
 
 
-@final
 @record
 class ProgramLookup:
     program: str
     environment: FrozenOrderedDict[str, str]
 
 
-@final
 @record
 class Invocation:
     argv: FrozenList[str]
@@ -146,7 +139,6 @@ class Invocation:
     output: str | None = None
 
 
-@final
 @record
 class Finished:
     status: int
@@ -154,7 +146,6 @@ class Finished:
     stderr: bytes = b""
 
 
-@final
 @stateful
 class Tools:
     run: Launch
@@ -172,7 +163,6 @@ def unlaunched(_invocation: Invocation) -> Effect[Finished]:
 NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)
 
 
-@final
 @stateful
 class Context:
     project: Path
@@ -197,7 +187,6 @@ class Context:
     commands: FrozenList[FrozenList[str]] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Command:
     argv: FrozenList[str]
@@ -212,14 +201,12 @@ def program_path(command: Command) -> str:
     return str(PurePath(command.cwd) / program)
 
 
-@final
 @record
 class Checker:
     module: ModuleName
     qualname: str
 
 
-@final
 @stateful
 class Rule[Judge]:
     judge: Judge
@@ -230,7 +217,6 @@ class Rule[Judge]:
     launches: Launches = Launches.ANY
 
 
-@final
 @record
 class CheckOptions:
     toolchain: Toolchain = Toolchain.SYSTEM
@@ -238,7 +224,6 @@ class CheckOptions:
     workspace: Workspace = Workspace.CHECKOUT
 
 
-@final
 @stateful
 class Check:
     name: str

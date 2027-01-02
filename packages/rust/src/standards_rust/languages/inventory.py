@@ -1,6 +1,5 @@
 import os
 from pathlib import Path, PurePosixPath
-from typing import final
 
 from checks.base.pins import Pins
 from checks.base.values import Verdict
@@ -28,7 +27,6 @@ from standards_rust.languages.resolved import (
 from standards_rust.rules.resolved import Diagnostic, Report, Site, findings
 
 
-@final
 @record
 class Request:
     project: Path
@@ -37,7 +35,6 @@ class Request:
     selected: FrozenOrderedSet[str]
 
 
-@final
 @record
 class Summary:
     jobs: int

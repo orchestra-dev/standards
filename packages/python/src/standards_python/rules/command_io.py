@@ -16,7 +16,7 @@ from ast import (
     withitem,
 )
 from itertools import pairwise
-from typing import Final, final
+from typing import Final
 lazy from ast import Module, expr, stmt
 lazy from collections.abc import Iterable, Iterator
 
@@ -68,7 +68,6 @@ GUIDANCE: Final = f"{COMMAND}. {STATUS} {ROUTES} {FILE}"
 type Options = OrderedMapping[str, expr]
 
 
-@final
 @stateful
 class Alarm:
     start: Call

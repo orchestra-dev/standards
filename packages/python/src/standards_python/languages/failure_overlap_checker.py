@@ -1,7 +1,7 @@
 from functools import partial
 from os.path import normpath
 from pathlib import Path
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 import std.result
@@ -48,7 +48,6 @@ def mapped(path: Path, *, repo: Path, scratch: Path) -> Path:
     )
 
 
-@final
 @stateful
 class Overlay:
     context: Context
@@ -129,7 +128,6 @@ def settings(
 type ProbeResults = FrozenOrderedDict[Path, FrozenList[ProbeDiagnostic]]
 
 
-@final
 @record
 class LocatedDiagnostic:
     path: Path

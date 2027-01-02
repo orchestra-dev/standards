@@ -180,14 +180,12 @@ from standards_typescript.rules.tsgolint import Launch, merged
 from standards_typescript.rules.tsx import tsx_twin
 
 
-@final
 @keyed(camel)
 @record(unknown="ignore")
 class VitestReport:
     test_results: FrozenList[VitestFile]
 
 
-@final
 @record(unknown="ignore")
 class StrykerReport:
     files: FrozenOrderedDict[PurePosixPath, StrykerFile]
@@ -1106,7 +1104,6 @@ def oxlint_folder(context: Context, *, run: Path) -> Path:
     return run
 
 
-@final
 @stateful
 class OxlintRun:
     context: Context
@@ -1661,7 +1658,6 @@ def untyped_rules(oxlint: OxlintRun, *, config: str) -> Steps[Path, Verdict]:
     return rules
 
 
-@final
 @record
 class AuditPaths:
     main: tuple[Path, Path]
@@ -1942,7 +1938,6 @@ def knip_written(
     return outcome
 
 
-@final
 @stateful
 class KnipRun:
     context: Context

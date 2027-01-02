@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from re import escape, search
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -32,7 +32,6 @@ class Availability(Enum):
     IF_INSTALLED = auto()
 
 
-@final
 @record
 class Tool:
     pin: PinName

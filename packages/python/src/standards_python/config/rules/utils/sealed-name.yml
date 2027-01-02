@@ -1,0 +1,8 @@
+id: sealed-name
+language: python
+rule:
+  any:
+    - any: [{ kind: identifier }, { kind: attribute }]
+      regex: "^((std[.])?record[.])?(record|stateful)$"
+    - kind: call
+      has: { field: function, regex: "^((std[.])?record[.])?record$" }

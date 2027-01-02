@@ -1,4 +1,4 @@
-from typing import Final, final, override
+from typing import Final, override
 
 from std.collections import FrozenList
 from std.record import record
@@ -6,7 +6,6 @@ from std.record import record
 SEPARATOR: Final = "::"
 
 
-@final
 @record
 class RustPath:
     segments: FrozenList[str]

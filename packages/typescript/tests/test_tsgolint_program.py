@@ -6,11 +6,10 @@ from typing import TypedDict
 import pytest
 from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
+from standards_typescript.cli import launched
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.files import STDIN
-
-from standards_typescript.cli import launched
 
 
 @pytest.fixture

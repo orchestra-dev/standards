@@ -5,10 +5,6 @@ from typing import Final
 
 import pygit2
 import pytest
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.plan.stream import CheckLine
-from checks.plan.units import PerPart, Units
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed
 from librarian.shell.outcome_plan import OutcomePlan
@@ -25,8 +21,13 @@ from standards_testkit.shells import (
 from standards_testkit.worktrees import commit_index
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
-lazy from checks.plan.host import Shell
 lazy from std.collections import OrderedMapping, OrderedSequence
+
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.stream import CheckLine
+from checks.plan.units import PerPart, Units
+lazy from checks.plan.host import Shell
 
 SCOPE: Final = "LIBRARIAN_OUTCOME_SCOPE"
 MAIN: Final = "refs/notes/librarian-outcomes-main"

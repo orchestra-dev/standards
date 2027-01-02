@@ -1,13 +1,6 @@
 from pathlib import Path, PurePosixPath
 
 import pytest
-from checks.base.values import Failed, Passed
-from checks.languages import skills
-from checks.languages.skills import skills_drifted
-from checks.plan.declaration import Context
-from checks.plan.skills import (
-    Formatter,
-)
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
@@ -16,6 +9,13 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
 from std.result import value
 
+from checks.base.values import Failed, Passed
+from checks.languages import skills
+from checks.languages.skills import skills_drifted
+from checks.plan.declaration import Context
+from checks.plan.skills import (
+    Formatter,
+)
 from tests.skill_data import (
     BRACKETED,
     DROPPED,

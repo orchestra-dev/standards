@@ -27,7 +27,7 @@ from ast import (
     stmt,
 )
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import STR001, STR002, RuleId
@@ -86,7 +86,6 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 
 
-@final
 @stateful
 class Definition:
     name: str
@@ -94,7 +93,6 @@ class Definition:
     owner: ClassDef | None
 
 
-@final
 @stateful
 class Module:
     name: str

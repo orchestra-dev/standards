@@ -1,5 +1,4 @@
 from ast import Attribute, Call, List, Name, Subscript, Tuple, expr
-from typing import final
 lazy from pathlib import PurePath
 
 from librarian.core.python_bindings import Defined
@@ -10,7 +9,6 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 from standards_python.rules.record_fields import qualified
 
 
-@final
 @stateful
 class LocalValues:
     kinds: SymbolKinds

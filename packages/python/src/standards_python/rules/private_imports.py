@@ -1,7 +1,7 @@
 import re
 from ast import Import, ImportFrom
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base.imports import imported, parsed_module, source
@@ -29,7 +29,6 @@ IMPORTED_NAME: Final = re.compile(
 TEST_FOLDERS: Final = FrozenOrderedSet("test", "tests", "__tests__")
 
 
-@final
 @record
 class Package:
     project: PurePosixPath

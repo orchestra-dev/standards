@@ -1,7 +1,7 @@
 from json import dumps
 from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISREG
-from typing import NamedTuple, assert_never, final
+from typing import NamedTuple, assert_never
 
 import std.result
 from librarian.core.digests import content_digest
@@ -28,7 +28,6 @@ lazy from checks.plan.declaration import Check
 lazy from checks.plan.package import Run
 
 
-@final
 @stateful
 class Declared:
     toolchain: str

@@ -30,7 +30,7 @@ def held_slots(*, at_most, wait):
 """
 PREAMBLE: Final = """\
 from std.command import Argv as Words, executed as launch, executed, ToFile, MERGED, checked
-from std.files import exclusive
+from std.files import exclusive, waiting
 from os import process_cpu_count as capacity
 import multiprocessing as mp
 import fcntl
@@ -68,7 +68,7 @@ def diagnostics(
             "std/runtime.py": runtime,
             "std/_cores.py": cores,
             "std/command.py": "class Argv:\n    def __init__(self, *words): ...\ndef executed(argv, **options): ...\nclass ToFile: ...\nMERGED = sentinel()\nchecked = step(check)\n",
-            "std/files.py": "def exclusive(*, wait=False): ...\n",
+            "std/files.py": "def exclusive(): ...\ndef waiting(attempt): ...\n",
         }),
     )
     provided = available(
@@ -99,7 +99,8 @@ def diagnostics(
         """Words("cargo", "mutants", f"--jobs={capacity()}") >> launch""",
         SLOTS,
         SLOTS.replace("str(number)", "f'slot-{number}.lock'"),
-        "for cpu in range(capacity() or 1):\n    yield from parent / str(cpu) >> exclusive(wait=False)",
+        "for cpu in range(capacity() or 1):\n    yield from parent / str(cpu) >> exclusive()",
+        "for cpu in range(capacity() or 1):\n    yield from parent / str(cpu) >> waiting(exclusive())",
         "for idx in range(mp.cpu_count()):\n    with open(parent / f'{idx}.lock', 'w') as fh:\n        fcntl.flock(fh, fcntl.LOCK_EX)",
     ),
 )

@@ -1,7 +1,7 @@
 from concurrent.futures import Future
 from functools import partial
 from pathlib import Path
-from typing import Final, Never, final
+from typing import Final, Never
 
 from librarian.core.execution import audit_units
 from librarian.shell.pytest_audit import PytestRun
@@ -21,7 +21,6 @@ PLUGIN: Final = "librarian.shell.interfaces.pytest_reads"
 ARGUMENTS: Final = FrozenList("-p", PLUGIN)
 
 
-@final
 @stateful
 class Pending:
     keys: Keys

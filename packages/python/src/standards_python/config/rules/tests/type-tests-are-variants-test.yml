@@ -1,18 +1,16 @@
 id: type-tests-are-variants
 valid:
   - |
-    from typing import assert_never, final
+    from typing import assert_never
 
     from std.record import record
 
 
-    @final
     @record
     class Name:
         value: str
 
 
-    @final
     @record
     class Index:
         number: int

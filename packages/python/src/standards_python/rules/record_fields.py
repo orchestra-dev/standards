@@ -113,7 +113,6 @@ class AnnotationSite(Enum):
     TYPE_ARGUMENT = auto()
 
 
-@final
 @record
 class Scope:
     owner: SymbolFact
@@ -222,7 +221,6 @@ class InvalidField(NamedTuple):
     annotation: str
 
 
-@final
 @stateful
 class RecordDefinitions:
     kinds: SymbolKinds
@@ -323,7 +321,6 @@ class RecordDefinitions:
                         pass
 
 
-@final
 @stateful
 class Records:
     definitions: RecordDefinitions

@@ -3,7 +3,7 @@ from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from shutil import copytree
-from typing import Never, final
+from typing import Never
 lazy from collections.abc import Callable, Iterable
 
 import pygit2
@@ -56,7 +56,6 @@ from standards_testkit.worktrees import commit_index, held, track
 type Loaders = FrozenOrderedDict[str, Loader]
 
 
-@final
 @stateful
 class FakeLanguage:
     declared: FrozenList[Check]
@@ -312,7 +311,6 @@ def read_check(path: PurePosixPath, context: Context) -> Steps[Verdict, Never]:
             return Verdict(status=Passed())
 
 
-@final
 @record
 class Trace:
     path: Path

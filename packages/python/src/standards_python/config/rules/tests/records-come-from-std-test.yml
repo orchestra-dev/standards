@@ -1,12 +1,9 @@
 id: records-come-from-std
 valid:
   - |
-    from typing import final
-
     from std.record import amend, record, to
 
 
-    @final
     @record
     class Order:
         total: int

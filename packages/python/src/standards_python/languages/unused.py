@@ -15,7 +15,7 @@ from ast import (
 from pathlib import Path, PurePosixPath
 from pkgutil import get_data
 from re import IGNORECASE
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
@@ -29,6 +29,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Ok, catching
+from vulture import Vulture
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 lazy from std.collections import OrderedMapping
@@ -42,7 +43,6 @@ from standards_python.rules.vulture import (
     swept_outcome,
     vulture_texts,
 )
-from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60
@@ -54,7 +54,6 @@ TESTS_ONLY: Final = (
 )
 
 
-@final
 @record
 class Unused:
     path: PurePosixPath
@@ -301,7 +300,6 @@ def findings(
     )
 
 
-@final
 @record
 class Reach:
     callers: FrozenList[PurePosixPath]

@@ -3,15 +3,14 @@ from pathlib import Path
 
 import pygit2
 import pytest
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command
 from pygit2.enums import ResetMode
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.worktrees import track
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
-lazy from checks.plan.host import Shell
 
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command
 from tests.queue_data import (
     MAIN,
     PART,
@@ -26,6 +25,7 @@ from tests.queue_data import (
     verify_at,
 )
 from tests.queue_scenarios import queued
+lazy from checks.plan.host import Shell
 
 
 def checked_both_ways(

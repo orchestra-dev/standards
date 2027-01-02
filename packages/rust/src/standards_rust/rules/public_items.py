@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import FrozenJsonValue, Records, Schema, Wanted, decoded
@@ -18,21 +18,18 @@ from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 type Identifier = int | str
 
 
-@final
 @record
 class OrdinaryMember:
     identifier: Identifier
     owner: str
 
 
-@final
 @record
 class TraitMember:
     identifier: Identifier
     owner: str
 
 
-@final
 @record
 class TupleMember:
     identifier: Identifier
@@ -42,7 +39,6 @@ class TupleMember:
 type Member = OrdinaryMember | TraitMember | TupleMember
 
 
-@final
 @record
 class PublicSpan:
     filename: str = "?"
@@ -50,33 +46,28 @@ class PublicSpan:
     end: FrozenList[int] = FrozenList()
 
 
-@final
 @record
 class StructInner:
     kind: FrozenJsonValue = None
     fields: FrozenList[Identifier] = FrozenList()
 
 
-@final
 @record
 class EnumInner:
     variants: FrozenList[Identifier] = FrozenList()
 
 
-@final
 @record
 class TraitInner:
     items: FrozenList[Identifier] = FrozenList()
 
 
-@final
 @record
 class ImplBlock:
     target: FrozenJsonValue = None
     items: FrozenList[Identifier] = FrozenList()
 
 
-@final
 @record
 class PublicInner:
     struct: StructInner | None = None
@@ -91,7 +82,6 @@ class PublicInner:
     macro: FrozenJsonValue = None
 
 
-@final
 @record
 class PublicEntry:
     crate_id: int
@@ -101,7 +91,6 @@ class PublicEntry:
     visibility: FrozenJsonValue = None
 
 
-@final
 @record
 class PublicDocument:
     index: FrozenOrderedDict[str, PublicEntry]
@@ -110,7 +99,6 @@ class PublicDocument:
 PUBLIC_DOCUMENT: Final[Schema[PublicDocument]] = Schema(name="PublicDocument")
 
 
-@final
 @record
 class OrdinaryItem:
     name: str
@@ -124,7 +112,6 @@ class OrdinaryItem:
         return f"{self.owner}::{self.name}" if self.owner else self.name
 
 
-@final
 @record
 class TraitItem:
     name: str
@@ -138,7 +125,6 @@ class TraitItem:
         return f"{self.owner}::{self.name}" if self.owner else self.name
 
 
-@final
 @record
 class TupleField:
     name: str
@@ -332,7 +318,6 @@ def public_items(
     return (item for item in (*top, *inner) if item is not None)
 
 
-@final
 @record
 class UnreadDocument:
     version: int | None

@@ -2,7 +2,7 @@ import re
 from enum import Enum, StrEnum, auto, unique
 from json import dumps
 from pathlib import PurePath, PurePosixPath
-from typing import Final, Self, final, override
+from typing import Final, Self, override
 lazy from collections.abc import Iterable, Iterator
 
 import std.result
@@ -40,7 +40,6 @@ class Boundary(Enum):
     OUTER = auto()
 
 
-@final
 @record
 class ImportPolicy:
     boundary: Boundary
@@ -174,14 +173,12 @@ MOUNT: Final = "src/main.tsx"
 IN_BROWSER: Final = "a browser global in a component: reach it in an atom over @effect/platform-browser"
 
 
-@final
 @record
 class Unknown:
     folder: str
     written: str
 
 
-@final
 @record
 class Package:
     folder: str
@@ -189,21 +186,18 @@ class Package:
     layer: Layer
 
 
-@final
 @record
 class Placement:
     file: PurePosixPath
     package: Package
 
 
-@final
 @record
 class Placed:
     placements: FrozenList[Placement]
     unknown: FrozenOrderedSet[Unknown]
 
 
-@final
 @record
 class Mapped:
     layer: TextForm[Layer]
@@ -797,7 +791,6 @@ def allowed_imports(
     )
 
 
-@final
 @record
 class FileRules:
     package: Package

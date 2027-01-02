@@ -1,0 +1,23 @@
+id: records-are-already-final
+language: python
+severity: error
+message: "`@final` repeats what `@record` and `@stateful` already do: both refuse subclasses"
+note: "remove `@final` from the class"
+metadata:
+  category: banned
+  topic: immutability
+rule:
+  pattern: $RECORD
+  kind: decorated_definition
+  all:
+    - has: { kind: decorator, has: { matches: sealed-name } }
+    - has:
+        kind: decorator
+        has: { any: [{ kind: identifier }, { kind: attribute }], regex: "^(typing[.])?final$" }
+transform:
+  OPEN:
+    replace:
+      source: $RECORD
+      replace: "^((?:@[^\\n]*\\n[ \\t]*)*?)@(?:typing[.])?final[ \\t]*\\n[ \\t]*"
+      by: "$1"
+fix: $OPEN

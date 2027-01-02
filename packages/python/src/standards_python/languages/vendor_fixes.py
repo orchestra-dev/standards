@@ -1,7 +1,7 @@
 from codecs import BOM_UTF8
 from itertools import pairwise
 from pathlib import PurePosixPath
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
 import std.effect
@@ -67,7 +67,6 @@ def offsets(edit: Replacement) -> tuple[int, int]:
             return where.get("start"), where.get("end")
 
 
-@final
 @record
 class Patch:
     start: int

@@ -7,7 +7,6 @@ from typing import (
     Annotated,
     Literal,
     TypeAliasType,
-    final,
     get_args,
     get_origin,
     get_type_hints,
@@ -24,14 +23,12 @@ from standards_cli.schema import Flag, Flags, Help, Parameter, Positional, Tag
 lazy from standards_cli.schema import Style
 
 
-@final
 @stateful
 class Argument:
     field: Parameter
     convert: Callable[[str], object]
 
 
-@final
 @stateful
 class Child:
     name: str
@@ -41,7 +38,6 @@ class Child:
         return f"{parent}{self.name}:"
 
 
-@final
 @stateful
 class Command:
     tag: Tag | None
@@ -49,7 +45,6 @@ class Command:
     child: Child | None
 
 
-@final
 @stateful
 class Annotation:
     form: object

@@ -1,11 +1,12 @@
 from pathlib import Path
 
 import pytest
-from standards_rust.cli import Inventory, Modules, known_rules
 from std.collections import FrozenList
 from std.command import Argv
 from std.program import Usage, parsed
 from std.result import Err, Ok, raised
+
+from standards_rust.cli import Inventory, Modules, known_rules
 
 
 def test_inventory_accepts_a_job_cap_and_deduplicates_selected_rules() -> None:
