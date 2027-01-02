@@ -67,6 +67,7 @@ from checks.base.values import (
 from checks.plan.declaration import (
     Check,
     Checker,
+    CheckOptions,
     Command,
     Definition,
     Finished,
@@ -76,6 +77,7 @@ from checks.plan.declaration import (
     ProgramLookup,
     Tools,
     Whole,
+    Workspace,
 )
 from checks.plan.package import Package, Run
 from checks.plan.results import Logged
@@ -787,6 +789,38 @@ def test_an_untracked_checks_toml_leaves_the_keys(work: Path) -> None:
     keys = FrozenList.of(keys_at(work, home=home))
     unstaged(work / "project/checks.toml", text=COMMAND_CHECK)
     assert FrozenList.of(keys_at(work, home=home)) == keys
+
+
+def test_a_changed_environment_file_reruns_only_checks_that_run_in_it(
+    work: Path,
+) -> None:
+    write(work / "project/checks.toml", text="")
+    write(work / "project/pyproject.toml", text="[tool.pytest]\n")
+    locked, loose = (
+        Check(
+            name=name,
+            run=PASS,
+            checkers=FrozenList(),
+            launches=Launches.PINNED,
+            units=Units(grain=PerFile()),
+            options=CheckOptions(workspace=workspace),
+        )
+        for name, workspace in (
+            ("locked", Workspace.TRACKED_TREE),
+            ("loose", Workspace.CHECKOUT),
+        )
+    )
+    fake = FakeLanguage(declared=FrozenList(locked, loose))
+    kept = amend(host(work), to(Host, profile=None))
+    first = synced_run(started(work, fake=fake), kept=kept)
+    assert told(work, status=first).status == 0
+    write(
+        work / "project/pyproject.toml", text="[tool.pytest]\nstrict = true\n"
+    )
+    status = synced_run(started(work, fake=fake), kept=kept)
+    assert FrozenOrderedSet.of(
+        (name, found) for name, _, found in told(work, status=status).statuses()
+    ) == FrozenOrderedSet(("locked", "passed"), ("loose", "recorded"))
 
 
 def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_first(

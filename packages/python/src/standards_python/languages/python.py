@@ -1357,6 +1357,7 @@ def tests(
             units=units.test_units(context),
             tools=tool_pins(context.project),
             shipped=TEST_PLUGINS,
+            launches=Launches.PINNED,
             options=CheckOptions(
                 toolchain=Toolchain.PINNED, workspace=Workspace.TRACKED_TREE
             ),
