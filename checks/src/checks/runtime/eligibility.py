@@ -1,5 +1,5 @@
-from enum import Enum, auto
-from typing import Final, assert_never, final
+from enum import Enum
+from typing import assert_never, final
 
 from librarian.core import verification
 from librarian.core.declarations import AlwaysRuns
@@ -14,26 +14,14 @@ from std.record import record
 
 
 class Fresh(Enum):
-    NO_PROFILE = auto()
-    UNCONTROLLED = auto()
-    UNENFORCED = auto()
-    UNRESOLVED = auto()
-    DECLARED = auto()
-    TEST_AUDIT = auto()
-    MUTATION_WITNESS = auto()
-    FRESH_SCAN = auto()
-
-
-LABELS: Final = FrozenOrderedDict.of({
-    Fresh.NO_PROFILE: "no execution profile",
-    Fresh.UNCONTROLLED: "uncontrolled inputs",
-    Fresh.UNENFORCED: "execution profile not enforceable here",
-    Fresh.UNRESOLVED: "inputs the index cannot resolve",
-    Fresh.DECLARED: "declared to always run",
-    Fresh.TEST_AUDIT: "pytest read audit",
-    Fresh.MUTATION_WITNESS: "mutation witness",
-    Fresh.FRESH_SCAN: "fresh scan",
-})
+    NO_PROFILE = "no execution profile"
+    UNCONTROLLED = "uncontrolled inputs"
+    UNENFORCED = "execution profile not enforceable here"
+    UNRESOLVED = "inputs the index cannot resolve"
+    DECLARED = "declared to always run"
+    TEST_AUDIT = "pytest read audit"
+    MUTATION_WITNESS = "mutation witness"
+    FRESH_SCAN = "fresh scan"
 
 
 @final
@@ -100,8 +88,8 @@ def eligibility(plan: verification.Plan) -> Eligibility:
 def summary(found: Eligibility) -> str:
     counted = f"{found.part}: {found.reusable} of {found.units} units reusable"
     fresh = ", ".join(
-        f"{count} {label}"
-        for each, label in LABELS.items()
+        f"{count} {each.value}"
+        for each in Fresh
         if (count := found.fresh.get(each)) is not None
     )
     refused = (
