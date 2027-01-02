@@ -44,10 +44,10 @@ from checks.languages import architecture
 from checks.languages.checkout import scope_read, unworked, worktree_step
 from checks.languages.judging import (
     checkers_of,
+    judged,
     readable,
     readable_texts,
     texts_read,
-    verdict_logged,
 )
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Check
@@ -357,7 +357,7 @@ async def documented(
         case returned:
             taken = returned.value
     result = await scope_judged(judge, context=context, taken=taken)
-    return await (context >> verdict_logged(check=check, result=result))
+    return await (context >> judged(check=check, result=result))
 
 
 def documents_digest(

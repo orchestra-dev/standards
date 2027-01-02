@@ -1,7 +1,10 @@
 from functools import partial
 from pathlib import PurePosixPath
+from typing import Never
 lazy from collections.abc import Iterator
 
+import std.effect
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -36,7 +39,6 @@ from checks.plan.units import WHOLE
 from checks.rules.repository import script_mode
 from checks.rules.repository.script_mode import Modes
 from checks.runtime.git import scripts, shebangs, tracks_modes
-from checks.runtime.runner import defer
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import Entry, GitFailure, Snapshot
@@ -47,6 +49,7 @@ def tracked(taken: Snapshot) -> FrozenList[Entry]:
     return taken.worktree if tracks_modes(taken.root) else FrozenList()
 
 
+@blocking.step
 @do
 def modes_of(
     context: Context,
@@ -67,26 +70,31 @@ def modes_of(
     )
 
 
-def executable(context: Context) -> Verdict:
+@std.effect.do
+def executable(context: Context) -> std.effect.Steps[Verdict, Never]:
     match context.snapshot:
         case Err(error):
             return unworked(error)
         case returned:
             taken = returned.value
-    match modes_of(context, taken=taken):
-        case Err(Malformed() as error):
-            return undecoded(context, check="mode", error=error)
-        case Err(error):
+    match (yield from (context >> modes_of(taken=taken)).merged()):
+        case Malformed() as error:
+            failure = yield from (
+                context >> undecoded(check="mode", error=error)
+            )
+            return failure
+        case GitFailure() as error:
             return Verdict(status=Failed(reason=Reason(text=error.message)))
-        case returned:
-            checked_modes = returned.value
+        case checked_modes:
+            pass
 
     @do
     def mode_outcome() -> Steps[Outcome, Malformed]:
         exceptions = yield from exceptions_at(taken.root)
         return script_mode.checked(checked_modes, exceptions=exceptions)
 
-    return ruled(context, check="mode", judge=mode_outcome)
+    verdict = yield from (context >> ruled(check="mode", judge=mode_outcome))
+    return verdict
 
 
 def project_paths(
@@ -129,23 +137,22 @@ def coverage_outcome(
     )
 
 
-def covered(context: Context) -> Verdict:
+@std.effect.do
+def covered(context: Context) -> std.effect.Steps[Verdict, Never]:
     match context.snapshot:
         case Err(error):
             return unworked(error)
         case returned:
             taken = returned.value
 
-    return ruled(
-        context,
-        check="parts",
-        judge=partial(coverage_outcome, context, taken=taken),
-    )
+    judge = partial(coverage_outcome, context, taken=taken)
+    verdict = yield from (context >> ruled(check="parts", judge=judge))
+    return verdict
 
 
 def checks(context: Context) -> Iterator[Check]:
     worktree_checks = FrozenOrderedDict[str, WholeStep](
-        ("mode", defer(executable)), ("parts", defer(covered))
+        ("mode", executable), ("parts", covered)
     )
     return (
         Check(

@@ -3,6 +3,7 @@ from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from shutil import copytree
+from typing import Never
 lazy from collections.abc import Callable, Iterable
 
 import pygit2
@@ -37,7 +38,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.effect import Effect
+from std.effect import Effect, Steps, do
 from std.record import field, record, stateful
 from std.result import Err, Ok, Result
 lazy from checks.base.sides import Language
@@ -298,11 +299,14 @@ def batch(check: str, *, step: Step) -> Check:
     return Check(name=check, run=step, checkers=FrozenList())
 
 
-@defer
-def read_check(path: PurePosixPath, context: Context) -> Verdict:
+@do
+def read_check(path: PurePosixPath, context: Context) -> Steps[Verdict, Never]:
     match readable(context.project, path=path):
         case Err(error):
-            return undecoded(context, check="read", error=error)
+            failure = yield from (
+                context >> undecoded(check="read", error=error)
+            )
+            return failure
         case _:
             return Verdict(status=Passed())
 

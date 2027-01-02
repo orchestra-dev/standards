@@ -1,10 +1,8 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.effect
-from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
 from std.files import File
 from std.record import amend, to
@@ -20,7 +18,7 @@ from checks.languages.judging import (
     readable_texts,
     ruled,
 )
-from checks.languages.tools import NO_UVX
+from checks.languages.tools import NO_UVX, report_text
 from checks.plan.declaration import Check, Whole
 from checks.plan.units import WHOLE, Units, config_names
 from checks.plan.verdicts import FAILED, NOT_STARTED
@@ -93,7 +91,7 @@ def linted(
     context: Context,
     *,
     paths: Iterable[PurePosixPath],
-) -> std.effect.Steps[str | Verdict, Never]:
+) -> std.effect.Steps[str | Verdict, Verdict]:
     for name, pin in FETCHED.items():
         if (
             failure := (yield from fetch(context, name=name, pin=pin))
@@ -123,8 +121,7 @@ def linted(
         output=errors,
         log=log_of(context, name="workflows"),
     )
-    data = yield from blocking.call(errors.read_bytes)
-    found = data.decode()
+    found = yield from report_text(errors)
     if workflows.actionlint_failed(status, errors=found):
         return FAILED
     return found
@@ -133,7 +130,7 @@ def linted(
 @std.effect.do
 def actionlint(context: Context) -> std.effect.Steps[Verdict, Never]:
     paths = listed(context.snapshot, globs=WORKFLOWS)
-    found = (yield from linted(context, paths=paths)) if paths else ""
+    found = (yield from linted(context, paths=paths).merged()) if paths else ""
     match found:
         case Verdict():
             return found
@@ -156,8 +153,8 @@ def actionlint(context: Context) -> std.effect.Steps[Verdict, Never]:
         )
         return outcome
 
-    verdict = yield from blocking.call(
-        partial(ruled, context, check="workflows", judge=workflow_outcome)
+    verdict = yield from (
+        context >> ruled(check="workflows", judge=workflow_outcome)
     )
     return verdict
 

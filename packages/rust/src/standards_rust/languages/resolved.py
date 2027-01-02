@@ -18,14 +18,13 @@ lazy from collections.abc import Iterable, Iterator
 
 import std.effect
 import std.files
-import std.result
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
     exceptions_at,
+    judged,
     undecoded,
     utf8,
-    verdict_logged,
 )
 from checks.plan.declaration import Context, Finished
 from checks.runtime.adapters import scratch_directory
@@ -581,14 +580,18 @@ def report(
     )
 
 
+matches: Final = blocking.step(catching=OSError)(glob)
+
+
 @std.effect.do
 def evidence_files(
     directory: Path,
     *,
     pattern: str,
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
-    matches = partial(glob, pattern, root_dir=directory, include_hidden=True)
-    names = yield from blocking.call(std.result.catching(OSError)(matches))
+    names = yield from (
+        pattern >> matches(root_dir=directory, include_hidden=True)
+    )
     return FrozenList.of(directory / name for name in sorted(names))
 
 
@@ -1017,11 +1020,11 @@ async def reported(
     rules: Iterable[str],
 ) -> Result[Verdict, Never]:
     result = await report_outcome(context, reports=reports, rules=rules)
-    return await (context >> verdict_logged(check=CHECK, result=result))
+    return await (context >> judged(check=CHECK, result=result))
 
 
 def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:
-    return blocking.call(partial(undecoded, context, check=CHECK, error=error))
+    return context >> undecoded(check=CHECK, error=error)
 
 
 @std.effect.do

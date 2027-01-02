@@ -6,7 +6,7 @@ import pytest
 from checks.base.values import Failed, Passed, Verdict
 from checks.languages.policies import policed
 from checks.languages.repository import repository_checks
-from checks.runtime.runner import defer
+from standards_python.languages import python
 from standards_testkit.helpers import entry
 from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran
@@ -19,7 +19,6 @@ from standards_testkit.worktrees import (
 from std.collections import FrozenOrderedDict
 lazy from checks.plan.declaration import Check, Context
 
-from standards_python.languages import python
 from tests.cases import EXAMPLE
 
 PASSED: Final = "All checks passed\n"
@@ -38,7 +37,7 @@ def root(tmp_path: Path) -> Path:
 
 def exceptions(given: Context) -> Check:
     policy = partial(
-        defer(policed),
+        policed,
         standard=python.STANDARD_POLICY,
     )
     scan = partial(python.scanned, files=())

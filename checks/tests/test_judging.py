@@ -1,19 +1,19 @@
 from pathlib import Path, PurePosixPath
 
+from checks.base.values import Failed, Outcome, Reason, Verdict
+from checks.languages.judging import accepted, readable_texts
+from checks.plan.declaration import (
+    Context,
+)
 from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, ok
 from standards_testkit.shells import log
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
 )
 from std.result import Err, Ok
 from std.schema import Malformed
-
-from checks.base.values import Failed, Outcome, Reason, Verdict
-from checks.languages.judging import accepted, readable_texts
-from checks.plan.declaration import (
-    Context,
-)
 
 
 def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
@@ -47,13 +47,11 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
     def failed_outcome() -> Ok[Outcome]:
         return Ok(Outcome(lines=FrozenList("bad"), status=1))
 
-    assert accepted(given, check="lint", judge=clean_outcome) == clean
+    accepting = given >> accepted(check="lint", judge=clean_outcome)
+    assert (accepting > runtime.run) == Ok(clean)
     assert (tmp_path / "o.txt").read_text(encoding="utf-8") == "x"
-    assert accepted(
-        given,
-        check="lint",
-        judge=failed_outcome,
-    ) == Verdict(status=Failed())
+    failing = given >> accepted(check="lint", judge=failed_outcome)
+    assert (failing > runtime.run) == Err(Verdict(status=Failed()))
     assert log(given, check="lint") == "bad\n"
 
 
@@ -71,9 +69,8 @@ def test_a_malformed_record_fails_the_check_with_its_message(
     def malformed() -> Err[Malformed]:
         return Err(Malformed(message="a.json: bad"))
 
-    assert accepted(
-        given,
-        check="lint",
-        judge=malformed,
-    ) == Verdict(status=Failed(reason=Reason(text="a.json: bad")))
+    failing = given >> accepted(check="lint", judge=malformed)
+    assert (failing > runtime.run) == Err(
+        Verdict(status=Failed(reason=Reason(text="a.json: bad")))
+    )
     assert log(given, check="lint") == "lint: a.json: bad\n"

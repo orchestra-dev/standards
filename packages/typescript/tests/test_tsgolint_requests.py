@@ -1,14 +1,14 @@
-from io import StringIO
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import ok
-from std import runtime
+from standards_typescript.languages.tsgolint import read, requested
+from std import blocking, runtime
 from std.collections import FrozenList
+from std.files import STDIN
 from std.result import Err
 from std.schema import Malformed
-
-from standards_typescript.languages.tsgolint import read, requested
 
 
 def test_read_skips_missing_paths_and_directories(tmp_path: Path) -> None:
@@ -28,8 +28,8 @@ def test_read_normalizes_windows_line_endings(tmp_path: Path) -> None:
 
 def test_the_request_reads_the_settings_only_when_run(tmp_path: Path) -> None:
     given = FrozenList("launcher", "headless")
-    payload = StringIO("{}")
-    pending = requested(given, stdin=payload, cwd=tmp_path)
+    payload = BytesIO(b"{}")
+    pending = requested(given, stdin=blocking.call(payload.read), cwd=tmp_path)
     _ = (tmp_path / "launcher.json").write_bytes(b"\xff")
     assert payload.tell() == 0
     match pending > runtime.run:
@@ -45,7 +45,7 @@ def test_unreadable_launcher_keeps_the_operating_system_error(
 ) -> None:
     settings = tmp_path / "launcher.json"
     settings.symlink_to(settings.name)
-    pending = requested(FrozenList("launcher"), stdin=StringIO(), cwd=tmp_path)
+    pending = requested(FrozenList("launcher"), stdin=STDIN, cwd=tmp_path)
     match pending > runtime.run:
         case Err(OSError(filename=str() as filename)):
             assert filename == str(settings)

@@ -10,6 +10,18 @@ from checks.languages.judging import undecoded
 from checks.plan.declaration import Context
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import (
+    AnalysisMode,
+    ReportFields,
+    analysed,
+    checked,
+    compile_driver,
+    evidence_text,
+    failed,
+    report,
+    reported,
+)
+from standards_rust.rules.resolved import CHECK, Report
 from standards_testkit.shells import real
 from std import runtime
 from std.codec import Json
@@ -24,18 +36,6 @@ from std.result import Err, Ok
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case
 
-from standards_rust.languages.resolved import (
-    AnalysisMode,
-    ReportFields,
-    analysed,
-    checked,
-    compile_driver,
-    evidence_text,
-    failed,
-    report,
-    reported,
-)
-from standards_rust.rules.resolved import CHECK, Report
 from tests.cases import LIBRARY
 
 
@@ -108,7 +108,7 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
     )
     match work > runtime.run(core_limit=1):
         case Err(error):
-            return undecoded(context, check=CHECK, error=error)
+            return completed(context >> undecoded(check=CHECK, error=error))
         case Ok(Verdict() as verdict):
             return verdict
         case _:
@@ -117,7 +117,7 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
         inventory_libraries(context) > runtime.run(core_limit=1)
     ):
         case Err(error):
-            return undecoded(context, check=CHECK, error=error)
+            return completed(context >> undecoded(check=CHECK, error=error))
         case Ok(reports):
             names = FrozenOrderedSet.of(libraries)
             chosen = FrozenList.of(

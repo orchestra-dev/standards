@@ -109,6 +109,7 @@ from std.files import temp_directory
 from std.record import amend, asdict, record, stateful, to
 from std.result import Err, Ok, Result, catching, collected, failing, raised
 from std.schema import Malformed, camel, keyed
+from std.stream import step
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import File, Snapshot
 lazy from checks.plan.declaration import Definition
@@ -1200,7 +1201,8 @@ def inspection_outcome(
     )
 
 
-def rejected(context: Context, *, inspection: Path) -> Verdict:
+@do
+def rejected(context: Context, *, inspection: Path) -> Steps[Verdict, Never]:
     if not inspection.is_file():
         return FAILED
 
@@ -1213,10 +1215,8 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
         outcome = yield from inspection_outcome(text, exceptions=exceptions)
         return outcome
 
-    validated = ruled(
-        context,
-        check="exceptions",
-        judge=validate_inspection,
+    validated = yield from (
+        context >> ruled(check="exceptions", judge=validate_inspection)
     )
     return Verdict(status=Failed(), findings=validated.findings)
 
@@ -1287,17 +1287,21 @@ def resolved(
     if status == NOT_STARTED:
         return NO_NODE
     if status:
-        return rejected(context, inspection=inspection)
-    return policies.checked_policy(
-        context,
-        standard=STANDARD_POLICY,
-        paths=paths,
-        resolved=FrozenOrderedDict.of({
-            OXLINT: project_config.as_posix(),
-            f"{OXLINT}#inspection": inspection.as_posix(),
-            f"{STANDARD}/{OXLINT}": standard_config.as_posix(),
-        }),
+        refused = yield from rejected(context, inspection=inspection)
+        return refused
+    verdict = yield from (
+        context
+        >> policies.checked_policy(
+            standard=STANDARD_POLICY,
+            paths=paths,
+            resolved=FrozenOrderedDict.of({
+                OXLINT: project_config.as_posix(),
+                f"{OXLINT}#inspection": inspection.as_posix(),
+                f"{STANDARD}/{OXLINT}": standard_config.as_posix(),
+            }),
+        )
     )
+    return verdict
 
 
 def project_oxlint(context: Context) -> bool:
@@ -1337,13 +1341,8 @@ def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
         context.snapshot, globs=("*",)
     )
     if not project_oxlint(context):
-        return blocking.call(
-            partial(
-                policies.checked_policy,
-                context,
-                standard=STANDARD_POLICY,
-                paths=paths,
-            )
+        return context >> policies.checked_policy(
+            standard=STANDARD_POLICY, paths=paths
         )
     return oxlinted(
         context,
@@ -1410,27 +1409,20 @@ def layered(
             return std.result.Err(failure.error)
 
 
+@do
 def layer_map(
     context: Context,
     *,
     check: str,
     scripts: Iterable[PurePosixPath],
-) -> Path | Verdict:
+) -> Steps[Path, Verdict]:
     layers: Path = context.logs / "layers.json"
     if layers.is_file():
         return layers
-    match found := accepted(
-        context,
-        check=check,
-        judge=partial(layered, context, scripts=scripts),
-    ):
-        case Verdict():
-            return found
-        case _:
-            _ = layers.write_text(
-                "".join(f"{line}\n" for line in found.lines),
-                encoding="utf-8",
-            )
+    judge = partial(layered, context, scripts=scripts)
+    found = yield from (context >> accepted(check=check, judge=judge))
+    text = "".join(f"{line}\n" for line in found.lines)
+    yield from kept(std.files.File(layers), text=text.encode())
     return layers
 
 
@@ -1558,19 +1550,16 @@ def configured_oxlint(
     return outcome
 
 
-@failing(Verdict)
+@do
 def lint_configs(
     context: Context,
     *,
     setup: OxlintSetup,
     purpose: ConfigPurpose = ConfigPurpose.CHECK,
-) -> FrozenList[str] | Verdict:
-    found = accepted(
-        context,
-        check="lint",
-        judge=partial(configured_oxlint, context, setup=setup, purpose=purpose),
-    )
-    return found if isinstance(found, Verdict) else found.lines
+) -> Steps[FrozenList[str], Verdict]:
+    judge = partial(configured_oxlint, context, setup=setup, purpose=purpose)
+    found = yield from (context >> accepted(check="lint", judge=judge))
+    return found.lines
 
 
 @do
@@ -1737,13 +1726,13 @@ def stale_lint(
     return outcome
 
 
-@failing(Verdict)
+@do
 def audit_globs(
     context: Context,
     *,
     check: str,
     family: str,
-) -> FrozenList[str] | Verdict:
+) -> Steps[FrozenList[str], Verdict]:
     @std.result.do
     def stale_globs() -> Generator[Err[Malformed, object], None, Outcome]:
         exceptions = yield from exceptions_at(context.project)
@@ -1751,12 +1740,8 @@ def audit_globs(
             lines=FrozenList.of(staleness.globs(family, exceptions=exceptions))
         )
 
-    found = accepted(
-        context,
-        check=check,
-        judge=stale_globs,
-    )
-    return found if isinstance(found, Verdict) else found.lines
+    found = yield from (context >> accepted(check=check, judge=stale_globs))
+    return found.lines
 
 
 @do
@@ -1818,7 +1803,8 @@ def audited(
         env=env,
     )
     stale = stale_lint(context, paths=paths, scripts=scripts)
-    return applied(context, check="lint", result=stale)
+    outcome = yield from (context >> applied(check="lint", result=stale))
+    return outcome
 
 
 @do
@@ -1873,15 +1859,20 @@ def lint_run(
     audit = audited(oxlint, setup=setup, scripts=scripts, env=env)
     checked = yield from std.effect.collected(reports, at_once=1)
     found = yield from audit.merged()
-    return combined(context, check="lint", parts=FrozenList(*checked, found))
+    verdict = yield from (
+        context >> combined(check="lint", parts=FrozenList(*checked, found))
+    )
+    return verdict
 
 
+@step
+@do
 def combined(
     context: Context,
     *,
     check: str,
     parts: OrderedSequence[Outcome | Verdict],
-) -> Verdict:
+) -> Steps[Verdict, Never]:
     verdicts = FrozenList.of(
         part for part in parts if isinstance(part, Verdict)
     )
@@ -1894,7 +1885,8 @@ def combined(
     outcomes = FrozenList.of(
         part for part in parts if isinstance(part, Outcome)
     )
-    joined = told(context, check=check, outcome=tool_output.joined(outcomes))
+    outcome = tool_output.joined(outcomes)
+    joined = yield from (context >> told(check=check, outcome=outcome))
     failed = next(iter(verdicts), None)
     if failed is not None:
         return amend(failed, to(Verdict, findings=joined.findings))
@@ -1953,12 +1945,13 @@ class KnipRun:
     check: str
 
 
+@do
 def knip_config(
     knip_run: KnipRun,
     *,
     mode: KnipMode,
     purpose: ConfigPurpose,
-) -> str | Verdict:
+) -> Steps[str | Verdict, Never]:
     context = knip_run.context
     match result := stryker_fallback(context):
         case Err(error):
@@ -1966,14 +1959,13 @@ def knip_config(
         case _:
             fallbacks = result.value
     setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, purpose=purpose)
-    match found := applied(
-        context,
-        check=knip_run.check,
-        result=knip_written(setup, root=context.project),
+    written = knip_written(setup, root=context.project)
+    match (
+        yield from (context >> applied(check=knip_run.check, result=written))
     ):
-        case Verdict():
-            return found
-        case _:
+        case Verdict() as failure:
+            return failure
+        case found:
             [config] = found.lines
     return config
 
@@ -1988,7 +1980,7 @@ def knip_ran(
     purpose: ConfigPurpose = ConfigPurpose.CHECK,
 ) -> Steps[int | Verdict, Never]:
     context = knip_run.context
-    config = knip_config(knip_run, mode=mode, purpose=purpose)
+    config = yield from knip_config(knip_run, mode=mode, purpose=purpose)
     match config:
         case Verdict():
             return config
@@ -2048,14 +2040,20 @@ def knip_reported(
         case _:
             match read_or_empty(context.project, path=report):
                 case Err(error):
-                    return undecoded(context, check=knip_run.check, error=error)
+                    failure = yield from (
+                        context >> undecoded(check=knip_run.check, error=error)
+                    )
+                    return failure
                 case text:
                     found = tool_output.knip(
                         decoded_knip(text.value), status=status
                     )
     match found:
         case Err(error):
-            return undecoded(context, check=knip_run.check, error=error)
+            failure = yield from (
+                context >> undecoded(check=knip_run.check, error=error)
+            )
+            return failure
         case _:
             return found.value
 
@@ -2069,12 +2067,17 @@ KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]](
 @do
 def knip_audited(knip_run: KnipRun) -> Steps[Outcome | Verdict, Never]:
     context = knip_run.context
-    match globs := audit_globs(context, check=knip_run.check, family=UNUSED):
-        case Err(error):
-            return error
+    match (
+        yield from audit_globs(
+            context, check=knip_run.check, family=UNUSED
+        ).merged()
+    ):
+        case Verdict() as failure:
+            return failure
+        case globs if not globs:
+            return Outcome()
         case _:
-            if not globs.value:
-                return Outcome()
+            pass
     logs = context.logs
     for name, (mode, flags) in KNIP_AUDITS.items():
         status = yield from knip_ran(
@@ -2103,11 +2106,10 @@ def knip_audited(knip_run: KnipRun) -> Steps[Outcome | Verdict, Never]:
         )
         return outcome
 
-    return applied(
-        context,
-        check=knip_run.check,
-        result=audit_reports(),
+    outcome = yield from (
+        context >> applied(check=knip_run.check, result=audit_reports())
     )
+    return outcome
 
 
 @do
@@ -2122,7 +2124,10 @@ def unused(context: Context) -> Steps[Verdict, Never]:
                 mode="production",
                 flags=("--production",),
             )
-    return combined(context, check="unused", parts=FrozenList(found))
+    verdict = yield from (
+        context >> combined(check="unused", parts=FrozenList(found))
+    )
+    return verdict
 
 
 @do
@@ -2152,19 +2157,25 @@ def unused_tests(context: Context) -> Steps[Verdict, Never]:
         )
         return outcome
 
-    return combined(
-        context,
-        check="unused-tests",
-        parts=FrozenList(
-            found,
-            applied(
-                context,
-                check="unused-tests",
-                result=stale_test_hints(),
+    verdict = yield from (
+        context
+        >> combined(
+            check="unused-tests",
+            parts=FrozenList(
+                found,
+                (
+                    yield from (
+                        context
+                        >> applied(
+                            check="unused-tests", result=stale_test_hints()
+                        )
+                    )
+                ),
+                (yield from knip_audited(run)),
             ),
-            (yield from knip_audited(run)),
-        ),
+        )
     )
+    return verdict
 
 
 def root(context: Context) -> Path:
@@ -2273,14 +2284,20 @@ def vitested(context: Context, *, check: str) -> Steps[Verdict, Never]:
         return NO_NODE
     match readable(context.project, path=report):
         case Err(error):
-            return undecoded(context, check=check, error=error)
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            return failure
         case text:
             found = vitest_verdict(
                 text.value, root=root(context), status=status
             )
     match found:
         case Err(error):
-            return undecoded(context, check=check, error=error)
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            return failure
         case _:
             return found.value
 
@@ -2333,24 +2350,18 @@ def layer_maps_at(
             return std.result.Err(failure.error)
 
 
+@do
 def stryker_configured(
     context: Context,
     *,
     setup: StrykerSetup,
     report: str,
-) -> str | Verdict:
+) -> Steps[str, Verdict]:
     judge = partial(
         stryker_config, setup, report=report, templates=stryker_templates()
     )
-    match found := accepted(
-        context,
-        check="mutation",
-        judge=judge,
-    ):
-        case Verdict():
-            return found
-        case _:
-            [written] = found.lines
+    found = yield from (context >> accepted(check="mutation", judge=judge))
+    [written] = found.lines
     return written
 
 
@@ -2363,22 +2374,18 @@ def stryker_ran(
     report: Path,
 ) -> Steps[int, Verdict]:
     report.unlink(missing_ok=True)
-    match config := stryker_configured(
+    config = yield from stryker_configured(
         context, setup=setup, report=report.as_posix()
-    ):
-        case Verdict():
-            invalid = yield from Err(config)
-            return invalid
-        case _:
-            status = yield from appended(
-                context,
-                argv=(
-                    *node_commands.stryker_argv(config),
-                    "--concurrency",
-                    str(context.jobs),
-                ),
-                log=log,
-            )
+    )
+    status = yield from appended(
+        context,
+        argv=(
+            *node_commands.stryker_argv(config),
+            "--concurrency",
+            str(context.jobs),
+        ),
+        log=log,
+    )
     if status == NOT_STARTED:
         yield from Err(NO_NODE)
     return status
@@ -2431,18 +2438,17 @@ def mutation_run(
     stryker: Path = context.project / STRYKER_CORE
     if not stryker.exists():
         return NO_STRYKER
-    match layers := layer_map(
+    layers = yield from layer_map(
         context, check="mutation", scripts=script_paths(context)
-    ):
-        case Verdict():
-            return layers
-        case _:
-            pass
+    )
     match result := stryker_setup(
         context, layers=layers, definitions=definitions
     ):
         case Err(error):
-            return undecoded(context, check="mutation", error=error)
+            failure = yield from (
+                context >> undecoded(check="mutation", error=error)
+            )
+            return failure
         case _:
             setup = result.value
     report = context.logs / "stryker.json"
@@ -2453,15 +2459,20 @@ def mutation_run(
         report=report,
     )
     status = yield from mutants_run(ran, report=report)
-    mutants = stryker_mutants(context, report=report, definitions=definitions)
-    match mutants:
-        case Verdict():
-            return mutants
-        case _:
-            verdict = told(
-                context,
-                check="mutation",
-                outcome=mutation.scored(mutants, status=status),
+    measured = stryker_mutants(report=report, definitions=definitions)
+    match (yield from (context >> measured).merged()):
+        case Malformed() as error:
+            failure = yield from (
+                context >> undecoded(check="mutation", error=error)
+            )
+            return failure
+        case mutants:
+            verdict = yield from (
+                context
+                >> told(
+                    check="mutation",
+                    outcome=mutation.scored(mutants, status=status),
+                )
             )
     return amend(
         verdict,
@@ -2488,28 +2499,23 @@ def mutants_run(status: int, *, report: Path) -> int | Verdict:
     return status
 
 
+@blocking.step
+@std.result.do
 def stryker_mutants(
     context: Context,
     *,
     report: Path,
     definitions: OrderedSequence[Definition],
-) -> OrderedSequence[mutation.FunctionMutants] | Verdict:
+) -> std.result.Steps[OrderedSequence[mutation.FunctionMutants], Malformed]:
     if not report.is_file():
         return mutation.untested(definitions)
-    match read_or_empty(context.project, path=report):
-        case Err(error):
-            return undecoded(context, check="mutation", error=error)
-        case text:
-            checked = Json(StrykerReport).parse(text.value)
-    match checked:
-        case Err(error):
-            return undecoded(context, check="mutation", error=error)
-        case _:
-            return mutation.function_mutants(
-                checked.value.files,
-                root=root(context),
-                definitions=definitions,
-            )
+    text = yield from read_or_empty(context.project, path=report)
+    checked = yield from Json(StrykerReport).parse(text)
+    return mutation.function_mutants(
+        checked.files,
+        root=root(context),
+        definitions=definitions,
+    )
 
 
 def mutated(

@@ -164,7 +164,6 @@ from typing import final
 from std.record import error, record
 
 
-@final
 @record
 class Order:
     amount: int

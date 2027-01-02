@@ -4,9 +4,11 @@ from typing import Protocol
 lazy from collections.abc import Callable, Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.effect import Effect
 from std.record import stateful
 from std.result import Result, Steps, do
 from std.schema import Malformed
+from std.stream import step
 
 from checks.base.exceptions import ExceptedSources
 from checks.base.git_index import listed
@@ -138,13 +140,14 @@ def policy_outcome(
     return outcome
 
 
+@step
 def checked_policy(
     context: Context,
     *,
     standard: Standard,
     paths: Iterable[PurePosixPath],
     resolved: OrderedMapping[str, str] | None = None,
-) -> Verdict:
+) -> Effect[Verdict]:
     asked = policy.asked(
         standard.configuration,
         standards=context.standards.as_posix(),
@@ -152,29 +155,22 @@ def checked_policy(
         resolved=resolved,
         taken=context.snapshot,
     )
-    return ruled(
-        context,
-        check="exceptions",
-        judge=partial(
-            policy_outcome,
-            context.project,
-            asked=asked,
-            standard=standard,
-        ),
+    judge = partial(
+        policy_outcome,
+        context.project,
+        asked=asked,
+        standard=standard,
     )
+    return context >> ruled(check="exceptions", judge=judge)
 
 
 def policed(
     context: Context,
     *,
     standard: Standard,
-) -> Verdict:
+) -> Effect[Verdict]:
     paths = listed(context.snapshot, globs=("*",))
-    return checked_policy(
-        context,
-        standard=standard,
-        paths=paths,
-    )
+    return context >> checked_policy(standard=standard, paths=paths)
 
 
 def shipped_standards(
