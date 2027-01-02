@@ -50,7 +50,7 @@ def test_report_locates_renamed_imports_and_keyword_callback(
         "src/sample/callers.py:5:12: immediate-io-callback "
         "`pathlib.Path.read_bytes` runs synchronously through `forward` "
         "at src/sample/forward.py:2:1. "
-        "Use `source >> read(bytes)` or move the call into an async `@effect` function."
+        "Use `source >> read` or move the call into an async `@effect` function."
     )
     process_run = (
         "src/sample/callers.py:7:12: immediate-io-callback "

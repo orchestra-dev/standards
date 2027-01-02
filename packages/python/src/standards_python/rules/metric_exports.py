@@ -131,23 +131,10 @@ def serialized(node: expr, *, values: LocalValues) -> expr | None:
             return None
 
 
-def appending(call: Call) -> bool:
-    match inputs(call).get("mode"):
-        case Constant(value="append"):
-            return True
-        case _:
-            return False
-
-
 def publication(node: expr, *, values: LocalValues) -> expr | None:
     match node:
-        case Call(func=writer) as call if values.target(
-            writer
-        ) == "checks.runtime.publication.published" and appending(call):
-            if data := inputs(call).get("data"):
-                return serialized(data, values=values)
-        case BinOp(left=line, op=RShift(), right=Call(func=writer) as call) if (
-            values.target(writer) == "std.files.write" and appending(call)
+        case BinOp(left=line, op=RShift(), right=Call(func=place)) if (
+            values.target(place) == "std.files.Log"
         ):
             return serialized(line, values=values)
         case _:
@@ -226,7 +213,7 @@ def exported(
         match node:
             case With():
                 yield from streams(node, values=values)
-            case Call() | BinOp() if batch := publication(node, values=values):
+            case BinOp() if batch := publication(node, values=values):
                 yield node, batch
             case _:
                 pass

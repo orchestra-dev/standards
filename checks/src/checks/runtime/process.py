@@ -16,6 +16,7 @@ lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.command import Exited
 lazy from std.effect import Effect, Environment
+lazy from std.stream import Resource
 
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -39,7 +40,7 @@ def run(
     stdin: str | None = None,
     env: ProcessEnvironment | None = None,
 ) -> ProcessResult:
-    process = Argv.of(*arguments) >> executed(
+    process = Argv(*arguments) >> executed(
         stdin=stdin,
         cwd=Path(cwd) if cwd is not None else None,
         env=FrozenOrderedDict.of_pairs(env.items())
@@ -103,7 +104,7 @@ def piped(
     stdin: bytes | None,
 ) -> Effect[Exited, OSError]:
     return Environment.provides(env).provide(
-        Argv.of(*argv) >> executed(cwd=cwd, stdin=stdin)
+        Argv(*argv) >> executed(cwd=cwd, stdin=stdin)
     )
 
 
@@ -116,7 +117,7 @@ def to_log(
     log: Path,
 ) -> Effect[Exited, OSError]:
     return Environment.provides(env).provide(
-        Argv.of(*argv)
+        Argv(*argv)
         >> executed(
             cwd=cwd, stdout=ToFile(path=log, mode="append"), stderr=MERGED
         )
@@ -130,14 +131,14 @@ def merged(
     invocation: Invocation,
     append: AppendLog,
 ) -> Steps[Finished, OSError]:
-    yield from (b"" >> std.files.write(bytes) >> log)
+    yield from (b"" >> std.files.File(log))
     done = yield from append(
         invocation.argv,
         cwd=Path(invocation.cwd),
         env=invocation.env,
         log=log,
     )
-    data = yield from (log >> std.files.read(bytes))
+    data = yield from (log >> std.files.read)
     return Finished(status=done.status, stdout=data)
 
 
@@ -162,9 +163,7 @@ def separate(
         stdin=stdin,
     )
     if invocation.output is not None:
-        yield from (
-            done.stdout >> std.files.write(bytes) >> Path(invocation.output)
-        )
+        yield from (done.stdout >> std.files.File(Path(invocation.output)))
     return Finished(status=done.status, stdout=done.stdout, stderr=done.stderr)
 
 
@@ -237,13 +236,8 @@ def invoked(
 
 
 @effect
-async def kept(
-    path: Path,
-    *,
-    text: bytes,
-    mode: std.files.WriteMode = "append",
-) -> Ok[None]:
-    raised(await (text >> std.files.write(bytes, mode=mode) >> path))
+async def kept(place: Resource[OSError], *, text: bytes) -> Ok[None]:
+    _ = raised(await (text >> place))
     return Ok(None)
 
 
@@ -258,7 +252,7 @@ def logged(tools: Tools, *, command: Command, log: Path) -> Steps[int, Never]:
             output=str(log),
         ),
     )
-    yield from kept(log, text=done.stdout, mode="truncate")
+    yield from kept(std.files.File(log), text=done.stdout)
     return done.status
 
 
@@ -274,7 +268,7 @@ def appended(
     done = yield from invoked(
         context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
     )
-    yield from kept(log, text=done.stdout)
+    yield from kept(std.files.Log(log), text=done.stdout)
     return done.status
 
 
@@ -298,6 +292,6 @@ def captured(
             output=str(output),
         ),
     )
-    yield from kept(output, text=done.stdout, mode="truncate")
-    yield from kept(log, text=done.stderr)
+    yield from kept(std.files.File(output), text=done.stdout)
+    yield from kept(std.files.Log(log), text=done.stderr)
     return done.status

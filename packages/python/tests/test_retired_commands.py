@@ -109,7 +109,7 @@ def record(argv):
     return executed(argv, stdout=ToFile(path=out, mode="append"), stderr=MERGED)
 
 def start(argv):
-    return detached(argv, log=out)
+    return argv >> detached(log=out)
 """
     assert not FrozenList.of(reports(tmp_path, code))
 

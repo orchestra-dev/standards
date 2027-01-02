@@ -234,7 +234,7 @@ def config_input(
     root: Path,
     scratch: Path,
 ) -> std.effect.Steps[Input, OSError]:
-    digest = yield from (path >> read(bytes) >> content_digest)
+    digest = yield from (path >> read >> content_digest)
     return Input(
         kind="config",
         name=path_name(path, root=root, scratch=scratch),

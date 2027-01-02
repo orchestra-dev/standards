@@ -129,7 +129,7 @@ async def read(path: Path) -> Result[str | None, Malformed | OSError]:
         case Err(error):
             return Err(error)
         case Ok(FileKind.REGULAR):
-            match await (path >> std.files.read(bytes)):
+            match await (path >> std.files.read):
                 case Err(error):
                     return Err(error)
                 case content:
@@ -205,7 +205,7 @@ def tsgolint(
     outcome = yield from overlay(found, headless=Ok(headless))
     for line in outcome.lines:
         if status := (
-            yield from Argv.of(launch.binary, *flags)
+            yield from Argv(launch.binary, *flags)
             >> shown(stdin=line)
             >> status_of
         ):

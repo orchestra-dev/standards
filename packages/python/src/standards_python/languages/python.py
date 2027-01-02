@@ -934,9 +934,8 @@ def types_config(context: Context) -> std.effect.Steps[Path, Malformed]:
         extra_paths=(root / "src", root),
     )
     yield from kept(
-        context.logs / "pyrightconfig.json",
+        std.files.File(context.logs / "pyrightconfig.json"),
         text=f"{rendered}\n".encode(),
-        mode="truncate",
     )
     return context.logs
 
@@ -1073,7 +1072,7 @@ def mapped_report(
         return None
     mapped = tree.reported(contents)
     if mapped != contents:
-        yield from (mapped >> std.files.write(bytes) >> report)
+        yield from (mapped >> std.files.File(report))
     return mapped
 
 
@@ -1436,7 +1435,7 @@ def mutation_command(
         }),
         streams=MergedStreams(),
     )
-    yield from kept(log, text=done.stdout)
+    yield from kept(std.files.Log(log), text=done.stdout)
     return done.status
 
 
@@ -1660,11 +1659,7 @@ def types_filtered(
     findings = yield from type_findings(report, root=context.logs)
     count = yield from filtered_sources(context.logs, findings=findings)
     log = log_of(context, name="mutation")
-    yield from (
-        f"{count.text()}\n".encode()
-        >> std.files.write(bytes, mode="append")
-        >> log
-    )
+    yield from (f"{count.text()}\n".encode() >> std.files.Log(log))
     return None
 
 
@@ -1777,7 +1772,7 @@ def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
     digest = sha256(snapshot.encode())
     scripts = (PREPARE, Path(MUTMUT_RUNNER), *FILTERS, Path(__file__))
     contents = yield from collected(
-        script >> std.files.read(bytes) for script in scripts
+        script >> std.files.read for script in scripts
     )
     for content in contents:
         digest.update(sha256(content).digest())
@@ -1819,9 +1814,7 @@ def reset_mutants(
     yield from blocking.call(partial(removed, folder))
     yield from blocking.call(std.result.catching(OSError)(folder.mkdir))
     if inputs is not None:
-        yield from (
-            inputs.encode() >> std.files.write(bytes) >> project / MUTANT_INPUTS
-        )
+        yield from (inputs.encode() >> std.files.File(project / MUTANT_INPUTS))
 
 
 @std.effect.do
@@ -1835,9 +1828,7 @@ def run_mutants(
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
-    marker = (
-        run_stamp.encode() >> std.files.write(bytes) >> project / MUTANTS_RUN
-    )
+    marker = run_stamp.encode() >> std.files.File(project / MUTANTS_RUN)
     reusable = yield from (project >> reusable_generation(inputs=inputs))
     if not reusable:
         yield from reset_mutants(project, inputs=inputs)
@@ -1853,9 +1844,9 @@ def mutants_judged(
     trial: MutationTrial,
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
-    told_run = yield from (context.logs / "mutmut-run" >> std.files.read(bytes))
+    told_run = yield from (context.logs / "mutmut-run" >> std.files.read)
     log = log_of(context, name="mutation")
-    yield from (told_run >> std.files.write(bytes, mode="append") >> log)
+    yield from (told_run >> std.files.Log(log))
     if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
     if trial.status:

@@ -36,6 +36,9 @@ TARGET_METHODS: Final = FrozenOrderedSet(
 DERIVED_NAMES: Final = FrozenOrderedSet(
     "joinpath", "relative_to", "with_name", "with_stem", "with_suffix"
 )
+PLACES: Final = FrozenOrderedSet(
+    "std.files.File", "std.files.Log", "std.files.New"
+)
 PAIR: Final = FrozenOrderedSet(
     *(f"{module}.samefile" for module in PATH_MODULES),
     "os.link",
@@ -70,6 +73,7 @@ FILES: Final = (
         "shutil.rmtree",
         *std_api.METADATA,
         "std.files.renamed",
+        *PLACES,
         FILE_LINES,
         *(f"{module}.{name}" for module in PATH_MODULES for name in OS_PATH),
     )
@@ -158,17 +162,16 @@ def file_arguments(
 
 
 FILE_STEPS: Final = FrozenOrderedSet(
-    "std.files.read",
     "std.files.exclusive",
     "std.files.shared",
     "std.files.with_suffix",
 )
 PATH_STEPS: Final = std_api.METADATA | FrozenOrderedSet(
+    "std.files.read",
     "std.files.ensured_directory",
     "std.files.resolved_path",
     "std.files.unlinked",
 )
-WRITER: Final = "std.files.write"
 NO_SYMBOLS: Final = FrozenOrderedSet[SymbolFact]()
 
 
@@ -214,13 +217,6 @@ def pipeline_paths(shift: BinOp, *, kinds: SymbolKinds) -> Iterator[expr]:
     left, right = shift.left, shift.right
     if file_step(right, kinds=kinds) in FILE_STEPS | PATH_STEPS:
         yield left
-    step = (
-        left.right
-        if isinstance(left, BinOp) and isinstance(left.op, RShift)
-        else left
-    )
-    if file_step(step, kinds=kinds) == WRITER:
-        yield right
 
 
 def host_arguments(

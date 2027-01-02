@@ -111,9 +111,9 @@ def test_the_python_skill_explains_foreground_commands(tmp_path: Path) -> None:
 
 def test_the_python_skill_preserves_file_write_modes(tmp_path: Path) -> None:
     general = generated(tmp_path)
-    assert 'write(bytes, mode="replace")' in general
-    assert 'write(str, mode="append")' in general
-    assert 'write(bytes, mode="exclusive")' in general
+    assert "payload >> File(cache)" in general
+    assert "line >> Log(log)" in general
+    assert "winner >> New(marker)" in general
     assert "FileExistsError" in general
 
 

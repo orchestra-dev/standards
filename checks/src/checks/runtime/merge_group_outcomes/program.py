@@ -90,7 +90,7 @@ class Revision:
 
 
 def output(program: str, *arguments: str) -> str:
-    match Argv.of(program, *arguments) >> executed > run:
+    match Argv(program, *arguments) >> executed > run:
         case Err(error):
             raise error
         case Ok(done) if done.status == 0:

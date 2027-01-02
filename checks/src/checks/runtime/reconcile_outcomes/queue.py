@@ -340,7 +340,7 @@ def request[R](
 
 
 def api(endpoint: str) -> str:
-    fetch = Argv.of("gh", "api", endpoint) >> executed
+    fetch = Argv("gh", "api", endpoint) >> executed
     match request(fetch) > run:
         case Ok(text):
             return text
@@ -377,4 +377,4 @@ def import_passes(plan: Path, *, verified: Path, revision: str) -> None:
     )
     target = Path(workflow_value("GITHUB_OUTPUT"))
     text = f"receipt={receipts.rendered(receipt)}\n"
-    raised(text >> std.files.write(str, mode="append") >> target > run)
+    _ = raised(text >> std.files.Log(target) > run)

@@ -108,7 +108,7 @@ def prepare(shell: Shell, *, assignment: Assignment) -> Steps[Brief, Malformed]:
 
 @effect
 async def placed(output: Path, *, content: bytes) -> Result[None, Malformed]:
-    match await (content >> std.files.write(bytes, mode="exclusive") >> output):
+    match await (content >> std.files.New(output)):
         case Ok():
             return Ok(None)
         case Err(FileExistsError()):
@@ -117,7 +117,7 @@ async def placed(output: Path, *, content: bytes) -> Result[None, Malformed]:
                 return Err(
                     Malformed(message=f"{output} must be a regular file")
                 )
-            match await (output >> std.files.read(bytes)):
+            match await (output >> std.files.read):
                 case Ok(held) if held == content:
                     return Ok(None)
                 case _:

@@ -30,22 +30,22 @@ lazy from standards_python.rules.data_index import Bindings
 
 TEMPORARY: Final = "tempfile.NamedTemporaryFile"
 REPLACE: Final = (
-    "Stage beside the destination to publish a complete file atomically."
+    "It stages beside the destination and replaces it atomically."
     " Review ownership, ACLs and crash durability separately."
 )
 APPEND: Final = "Preserve the newline and encoding. A short write can leave a partial entry."
 EXCLUSIVE: Final = "An existing file stays intact. Handle FileExistsError from a competing writer."
 GUIDANCE: Final = (
-    "Return the effect from `std.files` in the enclosing pipeline. For a single"
-    ' write, preserve its mode. Use `payload >> write(bytes, mode="replace") >> cache`'
-    f" for staged publication. {REPLACE}"
-    ' Use `line >> write(str, mode="append") >> log` for a log entry.'
+    "Return the effect from `std.files` in the enclosing pipeline. Pipe bytes"
+    " or text into the place that matches the write. Use `payload >> File(cache)`"
+    f" to publish a complete file. {REPLACE}"
+    " Use `line >> Log(log)` for a log entry."
     f" {APPEND}"
-    ' Use `winner >> write(bytes, mode="exclusive") >> marker` for a first writer.'
+    " Use `winner >> New(marker)` for a first writer."
     f" {EXCLUSIVE}"
-    " Plain writes truncate in place. Keep parent creation and error handling explicit."
-    ' For structured data use `write(Toml(Config), mode="replace")` or'
-    ' `write(Json(Config, tags=Tags.OMITTED), mode="replace")` for untagged JSON.'
+    " Keep parent creation and error handling explicit."
+    " For structured data use `config >> encode(Toml(Config)) >> File(path)` or"
+    " `encode(Json(Config, tags=Tags.OMITTED))` for untagged JSON."
     " Keep the existing serializer when exact bytes matter."
 )
 
@@ -212,19 +212,18 @@ def literal_mode(site: Site, *, api: str, bindings: Bindings) -> str:
 def recommendation(site: Site, *, call: Call, bindings: Bindings) -> str:
     api = reference(site.opening.func, bindings=bindings)
     mode = literal_mode(site, api=api, bindings=bindings)
-    kind = "bytes" if "b" in mode else "str"
     if api == TEMPORARY:
         if mode in {"w", "wt", "wb", "w+b", "wb+", "w+"} and sibling(
             site, bindings=bindings
         ):
-            return f'use `payload >> write({kind}, mode="replace") >> cache` from `std.files`. {REPLACE}'
+            return f"use `payload >> File(cache)` from `std.files`. {REPLACE}"
         return ""
     if call is not site.opening:
         return ""
     match mode:
         case "a" | "at" | "ab" | "ba" | "ta":
-            return f'use `line >> write({kind}, mode="append") >> log` from `std.files`. {APPEND}'
+            return f"use `line >> Log(log)` from `std.files`. {APPEND}"
         case "x" | "xt" | "xb" | "bx" | "tx":
-            return f'use `winner >> write({kind}, mode="exclusive") >> marker` from `std.files`. {EXCLUSIVE}'
+            return f"use `winner >> New(marker)` from `std.files`. {EXCLUSIVE}"
         case _:
             return ""

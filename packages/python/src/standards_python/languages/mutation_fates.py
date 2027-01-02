@@ -579,7 +579,7 @@ def source_filtered(text: str, *, findings: Iterable[Finding]) -> Filtered:
 
 
 def read_mutant(path: Path) -> Effect[str, OSError]:
-    return path >> std.files.read(bytes) >> source_text
+    return path >> std.files.read >> source_text
 
 
 @effect
@@ -628,9 +628,7 @@ async def filter_codes_in(
         FrozenOrderedDict(*metadata.items(), ("exit_code_by_key", codes)),
         default=dict,
     )
-    raised(
-        await (rendered.encode("utf-8") >> std.files.write(bytes) >> temporary)
-    )
+    _ = raised(await (rendered.encode("utf-8") >> std.files.File(temporary)))
     _ = await std.files.renamed(temporary, to=meta)
     killed = sum(code == KILLED_BY_TYPES for code in codes.values())
     return Ok(

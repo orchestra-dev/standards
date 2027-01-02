@@ -15,7 +15,7 @@ def streamed(found): ...
 def stream(source): ...
 def each(operation): ...
 class Pipeline: ...
-class PipelineWriter: ...
+class Resource: ...
 class _Pipe: ...
 pipe = _Pipe()
 step = Pipeline
@@ -24,8 +24,8 @@ HEADER: Final = """\
 from collections.abc import Iterator as Rows, Iterable, AsyncIterator, Collection
 from typing import Generator, AsyncGenerator
 from std.stream import streamed as items, step as stage, pipe as start, stream, each
-from std.stream import Pipeline as Job, PipelineWriter as Writer
-from std.files import write as store
+from std.stream import Pipeline as Job, Resource as Place
+from std.files import File as store
 from std.record import record
 from std.result import Ok
 
@@ -52,10 +52,10 @@ def parse_line(line: str) -> str: ...
 @stream
 def from_file(report: Report) -> Rows[str]: ...
 
-def build(report: Report, rows: Rows[str], events: AsyncIterator[str], lines: Iterable[str], records: Collection[str], task: Job[str, int], output: Writer[str, str], g: Generator[str], ag: AsyncGenerator[str]):
+def build(report: Report, rows: Rows[str], events: AsyncIterator[str], lines: Iterable[str], records: Collection[str], task: Job[str, int], output: Place[OSError], g: Generator[str], ag: AsyncGenerator[str]):
     fresh = numbered(report)
     as_stream = items
-    writing = store(str)
+    writing = store(path)
     return """
 PIPE: Final = "items(fresh) >> parse_line ^ FrozenList"
 
@@ -74,7 +74,7 @@ def reports(
         rule=RULE,
         files=FrozenOrderedDict.of({
             "std/stream.py": stream,
-            "std/files.py": "def write(kind): ...\n",
+            "std/files.py": "def File(path): ...\n",
             "std/result.py": "class Ok: ...\n",
         }),
         exceptions=exceptions,
@@ -102,9 +102,9 @@ def reports(
         "fresh >> parse_line",
         "fresh >> stage(render)",
         "numbered(report) >> task",
-        "events >> output >> path",
-        "fresh >> store(str) >> path",
-        "rows >> writing >> path",
+        "events >> output",
+        "fresh >> store(path)",
+        "rows >> writing",
     ),
 )
 def test_one_construction_can_be_executed_twice(

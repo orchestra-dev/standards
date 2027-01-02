@@ -22,7 +22,7 @@ def regular(path: Path) -> Effect[bool]:
 @effect
 async def read_regular(path: Path) -> Result[bytes | None, OSError]:
     return (
-        await (path >> std.files.read(bytes))
+        await (path >> std.files.read)
         if value(await regular(path))
         else Ok(None)
     )
@@ -91,9 +91,9 @@ def write_changes(
     *,
     originals: OrderedMapping[PurePosixPath, bytes],
     changes: OrderedMapping[PurePosixPath, bytes],
-) -> Effect[FrozenList[None], Malformed]:
+) -> Effect[FrozenList[bytes], Malformed]:
     return collected(
-        (patched >> std.files.write(bytes, mode="replace") >> root / path)
+        (patched >> std.files.File(root / path))
         for path, patched in changes.items()
         if originals.get(path) != patched
     ).failing_as(write_problem)

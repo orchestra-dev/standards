@@ -12,6 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.files import Log
 from std.record import amend, to
 from std.result import Err, Steps, do
 from std.schema import Malformed
@@ -130,7 +131,7 @@ def cased(
     )
     path: Path = log_of(context, name=RULE_CASES)
     summary = "".join(f"{line}\n" for line in lines).encode()
-    yield from kept(path, text=summary)
+    yield from kept(Log(path), text=summary)
     failed = FrozenList.of(
         config for config in configs_found if config is not None
     )

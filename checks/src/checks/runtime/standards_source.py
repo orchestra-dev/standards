@@ -12,7 +12,7 @@ from checks.runtime.keying import Input, input_digest
 
 
 def installed_revisions(root: Path) -> OrderedMapping[str, str]:
-    match root / "uv.lock" >> std.files.read(bytes) > run(core_limit=1):
+    match root / "uv.lock" >> std.files.read > run(core_limit=1):
         case Ok(lock):
             return FrozenOrderedDict.of_pairs(
                 (str(package.name), source.commit)

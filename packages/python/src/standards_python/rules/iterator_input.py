@@ -56,15 +56,12 @@ CONSTRUCTORS: Final = FrozenOrderedSet(
     "builtins.filter",
     "builtins.reversed",
 )
-OPERATIONS: Final = FrozenOrderedSet(
-    std_api.PIPELINE, "std.stream.PipelineWriter"
-)
+OPERATIONS: Final = FrozenOrderedSet(std_api.PIPELINE, "std.stream.Resource")
 FACTORIES: Final = (
     OPERATIONS
     | host_paths.FILE_STEPS
-    | FrozenOrderedSet(
-        step_composition.STEP, host_paths.WRITER, "std.stream.each"
-    )
+    | host_paths.PLACES
+    | FrozenOrderedSet(step_composition.STEP, "std.stream.each")
 )
 
 

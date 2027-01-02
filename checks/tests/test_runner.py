@@ -167,10 +167,8 @@ def deferred(context: Context) -> Steps[Verdict, Never, Scope]:
     assert isinstance(scratch, Path)
     assert scratch.is_dir()
     observed = context.logs / "observed"
-    saved = yield from (
-        f"{scratch}\n" >> std.files.write(str, mode="append") >> observed
-    ).merged()
-    assert saved is None
+    saved = yield from (f"{scratch}\n" >> std.files.Log(observed)).merged()
+    assert saved == f"{scratch}\n"
     return Verdict(status=Passed())
 
 
@@ -195,11 +193,11 @@ def tracked_lease(
 ) -> Generator[TreeRun | EnvironmentFailed]:
     acquired = work / "acquired"
     released = work / "released"
-    raised(b"ready" >> std.files.write(bytes) >> acquired > runtime.run)
+    _ = raised(b"ready" >> std.files.File(acquired) > runtime.run)
     try:
         yield tree
     finally:
-        raised(b"closed" >> std.files.write(bytes) >> released > runtime.run)
+        _ = raised(b"closed" >> std.files.File(released) > runtime.run)
 
 
 @pytest.mark.parametrize(
@@ -224,7 +222,7 @@ def test_a_tree_lease_surrounds_the_running_check(
     def inspected(context: Context) -> Steps[Verdict, Never]:
         assert context.test_tree is tree
         assert not released.exists()
-        found = yield from (acquired >> std.files.read(bytes)).merged()
+        found = yield from (acquired >> std.files.read).merged()
         assert found == b"ready"
         return Verdict(status=Failed() if failure else Passed())
 

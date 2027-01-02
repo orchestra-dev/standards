@@ -348,15 +348,19 @@ async def ready(scan):
 """
 SCHEDULED: Final = """\
 from typing import Final, final
+lazy from pathlib import Path
 
 from std.capabilities import retry
-from std.codec import Json
+from std.codec import Json, decode, encode
 from std.effect import Steps, do
-from std.files import locked, published, read, shared, write
+from std.files import File, locked, published, read, shared
 from std.record import record
 from std.result import Err
 from std.schedule import Spaced, take
 from std.stream import step
+lazy from std.files import Held
+lazy from std.schema import Malformed
+lazy from std.stream import Pipeline
 
 TARGET: Final = 3
 
@@ -376,13 +380,17 @@ def at_least_three(total: int) -> Steps[int, BelowTarget]:
 
 
 TOTAL: Final = Json(int)
-read_total: Final = read(TOTAL)
+read_total: Final = read >> decode(TOTAL)
 ready: Final = retry(on=BelowTarget)[Spaced(seconds=1) >> take(2)](
     locked[shared(wait=False)](read_total) >> at_least_three
 )
-published_total: Final = published[ready >> write(TOTAL, mode="replace")](
-    read_total
-)
+
+
+def publish_total(
+    *,
+    to: Path,
+) -> Pipeline[Path, int, BelowTarget | Held | Malformed | OSError]:
+    return published[ready >> encode(TOTAL) >> File(to)](decode(TOTAL))
 """
 FILE_STEPS: Final = """\
 from functools import partial
@@ -393,6 +401,7 @@ from std import blocking
 from std.codec import Json, decode, encode
 from std.effect import Effect, Steps, do
 from std.files import (
+    File,
     ensured_directory,
     exclusive,
     file_lines,
@@ -401,13 +410,14 @@ from std.files import (
     resolved_path,
     unlinked,
     with_suffix,
-    write,
 )
 from std.record import record
 from std.result import Ok
 from std.stream import Stream, step
 lazy from std.collections import FrozenList, OrderedSequence
+lazy from std.files import Held
 lazy from std.schema import Malformed
+lazy from std.stream import Pipeline
 
 
 @final
@@ -417,9 +427,12 @@ class Config:
 
 
 CONFIG: Final = Json(Config)
-source: Final = locked[exclusive()](read(CONFIG))
-export: Final = source >> write(CONFIG, mode="replace")
+source: Final = locked[exclusive()](read >> decode(CONFIG))
 checked: Final = encode(CONFIG) >> decode(CONFIG)
+
+
+def export(*, to: Path) -> Pipeline[Path, str, Held | Malformed | OSError]:
+    return source >> encode(CONFIG) >> File(to)
 
 
 @step
@@ -429,8 +442,8 @@ def prepare_parent(target: Path) -> Steps[Path, OSError]:
     return target
 
 
-def replace(target: Path) -> Effect[None, OSError]:
-    return b"new" >> write(bytes, mode="replace") >> target
+def replace(target: Path) -> Effect[bytes, OSError]:
+    return b"new" >> File(target)
 
 
 guard: Final = with_suffix(".lock") >> exclusive(wait=False)
@@ -593,7 +606,7 @@ from std.runtime import run
 
 
 def arguments(base: Finished) -> Argv:
-    return Argv.of("git", "log", f"{base.stdout.strip()}..HEAD")
+    return Argv("git", "log", f"{base.stdout.strip()}..HEAD")
 
 
 def history(resolve: Argv) -> Result[Finished, OSError | CommandFailed]:

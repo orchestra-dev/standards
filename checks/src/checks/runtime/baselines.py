@@ -205,7 +205,7 @@ def accepted_sha(shell: Shell, *, head: Commit, repo: Repository) -> str | None:
         raise BaselineError(
             message="missing GITHUB_EVENT_PATH; fix: verify in the GitHub Actions checkout"
         )
-    raw = raised(Path(event_path) >> std.files.read(bytes) > run(core_limit=1))
+    raw = raised(Path(event_path) >> std.files.read > run(core_limit=1))
     payload = raw.decode()
     if event == "merge_group":
         group = parsed(
@@ -395,7 +395,7 @@ def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
             return (
                 candidate is not None
                 and S_ISREG(info.st_mode)
-                and raised(current >> std.files.read(bytes) > run(core_limit=1))
+                and raised(current >> std.files.read > run(core_limit=1))
                 == candidate.data
             )
         case Err(problem):
@@ -424,9 +424,7 @@ def uncommitted_declarations(folder: Path) -> FrozenList[str]:
     config = folder / CHECKS_TOML
     match result := (config >> file_kind > run(core_limit=1)):
         case Ok(FileKind.REGULAR):
-            contents = raised(
-                config >> std.files.read(bytes) > run(core_limit=1)
-            )
+            contents = raised(config >> std.files.read > run(core_limit=1))
             return uncommitted_problem(contents.decode())
         case Err(FileNotFoundError() | NotADirectoryError()) | Ok():
             return FrozenList()
