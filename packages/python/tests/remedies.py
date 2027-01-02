@@ -348,6 +348,7 @@ async def ready(scan):
 """
 SCHEDULED: Final = """\
 from typing import Final, final
+lazy from pathlib import Path
 
 from std.capabilities import retry
 from std.codec import Json, decode, encode
@@ -357,8 +358,6 @@ from std.record import record
 from std.result import Err
 from std.schedule import Spaced, take
 from std.stream import step
-lazy from pathlib import Path
-
 lazy from std.files import Held
 lazy from std.schema import Malformed
 lazy from std.stream import Pipeline
@@ -388,7 +387,8 @@ ready: Final = retry(on=BelowTarget)[Spaced(seconds=1) >> take(2)](
 
 
 def publish_total(
-    *, to: Path
+    *,
+    to: Path,
 ) -> Pipeline[Path, int, BelowTarget | Held | Malformed | OSError]:
     return published[ready >> encode(TOTAL) >> File(to)](decode(TOTAL))
 """

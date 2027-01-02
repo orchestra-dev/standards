@@ -1515,10 +1515,8 @@ def tsgolint_binary(oxlint: OxlintRun) -> Steps[str, Verdict]:
     argv = ("node", "-p", RESOLVE_TSGOLINT)
     done = yield from invoked(oxlint.context, argv=argv, cwd=str(oxlint.tools))
     yield from kept(std.files.File(output), text=done.stdout)
-    yield from kept(
-        std.files.Log(log_of(oxlint.context, name=oxlint.check)),
-        text=done.stderr,
-    )
+    log = log_of(oxlint.context, name=oxlint.check)
+    yield from kept(std.files.Log(log), text=done.stderr)
     if done.status == NOT_STARTED:
         yield from Err(NO_NODE)
     if done.status:

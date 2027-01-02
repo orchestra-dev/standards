@@ -185,9 +185,8 @@ def logged(
     argv: Iterable[str],
 ) -> std.effect.Steps[Finished, Never]:
     result = yield from invoked(context, argv=argv)
-    yield from kept(
-        std.files.Log(log_of(context, name=CHECK)), text=result.stderr
-    )
+    log = log_of(context, name=CHECK)
+    yield from kept(std.files.Log(log), text=result.stderr)
     return result
 
 
@@ -438,9 +437,8 @@ def cargo_check(
             mode=build.inspection.mode,
         ),
     )
-    yield from kept(
-        std.files.Log(log_of(context, name=CHECK)), text=result.stderr
-    )
+    log = log_of(context, name=CHECK)
+    yield from kept(std.files.Log(log), text=result.stderr)
     yield from kept(
         std.files.File(context.logs / f"{CHECK}-{directory.name}.jsonl"),
         text=result.stdout,

@@ -168,7 +168,7 @@ def deferred(context: Context) -> Steps[Verdict, Never, Scope]:
     assert scratch.is_dir()
     observed = context.logs / "observed"
     saved = yield from (f"{scratch}\n" >> std.files.Log(observed)).merged()
-    assert saved is None
+    assert saved == f"{scratch}\n"
     return Verdict(status=Passed())
 
 
