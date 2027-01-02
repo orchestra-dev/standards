@@ -21,13 +21,12 @@ from std.collections import (
 from std.effect import Scope, Steps, Tracer, TracerPort, do
 from std.record import amend, record, to
 from std.schema import Malformed
-from tests.test_report_records import Site
 
 from standards_rust.languages.resolved import (
     AnalysisMode,
     analysed,
 )
-from standards_rust.rules.resolved import Diagnostic, Report, findings
+from standards_rust.rules.resolved import Diagnostic, Report, Site, findings
 
 
 @final
