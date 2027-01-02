@@ -108,7 +108,7 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
     )
     match work > runtime.run(core_limit=1):
         case Err(error):
-            return undecoded(context, check=CHECK, error=error)
+            return completed(context >> undecoded(check=CHECK, error=error))
         case Ok(Verdict() as verdict):
             return verdict
         case _:
@@ -117,7 +117,7 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
         inventory_libraries(context) > runtime.run(core_limit=1)
     ):
         case Err(error):
-            return undecoded(context, check=CHECK, error=error)
+            return completed(context >> undecoded(check=CHECK, error=error))
         case Ok(reports):
             names = FrozenOrderedSet.of(libraries)
             chosen = FrozenList.of(

@@ -17,6 +17,7 @@ from std.collections import (
 from std.record import amend, record, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
+from std.stream import step
 
 from checks.base import ast_grep
 from checks.base.ast_grep import Scanned
@@ -138,7 +139,8 @@ class Scan:
     item_matching: ItemMatching
 
 
-type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
+type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict | Malformed]
+type ScanFailure = Verdict | Outcome | Malformed
 
 
 @std.effect.do
@@ -388,13 +390,13 @@ def with_project(
     context: Context,
     *,
     scans: OrderedSequence[Scan],
-) -> FrozenList[Scan] | Verdict:
+) -> Result[FrozenList[Scan], Outcome]:
     files = FrozenOrderedSet.of(path for scan in scans for path in scan.files)
     applied = applying(context, scans=scans, files=files)
     taken = standards_ids(scans)
     if clashes := FrozenList.of(reused(applied, taken=taken)):
-        return told(context, check=RULES, outcome=summarized(clashes))
-    return FrozenList(
+        return Err(summarized(clashes))
+    widened = FrozenList(
         *scans,
         *(
             Scan(
@@ -405,6 +407,7 @@ def with_project(
             for config in FrozenOrderedSet.of(rule.config for rule in applied)
         ),
     )
+    return Ok(widened)
 
 
 def picked(
@@ -423,11 +426,11 @@ def selected_scans(
     *,
     scans: Scans,
     selected: OrderedSequence[str],
-) -> FrozenList[Scan] | Verdict:
+) -> Result[FrozenList[Scan], ScanFailure]:
     standard = scans(context)
     match standard:
-        case Verdict():
-            return standard
+        case Verdict() | Malformed():
+            return Err(standard)
         case _:
             pass
 
@@ -439,24 +442,14 @@ def selected_scans(
     return with_project(context, scans=narrowed)
 
 
-def as_scan_result[T](found: T | Verdict) -> Result[T, Verdict]:
-    match found:
-        case Verdict():
-            return Err(found)
-        case _:
-            return Ok(found)
-
-
 @std.effect.do
 def scan_reports(
     context: Context,
     *,
     scans: Scans,
     selected: OrderedSequence[str],
-) -> std.effect.Steps[ast_grep.Scanned, Verdict | Malformed]:
-    found = yield from as_scan_result(
-        selected_scans(context, scans=scans, selected=selected)
-    )
+) -> std.effect.Steps[ast_grep.Scanned, ScanFailure]:
+    found = yield from selected_scans(context, scans=scans, selected=selected)
     report = yield from ast_grep_report(context, scans=found)
     items = yield from item_report(context, scans=found)
     return ast_grep.Scanned(
@@ -469,12 +462,23 @@ def scan_reports(
     )
 
 
-def scan_failed(context: Context, *, error: Verdict | Malformed) -> Verdict:
+@step
+@std.effect.do
+def scan_failed(
+    context: Context,
+    *,
+    error: ScanFailure,
+) -> std.effect.Steps[Verdict, Never]:
     match error:
         case Verdict():
             return error
+        case Outcome():
+            verdict = yield from (context >> told(check=RULES, outcome=error))
         case _:
-            return undecoded(context, check=RULES, error=error)
+            verdict = yield from (
+                context >> undecoded(check=RULES, error=error)
+            )
+    return verdict
 
 
 type MatchAdjustment = Callable[
@@ -514,18 +518,25 @@ def scanned(
 ) -> std.effect.Steps[Verdict, Never]:
     match end_to_end_at(context):
         case Err(error):
-            return undecoded(context, check=RULES, error=error)
+            failure = yield from (
+                context >> undecoded(check=RULES, error=error)
+            )
+            return failure
         case loaded:
             suites = loaded.value
     if suites.problems:
-        return told(context, check=RULES, outcome=summarized(suites.problems))
+        verdict = yield from (
+            context >> told(check=RULES, outcome=summarized(suites.problems))
+        )
+        return verdict
     match (
         yield from scan_reports(
             context, scans=scans, selected=selected
         ).merged()
     ):
-        case Verdict() | Malformed() as error:
-            return scan_failed(context, error=error)
+        case Verdict() | Malformed() | Outcome() as error:
+            failed = yield from (context >> scan_failed(error=error))
+            return failed
         case judged:
             pass
 
@@ -542,9 +553,7 @@ def scanned(
         )
         return outcome
 
-    verdict = yield from blocking.call(
-        partial(ruled, context, check=RULES, judge=scan_outcome)
-    )
+    verdict = yield from (context >> ruled(check=RULES, judge=scan_outcome))
     return verdict
 
 

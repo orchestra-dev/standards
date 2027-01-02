@@ -1,10 +1,8 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.effect
-from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
 from std.files import File
 from std.record import amend, to
@@ -155,8 +153,8 @@ def actionlint(context: Context) -> std.effect.Steps[Verdict, Never]:
         )
         return outcome
 
-    verdict = yield from blocking.call(
-        partial(ruled, context, check="workflows", judge=workflow_outcome)
+    verdict = yield from (
+        context >> ruled(check="workflows", judge=workflow_outcome)
     )
     return verdict
 
