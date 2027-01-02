@@ -50,7 +50,9 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
         note=(
             "delete a function, class, variable or import that no code outside"
-            " tests uses, together with the tests that only exercise it"
+            " tests uses, together with the tests that only exercise it. If"
+            " another repository uses a public name, record that with"
+            " `python -m standards_python used-by CHECKOUT`"
         ),
         topic=Topic.MODULES,
     ),
