@@ -1,0 +1,22 @@
+id: partial-blocking-call
+language: python
+severity: error
+message: "`partial` packs the input and the settings of this worker call together, so the call does not read as a pipeline"
+note: "declare the function with `@blocking.step` and pipe its first argument in: `folder >> worktree(depth=1)`. For expected exceptions, declare it with `@blocking.step(catching=OSError)`. For a library function, name the step once: `resolved: Final = blocking.step(catching=OSError)(Path.resolve)`, then `path >> resolved(strict=True)`. If the function accepts no named settings, wrap it in one that does"
+metadata:
+  category: banned
+  topic: functions
+rule:
+  kind: call
+  all:
+  - has:
+      field: function
+      regex: ^(std\.)?blocking\.call$
+  - has:
+      field: arguments
+      has:
+        kind: call
+        nthChild: 1
+        has:
+          field: function
+          regex: ^(functools\.)?partial$
