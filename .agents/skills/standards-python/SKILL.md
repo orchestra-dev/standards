@@ -210,7 +210,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Layers
 
 - list in `[tool.standards] pure` only a module that a core module imports and no layer contract or built-in pure module covers (`PUR002`)
-- Declare each command as a frozen record with a literal command tag. Use `standards_cli.arguments.build` with the record or union. Annotate positional fields with `Positional` and named modes with `Flag`. Declare fixed defaults on the record, for example `depth: Annotated[int, Help(text="maximum hops")] = 1`. Pass only supplied options so an explicit zero stays zero. (`command-record-parser`)
+- Declare each command as a frozen record and read it with `ARGV >> parsed(Record)` from `std.program`. Give `parsed` a union of records for several commands, named after their classes. Type each field as `Positional[T]`, `Option[T]` or `Flag[T]` and put its default in the same place, for example `depth: Option[int] = Option(default=1, text="maximum hops")`. Use a value type such as `class Depth(Whole, least=0)` for a bound. (`command-record-parser`)
 
 ## Collections
 

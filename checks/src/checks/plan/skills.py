@@ -51,7 +51,7 @@ VERIFICATION: Final = (
     "",
     (
         "- Test changed behavior and affected callers locally. If the merge"
-        " group runs `checks verify --reuse-proof`, leave the full run to the"
+        " group runs `checks verify --proof reuse`, leave the full run to the"
         " merge queue. Librarian decides which results still apply."
     ),
     (

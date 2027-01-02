@@ -180,8 +180,7 @@ def publish_plan(
                     "-I",
                     "-m",
                     "librarian",
-                    "notes",
-                    "publish",
+                    "notes-publish",
                     str(path),
                     *destination,
                 ),
@@ -196,14 +195,14 @@ def publish(shell: Shell, *, plan: OutcomePlan, number: int | None) -> int:
     match publish_plan(shell, plan=plan, number=number):
         case Err():
             _ = shell.tell(
-                "librarian notes publish failed: could not write the outcome plan\n"
+                "librarian notes-publish failed: could not write the outcome plan\n"
             )
             return 2
         case found:
             done = found.value
     if done.status:
         _ = shell.tell(
-            f"librarian notes publish failed (exit status {done.status}). Observations remain local.\n"
+            f"librarian notes-publish failed (exit status {done.status}). Observations remain local.\n"
         )
         return 2
     return 0

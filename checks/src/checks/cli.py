@@ -26,6 +26,9 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.command import Argv
+from std.effect import settled
+from std.program import parsed, program
 from std.record import amend, to
 from std.result import Err, Ok, Steps, catching, collected, do, raised
 lazy from std.result import Result
@@ -730,20 +733,20 @@ def publish_complete(
     return 2
 
 
-def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
+def verify(shell: Shell, *, proof: options.ProofUse | None) -> int:
     parts = declared_parts(shell, given=FrozenList())
     if parts is None:
         return 2
-    match proof_mode:
-        case ProofMode.PUBLISH:
-            number = queue_proof.pr_number(shell, mode=proof_mode)
+    match proof:
+        case options.ProofUse.PUBLISH:
+            number = queue_proof.pr_number(shell, mode=ProofMode.PUBLISH)
             if number is None:
                 _ = shell.tell(
                     "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
                 )
                 return 2
             return publish_verified(shell, number=number, parts=parts)
-        case ProofMode.REUSE:
+        case options.ProofUse.REUSE:
             return verify_with_proof(shell, parts=parts)
         case _:
             return verified_locally(shell, parts=parts)
@@ -1241,9 +1244,6 @@ def explored(
     targets: OrderedSequence[str],
     seconds: int | None,
 ) -> int:
-    if seconds is not None and seconds <= 0:
-        _ = shell.tell("checks explore: --seconds must be a positive integer\n")
-        return 2
     if any(target.startswith("-") for target in targets):
         _ = shell.tell(
             "checks explore: supply test selectors without options\n"
@@ -1321,15 +1321,29 @@ def written(
             assert_never(command)
 
 
-def commanded(shell: Shell, *, given: Iterable[str]) -> int:
-    match command := options.parser().parse(given):
-        case options.Verify(proof_mode=mode):
-            return owning(shell, work=partial(verify, proof_mode=mode))
+def ran(command: options.Run | options.Mutate, *, shell: Shell) -> int:
+    match command:
+        case options.Run(run_scope=scope):
+            placed = amend(shell, to(Shell, run_scope=scope))
+            return owning(
+                placed, work=partial(every, mode="run", given=command.parts)
+            )
+        case _:
+            placed = amend(shell, to(Shell, run_scope="full"))
+            return owning(
+                placed, work=partial(every, mode="mutate", given=command.parts)
+            )
+
+
+def performed(command: options.Command, *, shell: Shell) -> int:
+    match command:
+        case options.Verify(proof=proof):
+            return owning(shell, work=partial(verify, proof=proof))
         case options.Fix(parts=parts):
             return owning(shell, work=partial(fixed, given=parts))
         case options.Skills() | options.Generate() | options.Brief():
             return written(shell, command=command)
-        case options.Plan():
+        case options.OutcomePlan():
             return owning(
                 shell,
                 work=partial(
@@ -1349,17 +1363,17 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
                 ),
             )
         case options.Run() | options.Mutate():
-            scope = (
-                command.run_scope
-                if isinstance(command, options.Run)
-                else "full"
-            )
-            return owning(
-                amend(shell, to(Shell, run_scope=scope)),
-                work=partial(every, mode=command.command, given=command.parts),
-            )
+            return ran(command, shell=shell)
         case _:
             assert_never(command)
+
+
+def commanded(shell: Shell, *, given: Iterable[str]) -> int:
+    match Argv("checks", *given) >> parsed(options.Command):
+        case Ok(command):
+            return performed(command, shell=shell)
+        case refused:
+            return settled(refused) > program
 
 
 def main() -> int:

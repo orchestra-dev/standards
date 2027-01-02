@@ -10,7 +10,6 @@ dependencies = [
     "shellcheck-py",
     "librarian",
     "markdown-it-py",
-    "standards-cli",
     "std[shell,yaml]",
     "pygit2>=1.21.0",
     "tomli-w>=1.2",

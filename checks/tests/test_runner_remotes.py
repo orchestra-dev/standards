@@ -1,6 +1,8 @@
 from pathlib import Path
 
 import pygit2
+from checks.plan.package import Run
+from checks.runtime.runner import UNFETCHED, UNSTORED, Remote, synced
 from standards_testkit.fakes import Spy, check
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import GIT
@@ -18,11 +20,9 @@ from standards_testkit.runner import (
 )
 from std.collections import FrozenList
 from std.record import amend, to
-
-from checks.plan.package import Run
-from checks.runtime.runner import UNFETCHED, UNSTORED, Remote, synced
-from tests.runner_data import FAIL, PLAN
 lazy from checks.plan.host import NoteFailure
+
+from tests.runner_data import FAIL, PLAN
 
 
 def cloned(work: Path) -> Path:
@@ -85,8 +85,8 @@ def test_passes_that_cannot_be_pushed_fail_the_run_and_are_named(
     _ = repo.remotes.create("origin", str(work / "missing.git"))
     found = run_fake(work, fake=(check("lint"),))
     assert found.status == 2
-    assert found.stderr.startswith("librarian notes sync failed: ")
-    assert f"\n{UNSTORED}: librarian notes sync failed: " in found.stderr
+    assert found.stderr.startswith("librarian notes-sync failed: ")
+    assert f"\n{UNSTORED}: librarian notes-sync failed: " in found.stderr
     assert recorded(work) == ("passed",)
 
 
@@ -109,7 +109,7 @@ def test_verify_needs_recorded_passes_it_can_fetch_and_read(work: Path) -> None:
     _ = repo.remotes.create("origin", str(work / "missing.git"))
     unfetched = run_fake(work, fake=(), selection=PLAN)
     assert unfetched.status == 2
-    assert unfetched.stderr.startswith("librarian notes sync failed: ")
+    assert unfetched.stderr.startswith("librarian notes-sync failed: ")
     assert unfetched.stderr.endswith(f"\n{UNFETCHED}\n")
     _ = pygit2.init_repository(str(work / "missing.git"), bare=True)
     fetched = run_fake(work, fake=(), selection=PLAN)

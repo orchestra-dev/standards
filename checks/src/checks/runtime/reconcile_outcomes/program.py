@@ -100,7 +100,7 @@ def closed() -> OrderedSequence[tuple[int, ClosedPull]]:
 
 
 def librarian(*arguments: str) -> None:
-    _ = command(executable, "-I", "-m", "librarian", "notes", *arguments)
+    _ = command(executable, "-I", "-m", "librarian", *arguments)
 
 
 @cache
@@ -184,7 +184,7 @@ def promote(
     if merge_plan != main_plan:
         plan_merge(merge_plan, revision=pull.merge_commit_sha)
     librarian(
-        "publish",
+        "notes-publish",
         str(main_plan),
         "--promote",
         str(number),
@@ -199,7 +199,7 @@ def merged_pulls(
     for number, pull in pulls:
         match pull:
             case UnmergedPull():
-                librarian("retire", str(number))
+                librarian("notes-retire", str(number))
             case _:
                 pass
     return FrozenList.of(
@@ -219,7 +219,7 @@ def main() -> None:
         main_plan = Path(folder) / "main-plan.json"
         plan_main(main_plan, revision=revision)
         if not promoted:
-            librarian("publish", str(main_plan))
+            librarian("notes-publish", str(main_plan))
             return
         for number, pull in promoted:
             promote(number, pull, main_plan=main_plan, revision=revision)

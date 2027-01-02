@@ -1,6 +1,7 @@
 lazy from pathlib import Path
 
 from checks.cli import commanded
+
 from tests.queue_data import PARTS, QueueCase, grouped, topic, verify_at
 
 
@@ -16,7 +17,7 @@ def queued(
         assert (
             commanded(
                 verify_at(project, scope="pr/17", fixture=fixture),
-                given=("verify", "--publish-proof"),
+                given=("verify", "--proof", "publish"),
             )
             == 0
         )

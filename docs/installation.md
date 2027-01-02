@@ -2,18 +2,17 @@
 
 ## Install from Git
 
-Add the core, the CLI package and the languages your project uses to the dev group in `pyproject.toml`. Use one Standards commit for all of them. A Python project needs these entries.
+Add the core and the languages your project uses to the dev group in `pyproject.toml`. Use one Standards commit for all of them. A Python project needs these entries.
 
 ```toml
 [dependency-groups]
-dev = ["checks", "standards-cli", "standards-python"]
+dev = ["checks", "standards-python"]
 
 [tool.uv]
 override-dependencies = ["std[protobuf,shell,yaml]"]
 
 [tool.uv.sources]
 checks = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "checks" }
-standards-cli = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/cli" }
 standards-python = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/python" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "LIBRARIAN_REV" }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "STD_REV" }
@@ -36,7 +35,7 @@ Run `uv lock` and commit `uv.lock` with the configuration. Run the following com
 - `checks verify` reads eligible passes and the receipt for the last full run. It checks the commit, Git index, working tree, invocations and declared inputs without running checks. A new run retires the previous receipt, even if the new run fails or covers only part of the project.
 - When the merge queue verifies your revision, leave the full run to the queue. If you need local proof and evidence is missing, use `checks run` and verify again. Standards runs every unit that needs fresh execution. Librarian allows reuse only when the runner enforces the declared inputs and the evidence agrees. Current pytest runs always need execution. Each successful full run writes a receipt in the checkout's Git directory.
 - `checks run [PART...]` selects parts. `checks run --static [PART...]` selects the fast stage. Neither selection issues a full receipt. A later full run can reuse eligible passes. Mutation has its own command.
-- A GitHub merge group runs `checks verify --reuse-proof` with read-only access. It checks eligibility again and runs units missing evidence, including every unit that requires fresh execution. [Trusted retention](outcome-retention.md) validates the queue receipt before verification on main.
+- A GitHub merge group runs `checks verify --proof reuse` with read-only access. It checks eligibility again and runs units missing evidence, including every unit that requires fresh execution. [Trusted retention](outcome-retention.md) validates the queue receipt before verification on main.
 - A merge group downloads the pinned tools and builds the indexers and dependency indexes again unless main saved them. GitHub shows a cache saved by a merge group only to that group. Save both caches from a push to main and restore them in the queue. Key the folders that `checks.runtime.queue_tools` fills by `checks.toml`. Key `~/.cache/librarian/indexers` and `~/.cache/librarian/deps` by the lock file, the Python pin and the Node pin. A project that verifies only in the queue fills the indexes on main with `checks outcome-plan COMMIT`. [Standards' workflow](../.github/workflows/standards.yml) restores and saves both.
 - `checks fix [PART...]` applies the pinned formatters and safe lint fixes and names every changed file.
 - `checks generate architecture` refreshes marked architecture sections from the import graph. The Python project declares an import-linter `root_package` in a flat or `src` layout.
@@ -78,67 +77,45 @@ To refresh the Python package's recorded tool output in the Standards checkout, 
 
 ## Build a Python CLI
 
-The `standards-cli` wheel depends on std. A project can use the parser without installing the checks runner. Declare the fields on frozen command records and call `build` in the CLI module.
+`std.program` reads a command line into a record and ends the program with the right exit code. Declare the arguments on a frozen record and pipe `ARGV` through `parsed`.
 
 ```python
 from pathlib import Path
-from typing import Annotated, Literal, final
+from typing import final
 
-from standards_cli.arguments import build
-from standards_cli.schema import Help, Positional
+from std.files import STDOUT
+from std.program import ARGV, Option, Positional, about, parsed, program
 from std.record import record
+from std.schema import Whole
+from std.stream import step
 
 
 @final
+class Depth(Whole, least=0): ...
+
+
+@final
+@about("list a project folder")
 @record
 class Show:
-    command: Literal["show"]
-    folder: Annotated[Path, Positional(text="project folder")]
-    max_depth: Annotated[int | None, Help(short="-d")] = None
+    folder: Positional[Path] = Positional(text="project folder")
+    max_depth: Option[Depth | None] = Option(default=None, short="-d")
 
 
-parser = build(Show, program="catalog")
+@step
+def listed(given: Show) -> str:
+    return f"{given.folder} to depth {given.max_depth}\n"
+
+
+if __name__ == "__main__":
+    raise SystemExit(ARGV >> parsed(Show) >> listed >> STDOUT > program)
 ```
 
-`parser.parse(("show", "src", "-d", "2"))` returns a `Show` with a path and integer depth. The long option is `--max-depth`. Pass a union of tagged records to add subcommands. A single record without a `command` field takes its arguments directly.
+`catalog src -d 2` gives `listed` a `Show` with a path and a depth. The long option is `--max-depth`. Pass `parsed` a union of records for several commands. Each command takes its name from its class, so `OutcomePlan` becomes `outcome-plan`.
 
-Use strings, integers, paths or string literals as values. Give a field a fixed default to allow omission. A `FrozenList` takes repeated options or several values in the last positional slot. Use `Flag` metadata to map mutually exclusive switches to named cases. See [the Checks commands](../checks/src/checks/runtime/options.py) for examples. Invalid declarations raise `TypeError` during construction. Invalid arguments print usage and exit with status 2.
+Use strings, integers, paths, enums, string literals or your own value types as values. Give a field a default to allow omission. A `FrozenList` takes repeated options or several values in the last positional slot. Use `Flag` for a switch and `OneOf` for groups of options that exclude each other. See [the Checks commands](../checks/src/checks/runtime/options.py) for examples. Invalid declarations raise `TypeError`. Invalid arguments print the reason and the usage and exit with status 2.
 
-### Global options and nested commands
-
-Put global options on an untagged record. Give it one required field whose type is a tagged command or a union of tagged commands. The same pattern inside a tagged command creates another level. Each level owns its options and defaults.
-
-```python
-@final
-@record
-class Publish:
-    command: Literal["publish"]
-    plan: Annotated[Path, Positional()]
-    pr: Annotated[int | None, Help(exclusive="target")] = None
-    promote: Annotated[int | None, Help(exclusive="target")] = None
-
-
-@final
-@record
-class Notes:
-    command: Literal["notes"]
-    action: Publish
-
-
-@final
-@record
-class Request:
-    repo: Path = Path(".")
-    task: Show | Notes
-
-
-parser = build(Request, program="catalog")
-request = parser.parse(("--repo", "src", "notes", "publish", "plan", "--pr", "7"))
-```
-
-Here `request.repo` is `Path("src")` and `request.task.action.pr` is `7`. Pass `--repo` before the command. Options marked with the same `Help(exclusive=...)` name take a value and exclude each other. Give each a `None` default. The example accepts either target or neither.
-
-A required positional may precede a subcommand. An optional or repeated positional would make the command name ambiguous, so the builder refuses that declaration. Use `--` before positional text that begins with a dash.
+To test a command line without starting a program, pipe `Argv("catalog", "src", "-d", "2")` from `std.command` into `parsed(Show)`. It returns a `Result` with the record or the refusal.
 
 ## Write a lane brief
 

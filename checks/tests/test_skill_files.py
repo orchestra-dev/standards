@@ -1,6 +1,13 @@
 from pathlib import Path, PurePosixPath
 
 import pytest
+from checks.base.values import Failed, Passed
+from checks.languages import skills
+from checks.languages.skills import skills_drifted
+from checks.plan.declaration import Context
+from checks.plan.skills import (
+    Formatter,
+)
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
@@ -9,13 +16,6 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
 from std.result import value
 
-from checks.base.values import Failed, Passed
-from checks.languages import skills
-from checks.languages.skills import skills_drifted
-from checks.plan.declaration import Context
-from checks.plan.skills import (
-    Formatter,
-)
 from tests.skill_data import (
     BRACKETED,
     DROPPED,
@@ -101,7 +101,7 @@ def test_every_project_gets_the_queue_policy_once_in_its_repository_skill(
     path = project / ".agents/skills/standards-repository/SKILL.md"
     written = path.read_text(encoding="utf-8")
     assert written.count("## Verification") == 1
-    assert "checks verify --reuse-proof" in written
+    assert "checks verify --proof reuse" in written
     assert "leave the full run to the merge queue" in written
     assert "start independent work in the same turn" in written
     assert "Defer any watch that ends the turn" in written

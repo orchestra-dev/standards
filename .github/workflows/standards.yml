@@ -112,7 +112,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope }}
           STANDARDS_QUEUE_EVIDENCE: ${{ vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && runner.temp || '' }}
-        run: uv run --no-sync -q --project checks python -I -m checks verify --reuse-proof
+        run: uv run --no-sync -q --project checks python -I -m checks verify --proof reuse
 
       - name: Save queue passes for the trusted main workflow
         if: github.event_name == 'merge_group' && vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled'

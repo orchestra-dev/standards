@@ -2,13 +2,13 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from checks.base.values import Finding
+from checks.rules.repository.run_steps import WorkflowJob
+from checks.rules.repository.verify_only import is_placeholder
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
-from checks.base.values import Finding
-from checks.rules.repository.run_steps import WorkflowJob
-from checks.rules.repository.verify_only import is_placeholder
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"
@@ -30,7 +30,7 @@ QUEUE: Final = (
     VERIFIED
     + """\
         if: github.event_name == 'push'
-      - run: uv run python -I -m checks verify --reuse-proof
+      - run: uv run python -I -m checks verify --proof reuse
         if: github.event_name == 'merge_group'
 """
 )
@@ -83,7 +83,7 @@ def test_ci_that_runs_the_checks_fails() -> None:
             rule="workflows/verify-only",
             message=(
                 "job `checks` runs `checks run`, so CI runs the checks"
-                " [workflows/verify-only]; fix: use `checks verify --reuse-proof`"
+                " [workflows/verify-only]; fix: use `checks verify --proof reuse`"
                 " in the merge group and `checks verify` for published or"
                 " imported evidence, or,"
                 " if it can't apply, a `workflows/verify-only` exception with"

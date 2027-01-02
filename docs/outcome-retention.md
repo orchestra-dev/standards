@@ -8,7 +8,7 @@ Use the same Standards, Librarian and std revisions for the runner and publisher
 
 ## Verify a queued change once
 
-Check the merge group command. With `checks verify --reuse-proof`, test the change and affected callers locally and let the queue run every unit that lacks eligible evidence. Use Librarian's `impact` to find related tests. Include changes to fixtures and configuration when choosing tests. A local receipt cannot satisfy the merge group. Running the full project before committing would repeat the fresh executions in the queue.
+Check the merge group command. With `checks verify --proof reuse`, test the change and affected callers locally and let the queue run every unit that lacks eligible evidence. Use Librarian's `impact` to find related tests. Include changes to fixtures and configuration when choosing tests. A local receipt cannot satisfy the merge group. Running the full project before committing would repeat the fresh executions in the queue.
 
 After submission, start the next independent task in the same turn. Use a separate branch to keep the queued revision unchanged. If registering a watch ends the turn, defer it until all remaining work depends on the result. Then arrange notification, report the dependency and resume on notification. Never poll. On failure, read the failing step and reproduce it locally before submitting a fix.
 
@@ -22,7 +22,7 @@ The plan contains only keys Librarian allows the runner to reuse. On standard er
 
 A successful full `checks run` writes a separate receipt for checks that require fresh execution. Librarian gives each run a new ID. The receipt binds it to the commit, index, working tree and all selected checks, including checks with reusable outcomes. Run `checks verify` in the same checkout before editing or committing. Verification checks the receipt against the current plan. Each new run executes these checks again.
 
-For plans with only reusable outcomes, `checks verify --publish-proof` with `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` can publish a complete proof. It requires a clean checkout and verifies the current origin evidence in read-only merge scope. Local execution receipts stay private. The queue rechecks eligibility, rejected reads and the exception counts against its base.
+For plans with only reusable outcomes, `checks verify --proof publish` with `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` can publish a complete proof. It requires a clean checkout and verifies the current origin evidence in read-only merge scope. Local execution receipts stay private. The queue rechecks eligibility, rejected reads and the exception counts against its base.
 
 When a proof is incomplete, the queue runs missing static checks across all parts first. If any part fails, the queue stops before tests, doctests and command checks. A successful run combines both stages into one receipt. Each check belongs to one stage.
 

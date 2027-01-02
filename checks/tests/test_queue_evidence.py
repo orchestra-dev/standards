@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pygit2
 import pytest
+from checks.cli import commanded
+from checks.plan import receipts
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
@@ -18,9 +20,8 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
 from std.result import raised
+lazy from checks.plan.host import Shell
 
-from checks.cli import commanded
-from checks.plan import receipts
 from tests.queue_data import (
     PARTS,
     QueueCase,
@@ -33,7 +34,6 @@ from tests.queue_data import (
     verify_at,
 )
 from tests.queue_scenarios import queued
-lazy from checks.plan.host import Shell
 
 
 def exporting(supplied: Shell, *, directory: Path) -> Shell:
@@ -74,7 +74,7 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     supplied = exporting(
         verify_at(project, scope="merge/17"), directory=directory
     )
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == 0
     output = capsys.readouterr()
     assert "after checking eligibility" in output.out
     assert "s elapsed" not in output.err
@@ -97,7 +97,7 @@ def test_queue_requires_static_checks_before_tests_and_commands(
         project, status=0, scope="merge/17", quick_status=quick_status
     )
     supplied = exporting(fixture, directory=directory)
-    result = commanded(supplied, given=("verify", "--reuse-proof"))
+    result = commanded(supplied, given=("verify", "--proof", "reuse"))
     assert result == quick_status
     calls = (tmp_path / "calls").read_text()
     if quick_status:
@@ -211,7 +211,7 @@ def test_only_the_successful_queue_delta_reaches_retention(
         directory=directory,
     )
     before = remote_refs(project)
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == status
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == status
     assert remote_refs(project) == before
     assert (tmp_path / "calls").read_text() == "quick\ntest\ntest\n"
     if status:
@@ -239,7 +239,7 @@ def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishin
         to(Shell, profile=None),
     )
     supplied = exporting(uncontrolled, directory=directory)
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == 0
     assert not (
         Path(pygit2.Repository(project).path) / receipts.RECEIPT
     ).exists()

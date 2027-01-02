@@ -273,7 +273,7 @@ def test_toml_and_omission_guidance_preserve_input_meaning(
     assert "(`copied-record-defaults`)" in general
     assert "validated(values, Schema)" in general
     assert "explicit zero and repeated options" in general
-    assert 'depth: Annotated[int, Help(text="maximum hops")] = 1' in general
+    assert 'depth: Option[int] = Option(default=1, text="maximum hops")' in general
 
 
 def test_sdk_guidance_keeps_the_work_inside_the_callable(

@@ -20,7 +20,7 @@ CONDITION: Final = re.compile(
     r"github\.event_name\s*(?P<sign>==|!=)\s*'(?P<event>[^']*)'",
 )
 FIX: Final = (
-    "fix: use `checks verify --reuse-proof` in the merge group and"
+    "fix: use `checks verify --proof reuse` in the merge group and"
     " `checks verify` for published or imported evidence"
 )
 PLACEHOLDER: Final = (

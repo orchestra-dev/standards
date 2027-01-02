@@ -87,6 +87,13 @@ FROZEN_GENERICS: Final = FrozenOrderedSet(
     "std.result.Ok",
     "std.result.Err",
     "std.result.Result",
+    "std._fields.Flag",
+    "std._fields.Length",
+    "std._fields.OneOf",
+    "std._fields.Option",
+    "std._fields.Pattern",
+    "std._fields.Positional",
+    "std._fields.Range",
 )
 TYPING_MODULES: Final = FrozenOrderedSet("typing", "typing_extensions")
 TYPING_GENERICS: Final = FrozenOrderedSet(

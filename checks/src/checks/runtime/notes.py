@@ -11,7 +11,7 @@ from checks.runtime.git import has_remote
 lazy from checks.runtime.git import Repository
 
 ORIGIN: Final = "origin"
-SYNC: Final = "librarian notes sync"
+SYNC: Final = "librarian notes-sync"
 USERINFO: Final = re.compile(r"(?<=://)[^/\s]+@")
 
 

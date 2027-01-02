@@ -5,6 +5,10 @@ from typing import Final
 
 import pygit2
 import pytest
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.stream import CheckLine
+from checks.plan.units import PerPart, Units
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed
 from librarian.shell.outcome_plan import OutcomePlan
@@ -21,13 +25,8 @@ from standards_testkit.shells import (
 from standards_testkit.worktrees import commit_index
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
-lazy from std.collections import OrderedMapping, OrderedSequence
-
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.plan.stream import CheckLine
-from checks.plan.units import PerPart, Units
 lazy from checks.plan.host import Shell
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 SCOPE: Final = "LIBRARIAN_OUTCOME_SCOPE"
 MAIN: Final = "refs/notes/librarian-outcomes-main"
@@ -86,8 +85,7 @@ def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
                 "-I",
                 "-m",
                 "librarian",
-                "notes",
-                "publish",
+                "notes-publish",
                 path,
                 *destination,
             ) if program == executable:
@@ -309,5 +307,5 @@ def test_refused_publication_reports_failure_without_child_output(
     given = checks_at(project, starting="rejected", scope="pr/27")
     assert commanded(given, given=("run", ".")) == REFUSED
     diagnostic = capsys.readouterr().err
-    assert "librarian notes publish failed" in diagnostic
+    assert "librarian notes-publish failed" in diagnostic
     assert REJECTED.decode() not in diagnostic
