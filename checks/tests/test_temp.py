@@ -4,6 +4,8 @@ from typing import Final
 
 import pytest
 from std.collections import FrozenList
+from std.result import raised
+from std.runtime import run
 
 from checks.runtime.temp import DAY, logs_in, owned, owner_of, swept
 
@@ -47,7 +49,7 @@ def test_a_run_with_no_logs_leaves_nothing(tmp_path: Path) -> None:
 def test_a_run_keeps_its_logs_and_removes_its_temp(tmp_path: Path) -> None:
     with owned(tmp_path) as root:
         _ = (root.temp / "pytest-0").mkdir()
-        folder = logs_in(root, name="a")
+        folder = raised(logs_in(root, name="a") > run(core_limit=1))
     [kept] = tmp_path.iterdir()
     assert kept.name.startswith(f"checks-run-{getpid()}-")
     assert folder.name.startswith("a.")

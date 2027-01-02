@@ -901,11 +901,12 @@ def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
         otherwise=rust_source_selector,
         by=no_projection,
     )
+    found = raised(
+        keyed((checking,), growing=growing) > runtime.run(core_limit=1)
+    )
     return FrozenOrderedDict.of_pairs(
         (unit.scope, unit.fingerprint)
-        for unit in keyed((checking,), growing=growing).plan.checks.get(
-            check, ()
-        )
+        for unit in found.plan.checks.get(check, ())
     )
 
 

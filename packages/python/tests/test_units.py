@@ -123,7 +123,10 @@ def growing(library: Opened, *, root: Path) -> Growing:
 
 
 def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
-    found = keyed(checkings(root), growing=growing(library, root=root))
+    found = raised(
+        keyed(checkings(root), growing=growing(library, root=root))
+        > run(core_limit=1)
+    )
     assert not found.unknown
     return FrozenOrderedDict.of_pairs(
         (
@@ -244,13 +247,16 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
 def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
     library = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(library, Opened)
-    found = keyed(
-        (
-            checking("format", given=units.FORMAT),
-            checking("lint", given=units.LINT),
-            checking("types", given=units.TYPES),
-        ),
-        growing=growing(library, root=root),
+    found = raised(
+        keyed(
+            (
+                checking("format", given=units.FORMAT),
+                checking("lint", given=units.LINT),
+                checking("types", given=units.TYPES),
+            ),
+            growing=growing(library, root=root),
+        )
+        > run(core_limit=1)
     )
     assert not found.unknown
     return FrozenOrderedDict.of_pairs(
@@ -355,7 +361,9 @@ def test_a_rule_finding_fails_only_its_file(root: Path) -> None:
         "rules",
         given=Units(grain=PerRule(rules=partial(rules_at, root))),
     )
-    batch = keyed((rules,), growing=growing(library, root=root))
+    batch = raised(
+        keyed((rules,), growing=growing(library, root=root)) > run(core_limit=1)
+    )
     grew = batch.plan.checks.get(rules.check, FrozenList())
     found = Finding(
         rule="one", message="wrong call", line=2, path=PurePosixPath("app.py")
@@ -435,9 +443,12 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
         opened(tmp_path / "project", root=tmp_path) > run(core_limit=1)
     )
     assert isinstance(library, Opened)
-    found = keyed(
-        (checking("test", given=units.TESTS),),
-        growing=growing(library, root=tmp_path),
+    found = raised(
+        keyed(
+            (checking("test", given=units.TESTS),),
+            growing=growing(library, root=tmp_path),
+        )
+        > run(core_limit=1)
     )
     scopes = FrozenList.of(
         each.scope
@@ -548,7 +559,10 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
             version="ast-grep=1",
         ),
     )
-    before = keyed(declarations, growing=growing(first, root=tmp_path))
+    before = raised(
+        keyed(declarations, growing=growing(first, root=tmp_path))
+        > run(core_limit=1)
+    )
     name = path.as_posix()
     original = adapters.get(name)
     assert original is not None
@@ -558,9 +572,14 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
     )
     refreshed = raised(first.keys.refreshed() > run(core_limit=1))
     assert isinstance(refreshed, Keys)
-    after = keyed(
-        declarations,
-        growing=growing(Opened(keys=refreshed, part=first.part), root=tmp_path),
+    after = raised(
+        keyed(
+            declarations,
+            growing=growing(
+                Opened(keys=refreshed, part=first.part), root=tmp_path
+            ),
+        )
+        > run(core_limit=1)
     )
     for batch in (before, after):
         assert not batch.unknown
@@ -583,9 +602,12 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
     library = raised(opened(project, root=root) > run(core_limit=1))
     assert isinstance(library, Opened)
     rules = declared("python", check="rules", given=context(project)).units
-    found = keyed(
-        (checking("rules", given=rules),),
-        growing=growing(library, root=root),
+    found = raised(
+        keyed(
+            (checking("rules", given=rules),),
+            growing=growing(library, root=root),
+        )
+        > run(core_limit=1)
     )
     assert not found.unknown
     return FrozenOrderedDict.of_pairs(
@@ -643,7 +665,9 @@ def test_the_test_units_are_the_test_files_pytest_collects(
 
 def symbol_fingerprints(library: Opened, *, root: Path) -> FrozenList[str]:
     check = checking("symbol-rules", given=units.SYMBOL_RULES)
-    batch = keyed((check,), growing=growing(library, root=root))
+    batch = raised(
+        keyed((check,), growing=growing(library, root=root)) > run(core_limit=1)
+    )
     assert not batch.unknown
     [unit] = batch.plan.checks.get(check.check, FrozenList())
     return FrozenList(unit.fingerprint)

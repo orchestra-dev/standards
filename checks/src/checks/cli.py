@@ -29,11 +29,14 @@ from std.collections import (
     OrderedSequence,
 )
 from std.command import Argv
-from std.effect import settled
+from std.effect import Effect, Environment, Steps, do, settled
 from std.program import parsed, program
 from std.record import amend, to
-from std.result import Err, Ok, Steps, catching, collected, do, raised
+from std.result import Err, Ok, catching, raised
+from std.stream import streamed
+lazy from std.collections import OrderedSet
 lazy from std.result import Result
+lazy from std.schema import Malformed
 
 import checks.plan.parts
 from checks.base.exceptions import ratcheted
@@ -75,7 +78,7 @@ from checks.runtime.installed_tools import (
     standards,
     unpinned,
 )
-from checks.runtime.keying import Input, test_inputs_of
+from checks.runtime.keying import Input, InputMissing, test_inputs_of
 from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
     publication_at,
@@ -188,6 +191,7 @@ def logs_name(part: Part) -> str:
     return str(part.path).replace("/", "-") if part.path.parts else "root"
 
 
+@do
 def started_run(
     found: Package,
     *,
@@ -195,15 +199,16 @@ def started_run(
     selection: Selection,
     shell: Shell,
     pins: Pins,
-) -> Run:
+) -> Steps[Run, OSError, Environment]:
     project: Path = shell.folder / part.path
+    logs = yield from logs_in(shell.root, name=logs_name(part))
     return Run(
         package=found,
         selection=selection,
         project=project.resolve(),
         home=shell.home,
         pins=pins,
-        logs=logs_in(shell.root, name=logs_name(part)),
+        logs=logs,
         tools=shell.tools,
         environment=shell.environment,
         languages=FrozenOrderedDict.of_pairs(files_of(shell.languages)),
@@ -211,6 +216,19 @@ def started_run(
         test_file_variables=part.test_file_variables,
         test_trees=part.test_trees,
     )
+
+
+def part_prepared(
+    found: Package,
+    *,
+    part: Part,
+    selection: Selection,
+    shell: Shell,
+    pins: Pins,
+) -> Effect[Prepared, OSError, Environment]:
+    return started_run(
+        found, part=part, selection=selection, shell=shell, pins=pins
+    ) >> partial(runner.prepared, host=host(shell, pins=pins))
 
 
 def launched(
@@ -221,14 +239,10 @@ def launched(
     shell: Shell,
     pins: Pins,
 ) -> int:
-    started = started_run(
-        found,
-        part=part,
-        selection=selection,
-        shell=shell,
-        pins=pins,
+    preparing = part_prepared(
+        found, part=part, selection=selection, shell=shell, pins=pins
     )
-    ready = runner.prepared(started, host=host(shell, pins=pins))
+    ready = raised(preparing > runtime.run(core_limit=1))
     if blocked(ready, part=part, shell=shell):
         return 2
     return run_prepared(ready, unfetched=shell.unfetched)
@@ -289,14 +303,10 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     if found is None:
         return 2
     selection = Selection(mode="run", checks=part.checks or None)
-    started = started_run(
-        found,
-        part=part,
-        selection=selection,
-        shell=shell,
-        pins=pins,
+    preparing = part_prepared(
+        found, part=part, selection=selection, shell=shell, pins=pins
     )
-    ready = runner.prepared(started, host=host(shell, pins=pins))
+    ready = raised(preparing > runtime.run(core_limit=1))
     if blocked(ready, part=part, shell=shell):
         return 2
     done = raised(fixes(ready) > runtime.run(core_limit=1))
@@ -637,14 +647,14 @@ def part_inputs(
     *,
     shell: Shell,
     pins: Pins,
-) -> Steps[Input | None, str]:
+) -> Steps[Input | None, InputMissing | OSError | str, Environment]:
     if not (part.test_env or part.test_file_variables or part.test_trees):
         return None
     package = package_at(part, shell=shell)
     if package is None:
-        unavailable = yield from Err[str, Input | None](part.language)
+        unavailable = yield from Err(part.language)
         return unavailable
-    run = started_run(
+    run = yield from started_run(
         package,
         part=part,
         selection=Selection(mode="verify"),
@@ -690,9 +700,8 @@ def pinned_proof(
     placed = amend(
         shell, to(Shell, environment=shell.environment | selected(installed))
     )
-    match collected(
-        part_inputs(part, shell=placed, pins=installed) for part in parts
-    ):
+    reading = partial(part_inputs, shell=placed, pins=installed)
+    match streamed(parts) >> reading ^ FrozenList > runtime.run(core_limit=1):
         case Err():
             return None
         case returned:
@@ -965,7 +974,9 @@ def skills_context(shell: Shell, *, pins: Pins) -> Context:
         standards=shell.home,
         pins=pins,
         snapshot=worktree(shell.folder),
-        logs=logs_in(shell.root, name="skills"),
+        logs=raised(
+            logs_in(shell.root, name="skills") > runtime.run(core_limit=1)
+        ),
         tools=shell.tools,
         environment=shell.environment,
         languages=FrozenOrderedDict.of_pairs(files_of(shell.languages)),
@@ -1020,16 +1031,16 @@ def keys_for(
     if found is None:
         return Err(FrozenList())
     selection = Selection(mode="verify", checks=part.checks or None)
-    started = started_run(
+    planning = started_run(
         found, part=part, selection=selection, shell=shell, pins=pins
-    )
-    match plan_keys(started, host=host):
-        case Err(error=errors):
+    ) >> partial(plan_keys, host=host)
+    match raised(planning > runtime.run(core_limit=1)):
+        case PlanKeys() as keys:
+            return Ok(keys)
+        case errors:
             return Err(
                 FrozenList.of(f"{part.path}: {error}" for error in errors)
             )
-        case keys:
-            return keys
 
 
 def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
@@ -1236,13 +1247,29 @@ def attested_batches(
     )
     trusted = attested(shell, plan=plan)
     if trusted is not None and verification is not None:
-        queue_evidence.write_keys(verification, commit=commit, keys=checked)
-        receipts.write_expected(
-            verification,
-            audited=(key for batch in planned for key in batch.audited),
-            coverage=coverage(batch.coverage for batch in planned),
+        recording = evidence_written(
+            verification, commit=commit, keys=checked, planned=planned
         )
+        raised(recording > runtime.run(core_limit=1))
     return trusted
+
+
+@do
+def evidence_written(
+    verification: Path,
+    *,
+    commit: str,
+    keys: OrderedSet[str],
+    planned: OrderedSequence[PlanKeys],
+) -> Steps[None, OSError | Malformed]:
+    _ = yield from queue_evidence.write_keys(
+        verification, commit=commit, keys=keys
+    )
+    _ = yield from receipts.write_expected(
+        verification,
+        audited=(key for batch in planned for key in batch.audited),
+        coverage=coverage(batch.coverage for batch in planned),
+    )
 
 
 def outcome_plan(
@@ -1292,7 +1319,9 @@ def explored(
         standards=shell.home,
         pins=pins,
         snapshot=worktree(project),
-        logs=logs_in(shell.root, name="explore"),
+        logs=raised(
+            logs_in(shell.root, name="explore") > runtime.run(core_limit=1)
+        ),
         tools=shell.tools,
         environment=shell.environment | selected(pins),
     )

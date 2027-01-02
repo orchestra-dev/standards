@@ -1,26 +1,25 @@
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
+from typing import Never
 
 import std.files
 from librarian.core.dependencies import Git
 from librarian.shell.manifests import read_lock
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.effect import Steps, do
 from std.result import Ok, catching
-from std.runtime import run
 
 from checks.runtime.keying import Input, input_digest
 
 
-def installed_revisions(root: Path) -> OrderedMapping[str, str]:
-    match root / "uv.lock" >> std.files.read > run(core_limit=1):
-        case Ok(lock):
-            return FrozenOrderedDict.of_pairs(
-                (str(package.name), source.commit)
-                for package in read_lock(lock).sources
-                if isinstance(source := package.source, Git) and source.commit
-            )
-        case _:
-            return FrozenOrderedDict()
+def locked_revisions(lock: bytes | None) -> OrderedMapping[str, str]:
+    if lock is None:
+        return FrozenOrderedDict()
+    return FrozenOrderedDict.of_pairs(
+        (str(package.name), source.commit)
+        for package in read_lock(lock).sources
+        if isinstance(source := package.source, Git) and source.commit
+    )
 
 
 @catching(PackageNotFoundError)
@@ -50,8 +49,10 @@ def distribution_identity(
             return None
 
 
-def installed_identity(root: Path, *, language: str) -> str:
-    revisions = installed_revisions(root)
+@do
+def installed_identity(root: Path, *, language: str) -> Steps[str, Never]:
+    lock = yield from ((root / "uv.lock" >> std.files.read) | Ok(None))
+    revisions = locked_revisions(lock)
     names = ("checks", f"standards-{language}")
     return ",".join(
         f"{name}@{identity}"

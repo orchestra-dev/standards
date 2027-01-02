@@ -24,6 +24,7 @@ from std.runtime import run
 lazy from librarian.core.receipts import Step
 lazy from librarian.shell.results import OutcomeStore
 lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.effect import Effect
 
 from checks.plan.receipts import (
     Evidence,
@@ -41,12 +42,16 @@ lazy from checks.runtime.git import Repository
 DIRECTORY: Final = "STANDARDS_QUEUE_EVIDENCE"
 
 
-def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
+def write_keys(
+    path: Path,
+    *,
+    commit: str,
+    keys: Iterable[str],
+) -> Effect[bytes, OSError]:
     unique = FrozenOrderedSet.of(keys)
     ordered = FrozenList.of(UnitAddress(key) for key in sorted(unique))
     plan = OutcomePlan(commit=Revision(commit), keys=ordered)
-    data = plan_json(plan).encode()
-    _ = raised(data >> std.files.New(path) > run)
+    return plan_json(plan).encode() >> std.files.New(path)
 
 
 def part_file(folder: Path, *, step: Step) -> Path:
