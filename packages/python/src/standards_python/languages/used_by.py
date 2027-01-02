@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Final
 lazy from pathlib import PurePosixPath
 
 from checks.base.git_index import project, tracked
@@ -7,16 +8,17 @@ from checks.languages.judging import texts_read
 from checks.runtime.git import commit_of, origin_of, repository, worktree
 from std.codec import Toml, encode
 from std.collections import FrozenList, FrozenOrderedSet
+from std.command import Argv
 from std.effect import Steps, do
 from std.files import STDOUT, File
-from std.program import ARGV, Positional, about, parsed, program
+from std.program import Positional, about, parsed, program
 from std.record import record
 from std.result import Ok
 from std.schema import Malformed
 from std.stream import each, step
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.modules import ModuleName
-lazy from std.collections import OrderedMapping, OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from standards_python.languages.sourced import pyproject_read
 from standards_python.languages.unused import offered_names
@@ -28,6 +30,8 @@ from standards_python.rules.outside_users import (
     outside_names,
     repository_name,
 )
+
+USAGE: Final = "usage: python -m standards_python used-by CHECKOUT...\n"
 
 
 @about("record in used-by.toml which public names other repositories use")
@@ -54,7 +58,8 @@ def python_sources(
         for entry in project(tracked(snapshot))
         if PYTHON_CODE.side(entry.path) == "sources"
     )
-    return (yield from (checkout >> texts_read(paths=paths)))
+    texts = yield from (checkout >> texts_read(paths=paths))
+    return texts
 
 
 @step
@@ -78,7 +83,9 @@ def outside_user(
 @step
 @do
 def recorded(
-    readers: Readers, *, root: Path
+    readers: Readers,
+    *,
+    root: Path,
 ) -> Steps[None, Malformed | OSError]:
     manifest = yield from (root >> pyproject_read)
     sources = yield from (root >> python_sources)
@@ -99,7 +106,7 @@ def recorded(
     _ = yield from (told >> STDOUT)
 
 
-def main() -> int:
-    return ARGV >> parsed(Readers) >> recorded(root=Path.cwd()) > program(
-        core_limit=1
-    )
+def launched(given: OrderedSequence[str]) -> int:
+    return Argv(*given) >> parsed(Readers) >> recorded(
+        root=Path.cwd()
+    ) > program(core_limit=1)

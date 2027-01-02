@@ -108,9 +108,10 @@ def used_by_at(root: Path) -> Steps[UsedBy | None, Malformed]:
         case None:
             return None
         case contents:
-            return (
-                yield from Toml(UsedBy).parse(contents).failing_as(unread_users)
+            used_by = yield from (
+                Toml(UsedBy).parse(contents).failing_as(unread_users)
             )
+            return used_by
 
 
 used_by_read: Final = blocking.step(used_by_at)

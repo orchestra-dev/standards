@@ -130,6 +130,10 @@ def loaded_names(
     used_by: UsedBy | None = None,
 ) -> FrozenList[tuple[PurePosixPath, str]]:
     outside = used_by.names() if used_by is not None else None
+
+    def claimed(name: str) -> bool:
+        return outside is None or name in outside or special(name)
+
     return FrozenList(
         *entry_loaded(declared, paths=paths),
         *(
@@ -137,7 +141,7 @@ def loaded_names(
             for path, name in offered_names(
                 declared, paths=paths, sources=sources
             )
-            if outside is None or name in outside or special(name)
+            if claimed(name)
         ),
     )
 
