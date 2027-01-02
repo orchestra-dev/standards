@@ -12,7 +12,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedSet,
 )
 from std.record import record
 from std.result import Err, Ok, Result, do
@@ -36,8 +35,6 @@ TEST_IGNORES: Final = FrozenList((
     "magic-value-comparison",
 ))
 EFFECTS: Final = FrozenList(("S404", "S603"))
-ALL_FILES: Final = "**"
-EVERY_RULE_APPLIES: Final = FrozenOrderedSet[str]()
 RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
 
 
@@ -52,15 +49,10 @@ def ruff_config(
     entries: Iterable[ExceptionEntry],
     *,
     shell: Iterable[PurePosixPath] = (),
-    skipped: OrderedSet[str] = EVERY_RULE_APPLIES,
 ) -> str:
-    companion = FrozenList(
-        rule for rule in skipped if PYTHON_RULES.kind(rule) == "ruff"
-    )
     ignored: Ignores = FrozenOrderedDict((
         *((glob, TEST_IGNORES) for glob in tests_of(PYTHON_CODE)),
         *((path.as_posix(), EFFECTS) for path in shell),
-        *(((ALL_FILES, companion),) if companion else ()),
     ))
     rules = reduce(
         with_ignore,

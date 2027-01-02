@@ -45,7 +45,6 @@ from standards_python.rules.pyproject import (
     ProjectRole,
     Pyproject,
     load_pyproject,
-    skipped_rules,
 )
 lazy from standards_python.rules.type_applications import IndexSymbols
 
@@ -116,17 +115,6 @@ def project_role(
 
 
 @do
-def declared_exceptions(context: Context) -> Steps[Exceptions, Malformed]:
-    declared = yield from pyproject_loaded(context.project)
-    role = yield from project_role(context, part=declared)
-    exceptions = yield from exceptions_at(context.project)
-    return replace(exceptions, skipped=skipped_rules(role))
-
-
-exceptions_declared: Final = blocking.step(declared_exceptions)
-
-
-@do
 def cli_main_judged(
     context: Context,
     *,
@@ -147,7 +135,7 @@ def sourced(
     judge: SourcesJudge,
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    declared = yield from declared_exceptions(context)
+    declared = yield from exceptions_at(context.project)
     sources = yield from readable_texts(root, paths=files)
     return judge(sources, exceptions=declared)
 
