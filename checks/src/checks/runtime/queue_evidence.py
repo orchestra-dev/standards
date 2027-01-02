@@ -18,6 +18,7 @@ from librarian.shell.outcome_plan import (
 )
 from librarian.shell.results import private_outcomes
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import collected
 from std.result import Err, catching, raised
 from std.runtime import run
 lazy from librarian.core.receipts import Step
@@ -53,7 +54,8 @@ def part_file(folder: Path, *, step: Step) -> Path:
 
 
 def part_keys(files: Iterable[Path], *, commit: str) -> Iterator[Key]:
-    plans = FrozenList.of(read_plan(file) for file in files)
+    reading = collected(read_plan(file) for file in files)
+    plans = raised(reading > run)
     if any(plan.commit != commit for plan in plans):
         message = "a queue part ran at a different commit"
         raise ValueError(message)
