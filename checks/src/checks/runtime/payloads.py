@@ -4,7 +4,7 @@ lazy from collections.abc import Iterable
 
 from std.codec import JsonValue, Recoverable, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 
 from checks.base.ast_grep import (
     Item,
@@ -76,7 +76,7 @@ class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
 def listed(
     value: Iterable[str] | None,
 ) -> FrozenList[str]:
-    return FrozenList(value or ())
+    return FrozenList.of(value or ())
 
 
 def exception_table(fields: ExceptionFields) -> ExceptionTable:
@@ -95,17 +95,17 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         allowance=(fields.get(ALLOWANCE) or UnreadAllowance())
         if ALLOWANCE in fields
         else None,
-        unknown=FrozenList(key for key in fields if not known_field(key)),
+        unknown=FrozenList.of(key for key in fields if not known_field(key)),
     )
 
 
 def exceptions_file(document: ExceptionDocument) -> ExceptionsFile:
     return ExceptionsFile(
-        tables=FrozenList(
+        tables=FrozenList.of(
             exception_table(fields) if fields is not None else None
             for fields in document.get(EXCEPTION, ())
         ),
-        unknown=FrozenList(key for key in document if key != EXCEPTION),
+        unknown=FrozenList.of(key for key in document if key != EXCEPTION),
     )
 
 
@@ -131,7 +131,7 @@ class PartDocument(TypedDict, total=False, extra_items=TomlValue):
 
 
 def optional[T](value: Iterable[T] | None) -> FrozenList[T] | None:
-    return FrozenList(value) if value is not None else None
+    return FrozenList.of(value) if value is not None else None
 
 
 def part_table(fields: PartFields) -> PartTable:
@@ -142,7 +142,7 @@ def part_table(fields: PartFields) -> PartTable:
         test_env=optional(fields.get("test-env", ())),
         test_file_variables=optional(fields.get("test-files", ())),
         test_trees=optional(fields.get("test-trees", ())),
-        unknown=FrozenList(key for key in fields if key not in PART_KEYS),
+        unknown=FrozenList.of(key for key in fields if key not in PART_KEYS),
     )
 
 
@@ -160,14 +160,14 @@ def fixture_folders(document: PartDocument) -> FrozenList[PurePosixPath] | None:
     given = document.get(FIXTURES, FrozenList())
     if given is None:
         return None
-    paths = FrozenList(map(relative_path, given))
-    fitted = FrozenList(path for path in paths if path and path.parts)
+    paths = FrozenList.of(map(relative_path, given))
+    fitted = FrozenList.of(path for path in paths if path and path.parts)
     return fitted if len(fitted) == len(paths) else None
 
 
 def parts_file(document: PartDocument) -> PartsFile:
     return PartsFile(
-        parts=FrozenList(
+        parts=FrozenList.of(
             part_table(fields) if fields is not None else None
             for fields in document.get("part", ())
         ),
@@ -211,7 +211,7 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
         )
         if "cases" in fields
         else None,
-        unknown=FrozenList(
+        unknown=FrozenList.of(
             key for key in fields if key not in COMMAND_CHECK_KEYS
         ),
     )
@@ -220,21 +220,21 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
 def end_to_end_table(fields: EndToEndFields) -> EndToEndTable:
     return EndToEndTable(
         path=relative_path(fields.get(PATH)),
-        unknown=FrozenList(key for key in fields if key != PATH),
+        unknown=FrozenList.of(key for key in fields if key != PATH),
     )
 
 
 def checks_file(document: ChecksDocument) -> ChecksFile:
     return ChecksFile(
-        checks=FrozenList(
+        checks=FrozenList.of(
             command_check_table(fields) if fields is not None else None
             for fields in document.get("check", ())
         ),
-        e2e=FrozenList(
+        e2e=FrozenList.of(
             end_to_end_table(fields) if fields is not None else None
             for fields in document.get("e2e", ())
         ),
-        tables=FrozenList(document),
+        tables=FrozenList.of(document),
     )
 
 
@@ -347,7 +347,7 @@ def ast_grep_match(record: AstGrepRecord) -> Match:
     )
     match record.get("metaVariables"):
         case {"single": {"MACRO": {"text": str(macro)}}}:
-            return replace(match, macro=macro)
+            return amend(match, to(Match, macro=macro))
         case _:
             return match
 
@@ -420,7 +420,7 @@ class StepFile(TypedDict, total=False, extra_items=JsonValue):
 
 
 def trigger_events(on: Iterable[str]) -> FrozenList[str]:
-    return FrozenList((on,)) if isinstance(on, str) else FrozenList(on)
+    return FrozenList(on) if isinstance(on, str) else FrozenList.of(on)
 
 
 def default_shell(defaults: Defaults | None) -> str | None:
@@ -447,7 +447,9 @@ def workflow_job(job: Job) -> WorkflowJob:
         name=job.get("name"),
         condition=workflow_condition(job),
         shell=default_shell(job.get("defaults")),
-        steps=FrozenList(workflow_step(step) for step in job.get("steps", ())),
+        steps=FrozenList.of(
+            workflow_step(step) for step in job.get("steps", ())
+        ),
     )
 
 
@@ -457,8 +459,10 @@ def workflow(file: StepFile) -> Workflow:
         events=trigger_events(file.get("on", ())),
         shell=default_shell(file.get("defaults")),
         using=runs.get("using"),
-        steps=FrozenList(workflow_step(step) for step in runs.get("steps", ())),
-        jobs=FrozenOrderedDict(
+        steps=FrozenList.of(
+            workflow_step(step) for step in runs.get("steps", ())
+        ),
+        jobs=FrozenOrderedDict.of_pairs(
             (name, workflow_job(job))
             for name, job in file.get(
                 "jobs",

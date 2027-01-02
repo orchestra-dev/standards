@@ -58,7 +58,7 @@ pub const TYPED: Frames = row_checked(FIRST);
 const fn row_checked(delay: Frames) -> Frames { delay }
 """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line
         for rule, line in sites(compiler_verdict(tmp_path))
         if rule == "constant-fallback"
@@ -108,7 +108,7 @@ impl Finish {
 }
 """,
     )
-    check_review(tmp_path, rule="model-transition", lines=FrozenList((6,)))
+    check_review(tmp_path, rule="model-transition", lines=FrozenList(6))
 
 
 def test_cycle_search_tracks_the_iterator_and_bound(tmp_path: Path) -> None:
@@ -146,5 +146,5 @@ impl Source {
     check_review(
         tmp_path,
         rule="model-cycle-search",
-        lines=FrozenList((2, 4, 5, 9, 10, 11, 12, 13)),
+        lines=FrozenList(2, 4, 5, 9, 10, 11, 12, 13),
     )

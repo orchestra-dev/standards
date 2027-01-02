@@ -58,15 +58,14 @@ def test_load_parses_command_checks_in_order() -> None:
     command_check, *_ = loaded.entries
     assert command_check == CommandCheck(
         name="ip-scrub",
-        command=FrozenList(("tools/scrub.sh", "--check")),
-        paths=FrozenList((
-            PurePosixPath("docs"),
-            PurePosixPath("tools/scrub-ips.py"),
-        )),
+        command=FrozenList("tools/scrub.sh", "--check"),
+        paths=FrozenList(
+            PurePosixPath("docs"), PurePosixPath("tools/scrub-ips.py")
+        ),
     )
     _, command_check, *_ = loaded.entries
     assert command_check.packages == ("proto", "app")
-    assert FrozenList(names(loaded.entries)) == (
+    assert FrozenList.of(names(loaded.entries)) == (
         "ip-scrub",
         "wasm-clippy",
         "browser",
@@ -98,7 +97,7 @@ NO_PLACE: Final = "is no folder or file; fix: name a folder or a file by its rel
 
 @pytest.mark.parametrize(
     ("text", "problem"),
-    FrozenList((
+    FrozenList(
         (
             "[other]\n",
             "unknown table `other`; fix: remove it, or make it a [[check]]",
@@ -140,7 +139,7 @@ NO_PLACE: Final = "is no folder or file; fix: name a folder or a file by its rel
             f'{CHECK}command = ["b"]\ntools = ["NODE", "GHOST"]\n',
             "check 1 names no pinned tool `GHOST`; fix: pin `GHOST` in its tool source, or remove it from `tools`",
         ),
-    )),
+    ),
 )
 def test_load_reports_each_problem(text: str, problem: str) -> None:
     loaded = load(text, "rust", PACKAGES)
@@ -172,7 +171,7 @@ def test_repeated_names_are_reported_and_the_first_kept() -> None:
     assert loaded.problems == (
         "checks.toml: check 2 repeats the name `a`; fix: give each check its own name",
     )
-    assert FrozenList(names(loaded.entries)) == ("a",)
+    assert FrozenList.of(names(loaded.entries)) == ("a",)
     command_check, *_ = loaded.entries
     assert command_check.command == ("first",)
 
@@ -231,7 +230,7 @@ def test_a_command_takes_the_pins_its_arguments_name() -> None:
     assert loaded.problems == ()
     [command_check] = loaded.entries
     pins = pinned(FrozenOrderedDict.of({"DX": "0.7.10", "NODE": "26.13.1"}))
-    assert FrozenList(
+    assert FrozenList.of(
         argv(
             command_check,
             pins=pins,
@@ -284,13 +283,12 @@ def test_a_command_check_reads_the_folders_and_files_it_names() -> None:
     assert (units_of(browser).grain, units_of(scrub).grain) == (
         PerPart(
             scope=PartScope.WHOLE,
-            paths=FrozenList((
-                PurePosixPath("web"),
-                PurePosixPath("crates/app/web"),
-            )),
-            reads=FrozenList((PurePosixPath("shared/schema.json"),)),
+            paths=FrozenList(
+                PurePosixPath("web"), PurePosixPath("crates/app/web")
+            ),
+            reads=FrozenList(PurePosixPath("shared/schema.json")),
         ),
-        PerPart(paths=FrozenList((PurePosixPath("fixtures"),))),
+        PerPart(paths=FrozenList(PurePosixPath("fixtures"))),
     )
 
 
@@ -300,7 +298,7 @@ def test_a_command_check_that_names_nothing_reads_its_whole_part() -> None:
 
 
 def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
-    fixtures = FrozenOrderedDict(
+    fixtures = FrozenOrderedDict.of_pairs(
         (entry.name, entry.reads)
         for part in ("checks", "packages/typescript")
         for entry in load(
@@ -334,7 +332,7 @@ def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
         ("uv.lock", (typescript, workflow)),
     )
     for changed, expected in cases:
-        found = FrozenList(
+        found = FrozenList.of(
             name
             for name in (typescript, workflow)
             if any(

@@ -11,7 +11,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok
 lazy from std.collections import OrderedSet
 
@@ -53,7 +53,7 @@ EMPTY_BLOB: Final = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 
 
 def shebangs(found: str) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         PurePosixPath(path)
         for path, _, line in (
             record.rpartition("\0") for record in found.split("\0#!/\n")
@@ -68,7 +68,7 @@ def oracle() -> GitEvidence:
 
 
 def test_snapshot_recordings_require_a_git_version(oracle: GitEvidence) -> None:
-    empty = replace(oracle, version=" ")
+    empty = amend(oracle, to(GitEvidence, version=" "))
     codec = Json(GitEvidence)
     text = ok(codec.render(empty))
     assert isinstance(codec.parse(text), Err)
@@ -126,7 +126,7 @@ def assert_agrees_with_git(
     assert taken.tree == expected.tree
     assert records(taken.worktree) == expected.worktree.encode("latin-1")
     ignored = names(expected.ignored.encode())
-    assert FrozenList(ignored_in_project(taken)) == FrozenList(ignored)
+    assert FrozenList.of(ignored_in_project(taken)) == FrozenList.of(ignored)
     assert records(taken.index) == expected.index.encode("latin-1")
     assert ok(scripts(top, among=taken.index)) == shebangs(expected.scripts)
     assert ok(scripts(top, among=taken.worktree)) == shebangs(
@@ -149,8 +149,8 @@ def test_a_dirty_worktree_gives_the_listing_and_tree_git_gives(
 
 def test_the_snapshot_holds_what_the_fixture_did(root: Path) -> None:
     taken = taken_in(root / "project")
-    tracked = FrozenOrderedSet(paths(taken.index))
-    present = FrozenOrderedSet(paths(taken.worktree))
+    tracked = FrozenOrderedSet.of(paths(taken.index))
+    present = FrozenOrderedSet.of(paths(taken.worktree))
     assert "deleted.txt" in tracked
     assert "deleted.txt" not in present
     assert at(taken.index, PurePosixPath("mode.sh")).mode == "100644"
@@ -162,7 +162,7 @@ def test_the_snapshot_holds_what_the_fixture_did(root: Path) -> None:
         assert absent not in present
     assert taken.ignored == ("build/tracked.o", "project/debug.log")
     entries = project(taken)
-    assert FrozenList(paths(entries)) == (
+    assert FrozenList.of(paths(entries)) == (
         "debug.log",
         "naïve.txt",
         "new.py",
@@ -174,25 +174,24 @@ def test_the_snapshot_holds_what_the_fixture_did(root: Path) -> None:
 
 def test_scripts_are_the_files_that_start_with_a_shebang(root: Path) -> None:
     taken = taken_in(root)
-    assert ok(scripts(taken.root, among=taken.index)) == FrozenOrderedSet((
+    assert ok(scripts(taken.root, among=taken.index)) == FrozenOrderedSet(
         PurePosixPath("mode.sh"),
         PurePosixPath("plain"),
         PurePosixPath("run.sh"),
-    ))
-    assert ok(scripts(taken.root, among=taken.worktree)) == FrozenOrderedSet((
+    )
+    assert ok(scripts(taken.root, among=taken.worktree)) == FrozenOrderedSet(
         PurePosixPath("fresh/deep/script"),
         PurePosixPath("mode.sh"),
         PurePosixPath("plain"),
         PurePosixPath("project/tool"),
         PurePosixPath("run.sh"),
-    ))
-    plain = FrozenList(
+    )
+    plain = FrozenList.of(
         entry for entry in taken.worktree if entry.mode == "100644"
     )
-    assert ok(scripts(taken.root, among=plain)) == FrozenOrderedSet((
-        PurePosixPath("plain"),
-        PurePosixPath("project/tool"),
-    ))
+    assert ok(scripts(taken.root, among=plain)) == FrozenOrderedSet(
+        PurePosixPath("plain"), PurePosixPath("project/tool")
+    )
 
 
 def test_the_real_index_and_the_worktree_are_left_alone(root: Path) -> None:
@@ -247,7 +246,7 @@ def test_an_unmerged_path_keeps_its_three_sides_in_the_index(
     taken = assert_agrees_with_git(
         oracle.comparison("conflict"), conflict(root)
     )
-    sides = FrozenList(
+    sides = FrozenList.of(
         entry.stage
         for entry in taken.index
         if entry.path == PurePosixPath("kept.txt")
@@ -280,10 +279,10 @@ def test_an_untracked_repository_is_staged_as_a_link_to_its_commit(
         oracle.comparison("repositories"), repositories(root)
     )
     head = head_of(root / "vendor/inner")
-    links = FrozenList(
+    links = FrozenList.of(
         entry for entry in taken.worktree if entry.mode == "160000"
     )
-    assert FrozenList(paths(links)) == ("trees/agent", "vendor/inner")
+    assert FrozenList.of(paths(links)) == ("trees/agent", "vendor/inner")
     assert at(links, PurePosixPath("vendor/inner")).blob == head
 
 
@@ -295,7 +294,7 @@ def test_a_folder_whose_git_entry_is_no_repository_is_staged_as_files(
         oracle.comparison("invalid"), invalid_git_entries(root)
     )
     head = head_of(root / "hollow/inner")
-    present = FrozenOrderedSet(paths(taken.worktree))
+    present = FrozenOrderedSet.of(paths(taken.worktree))
     for path in (
         PurePosixPath("moved/tool"),
         PurePosixPath("moved/deep/kept.txt"),
@@ -361,7 +360,7 @@ def test_a_folder_with_no_files_has_the_empty_tree(
 ) -> None:
     taken = taken_in(root / "empty")
     assert taken.prefix == "empty/"
-    assert FrozenList(project(taken)) == ()
+    assert FrozenList.of(project(taken)) == ()
     assert taken.tree == oracle.empty_tree
 
 
@@ -370,7 +369,7 @@ def test_project_entries_are_the_project_s_worktree_entries_or_none() -> None:
     outside = Entry(
         path=PurePosixPath("app-old/b.py"), mode="100644", blob="blob"
     )
-    worktree = FrozenList((inside, outside))
+    worktree = FrozenList(inside, outside)
     taken = Snapshot(
         root=Path("/work"),
         prefix="app/",
@@ -392,8 +391,10 @@ def test_tracked_keeps_the_worktree_entries_the_index_holds() -> None:
         root=Path("/work"),
         prefix="",
         tree="tree",
-        index=FrozenList((replace(kept, blob="staged"),)),
-        worktree=FrozenList((kept, loose)),
+        index=FrozenList(amend(kept, to(Entry, blob="staged"))),
+        worktree=FrozenList(kept, loose),
         ignored=FrozenList(),
     )
-    assert tracked(taken) == replace(taken, worktree=FrozenList((kept,)))
+    assert tracked(taken) == amend(
+        taken, to(Snapshot, worktree=FrozenList(kept))
+    )

@@ -15,7 +15,7 @@ from standards_python.rules.symbol_rules import run
 
 @pytest.mark.parametrize(
     ("binding", "lines"),
-    FrozenList((
+    FrozenList(
         ("held: Queue[Result[A, E]] = Queue(maxsize=1)", (5,)),
         ("held: asyncio.Queue[int] = Queue(maxsize=1)", (5,)),
         ("held: Queue[int] = asyncio.Queue(maxsize=1)", (5,)),
@@ -23,7 +23,7 @@ from standards_python.rules.symbol_rules import run
         ("held: Queue[Result[A, E]] = queue_factory(maxsize=1)", ()),
         ("held: Queue = Queue(maxsize=1)", ()),
         ("class State:\n    held: Queue[Result[A, E]] = Queue(maxsize=1)", ()),
-    )),
+    ),
 )
 def test_type_arguments_belong_on_the_matching_class_call(
     binding: str,
@@ -39,7 +39,8 @@ def test_type_arguments_belong_on_the_matching_class_call(
     tree = parse(text)
     kinds = symbol_kinds(tree, file=Path("m.py"), root=Path())
     assert (
-        FrozenList(item.line for item in findings(tree, kinds=kinds)) == lines
+        FrozenList.of(item.line for item in findings(tree, kinds=kinds))
+        == lines
     )
 
 
@@ -51,7 +52,7 @@ def test_shadowed_class_name_does_not_specialise_the_call() -> None:
     )
     tree = parse(text)
     kinds = symbol_kinds(tree, file=Path("m.py"), root=Path())
-    assert FrozenList(findings(tree, kinds=kinds)) == ()
+    assert FrozenList.of(findings(tree, kinds=kinds)) == ()
 
 
 def test_the_named_rule_exception_covers_specialising_a_call() -> None:

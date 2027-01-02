@@ -72,7 +72,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record, replace, stateful
+from std.record import amend, record, stateful, to
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
@@ -83,6 +83,7 @@ lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
 
 from checks.base import values
+from checks.base.values import Verdict
 from checks.plan import declaration
 from checks.plan.units import (
     AncestorConfig,
@@ -113,7 +114,7 @@ lazy from checks.plan.units import (
     Wanted,
 )
 
-MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
+MOUNTED: Final = RepoPath(parts=FrozenList(DEPENDENCIES))
 WHOLE_FILE: Final = ""
 
 
@@ -229,10 +230,10 @@ def outcome_environment(
     scoped = (OUTCOME_SCOPE, OUTCOME_REVISION)
     if not any(name in environment or name in environ for name in scoped):
         return FrozenOrderedDict.of(environ)
-    inherited = FrozenOrderedDict(
+    inherited = FrozenOrderedDict.of_pairs(
         (name, value) for name, value in environ.items() if name not in scoped
     )
-    settings = FrozenOrderedDict(
+    settings = FrozenOrderedDict.of_pairs(
         (name, value)
         for name in scoped
         if (value := environment.get(name)) is not None
@@ -366,12 +367,12 @@ def shipped_entry(path: Path, *, shipped: Shipped, keys: Keys) -> ShippedEntry:
         return ShippedEntry(
             name=name,
             kind="file",
-            files=FrozenList((ShippedFile(name="", identity=identity),)),
+            files=FrozenList(ShippedFile(name="", identity=identity)),
         )
     return ShippedEntry(
         name=name,
         kind="directory",
-        files=FrozenList(
+        files=FrozenList.of(
             ShippedFile(
                 name=file.relative_to(path).as_posix(),
                 identity=shipped_file(file, root=shipped.root, keys=keys),
@@ -386,7 +387,7 @@ def shipped_version(checking: Checking, *, keys: Keys) -> str:
     shipped = checking.shipped
     if shipped is None or not shipped.paths:
         return checking.version
-    entries = FrozenList(
+    entries = FrozenList.of(
         shipped_entry(path.resolve(), shipped=shipped, keys=keys)
         for path in shipped.paths
     )
@@ -424,7 +425,7 @@ def repository_under(directory: Directory, *, tree: FileTree) -> Selection:
 def folders_up(part: Part) -> Iterator[RepoPath]:
     parts = part.path.parts
     yield from (
-        RepoPath(parts=FrozenList(parts[:level]))
+        RepoPath(parts=FrozenList.of(parts[:level]))
         for level in range(len(parts), -1, -1)
     )
 
@@ -513,12 +514,12 @@ def rules_of(
     tool = RuleTool(id=RuleId(checking.units.tool or checking.check))
     match checking.standards_source:
         case ExternalStandards():
-            return FrozenList((tool,))
+            return FrozenList(tool)
         case _ if not checking.checkers:
-            return FrozenList((tool,))
+            return FrozenList(tool)
         case _:
             pass
-    found = FrozenList(
+    found = FrozenList.of(
         (
             checker,
             keys.codebase.symbol(
@@ -533,11 +534,11 @@ def rules_of(
             check=checking.check,
             name=f"{missing.module}.{missing.qualname}",
         )
-    adapters = FrozenList(
+    adapters = FrozenList.of(
         RuleCode(symbol=symbol) for _, symbol in found if symbol is not None
     )
     return (
-        FrozenList((tool, *adapters))
+        FrozenList(tool, *adapters)
         if checking.units.tool is not None
         else adapters
     )
@@ -551,18 +552,18 @@ def check_of(
     part: Part,
 ) -> Check | Unknown:
     units = checking.units
-    config = FrozenList((
+    config = FrozenList(
         *units.config,
         *(completed(units.found()) if units.found is not None else ()),
-    ))
+    )
     tool = Tool(
         name=ToolName(units.tool or checking.check),
         version=Version(shipped_version(checking, keys=keys)),
         configs=units.configs,
         scans=units.scans,
     )
-    settings = FrozenList(settings_of(config, part=part, tree=keys.tree))
-    arguments = FrozenList((
+    settings = FrozenList.of(settings_of(config, part=part, tree=keys.tree))
+    arguments = FrozenList(
         checking.check,
         *checking.arguments,
         *(
@@ -576,7 +577,7 @@ def check_of(
             if checking.test_inputs is not None
             else ()
         ),
-    ))
+    )
     execution = (
         TRACKED_PROCESS
         if checking.execution is None and units.tool == "pytest"
@@ -586,10 +587,9 @@ def check_of(
         case Unknown() as unknown:
             return unknown
         case rules:
-            entries = FrozenList((
-                *rules,
-                *supporting_files(units, keys=keys, part=part),
-            ))
+            entries = FrozenList(
+                *rules, *supporting_files(units, keys=keys, part=part)
+            )
     match entries:
         case [single]:
             rule = single
@@ -645,7 +645,7 @@ def supporting_files(
     keys: Keys,
     part: Part,
 ) -> Iterator[RuleFile]:
-    dependencies = FrozenOrderedSet(
+    dependencies = FrozenOrderedSet.of(
         item
         for path in units.support
         if (file := tracked(keys.tree, path=within(part, path=path)))
@@ -670,10 +670,10 @@ def importing_tests(
             )
         case _:
             return FrozenOrderedDict()
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             path,
-            FrozenOrderedSet(
+            FrozenOrderedSet.of(
                 Unit(
                     check=tested, subject=NamedTest(file=test, name=WHOLE_FILE)
                 )
@@ -747,7 +747,7 @@ def ruled(
 ) -> verification.FileScan | Unknown | Unavailable:
     keys = growing.keys
     declared = grain.rules()
-    definitions = FrozenOrderedDict(
+    definitions = FrozenOrderedDict.of_pairs(
         (name, rule_of(name, path=Path(path), keys=keys, root=growing.root))
         for name, path in declared.items()
     )
@@ -764,10 +764,10 @@ def ruled(
             return verification.FileScan(
                 units=verification.ScanUnits.FILE,
                 check=check,
-                files=FrozenOrderedSet(
+                files=FrozenOrderedSet.of(
                     files_of(grain, checking=checking, growing=growing)
                 ),
-                rules=FrozenOrderedDict(
+                rules=FrozenOrderedDict.of_pairs(
                     (
                         RuleId(name),
                         verification.RuleSelection(
@@ -800,7 +800,7 @@ def command_inputs(
     grain: PerPart,
     growing: Growing,
 ) -> Included | Unnamed:
-    selected = FrozenList(
+    selected = FrozenList.of(
         named_in(growing.keys.tree, base=at, path=path)
         or Unnamed(check=checking.check, path=path, base=base)
         for paths, at, base in (
@@ -814,7 +814,7 @@ def command_inputs(
     ):
         return missing
     return Included(
-        paths=FrozenOrderedSet(
+        paths=FrozenOrderedSet.of(
             each for each in selected if isinstance(each, RepoPath)
         )
     )
@@ -930,7 +930,7 @@ def requested(
                 case Unknown() as absent:
                     return absent
                 case targets:
-                    return FrozenList(targets)
+                    return FrozenList.of(targets)
         case _:
             reach = reach_of(grain, checking=checking, growing=growing)
     match reach:
@@ -943,7 +943,7 @@ def requested(
             return unknown
         case check:
             files = files_of(grain, checking=checking, growing=growing)
-            return FrozenList(
+            return FrozenList.of(
                 verification.Target(
                     scope=named(subject),
                     unit=Unit(
@@ -969,14 +969,14 @@ def subject_check(
 ) -> Check:
     match subject:
         case InFile(file=file) if units.file_config:
-            inputs = FrozenList(
+            inputs = FrozenList.of(
                 settings_of(
                     units.file_config,
                     part=Part(path=file.path.parent),
                     tree=tree,
                 )
             )
-            return replace(check, config=check.config + inputs)
+            return amend(check, to(Check, config=check.config + inputs))
         case _:
             return check
 
@@ -990,7 +990,7 @@ class Batch:
 
 def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
     grain = checking.units.grain
-    files = FrozenList(files_of(grain, checking=checking, growing=growing))
+    files = FrozenList.of(files_of(grain, checking=checking, growing=growing))
     match grain:
         case PerPart() | ProjectedPart():
             scope = named(whole_of(grain, part=growing.part))
@@ -1029,19 +1029,21 @@ class Requests:
 
 
 def requests(checkings: Iterable[Checking], *, growing: Growing) -> Requests:
-    declarations = FrozenList(checkings)
-    found = FrozenOrderedDict(
+    declarations = FrozenList.of(checkings)
+    found = FrozenOrderedDict.of_pairs(
         (checking.check, requested(checking, growing=growing))
         for checking in declarations
     )
-    known = FrozenOrderedDict[str, verification.Request](
-        (check, request)
-        for check, request in found.items()
-        if isinstance(request, FrozenList | verification.FileScan)
+    known: FrozenOrderedDict[str, verification.Request] = (
+        FrozenOrderedDict.of_pairs(
+            (check, request)
+            for check, request in found.items()
+            if isinstance(request, FrozenList | verification.FileScan)
+        )
     )
     return Requests(
         known=known,
-        unknown=FrozenList((
+        unknown=FrozenList(
             *(
                 each.line()
                 for each in found.values()
@@ -1053,7 +1055,7 @@ def requests(checkings: Iterable[Checking], *, growing: Growing) -> Requests:
                 if known.get(checking.check) == ()
                 and (error := empty_plan(checking, growing=growing)) is not None
             ),
-        )),
+        ),
     )
 
 
@@ -1064,7 +1066,7 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
     )
     return Batch(
         plan=plan,
-        unknown=selected.unknown + FrozenList(map(refused, plan.refusals)),
+        unknown=selected.unknown + FrozenList.of(map(refused, plan.refusals)),
     )
 
 
@@ -1117,7 +1119,7 @@ def owner_at(
         case Untracked():
             return FrozenList()
         case symbol:
-            return FrozenList((str(symbol.id),))
+            return FrozenList(str(symbol.id))
 
 
 @final
@@ -1163,11 +1165,11 @@ def placed(
     verdict = ran.verdict
     if verdict.owned:
         return FrozenOrderedDict.of(verdict.owned)
-    own = FrozenOrderedSet(place_of(each) for each in ran.ran)
-    found = FrozenList(
+    own = FrozenOrderedSet.of(place_of(each) for each in ran.ran)
+    found = FrozenList.of(
         (
             finding,
-            FrozenList(
+            FrozenList.of(
                 place
                 for place in places(finding, ran=ran, keys=keys, part=part)
                 if place in own
@@ -1183,9 +1185,9 @@ def by_place(
 ) -> OrderedMapping[str, FrozenList[values.Finding]] | None:
     if any(not where for _, where in found):
         return None
-    return FrozenOrderedDict(
-        (place, FrozenList(each for each, where in found if place in where))
-        for place in FrozenOrderedSet(
+    return FrozenOrderedDict.of_pairs(
+        (place, FrozenList.of(each for each, where in found if place in where))
+        for place in FrozenOrderedSet.of(
             place for _, where in found for place in where
         )
     )
@@ -1203,24 +1205,29 @@ def charged(
     found: OrderedMapping[str, FrozenList[values.Finding]],
 ) -> values.Verdict:
     verdict = ran.verdict
-    return replace(
+    return amend(
         verdict,
-        owned=FrozenOrderedDict.of(found),
-        passed=FrozenOrderedSet((
-            *verdict.passed,
-            *(
-                place
-                for each in ran.ran
-                if (place := place_of(each)) not in found
+        to(
+            Verdict,
+            owned=FrozenOrderedDict.of(found),
+            passed=FrozenOrderedSet(
+                *verdict.passed,
+                *(
+                    place
+                    for each in ran.ran
+                    if (place := place_of(each)) not in found
+                ),
             ),
-        )),
+        ),
     )
 
 
 def spread(ran: Observing, *, failed: values.Failed) -> values.Verdict:
     match failed:
         case values.Failed(reason=None):
-            return replace(ran.verdict, status=values.Failed(reason=UNPLACED))
+            return amend(
+                ran.verdict, to(Verdict, status=values.Failed(reason=UNPLACED))
+            )
         case _:
             return ran.verdict
 
@@ -1249,9 +1256,9 @@ def outcome_of(
 ) -> Outcome | None:
     if any(each.path is None for each in findings):
         return None
-    match FrozenList(stored(each, part=part) for each in findings):
+    match FrozenList.of(stored(each, part=part) for each in findings):
         case [first, *rest]:
-            return Failed(first=first, rest=FrozenList(rest))
+            return Failed(first=first, rest=FrozenList.of(rest))
         case _:
             return Passed()
 
@@ -1261,7 +1268,7 @@ def observed(
     *,
     part: Part,
 ) -> OrderedMapping[ScopeName, Outcome | None]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (each.scope, outcome_for(ran.verdict, place=place_of(each), part=part))
         for each in ran.ran
     )
@@ -1316,7 +1323,7 @@ def test_scopes(
     *,
     part: Part,
 ) -> OrderedMapping[str, ScopeName]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (found, each.scope)
         for each in keyed
         if (found := test_id(each.unit.subject, part=part)) is not None
@@ -1328,7 +1335,7 @@ def file_ids(
     *,
     part: Part,
 ) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         file for item in keyed for file in selected_files(item, part=part)
     )
 
@@ -1349,7 +1356,7 @@ def definition_of(
             return declaration.Definition(
                 scope=named(subject),
                 path=PurePosixPath(relative_to(part, path=held.id.path)),
-                name=FrozenList(held.id.qualname.parts),
+                name=FrozenList.of(held.id.qualname.parts),
                 first=held.span.start.line,
                 last=held.span.end.line,
             )

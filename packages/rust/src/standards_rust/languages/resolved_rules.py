@@ -16,6 +16,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.plan.units import Units
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -26,7 +27,7 @@ from std.collections import (
 )
 from std.consumers import grouped
 from std.effect import Scope, Steps, do
-from std.record import replace
+from std.record import amend, to
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -48,12 +49,14 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 from standards_rust.rules.sources import RUST_CODE
 
 NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
-BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
+BOOLEAN_SYNTAX: Final = FrozenOrderedSet("bool-position")
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 SPAN_PROOF: Final = FrozenOrderedDict.of({
     "bool-bound": "predicate-use",
     "bool-literal": "api-boolean",
-}) | FrozenOrderedDict((rule, proof) for proof, rule in SOURCE_PROOFS.items())
+}) | FrozenOrderedDict.of_pairs(
+    (rule, proof) for proof, rule in SOURCE_PROOFS.items()
+)
 EXACT_PROOF: Final = FrozenOrderedDict.of({
     "field-position": "external-position",
     "name-words": "product-name",
@@ -94,11 +97,11 @@ def duplicates(
 ) -> bool:
     match diagnostic.rule:
         case "serde-bool-codec":
-            rules = FrozenOrderedSet((BOOL_CODEC,))
+            rules = FrozenOrderedSet(BOOL_CODEC)
         case "bool-storage":
             rules = BOOLEAN_SYNTAX
         case "discarded-result-error":
-            rules = FrozenOrderedSet((PARSE_FALLBACK,))
+            rules = FrozenOrderedSet(PARSE_FALLBACK)
         case _:
             return False
     return any(
@@ -156,7 +159,7 @@ def kept_syntax(
     ):
         return False
     if proof := EXACT_PROOF.get(match.rule):
-        at_point = FrozenOrderedSet(
+        at_point = FrozenOrderedSet.of(
             row.rule
             for row in diagnostics
             if row.site.path == path
@@ -206,8 +209,8 @@ def adjusted(
     def source(row: Diagnostic) -> PurePosixPath:
         return row.site.path
 
-    syntax = FrozenList((*matches, *codecs))
-    private_fields = FrozenOrderedSet(
+    syntax = FrozenList(*matches, *codecs)
+    private_fields = FrozenOrderedSet.of(
         (row.path, point(row))
         for row in syntax
         if row.rule == "pub-field-private-struct"
@@ -217,26 +220,26 @@ def adjusted(
     )
     by_source = diagnostics ^ grouped(by=source)
     no_diagnostics = FrozenList[Diagnostic]()
-    allowed = FrozenOrderedSet(
+    allowed = FrozenOrderedSet.of(
         (site.path, (site.line, site.byte_column))
         for report in reports
         for site in report.allowed_macros
     )
-    known = allowed | FrozenOrderedSet(
+    known = allowed | FrozenOrderedSet.of(
         (row.site.path, (row.site.line, row.site.byte_column))
         for row in diagnostics
         if row.rule == MACRO
     )
-    compiled = FrozenOrderedSet(
+    compiled = FrozenOrderedSet.of(
         path for report in reports for path in report.files
     )
-    policy = FrozenList(
+    policy = FrozenList.of(
         row
         for row in diagnostics
         if row.rule in RULES
         and not duplicates(row, matches=syntax, project=project)
     )
-    return FrozenList((
+    return FrozenList(
         *(
             row
             for row in syntax
@@ -264,7 +267,7 @@ def adjusted(
                 not in private_fields
             )
         ),
-    ))
+    )
 
 
 def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
@@ -272,12 +275,12 @@ def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
         text="the compiler provided no resolved analysis"
     )
     if (scan := reason_of(syntax.status)) is None:
-        return replace(syntax, status=Failed(reason=compiler))
+        return amend(syntax, to(Verdict, status=Failed(reason=compiler)))
     combined = Reason(
         text=f"{compiler.text}\n{scan.text}",
         fix="\n".join(fix for fix in (compiler.fix, scan.fix) if fix) or None,
     )
-    return replace(syntax, status=Failed(reason=combined))
+    return amend(syntax, to(Verdict, status=Failed(reason=combined)))
 
 
 @do
@@ -339,22 +342,28 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
 
 
 def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
-    units = replace(
+    units = amend(
         CRATES,
-        grain=resolved_inputs.workspace(context),
-        config=FrozenList((*CRATES.config, *check.units.config)),
-        configs=CRATES.configs | check.units.configs,
+        to(
+            Units,
+            grain=resolved_inputs.workspace(context),
+            config=FrozenList(*CRATES.config, *check.units.config),
+            configs=CRATES.configs | check.units.configs,
+        ),
     )
-    return replace(
+    return amend(
         check,
-        run=Whole(run=partial(enforced, scans=scans)),
-        checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
-        units=units,
-        options=CheckOptions(toolchain=Toolchain.PINNED),
-        shipped=check.shipped
-        + resolved.source_paths()
-        + FrozenList((
-            str(Path(__file__).absolute()),
-            str(Path(resolved_inputs.__file__).absolute()),
-        )),
+        to(
+            Check,
+            run=Whole(run=partial(enforced, scans=scans)),
+            checkers=FrozenList(*check.checkers, *checkers_of(enforced)),
+            units=units,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
+            shipped=check.shipped
+            + resolved.source_paths()
+            + FrozenList(
+                str(Path(__file__).absolute()),
+                str(Path(resolved_inputs.__file__).absolute()),
+            ),
+        ),
     )

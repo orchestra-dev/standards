@@ -28,7 +28,7 @@ class Store:
 
 @pytest.mark.parametrize(
     ("body", "count"),
-    FrozenList((
+    FrozenList(
         (
             (
                 "def lookup(index: Imports, path: str, name: str):\n"
@@ -132,12 +132,12 @@ class Store:
             ),
             1,
         ),
-    )),
+    ),
 )
 def test_decoded_index_and_raw_payloads(body: str, count: int) -> None:
     tree = parse(f"{INDEX}\n{body}")
     kinds = indexed(tree, PurePosixPath("probe.py"), root=Path.cwd())
-    found = FrozenList(findings(tree, kinds=kinds))
+    found = FrozenList.of(findings(tree, kinds=kinds))
     assert len(found) == count
     assert all(
         item.scope == "chained-dict-get" and "decode" in item.message
@@ -154,4 +154,4 @@ def lookup(store: Store, path: str, name: str):
     return store.index.get(path, EMPTY).get(name, NONE)
 """)
     kinds = indexed(tree, PurePosixPath("probe.py"), root=tmp_path)
-    assert FrozenList(findings(tree, kinds=kinds)) == ()
+    assert FrozenList.of(findings(tree, kinds=kinds)) == ()

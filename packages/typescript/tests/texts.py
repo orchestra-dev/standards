@@ -42,7 +42,7 @@ def refusal[T](found: Result[T, Malformed]) -> str:
 def layer_maps(
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), Json(FrozenList[Mapped]).parse(text))
         for path, text in texts.items()
     )
@@ -56,17 +56,17 @@ def mutation_exclusions(
 
 def oxlint_read(texts: OrderedMapping[str, str]) -> OxlintRead:
     declared = manifests(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (path, text)
             for path, text in texts.items()
             if path.endswith("package.json")
         ),
     )
     return OxlintRead(
-        texts=FrozenOrderedDict(
+        texts=FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text) for path, text in texts.items()
         ),
-        manifests=FrozenOrderedDict(declared.items()),
+        manifests=FrozenOrderedDict.of_pairs(declared.items()),
     )
 
 
@@ -109,7 +109,7 @@ def knip_run(
     texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
-    found = FrozenOrderedDict(
+    found = FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
     records = schemas.staged(DECODERS, want=partial(wanted, found))
@@ -124,7 +124,7 @@ def knip_run(
 def audit(report: str, scope: str) -> Audit:
     return Audit(
         report=typescript.read_lint_report(report),
-        scope=FrozenOrderedSet(typescript.listed_paths(scope)),
+        scope=FrozenOrderedSet.of(typescript.listed_paths(scope)),
     )
 
 
@@ -132,7 +132,7 @@ def stale_knip(
     reports: Iterable[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
-    decoded = FrozenList(map(typescript.decoded_knip, reports))
+    decoded = FrozenList.of(map(typescript.decoded_knip, reports))
     return staleness.knip(
         decoded,
         exceptions=exceptions,

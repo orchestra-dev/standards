@@ -21,11 +21,11 @@ class FileKind(Enum):
 
 @pytest.mark.parametrize(
     ("file", "kind"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("a.py"), FileKind.SOURCE),
         (PurePosixPath("a.pyw"), FileKind.SOURCE),
         (PurePosixPath("a.pyi"), FileKind.OTHER),
-    )),
+    ),
 )
 def test_is_source(file: PurePosixPath, *, kind: FileKind) -> None:
     assert is_source(PYTHON, file=file) is (kind is FileKind.SOURCE)

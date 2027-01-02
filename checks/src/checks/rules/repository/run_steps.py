@@ -15,14 +15,14 @@ RULE: Final = "workflows/run"
 COMPOSITE: Final = "composite"
 SHELL: Final = "bash"
 EXPRESSION: Final = "${{"
-REDIRECTS: Final = FrozenOrderedSet((">", ">>"))
+REDIRECTS: Final = FrozenOrderedSet(">", ">>")
 OPERATOR: Final = re.compile(r"[();<>|&]+")
 SINGLE: Final = r"'[^']*'"
 DOUBLE: Final = r'"(?:\\.|[^"\\])*"'
 WORD: Final = rf"""(?:{SINGLE}|{DOUBLE}|\\.|[^\s();<>|&'"\\])+"""
 TOKEN: Final = re.compile(rf"""[();<>|&]+|{WORD}|['"]""")
-QUOTES: Final = FrozenOrderedSet(("'", '"'))
-KEYWORDS: Final = FrozenOrderedSet((
+QUOTES: Final = FrozenOrderedSet("'", '"')
+KEYWORDS: Final = FrozenOrderedSet(
     "if",
     "for",
     "while",
@@ -35,7 +35,7 @@ KEYWORDS: Final = FrozenOrderedSet((
     "eval",
     "source",
     ".",
-))
+)
 ASSIGNMENT: Final = re.compile(r"[A-Za-z_]\w*\+?=")
 SUBSTITUTION: Final = re.compile(r"`|\$\(")
 OPERATED: Final = re.compile(r"\$\{(?!\{|\w+\})")
@@ -43,7 +43,7 @@ SHELLS: Final = "bash|sh|zsh|dash|ksh|pwsh"
 INTERPRETER: Final = re.compile(
     rf"(?:python|pypy|node|deno|bun|perl|ruby|php|{SHELLS})[\d.]*",
 )
-CODE_FLAGS: Final = FrozenOrderedSet(("-c", "-e", "-p", "--eval", "--print"))
+CODE_FLAGS: Final = FrozenOrderedSet("-c", "-e", "-p", "--eval", "--print")
 FIX: Final = (
     "fix: run one command a line with plain arguments, and move any logic"
     " into a Python script or command of the project that the step runs"
@@ -106,19 +106,19 @@ def steps_of(
 
 
 def job_steps(name: str, *, job: WorkflowJob) -> FrozenList[Located]:
-    return FrozenList((
+    return FrozenList(
         Located(
             place=f"the defaults of job `{name}`",
             run=None,
             shell=job.shell,
         ),
         *steps_of(f"job `{name}` ", steps=job.steps),
-    ))
+    )
 
 
 def located(file: Workflow) -> FrozenList[Located]:
     steps = file.steps if file.using == COMPOSITE else ()
-    return FrozenList((
+    return FrozenList(
         Located(place="the defaults", run=None, shell=file.shell),
         *steps_of("", steps=steps),
         *(
@@ -126,7 +126,7 @@ def located(file: Workflow) -> FrozenList[Located]:
             for name, job in file.jobs.items()
             for found in job_steps(name, job=job)
         ),
-    ))
+    )
 
 
 def words(line: str) -> FrozenList[str]:
@@ -135,7 +135,7 @@ def words(line: str) -> FrozenList[str]:
     def uncommented(token: str) -> bool:
         return not token.startswith("#")
 
-    return FrozenList(takewhile(uncommented, found))
+    return FrozenList.of(takewhile(uncommented, found))
 
 
 def operators(tokens: Iterable[str]) -> Iterator[str]:
@@ -151,14 +151,16 @@ def openings(tokens: OrderedSequence[str]) -> FrozenList[str]:
         return FrozenList()
     first = next(iter(tokens))
     if first in KEYWORDS:
-        return FrozenList((f"`{first}`",))
+        return FrozenList(f"`{first}`")
     if ASSIGNMENT.match(first):
-        return FrozenList(("a variable assignment",))
+        return FrozenList("a variable assignment")
     return FrozenList()
 
 
 def expansions(tokens: Iterable[str]) -> Iterator[str]:
-    double = FrozenList(token for token in tokens if not token.startswith("'"))
+    double = FrozenList.of(
+        token for token in tokens if not token.startswith("'")
+    )
     return (
         name
         for name, found in (
@@ -176,8 +178,8 @@ def expansions(tokens: Iterable[str]) -> Iterator[str]:
 
 
 def inline_code(tokens: OrderedSequence[str]) -> FrozenList[str]:
-    names = FrozenList(PurePosixPath(token).name for token in tokens)
-    return FrozenList(
+    names = FrozenList.of(PurePosixPath(token).name for token in tokens)
+    return FrozenList.of(
         f"inline `{name} {flag}` code"
         for position, name in enumerate(names)
         if INTERPRETER.fullmatch(name)
@@ -188,30 +190,30 @@ def inline_code(tokens: OrderedSequence[str]) -> FrozenList[str]:
 
 def line_faults(line: str) -> FrozenList[str]:
     tokens = words(line)
-    if QUOTES & FrozenOrderedSet(tokens):
-        return FrozenList(("an unclosed quote",))
-    return FrozenList((
+    if QUOTES & FrozenOrderedSet.of(tokens):
+        return FrozenList("an unclosed quote")
+    return FrozenList(
         *openings(tokens),
         *operators(tokens),
         *expansions(tokens),
         *inline_code(tokens),
-    ))
+    )
 
 
 def script_faults(script: str) -> FrozenList[str]:
     expression = ("a `${{ }}` expression",) if EXPRESSION in script else ()
     joined = script.replace("\\\n", "")
-    return FrozenList((
+    return FrozenList(
         *expression,
         *(fault for line in joined.splitlines() for fault in line_faults(line)),
-    ))
+    )
 
 
 def faults(step: Located) -> OrderedSet[str]:
     shell = step.shell
     wrong = (f"`shell: {shell}`",) if shell not in {None, SHELL} else ()
     found = script_faults(step.run) if step.run else ()
-    return FrozenOrderedSet((*wrong, *found))
+    return FrozenOrderedSet(*wrong, *found)
 
 
 def reported(

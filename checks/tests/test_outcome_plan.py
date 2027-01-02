@@ -16,7 +16,7 @@ from standards_testkit.shells import cache_at, committed, shell
 from standards_testkit.worktrees import track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -31,13 +31,14 @@ from checks.plan.declaration import (
     Launches,
     Whole,
 )
+from checks.plan.host import Shell
 from checks.plan.stream import CheckLine
 from checks.plan.units import PerFile, Units
 lazy from checks.plan.package import Loader
 
 TRIM: Final = Check(
     name="trim",
-    run=Command(argv=FrozenList(("unused",))),
+    run=Command(argv=FrozenList("unused")),
     checkers=FrozenList(),
 )
 OMITTED: Final = Check(
@@ -47,7 +48,7 @@ OMITTED: Final = Check(
 )
 LANGUAGES: Final = FrozenOrderedDict.of({
     "python": partial(
-        loadable, FakeLanguage(declared=FrozenList((TRIM, OMITTED)))
+        loadable, FakeLanguage(declared=FrozenList(TRIM, OMITTED))
     ),
 })
 PARTS: Final = """\
@@ -65,7 +66,7 @@ RUN_NOTES: Final = "refs/notes/librarian-runs"
 
 
 def check_lines(output: str) -> OrderedSequence[CheckLine]:
-    return FrozenList(
+    return FrozenList.of(
         decode_json(line, schema=CheckLine)
         for line in output.splitlines()
         if line.startswith('{"language":')
@@ -73,7 +74,7 @@ def check_lines(output: str) -> OrderedSequence[CheckLine]:
 
 
 def summaries(errors: str) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         line
         for line in errors.splitlines()
         if line.startswith("checks outcome-plan: ")
@@ -108,7 +109,7 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
         "unproven",
         "unproven",
     ]
-    keys = FrozenList(
+    keys = FrozenList.of(
         sorted(key for each in lines if (key := each.key) is not None)
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
@@ -116,25 +117,20 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     output = captured.out
     actual = decode_json(output, schema=OutcomePlan)
     assert actual == OutcomePlan(commit=commit, keys=keys, version=1)
-    assert summaries(captured.err) == FrozenList((
+    assert summaries(captured.err) == FrozenList(
         "checks outcome-plan: one: 1 of 1 units reusable",
         "checks outcome-plan: two: 1 of 1 units reusable",
-    ))
+    )
     assert output == plan_json(actual)
     repo = pygit2.Repository(project)
     assert plan_is_attested(repo, actual)
-    empty = replace(actual, keys=FrozenList())
+    empty = amend(actual, to(OutcomePlan, keys=FrozenList()))
     assert not plan_is_attested(repo, empty)
 
 
 @pytest.mark.parametrize(
     "change",
-    FrozenList((
-        "staged",
-        "unstaged",
-        "untracked",
-        "wrong-commit",
-    )),
+    FrozenList("staged", "unstaged", "untracked", "wrong-commit"),
 )
 def test_outcome_plan_refuses_a_different_tree(
     tmp_path: Path,
@@ -177,7 +173,7 @@ def test_outcome_plan_refuses_a_different_tree(
 
 @pytest.mark.parametrize(
     "listing",
-    FrozenList(("h one/a.py", "S one/a.py", "H a.py\ns hidden.py")),
+    FrozenList("h one/a.py", "S one/a.py", "H a.py\ns hidden.py"),
 )
 def test_assume_unchanged_and_skip_worktree_hide_files_from_status(
     listing: str,
@@ -280,7 +276,9 @@ def test_an_unavailable_origin_prevents_an_outcome_plan(
 
 def fixture_checks(*checks: Check) -> OrderedMapping[str, Loader]:
     return FrozenOrderedDict.of({
-        "python": partial(loadable, FakeLanguage(declared=FrozenList(checks))),
+        "python": partial(
+            loadable, FakeLanguage(declared=FrozenList.of(checks))
+        ),
     })
 
 
@@ -346,7 +344,7 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
             "removed.py": "REMOVED = 2\n",
         }),
     )
-    trim = replace(TRIM, units=Units(grain=PerFile()))
+    trim = amend(TRIM, to(Check, units=Units(grain=PerFile())))
     given = shell(
         project,
         profile=controlled("checks.toml"),
@@ -364,7 +362,8 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
     current = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     assert (len(prior.keys), len(current.keys)) == (3, 2)
     assert (
-        len(FrozenOrderedSet(prior.keys) & FrozenOrderedSet(current.keys)) == 1
+        len(FrozenOrderedSet.of(prior.keys) & FrozenOrderedSet.of(current.keys))
+        == 1
     )
 
 
@@ -401,12 +400,15 @@ tools = ["RUFF"]
         environment=GIT,
         profile=controlled("checks.toml"),
     )
-    given = replace(
+    given = amend(
         initial,
-        home=home,
+        to(
+            Shell,
+            home=home,
+        ),
     )
     assert commanded(given, given=("verify",)) == 1
-    before = FrozenOrderedDict(
+    before = FrozenOrderedDict.of_pairs(
         (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)
     )
     lock = files.get("uv.lock", "").replace(
@@ -415,7 +417,7 @@ tools = ["RUFF"]
     )
     write(home, files=FrozenOrderedDict.of({"uv.lock": lock}))
     assert commanded(given, given=("verify",)) == 1
-    after = FrozenOrderedDict(
+    after = FrozenOrderedDict.of_pairs(
         (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)
     )
     assert before.get("imports")
@@ -448,7 +450,7 @@ def test_outcome_plan_says_why_no_unit_can_share_a_pass(
     captured = capsys.readouterr()
     actual = decode_json(captured.out, schema=OutcomePlan)
     assert actual.keys == FrozenList()
-    assert summaries(captured.err) == FrozenList((
+    assert summaries(captured.err) == FrozenList(
         (
             "checks outcome-plan: one: 0 of 1 units reusable;"
             " fresh execution: 1 no execution profile"
@@ -457,7 +459,7 @@ def test_outcome_plan_says_why_no_unit_can_share_a_pass(
             "checks outcome-plan: two: 0 of 1 units reusable;"
             " fresh execution: 1 no execution profile"
         ),
-    ))
+    )
 
 
 def test_outcome_plan_names_the_root_part_with_a_dot(
@@ -479,19 +481,21 @@ def test_outcome_plan_names_the_root_part_with_a_dot(
         environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
-    assert summaries(capsys.readouterr().err) == FrozenList((
+    assert summaries(capsys.readouterr().err) == FrozenList(
         (
             "checks outcome-plan: .: 0 of 1 units reusable;"
             " fresh execution: 1 no execution profile"
         ),
-    ))
+    )
 
 
 RECIPE: Final = "pinned-tools.toml"
 WITH_RECIPE: Final = FrozenOrderedDict.of({
     "python": partial(
         loadable,
-        FakeLanguage(declared=FrozenList((replace(TRIM, recipe=RECIPE),))),
+        FakeLanguage(
+            declared=FrozenList(amend(TRIM, to(Check, recipe=RECIPE)))
+        ),
     ),
 })
 
@@ -523,16 +527,14 @@ def test_a_check_with_a_tracked_recipe_can_share_its_pass(
         }),
     )
     actual = recipe_summaries(project, capsys=capsys, cache=tmp_path / "cache")
-    assert actual == FrozenList((
-        "checks outcome-plan: .: 1 of 1 units reusable",
-    ))
+    assert actual == FrozenList("checks outcome-plan: .: 1 of 1 units reusable")
 
 
 SEALED: Final = FrozenOrderedDict.of({
     "python": partial(
         loadable,
         FakeLanguage(
-            declared=FrozenList((replace(TRIM, launches=Launches.NONE),))
+            declared=FrozenList(amend(TRIM, to(Check, launches=Launches.NONE)))
         ),
     ),
 })
@@ -557,9 +559,9 @@ def test_a_check_that_launches_nothing_can_share_its_pass(
         environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
-    assert summaries(capsys.readouterr().err) == FrozenList((
-        "checks outcome-plan: .: 1 of 1 units reusable",
-    ))
+    assert summaries(capsys.readouterr().err) == FrozenList(
+        "checks outcome-plan: .: 1 of 1 units reusable"
+    )
 
 
 def calm(_: Context) -> CheckWork:
@@ -570,14 +572,14 @@ CALM: Final = FrozenOrderedDict.of({
     "python": partial(
         loadable,
         FakeLanguage(
-            declared=FrozenList((
+            declared=FrozenList(
                 Check(
                     name="calm",
                     run=Whole(run=calm),
                     checkers=FrozenList(),
                     launches=Launches.NONE,
-                ),
-            ))
+                )
+            )
         ),
     ),
 })

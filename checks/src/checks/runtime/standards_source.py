@@ -14,7 +14,7 @@ from checks.runtime.keying import Input, input_digest
 def installed_revisions(root: Path) -> OrderedMapping[str, str]:
     match root / "uv.lock" >> std.files.read(bytes) > run(core_limit=1):
         case Ok(lock):
-            return FrozenOrderedDict(
+            return FrozenOrderedDict.of_pairs(
                 (str(package.name), source.commit)
                 for package in read_lock(lock).sources
                 if isinstance(source := package.source, Git) and source.commit
@@ -33,7 +33,7 @@ def wheel_identity(name: str) -> str:
         for path in files
         if path.is_relative_to(module) and (hash_ := path.hash) is not None
     )
-    return input_digest(FrozenList(shipped))
+    return input_digest(FrozenList.of(shipped))
 
 
 def distribution_identity(

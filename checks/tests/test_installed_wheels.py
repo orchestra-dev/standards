@@ -38,7 +38,7 @@ def test_the_wheels_include_the_shipped_configuration(tmp_path: Path) -> None:
         cwd=str(STANDARDS),
     )
     assert built.returncode == 0, built.stderr
-    wheels = FrozenList(tmp_path.glob("*.whl"))
+    wheels = FrozenList.of(tmp_path.glob("*.whl"))
     verify_payload(
         wheels,
         "checks",
@@ -58,18 +58,15 @@ def test_the_wheels_include_the_shipped_configuration(tmp_path: Path) -> None:
 
 
 CONFIGS: Final = FrozenOrderedDict.of({
-    "cli": FrozenOrderedSet((
-        "arguments.py",
-        "declarations.py",
-        "schema.py",
-        "py.typed",
-    )),
-    "python": FrozenOrderedSet((
+    "cli": FrozenOrderedSet(
+        "arguments.py", "declarations.py", "schema.py", "py.typed"
+    ),
+    "python": FrozenOrderedSet(
         "config/pyproject.toml",
         "config/rules/sgconfig.yml",
         "config/rules-core/sgconfig.yml",
-    )),
-    "rust": FrozenOrderedSet((
+    ),
+    "rust": FrozenOrderedSet(
         "config/Cargo.fragment.toml",
         "config/resolved/main.rs",
         "config/resolved/enums.rs",
@@ -84,8 +81,8 @@ CONFIGS: Final = FrozenOrderedDict.of({
         "config/rules/utils/in-test.yml",
         "config/rules-core/sgconfig.yml",
         "config/rules-core/rules/core-no-async.yml",
-    )),
-    "typescript": FrozenOrderedSet((
+    ),
+    "typescript": FrozenOrderedSet(
         "config/.oxfmtrc.json",
         "config/knip-hints.config.mjs",
         "config/oxlint.config.ts",
@@ -101,5 +98,5 @@ CONFIGS: Final = FrozenOrderedDict.of({
         "config/vitest.fast-check.projects.ts",
         "config/vitest.fast-check.setup.ts",
         "config/vitest.setup.ts",
-    )),
+    ),
 })

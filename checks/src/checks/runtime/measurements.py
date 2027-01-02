@@ -11,7 +11,7 @@ lazy from collections.abc import Callable
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Failed, Span, Succeeded, effect
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 from std.result import Ok
 from std.runtime import NestedRunError, run
 from std.stream import streamed
@@ -158,7 +158,7 @@ _active: Final[ContextVar[Trace | None]] = ContextVar(
 def opening_check() -> int | None:
     if not (trace := _active.get()):
         return None
-    _ = _active.set(replace(trace, check=None))
+    _ = _active.set(amend(trace, to(Trace, check=None)))
     return time_ns()
 
 
@@ -166,7 +166,7 @@ def ended_check(started_ns: int) -> None:
     if not (trace := _active.get()):
         return
     interval = Interval(started_ns=started_ns, ended_ns=time_ns())
-    _ = _active.set(replace(trace, check=interval))
+    _ = _active.set(amend(trace, to(Trace, check=interval)))
 
 
 def spent(
@@ -187,13 +187,13 @@ def spent(
         "recheck_seconds": spending.recheck_seconds,
         "settle_seconds": max(execute_seconds - known, 0),
     })
-    phases: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict(
+    phases: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict.of_pairs(
         (name, round(value, 3)) for name, value in seconds.items()
     ) | FrozenOrderedDict.of({
         "units_run": spending.units_run,
         "units_reused": spending.units_reused,
     })
-    _ = _active.set(replace(trace, phases=phases))
+    _ = _active.set(amend(trace, to(Trace, phases=phases)))
 
 
 def attribute_value(values: OrderedSequence[str | None]) -> str:
@@ -214,7 +214,7 @@ def checked(
     trace = _active.get()
     if not trace or not trace.check:
         return
-    executed = FrozenList(
+    executed = FrozenList.of(
         scope for scope in scopes if scope.scope not in verdict.unrun
     )
     spans = check_spans(
@@ -224,7 +224,9 @@ def checked(
         check=check,
         verdict=verdict,
     )
-    _ = _active.set(replace(trace, spans=trace.spans + spans, check=None))
+    _ = _active.set(
+        amend(trace, to(Trace, spans=trace.spans + spans, check=None))
+    )
 
 
 def scope_timings(
@@ -232,11 +234,12 @@ def scope_timings(
     *,
     verdict: Verdict,
 ) -> FrozenOrderedDict[str, str]:
-    if timings := FrozenOrderedDict[str, int](
+    timings: FrozenOrderedDict[str, int] = FrozenOrderedDict.of_pairs(
         (item.scope, seconds)
         for item in scopes
         if (seconds := verdict.duration_by_scope.get(item.scope)) is not None
-    ):
+    )
+    if timings:
         match Json.render(timings):
             case Ok(text):
                 return FrozenOrderedDict.of({"scope_seconds": text})
@@ -263,9 +266,11 @@ def check_spans(
         "kind": kind,
         "units": len(scopes),
         "check": check,
-        "scope": attribute_value(FrozenList(scope.scope for scope in scopes)),
+        "scope": attribute_value(
+            FrozenList.of(scope.scope for scope in scopes)
+        ),
         "key": attribute_value(
-            FrozenList(rendered_key(scope.keys) for scope in scopes)
+            FrozenList.of(rendered_key(scope.keys) for scope in scopes)
         ),
         "outcome": outcome,
         "findings": len(verdict.findings),
@@ -273,7 +278,7 @@ def check_spans(
     ending = (
         Failed(error_type="CheckFailed") if outcome == "failed" else Succeeded()
     )
-    return FrozenList((
+    return FrozenList(
         Span(
             trace_id=trace.trace_id,
             span_id=token_hex(8),
@@ -283,8 +288,8 @@ def check_spans(
             ended_ns=interval.ended_ns,
             ending=ending,
             attributes=attributes,
-        ),
-    ))
+        )
+    )
 
 
 @effect
@@ -323,7 +328,7 @@ def traced[T](
             result = work()
             completed = _active.get() or trace
             outcome = status_of(result)
-            _ = _active.set(replace(completed, outcome=outcome))
+            _ = _active.set(amend(completed, to(Trace, outcome=outcome)))
             return result
         finally:
             publish(
@@ -350,7 +355,7 @@ def publish(run: Run, *, trace: Trace, started: int) -> None:
             **trace.phases,
         }),
     )
-    flush(root_of(run), spans=trace.spans + FrozenList((parent,)))
+    flush(root_of(run), spans=trace.spans + FrozenList(parent))
 
 
 def root_of(run: Run | Shell) -> Path:

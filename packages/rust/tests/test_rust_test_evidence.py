@@ -56,21 +56,21 @@ def test_nextest_reports_the_first_outcome_of_each_case() -> None:
         f'<other name="x">{case("no", "failure")}</other></testsuites>',
     )
     assert nextest_run(report) == NextestRun(
-        findings=FrozenList((
+        findings=FrozenList(
             Finding(rule="nextest:failure", message="app fails: boom"),
             Finding(rule="nextest:error", message="app errs: abort"),
             Finding(rule="nextest:failure", message="app bare: "),
-        )),
+        ),
     )
 
 
-@pytest.mark.parametrize("retried", FrozenList(("flakyFailure", "flakyError")))
+@pytest.mark.parametrize("retried", FrozenList("flakyFailure", "flakyError"))
 def test_a_flaky_first_outcome_marks_the_run_flaky(retried: str) -> None:
     report = junit(case("retried", retried))
     assert nextest_run(report) == NextestRun(
-        findings=FrozenList((
-            Finding(rule="nextest:flaky", message="app retried: "),
-        )),
+        findings=FrozenList(
+            Finding(rule="nextest:flaky", message="app retried: ")
+        ),
         stability=NextestStability.FLAKY,
     )
 
@@ -176,7 +176,7 @@ def mutation_report(
 def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
     texts = FrozenOrderedDict.of({
         "mutants.json": dumps(
-            FrozenList((
+            FrozenList(
                 FrozenOrderedDict.of({
                     "file": "src/core.rs",
                     "name": "missed",
@@ -195,12 +195,12 @@ def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
                     "name": "caught",
                     "package": "app",
                 }),
-            )),
+            ),
             default=dict,
         ),
         "outcomes.json": dumps(
             FrozenOrderedDict.of({
-                "outcomes": FrozenList((
+                "outcomes": FrozenList(
                     mutation_report("src/core.rs", "missed", "MissedMutant"),
                     FrozenOrderedDict.of({
                         "scenario": FrozenOrderedDict.of({
@@ -219,7 +219,7 @@ def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
                         "summary": "Timeout",
                     }),
                     mutation_report("src/core.rs", "caught", "CaughtMutant"),
-                )),
+                ),
             }),
             default=dict,
         ),
@@ -239,21 +239,21 @@ class TrialReports(Enum):
 
 
 @pytest.mark.parametrize(
-    "reports", FrozenList((TrialReports.UNIQUE, TrialReports.DUPLICATE))
+    "reports", FrozenList(TrialReports.UNIQUE, TrialReports.DUPLICATE)
 )
 def test_mutation_reports_only_functions_with_completed_trials(
     *,
     reports: TrialReports,
 ) -> None:
-    cases = FrozenList((
+    cases = FrozenList(
         ("first", "try_1", "MissedMutant"),
         ("first", "try_2", "MissedMutant"),
         ("second", "try_3", "CaughtMutant"),
         ("third", "try_4", "MissedMutant"),
         ("third", "try_5", "Timeout"),
         ("fourth", "try_6", "Unviable"),
-    ))
-    prepared = FrozenList(
+    )
+    prepared = FrozenList.of(
         (
             FrozenOrderedDict.of({
                 "file": "src/core.rs",
@@ -265,8 +265,8 @@ def test_mutation_reports_only_functions_with_completed_trials(
         )
         for function, name, summary in cases
     )
-    mutants = FrozenList(mutant for mutant, _ in prepared)
-    trials = FrozenList(
+    mutants = FrozenList.of(mutant for mutant, _ in prepared)
+    trials = FrozenList.of(
         FrozenOrderedDict.of({
             "scenario": FrozenOrderedDict.of({"Mutant": mutant}),
             "summary": summary,
@@ -274,7 +274,7 @@ def test_mutation_reports_only_functions_with_completed_trials(
         for mutant, summary in prepared
     )
     reported = (
-        FrozenList((*trials, next(iter(trials))))
+        FrozenList(*trials, next(iter(trials)))
         if reports is TrialReports.DUPLICATE
         else trials
     )
@@ -300,13 +300,13 @@ def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
     assert mutated(texts).status == 0
     listed = texts | FrozenOrderedDict.of({
         "mutants.json": dumps(
-            FrozenList((
+            FrozenList(
                 FrozenOrderedDict.of({
                     "file": "src/lib.rs",
                     "name": "mutant",
                     "package": "app",
-                }),
-            )),
+                })
+            ),
             default=dict,
         ),
     })
@@ -348,35 +348,35 @@ CAUGHT: Final = mutation_report("src/lib.rs", "mutant", "CaughtMutant")
 
 @pytest.mark.parametrize(
     "outcomes",
-    FrozenList((
-        FrozenList((
+    FrozenList(
+        FrozenList(
             FrozenOrderedDict.of({
                 "scenario": "Baseline",
                 "summary": "Timeout",
             }),
             CAUGHT,
-        )),
-        FrozenList((
+        ),
+        FrozenList(
             FrozenOrderedDict.of({
                 "scenario": "Baseline",
                 "summary": "Success",
             }),
             mutation_report("src/lib.rs", "mutant", "Failure"),
-        )),
-    )),
+        ),
+    ),
 )
 def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
     outcomes: OrderedSequence[OrderedMapping[str, object]],
 ) -> None:
     texts = FrozenOrderedDict.of({
         "mutants.json": dumps(
-            FrozenList((
+            FrozenList(
                 FrozenOrderedDict.of({
                     "file": "src/lib.rs",
                     "name": "mutant",
                     "package": "app",
-                }),
-            )),
+                })
+            ),
             default=dict,
         ),
         "outcomes.json": dumps(
@@ -388,10 +388,10 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
         "cargo-mutants did not report a complete mutation run; fix: review the tool log",
         "Found 1 issues",
     )
-    complete = FrozenList((
+    complete = FrozenList(
         FrozenOrderedDict.of({"scenario": "Baseline", "summary": "Success"}),
         CAUGHT,
-    ))
+    )
     finished = texts | FrozenOrderedDict.of({
         "outcomes.json": dumps(
             FrozenOrderedDict.of({"outcomes": complete}),

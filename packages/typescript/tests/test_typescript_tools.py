@@ -7,6 +7,7 @@ import pytest
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import checked
 from checks.plan.declaration import Context, Finished, Invocation
+from checks.plan.host import Shell
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.plan.tools import CachePlatform, cache_parts
@@ -25,7 +26,7 @@ from standards_testkit.worktrees import write
 from std import runtime
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import raised
 
 from standards_typescript.languages.typescript import (
@@ -75,7 +76,7 @@ class Npm:
             tools=tools,
             environment=FrozenOrderedDict.of({"XDG_CACHE_HOME": str(cache)}),
         )
-        return replace(found, standards=home)
+        return amend(found, to(Context, standards=home))
 
 
 def real_lock() -> Lock:
@@ -116,18 +117,18 @@ def test_the_tools_manifest_declares_exactly_the_locked_tools() -> None:
         (SOURCE / MANIFEST).read_text(encoding="utf-8"),
         schema=Manifest,
     )
-    assert manifest.get("dependencies") == FrozenOrderedDict(
+    assert manifest.get("dependencies") == FrozenOrderedDict.of_pairs(
         (package, "*") for package in LOCKED
     )
 
 
 @pytest.mark.parametrize(
     ("declared", "resolved", "locked"),
-    FrozenList((
+    FrozenList(
         ("0.1.0", "0.1.0", "0.1.0"),
         ("0.1.0", OXFMT, f"0.1.0 and {OXFMT}"),
         (OXFMT, "0.2.0", f"{OXFMT} and 0.2.0"),
-    )),
+    ),
 )
 def test_a_lock_off_the_pin_names_the_package_and_both_versions(
     declared: str,
@@ -205,7 +206,7 @@ def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
         LOCK,
         MANIFEST,
     ]
-    assert FrozenList(folder.parent.iterdir()) == (folder,)
+    assert FrozenList.of(folder.parent.iterdir()) == (folder,)
     assert log.read_text(encoding="utf-8") == "npm said 0\n"
 
 
@@ -221,7 +222,7 @@ def test_a_failed_install_leaves_no_folder_behind(
     )
     assert calls(tmp_path / "cache")
     assert log.read_text(encoding="utf-8") == "npm said 3\n"
-    assert not FrozenList(
+    assert not FrozenList.of(
         raised(tools_folder(given) > runtime.run).parent.iterdir()
     )
 
@@ -240,8 +241,8 @@ def test_an_install_another_run_finished_first_is_used(
         == folder
     )
     assert calls(tmp_path / "cache")
-    assert FrozenList(folder.iterdir()) == (folder / "node_modules",)
-    assert FrozenList(folder.parent.iterdir()) == (folder,)
+    assert FrozenList.of(folder.iterdir()) == (folder / "node_modules",)
+    assert FrozenList.of(folder.parent.iterdir()) == (folder,)
 
 
 def test_without_npm_the_install_is_skipped_with_a_fix(
@@ -288,7 +289,7 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
     found = checked(
         Part(language="typescript", path=PurePosixPath()),
         selection=Selection(),
-        shell=replace(shell, home=home),
+        shell=amend(shell, to(Shell, home=home)),
         pins=pins,
     )
     assert found == 2

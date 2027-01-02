@@ -50,7 +50,7 @@ def test_only_the_part_owning_the_document_reports_its_missing_symbols(
     })
     write(tmp_path, files=files)
     part = PurePosixPath("part")
-    paths = FrozenList(map(PurePosixPath, files))
+    paths = FrozenList.of(map(PurePosixPath, files))
     parts = (ROOT, part)
     root = scope_of(paths, prefix=ROOT, parts=parts)
     nested = scope_of(paths, prefix=part, parts=parts)
@@ -86,7 +86,7 @@ def unavailable(root: Path, *, scope: Scope) -> str:
     return judgement.error.message
 
 
-@pytest.mark.parametrize("contents", FrozenList((b"def parse(:", b"\xff")))
+@pytest.mark.parametrize("contents", FrozenList(b"def parse(:", b"\xff"))
 def test_an_unreadable_dependency_prevents_a_reusable_key(
     tmp_path: Path,
     contents: bytes,

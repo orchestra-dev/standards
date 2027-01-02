@@ -17,7 +17,7 @@ def test_an_unchecked_path_leaves_its_matching_exceptions_undecided() -> None:
         found=(),
         unchecked=(PurePosixPath("src/b.py"),),
     )
-    assert FrozenList(issue.location for issue in issues) == (
+    assert FrozenList.of(issue.location for issue in issues) == (
         "exceptions.toml (src/a.py, STR001)",
     )
 
@@ -30,14 +30,14 @@ def test_a_rule_judges_only_the_exceptions_it_owns() -> None:
     )
     found = (Finding(path=PurePosixPath("a.py"), rule="api", item=UNNAMED),)
     issues = stale_exceptions(exceptions.entries, found=found, rule="api")
-    assert FrozenList(issue.entry for issue in issues) == ("b.py, api",)
+    assert FrozenList.of(issue.entry for issue in issues) == ("b.py, api",)
 
 
 def test_each_overlapping_exception_can_cover_the_same_finding() -> None:
     exceptions = load(
         entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001:f"),
     )
-    assert not FrozenList(
+    assert not FrozenList.of(
         stale_exceptions(
             exceptions.entries,
             found=(
@@ -53,7 +53,7 @@ def test_each_overlapping_exception_can_cover_the_same_finding() -> None:
 
 def test_each_unused_name_needs_its_own_finding() -> None:
     exceptions = load(entry("a.py", rule="unused") + 'names = ["one", "two"]\n')
-    issues = FrozenList(
+    issues = FrozenList.of(
         stale_exceptions(
             exceptions.entries,
             found=(

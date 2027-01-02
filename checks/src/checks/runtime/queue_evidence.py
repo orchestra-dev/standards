@@ -39,8 +39,8 @@ DIRECTORY: Final = "STANDARDS_QUEUE_EVIDENCE"
 
 
 def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
-    unique = FrozenOrderedSet(keys)
-    ordered = FrozenList(sorted(unique))
+    unique = FrozenOrderedSet.of(keys)
+    ordered = FrozenList.of(sorted(unique))
     plan = OutcomePlan(commit=commit, keys=ordered)
     data = plan_json(plan).encode()
     raised(data >> std.files.write(bytes, mode="exclusive") >> path > run)
@@ -51,7 +51,7 @@ def part_file(folder: Path, *, step: Step) -> Path:
 
 
 def part_keys(files: Iterable[Path], *, commit: str) -> Iterator[Key]:
-    plans = FrozenList(read_plan(file) for file in files)
+    plans = FrozenList.of(read_plan(file) for file in files)
     if any(plan.commit != commit for plan in plans):
         message = "a queue part ran at a different commit"
         raise ValueError(message)
@@ -76,7 +76,7 @@ def confirmed(
                     "a written key has no unambiguous queue pass at this commit"
                 )
                 raise ValueError(message)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (key, note.evidence)
         for key in sorted(seen)
         if isinstance(note := seen.get(key), Observed)
@@ -137,7 +137,7 @@ def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
     ):
         message = "expected a clean checkout at the merge group commit"
         raise ValueError(message)
-    parts = FrozenList(projects)
+    parts = FrozenList.of(projects)
     passed = confirmed_parts(
         repo, root=shell.root, projects=parts, commit=revision
     )

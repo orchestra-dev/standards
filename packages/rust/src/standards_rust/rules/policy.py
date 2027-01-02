@@ -38,11 +38,9 @@ lazy from standards_rust.rules.sources import SyntaxNode
 
 SAFETY: Final = re.compile(r"(?://|/\*)\s*SAFETY:")
 SUPPRESSING: Final = re.compile(r"\b(allow|expect|skip)\b")
-FORBIDDEN_ATTRIBUTES: Final = FrozenOrderedSet((
-    "allow",
-    "mutants::skip",
-    "rustfmt::skip",
-))
+FORBIDDEN_ATTRIBUTES: Final = FrozenOrderedSet(
+    "allow", "mutants::skip", "rustfmt::skip"
+)
 LINT_FIX: Final = (
     "silences a lint; fix: change the code so the lint passes, or, if it"
     " can't apply, `#[expect]` it with an exception for the lint and its"
@@ -69,14 +67,14 @@ WRAPPED_TESTS: Final = (
     " file when its helpers need clippy's test allowances, or drop it and"
     " keep the tests"
 )
-WRITES: Final = FrozenOrderedSet(("std::fs::write",))
-READS: Final = FrozenOrderedSet(("std::fs::read_to_string",))
-WRAPPERS: Final = FrozenOrderedSet((
+WRITES: Final = FrozenOrderedSet("std::fs::write")
+READS: Final = FrozenOrderedSet("std::fs::read_to_string")
+WRAPPERS: Final = FrozenOrderedSet(
     "await_expression",
     "parenthesized_expression",
     "reference_expression",
     "try_expression",
-))
+)
 
 
 def unwrapped(node: SyntaxNode) -> SyntaxNode:
@@ -103,7 +101,7 @@ def method(node: SyntaxNode) -> tuple[str, SyntaxNode | None] | None:
 
 
 def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
-    return FrozenList(
+    return FrozenList.of(
         argument
         for found in node.children_by_field_name("arguments")
         for argument in found.named_children
@@ -197,7 +195,7 @@ def record_lines(source: Source) -> Iterator[int]:
             pass
         case _:
             return
-    bindings = FrozenOrderedDict(
+    bindings = FrozenOrderedDict.of_pairs(
         binding
         for child in syntax.named_children
         for binding in import_bindings(child)
@@ -287,18 +285,18 @@ def test_module_issues(
 
 def source_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     for file, source in sources.items():
-        preserved = FrozenList(kept(source))
+        preserved = FrozenList.of(kept(source))
         yield from file_issues(
             file,
             source=source,
             kept=preserved,
-            failures=FrozenOrderedDict(
+            failures=FrozenOrderedDict.of_pairs(
                 (comment, failure(comment)) for comment in source.comments
             ),
         )
     yield from record_format_issues(
-        FrozenOrderedDict(
-            (file, FrozenList(record_lines(source)))
+        FrozenOrderedDict.of_pairs(
+            (file, FrozenList.of(record_lines(source)))
             for file, source in sources.items()
         ),
     )

@@ -39,7 +39,7 @@ def member_at(folder: Path) -> Steps[Member, Malformed]:
     return Member(
         folder=folder.as_posix(),
         manifest=manifest,
-        files=FrozenOrderedSet(sorted(files)),
+        files=FrozenOrderedSet.of(sorted(files)),
     )
 
 

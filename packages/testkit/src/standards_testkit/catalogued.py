@@ -61,7 +61,7 @@ class Case:
     removed: FrozenList[str] = field(default_factory=FrozenList)
 
     def sources(self) -> OrderedMapping[str, str]:
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (str(path), text) for path, text in self.files.items()
         )
 
@@ -72,7 +72,7 @@ class Case:
     @property
     def expected(self) -> Ran:
         status = "failed" if self.findings else "passed"
-        return Ran(statuses=FrozenList((status,)), findings=self.findings)
+        return Ran(statuses=FrozenList(status), findings=self.findings)
 
 
 def own(catalog: Catalog) -> Iterator[Entry]:
@@ -144,8 +144,8 @@ def within(
 
 def reported(outcome: Outcome) -> Ran:
     return Ran(
-        statuses=FrozenList(("failed" if outcome.status else "passed",)),
-        findings=FrozenList(
+        statuses=FrozenList("failed" if outcome.status else "passed"),
+        findings=FrozenList.of(
             Found(rule=finding.rule, path=finding.path, line=finding.line)
             for finding in outcome.findings
         ),

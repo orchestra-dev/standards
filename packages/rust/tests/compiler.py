@@ -119,9 +119,11 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(reports):
-            names = FrozenOrderedSet(libraries)
-            chosen = FrozenList(row for row in reports if row.package in names)
-            missing = names - FrozenOrderedSet(row.package for row in chosen)
+            names = FrozenOrderedSet.of(libraries)
+            chosen = FrozenList.of(
+                row for row in reports if row.package in names
+            )
+            missing = names - FrozenOrderedSet.of(row.package for row in chosen)
             if missing:
                 return failed(
                     f"missing resolved core library evidence for {', '.join(missing)}"

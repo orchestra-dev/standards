@@ -63,9 +63,9 @@ def banned_run(
     exceptions: Exceptions,
     source: str = "",
 ) -> Outcome:
-    sources = FrozenOrderedDict((path, source) for path in files)
+    sources = FrozenOrderedDict.of_pairs((path, source) for path in files)
     records = schemas.known(DECODERS, wanted=ast_grep.wanted(report))
-    items = FrozenList(sources_items(sources))
+    items = FrozenList.of(sources_items(sources))
     named = ast_grep.located(
         report,
         items=items,
@@ -85,7 +85,7 @@ def scanned(*findings: str, exceptions: str | None = None) -> Outcome:
 
 @pytest.mark.parametrize(
     ("source", "replacement"),
-    FrozenList((
+    FrozenList(
         ("from collections.abc import Sequence", "OrderedSequence"),
         ("from collections.abc import Mapping as Map", "OrderedMapping"),
         ("from collections.abc import Set as AbstractSet", "OrderedSet"),
@@ -103,7 +103,7 @@ def scanned(*findings: str, exceptions: str | None = None) -> Outcome:
         ("lazy import collections.abc as abc", "Iterable"),
         ("import os, collections as col", "std.collections"),
         ("from collections import abc", "Iterable"),
-    )),
+    ),
 )
 def test_collections_imports_name_their_replacements(
     source: str,
@@ -245,14 +245,17 @@ def test_a_rule_exception_needs_a_finding_at_the_file_threshold() -> None:
     assert live.status == 0
     stale = banned_run(one, (path,), exceptions)
     assert stale.status == 1
-    assert FrozenList(
+    assert FrozenList.of(
         label
         for label, _, _ in (line.partition(": ") for line in stale.lines[:-1])
     ) == (
         f"exceptions.toml (src/*.py, {rule})",
         f"exceptions.toml ({path}, {rule})",
     )
-    assert FrozenList(found.rule for found in stale.findings) == (RULES, RULES)
+    assert FrozenList.of(found.rule for found in stale.findings) == (
+        RULES,
+        RULES,
+    )
     assert banned_run("", (PurePosixPath("other.py"),), exceptions).status == 0
 
 

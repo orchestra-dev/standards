@@ -54,7 +54,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TESTS,
     ),
 })
-PROCESS_APIS: Final = FrozenOrderedSet((*COMMAND_APIS, "shutil.which"))
+PROCESS_APIS: Final = FrozenOrderedSet(*COMMAND_APIS, "shutil.which")
 OS_PROCESS_PREFIXES: Final = (
     "os.spawn",
     "os.posix_spawn",
@@ -73,7 +73,7 @@ def pytester_calls(node: FunctionDef | AsyncFunctionDef) -> Iterator[Call]:
         )
     ):
         return
-    nodes = FrozenList(lexical_nodes(node))
+    nodes = FrozenList.of(lexical_nodes(node))
     if any(
         (
             isinstance(child, Name)
@@ -141,7 +141,7 @@ def process_calls(path: RepoPath, *, text: str) -> Iterator[Match]:
         case Ok(tree):
             judge = partial(
                 judge_process,
-                pytester=FrozenOrderedSet(
+                pytester=FrozenOrderedSet.of(
                     call
                     for node in walk(tree)
                     if isinstance(node, FunctionDef | AsyncFunctionDef)
@@ -176,13 +176,13 @@ def process_matches(
     *,
     existing: Iterable[Match],
 ) -> FrozenList[Match]:
-    found = FrozenList(existing)
-    sites = FrozenOrderedSet(
+    found = FrozenList.of(existing)
+    sites = FrozenOrderedSet.of(
         (match.path, match.line, match.column)
         for match in found
         if match.rule == STARTS_OWN_PROGRAM
     )
-    return FrozenList((
+    return FrozenList(
         *found,
         *(
             match
@@ -190,7 +190,7 @@ def process_matches(
             for match in process_calls(path, text=text)
             if (match.path, match.line, match.column) not in sites
         ),
-    ))
+    )
 
 
 def test_sources(
@@ -247,15 +247,15 @@ def shell_violations(
         (parse_path(file.as_posix()), text)
         for file, text in sorted(sources.items())
     )
-    indexed = FrozenOrderedDict(
+    indexed = FrozenOrderedDict.of_pairs(
         (path, text) for path, text in paths if isinstance(path, RepoPath)
     )
     reached = suite_reach(
         indexed,
-        excluded=FrozenOrderedSet(
+        excluded=FrozenOrderedSet.of(
             path for path in indexed if PurePosixPath(str(path)) in suites
         ),
-        targets=FrozenOrderedSet(
+        targets=FrozenOrderedSet.of(
             path
             for path, text in indexed.items()
             if PurePosixPath(str(path)) in shell
@@ -277,9 +277,9 @@ def evaluate(
 ) -> FrozenList[tuple[PurePosixPath, Finding]]:
     processes = started(
         process_matches(sources, existing=()),
-        suites=FrozenList(EndToEndSuite(path=path) for path in suites),
+        suites=FrozenList.of(EndToEndSuite(path=path) for path in suites),
     )
-    return FrozenList((
+    return FrozenList(
         *(
             (
                 found.path,
@@ -295,4 +295,4 @@ def evaluate(
             for found in processes
         ),
         *shell_violations(sources, shell=shell, suites=suites),
-    ))
+    )

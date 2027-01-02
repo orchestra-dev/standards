@@ -32,14 +32,14 @@ GUIDE: Final = Guided(
         " Set a limit for concurrent work. Keep formerly unbounded work explicit"
         " with `at_once=None` when upgrading to a serial default."
         " Preserve spacing, sorting and failure order. Serial failure can leave"
-        " the rest of an iterator unread. Keep `stream >> step ^ collect()` for streams"
+        " the rest of an iterator unread. Keep `stream >> step ^ FrozenList` for streams"
     ),
     topic=Topic.COLLECTIONS,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({COLLECTION_PIPELINE: GUIDE})
 EFFECT: Final = "std.effect.collected"
 RESULT: Final = "std.result.collected"
-COLLECTIONS: Final = FrozenOrderedSet((
+COLLECTIONS: Final = FrozenOrderedSet(
     "builtins.list",
     "builtins.tuple",
     "builtins.range",
@@ -52,23 +52,18 @@ COLLECTIONS: Final = FrozenOrderedSet((
     "std.collections.OrderedSequence",
     "std.collections.OrderedCollection",
     "std.collections.OrderedSet",
-))
-RESULTS: Final = FrozenOrderedSet((
-    "std.result.Result",
-    "std.result.Steps",
-    "std.result.Ok",
-    "std.result.Err",
-))
-EFFECTS: Final = FrozenOrderedSet(("std.effect.Effect", "std.effect.Steps"))
+)
+RESULTS: Final = FrozenOrderedSet(
+    "std.result.Result", "std.result.Steps", "std.result.Ok", "std.result.Err"
+)
+EFFECTS: Final = FrozenOrderedSet("std.effect.Effect", "std.effect.Steps")
 DECORATORS: Final = FrozenOrderedDict.of({
     "std.effect.Steps": "std.effect.do",
     "std.result.Steps": "std.result.do",
 })
-CODECS: Final = FrozenOrderedSet((
-    "std.codec.Json",
-    "std.codec.Toml",
-    "std.codec.Utf8",
-))
+CODECS: Final = FrozenOrderedSet(
+    "std.codec.Json", "std.codec.Toml", "std.codec.Utf8"
+)
 
 
 def declared_output(

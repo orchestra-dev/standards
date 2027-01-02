@@ -15,7 +15,7 @@ def test_derived_wire_enum_maps_every_case_without_repeating_labels() -> None:
 
 @pytest.mark.parametrize(
     ("original", "changed"),
-    FrozenList((
+    FrozenList(
         ("use serde::", "use local::"),
         (
             "String::deserialize(deserializer)",
@@ -32,7 +32,7 @@ def test_derived_wire_enum_maps_every_case_without_repeating_labels() -> None:
             "            other => {",
             "            other => parse_extended(other).or_else(|| {",
         ),
-    )),
+    ),
 )
 def test_the_rule_requires_a_closed_serde_vocabulary(
     original: str,

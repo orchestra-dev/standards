@@ -90,7 +90,9 @@ class FakeLanguage:
 
     @defer
     def checks(self, context: Context, /) -> FrozenList[Check]:
-        return self.declared + FrozenList(make(context) for make in self.made)
+        return self.declared + FrozenList.of(
+            make(context) for make in self.made
+        )
 
 
 def write(path: Path, *, text: str) -> None:
@@ -129,8 +131,8 @@ def fake_tools(logs: Path) -> Tools:
 
 def controlled(recipe: str) -> RunnerProfile:
     return RunnerProfile(
-        recipe=RepoPath(parts=FrozenList((Segment(recipe),))),
-        inputs=FrozenOrderedDict(
+        recipe=RepoPath(parts=FrozenList(Segment(recipe))),
+        inputs=FrozenOrderedDict.of_pairs(
             (effect, FixedInput()) for effect in InputEffect
         ),
     )
@@ -234,7 +236,7 @@ def gone(path: Path) -> str:
 def told(work: Path, *, status: int) -> Told:
     *checks, last = gone(work / "stdout").splitlines()
     return Told(
-        checks=FrozenList(
+        checks=FrozenList.of(
             decode_json(line, schema=CheckLine) for line in checks
         ),
         run=decode_json(last, schema=RunResult),
@@ -253,7 +255,7 @@ def run_fake(
     given = (
         fake
         if isinstance(fake, FakeLanguage)
-        else FakeLanguage(declared=FrozenList(fake))
+        else FakeLanguage(declared=FrozenList.of(fake))
     )
     begun = started(
         work,
@@ -277,12 +279,12 @@ def synced_run(begun: Run, *, kept: Host) -> int:
 
 
 def calls(work: Path) -> FrozenList[str]:
-    return FrozenList(gone(work / "logs/calls").splitlines())
+    return FrozenList.of(gone(work / "logs/calls").splitlines())
 
 
 def recorded_in(folder: Path) -> FrozenList[str]:
     repo = pygit2.Repository(str(folder))
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             "passed" if isinstance(outcome, outcomes.Passed) else "failed"
             for outcome in local_outcomes(repo)
@@ -348,7 +350,7 @@ def traced(
         path=trace.path,
         test=trace.test,
         case=None,
-        codes=FrozenList((test, source)),
+        codes=FrozenList(test, source),
         opened=FrozenOrderedSet(),
     )
 
@@ -356,7 +358,7 @@ def traced(
 def module_trace(path: Path) -> ModuleRun:
     module = Code(co_filename=str(path), co_name="<module>", co_firstlineno=1)
     return ModuleRun(
-        path=path, codes=FrozenList((module,)), opened=FrozenOrderedSet()
+        path=path, codes=FrozenList(module), opened=FrozenOrderedSet()
     )
 
 
@@ -365,11 +367,11 @@ def record_calls(project: Path, *, traces: Iterable[Trace]) -> None:
     if library is None:
         message = f"no checkout at {project} to record"
         raise ValueError(message)
-    cases = FrozenList(traced(library, trace=trace) for trace in traces)
+    cases = FrozenList.of(traced(library, trace=trace) for trace in traces)
     if not cases:
         message = "a test recording needs at least one case"
         raise ValueError(message)
-    modules = FrozenList(module_trace(case.path) for case in cases)
+    modules = FrozenList.of(module_trace(case.path) for case in cases)
     runs = SessionRuns(modules=modules, cases=cases)
     found = application.recorded(library, runs=runs)
     if found.unrecorded or len(found.recordings) != len(cases):

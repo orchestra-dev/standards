@@ -15,8 +15,8 @@ lazy from standards_python.rules.pyproject import ProjectRole
 PATH: Final = PurePosixPath("src/engine/continuations.py")
 REBOUND: Final = "name-each-value"
 CARRIED: Final = "fold-the-accumulator"
-BOTH: Final = FrozenList((REBOUND, CARRIED))
-NAME: Final = FrozenList((REBOUND,))
+BOTH: Final = FrozenList(REBOUND, CARRIED)
+NAME: Final = FrozenList(REBOUND)
 PENDING: Final = """\
 async def apply(ended):
     pending: Pending | None = started(ended)
@@ -62,7 +62,7 @@ def judged(
         if statement in text
     )
     outcome = run(
-        FrozenList(
+        FrozenList.of(
             Match(
                 path=PATH,
                 line=line,
@@ -83,7 +83,7 @@ def judged(
 
 @pytest.mark.parametrize(
     ("source", "statement", "candidates"),
-    FrozenList((
+    FrozenList(
         (PENDING, "pending :=", NAME),
         (EARLIER, "walked :=", NAME),
         (STREAM, "held = self.step", BOTH),
@@ -93,7 +93,7 @@ def judged(
             "result = await follow",
             BOTH,
         ),
-    )),
+    ),
 )
 def test_only_the_runtime_can_drive_a_continuation_or_stream(
     source: str,
@@ -101,14 +101,14 @@ def test_only_the_runtime_can_drive_a_continuation_or_stream(
     candidates: OrderedSequence[str],
 ) -> None:
     assert (
-        FrozenList(
+        FrozenList.of(
             judged(
                 source, statement=statement, candidates=candidates, role=None
             )
         )
         == candidates
     )
-    assert not FrozenList(
+    assert not FrozenList.of(
         judged(
             source, statement=statement, candidates=candidates, role="runtime"
         )
@@ -117,7 +117,7 @@ def test_only_the_runtime_can_drive_a_continuation_or_stream(
 
 @pytest.mark.parametrize(
     ("source", "statement"),
-    FrozenList((
+    FrozenList(
         (
             EARLIER.replace("started(ended)", "started(ended, isinstance)"),
             "walked :=",
@@ -173,14 +173,14 @@ def test_only_the_runtime_can_drive_a_continuation_or_stream(
             STREAM.replace("held, item.value", "other, item.value"),
             "held = self.step",
         ),
-    )),
+    ),
 )
 def test_the_runtime_keeps_unrelated_rebinding(
     source: str,
     statement: str,
 ) -> None:
     assert (
-        FrozenList(
+        FrozenList.of(
             judged(source, statement=statement, candidates=BOTH, role="runtime")
         )
         == BOTH
@@ -191,12 +191,12 @@ def test_a_fold_permission_applies_to_only_its_own_site_and_rules() -> None:
     found = judged(
         PENDING,
         statement="pending :=",
-        candidates=FrozenList((REBOUND, "another-rule")),
+        candidates=FrozenList(REBOUND, "another-rule"),
         role="runtime",
     )
-    assert FrozenList(found) == ("another-rule",)
+    assert FrozenList.of(found) == ("another-rule",)
     assert (
-        FrozenList(
+        FrozenList.of(
             judged(
                 PENDING + PENDING.replace("await pending", "await other"),
                 statement="pending := await other",

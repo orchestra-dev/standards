@@ -54,7 +54,7 @@ def reported(
 ) -> Iterator[str]:
     line, column = position(source, fragment=fragment)
     result = run(
-        FrozenList((
+        FrozenList(
             Match(
                 path=MODULE,
                 line=line,
@@ -62,8 +62,8 @@ def reported(
                 rule=rule,
                 message=rule,
                 item=UNNAMED,
-            ),
-        )),
+            )
+        ),
         sources=FrozenOrderedDict.of({MODULE: source}),
         exceptions=load(None),
         standard=(),
@@ -74,7 +74,7 @@ def reported(
 
 @pytest.mark.parametrize(
     ("source", "fragment", "rule"),
-    FrozenList((
+    FrozenList(
         (HOOK, "handler,", "keyword-only-tail"),
         (
             "def rebuild(cls, args): return cls.__new__(cls, *args)",
@@ -91,23 +91,23 @@ def reported(
             "group.create_task",
             "structured-tasks",
         ),
-    )),
+    ),
 )
-@pytest.mark.parametrize("role", FrozenList((None, "runtime")))
+@pytest.mark.parametrize("role", FrozenList(None, "runtime"))
 def test_runtime_owns_serialization_and_scheduling(
     source: str,
     fragment: str,
     rule: str,
     role: ProjectRole | None,
 ) -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         reported(source, fragment=fragment, rule=rule, role=role)
     ) == (() if role else (rule,))
 
 
 @pytest.mark.parametrize(
     ("source", "fragment", "rule"),
-    FrozenList((
+    FrozenList(
         (
             HOOK.replace("__get_pydantic_core_schema__", "load"),
             "handler,",
@@ -125,21 +125,21 @@ def test_runtime_owns_serialization_and_scheduling(
             "x.__setattr__",
             "attributes-are-declared",
         ),
-    )),
+    ),
 )
 def test_runtime_keeps_ordinary_access_and_parameter_rules(
     source: str,
     fragment: str,
     rule: str,
 ) -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         reported(source, fragment=fragment, rule=rule, role="runtime")
     ) == (rule,)
 
 
 @pytest.mark.parametrize(
     ("source", "fragment", "code", "runtime_findings"),
-    FrozenList((
+    FrozenList(
         (COLLECTION, "metaclass", "FURB180", 0),
         (
             COLLECTION.replace("__slots__ = ()", "pass"),
@@ -155,7 +155,7 @@ def test_runtime_keeps_ordinary_access_and_parameter_rules(
             1,
         ),
         (CONFIGURE, "setattr", "F821", 1),
-    )),
+    ),
 )
 def test_runtime_lint_keeps_other_sites(
     source: str,
@@ -172,17 +172,16 @@ def test_runtime_lint_keeps_other_sites(
         name=None,
         message="reported",
     )
-    profiles = FrozenList[tuple[ProjectRole | None, int]]((
-        (None, 1),
-        ("runtime", runtime_findings),
-    ))
+    profiles = FrozenList[tuple[ProjectRole | None, int]](
+        (None, 1), ("runtime", runtime_findings)
+    )
     for role, count in profiles:
         for probe in Probe:
             results = policy_findings(
-                FrozenList((report,)),
+                FrozenList(report),
                 policy=ApiPolicy(role=role, shell=FrozenOrderedSet()),
                 root=Path(),
                 sources=FrozenOrderedDict.of({MODULE: source}),
                 probe=probe,
             )
-            assert len(FrozenList(results)) == count
+            assert len(FrozenList.of(results)) == count

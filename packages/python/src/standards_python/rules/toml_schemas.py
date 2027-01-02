@@ -40,23 +40,18 @@ GUIDE: Final = Guided(
     topic=Topic.TYPES,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({TOML_SCALAR_ORDER: GUIDE})
-TEMPORAL: Final = FrozenOrderedSet((
-    "datetime.date",
-    "datetime.time",
-    "datetime.datetime",
-))
-SCALARS: Final = TEMPORAL | FrozenOrderedSet((
-    "builtins.bool",
-    "builtins.int",
-    "builtins.float",
-    "builtins.str",
-))
-MAPPINGS: Final = FrozenOrderedSet((
+TEMPORAL: Final = FrozenOrderedSet(
+    "datetime.date", "datetime.time", "datetime.datetime"
+)
+SCALARS: Final = TEMPORAL | FrozenOrderedSet(
+    "builtins.bool", "builtins.int", "builtins.float", "builtins.str"
+)
+MAPPINGS: Final = FrozenOrderedSet(
     "builtins.dict",
     "std.collections.FrozenOrderedDict",
     "collections.abc.Mapping",
-))
-FIELDS: Final = FrozenOrderedSet(("pydantic.fields.Field", "pydantic.Field"))
+)
+FIELDS: Final = FrozenOrderedSet("pydantic.fields.Field", "pydantic.Field")
 
 
 def alternatives(node: expr) -> Iterator[expr]:
@@ -85,13 +80,13 @@ def generic(node: expr, *, kinds: SymbolKinds) -> bool:
             pass
         case _:
             return False
-    names = FrozenList(
+    names = FrozenList.of(
         qualified(kinds.resolve(leaf, module=module))
         for leaf in alternatives(union)
     )
     return (
         len(names) == len(SCALARS)
-        and FrozenOrderedSet(names) == SCALARS
+        and FrozenOrderedSet.of(names) == SCALARS
         and "builtins.str" in takewhile(non_temporal, names)
     )
 
@@ -141,7 +136,7 @@ def frozen(owner: SymbolFact, *, kinds: SymbolKinds) -> bool:
             pass
         case _:
             return False
-    match FrozenList(alternatives(alias.value)):
+    match FrozenList.of(alternatives(alias.value)):
         case (
             Name(id=scalar),
             Subscript(value=items, slice=item),
@@ -237,7 +232,7 @@ def schemas(tree: Module, *, values: LocalValues) -> Iterator[SymbolFact]:
 
 
 def findings(tree: Module, *, values: LocalValues) -> Iterator[Finding]:
-    aliases = FrozenList(
+    aliases = FrozenList.of(
         item
         for item in tree.body
         if isinstance(item, TypeAlias)
@@ -245,7 +240,7 @@ def findings(tree: Module, *, values: LocalValues) -> Iterator[Finding]:
     )
     if not aliases:
         return
-    used = FrozenOrderedSet(schemas(tree, values=values))
+    used = FrozenOrderedSet.of(schemas(tree, values=values))
     for alias in aliases:
         if values.kinds.declared(alias) in used:
             yield guided_finding(

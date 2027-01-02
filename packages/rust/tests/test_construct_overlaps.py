@@ -48,7 +48,9 @@ def test_each_overlapping_construct_has_one_finding(tmp_path: Path) -> None:
         check="rules",
         given=real(project, tools=SUBPROCESSES),
     )
-    found = FrozenList(
+    found = FrozenList.of(
         (finding.line, finding.rule) for finding in verdict.findings
     )
-    assert FrozenList(sorted(found)) == FrozenList(enumerate(CONSTRUCTS, 1))
+    assert FrozenList.of(sorted(found)) == FrozenList.of(
+        enumerate(CONSTRUCTS, 1)
+    )

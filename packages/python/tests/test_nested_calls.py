@@ -29,7 +29,9 @@ def violations(
         exceptions=load(exceptions),
         index=partial(indexed, root=project),
     )
-    return FrozenList(found for found in result.findings if found.rule == RULE)
+    return FrozenList.of(
+        found for found in result.findings if found.rule == RULE
+    )
 
 
 def test_both_runtime_entry_and_the_worker_arguments_hide_operations() -> None:
@@ -56,7 +58,7 @@ def paths_absent(root, paths):
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "show(sort(read(source)))",
         "show(sort(read(decode(source))))",
         "show(result=sort(items=read(source)))",
@@ -70,7 +72,7 @@ def paths_absent(root, paths):
         "show(left(value), right(fetch(value)))",
         "show(pack[Kind](read(source)))",
         "Outer(Middle(Inner(value)))",
-    )),
+    ),
 )
 def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
     [found] = violations("def make():\n    return " + expression)
@@ -79,7 +81,7 @@ def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "show(sort(source))",
         "show(left(value), right(value))",
         "show(source.read().strip().split())",
@@ -87,7 +89,7 @@ def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
         "show(callback=lambda: first(second(value)))",
         "show(first() >> second >> last)",
         "show(await read(source))",
-    )),
+    ),
 )
 def test_ordinary_argument_lists_and_separate_computations_are_valid(
     expression: str,
@@ -151,6 +153,18 @@ def test_the_fields_of_a_record_change_add_no_operation() -> None:
         + "v = amend(old, to(Reason, text=normalize(load(source))))\n"
     )
     assert "load → normalize → amend" in found.message
+
+
+def test_the_items_of_a_collection_are_listed_side_by_side() -> None:
+    header = "from std.collections import FrozenList as Items\n"
+    listed = "saved(Items(parsed(one), parsed(two)))\n"
+    assert not violations(header + listed)
+    deep = "saved(Items(stored(parsed(read(one)))))\n"
+    [found] = violations(header + deep)
+    assert "read → parsed → stored" in found.message
+    assert "Items" not in found.message
+    [read] = violations(header + "saved(Items.of(parsed(rows)))\n")
+    assert "parsed → Items.of → saved" in read.message
 
 
 def test_a_shadowed_record_and_a_custom_initializer_are_operations() -> None:

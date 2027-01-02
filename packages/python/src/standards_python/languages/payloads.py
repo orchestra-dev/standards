@@ -187,8 +187,8 @@ class LockDocument(TypedDict, total=False, extra_items=TomlValue):
 
 
 def ignores(table: OrderedMapping[str, FrozenList[str]] | None) -> Ignores:
-    return FrozenOrderedDict(
-        (glob, FrozenList(rules))
+    return FrozenOrderedDict.of_pairs(
+        (glob, FrozenList.of(rules))
         for glob, rules in (table or EMPTY_MAPPING).items()
     )
 
@@ -196,18 +196,18 @@ def ignores(table: OrderedMapping[str, FrozenList[str]] | None) -> Ignores:
 def ruff_lint(table: RuffLintTable) -> RuffLint:
     tidy = table.get("flake8-tidy-imports", TidyImportsTable())
     return RuffLint(
-        select=FrozenList(table.get("select", ())),
-        ignore=FrozenList(table.get("ignore", ())),
+        select=FrozenList.of(table.get("select", ())),
+        ignore=FrozenList.of(table.get("ignore", ())),
         per_file_ignores=ignores(table.get("per-file-ignores")),
-        banned_apis=FrozenList(tidy.get("banned-api", ())),
-        pylint_limits=FrozenOrderedDict(
+        banned_apis=FrozenList.of(tidy.get("banned-api", ())),
+        pylint_limits=FrozenOrderedDict.of_pairs(
             (name, value)
             for name, value in table.get("pylint", EMPTY_MAPPING).items()
             if isinstance(value, int)
         ),
-        extend_ignore=FrozenList(table.get("extend-ignore", ())),
+        extend_ignore=FrozenList.of(table.get("extend-ignore", ())),
         extend_per_file_ignores=ignores(table.get("extend-per-file-ignores")),
-        exclude=FrozenList(table.get("exclude", ())),
+        exclude=FrozenList.of(table.get("exclude", ())),
     )
 
 
@@ -215,8 +215,8 @@ def ruff(table: RuffTable) -> Ruff:
     lint = table.get("lint", RuffLintTable())
     return Ruff(
         lint=ruff_lint(lint),
-        exclude=FrozenList(table.get("exclude", ())),
-        extend_exclude=FrozenList(table.get("extend-exclude", ())),
+        exclude=FrozenList.of(table.get("exclude", ())),
+        extend_exclude=FrozenList.of(table.get("extend-exclude", ())),
         preview=RuffRules.PREVIEW if table.get("preview") else RuffRules.STABLE,
     )
 
@@ -224,24 +224,24 @@ def ruff(table: RuffTable) -> Ruff:
 def basedpyright(table: BasedpyrightTable) -> Basedpyright:
     return Basedpyright(
         type_checking_mode=table.get("typeCheckingMode"),
-        exclude=FrozenList(table.get("exclude", ())),
-        ignore=FrozenList(table.get("ignore", ())),
+        exclude=FrozenList.of(table.get("exclude", ())),
+        ignore=FrozenList.of(table.get("ignore", ())),
         settings=FrozenOrderedDict.of(table),
     )
 
 
 def addopts(table: PytestTable) -> FrozenList[str]:
-    return FrozenList(table.get("addopts", ()))
+    return FrozenList.of(table.get("addopts", ()))
 
 
 def mutmut(table: MutmutTable) -> Mutmut:
     return Mutmut(
-        do_not_mutate=FrozenList(table.get("do_not_mutate", ())),
-        only_mutate=FrozenList(table.get("only_mutate", ())),
-        do_not_mutate_patterns=FrozenList(
+        do_not_mutate=FrozenList.of(table.get("do_not_mutate", ())),
+        only_mutate=FrozenList.of(table.get("only_mutate", ())),
+        do_not_mutate_patterns=FrozenList.of(
             table.get("do_not_mutate_patterns", ()),
         ),
-        pytest_add_cli_args=FrozenList(table.get("pytest_add_cli_args", ())),
+        pytest_add_cli_args=FrozenList.of(table.get("pytest_add_cli_args", ())),
     )
 
 
@@ -263,10 +263,10 @@ def enabled(flag: ImportLinterFlag) -> bool:
 def import_contract(table: ImportContractTable) -> ImportContract:
     return ImportContract(
         name=table.get("name", ""),
-        source_modules=FrozenOrderedSet(
+        source_modules=FrozenOrderedSet.of(
             module_name(name) for name in table.get("source_modules", ())
         ),
-        forbidden_modules=FrozenOrderedSet(
+        forbidden_modules=FrozenOrderedSet.of(
             module_name(name) for name in table.get("forbidden_modules", ())
         ),
         options=ImportOptions(
@@ -281,19 +281,19 @@ def import_contract(table: ImportContractTable) -> ImportContract:
                 IgnoreAlert.ERROR,
             ),
         ),
-        modules=FrozenOrderedSet(
+        modules=FrozenOrderedSet.of(
             module_name(name) for name in table.get("modules", ())
         ),
-        ignore_imports=FrozenOrderedSet(table.get("ignore_imports", ())),
+        ignore_imports=FrozenOrderedSet.of(table.get("ignore_imports", ())),
         kind=table.get("type"),
-        containers=FrozenList(
+        containers=FrozenList.of(
             module_name(name) for name in table.get("containers", ())
         ),
         layer_settings=LayerSettings(
             coverage=LayerCoverage.EXHAUSTIVE
             if table.get("exhaustive")
             else LayerCoverage.PARTIAL,
-            layers=FrozenList(table.get("layers", ())),
+            layers=FrozenList.of(table.get("layers", ())),
         ),
     )
 
@@ -303,10 +303,10 @@ def import_linter(table: ImportLinterTable) -> ImportLinter:
         root_package=(
             module_name(root) if (root := table.get("root_package")) else None
         ),
-        root_packages=FrozenList(
+        root_packages=FrozenList.of(
             (module_name(name) for name in table.get("root_packages", ())),
         ),
-        contracts=FrozenList(
+        contracts=FrozenList.of(
             import_contract(contract) for contract in table.get("contracts", ())
         ),
     )
@@ -317,7 +317,7 @@ def uv_source(name: str, *, table: UvSourceTable) -> UvSource:
     return UvSource(
         name=name,
         path=PurePosixPath(path) if path else None,
-        origins=FrozenOrderedSet(
+        origins=FrozenOrderedSet.of(
             origin
             for origin, present in (
                 (UvOrigin.WORKSPACE, table.get("workspace")),
@@ -342,15 +342,15 @@ def python_tools(tables: ToolTables) -> PythonTools:
     standards = tables.get("standards", StandardsTable())
     sources = uv_sources(tables.get("uv", UvTable()))
     return PythonTools(
-        test_tools=FrozenOrderedSet(standards.get("test_tools", ())),
-        interfaces=FrozenList(
+        test_tools=FrozenOrderedSet.of(standards.get("test_tools", ())),
+        interfaces=FrozenList.of(
             (module_name(name) for name in standards.get("interfaces", ())),
         ),
-        pure=FrozenList(
+        pure=FrozenList.of(
             module_name(name) for name in standards.get("pure", ())
         ),
         role=standards.get("role"),
-        record_decorators=FrozenOrderedSet(
+        record_decorators=FrozenOrderedSet.of(
             standards.get("record_decorators", ())
         ),
         ruff=ruff(found_ruff) if found_ruff else None,
@@ -365,7 +365,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
             tables.get("importlinter", ImportLinterTable()),
         ),
         vulture=VultureConfiguration() if "vulture" in tables else None,
-        uv_sources=FrozenList(sources),
+        uv_sources=FrozenList.of(sources),
     )
 
 
@@ -373,11 +373,11 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
     project = document.get("project", ProjectTable())
     return Pyproject(
         name=project.get("name", ""),
-        dependencies=FrozenList(project.get("dependencies", ())),
-        dependency_groups=FrozenOrderedDict(
+        dependencies=FrozenList.of(project.get("dependencies", ())),
+        dependency_groups=FrozenOrderedDict.of_pairs(
             (
                 group,
-                FrozenList(
+                FrozenList.of(
                     entry for entry in entries if isinstance(entry, str)
                 ),
             )
@@ -387,7 +387,7 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
             ).items()
         ),
         scripts=FrozenOrderedDict.of(project.get("scripts", EMPTY_MAPPING)),
-        entry_points=FrozenOrderedDict(
+        entry_points=FrozenOrderedDict.of_pairs(
             (group, FrozenOrderedDict.of(points))
             for group, points in project.get(
                 "entry-points",
@@ -410,7 +410,7 @@ def git_source(package: LockPackageTable) -> str:
 
 
 def git_pins(document: LockDocument) -> OrderedSequence[GitPin]:
-    return FrozenList(
+    return FrozenList.of(
         found
         for package in document.get("package", ())
         if (

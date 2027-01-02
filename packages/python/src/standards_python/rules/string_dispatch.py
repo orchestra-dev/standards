@@ -128,7 +128,7 @@ def enum_members(
 
 
 def enum_keys_in(tree: Module, *, kinds: SymbolKinds) -> EnumKeys:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         member
         for node in walk(tree)
         if isinstance(node, ClassDef)
@@ -199,7 +199,7 @@ def arm_of(
                     if isinstance(statement, Return)
                     else ArmEffect.DISCARD
                 ),
-                arguments=FrozenList(
+                arguments=FrozenList.of(
                     dump(argument)
                     for argument in chain(call.args, call.keywords)
                 ),
@@ -211,9 +211,9 @@ def arm_of(
 def explicit_cases(node: Match) -> OrderedSequence[match_case]:
     match node.cases:
         case [*cases, match_case(pattern=MatchAs(pattern=None, name=None))]:
-            return FrozenList(cases)
+            return FrozenList.of(cases)
         case _:
-            return FrozenList(node.cases)
+            return FrozenList.of(node.cases)
 
 
 def table_dispatch(
@@ -227,16 +227,18 @@ def table_dispatch(
     cases = explicit_cases(node)
     if len(cases) < MIN_HANDLERS:
         return False
-    arms = FrozenList(
+    arms = FrozenList.of(
         arm
         for case in cases
         if (arm := arm_of(case, kinds=kinds, enum_keys=enum_keys)) is not None
     )
     return (
         len(arms) == len(cases)
-        and len(FrozenOrderedSet(arm.key for arm in arms)) == len(arms)
-        and len(FrozenOrderedSet(arm.handler for arm in arms)) == len(arms)
-        and len(FrozenOrderedSet((arm.effect, arm.arguments) for arm in arms))
+        and len(FrozenOrderedSet.of(arm.key for arm in arms)) == len(arms)
+        and len(FrozenOrderedSet.of(arm.handler for arm in arms)) == len(arms)
+        and len(
+            FrozenOrderedSet.of((arm.effect, arm.arguments) for arm in arms)
+        )
         == 1
     )
 

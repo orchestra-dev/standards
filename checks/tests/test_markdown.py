@@ -28,7 +28,7 @@ def judged(
     specs: Specs | None = None,
 ) -> Outcome:
     return budgeted(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text) for path, text in texts.items()
         ),
         prefix=ROOT,
@@ -43,7 +43,7 @@ def lines(count: int) -> str:
 def found(
     texts: OrderedMapping[str, str],
 ) -> OrderedSequence[tuple[str | None, str]]:
-    return FrozenList(
+    return FrozenList.of(
         (str(finding.path) if finding.path else None, finding.message)
         for finding in judged(texts).findings
     )

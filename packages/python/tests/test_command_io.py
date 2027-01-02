@@ -17,7 +17,7 @@ from sys import stderr as diagnostics
 
 
 def reports(text: str) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         finding.message
         for finding in file_findings(PROCESS + text, path=SOURCE)
     )
@@ -25,7 +25,7 @@ def reports(text: str) -> OrderedSequence[str]:
 
 @pytest.mark.parametrize(
     ("options", "expected"),
-    FrozenList((
+    FrozenList(
         (
             "input=payload, stdout=sp.PIPE, stderr=together, check=False",
             "stdin=payload, stderr=MERGED",
@@ -48,7 +48,7 @@ def reports(text: str) -> OrderedSequence[str]:
         ("check=False, text=True", "status"),
         ("stdout=None, stderr=None, check=False", "command_status"),
         ("stdout=log, stderr=together", "ToFile"),
-    )),
+    ),
 )
 def test_routes_preserve_nonzero_status_and_raw_output(
     options: str,
@@ -83,7 +83,7 @@ def test_shadowed_stream_constants_do_not_prove_a_merge() -> None:
     )
     assert (
         reports(
-            "from std.command import executed, MERGED\ndef start(): return executed(argv, stderr=MERGED)"
+            "from std.command import executed, MERGED\ndef start(): return argv >> executed(stderr=MERGED)"
         )
         == ()
     )
@@ -130,7 +130,9 @@ def launch():
 
 def test_foreground_group_with_a_single_command_deadline() -> None:
     [note] = reports(CANCEL)
-    assert "executed(argv, stops=Stops.GROUP).limited(seconds=seconds)" in note
+    assert (
+        "(argv >> executed(stops=Stops.GROUP)).limited(seconds=seconds)" in note
+    )
     assert "TimedOut" in note
     assert "stderr=MERGED" in note
     assert ">> checked" in note
@@ -141,7 +143,7 @@ def test_foreground_group_with_a_single_command_deadline() -> None:
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    FrozenList((
+    FrozenList(
         ("child.wait()", "sibling.wait()"),
         ("child.pid", "other.pid"),
         ("child.pid", "external"),
@@ -152,7 +154,7 @@ def test_foreground_group_with_a_single_command_deadline() -> None:
         ("start_new_session=True", "start_new_session=False"),
         ("except Deadline:", "except Other:"),
         ("child.wait()", "child.wait()\n            record(child.pid)"),
-    )),
+    ),
 )
 def test_only_the_owned_group_earns_group_cancellation_advice(
     before: str,

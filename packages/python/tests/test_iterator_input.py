@@ -57,7 +57,7 @@ def build(report: Report, rows: Rows[str], events: AsyncIterator[str], lines: It
     as_stream = items
     writing = store(str)
     return """
-PIPE: Final = "items(fresh) >> parse_line ^ collect()"
+PIPE: Final = "items(fresh) >> parse_line ^ FrozenList"
 
 
 def reports(
@@ -83,7 +83,7 @@ def reports(
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         PIPE,
         "items(numbered(report))",
         "items(rows)",
@@ -105,7 +105,7 @@ def reports(
         "events >> output >> path",
         "fresh >> store(str) >> path",
         "rows >> writing >> path",
-    )),
+    ),
 )
 def test_one_construction_can_be_executed_twice(
     tmp_path: Path,
@@ -120,7 +120,7 @@ def test_one_construction_can_be_executed_twice(
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "items(report.rows)",
         "items(lines)",
         "items(data())",
@@ -137,13 +137,13 @@ def test_one_construction_can_be_executed_twice(
         "list(map(render, rows))",
         "items(other())",
         "rows >> vendor.write(str)",
-    )),
+    ),
 )
 def test_unproven_or_upstream_iteration_is_left_alone(
     tmp_path: Path,
     expression: str,
 ) -> None:
-    assert not FrozenList(reports(tmp_path, expression))
+    assert not FrozenList.of(reports(tmp_path, expression))
 
 
 def test_support_local_names_and_scoped_exceptions(tmp_path: Path) -> None:
@@ -151,9 +151,9 @@ def test_support_local_names_and_scoped_exceptions(tmp_path: Path) -> None:
     shadow = HEADER.replace("    return ", "    items = custom\n    return ")
     local = HEADER.replace("    return ", "    iter = custom\n    return ")
     waiver = entry(FILE.as_posix(), rule=RULE)
-    assert not FrozenList(reports(tmp_path / "old", stream=old))
-    assert not FrozenList(reports(tmp_path / "shadow", header=shadow))
-    assert not FrozenList(
+    assert not FrozenList.of(reports(tmp_path / "old", stream=old))
+    assert not FrozenList.of(reports(tmp_path / "shadow", header=shadow))
+    assert not FrozenList.of(
         reports(tmp_path / "local", "items(iter(lines))", header=local)
     )
-    assert not FrozenList(reports(tmp_path / "marked", exceptions=waiver))
+    assert not FrozenList.of(reports(tmp_path / "marked", exceptions=waiver))

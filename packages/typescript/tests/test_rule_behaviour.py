@@ -143,7 +143,7 @@ def test_a_name_on_package_json_that_matches_no_knip_finding_fails_as_stale() ->
     assert "Unlisted binaries" not in text
 
 
-@pytest.mark.parametrize("unused_package", FrozenList(("used", "unused")))
+@pytest.mark.parametrize("unused_package", FrozenList("used", "unused"))
 def test_knip_checks_the_dependencies_of_the_fallback_stryker_config(
     *,
     unused_package: Literal["used", "unused"],
@@ -221,10 +221,10 @@ def test_knip_reports_an_unused_exception_after_its_finding_is_removed() -> (
 
 @pytest.mark.parametrize(
     ("name", "path"),
-    FrozenList((
+    FrozenList(
         ("misformatted-ts", PurePosixPath("packages/core/src/tabbed.ts")),
         ("unsorted-package-json", PurePosixPath(CORE_MANIFEST)),
-    )),
+    ),
 )
 def test_a_misformatted_file_fails_format_naming_it(
     name: str,
@@ -247,7 +247,7 @@ def test_a_break_of_each_kind_of_rule_fails_lint_naming_the_rule() -> None:
 
 @pytest.mark.parametrize(
     "matchers",
-    FrozenList(("strict", "loose")),
+    FrozenList("strict", "loose"),
 )
 def test_boolean_assertions_require_strict_matchers(
     *,
@@ -268,7 +268,7 @@ def test_boolean_assertions_require_strict_matchers(
 
 @pytest.mark.parametrize(
     "values",
-    FrozenList(("shown", "hidden")),
+    FrozenList("shown", "hidden"),
 )
 def test_assertions_show_the_values_they_compare(
     *,
@@ -314,7 +314,7 @@ def test_a_break_of_each_react_and_jsx_plugin_fails_lint_naming_the_rule() -> (
 
 @pytest.mark.parametrize(
     ("name", "path", "diagnostic"),
-    FrozenList((
+    FrozenList(
         (
             "floating-effect",
             PurePosixPath("packages/shell/src/floating.ts"),
@@ -325,7 +325,7 @@ def test_a_break_of_each_react_and_jsx_plugin_fails_lint_naming_the_rule() -> (
             PurePosixPath("packages/core/src/mistyped.ts"),
             "error TS2322",
         ),
-    )),
+    ),
 )
 def test_a_floating_effect_or_a_type_error_fails_types(
     name: str,
@@ -378,10 +378,10 @@ def test_an_async_function_returning_a_promise_unawaited_only_reports_the_async_
 
 @pytest.mark.parametrize(
     ("kind", "finding"),
-    FrozenList((
+    FrozenList(
         ("plugin", "eslint(no-bitwise)"),
         ("scoped-plugin", "@nkzw(no-instanceof)"),
-    )),
+    ),
 )
 def test_an_exception_clears_its_rule_in_its_file_alone(
     kind: str,
@@ -398,10 +398,10 @@ def test_an_exception_clears_its_rule_in_its_file_alone(
 
 @pytest.mark.parametrize(
     ("name", "rule"),
-    FrozenList((
+    FrozenList(
         ("test", "vitest(consistent-test-it)"),
         ("it", "vitest(no-import-node-test)"),
-    )),
+    ),
 )
 def test_a_test_not_on_it_of_effect_vitest_fails_lint(
     name: str,
@@ -416,11 +416,11 @@ def test_a_test_not_on_it_of_effect_vitest_fails_lint(
 
 @pytest.mark.parametrize(
     ("name", "rule"),
-    FrozenList((
+    FrozenList(
         ("rule-off", "drift:rules.eslint/no-bitwise"),
         ("not-extending", "drift:extends"),
         ("mentions-standard", "drift:extends"),
-    )),
+    ),
 )
 def test_a_weaker_oxlint_config_drifts(name: str, rule: str) -> None:
     found = outcome(f"drift-{name}")
@@ -467,7 +467,7 @@ def test_each_ban_fails_lint_in_every_layer_with_one_finding() -> None:
     assert not passes(found)
     for path, (rule, _) in BANNED.items():
         matches = lines_naming(found, PurePosixPath(path))
-        assert len(FrozenList(matches)) == 1, path
+        assert len(FrozenList.of(matches)) == 1, path
         assert rule in lines, rule
 
 
@@ -525,7 +525,7 @@ def test_a_local_import_respects_the_targets_nearest_package() -> None:
     assert not passes(found)
     assert "allowed.ts:" not in "\n".join(found.lines)
     reported = sorted(restrictions(found))
-    assert FrozenList(reported) == (
+    assert FrozenList.of(reported) == (
         "crossing.ts:1:1: './packages/shell/src/boundary.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         "parent.ts:1:1: './packages/core/../shell/src/boundary.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         "redundant.ts:1:1: '././packages/shell/src/boundary.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
@@ -535,14 +535,14 @@ def test_a_local_import_respects_the_targets_nearest_package() -> None:
 def test_layer_import_rules_keep_the_consumers_import_restrictions() -> None:
     found = outcome("consumer-restrictions")
     assert not passes(found)
-    assert FrozenOrderedSet(restrictions(found)) == FrozenOrderedSet((
+    assert FrozenOrderedSet.of(restrictions(found)) == FrozenOrderedSet(
         f"{FOLDER}/index.test.ts:1:1: './index.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         f"{FOLDER}/path.ts:1:1: './index.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         f"{FOLDER}/private-greeting.ts:1:1: './index.ts' import is restricted from being used. [Error/eslint(no-restricted-imports)]",
         f"{FOLDER}/pattern.ts:1:1: './private-greeting.ts' import is restricted from being used by a pattern. [Error/eslint(no-restricted-imports)]",
         f"{FOLDER}/per-file.ts:1:1: './index.ts' import is restricted from being used. [Warning/eslint(no-restricted-imports)]",
         f"{FOLDER}/crossing.ts:1:1: '@fixture/shell' import is restricted from being used by a pattern. [Error/eslint(no-restricted-imports)]",
-    ))
+    )
 
 
 def test_a_core_import_beyond_its_allowlist_fails_lint_unless_excepted() -> (
@@ -566,8 +566,8 @@ def test_a_core_file_may_describe_effects() -> None:
 def test_a_core_file_that_runs_an_effect_fails_lint() -> None:
     found = outcome("core-runs-effects")
     assert not passes(found)
-    called = FrozenList(
-        FrozenList(lines_naming(found, path))
+    called = FrozenList.of(
+        FrozenList.of(lines_naming(found, path))
         for path in map(PurePosixPath, RUN_CALLS)
     )
     assert called == (
@@ -615,7 +615,7 @@ def test_a_core_or_shell_file_is_not_held_to_the_ui_bans() -> None:
 def test_only_the_mount_file_may_read_document() -> None:
     lint = outcome("mount-document-lint")
     assert not passes(lint)
-    restricted = FrozenList(
+    restricted = FrozenList.of(
         line for line in lint.lines if "eslint(no-restricted-" in line
     )
     assert len(restricted) == 4

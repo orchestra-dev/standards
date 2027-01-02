@@ -21,7 +21,7 @@ RESHAPE: Final = (
 
 @pytest.mark.parametrize(
     "message",
-    FrozenList((
+    FrozenList(
         f"comment; {RESHAPE}",
         f"docstring; {RESHAPE}",
         "type comment; fix: use an annotation",
@@ -33,7 +33,7 @@ RESHAPE: Final = (
             "`# noqa` silences ruff; fix: change the code so ruff passes,"
             " or, if the rule can't apply, an exception in exceptions.toml"
         ),
-    )),
+    ),
 )
 def test_a_message_naming_the_fix_passes(message: str) -> None:
     assert_names_the_fix(message)
@@ -41,14 +41,14 @@ def test_a_message_naming_the_fix_passes(message: str) -> None:
 
 @pytest.mark.parametrize(
     "message",
-    FrozenList((
+    FrozenList(
         "suppression `# noqa`; add an entry to exceptions.toml instead",
         "tool.ruff.preview is off (exception rule `drift:tool.ruff.preview`)",
         "comment; fix: ",
         "; fix: remove it",
         "`#[expect(x)]` is not in exceptions.toml; fix: add it",
         "retries hide failing tests; fix: list each flaky test in exceptions.toml",
-    )),
+    ),
 )
 def test_a_message_naming_only_the_rule_or_its_escape_fails(
     message: str,
@@ -86,25 +86,23 @@ def test_each_line_must_name_the_fix() -> None:
 
 def test_a_passing_outcome_has_no_findings_to_check() -> None:
     assert_findings_name_the_fix(
-        Outcome(lines=FrozenList(("skipped clippy", "All checks passed"))),
+        Outcome(lines=FrozenList("skipped clippy", "All checks passed")),
     )
 
 
 def test_a_failing_outcome_checks_each_line_but_its_summary() -> None:
     assert_findings_name_the_fix(
         Outcome(
-            lines=FrozenList(("comment; fix: remove it", "1 finding")),
+            lines=FrozenList("comment; fix: remove it", "1 finding"),
             status=1,
         ),
     )
     with pytest.raises(AssertionError):
         assert_findings_name_the_fix(
             Outcome(
-                lines=FrozenList((
-                    "comment; fix: remove it",
-                    "comment",
-                    "2 findings",
-                )),
+                lines=FrozenList(
+                    "comment; fix: remove it", "comment", "2 findings"
+                ),
                 status=1,
             ),
         )

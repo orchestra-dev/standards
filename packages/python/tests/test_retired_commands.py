@@ -50,14 +50,14 @@ def reports(
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         "from std.command import command_logged\ncommand_logged(argv, log=out)",
         "from std.command import command_logged as log\nlog(argv, log=out)",
         "import std.command as cmd\ncmd.command_logged(argv, log=out)",
         "from std import command as cmd\ncmd.command_logged(argv, log=out)",
         "import std.command\nstd.command.command_logged(argv, log=out)",
         "async def run():\n    from std.command import command_logged as invoke\n    return await invoke(argv, log=out, group=True).limited(seconds=5)",
-    )),
+    ),
 )
 def test_logged_command_uses_the_new_routes(tmp_path: Path, text: str) -> None:
     [message] = reports(tmp_path, text)
@@ -72,13 +72,13 @@ def test_logged_command_uses_the_new_routes(tmp_path: Path, text: str) -> None:
 
 @pytest.mark.parametrize(
     "api",
-    FrozenList((
+    FrozenList(
         LEGACY,
         ROUTES + LEGACY,
         ROUTES.replace("checked =", "other ="),
         ROUTES.replace("MERGED =", "other ="),
         ROUTES.replace("class ToFile", "class Other"),
-    )),
+    ),
 )
 def test_existing_or_unavailable_api_does_not_require_migration(
     tmp_path: Path,
@@ -87,7 +87,7 @@ def test_existing_or_unavailable_api_does_not_require_migration(
     code = (
         "from std.command import command_logged\ncommand_logged(argv, log=out)"
     )
-    assert not FrozenList(reports(tmp_path, code, api=api))
+    assert not FrozenList.of(reports(tmp_path, code, api=api))
 
 
 def test_shadowed_launches_and_existing_routes_stay_intact(
@@ -111,7 +111,7 @@ def record(argv):
 def start(argv):
     return detached(argv, log=out)
 """
-    assert not FrozenList(reports(tmp_path, code))
+    assert not FrozenList.of(reports(tmp_path, code))
 
 
 def test_waiver_applies_to_one_caller(tmp_path: Path) -> None:

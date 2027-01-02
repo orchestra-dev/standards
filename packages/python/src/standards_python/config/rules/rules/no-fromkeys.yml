@@ -2,7 +2,7 @@ id: no-fromkeys
 language: python
 severity: error
 message: "`dict.fromkeys` builds a mutable dict and gets past immutable-literals"
-note: "drop duplicates in order with `FrozenOrderedSet(items)`, or map each key to a value with `FrozenOrderedDict((key, value) for key in keys)`, both from std.collections"
+note: "drop duplicates in order with `FrozenOrderedSet.of(items)`, or map each key to a value with `FrozenOrderedDict.of_pairs((key, value) for key in keys)`, both from std.collections"
 metadata:
   category: banned
   topic: immutability

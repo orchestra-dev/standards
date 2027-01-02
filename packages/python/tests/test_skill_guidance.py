@@ -14,7 +14,7 @@ from standards_testkit.shells import context
 from standards_testkit.worktrees import held, tracked, tracked_project, write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok, Result
 from std.schema import Malformed
 
@@ -51,7 +51,9 @@ def generated(tmp_path: Path) -> str:
         tmp_path,
         standards=str(tmp_path),
         loaders=FrozenOrderedDict.of({
-            "python": partial(loaded, replace(LANGUAGE, formatter=None)),
+            "python": partial(
+                loaded, amend(LANGUAGE, to(Package, formatter=None))
+            ),
         }),
         exceptions=exceptions,
         paths=FrozenList(),
@@ -101,7 +103,8 @@ def test_the_python_skill_explains_foreground_commands(tmp_path: Path) -> None:
     assert "ToFile" in general
     assert "stderr=MERGED" in general
     assert (
-        "executed(argv, stops=Stops.GROUP).limited(seconds=seconds)" in general
+        "(argv >> executed(stops=Stops.GROUP)).limited(seconds=seconds)"
+        in general
     )
     assert "TimedOut" in general
 
@@ -124,7 +127,7 @@ def test_the_python_skill_names_the_core_modules_and_the_pure_list(
 
 
 def skill_bytes(root: Path) -> OrderedMapping[Path, bytes]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path.relative_to(root), path.read_bytes())
         for path in sorted((root / ".agents/skills").rglob("*.md"))
     )
@@ -163,7 +166,7 @@ def test_the_python_skill_composes_commands_and_decodes_checked_output(
 ) -> None:
     text = generated(tmp_path)
     assert "(`dependent-commands`)" in text
-    assert "command(resolve) >> arguments >> command > run" in text
+    assert "resolve >> command >> arguments >> command > run" in text
     assert "(`utf8-json`)" in text
     assert "decode(Utf8) >> decode(Json(Schema))" in text
     assert "raw stderr" in text
@@ -303,7 +306,7 @@ def test_file_operations_keep_absence_local_to_the_chosen_step(
     assert "(path >> unlinked).on(FileNotFoundError) | Ok(None)" in text
     assert "removal alone" in text
     assert "missing executable" in text
-    assert "dependencies >> resolved_path ^ collect()" in text
+    assert "dependencies >> resolved_path ^ FrozenList" in text
     assert (
         "blocking.call(partial(path.resolve, strict=True), catching=OSError)"
         in text

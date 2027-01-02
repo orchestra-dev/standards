@@ -12,7 +12,7 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.consumers import related
 from std.effect import Effect, Scope, Steps, do
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Ok
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
@@ -44,7 +44,9 @@ def witness_of(context: Context, *, stamp: str) -> Path:
 @blocking.step
 def stamp_now(context: Context) -> str | None:
     snapshot = worktree(context.project)
-    return coverage_context_stamp(replace(context, snapshot=snapshot))
+    return coverage_context_stamp(
+        amend(context, to(Context, snapshot=snapshot))
+    )
 
 
 @final
@@ -103,7 +105,7 @@ def recording_run(
 ) -> Steps[int, Never, Scope]:
     request = RecordingRun(
         tree=tree,
-        arguments=FrozenList(arguments),
+        arguments=FrozenList.of(arguments),
         log=log,
     )
     context = tree.context
@@ -148,10 +150,10 @@ def recorded_coverage(
             cases = recording.cases
         case _:
             return None
-    selected = FrozenList(candidates)
-    targets = FrozenOrderedSet(candidate.scope for candidate in selected)
+    selected = FrozenList.of(candidates)
+    targets = FrozenOrderedSet.of(candidate.scope for candidate in selected)
     hits = (
-        FrozenList(
+        FrozenList.of(
             (symbol, test)
             for test, symbols in cases.items()
             for symbol in symbols
@@ -161,11 +163,11 @@ def recorded_coverage(
     )
     return RecordedCoverage(
         profile=decoded.value.profile,
-        collected=FrozenOrderedSet(cases),
-        tests=FrozenOrderedDict(
+        collected=FrozenOrderedSet.of(cases),
+        tests=FrozenOrderedDict.of_pairs(
             (
                 candidate.key,
-                FrozenList(hits.get(candidate.scope, ())),
+                FrozenList.of(hits.get(candidate.scope, ())),
             )
             for candidate in selected
         ),

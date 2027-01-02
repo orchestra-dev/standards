@@ -43,7 +43,7 @@ from standards_testkit.runner import (
     write,
 )
 
-FAIL: Final = Command(argv=FrozenList(("fail",)))
+FAIL: Final = Command(argv=FrozenList("fail"))
 
 
 @pytest.fixture(scope="session")
@@ -90,10 +90,10 @@ def test_a_fake_language_declares_its_checks_and_names_its_folders(
     work: Path,
 ) -> None:
     fake = FakeLanguage(
-        declared=FrozenList((check("lint"),)),
-        folders=FrozenList(("a", "b")),
+        declared=FrozenList(check("lint")),
+        folders=FrozenList("a", "b"),
         chain="chain",
-        made=FrozenList((made,)),
+        made=FrozenList(made),
     )
     context = given(work)
     assert ok(fake.tools("home", project="project")) == ()
@@ -163,7 +163,7 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
 
 def invocation(work: Path, *argv: str, **env: str) -> Invocation:
     return Invocation(
-        argv=FrozenList(argv),
+        argv=FrozenList.of(argv),
         cwd=str(work / "project"),
         env=FrozenOrderedDict.of(env),
     )
@@ -223,14 +223,14 @@ def test_appending_keeps_what_the_file_held(tmp_path: Path) -> None:
 
 def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
     found = run_fake(work, fake=(check("lint"), check("bad", command=FAIL)))
-    assert FrozenList(found.statuses()) == (
+    assert FrozenList.of(found.statuses()) == (
         ("lint", ".", "passed"),
         ("bad", ".", "failed"),
     )
     [lint] = found.of("lint")
     assert lint.logged is not None
     assert lint.logged.log == str(work / "logs/lint.log")
-    assert FrozenList(found.of("other")) == ()
+    assert FrozenList.of(found.of("other")) == ()
     assert (found.status, found.run.status) == (1, "failed")
     assert not found.stderr
     assert recorded(work) == ("passed",)
@@ -241,18 +241,18 @@ def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
 def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
     work: Path,
 ) -> None:
-    fake = FakeLanguage(declared=FrozenList((check("lint"),)), language="rust")
+    fake = FakeLanguage(declared=FrozenList(check("lint")), language="rust")
     found = run_fake(
         work,
         fake=fake,
         selection=Selection(),
         environment=FrozenOrderedDict.of({"EXTRA": "given"}),
     )
-    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
+    assert FrozenList.of(found.statuses()) == (("lint", ".", "passed"),)
     assert read(work / "logs/lint.log") == "pass\n/usr/bin\ngiven\n"
     assert recorded(work) == ("passed",)
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
-    assert FrozenList(again.statuses()) == (("lint", ".", "recorded"),)
+    assert FrozenList.of(again.statuses()) == (("lint", ".", "recorded"),)
 
 
 def test_checks_run_over_the_project() -> None:
@@ -278,7 +278,7 @@ def test_a_run_told_on_stderr_names_each_check_without_a_pass(
         fake=(check("lint"),),
         selection=Selection(mode="verify"),
     )
-    assert FrozenList(found.missing()) == ("python lint",)
+    assert FrozenList.of(found.missing()) == ("python lint",)
 
 
 def test_recorded_functions_use_their_declared_positions(work: Path) -> None:

@@ -6,7 +6,7 @@ lazy from collections.abc import Iterable
 import std.effect
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 from std.result import Steps, do
 from std.schema import Malformed
 
@@ -21,7 +21,7 @@ from checks.languages.judging import (
 )
 from checks.languages.tools import NO_UVX
 from checks.plan.declaration import Check, Whole
-from checks.plan.units import WHOLE, config_names
+from checks.plan.units import WHOLE, Units, config_names
 from checks.plan.verdicts import FAILED, NOT_STARTED
 from checks.rules.repository import workflows
 from checks.runtime.process import captured, kept
@@ -29,18 +29,17 @@ from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
 lazy from checks.plan.declaration import Context
 
-WORKFLOWS: Final = FrozenList((
-    ".github/workflows/*.yml",
-    ".github/workflows/*.yaml",
-))
+WORKFLOWS: Final = FrozenList(
+    ".github/workflows/*.yml", ".github/workflows/*.yaml"
+)
 
 
-ACTIONS: Final = FrozenList((
+ACTIONS: Final = FrozenList(
     "action.yml",
     "action.yaml",
     ".github/actions/*/action.yml",
     ".github/actions/*/action.yaml",
-))
+)
 
 
 STEP_FILES: Final = WORKFLOWS + ACTIONS
@@ -168,9 +167,12 @@ def workflow(context: Context) -> Check:
         name="workflows",
         run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
         checkers=checkers_of(actionlint),
-        tools=FrozenList(FETCHED.values()),
-        units=replace(
+        tools=FrozenList.of(FETCHED.values()),
+        units=amend(
             WHOLE,
-            configs=config_names(".shellcheckrc", "shellcheckrc"),
+            to(
+                Units,
+                configs=config_names(".shellcheckrc", "shellcheckrc"),
+            ),
         ),
     )

@@ -18,7 +18,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 
 from standards_rust.languages.resolved import analysed
 from standards_rust.rules.resolved import Diagnostic, Report, syntax_evidence
@@ -49,7 +49,7 @@ def map_findings(
         for row in result.findings
         if row.rule in {"tuple-ours", "ord-host"}
     )
-    return FrozenList(
+    return FrozenList.of(
         f"{path}:{line}: {rule}" for path, line, rule in locations
     )
 
@@ -279,7 +279,7 @@ impl Adapter { fn from<T>(_: T) -> Map<Cue, Clip> { Map::new() } }
             "tests/catalogue.rs": "macro_rules! pass { ($e:expr) => { $e }; }\n"
             + consumer,
         }),
-    ) == FrozenList(
+    ) == FrozenList.of(
         f"tests/catalogue.rs:{line}: tuple-ours"
         for line in (8, 8, 9, 9, 10, 10, 12, 14, 15, 15, 16)
     )
@@ -311,7 +311,7 @@ fn catalogue() -> Map<Cue, Clip> {
 
 
 @pytest.mark.parametrize(
-    "order", FrozenList(("mod left; mod right;", "mod right; mod left;"))
+    "order", FrozenList("mod left; mod right;", "mod right; mod left;")
 )
 def test_shared_collections_require_unique_compiler_sites(
     tmp_path: Path,
@@ -419,7 +419,7 @@ struct Bundle {
             "Cargo.toml": MANIFEST,
             "src/lib.rs": source,
         }),
-    ) == FrozenList(
+    ) == FrozenList.of(
         f"src/lib.rs:{line}: tuple-ours"
         for line in (11, 11, 12, 12, 13, 14, 16, 17, 17, 18, 23)
     )
@@ -462,7 +462,7 @@ fn catalogue() -> Map<Cue, Clip> {
     )
     assert isinstance(reports, FrozenList)
     first, second = reports
-    first_row, second_row = FrozenList(
+    first_row, second_row = FrozenList.of(
         row for row in first.findings if row.rule == "map-pair"
     )
     one = written_pair(first_row)
@@ -471,20 +471,21 @@ fn catalogue() -> Map<Cue, Clip> {
 
     def accepted(other: Report, *matches: Match, stamp: str = digest) -> int:
         evidence = syntax_evidence(
-            FrozenList(matches),
-            reports=FrozenList((first, other)),
+            FrozenList.of(matches),
+            reports=FrozenList(first, other),
             project=PurePosixPath(project),
-            hashes=FrozenOrderedDict(((first_row.site.path, stamp),)),
+            hashes=FrozenOrderedDict((first_row.site.path, stamp)),
         )
         return sum(row.rule == "map-pair" for row in evidence)
 
     assert accepted(second, one, two) == 2
     assert accepted(second, one, two, stamp="0" * 64) == 0
-    assert accepted(second, one, replace(two, end=None)) == 0
+    assert accepted(second, one, amend(two, to(Match, end=None))) == 0
     assert accepted(second, one, two, two) == 0
-    missing = replace(second, findings=FrozenList((first_row,)))
-    repeated = replace(
-        second, findings=FrozenList((first_row, second_row, second_row))
+    missing = amend(second, to(Report, findings=FrozenList(first_row)))
+    repeated = amend(
+        second,
+        to(Report, findings=FrozenList(first_row, second_row, second_row)),
     )
     assert accepted(missing, one, two) == 0
     assert accepted(repeated, one, two) == 0

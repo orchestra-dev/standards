@@ -75,7 +75,7 @@ from standards_python.rules.source import (
 )
 lazy from standards_python.rules.data_index import Bindings
 
-PURE_MODULES: Final = FrozenOrderedSet(
+PURE_MODULES: Final = FrozenOrderedSet.of(
     map(
         module_name,
         (
@@ -140,7 +140,7 @@ PURE_MODULES: Final = FrozenOrderedSet(
         ),
     ),
 )
-PURE_NAMES: Final = FrozenOrderedSet(
+PURE_NAMES: Final = FrozenOrderedSet.of(
     map(
         module_name,
         (
@@ -154,7 +154,7 @@ PURE_NAMES: Final = FrozenOrderedSet(
         ),
     ),
 )
-EFFECT_TYPES: Final = FrozenOrderedSet((
+EFFECT_TYPES: Final = FrozenOrderedSet(
     "AsyncGenerator",
     "AsyncIterable",
     "AsyncIterator",
@@ -166,11 +166,11 @@ EFFECT_TYPES: Final = FrozenOrderedSet((
     "TextIO",
     "Type",
     "type",
-))
-VALUE_STREAMS: Final = FrozenOrderedSet(("Generator", "Iterable", "Iterator"))
-PORT_BASES: Final = FrozenOrderedSet(("ABC", "Protocol"))
+)
+VALUE_STREAMS: Final = FrozenOrderedSet("Generator", "Iterable", "Iterator")
+PORT_BASES: Final = FrozenOrderedSet("ABC", "Protocol")
 PYPROJECT: Final = PurePosixPath("pyproject.toml")
-TOOLS: Final = FrozenList((module_name("tools"),))
+TOOLS: Final = FrozenList(module_name("tools"))
 LAYER: Final = re.compile(r"[\w.]+")
 AWAIT_IN_THE_SHELL: Final = (
     "return a `std.effect` description for the shell to run, or make it a"
@@ -221,7 +221,7 @@ def layer_contracts(pyproject: Pyproject) -> Iterator[ImportContract]:
 
 def contract_cores(contract: ImportContract) -> Iterator[ModuleName]:
     lowest = next(reversed(contract.layer_settings.layers), "")
-    layers = FrozenList(found.group() for found in LAYER.finditer(lowest))
+    layers = FrozenList.of(found.group() for found in LAYER.finditer(lowest))
     return (
         container.child(module_name(layer))
         for container in contract.containers
@@ -230,7 +230,7 @@ def contract_cores(contract: ImportContract) -> Iterator[ModuleName]:
 
 
 def core_modules(pyproject: Pyproject) -> OrderedSequence[ModuleName]:
-    return FrozenList(
+    return FrozenList.of(
         core
         for contract in layer_contracts(pyproject)
         for core in contract_cores(contract)
@@ -238,7 +238,7 @@ def core_modules(pyproject: Pyproject) -> OrderedSequence[ModuleName]:
 
 
 def trusted_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
-    return FrozenList((*core_modules(pyproject), *pyproject.tools.pure))
+    return FrozenList(*core_modules(pyproject), *pyproject.tools.pure)
 
 
 def product_paths(
@@ -257,7 +257,7 @@ def shell_paths(
     paths: Iterable[PurePosixPath],
 ) -> Iterator[PurePosixPath]:
     cores = core_modules(pyproject)
-    containers = FrozenList(
+    containers = FrozenList.of(
         container
         for contract in layer_contracts(pyproject)
         for container in contract.containers
@@ -275,9 +275,9 @@ def effect_paths(
     *,
     paths: Iterable[PurePosixPath],
 ) -> OrderedSequence[PurePosixPath]:
-    sources = FrozenList(paths)
-    shell = FrozenOrderedSet(shell_paths(pyproject, paths=sources))
-    return FrozenList(
+    sources = FrozenList.of(paths)
+    shell = FrozenOrderedSet.of(shell_paths(pyproject, paths=sources))
+    return FrozenList.of(
         path
         for path in sources
         if path in shell
@@ -303,7 +303,7 @@ def type_checking(test: expr) -> bool:
 
 
 def guarded_imports(block: If) -> OrderedSet[tuple[int, int]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (node.lineno, node.col_offset)
         for statement in block.body
         for node in walk(statement)
@@ -312,7 +312,7 @@ def guarded_imports(block: If) -> OrderedSet[tuple[int, int]]:
 
 
 def typing_only(tree: Module) -> OrderedSet[tuple[int, int]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         position
         for block in walk(tree)
         if isinstance(block, If) and type_checking(block.test)
@@ -374,12 +374,12 @@ def path_used_as_type(tree: Module, statement: stmt) -> bool:
             binding = member.asname or member.name
         case _:
             return False
-    references = FrozenOrderedSet(
+    references = FrozenOrderedSet.of(
         node
         for node in walk(tree)
         if isinstance(node, Name) and node.id == binding
     )
-    annotations = FrozenOrderedSet(
+    annotations = FrozenOrderedSet.of(
         reference
         for node in walk(tree)
         if (annotation := annotation_expression(node)) is not None
@@ -435,7 +435,7 @@ def coverage(
     trusted: OrderedSequence[ModuleName],
 ) -> str | None:
     covers = (
-        ("the `PURE_MODULES` entry", FrozenList(PURE_MODULES)),
+        ("the `PURE_MODULES` entry", FrozenList.of(PURE_MODULES)),
         ("the project's core", cores),
         ("the dependency core", trusted),
     )
@@ -456,9 +456,7 @@ def imported_by(
     trees: OrderedMapping[PurePosixPath, Module],
 ) -> bool:
     return any(
-        pure_import(
-            found.module, members=found.members, pure=FrozenList((entry,))
-        )
+        pure_import(found.module, members=found.members, pure=FrozenList(entry))
         for path, tree in trees.items()
         for found in imported(tree, origin=source(path))
     )
@@ -498,7 +496,7 @@ def declared_findings(
 
 
 def callback(node: ClassDef) -> bool:
-    members = FrozenList(
+    members = FrozenList.of(
         member.name for member in node.body if isinstance(member, FunctionDef)
     )
     return members == ("__call__",)
@@ -520,7 +518,7 @@ def port(node: ClassDef) -> bool:
 
 
 def ports(tree: Module) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         node.name
         for node in walk(tree)
         if isinstance(node, ClassDef) and port(node)
@@ -553,7 +551,7 @@ def type_bindings(node: AST, *, origin: Source) -> Iterator[tuple[str, str]]:
 
 
 def module_bindings(tree: Module, *, origin: Source) -> Bindings:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         binding
         for node in lexical_nodes(tree)
         for binding in type_bindings(node, origin=origin)
@@ -600,16 +598,16 @@ def core_ports(
     bindings: OrderedMapping[PurePosixPath, Bindings],
 ) -> CorePorts:
     return CorePorts(
-        names=FrozenOrderedSet(
+        names=FrozenOrderedSet.of(
             name for tree in trees.values() for name in ports(tree)
         ),
-        qualified=FrozenOrderedSet(
+        qualified=FrozenOrderedSet.of(
             f"{source(path).module}.{node.name}"
             for path, tree in trees.items()
             for node in tree.body
             if isinstance(node, ClassDef) and port(node)
         ),
-        provided=FrozenOrderedSet(
+        provided=FrozenOrderedSet.of(
             value
             for path, tree in trees.items()
             for value in module_ports(
@@ -672,7 +670,7 @@ def blocked_inputs(
 ) -> Iterator[str]:
     function = isinstance(given.node, FunctionDef)
     fixed = EFFECT_TYPES if function else EFFECT_TYPES | VALUE_STREAMS
-    typed = FrozenOrderedDict.of(bindings) | FrozenOrderedDict(
+    typed = FrozenOrderedDict.of(bindings) | FrozenOrderedDict.of_pairs(
         type_parameters(given.node)
     )
     approved = (
@@ -699,7 +697,7 @@ def step_inputs(
     match node:
         case FunctionDef() if returns_effect(node.returns, bindings=bindings):
             provided = ports.provided & ports.qualified
-            return FrozenOrderedSet(
+            return FrozenOrderedSet.of(
                 annotation
                 for annotation in parameter_annotations(node)
                 if annotation is not None
@@ -772,16 +770,15 @@ def api_input(node: stmt, *, owner: ClassDef | None) -> Iterator[ApiInput]:
             yield ApiInput(
                 name=node.name,
                 node=node,
-                annotations=FrozenList((
-                    *parameter_annotations(node),
-                    *bounds(node),
-                )),
+                annotations=FrozenList(
+                    *parameter_annotations(node), *bounds(node)
+                ),
             )
         case ClassDef() if is_public(node.name):
             yield ApiInput(
                 name=node.name,
                 node=node,
-                annotations=FrozenList(bounds(node)),
+                annotations=FrozenList.of(bounds(node)),
             )
             yield from api_inputs(node.body, owner=node)
         case AnnAssign(target=Name(id=name)) if owner is not None and is_public(
@@ -790,7 +787,7 @@ def api_input(node: stmt, *, owner: ClassDef | None) -> Iterator[ApiInput]:
             yield ApiInput(
                 name=name,
                 node=node,
-                annotations=FrozenList((node.annotation,)),
+                annotations=FrozenList(node.annotation),
             )
         case _:
             pass
@@ -803,7 +800,7 @@ def api_findings(
     bindings: Bindings,
 ) -> Iterator[Finding]:
     for given in api_inputs(tree.body):
-        taken = FrozenOrderedSet(
+        taken = FrozenOrderedSet.of(
             blocked_inputs(
                 given,
                 ports=ports,
@@ -846,32 +843,32 @@ def check(
     trusted: OrderedSequence[ModuleName] = NO_MODULES,
     declared: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> FrozenOrderedDict[PurePosixPath, FrozenList[Finding]]:
-    pure = FrozenList((*PURE_MODULES, *declared, *cores, *trusted))
-    bindings = FrozenOrderedDict(
+    pure = FrozenList(*PURE_MODULES, *declared, *cores, *trusted)
+    bindings = FrozenOrderedDict.of_pairs(
         (path, module_bindings(tree, origin=source(path)))
         for path, tree in trees.items()
     )
     declared_ports = core_ports(trees, bindings=bindings)
-    listed = FrozenList(
+    listed = FrozenList.of(
         declared_findings(declared, trees=trees, cores=cores, trusted=trusted),
     )
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         *(
             (
                 path,
-                FrozenList((
+                FrozenList(
                     *import_findings(tree, origin=source(path), pure=pure),
                     *api_findings(
                         tree,
                         ports=declared_ports,
                         bindings=bindings.get(path, NO_BINDINGS),
                     ),
-                )),
+                ),
             )
             for path, tree in trees.items()
         ),
         *(((PYPROJECT, listed),) if listed else ()),
-    ))
+    )
 
 
 def in_core(path: PurePosixPath, *, cores: OrderedSequence[ModuleName]) -> bool:
@@ -899,8 +896,8 @@ def run(
     trusted: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> Outcome:
     cores = core_modules(pyproject)
-    core = FrozenOrderedSet(core_paths(pyproject, paths=sources))
-    trees = FrozenOrderedDict(
+    core = FrozenOrderedSet.of(core_paths(pyproject, paths=sources))
+    trees = FrozenOrderedDict.of_pairs(
         (path, parse(text, filename=path.as_posix()))
         for path, text in sources.items()
         if path in core

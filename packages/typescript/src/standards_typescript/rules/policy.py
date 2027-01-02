@@ -31,7 +31,7 @@ type SyntaxNode = Node
 
 TYPESCRIPT: Final = Language(tree_sitter_typescript.language_typescript())
 TSX: Final = Language(tree_sitter_typescript.language_tsx())
-WITHOUT_JSX: Final = FrozenList((".ts", ".mts", ".cts"))
+WITHOUT_JSX: Final = FrozenList(".ts", ".mts", ".cts")
 
 MARKERS: Final = FrozenOrderedDict.of({
     r"@ts-(?:ignore|expect-error|nocheck)": "tsc",
@@ -48,21 +48,15 @@ TOOLS: Final = FrozenOrderedDict.of({
 })
 DIRECTIVE: Final = re.compile(r"///\s*<reference\b")
 KNIP_TAG: Final = re.compile(r"@(?:public|beta|alias|internal)(?![A-Za-z0-9_])")
-WRITES: Final = FrozenOrderedSet((
-    "fs.writeFile",
-    "fs.writeFileSync",
-    "fs.promises.writeFile",
-))
-READS: Final = FrozenOrderedSet((
-    "fs.readFile",
-    "fs.readFileSync",
-    "fs.promises.readFile",
-))
-WRAPPERS: Final = FrozenOrderedSet((
-    "await_expression",
-    "non_null_expression",
-    "parenthesized_expression",
-))
+WRITES: Final = FrozenOrderedSet(
+    "fs.writeFile", "fs.writeFileSync", "fs.promises.writeFile"
+)
+READS: Final = FrozenOrderedSet(
+    "fs.readFile", "fs.readFileSync", "fs.promises.readFile"
+)
+WRAPPERS: Final = FrozenOrderedSet(
+    "await_expression", "non_null_expression", "parenthesized_expression"
+)
 NODE_MODULES: Final = FrozenOrderedDict.of({
     "fs": "fs",
     "fs/promises": "fs.promises",
@@ -98,7 +92,7 @@ def typescript_comments(root: Node) -> Iterator[Comment]:
 
 
 def typescript_syntax(file: str, *, text: str) -> SyntaxNode:
-    grammar = TYPESCRIPT if file.endswith(FrozenList(WITHOUT_JSX)) else TSX
+    grammar = TYPESCRIPT if file.endswith(FrozenList.of(WITHOUT_JSX)) else TSX
     return Parser(grammar).parse(text.encode()).root_node
 
 
@@ -106,7 +100,7 @@ def parse(file: str, *, text: str) -> Source:
     root = typescript_syntax(file, text=text)
     return Source(
         text=text,
-        comments=FrozenList(typescript_comments(root)),
+        comments=FrozenList.of(typescript_comments(root)),
         parse_status=(
             ParseStatus.PARTIAL if root.has_error else ParseStatus.COMPLETE
         ),
@@ -131,7 +125,7 @@ def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
 
 
 def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
-    return FrozenList(
+    return FrozenList.of(
         argument
         for found in node.children_by_field_name("arguments")
         for argument in found.named_children
@@ -247,7 +241,7 @@ def module_bindings(
 def record_lines(source: Source) -> Iterator[int]:
     match source.syntax:
         case Node() as syntax:
-            bindings = FrozenOrderedDict(
+            bindings = FrozenOrderedDict.of_pairs(
                 binding
                 for child in syntax.named_children
                 for binding in import_bindings(child)
@@ -284,20 +278,20 @@ def tag_issues(file: str, *, source: Source) -> Iterator[Issue]:
             ),
         )
         for comment in source.comments
-        for tag in FrozenOrderedSet(
+        for tag in FrozenOrderedSet.of(
             found.group() for found in KNIP_TAG.finditer(comment.text)
         )
     )
 
 
 def suppression_comments(source: Source) -> FrozenList[Comment]:
-    return FrozenList(filter(is_suppression, source.comments))
+    return FrozenList.of(filter(is_suppression, source.comments))
 
 
 def suppressed(
     parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (file, suppression_comments(source)) for file, source in parsed.items()
     )
 
@@ -313,13 +307,13 @@ def findings(
             file,
             source=source,
             kept=suppression_comments(source),
-            failures=FrozenOrderedDict(
+            failures=FrozenOrderedDict.of_pairs(
                 (comment, failure(comment)) for comment in source.comments
             ),
         )
     yield from record_format_issues(
-        FrozenOrderedDict(
-            (file, FrozenList(record_lines(source)))
+        FrozenOrderedDict.of_pairs(
+            (file, FrozenList.of(record_lines(source)))
             for file, source in parsed.items()
         ),
     )

@@ -23,19 +23,19 @@ def checked(
         FrozenList(),
         sources=FrozenOrderedDict.of({path: text}),
         exceptions=load(exceptions),
-        standard=FrozenList(("asyncio",)),
+        standard=FrozenList("asyncio"),
         scope=scope,
     )
 
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         "from asyncio import to_thread",
         "from asyncio.threads import to_thread as invoke",
         "from asyncio import sleep, to_thread as dispatch\ndispatch(job)",
         "def defer():\n    from asyncio import to_thread\n    return to_thread",
-    )),
+    ),
 )
 def test_the_import_alone_establishes_the_boundary(text: str) -> None:
     [finding] = checked(text).findings
@@ -46,13 +46,13 @@ def test_the_import_alone_establishes_the_boundary(text: str) -> None:
 
 @pytest.mark.parametrize(
     ("header", "expression"),
-    FrozenList((
+    FrozenList(
         ("import asyncio", "asyncio.to_thread(job)"),
         ("import asyncio as aio", "aio.to_thread"),
         ("import asyncio.threads", "asyncio.threads.to_thread(job)"),
         ("import asyncio.threads as threads", "threads.to_thread"),
         ("from asyncio import threads as th", "th.to_thread(job)"),
-    )),
+    ),
 )
 def test_qualified_dispatch_includes_references(
     header: str,
@@ -88,7 +88,7 @@ work = lambda aio: aio.to_thread(job)
 def test_import_guidance_only_changes_for_the_forbidden_operation() -> None:
     text = "import asyncio\ncallbacks = asyncio.to_thread, asyncio.sleep\n"
     found = checked(text)
-    assert FrozenList(finding.rule for finding in found.findings) == (
+    assert FrozenList.of(finding.rule for finding in found.findings) == (
         "import-the-name",
         RULE,
     )
@@ -96,11 +96,11 @@ def test_import_guidance_only_changes_for_the_forbidden_operation() -> None:
 
 @pytest.mark.parametrize(
     "path",
-    FrozenList((
+    FrozenList(
         PurePosixPath("src/app/launch.pyw"),
         PurePosixPath("tests/test_bridge.py"),
         PurePosixPath("conftest.py"),
-    )),
+    ),
 )
 def test_every_role_has_its_dispatch_judged(path: PurePosixPath) -> None:
     text = "import asyncio\ninvoke = asyncio.to_thread\n"

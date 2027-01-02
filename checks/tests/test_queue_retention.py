@@ -23,7 +23,7 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import Exited
 from std.effect import settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, raised
 from std.runtime import TestClock, run
 lazy from std.collections import OrderedSequence
@@ -31,12 +31,14 @@ lazy from std.effect import Effect
 
 from checks.plan import receipts
 from checks.plan.queue import ResolutionError
+from checks.plan.receipts import Expected
 from checks.runtime.reconcile_outcomes import queue
+from checks.runtime.reconcile_outcomes.queue import HeadCommit, Run
 
 
 def answer(status: int, *, problem: bytes = b"") -> Exited:
     return Exited(
-        argv=FrozenList(("gh", "api", "workflows")),
+        argv=FrozenList("gh", "api", "workflows"),
         status=status,
         stdout=b"complete" if not status else b"partial response",
         stderr=problem,
@@ -47,7 +49,7 @@ def fetched(replies: Iterator[Exited]) -> Effect[Exited]:
     return settled(Ok(replies)) >> next
 
 
-@pytest.mark.parametrize("status", FrozenList((408, 429, 503)))
+@pytest.mark.parametrize("status", FrozenList(408, 429, 503))
 def test_an_interrupted_read_retries_only_the_request(status: int) -> None:
     replies = iter((
         answer(1, problem=f"gh: Unavailable (HTTP {status})".encode()),
@@ -63,11 +65,11 @@ def test_an_interrupted_read_retries_only_the_request(status: int) -> None:
 
 @pytest.mark.parametrize(
     ("status", "problem", "reason"),
-    FrozenList((
+    FrozenList(
         (1, b"gh: Forbidden (HTTP 403)", "HTTP 403"),
         (1, b"gh: Unknown artifact (HTTP 404)", "HTTP 404"),
         (4, b"authentication required", "exit 4"),
-    )),
+    ),
 )
 def test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics(
     status: int,
@@ -132,7 +134,7 @@ RUN: Final = queue.Run(
 KEY: Final = Key("c" * 64)
 
 
-PLAN: Final = OutcomePlan(commit=HEAD.id, keys=FrozenList((KEY,)))
+PLAN: Final = OutcomePlan(commit=HEAD.id, keys=FrozenList(KEY))
 
 
 def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
@@ -168,32 +170,60 @@ def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
 
 @pytest.mark.parametrize(
     "candidate",
-    FrozenList((
-        replace(RUN, head_repository=queue.Project(full_name="fork/project")),
-        replace(RUN, repository=queue.Project(full_name="other/project")),
-        replace(RUN, run_attempt=0),
-        replace(RUN, status="in_progress"),
-        replace(RUN, conclusion="failure"),
-        replace(RUN, event="pull_request"),
-        replace(RUN, path=PurePosixPath(".github/workflows/other.yml")),
-        replace(RUN, head_sha=Commit("1" * 40)),
-        replace(RUN, head_commit=replace(HEAD, tree_id=TreeId("2" * 40))),
-        replace(RUN, head_commit=replace(HEAD, id=Commit("3" * 40))),
-        replace(RUN, head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}"),
-    )),
+    FrozenList(
+        amend(
+            RUN,
+            to(
+                Run,
+                head_repository=queue.Project(full_name="fork/project"),
+            ),
+        ),
+        amend(
+            RUN, to(Run, repository=queue.Project(full_name="other/project"))
+        ),
+        amend(RUN, to(Run, run_attempt=0)),
+        amend(RUN, to(Run, status="in_progress")),
+        amend(RUN, to(Run, conclusion="failure")),
+        amend(RUN, to(Run, event="pull_request")),
+        amend(RUN, to(Run, path=PurePosixPath(".github/workflows/other.yml"))),
+        amend(RUN, to(Run, head_sha=Commit("1" * 40))),
+        amend(
+            RUN,
+            to(
+                Run,
+                head_commit=amend(
+                    HEAD, to(HeadCommit, tree_id=TreeId("2" * 40))
+                ),
+            ),
+        ),
+        amend(
+            RUN,
+            to(
+                Run,
+                head_commit=amend(HEAD, to(HeadCommit, id=Commit("3" * 40))),
+            ),
+        ),
+        amend(
+            RUN,
+            to(
+                Run,
+                head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}",
+            ),
+        ),
+    ),
 )
 def test_only_this_repositorys_successful_queue_run_can_supply_keys(
     candidate: queue.Run,
 ) -> None:
-    runs = queue.Runs(total_count=1, workflow_runs=FrozenList((candidate,)))
+    runs = queue.Runs(total_count=1, workflow_runs=FrozenList(candidate))
     with pytest.raises(ResolutionError):
         _ = queue.verified_run(runs, repository=PROJECT, head=HEAD)
 
 
-@pytest.mark.parametrize("count", FrozenList((0, 2)))
+@pytest.mark.parametrize("count", FrozenList(0, 2))
 def test_queue_run_must_be_unique(count: int) -> None:
     runs = queue.Runs(
-        total_count=count, workflow_runs=FrozenList((RUN,) * count)
+        total_count=count, workflow_runs=FrozenList.of((RUN,) * count)
     )
     with pytest.raises(ResolutionError):
         _ = queue.verified_run(runs, repository=PROJECT, head=HEAD)
@@ -201,13 +231,13 @@ def test_queue_run_must_be_unique(count: int) -> None:
 
 @pytest.mark.parametrize(
     ("field", "replacement"),
-    FrozenList((
+    FrozenList(
         ("-2.json", "-1.json"),
         ('"total_count":1,"artifacts"', '"total_count":2,"artifacts"'),
         ('"size_in_bytes":', '"size_in_bytes":99'),
         ("sha256:", "sha256:ff"),
         (KEY, "a" * 64),
-    )),
+    ),
 )
 def test_receipt_must_match_the_attempt_size_and_digest(
     field: str,
@@ -228,7 +258,7 @@ PROOF: Final = Receipt(
     run="github-91-2",
     checkout=Checkout(commit=HEAD.id, tree=HEAD.tree_id, index=HEAD.tree_id),
     coverage=Coverage(
-        executions=FrozenList(("d" * 64,)), bindings=FrozenList(("a" * 64,))
+        executions=FrozenList("d" * 64), bindings=FrozenList("a" * 64)
     ),
 )
 
@@ -242,41 +272,51 @@ VALID: Final = receipts.Evidence(
 
 
 def changed_receipts() -> FrozenList[Receipt]:
-    wrong_commit = replace(PROOF.checkout, commit="f" * 40)
-    wrong_tree = replace(PROOF.checkout, tree="a" * 40)
-    other_checks = replace(PROOF.coverage, executions=FrozenList(("e" * 64,)))
-    missing_binding = replace(PROOF.coverage, bindings=FrozenList())
-    return FrozenList((
-        replace(PROOF, checkout=wrong_commit),
-        replace(PROOF, checkout=wrong_tree),
-        replace(PROOF, run="github-90-2"),
-        replace(PROOF, run="github-91-1"),
-        replace(PROOF, coverage=Coverage()),
-        replace(PROOF, coverage=other_checks),
-        replace(PROOF, coverage=missing_binding),
-    ))
+    wrong_commit = amend(PROOF.checkout, to(Checkout, commit="f" * 40))
+    wrong_tree = amend(PROOF.checkout, to(Checkout, tree="a" * 40))
+    other_checks = amend(
+        PROOF.coverage, to(Coverage, executions=FrozenList("e" * 64))
+    )
+    missing_binding = amend(PROOF.coverage, to(Coverage, bindings=FrozenList()))
+    return FrozenList(
+        amend(PROOF, to(Receipt, checkout=wrong_commit)),
+        amend(PROOF, to(Receipt, checkout=wrong_tree)),
+        amend(PROOF, to(Receipt, run="github-90-2")),
+        amend(PROOF, to(Receipt, run="github-91-1")),
+        amend(PROOF, to(Receipt, coverage=Coverage())),
+        amend(PROOF, to(Receipt, coverage=other_checks)),
+        amend(PROOF, to(Receipt, coverage=missing_binding)),
+    )
 
 
 def rejected_evidence() -> Iterator[receipts.Evidence]:
     for receipt in changed_receipts():
-        yield replace(VALID, receipt=receipt)
-    yield replace(
-        VALID, passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED})
+        yield amend(VALID, to(receipts.Evidence, receipt=receipt))
+    yield amend(
+        VALID,
+        to(
+            receipts.Evidence,
+            passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED}),
+        ),
     )
-    yield replace(
-        VALID, passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS})
+    yield amend(
+        VALID,
+        to(
+            receipts.Evidence,
+            passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS}),
+        ),
     )
 
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         *(canonical(evidence) for evidence in rejected_evidence()),
         canonical(VALID).strip(),
         canonical(VALID).replace(f'"{KEY}":', f'"{KEY}":"unaudited","{KEY}":'),
         plan_json(PLAN),
         "{}",
-    )),
+    ),
 )
 def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
     text: str,
@@ -290,13 +330,13 @@ def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
 def test_retention_rejects_a_different_plan_even_with_the_same_fresh_checks() -> (
     None
 ):
-    coverage = replace(PROOF.coverage, bindings=FrozenList())
+    coverage = amend(PROOF.coverage, to(Coverage, bindings=FrozenList()))
     with pytest.raises(ResolutionError) as failure:
         _ = queue.accepted(
             canonical(VALID),
             verification=PLAN,
             receipt=PROOF,
-            planned=replace(PLANNED, coverage=coverage),
+            planned=amend(PLANNED, to(Expected, coverage=coverage)),
         )
     assert "different set of checks" in failure.value.message
 
@@ -312,14 +352,14 @@ def write_plan(
     _ = plan.write_text(plan_json(main), encoding="utf-8")
     _ = verified.write_text(plan_json(main), encoding="utf-8")
     projection = receipts.Expected(
-        coverage=expected.coverage, audited=FrozenList(audited)
+        coverage=expected.coverage, audited=FrozenList.of(audited)
     )
     executions = raised(Json(receipts.Expected).render(projection))
     _ = receipts.expected(verified).write_text(executions, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
-    "proof", FrozenList((Evidence.UNAUDITED, Evidence.PYTEST_READS, None))
+    "proof", FrozenList(Evidence.UNAUDITED, Evidence.PYTEST_READS, None)
 )
 def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
     tmp_path: Path,
@@ -331,12 +371,15 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
     )
     repo = pygit2.Repository(project)
     tree = str(repo.head.peel(pygit2.Commit).tree_id)
-    expected = replace(
+    expected = amend(
         PROOF,
-        checkout=Checkout(commit=revision, tree=tree, index=tree),
+        to(
+            Receipt,
+            checkout=Checkout(commit=revision, tree=tree, index=tree),
+        ),
     )
     plan, verified = tmp_path / "main.json", tmp_path / "verified.json"
-    main = replace(PLAN, commit=revision)
+    main = amend(PLAN, to(OutcomePlan, commit=revision))
     audited = main.keys if proof is Evidence.PYTEST_READS else FrozenList[str]()
     write_plan(
         plan, verified=verified, main=main, expected=expected, audited=audited
@@ -375,7 +418,7 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
 
 
 def test_queue_cannot_strip_a_required_audit() -> None:
-    audited = replace(PLANNED, audited=PLAN.keys)
+    audited = amend(PLANNED, to(Expected, audited=PLAN.keys))
     with pytest.raises(ResolutionError) as failure:
         _ = queue.accepted(
             canonical(VALID), verification=PLAN, receipt=PROOF, planned=audited

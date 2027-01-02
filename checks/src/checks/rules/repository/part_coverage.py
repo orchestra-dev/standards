@@ -33,8 +33,8 @@ def uncovered(
     *,
     parts: Iterable[Covering],
 ) -> OrderedMapping[PurePosixPath, str]:
-    covering = FrozenList(parts)
-    return FrozenOrderedDict(
+    covering = FrozenList.of(parts)
+    return FrozenOrderedDict.of_pairs(
         (path, language)
         for path, language in paths.items()
         if not any(
@@ -58,9 +58,9 @@ def checked(
     exceptions: Exceptions,
 ) -> Outcome:
     found = uncovered(paths, parts=parts)
-    missing = FrozenOrderedSet(found)
+    missing = FrozenOrderedSet.of(found)
     return reported(
-        FrozenList(
+        FrozenList.of(
             Finding(
                 rule=PARTS,
                 message=advice(language),

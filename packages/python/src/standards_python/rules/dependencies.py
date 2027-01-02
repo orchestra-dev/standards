@@ -14,7 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok, Result
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
@@ -24,6 +24,7 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import (
     GitPin,
     Pyproject,
+    PythonTools,
     UvOrigin,
     UvSource,
     load_pyproject,
@@ -48,7 +49,7 @@ def requirement(text: str) -> str:
 
 def sourced(pyproject: Pyproject) -> Iterator[UvSource]:
     for entry in pyproject.tools.uv_sources:
-        yield replace(entry, name=distribution(entry.name))
+        yield amend(entry, to(UvSource, name=distribution(entry.name)))
 
 
 def inherited(
@@ -57,17 +58,23 @@ def inherited(
     root: Pyproject,
     folder: PurePosixPath,
 ) -> Pyproject:
-    own = FrozenList(sourced(member))
-    names = FrozenOrderedSet(entry.name for entry in own)
-    shared = FrozenList(
-        replace(entry, path=folder / entry.path)
+    own = FrozenList.of(sourced(member))
+    names = FrozenOrderedSet.of(entry.name for entry in own)
+    shared = FrozenList.of(
+        amend(entry, to(UvSource, path=folder / entry.path))
         if entry.path is not None
         else entry
         for entry in sourced(root)
         if entry.name not in names
     )
-    merged = FrozenList((*own, *shared))
-    return replace(member, tools=replace(member.tools, uv_sources=merged))
+    merged = FrozenList(*own, *shared)
+    return amend(
+        member,
+        to(
+            Pyproject,
+            tools=amend(member.tools, to(PythonTools, uv_sources=merged)),
+        ),
+    )
 
 
 def dependency_roots(
@@ -75,7 +82,7 @@ def dependency_roots(
     *,
     members: OrderedMapping[str, PurePosixPath],
 ) -> Iterator[PurePosixPath]:
-    named = FrozenOrderedDict(
+    named = FrozenOrderedDict.of_pairs(
         (distribution(name), path) for name, path in members.items()
     )
     return (
@@ -86,7 +93,7 @@ def dependency_roots(
 
 
 def git_sourced(pyproject: Pyproject) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         entry.name
         for entry in sourced(pyproject)
         if UvOrigin.GIT in entry.origins
@@ -146,7 +153,7 @@ def use_of(loaded: Pyproject, *, name: str) -> Use | None:
     wanted = distribution(name)
     if wanted in map(requirement, loaded.dependencies):
         return "runtime"
-    grouped = FrozenList(
+    grouped = FrozenList.of(
         requirement(declared)
         for group in loaded.dependency_groups.values()
         for declared in group
@@ -174,7 +181,7 @@ def entry_loaded(
     *,
     paths: Iterable[PurePosixPath],
 ) -> Iterator[tuple[PurePosixPath, str]]:
-    found = FrozenList(entry_points(declared))
+    found = FrozenList.of(entry_points(declared))
     return (
         (path, attribute)
         for path in paths

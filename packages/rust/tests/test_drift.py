@@ -140,10 +140,10 @@ pedantic = { level = "warn" }
 
 @pytest.mark.parametrize(
     "config",
-    FrozenList((
+    FrozenList(
         "[profile.default]\nretries = 2\n",
         '[[profile.ci.overrides]]\nfilter = "test(a)"\nretries = 1\n',
-    )),
+    ),
 )
 def test_rust_nextest_retries_are_drift(config: str) -> None:
     found = checked(FrozenOrderedDict.of({".config/nextest.toml": config}))
@@ -181,18 +181,18 @@ def test_rust_prefers_package_lints_and_clippy_toml() -> None:
 
 @pytest.mark.parametrize(
     ("config", "expected"),
-    FrozenList((
+    FrozenList(
         ('[env]\nPROPTEST_CASES = "8"\n', 8),
         ("[env]\nPROPTEST_CASES = 8\n", 8),
         ('[env]\nPROPTEST_CASES = { value = "9" }\n', 9),
         ("", None),
-    )),
+    ),
 )
 def test_proptest_cases(config: str, expected: int | None) -> None:
     assert proptest_cases(config) == Ok(expected)
 
 
-@pytest.mark.parametrize("value", FrozenList(('"many"', "-1")))
+@pytest.mark.parametrize("value", FrozenList('"many"', "-1"))
 def test_an_uncounted_proptest_setting_is_refused_as_drift(value: str) -> None:
     project = FrozenOrderedDict.of({
         ".cargo/config.toml": f"[env]\nPROPTEST_CASES = {value}\n",
@@ -270,12 +270,12 @@ DOC_LINT_STANDARDS: Final = RUST_STANDARDS | FrozenOrderedDict.of({
 
 @pytest.mark.parametrize(
     "setting",
-    FrozenList((
+    FrozenList(
         "",
         'missing_errors_doc = "deny"',
         'missing_errors_doc = { level = "warn" }',
         'missing_errors_doc = { level = "allow", priority = -2 }',
-    )),
+    ),
 )
 def test_rust_lint_the_standard_allows_is_drift_when_stricter(
     setting: str,
@@ -302,7 +302,7 @@ def test_rust_project_allowing_the_doc_lints_has_no_drift() -> None:
 
 @pytest.mark.parametrize(
     ("lints", "drifted"),
-    FrozenList((
+    FrozenList(
         (
             (
                 'pedantic = { level = "deny", priority = 1 }\n'
@@ -321,7 +321,7 @@ def test_rust_project_allowing_the_doc_lints_has_no_drift() -> None:
             ),
             (),
         ),
-    )),
+    ),
 )
 def test_an_allowed_lint_is_overridden_only_by_a_stricter_later_entry(
     lints: str,
@@ -329,9 +329,9 @@ def test_an_allowed_lint_is_overridden_only_by_a_stricter_later_entry(
 ) -> None:
     project = FrozenOrderedDict.of({"Cargo.toml": f"[lints.clippy]\n{lints}"})
     found = checked(project, standards=DOC_LINT_STANDARDS)
-    assert FrozenList(issue.rule.removeprefix("drift:") for issue in found) == (
-        drifted
-    )
+    assert FrozenList.of(
+        issue.rule.removeprefix("drift:") for issue in found
+    ) == (drifted)
 
 
 def test_a_rust_project_without_the_standard_s_files_has_no_drift() -> None:
@@ -362,7 +362,7 @@ def test_a_project_without_the_standard_s_clippy_toml_bans_no_type() -> None:
     })
     given = snapshot(EMPTY_MAPPING, EMPTY_MAPPING)
     assert (
-        FrozenList(
+        FrozenList.of(
             rust_sources(given, parsed=parsed),
         )
         == ()
@@ -371,19 +371,18 @@ def test_a_project_without_the_standard_s_clippy_toml_bans_no_type() -> None:
 
 @pytest.mark.parametrize(
     "key",
-    FrozenList((
+    FrozenList(
         "PROPTEST_CASES",
         "PROPTEST_RNG_SEED",
         "PROPTEST_RNG_ALGORITHM",
         "PROPTEST_DISABLE_FAILURE_PERSISTENCE",
-    )),
+    ),
 )
 @pytest.mark.parametrize(
     "file",
-    FrozenList((
-        PurePosixPath(".cargo/config.toml"),
-        PurePosixPath(".cargo/config"),
-    )),
+    FrozenList(
+        PurePosixPath(".cargo/config.toml"), PurePosixPath(".cargo/config")
+    ),
 )
 def test_cargo_cannot_force_a_shared_proptest_setting(
     key: str,

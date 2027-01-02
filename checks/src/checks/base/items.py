@@ -26,7 +26,7 @@ UNNAMED: Final = Unnamed()
 
 
 def item_at(segments: Iterable[str]) -> FindingItem:
-    names = FrozenList(segments)
+    names = FrozenList.of(segments)
     return ItemName(segments=names) if names else UNNAMED
 
 

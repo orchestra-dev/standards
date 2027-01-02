@@ -31,7 +31,7 @@ def checked(
     exceptions = load(texts.get("exceptions.toml"))
     index = partial(indexed, root=Path.cwd())
     return run(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (path, texts.get(path.as_posix(), "")) for path in paths
         ),
         exceptions=exceptions,
@@ -53,29 +53,31 @@ def findings(
     })
     outcome = checked((PurePosixPath("m.py"),), texts)
     assert_lines_name_the_fix(
-        FrozenList(
+        FrozenList.of(
             line for line in outcome.lines[:-1] if line.startswith("m.py:")
         ),
     )
-    return FrozenList(line.removeprefix("m.py:") for line in outcome.lines[:-1])
+    return FrozenList.of(
+        line.removeprefix("m.py:") for line in outcome.lines[:-1]
+    )
 
 
 def test_clean_file() -> None:
     outcome = checked(
         (PurePosixPath("m.py"),), FrozenOrderedDict.of({"m.py": "x = (1, 2)\n"})
     )
-    assert FrozenList(outcome.lines) == ("All checks passed",)
+    assert FrozenList.of(outcome.lines) == ("All checks passed",)
     assert outcome.status == 0
 
 
 @pytest.mark.parametrize(
     ("source", "built"),
-    FrozenList((
+    FrozenList(
         ("x = {1, 2}\n", "a set literal"),
         ("x = {a for a in b}\n", "a set comprehension"),
         ("x = set(y)\n", "`set()`"),
         ("x = frozenset()\n", "`frozenset()`"),
-    )),
+    ),
 )
 def test_hash_ordered_sets(source: str, built: str) -> None:
     assert findings(source) == (f"1:5: IMM004 {built} {HASHED}",)
@@ -83,13 +85,13 @@ def test_hash_ordered_sets(source: str, built: str) -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "ok = x in {1, 2}\n",
         "ok = x not in {1, 2}\n",
         "ok = a < b in {1}\n",
         "x = obj.set()\n",
-        "x = FrozenOrderedSet((1,))\n",
-    )),
+        "x = FrozenOrderedSet(1)\n",
+    ),
 )
 def test_membership_sets_and_other_calls(source: str) -> None:
     assert findings(source) == ()
@@ -109,14 +111,14 @@ def test_a_set_compared_by_equality_still_counts() -> None:
 
 @pytest.mark.parametrize(
     ("source", "name", "column"),
-    FrozenList((
+    FrozenList(
         ("def f(x: set[int]) -> None: ...\n", "set", 10),
         ("def f(x) -> frozenset[int]: ...\n", "frozenset", 13),
         ("x: AbstractSet[int] = y\n", "AbstractSet", 4),
         ("type X = typing.FrozenSet[int]\n", "FrozenSet", 10),
         ("def f[T: Collection[int]](x: T) -> T: ...\n", "Collection", 10),
         ("def f(x: 'Set[int]') -> None: ...\n", "Set", 10),
-    )),
+    ),
 )
 def test_unordered_annotations(source: str, name: str, column: int) -> None:
     assert f"1:{column}: IMM005 `{name}` {UNORDERED}" in findings(source)
@@ -124,7 +126,7 @@ def test_unordered_annotations(source: str, name: str, column: int) -> None:
 
 @pytest.mark.parametrize(
     ("source", "spelled", "wanted", "column"),
-    FrozenList((
+    FrozenList(
         (
             "def f(x: tuple[int, ...]) -> None: ...\n",
             "tuple[T, ...]",
@@ -143,7 +145,7 @@ def test_unordered_annotations(source: str, name: str, column: int) -> None:
             MAPPING,
             4,
         ),
-    )),
+    ),
 )
 def test_unnamed_collections(
     source: str,
@@ -158,7 +160,7 @@ def test_unnamed_collections(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "def f(x: tuple[int, str]) -> tuple[int]: ...\n",
         "def f(x: tuple[int, int, ...]) -> None: ...\n",
         "def f(x: tuple[...]) -> None: ...\n",
@@ -168,7 +170,7 @@ def test_unnamed_collections(
         "def f(x: 'not valid(') -> None: ...\n",
         "def f(x: Sequence[int], y: Mapping[str, int], z: Container[int]) -> None: ...\n",
         "def f[T](x: T) -> T: ...\n",
-    )),
+    ),
 )
 def test_allowed_annotations(source: str) -> None:
     assert findings(source) == ()
@@ -176,7 +178,7 @@ def test_allowed_annotations(source: str) -> None:
 
 def test_findings_sort_by_position() -> None:
     source = "x = {1}\nclass A:\n    y: frozenset[int]\n"
-    assert FrozenList(
+    assert FrozenList.of(
         code
         for _, code, _ in (line.split(maxsplit=2) for line in findings(source))
     ) == ("IMM004", "IMM005")
@@ -191,7 +193,7 @@ def test_an_exception_covers_its_rule_in_matching_paths() -> None:
 
 @pytest.mark.parametrize(
     "exceptions",
-    FrozenList((entry("other.py", rule="IMM004"), "", "[[exception]\n", None)),
+    FrozenList(entry("other.py", rule="IMM004"), "", "[[exception]\n", None),
 )
 def test_findings_outside_any_exception_are_reported(
     exceptions: str | None,
@@ -203,7 +205,7 @@ def test_findings_outside_any_exception_are_reported(
 def test_summary_counts_every_file() -> None:
     texts = FrozenOrderedDict.of({"a.py": "x = {1}\n", "b.py": "y = set()\n"})
     outcome = checked((PurePosixPath("a.py"), PurePosixPath("b.py")), texts)
-    assert FrozenList(outcome.lines) == (
+    assert FrozenList.of(outcome.lines) == (
         f"a.py:1:5: IMM004 a set literal {HASHED}",
         f"b.py:1:5: IMM004 `set()` {HASHED}",
         "Found 2 issues",
@@ -240,12 +242,12 @@ def test_exception_globs_may_contain_colons() -> None:
         "exceptions.toml": entry("c:x/*.py", rule="IMM004"),
     })
     outcome = checked((PurePosixPath("c:x/m.py"),), texts)
-    assert FrozenList(outcome.lines) == ("All checks passed",)
+    assert FrozenList.of(outcome.lines) == ("All checks passed",)
 
 
 @pytest.mark.parametrize(
     ("source", "count"),
-    FrozenList((
+    FrozenList(
         ("return {'foo': 1}['foo']", 1),
         ("return (1, 2)[-1]", 1),
         ("return [1, 2][position]", 1),
@@ -253,7 +255,7 @@ def test_exception_globs_may_contain_colons() -> None:
         ("data[key] = 1", 1),
         ("del data[key]", 1),
         ("data[key] += 1", 1),
-    )),
+    ),
 )
 def test_runtime_element_access(source: str, count: int) -> None:
     code = f"def read(data, position, key, Config):\n    {source}\n"
@@ -262,7 +264,7 @@ def test_runtime_element_access(source: str, count: int) -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "def read(items: Sequence[int]) -> Sequence[int]:\n    return items[1:]\n",
         "class Box[T]: ...\nvalue = Box[int | tuple[str, int]]()\n",
         "from concurrent.futures import Future\nIntFuture = Future[int]\n",
@@ -276,7 +278,7 @@ def test_runtime_element_access(source: str, count: int) -> None:
         "from enum import Enum\nclass Color(Enum):\n    RED = 1\nvalue = Color['RED']\n",
         "from re import search as find\nif match := find('a', text):\n    word = match[0]\n",
         "import re as regex\nfor match in regex.finditer('a', text):\n    word = match[0]\n",
-    )),
+    ),
 )
 def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
     assert findings(source) == ()
@@ -284,14 +286,14 @@ def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
 
 @pytest.mark.parametrize(
     "call",
-    FrozenList((
+    FrozenList(
         "Queue[None]()",
         "Queue[datetime]()",
         "Queue[Result[int, str]]()",
         "Future[Result[T, E]]()",
         "Queue[Result[T, E]](maxsize=1)",
         "Queue[Event]()",
-    )),
+    ),
 )
 def test_imported_class_application_uses_only_the_base(call: str) -> None:
     source = (
@@ -324,12 +326,12 @@ def test_project_bindings_decide_subscript_kind(tmp_path: Path) -> None:
         exceptions=load(None),
         index=partial(indexed, root=tmp_path),
     )
-    assert FrozenList(item.line for item in outcome.findings) == (3, 4)
+    assert FrozenList.of(item.line for item in outcome.findings) == (3, 4)
 
 
 @pytest.mark.parametrize(
     ("source", "where"),
-    FrozenList((
+    FrozenList(
         (
             "from typing import TypedDict\nclass Row(TypedDict):\n    value: str\ndef read(row: Row):\n    return row['value']\n",
             "5:12",
@@ -385,7 +387,7 @@ def test_project_bindings_decide_subscript_kind(tmp_path: Path) -> None:
             "from std.effect import Service\ndef subclass(ports, key):\n    class Child(Service[ports[key]]): ...\n",
             "3:25",
         ),
-    )),
+    ),
 )
 def test_element_access_for_typed_and_shadowed_receivers(
     source: str,
@@ -403,13 +405,13 @@ def test_a_container_looks_up_its_own_field_in_getitem() -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "class Box:\n    def __getitem__(self, key):\n        return other._items[key]\n",
         "class Box:\n    def __getitem__(self, key):\n        return key[0]\n",
         "class Box:\n    def __getitem__(self, key):\n        return self.x.y[key]\n",
         "class Box:\n    def lookup(self, key):\n        return self._items[key]\n",
         "def __getitem__(self, key):\n    return self._items[key]\n",
-    )),
+    ),
 )
 def test_other_subscripts_near_getitem_are_raw_element_access(
     source: str,
@@ -424,7 +426,7 @@ def test_completed_immutability_reports_stale_exceptions() -> None:
 
 @pytest.mark.parametrize(
     ("use", "count"),
-    FrozenList((
+    FrozenList(
         (
             "def run(port: Capability[Account, Account]): return port[resource](work)",
             0,
@@ -488,7 +490,7 @@ def test_completed_immutability_reports_stale_exceptions() -> None:
             1,
         ),
         ("result = rows[0]", 1),
-    )),
+    ),
 )
 def test_provider_application_keeps_ordinary_subscripts_visible(
     use: str,
@@ -505,7 +507,7 @@ def test_provider_application_keeps_ordinary_subscripts_visible(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "item, = items",
         "(item,) = items",
         "((key, value),) = pairs",
@@ -513,7 +515,7 @@ def test_provider_application_keeps_ordinary_subscripts_visible(
         "for item, in rows: pass",
         "values = tuple(item for (item,) in rows)",
         "with opened() as (item,): pass",
-    )),
+    ),
 )
 def test_single_item_tuple_target_is_reported(source: str) -> None:
     [finding] = findings(source)
@@ -524,7 +526,7 @@ def test_single_item_tuple_target_is_reported(source: str) -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "[item] = items",
         "[(key, value)] = pairs",
         "first, second = pair",
@@ -533,7 +535,7 @@ def test_single_item_tuple_target_is_reported(source: str) -> None:
         "(item) = value",
         "del (item,)",
         "match value:\n    case (item,): pass",
-    )),
+    ),
 )
 def test_other_tuple_uses_and_bracket_targets_are_allowed(source: str) -> None:
     assert findings(source) == ()

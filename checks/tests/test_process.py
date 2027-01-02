@@ -15,7 +15,7 @@ from std.collections import (
 )
 from std.command import Exited
 from std.effect import Effect, Scope, Steps, do, effect, settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, value
 
 from checks.plan.declaration import (
@@ -47,9 +47,9 @@ def capture(
     if program == ABSENT:
         missing = FileNotFoundError(ABSENT)
         return settled(Err(missing))
-    assert FrozenList(argv) == ("filter", "--raw")
+    assert FrozenList.of(argv) == ("filter", "--raw")
     done = Exited(
-        argv=FrozenList(argv), status=7, stdout=stdin, stderr=b"\x80error"
+        argv=FrozenList.of(argv), status=7, stdout=stdin, stderr=b"\x80error"
     )
     return settled(Ok(done))
 
@@ -58,7 +58,7 @@ def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
     tmp_path: Path,
 ) -> None:
     invocation = Invocation(
-        argv=FrozenList(("filter", "--raw")),
+        argv=FrozenList("filter", "--raw"),
         env=FrozenOrderedDict(),
         cwd=str(tmp_path),
         streams=SeparateStreams(stdin=PAYLOAD),
@@ -66,7 +66,7 @@ def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
     expected = Finished(status=7, stdout=PAYLOAD, stderr=b"\x80error")
     assert value(started(invocation, capture=capture) > runtime.run) == expected
     output = tmp_path / "stdout"
-    writing = replace(invocation, output=str(output))
+    writing = amend(invocation, to(Invocation, output=str(output)))
     pending = started(writing, capture=capture)
     assert not output.exists()
     assert value(pending > runtime.run) == expected
@@ -74,7 +74,7 @@ def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
     output.unlink()
     assert value(pending > runtime.run) == expected
     assert output.read_bytes() == PAYLOAD
-    missing = replace(invocation, argv=FrozenList((ABSENT,)))
+    missing = amend(invocation, to(Invocation, argv=FrozenList(ABSENT)))
     refused = value(started(missing, capture=capture) > runtime.run)
     assert refused.status == NOT_STARTED
     assert ABSENT.encode() in refused.stderr
@@ -93,11 +93,11 @@ def append(
     program, *_ = argv
     if program == ABSENT:
         yield from Err(FileNotFoundError(ABSENT))
-    assert FrozenList(argv) == ("report",)
+    assert FrozenList.of(argv) == ("report",)
     assert log == cwd / "run.log"
     printed = f"{cwd}\n{env.get('A')}".encode()
     yield from (printed >> std.files.write(bytes, mode="append") >> log)
-    return Exited(argv=FrozenList(argv), status=3, stdout=b"", stderr=b"")
+    return Exited(argv=FrozenList.of(argv), status=3, stdout=b"", stderr=b"")
 
 
 def test_a_logged_command_writes_both_streams_to_its_log(
@@ -107,13 +107,13 @@ def test_a_logged_command_writes_both_streams_to_its_log(
     _ = log.write_bytes(b"previous output\n")
     tools = Tools(run=partial(started, append=append), locate=installed)
     command = Command(
-        argv=FrozenList(("report",)),
+        argv=FrozenList("report"),
         env=FrozenOrderedDict.of({"A": "given"}),
         cwd=str(tmp_path),
     )
     assert value(logged(tools, command=command, log=log) > runtime.run) == 3
     assert read(log) == f"{tmp_path}\ngiven"
-    missing = replace(command, argv=FrozenList((ABSENT,)))
+    missing = amend(command, to(Command, argv=FrozenList(ABSENT)))
     assert (
         value(logged(tools, command=missing, log=log) > runtime.run)
         == NOT_STARTED
@@ -136,13 +136,13 @@ def test_interruption_reclaims_private_command_output_before_the_next_step(
         env: OrderedMapping[str, str],
         log: Path,
     ) -> Ok[Exited]:
-        assert FrozenList(argv) == ("watch",)
+        assert FrozenList.of(argv) == ("watch",)
         assert cwd == tmp_path
         assert env.get("TMPDIR") == str(tmp_path)
         await paths.put(log)
         _ = await waiting.wait()
         return Ok(
-            Exited(argv=FrozenList(argv), status=0, stdout=b"", stderr=b"")
+            Exited(argv=FrozenList.of(argv), status=0, stdout=b"", stderr=b"")
         )
 
     @effect
@@ -151,7 +151,7 @@ def test_interruption_reclaims_private_command_output_before_the_next_step(
         return Ok(path)
 
     request = Invocation(
-        argv=FrozenList(("watch",)),
+        argv=FrozenList("watch"),
         cwd=str(tmp_path),
         env=FrozenOrderedDict.of({"TMPDIR": str(tmp_path)}),
         streams=MergedStreams(),

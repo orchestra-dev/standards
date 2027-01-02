@@ -91,7 +91,7 @@ def python_docstrings(text: str, *, tree: Module) -> Iterator[Comment]:
 
 @catching(SyntaxError, TokenError)
 def comment_tokens(text: str) -> OrderedSequence[Comment]:
-    return FrozenList(
+    return FrozenList.of(
         Comment(line=line, kind="line", text=token.string.strip())
         for token in generate_tokens(StringIO(text).readline)
         if token.type == COMMENT
@@ -114,7 +114,7 @@ def parse(_file: str, *, text: str) -> Source:
 
     tree = python_syntax(text)
     docstrings = python_docstrings(text, tree=tree) if tree is not None else ()
-    found = FrozenList(
+    found = FrozenList.of(
         sorted(
             (*python_comments(text), *docstrings),
             key=line_of,
@@ -214,13 +214,13 @@ def failure(comment: Comment) -> str:
 
 
 def suppression_comments(source: Source) -> FrozenList[Comment]:
-    return FrozenList(filter(is_suppression, source.comments))
+    return FrozenList.of(filter(is_suppression, source.comments))
 
 
 def suppressed(
     parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (file, suppression_comments(source)) for file, source in parsed.items()
     )
 
@@ -235,13 +235,13 @@ def findings(
             file,
             source=source,
             kept=suppression_comments(source),
-            failures=FrozenOrderedDict(
+            failures=FrozenOrderedDict.of_pairs(
                 (comment, failure(comment)) for comment in source.comments
             ),
         )
     yield from record_format_issues(
-        FrozenOrderedDict(
-            (file, FrozenList(record_lines(source)))
+        FrozenOrderedDict.of_pairs(
+            (file, FrozenList.of(record_lines(source)))
             for file, source in parsed.items()
         ),
     )

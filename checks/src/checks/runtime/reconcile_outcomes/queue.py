@@ -23,7 +23,7 @@ from librarian.shell.outcome_scope import OUTCOME_SCOPE
 from librarian.shell.results import outcomes_at
 from std.capabilities import retry
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.command import executed
+from std.command import Argv, executed
 from std.record import record
 from std.result import Err, Ok, Result, raised
 from std.runtime import run
@@ -206,16 +206,16 @@ def eligible(
     verification: OutcomePlan,
     planned: Expected,
 ) -> bool:
-    keys = FrozenOrderedSet(exported.passes)
-    audited = FrozenOrderedSet(planned.audited)
-    supplied = FrozenOrderedSet(
+    keys = FrozenOrderedSet.of(exported.passes)
+    audited = FrozenOrderedSet.of(planned.audited)
+    supplied = FrozenOrderedSet.of(
         key
         for key, evidence in exported.passes.items()
         if evidence is outcomes.Evidence.PYTEST_READS
     )
-    available = FrozenOrderedSet(verification.keys)
+    available = FrozenOrderedSet.of(verification.keys)
     return (
-        FrozenList(exported.passes) == FrozenList(sorted(keys))
+        FrozenList.of(exported.passes) == FrozenList.of(sorted(keys))
         and audited <= available
         and supplied == keys & audited
         and keys <= available
@@ -261,8 +261,8 @@ def stage(
         str(head.id) != main.commit
         or verification.commit != main.commit
         or not plan_is_attested(repo, main)
-        or not FrozenOrderedSet(verification.keys)
-        <= FrozenOrderedSet(main.keys)
+        or not FrozenOrderedSet.of(verification.keys)
+        <= FrozenOrderedSet.of(main.keys)
     ):
         raise ResolutionError(
             message="the trusted retention plan must match the checked-out main revision"
@@ -292,7 +292,7 @@ def stage(
         repo, environment=FrozenOrderedDict.of({OUTCOME_SCOPE: "main"})
     )
     observations.put(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (
                 Key(key),
                 Observed(
@@ -340,7 +340,7 @@ def request[R](
 
 
 def api(endpoint: str) -> str:
-    fetch = executed(("gh", "api", endpoint))
+    fetch = Argv.of("gh", "api", endpoint) >> executed
     match request(fetch) > run:
         case Ok(text):
             return text

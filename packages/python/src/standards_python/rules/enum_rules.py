@@ -40,7 +40,7 @@ from std.collections import (
     OrderedMapping,
 )
 from std.consumers import related
-from std.record import replace
+from std.record import amend, to
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -88,11 +88,13 @@ MEMBER_SET_GUIDANCE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
-SET_FACTORIES: Final = FrozenOrderedSet((
-    ("builtins", "set"),
-    ("builtins", "frozenset"),
-    ("std.collections", "FrozenOrderedSet"),
-))
+SET_FACTORIES: Final = FrozenOrderedSet(
+    ("builtins", "set"), ("builtins", "frozenset")
+)
+ITEM_SET: Final = ("std.collections", "FrozenOrderedSet")
+ITEM_COLLECTIONS: Final = FrozenOrderedSet(
+    ITEM_SET, ("std.collections", "FrozenList")
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     ENUM_MEMBER_SET: MEMBER_SET_GUIDANCE,
     DISPATCH_ON_A_KIND_FIELD: DISPATCH_GUIDANCE,
@@ -100,14 +102,14 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 MIN_LITERAL_VALUES: Final = 2
 MIN_STR_NULLABLE_FIELDS: Final = 2
-TAG_NAMES: Final = FrozenOrderedSet(("kind", "type", "tag"))
-RECORD_DECORATORS: Final = FrozenOrderedSet((
+TAG_NAMES: Final = FrozenOrderedSet("kind", "type", "tag")
+RECORD_DECORATORS: Final = FrozenOrderedSet(
     "record",
     "record.record",
     "std.record.record",
     "dataclass",
     "dataclasses.dataclass",
-))
+)
 
 type Assignments = OrderedMapping[tuple[int, int], expr]
 
@@ -144,6 +146,10 @@ def set_owner(value: expr, *, kinds: SymbolKinds) -> SymbolFact | None:
             keywords=[],
         ) if called(value, kinds=kinds) in SET_FACTORIES:
             pass
+        case Call(args=elements, keywords=[]) if (
+            called(value, kinds=kinds) == ITEM_SET
+        ):
+            pass
         case _:
             return None
     match elements:
@@ -175,7 +181,7 @@ def member_sets(
             message=f"`{target.id}` lists members of `{owner.name}` separately from the enum",
             guide=MEMBER_SET_GUIDANCE,
         )
-        yield replace(finding, item=item_at((target.id,)))
+        yield amend(finding, to(Finding, item=item_at((target.id,))))
 
 
 def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
@@ -191,6 +197,13 @@ def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
                     | List(elts=elements)
                 ]
             )
+        ):
+            return any(
+                member_owner(element, kinds=kinds) is not None
+                for element in elements
+            )
+        case Call(args=elements, keywords=[]) if (
+            called(node, kinds=kinds) in ITEM_COLLECTIONS
         ):
             return any(
                 member_owner(element, kinds=kinds) is not None
@@ -348,7 +361,7 @@ def discriminator(
         or not record_shape(node)
     ):
         return None
-    fields = FrozenOrderedDict(
+    fields = FrozenOrderedDict.of_pairs(
         (field.target.id, field.annotation)
         for field in node.body
         if isinstance(field, AnnAssign) and isinstance(field.target, Name)
@@ -373,7 +386,7 @@ def named_assignments(tree: Module) -> Iterator[tuple[Name, expr]]:
 
 
 def module_assignments(tree: Module) -> Assignments:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         ((target.lineno, target.col_offset), value)
         for target, value in named_assignments(tree)
     )

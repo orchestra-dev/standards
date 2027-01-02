@@ -28,7 +28,7 @@ from std.collections import (
 )
 from std.effect import Scope, Steps, do
 from std.files import temp_directory
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Ok
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context, OutputStreams
@@ -39,16 +39,16 @@ from standards_python.languages.files import symlinked
 from standards_python.languages.sourced import pyproject_loaded
 from standards_python.rules.pyproject import TEST_SUPPORT, FixtureTool
 
-HYPOTHESIS: Final = FrozenList(("-q", "-p", "standards_hypothesis_runner"))
+HYPOTHESIS: Final = FrozenList("-q", "-p", "standards_hypothesis_runner")
 NO_ENVIRONMENT: Final = FrozenOrderedDict[str, str]()
 FIND_STD: Final = "from importlib.util import find_spec; raise SystemExit(find_spec('std') is None)"
-PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]]((
-    ("UV", FrozenList(("uv", "uvx"))),
-    ("NODE", FrozenList(("node", "npm", "npx"))),
-    ("SCC", FrozenList(("scc",))),
+PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]](
+    ("UV", FrozenList("uv", "uvx")),
+    ("NODE", FrozenList("node", "npm", "npx")),
+    ("SCC", FrozenList("scc")),
     (
         "RUST",
-        FrozenList((
+        FrozenList(
             "rustup",
             "cargo",
             "rustc",
@@ -56,9 +56,9 @@ PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]]((
             "cargo-clippy",
             "clippy-driver",
             "rust-analyzer",
-        )),
+        ),
     ),
-))
+)
 
 
 @final
@@ -124,16 +124,19 @@ class PythonTree:
         )
         done = yield from self.context.tools.run(
             Invocation(
-                argv=FrozenList(argv),
+                argv=FrozenList.of(argv),
                 cwd=self.project.as_posix(),
                 env=supplied,
                 streams=streams,
             )
         )
-        return replace(
+        return amend(
             done,
-            stdout=self.reported(done.stdout),
-            stderr=self.reported(done.stderr),
+            to(
+                Finished,
+                stdout=self.reported(done.stdout),
+                stderr=self.reported(done.stderr),
+            ),
         )
 
     @do
@@ -200,7 +203,7 @@ def with_plugin_dependencies(
     )
     package = str(files("std"))
     yield from link_directory(folder / "std", source=Path(package))
-    return replace(tree, dependencies=FrozenList((folder,)))
+    return amend(tree, to(PythonTree, dependencies=FrozenList(folder)))
 
 
 @blocking.step
@@ -224,10 +227,10 @@ def fixture_tools(project: Path) -> FrozenOrderedSet[FixtureTool]:
 
 
 def tool_pins(project: Path) -> FrozenList[PinName]:
-    return FrozenList((
-        "UV",
-        *(tool for tool in fixture_tools(project) if tool != "UV"),
-    ))
+    others: FrozenList[PinName] = FrozenList.of(
+        tool for tool in fixture_tools(project) if tool != "UV"
+    )
+    return FrozenList("UV", *others)
 
 
 @do
@@ -330,7 +333,7 @@ def with_fixture_tools(
     folder = yield from temp_directory(
         prefix="fixture-tools.", inside=Path(temp)
     )
-    programs = FrozenOrderedSet(
+    programs = FrozenOrderedSet.of(
         name for pin in tools for name in PROGRAMS.get(pin, ())
     )
     failed = yield from link_programs(tree, folder, programs=programs)
@@ -351,7 +354,10 @@ def with_fixture_tools(
         if "RUST" in tools
         else search_path
     )
-    return replace(tree, run=replace(tree.run, environment=supplied))
+    return amend(
+        tree,
+        to(PythonTree, run=amend(tree.run, to(TreeRun, environment=supplied))),
+    )
 
 
 @do
@@ -365,7 +371,7 @@ def outside_git(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
     environment = tree.environment | FrozenOrderedDict.of({
         "TMPDIR": str(scratch)
     })
-    return replace(tree, environment=environment)
+    return amend(tree, to(TreeRun, environment=environment))
 
 
 @do
@@ -376,7 +382,7 @@ def with_hypothesis_storage(tree: TreeRun) -> Steps[TreeRun, OSError, Scope]:
     environment = tree.environment | FrozenOrderedDict.of({
         "STANDARDS_HYPOTHESIS_HOME": str(scratch)
     })
-    return replace(tree, environment=environment)
+    return amend(tree, to(TreeRun, environment=environment))
 
 
 @do

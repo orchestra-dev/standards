@@ -94,7 +94,7 @@ def context(
         snapshot=worktree(project),
         logs=kept,
         tools=tools,
-        environment=FrozenOrderedDict(environment.items()),
+        environment=FrozenOrderedDict.of_pairs(environment.items()),
         languages=LANGUAGES,
     )
 
@@ -118,7 +118,7 @@ def shell[L: Loader](
         environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,
-        languages=FrozenOrderedDict[str, Loader](known.items())
+        languages=FrozenOrderedDict.of_pairs(known.items())
         if known is not None
         else FrozenOrderedDict.of(languages()),
         clock=clock,
@@ -133,7 +133,7 @@ def log(given: Context, *, check: str) -> str:
 
 
 def recorded(project: Path, *, name: str) -> FrozenList[str]:
-    return FrozenList(held(project.parent / name).splitlines())
+    return FrozenList.of(held(project.parent / name).splitlines())
 
 
 def calls(project: Path) -> FrozenList[str]:

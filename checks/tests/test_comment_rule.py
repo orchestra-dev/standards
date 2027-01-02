@@ -23,23 +23,23 @@ def source(text: str, docstring: int = 0) -> Source:
         for number, line in enumerate(text.splitlines(), 1)
         if number == docstring or ("#" in line and not line.startswith("#!"))
     )
-    return Source(text=text, comments=FrozenList(found))
+    return Source(text=text, comments=FrozenList.of(found))
 
 
 def failed(found: Source) -> FrozenList[Issue]:
-    kept = FrozenList(c for c in found.comments if "keep" in c.text)
-    failures = FrozenOrderedDict(
+    kept = FrozenList.of(c for c in found.comments if "keep" in c.text)
+    failures = FrozenOrderedDict.of_pairs(
         (comment, reshaped(comment, documentation="doc"))
         for comment in found.comments
     )
-    return FrozenList(
+    return FrozenList.of(
         file_issues("a", source=found, kept=kept, failures=failures),
     )
 
 
 @pytest.mark.parametrize(
     ("text", "lines"),
-    FrozenList((
+    FrozenList(
         ("# Copyright 2026 A\n# more\nx\n", ()),
         ("\n#!/bin/sh\n# Copyright 2026 A\n", ("a:3",)),
         ("#!/bin/sh\n# SPDX-License-Identifier: MIT\nx\n", ()),
@@ -48,15 +48,15 @@ def failed(found: Source) -> FrozenList[Issue]:
         ("# Copyright 2026 A\nx  # tail\n", ("a:2",)),
         ("# plain\n# header\nx\n", ("a:1", "a:2")),
         ("# keep\n# drop\n", ("a:2",)),
-    )),
+    ),
 )
 def test_a_licence_header_and_kept_comments_pass(
     text: str,
     lines: Iterable[str],
 ) -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         issue.location for issue in failed(source(text))
-    ) == FrozenList(lines)
+    ) == FrozenList.of(lines)
 
 
 def test_a_comment_fails_with_the_failure_its_reader_names() -> None:
@@ -83,11 +83,11 @@ def test_a_doc_comment_is_reshaped_as_documentation() -> None:
 
 def test_record_format_lines_are_reported_once_in_order() -> None:
     lines = FrozenOrderedDict.of({
-        "a": FrozenList((3, 1, 3)),
-        "b": FrozenList((2,)),
+        "a": FrozenList(3, 1, 3),
+        "b": FrozenList(2),
     })
     issues = record_format_issues(lines)
-    assert FrozenList(issue.location for issue in issues) == (
+    assert FrozenList.of(issue.location for issue in issues) == (
         "a:1",
         "a:3",
         "b:2",
@@ -100,7 +100,7 @@ def test_a_marker_names_the_tool_it_silences() -> None:
         re.compile(r"# skip"): "second",
     })
     marked = FrozenOrderedDict.of({
-        "a": FrozenList((Comment(line=2, kind="line", text="# skip"),)),
+        "a": FrozenList(Comment(line=2, kind="line", text="# skip")),
     })
     [issue] = marker_issues(tools, markers=marked)
     assert issue.location == "a:2"
@@ -109,19 +109,19 @@ def test_a_marker_names_the_tool_it_silences() -> None:
 
 def test_attribute_lints_drop_reasons() -> None:
     arguments = '(clippy::a, b , reason = "x, \\" y")'
-    assert FrozenList(attribute_lints(arguments)) == ("clippy::a", "b")
-    assert FrozenList(attribute_lints("()")) == ()
+    assert FrozenList.of(attribute_lints(arguments)) == ("clippy::a", "b")
+    assert FrozenList.of(attribute_lints("()")) == ()
 
 
 def test_used_attributes_are_the_lints_each_expect_names() -> None:
-    attributes = FrozenList((
+    attributes = FrozenList(
         Attribute(line=1, name="expect", arguments='(a, b, reason = "x")'),
         Attribute(line=2, name="allow", arguments="(c)"),
-    ))
+    )
     sources = FrozenOrderedDict.of({
         "a.rs": Source(text="", comments=FrozenList(), attributes=attributes),
     })
-    assert FrozenList(used_attributes(sources)) == (
+    assert FrozenList.of(used_attributes(sources)) == (
         ("a.rs", "a"),
         ("a.rs", "b"),
     )

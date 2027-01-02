@@ -94,7 +94,7 @@ def findings(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         RUNTIME,
         RUNTIME.replace("start(", "runtime.run(").replace(
             "check(Settings)", "codec.decode(Model)"
@@ -111,7 +111,7 @@ def findings(
             "decoded = yield from Wire(schema).parse(text)\n    return decoded",
             "return (yield from Wire(Model).parse(text))",
         ),
-    )),
+    ),
 )
 def test_validates_one_value_without_running_a_pipeline(
     tmp_path: Path,
@@ -123,7 +123,7 @@ def test_validates_one_value_without_running_a_pipeline(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         RUNTIME.replace("start(", "hidden("),
         RUNTIME.replace("success(value)", "success(*value)"),
         RUNTIME.replace("check(Settings))", "check(Settings), core_limit=0)"),
@@ -163,13 +163,13 @@ def test_validates_one_value_without_running_a_pipeline(
         BRIDGE.replace("return decoded", "return decoded == value"),
         BRIDGE.replace("Wire(schema)", "Codec(schema)"),
         BRIDGE.replace("value: object", "Wire, value: object"),
-    )),
+    ),
 )
 def test_other_semantics_keep_their_decoder(
     tmp_path: Path,
     source: str,
 ) -> None:
-    assert not FrozenList(findings(tmp_path, source))
+    assert not FrozenList.of(findings(tmp_path, source))
 
 
 def test_wrapper_cannot_process_a_second_effect(tmp_path: Path) -> None:
@@ -177,16 +177,20 @@ def test_wrapper_cannot_process_a_second_effect(tmp_path: Path) -> None:
     different = HELPERS.replace(
         "runtime.run(work,", "runtime.run(work >> post,"
     )
-    assert not FrozenList(findings(tmp_path, caller, modules=(different, API)))
+    assert not FrozenList.of(
+        findings(tmp_path, caller, modules=(different, API))
+    )
     logged = HELPERS.replace("return runtime", "log(work)\n    return runtime")
-    assert not FrozenList(findings(tmp_path, caller, modules=(logged, API)))
+    assert not FrozenList.of(findings(tmp_path, caller, modules=(logged, API)))
 
 
 def test_respects_project_exports_and_source_side(tmp_path: Path) -> None:
     old = API.replace("validated", "previous")
-    assert not FrozenList(findings(tmp_path, RUNTIME, modules=(HELPERS, old)))
+    assert not FrozenList.of(
+        findings(tmp_path, RUNTIME, modules=(HELPERS, old))
+    )
     tests = PurePosixPath("tests/test_reader.py")
-    assert not FrozenList(findings(tmp_path, RUNTIME, path=tests))
+    assert not FrozenList.of(findings(tmp_path, RUNTIME, path=tests))
     assert not available(
         context(tmp_path), role="runtime", requested=std_api.SYMBOL_APIS
     )
@@ -214,4 +218,4 @@ def test_sync_runner_can_delegate_the_same_work_to_a_thread(
     [line] = findings(tmp_path, caller, modules=(wrapper, API))
     assert line == len((IMPORTS + caller).splitlines())
     other = wrapper.replace("runtime.run, work", "runtime.run, something")
-    assert not FrozenList(findings(tmp_path, caller, modules=(other, API)))
+    assert not FrozenList.of(findings(tmp_path, caller, modules=(other, API)))

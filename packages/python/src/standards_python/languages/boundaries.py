@@ -44,11 +44,11 @@ def evaluated(project: Path) -> Steps[Outcome, Malformed]:
     sources = yield from readable_texts(
         project, paths=sides_of(context).files()
     )
-    shell = FrozenOrderedSet(purity.shell_paths(manifest, paths=sources))
+    shell = FrozenOrderedSet.of(purity.shell_paths(manifest, paths=sources))
     found = suite_boundaries.evaluate(
         sources,
         shell=shell,
-        suites=FrozenOrderedSet(item.path for item in suites.suites),
+        suites=FrozenOrderedSet.of(item.path for item in suites.suites),
     )
     return concluded("test boundaries", found=found, stale=FrozenList())
 

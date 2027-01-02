@@ -48,19 +48,19 @@ def statement(text: str) -> stmt:
 
 def bound(text: str) -> FrozenList[tuple[str, str]]:
     node = statement(text)
-    return FrozenList(assignments(node, bindings=MODULES))
+    return FrozenList.of(assignments(node, bindings=MODULES))
 
 
 @pytest.mark.parametrize(
     ("text", "bindings", "expected"),
-    FrozenList((
+    FrozenList(
         ("dict", FrozenOrderedDict[str, str](), ""),
         ("value", FrozenOrderedDict[str, str](), ""),
         ("value", FrozenOrderedDict.of({"value": "re.compile"}), "re.compile"),
         ("typing.List", MODULES, "typing.List"),
         ("value[0]", FrozenOrderedDict[str, str](), ""),
         ("call()", FrozenOrderedDict[str, str](), ""),
-    )),
+    ),
 )
 def test_reference(
     text: str,
@@ -72,14 +72,14 @@ def test_reference(
 
 @pytest.mark.parametrize(
     ("text", "bindings", "expected"),
-    FrozenList((
+    FrozenList(
         ("found", FrozenOrderedDict.of({"found": "pattern"}), "pattern"),
         ("found", FrozenOrderedDict[str, str](), ""),
         ("re.compile('a')", MODULES, "pattern"),
         ("re.search('a', b)", MODULES, "match"),
         ("compile('a')", FrozenOrderedDict[str, str](), ""),
         ("'a'", FrozenOrderedDict[str, str](), ""),
-    )),
+    ),
 )
 def test_regex_value(
     text: str,
@@ -95,7 +95,7 @@ def test_regex_value_of_nothing() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         ("re.Match[str]", "match"),
         ("re.Pattern", "pattern"),
         ("typing.Pattern[str]", "pattern"),
@@ -104,7 +104,7 @@ def test_regex_value_of_nothing() -> None:
         ("int | None", ""),
         ("int", ""),
         ("re.Match[str] + re.Pattern[str]", ""),
-    )),
+    ),
 )
 def test_regex_annotation(text: str, expected: str) -> None:
     assert regex_annotation(expression(text), bindings=MODULES) == expected
@@ -116,31 +116,31 @@ def test_regex_annotation_of_nothing() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         ("first", (("first", "value"),)),
         (
             "first, [second, *rest]",
             (("first", ""), ("second", ""), ("rest", "")),
         ),
         ("owner.field", ()),
-    )),
+    ),
 )
 def test_bound_targets(
     text: str,
     expected: OrderedSequence[tuple[str, str]],
 ) -> None:
     target = expression(text)
-    assert FrozenList(bound_targets(target, value="value")) == expected
+    assert FrozenList.of(bound_targets(target, value="value")) == expected
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         ("import os", ("os", "os")),
         ("import os.path", ("os", "os")),
         ("import a.b.c", ("a", "a")),
         ("import a.b.c as d", ("d", "a.b.c")),
-    )),
+    ),
 )
 def test_imported_module(text: str, expected: tuple[str, str]) -> None:
     node = statement(text)
@@ -151,7 +151,7 @@ def test_imported_module(text: str, expected: tuple[str, str]) -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         ("import a.b as c", (("c", "a.b"),)),
         ("from a import b as c, d", (("c", "a.b"), ("d", "a.d"))),
         ("class A:\n    pass\n", (("A", ""),)),
@@ -169,7 +169,7 @@ def test_imported_module(text: str, expected: tuple[str, str]) -> None:
         ),
         ("for item in items:\n    pass\n", (("item", ""),)),
         ("value + 1", ()),
-    )),
+    ),
 )
 def test_assignments(
     text: str,
@@ -182,14 +182,14 @@ def test_assignments_bind_comprehension_targets() -> None:
     comprehension = expression("[m for m in re.finditer('a', b)]")
     assert isinstance(comprehension, ListComp)
     [generator] = comprehension.generators
-    assert FrozenList(assignments(generator, bindings=MODULES)) == (
+    assert FrozenList.of(assignments(generator, bindings=MODULES)) == (
         ("m", "match"),
     )
 
 
 def test_assignments_bind_walrus_targets() -> None:
     walrus = expression("(found := re.match('a', b))")
-    assert FrozenList(assignments(walrus, bindings=MODULES)) == (
+    assert FrozenList.of(assignments(walrus, bindings=MODULES)) == (
         ("found", "match"),
     )
 
@@ -253,11 +253,11 @@ def test_scope_binds_type_parameters_and_parameters() -> None:
 
 def test_subscriptions_keep_outer_annotations_in_typed_scopes() -> None:
     tree = parse("class A(Base):\n    field: Box[int]\n")
-    annotations = FrozenList(
+    annotations = FrozenList.of(
         node.annotation for node in walk(tree) if isinstance(node, AnnAssign)
     )
     kinds = symbol_kinds(tree, file=Path("m.py"), root=Path.cwd())
     assert (
-        FrozenList(subscriptions(tree, annotations=annotations, kinds=kinds))
+        FrozenList.of(subscriptions(tree, annotations=annotations, kinds=kinds))
         == ()
     )

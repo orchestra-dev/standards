@@ -24,7 +24,7 @@ from standards_rust.rules.cargo_commands import install_fix, program_of
 
 NODE: Final = Tool(
     pin="NODE",
-    version=FrozenList(("node", "--version")),
+    version=FrozenList("node", "--version"),
     install="nvm install {}, or another way to put Node {} on PATH",
 )
 
@@ -32,12 +32,12 @@ NODE: Final = Tool(
 def test_a_cargo_subcommand_is_the_program_cargo_runs() -> None:
     nextest = Tool(
         pin="NEXTEST",
-        version=FrozenList(("cargo", "nextest", "--version")),
+        version=FrozenList("cargo", "nextest", "--version"),
         install="",
     )
     assert program_of(nextest) == "cargo-nextest"
     assert (
-        program_of(Tool(pin="RUST", version=FrozenList(("cargo",)), install=""))
+        program_of(Tool(pin="RUST", version=FrozenList("cargo"), install=""))
         == "cargo"
     )
     assert program_of(NODE) == "node"
@@ -46,13 +46,13 @@ def test_a_cargo_subcommand_is_the_program_cargo_runs() -> None:
 def test_a_missing_tool_s_fix_runs_its_pinned_install() -> None:
     nextest = Tool(
         pin="NEXTEST",
-        version=FrozenList(("cargo", "nextest", "--version")),
+        version=FrozenList("cargo", "nextest", "--version"),
         install="cargo install --locked cargo-nextest@{}",
     )
     pins = pinned(
         FrozenOrderedDict.of({"NEXTEST": "0.9.152", "NODE": "26.13.1"})
     )
-    tools = FrozenList((NODE, nextest))
+    tools = FrozenList(NODE, nextest)
     assert install_fix("cargo-nextest", tools=tools, pins=pins) == (
         "run cargo install --locked cargo-nextest@0.9.152"
     )
@@ -62,7 +62,7 @@ def test_a_missing_tool_s_fix_runs_its_pinned_install() -> None:
 
 
 def test_a_tool_without_a_declaration_is_installed_by_name() -> None:
-    assert install_fix("cargo", tools=FrozenList((NODE,)), pins=PINS) == (
+    assert install_fix("cargo", tools=FrozenList(NODE), pins=PINS) == (
         "install cargo"
     )
 
@@ -85,7 +85,7 @@ def test_every_declared_tool_names_a_pin() -> None:
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert FrozenList(pins_checked("rust")) == (
+    assert FrozenList.of(pins_checked("rust")) == (
         "UV",
         "PYTHON",
         "RUST",
@@ -111,7 +111,7 @@ RUSTUP: Final = (
 
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         tool.template(PINS) for tool in ok(rust.tools("/s", project="/p"))
     ) == (
         RUSTUP,
@@ -124,7 +124,7 @@ def test_the_language_names_the_command_that_installs_each_tool() -> None:
 
 
 def test_the_language_probes_each_tool_for_its_version() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         tool.version for tool in ok(rust.tools("/s", project="/p"))
     ) == (
         ("rustup", "which", "--toolchain", "{}", "rust-analyzer"),
@@ -155,7 +155,7 @@ def rust_blocked(
     part = Part(
         language="rust",
         path=PurePosixPath(),
-        checks=FrozenList(checks),
+        checks=FrozenList.of(checks),
     )
     selection = Selection(mode=mode, checks=part.checks or None)
     started = started_run(
@@ -169,7 +169,7 @@ def rust_blocked(
     return blocked(ready, part=part, shell=given)
 
 
-@pytest.mark.parametrize("mode", FrozenList(("queue", "run")))
+@pytest.mark.parametrize("mode", FrozenList("queue", "run"))
 def test_a_part_probes_the_tools_of_its_chosen_checks(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

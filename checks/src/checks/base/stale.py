@@ -3,7 +3,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
-from std.record import record, replace
+from std.record import amend, record, to
 
 from checks.base import values
 from checks.base.exceptions import (
@@ -33,7 +33,7 @@ def unmatched(
     *,
     found: Iterable[Finding],
 ) -> Iterator[str]:
-    covered = FrozenList(
+    covered = FrozenList.of(
         finding
         for finding in found
         if entry.covers(finding.rule, path=finding.path, item=finding.item)
@@ -73,8 +73,8 @@ def stale_exceptions(
     unchecked: Iterable[PurePosixPath] = (),
     rule: str | None = None,
 ) -> Iterator[Issue]:
-    findings = FrozenList(found)
-    skipped = FrozenList(unchecked)
+    findings = FrozenList.of(found)
+    skipped = FrozenList.of(unchecked)
     return (
         Issue(
             location=f"{EXCEPTIONS} ({written(entry)})",
@@ -118,13 +118,16 @@ def reported(
     stale: Iterable[Issue] = (),
     passing: str = "All checks passed",
 ) -> Outcome:
-    findings = FrozenList(found)
-    issues = FrozenList(stale)
+    findings = FrozenList.of(found)
+    issues = FrozenList.of(stale)
     outcome = summarized(
-        FrozenList((*map(shown, findings), *map(issue_line, issues))),
+        FrozenList(*map(shown, findings), *map(issue_line, issues)),
         passing=passing,
     )
-    return replace(
+    return amend(
         outcome,
-        findings=FrozenList((*findings, *map(stale_finding, issues))),
+        to(
+            Outcome,
+            findings=FrozenList(*findings, *map(stale_finding, issues)),
+        ),
     )

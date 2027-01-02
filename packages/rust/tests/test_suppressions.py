@@ -24,7 +24,7 @@ def found(
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     sources = sources_of(STANDARD_POLICY, texts=texts)
-    issues = FrozenList(
+    issues = FrozenList.of(
         suppressions(
             ExceptedSources(
                 parsed=sources,
@@ -110,7 +110,7 @@ def test_used_attributes() -> None:
         "b.py": '#[expect(clippy::c, reason = "x")]',
     })
     sources = sources_of(STANDARD_POLICY, texts=texts)
-    assert FrozenList(
+    assert FrozenList.of(
         used_attributes(sources),
     ) == (("a.rs", "clippy::a"), ("a.rs", "clippy::b"))
 

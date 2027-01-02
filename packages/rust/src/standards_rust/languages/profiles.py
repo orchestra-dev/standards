@@ -17,12 +17,9 @@ from standards_rust.rules.config import NO_LINTS
 lazy from standards_rust.rules.clippy import ClippyBan, ClippyConfig
 lazy from standards_rust.rules.config import LintLevel, Lints
 
-LEVELS: Final[FrozenList[LintLevel]] = FrozenList((
-    "forbid",
-    "deny",
-    "warn",
-    "allow",
-))
+LEVELS: Final[FrozenList[LintLevel]] = FrozenList(
+    "forbid", "deny", "warn", "allow"
+)
 REASON: Final = "reason"
 
 
@@ -31,12 +28,12 @@ def named(names: Iterable[str]) -> str:
 
 
 def level_lines(lints: Lints, *, level: LintLevel) -> Iterator[str]:
-    groups = FrozenList(
+    groups = FrozenList.of(
         name
         for name, setting in lints.items()
         if setting.level == level and setting.priority < 0
     )
-    single = FrozenList(
+    single = FrozenList.of(
         name
         for name, setting in lints.items()
         if setting.level == level and setting.priority >= 0
@@ -52,9 +49,9 @@ def reason_of(ban: ClippyBan) -> str:
 
 
 def ban_lines(bans: OrderedSequence[ClippyBan]) -> Iterator[str]:
-    reasons = FrozenOrderedSet(map(reason_of, bans))
+    reasons = FrozenOrderedSet.of(map(reason_of, bans))
     for reason in sorted(reasons):
-        paths = FrozenList(
+        paths = FrozenList.of(
             str(ban.path) for ban in bans if reason_of(ban) == reason
         )
         yield (
@@ -120,14 +117,14 @@ def profile(fragment: str, *, clippy: str) -> Profile:
     lints = lints_of(fragment)
     return Profile(
         tool=Linter.CLIPPY,
-        summary=FrozenList((
+        summary=FrozenList(
             *(
                 line
                 for level in LEVELS
                 for line in level_lines(lints, level=level)
             ),
             *settings_of(clippy),
-        )),
+        ),
     )
 
 
@@ -147,12 +144,10 @@ def teaching(
     lints = root / fragment
     settings = root / clippy
     return Teaching(
-        configs=FrozenList((root / config).as_posix() for config in configs),
-        core_configs=FrozenList(
+        configs=FrozenList.of((root / config).as_posix() for config in configs),
+        core_configs=FrozenList.of(
             (root / config).as_posix() for config in core_configs
         ),
-        profiles=FrozenList((
-            profile(text_of(lints), clippy=text_of(settings)),
-        )),
-        sources=FrozenList((lints.as_posix(), settings.as_posix())),
+        profiles=FrozenList(profile(text_of(lints), clippy=text_of(settings))),
+        sources=FrozenList(lints.as_posix(), settings.as_posix()),
     )

@@ -10,7 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 from tree_sitter import Parser
 lazy from checks.base.comments import Source
 lazy from checks.base.sides import Side
@@ -46,21 +46,17 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 
-CONFIGS: Final = FrozenOrderedSet((
-    "proptest::prelude::ProptestConfig",
-    "proptest::test_runner::Config",
-))
-OWNED_FIELDS: Final = FrozenOrderedSet(("cases", "rng_seed"))
-PROPERTIES: Final = FrozenOrderedSet((
-    "proptest::proptest",
-    "proptest::prelude::proptest",
-))
-TEST_ATTRIBUTES: Final = FrozenOrderedSet((
-    "test",
-    "tokio::test",
-    "async_std::test",
-))
-NONDETERMINISTIC_CALLS: Final = FrozenOrderedSet((
+CONFIGS: Final = FrozenOrderedSet(
+    "proptest::prelude::ProptestConfig", "proptest::test_runner::Config"
+)
+OWNED_FIELDS: Final = FrozenOrderedSet("cases", "rng_seed")
+PROPERTIES: Final = FrozenOrderedSet(
+    "proptest::proptest", "proptest::prelude::proptest"
+)
+TEST_ATTRIBUTES: Final = FrozenOrderedSet(
+    "test", "tokio::test", "async_std::test"
+)
+NONDETERMINISTIC_CALLS: Final = FrozenOrderedSet(
     "rand::random",
     "rand::random_bool",
     "rand::random_iter",
@@ -85,8 +81,8 @@ NONDETERMINISTIC_CALLS: Final = FrozenOrderedSet((
     "uuid::Uuid::now_v1",
     "uuid::Uuid::now_v6",
     "uuid::Uuid::now_v7",
-))
-ASSERTIONS: Final = FrozenOrderedSet((
+)
+ASSERTIONS: Final = FrozenOrderedSet(
     "assert",
     "assert_eq",
     "assert_ne",
@@ -96,17 +92,17 @@ ASSERTIONS: Final = FrozenOrderedSet((
     "prop_assert",
     "prop_assert_eq",
     "prop_assert_ne",
-))
+)
 
-ITEMS: Final = FrozenOrderedSet((
+ITEMS: Final = FrozenOrderedSet(
     "const_item",
     "function_item",
     "impl_item",
     "macro_invocation",
     "mod_item",
     "static_item",
-))
-SCOPES: Final = FrozenOrderedSet(("source_file", "block", "declaration_list"))
+)
+SCOPES: Final = FrozenOrderedSet("source_file", "block", "declaration_list")
 
 type Bindings = OrderedMapping[str, str]
 
@@ -124,21 +120,21 @@ def scope_bindings(
     node: SyntaxNode,
     inherited: Bindings,
 ) -> FrozenOrderedDict[str, str]:
-    declarations = FrozenOrderedDict(
+    declarations = FrozenOrderedDict.of_pairs(
         (node_text(name), f"self::{node_text(name)}")
         for child in node.named_children
         if child.type
         in {"mod_item", "struct_item", "type_item", "function_item"}
         if (name := child.child_by_field_name("name")) is not None
     )
-    imports = FrozenOrderedDict(
+    imports = FrozenOrderedDict.of_pairs(
         (name, imported)
         for child in node.named_children
         if child.type == "use_declaration"
         for name, imported in rust_imports(child)
         if name != "*"
     )
-    prelude = FrozenOrderedDict(
+    prelude = FrozenOrderedDict.of_pairs(
         (name, f"proptest::prelude::{name}")
         for child in node.named_children
         if child.type == "use_declaration"
@@ -333,22 +329,25 @@ def syntax_findings(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
 
 def node_scope(node: SyntaxNode, enclosing: Scope) -> Scope:
     entered = (
-        replace(enclosing, side="tests")
+        amend(enclosing, to(Scope, side="tests"))
         if enclosing.side == "sources" and in_test(node)
         else enclosing
     )
     if node.type not in SCOPES:
         return entered
-    return replace(
+    return amend(
         entered,
-        bindings=scope_bindings(node, entered.bindings),
-        side="tests"
-        if any(
-            is_test_only(child)
-            for child in node.named_children
-            if child.type == "inner_attribute_item"
-        )
-        else entered.side,
+        to(
+            Scope,
+            bindings=scope_bindings(node, entered.bindings),
+            side="tests"
+            if any(
+                is_test_only(child)
+                for child in node.named_children
+                if child.type == "inner_attribute_item"
+            )
+            else entered.side,
+        ),
     )
 
 
@@ -428,7 +427,7 @@ def checked_strategies(tree: SyntaxNode, scope: Scope) -> Iterator[Issue]:
 
 def checked_text(text: str, scope: Scope, *, row: int) -> Iterator[Issue]:
     root = Parser(RUST).parse(text.encode()).root_node
-    active = replace(scope, side="tests", offset=scope.offset + row)
+    active = amend(scope, to(Scope, side="tests", offset=scope.offset + row))
     yield from checked_syntax(root, active)
 
 

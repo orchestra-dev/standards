@@ -39,10 +39,7 @@ from standards_python.rules.vendor_literals import (
     source_position,
 )
 
-FOLD_RULES: Final = FrozenOrderedSet((
-    "name-each-value",
-    "fold-the-accumulator",
-))
+FOLD_RULES: Final = FrozenOrderedSet("name-each-value", "fold-the-accumulator")
 
 
 def seed(statement: stmt) -> str | None:
@@ -172,7 +169,7 @@ def positions(text: str) -> Iterator[tuple[int, int]]:
             pass
         case _:
             return iter(())
-    lines = FrozenList(text.encode().splitlines())
+    lines = FrozenList.of(text.encode().splitlines())
     return (
         source_position(step.lineno, step.col_offset, lines=lines)
         for node, outer in resolved_nodes(tree, bindings=FrozenOrderedDict())
@@ -187,11 +184,11 @@ def reported(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Match]:
-    candidates = FrozenList(matched)
-    paths = FrozenOrderedSet(
+    candidates = FrozenList.of(matched)
+    paths = FrozenOrderedSet.of(
         match.path for match in candidates if match.rule in FOLD_RULES
     )
-    allowed = FrozenOrderedSet(
+    allowed = FrozenOrderedSet.of(
         (path, line, column)
         for path, text in sources.items()
         if path in paths

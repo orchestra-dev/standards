@@ -31,22 +31,17 @@ from standards_python.rules.source import parameters
 type Location = tuple[int, int]
 type Use = Name | Attribute
 
-RESULT_NAMES: Final = FrozenOrderedSet(("Ok", "Err", "Result"))
-EFFECT_NAMES: Final = FrozenOrderedSet((
-    "Effect",
-    "awaited",
-    "collected",
-    "entered",
-    "partitioned",
-    "settled",
-))
-CHAIN_DECORATORS: Final = FrozenOrderedSet((
+RESULT_NAMES: Final = FrozenOrderedSet("Ok", "Err", "Result")
+EFFECT_NAMES: Final = FrozenOrderedSet(
+    "Effect", "awaited", "collected", "entered", "partitioned", "settled"
+)
+CHAIN_DECORATORS: Final = FrozenOrderedSet(
     ("std.effect", "do"),
     ("std.effect", "effect"),
     ("std.result", "catching"),
     ("std.result", "failing"),
     ("std.result", "failing_as"),
-))
+)
 
 
 def location(node: Use | FunctionDef | AsyncFunctionDef) -> Location:
@@ -166,9 +161,7 @@ class Receivers:
                 value = self.values.get(place)
                 return place in self.declared or (
                     value is not None
-                    and self.holds(
-                        value, seen=seen | FrozenOrderedSet((place,))
-                    )
+                    and self.holds(value, seen=seen | FrozenOrderedSet(place))
                 )
             case _:
                 return False
@@ -188,7 +181,7 @@ def chain_uses(
     kinds: SymbolKinds,
     file: PurePath,
 ) -> Iterator[Use]:
-    links = FrozenList(
+    links = FrozenList.of(
         link for node in walk(tree) for link in chain_parts(node)
     )
     if not links:
@@ -196,8 +189,8 @@ def chain_uses(
     receivers = Receivers(
         file=file,
         kinds=kinds,
-        declared=FrozenOrderedSet(chain_declarations(tree, kinds=kinds)),
-        values=FrozenOrderedDict(
+        declared=FrozenOrderedSet.of(chain_declarations(tree, kinds=kinds)),
+        values=FrozenOrderedDict.of_pairs(
             entry for node in walk(tree) for entry in receiver_values(node)
         ),
     )
@@ -226,10 +219,10 @@ def bound_steps(
     kinds: SymbolKinds,
     file: PurePath,
 ) -> FrozenOrderedSet[Location]:
-    uses = FrozenOrderedSet(chain_uses(tree, kinds=kinds, file=file))
+    uses = FrozenOrderedSet.of(chain_uses(tree, kinds=kinds, file=file))
     if not uses:
         return FrozenOrderedSet()
-    bound = FrozenOrderedSet(
+    bound = FrozenOrderedSet.of(
         place
         for node in uses
         if (place := step_location(node, kinds=kinds, file=file))
@@ -239,7 +232,7 @@ def bound_steps(
         for node in walk(tree)
         if isinstance(node, Name | Attribute) and node not in uses
     )
-    ordinary = FrozenOrderedSet(
+    ordinary = FrozenOrderedSet.of(
         place
         for node in other_uses
         if (place := step_location(node, kinds=kinds, file=file))

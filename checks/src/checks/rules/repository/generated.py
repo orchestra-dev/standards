@@ -51,7 +51,7 @@ def code_lines(text: str) -> Iterator[int]:
 
 
 def markers(text: str) -> Iterator[Marker]:
-    code = FrozenOrderedSet(code_lines(text))
+    code = FrozenOrderedSet.of(code_lines(text))
     return (
         Marker(
             line=index,
@@ -86,7 +86,7 @@ def section(markers: OrderedSequence[Marker]) -> Result[Section, str]:
 
 def sections(text: str) -> Result[FrozenList[Section], str]:
     return collected(
-        section(FrozenList(pair))
+        section(FrozenList.of(pair))
         for pair in batched(markers(text), 2, strict=False)
     )
 
@@ -114,11 +114,11 @@ def rewrite(text: str, *, name: str, body: str) -> Result[str, str]:
             return Err(problem)
         case Ok(found):
             lines = text.splitlines(keepends=True)
-            targets = FrozenList(
+            targets = FrozenList.of(
                 section for section in found if section.name == name
             )
-            starts = FrozenOrderedSet(section.start for section in targets)
-            hidden = FrozenOrderedSet(
+            starts = FrozenOrderedSet.of(section.start for section in targets)
+            hidden = FrozenOrderedSet.of(
                 line
                 for section in targets
                 for line in range(section.start + 1, section.end)

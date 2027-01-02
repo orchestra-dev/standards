@@ -60,7 +60,7 @@ SKIPPED_VERDICT: Final = f"""\
 
 @pytest.mark.parametrize(
     "files",
-    FrozenList((
+    FrozenList(
         FrozenOrderedDict.of({STANDARDS: VERIFIED}),
         FrozenOrderedDict.of({STANDARDS: QUEUE}),
         FrozenOrderedDict.of({
@@ -68,7 +68,7 @@ SKIPPED_VERDICT: Final = f"""\
             PULL_REQUEST: PULL_REQUEST_VERDICT,
         }),
         FrozenOrderedDict.of({STANDARDS: VERIFIED + VERDICT}),
-    )),
+    ),
 )
 def test_ci_that_only_verifies_passes(files: OrderedMapping[str, str]) -> None:
     assert workflows_run("", load(None), files).lines == ("All checks passed",)

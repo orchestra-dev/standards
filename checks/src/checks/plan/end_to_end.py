@@ -4,7 +4,7 @@ from typing import Final, final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
@@ -22,7 +22,7 @@ lazy from checks.base.ast_grep import Match
 SUITE_CONFIG: Final = at_root(CHECKS_TOML.as_posix(), "e2e")
 E2E_RUNS: Final = 8
 STARTS_OWN_PROGRAM: Final = "starts-own-program"
-E2E_KEYS: Final = FrozenOrderedSet[str](("path",))
+E2E_KEYS: Final = FrozenOrderedSet[str]("path")
 
 
 @final
@@ -64,18 +64,16 @@ def load(
     match document:
         case Err():
             problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
-            return EndToEnd(
-                suites=FrozenList(), problems=FrozenList((problem,))
-            )
+            return EndToEnd(suites=FrozenList(), problems=FrozenList(problem))
         case Ok(data):
             pass
         case None:
             data = ChecksFile()
-    entries = FrozenList(entry or EndToEndTable() for entry in data.e2e)
-    checked = FrozenList(
+    entries = FrozenList.of(entry or EndToEndTable() for entry in data.e2e)
+    checked = FrozenList.of(
         (
             fields,
-            FrozenList(
+            FrozenList.of(
                 suite_problems(
                     f"{CHECKS_TOML}: e2e {index + 1}",
                     fields=fields,
@@ -86,12 +84,14 @@ def load(
         for index, fields in enumerate(entries)
     )
     return EndToEnd(
-        suites=FrozenList(
+        suites=FrozenList.of(
             EndToEndSuite(path=fields.path)
             for fields, found in checked
             if not found and fields.path is not None
         ),
-        problems=FrozenList(chain.from_iterable(found for _, found in checked)),
+        problems=FrozenList.of(
+            chain.from_iterable(found for _, found in checked)
+        ),
     )
 
 
@@ -104,13 +104,16 @@ def within(loaded: EndToEnd, *, prefix: str) -> Iterator[EndToEndSuite]:
 
 
 def over_cap(run: Match, *, runs: int) -> Match:
-    return replace(
+    return amend(
         run,
-        message=(
-            f"this end-to-end suite starts the whole program {runs} times,"
-            f" past the cap of {E2E_RUNS} for an `[[e2e]]` suite; fix: test"
-            " the rules in process, through their functions or the case"
-            f" runner, and keep at most {E2E_RUNS} runs that test the wiring"
+        to(
+            Match,
+            message=(
+                f"this end-to-end suite starts the whole program {runs} times,"
+                f" past the cap of {E2E_RUNS} for an `[[e2e]]` suite; fix: test"
+                " the rules in process, through their functions or the case"
+                f" runner, and keep at most {E2E_RUNS} runs that test the wiring"
+            ),
         ),
     )
 
@@ -120,17 +123,17 @@ def started(
     *,
     suites: OrderedSequence[EndToEndSuite],
 ) -> FrozenList[Match]:
-    declared = FrozenOrderedSet(suite.path for suite in suites)
-    runs = FrozenList(
+    declared = FrozenOrderedSet.of(suite.path for suite in suites)
+    runs = FrozenList.of(
         match
         for match in found
         if match.rule == STARTS_OWN_PROGRAM and match.path in declared
     )
-    by_path = FrozenList(
-        FrozenList(run for run in runs if run.path == path)
-        for path in FrozenOrderedSet(run.path for run in runs)
+    by_path = FrozenList.of(
+        FrozenList.of(run for run in runs if run.path == path)
+        for path in FrozenOrderedSet.of(run.path for run in runs)
     )
-    return FrozenList((
+    return FrozenList(
         *(match for match in found if match not in runs),
         *(
             over_cap(run, runs=len(suite))
@@ -138,4 +141,4 @@ def started(
             for index, run in enumerate(suite)
             if index == E2E_RUNS
         ),
-    ))
+    )

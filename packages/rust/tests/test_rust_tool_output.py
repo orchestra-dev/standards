@@ -65,7 +65,7 @@ def record(
                 "level": level,
                 "message": text,
                 "code": FrozenOrderedDict.of({"code": code}) if code else None,
-                "spans": FrozenList(spans),
+                "spans": FrozenList.of(spans),
                 "rendered": rendered,
             }),
         }),
@@ -82,7 +82,7 @@ def diagnostic(text: str, *spans: DiagnosticSpan) -> Diagnostic:
         message=text,
         level="error",
         code=DiagnosticCode(code="rule"),
-        spans=FrozenList(spans),
+        spans=FrozenList.of(spans),
     )
 
 
@@ -168,7 +168,7 @@ def test_a_clippy_finding_outside_the_project_names_no_path() -> None:
 
 
 def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
-    assert FrozenList(("error", "warning")) == REPORTED
+    assert FrozenList("error", "warning") == REPORTED
     found = messages(
         record("used `unwrap()`", spans=(span(),)),
         record("used `unwrap()`", spans=(span(),)),
@@ -178,7 +178,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
         record("aborting due to 1 previous error"),
     )
     root = PurePosixPath(ROOT)
-    assert FrozenList(clippy_findings(root, messages=found)) == (
+    assert FrozenList.of(clippy_findings(root, messages=found)) == (
         Finding(
             rule="clippy::unwrap_used",
             message="used `unwrap()`",
@@ -201,7 +201,7 @@ def test_compiler_messages_decode_the_diagnostic() -> None:
             "message": "x",
             "level": "error",
             "code": FrozenOrderedDict.of({"code": "clippy::unwrap_used"}),
-            "spans": FrozenList((span(line=None),)),
+            "spans": FrozenList(span(line=None)),
             "rendered": "r",
         }),
         default=dict,

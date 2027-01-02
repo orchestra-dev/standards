@@ -13,8 +13,8 @@ TESTS: Final = PurePosixPath("tests/test_core.py")
 def found(path: PurePosixPath, text: str) -> FrozenList[str] | None:
     sources = FrozenOrderedDict.of({path: text})
     side = "tests" if path == TESTS else "sources"
-    result = findings(side, paths=FrozenList((path,)), sources=sources)
-    return FrozenList(result) if result is not None else None
+    result = findings(side, paths=FrozenList(path), sources=sources)
+    return FrozenList.of(result) if result is not None else None
 
 
 def test_a_private_variable_nothing_reads_is_unused() -> None:

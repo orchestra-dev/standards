@@ -24,7 +24,7 @@ lazy from standards_rust.rules.module_analysis import (
     ModuleReport,
 )
 
-EXCLUDED_FOLDERS: Final = FrozenOrderedSet(("tests", "prototype", "prototypes"))
+EXCLUDED_FOLDERS: Final = FrozenOrderedSet("tests", "prototype", "prototypes")
 
 
 def source_file(path: PurePosixPath) -> bool:
@@ -42,14 +42,14 @@ def roots_of(
     metadata: MetadataPayload,
 ) -> FrozenList[PurePosixPath]:
     base = PurePosixPath(root.as_posix())
-    roots = FrozenOrderedSet(
+    roots = FrozenOrderedSet.of(
         target.src_path.relative_to(base)
         for package in metadata.packages
         for target in package.targets
         if target.src_path.is_relative_to(base)
         and source_file(target.src_path.relative_to(base))
     )
-    return FrozenList(sorted(roots))
+    return FrozenList.of(sorted(roots))
 
 
 @blocking.step
@@ -69,7 +69,9 @@ def report_modules(root: Path) -> ModuleReport:
             pass
         case _:
             assert_never(manifest_result)
-    sources = FrozenOrderedDict(tracked_sources(root, snapshot=snapshot))
+    sources = FrozenOrderedDict.of_pairs(
+        tracked_sources(root, snapshot=snapshot)
+    )
     return analyze_modules(sources, roots=roots_of(root, metadata))
 
 
@@ -78,7 +80,7 @@ def tracked_sources(
     *,
     snapshot: Snapshot,
 ) -> Iterator[tuple[PurePosixPath, Source]]:
-    paths = FrozenList(
+    paths = FrozenList.of(
         entry.path
         for entry in project(tracked(snapshot))
         if entry.mode in {"100644", "100755"} and source_file(entry.path)
@@ -121,7 +123,7 @@ def forwarding_line(finding: Forwarding) -> str:
 
 
 def report_text(report: ModuleReport, *, min_children: int) -> str:
-    lines = FrozenList((
+    lines = FrozenList(
         f"Scanned {report.files} tracked Rust source files.",
         *(
             flattening_line(finding)
@@ -131,7 +133,7 @@ def report_text(report: ModuleReport, *, min_children: int) -> str:
         *map(forwarding_line, report.forwarders),
         *(f"{file}: incomplete parse" for file in report.partial_files),
         *(f"{file}: module path unverified" for file in report.unmapped_files),
-    ))
+    )
     return "\n".join(lines)
 
 

@@ -55,16 +55,9 @@ lazy from standards_python.rules.pyproject import (
     PythonTools,
 )
 
-WEAK: Final = FrozenOrderedSet((
-    "off",
-    "none",
-    "info",
-    "information",
-    "hint",
-    "warn",
-    "warning",
-    "allow",
-))
+WEAK: Final = FrozenOrderedSet(
+    "off", "none", "info", "information", "hint", "warn", "warning", "allow"
+)
 
 
 def ruff_drift(standard: Ruff, *, project: Ruff) -> Iterator[Issue]:
@@ -220,7 +213,7 @@ def import_matches(
     sources: OrderedMapping[PurePosixPath, str],
     interfaces: OrderedSequence[ModuleName],
 ) -> Iterator[Match]:
-    exported = FrozenOrderedSet(
+    exported = FrozenOrderedSet.of(
         (path, alias.lineno, alias.col_offset)
         for path, text in sources.items()
         if source(path).module in interfaces
@@ -246,12 +239,12 @@ def hiding_aliases(
     visibility: ModuleVisibility,
 ) -> Iterator[ast.alias]:
     module = parsed(text)
-    exported = FrozenOrderedSet(
+    exported = FrozenOrderedSet.of(
         explicit_reexports(module)
         if visibility is ModuleVisibility.INTERFACE
         else ()
     )
-    read = FrozenOrderedSet(
+    read = FrozenOrderedSet.of(
         node.id
         for node in walk(module)
         if isinstance(node, Name) and isinstance(node.ctx, Load)
@@ -267,10 +260,9 @@ def hiding_aliases(
 CONFIG: Final = "config"
 PYTHON_STANDARD: Final = f"{CONFIG}/pyproject.toml"
 RULES_CONFIG: Final = f"{CONFIG}/rules/sgconfig.yml"
-RULE_FOLDERS: Final = FrozenList((
-    f"{CONFIG}/rules/rules",
-    f"{CONFIG}/rules-core/rules",
-))
+RULE_FOLDERS: Final = FrozenList(
+    f"{CONFIG}/rules/rules", f"{CONFIG}/rules-core/rules"
+)
 RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 
 
@@ -333,7 +325,7 @@ def python_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     project = yield from load_pyproject(
         project_document,
     )
-    return FrozenList(
+    return FrozenList.of(
         pyproject_drift(
             snapshot, standard=standard.tools, project=project.tools
         ),
@@ -357,7 +349,7 @@ def pyproject_drift(
     yield from unused_drift(
         snapshot,
         vulture=project.vulture,
-        interfaces=FrozenOrderedSet(project.interfaces),
+        interfaces=FrozenOrderedSet.of(project.interfaces),
     )
     yield from missing(
         path,
@@ -426,14 +418,14 @@ def packaged_contract(
             scope=contract.options.scope,
             alert=contract.options.alert,
         ),
-        source_modules=FrozenOrderedSet(
+        source_modules=FrozenOrderedSet.of(
             map(with_module_root, contract.source_modules)
         ),
-        forbidden_modules=FrozenOrderedSet(
+        forbidden_modules=FrozenOrderedSet.of(
             map(with_module_root, contract.forbidden_modules)
         ),
-        modules=FrozenOrderedSet(map(with_module_root, contract.modules)),
-        ignore_imports=FrozenOrderedSet(
+        modules=FrozenOrderedSet.of(map(with_module_root, contract.modules)),
+        ignore_imports=FrozenOrderedSet.of(
             map(with_arrow, contract.ignore_imports)
         ),
     )
@@ -482,9 +474,9 @@ def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
 
 
 PYTHON: Final = Configuration(
-    extensions=FrozenList((".py", ".pyw")),
-    project=FrozenList(("pyproject.toml",)),
-    standards=FrozenList((PYTHON_STANDARD,)),
+    extensions=FrozenList(".py", ".pyw"),
+    project=FrozenList("pyproject.toml"),
+    standards=FrozenList(PYTHON_STANDARD),
     rules=PYTHON_RULES,
     rule_folders=RULE_FOLDERS,
 )

@@ -6,9 +6,8 @@ lazy from collections.abc import Iterator
 from standards_testkit.helpers import GIT
 from std import blocking
 from std.codec import Json, Tags
-from std.collections import FrozenOrderedDict
-from std.command import executed
-from std.consumers import collect
+from std.collections import FrozenList, FrozenOrderedDict
+from std.command import Argv, executed
 from std.effect import Environment, Scope, Steps, do
 from std.files import ensured_directory, read, temp_directory, write
 from std.result import Err, raised
@@ -54,14 +53,14 @@ def output(
     directory: Path,
     *arguments: str,
     index: Path | None = None,
-) -> Steps[bytes, OSError]:
+) -> Steps[bytes, OSError, Environment]:
     environment = (
         GIT | FrozenOrderedDict.of({"GIT_INDEX_FILE": str(index)})
         if index is not None
         else GIT
     )
-    done = yield from executed(
-        ("git", *arguments), cwd=directory, env=environment
+    done = yield from Argv.of("git", *arguments) >> executed(
+        cwd=directory, env=environment
     )
     if done.status and (arguments != GREP or done.status != 1):
         yield from Err(OSError(f"git {arguments}: {done.stderr!r}"))
@@ -69,7 +68,11 @@ def output(
 
 
 @do
-def staged(directory: Path, *, index: Path) -> Steps[None, OSError]:
+def staged(
+    directory: Path,
+    *,
+    index: Path,
+) -> Steps[None, OSError, Environment]:
     location = yield from output(
         directory, "rev-parse", "--path-format=absolute", "--git-path", "index"
     )
@@ -79,7 +82,7 @@ def staged(directory: Path, *, index: Path) -> Steps[None, OSError]:
 
 
 @do
-def tree(directory: Path, *, index: Path) -> Steps[str, OSError]:
+def tree(directory: Path, *, index: Path) -> Steps[str, OSError, Environment]:
     raw = yield from output(directory, "rev-parse", "--show-prefix")
     prefix = raw.decode().strip()
     options = (f"--prefix={prefix}",) if prefix else ()
@@ -88,7 +91,11 @@ def tree(directory: Path, *, index: Path) -> Steps[str, OSError]:
 
 
 @do
-def compare(directory: Path, *, index: Path) -> Steps[Comparison, OSError]:
+def compare(
+    directory: Path,
+    *,
+    index: Path,
+) -> Steps[Comparison, OSError, Environment]:
     location = yield from output(directory, "rev-parse", "--show-toplevel")
     top = Path(location.decode().strip())
     yield from staged(directory, index=index)
@@ -126,7 +133,7 @@ def examples(scratch: Path) -> Iterator[tuple[str, Path]]:
 
 def prepared(scratch: Path) -> FrozenOrderedDict[str, Path]:
     unborn(dirty(scratch / "missing"))
-    return FrozenOrderedDict(examples(scratch))
+    return FrozenOrderedDict.of_pairs(examples(scratch))
 
 
 @do
@@ -134,30 +141,30 @@ def named_comparison(
     example: tuple[str, Path],
     *,
     index: Path,
-) -> Steps[tuple[str, Comparison], OSError]:
+) -> Steps[tuple[str, Comparison], OSError, Environment]:
     name, folder = example
     found = yield from compare(folder, index=index)
     return name, found
 
 
 @do
-def captured(scratch: Path) -> Steps[GitEvidence, OSError]:
+def captured(scratch: Path) -> Steps[GitEvidence, OSError, Environment]:
     version = yield from output(scratch, "--version")
     paths = yield from blocking.call(partial(prepared, scratch))
     root = scratch / "intent"
     _ = yield from output(root, "add", "-N", "new.txt")
     index = yield from ((root / ".git/index") >> read(bytes))
     empty = yield from output(root, "hash-object", "-t", "tree", "/dev/null")
-    refused = yield from executed(
-        ("git", "add", "-A", "--dry-run"), cwd=scratch / "missing", env=GIT
+    refused = yield from Argv.of("git", "add", "-A", "--dry-run") >> executed(
+        cwd=scratch / "missing", env=GIT
     )
     if not refused.status or b"unborn" not in refused.stderr:
         yield from Err(OSError(refused.stderr))
     compare_one = partial(named_comparison, index=scratch / "index")
     comparisons = yield from (
-        streamed(paths.items()) >> compare_one ^ collect()
+        streamed(paths.items()) >> compare_one ^ FrozenList
     )
-    cases = FrozenOrderedDict(comparisons)
+    cases = FrozenOrderedDict.of_pairs(comparisons)
     return GitEvidence(
         version=version.decode().strip(),
         cases=cases,

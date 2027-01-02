@@ -12,11 +12,11 @@ from standards_rust.rules.sources import rust_source
 
 def report(files: OrderedMapping[str, str]) -> ModuleReport:
     return analyze_modules(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), rust_source(code))
             for path, code in files.items()
         ),
-        roots=FrozenList((PurePosixPath("src/lib.rs"),)),
+        roots=FrozenList(PurePosixPath("src/lib.rs")),
     )
 
 
@@ -61,11 +61,9 @@ def test_flattening_preserves_owners_after_regrouping_and_local_items() -> None:
     assert first.flattening == regrouped.flattening
     [finding] = first.flattening
     assert finding.path == PurePosixPath("src/scene.rs")
-    assert FrozenList(map(str, finding.children)) == FrozenList((
-        "crate::scene::boss",
-        "crate::scene::door",
-        "crate::scene::warning",
-    ))
+    assert FrozenList.of(map(str, finding.children)) == FrozenList(
+        "crate::scene::boss", "crate::scene::door", "crate::scene::warning"
+    )
     assert finding.leaves == 5
     assert finding.globs == 1
 
@@ -169,10 +167,8 @@ def test_roots_are_visible_and_partial_sources_do_not_look_empty() -> None:
     [finding] = result.flattening
     assert str(finding.module) == "crate"
     assert result.forwarders == FrozenList()
-    assert result.partial_files == FrozenList((PurePosixPath("src/broken.rs"),))
-    assert result.unmapped_files == FrozenList((
-        PurePosixPath("src/orphan.rs"),
-    ))
+    assert result.partial_files == FrozenList(PurePosixPath("src/broken.rs"))
+    assert result.unmapped_files == FrozenList(PurePosixPath("src/orphan.rs"))
 
 
 def test_small_facade_and_large_single_owner_do_not_flatten() -> None:

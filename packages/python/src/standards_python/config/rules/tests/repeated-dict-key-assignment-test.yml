@@ -5,7 +5,7 @@ valid:
 
 
     def normalized(fields: OrderedMapping[str, str]) -> OrderedMapping[str, str]:
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (name, value.strip()) for name, value in fields.items()
         )
   - |

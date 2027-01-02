@@ -17,7 +17,7 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.consumers import grouped
-from std.record import record, replace, stateful
+from std.record import amend, record, stateful, to
 from std.result import Ok, catching
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
@@ -38,13 +38,8 @@ from standards_python.rules.vendor_calls import bound_modules, top_of
 lazy from standards_python.rules.pyproject import ProjectRole
 lazy from standards_python.rules.tool_output import RuffViolation
 
-SERIALIZERS: Final = FrozenOrderedSet((
-    "pickle",
-    "_pickle",
-    "cPickle",
-    "shelve",
-))
-COPY_MODULES: Final = FrozenOrderedSet(("copy", "copyreg"))
+SERIALIZERS: Final = FrozenOrderedSet("pickle", "_pickle", "cPickle", "shelve")
+COPY_MODULES: Final = FrozenOrderedSet("copy", "copyreg")
 MECHANISMS: Final = SERIALIZERS | COPY_MODULES
 BANNED_API: Final = "TID251"
 PICKLE_USE: Final = "S301"
@@ -170,15 +165,15 @@ def matching_import(
 
 
 def serializer_bindings(tree: Module) -> FrozenOrderedSet[str]:
-    names = FrozenList(
+    names = FrozenList.of(
         binding
         for node in walk(tree)
         for binding in bound_modules(node, known=FrozenOrderedSet())
     )
-    serialization = FrozenOrderedSet(
+    serialization = FrozenOrderedSet.of(
         name for name, module in names if module in SERIALIZERS
     )
-    return serialization - FrozenOrderedSet(
+    return serialization - FrozenOrderedSet.of(
         name for name, module in names if module not in SERIALIZERS
     )
 
@@ -216,7 +211,7 @@ def pickle_references(
         for point, subject in candidate_references(tree, positions=positions)
         if top_of(dotted(subject) or "") in bindings
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         point
         for point, subject in subjects
         if (symbol := resolved.resolve(subject)) is not None
@@ -239,14 +234,14 @@ def excluded_security(
     role: ProjectRole | None,
     source: RuffSource,
 ) -> Iterator[RuffViolation]:
-    imports = FrozenList(
+    imports = FrozenList.of(
         pickle_imports(
             node
             for node in walk(source.tree)
             if isinstance(node, Import | ImportFrom)
         )
     )
-    banned = FrozenOrderedDict(
+    banned = FrozenOrderedDict.of_pairs(
         (point, module)
         for item in findings
         if (module := banned_api(item)) in SERIALIZERS
@@ -257,7 +252,7 @@ def excluded_security(
         path=source.path,
         root=source.root,
         positions=(
-            FrozenOrderedSet(
+            FrozenOrderedSet.of(
                 point
                 for item in findings
                 if item.code == PICKLE_USE
@@ -291,7 +286,7 @@ def excluded_booleans(
     *,
     source: RuffSource,
 ) -> Iterator[RuffViolation]:
-    candidates = FrozenList(
+    candidates = FrozenList.of(
         (item, code)
         for item in findings
         if (code := item.code) and code in ruff_booleans.CONTEXTUAL
@@ -305,7 +300,7 @@ def excluded_booleans(
             pass
         case _:
             return
-    allowed = FrozenOrderedSet(
+    allowed = FrozenOrderedSet.of(
         ruff_booleans.allowed(
             source.tree, kinds=kinds, file=source.root.absolute() / source.path
         )
@@ -333,9 +328,9 @@ def excluded_findings(
         root=root,
         path=path,
         tree=tree,
-        lines=FrozenOrderedDict(enumerate(lines, start=1)),
+        lines=FrozenOrderedDict.of_pairs(enumerate(lines, start=1)),
     )
-    if loaders := FrozenList(
+    if loaders := FrozenList.of(
         item for item in findings if shell_loader(item, policy=policy)
     ):
         sites = utf8_json.loader_sites(tree)
@@ -347,7 +342,7 @@ def excluded_findings(
     yield from excluded_security(findings, role=policy.role, source=source)
     yield from excluded_booleans(findings, source=source)
     if policy.role == "runtime":
-        mechanisms = FrozenOrderedSet(runtime_mechanisms.lint_sites(tree))
+        mechanisms = FrozenOrderedSet.of(runtime_mechanisms.lint_sites(tree))
         yield from (
             item
             for item in findings
@@ -362,7 +357,7 @@ def excluded_reexports(
     *,
     source: RuffSource,
 ) -> Iterator[RuffViolation]:
-    points = FrozenOrderedSet(
+    points = FrozenOrderedSet.of(
         (alias.lineno, alias.col_offset)
         for alias in explicit_reexports(source.tree)
     )
@@ -450,14 +445,14 @@ def yaml_diagnostics(
     policy: ApiPolicy,
     text: str,
 ) -> Iterator[RuffViolation]:
-    loaders = FrozenList(
+    loaders = FrozenList.of(
         item for item in findings if yaml_loader(item, policy=policy)
     )
     if not loaders or not (tree := python_syntax(text)):
         return
     sites = codec_inputs.yaml_sites(tree)
     rows = text.splitlines()
-    lines = FrozenOrderedDict(enumerate(rows, start=1))
+    lines = FrozenOrderedDict.of_pairs(enumerate(rows, start=1))
     yield from (item for item in loaders if offset(item, lines=lines) in sites)
 
 
@@ -473,7 +468,7 @@ def policy_findings(
         item for item in found if inspected(item, probe=probe, policy=policy)
     ) ^ grouped(by=finding_path)
     empty = FrozenList[RuffViolation]()
-    allowed = FrozenOrderedSet(
+    allowed = FrozenOrderedSet.of(
         item
         for path, text in sources.items()
         for item in excluded_findings(
@@ -484,7 +479,7 @@ def policy_findings(
             text=text,
         )
     )
-    guided = FrozenOrderedSet(
+    guided = FrozenOrderedSet.of(
         item
         for path, text in sources.items()
         for item in yaml_diagnostics(
@@ -493,8 +488,12 @@ def policy_findings(
     )
     for item in found:
         if item in guided:
-            yield replace(
-                item, message=f"{item.message}. {codec_inputs.YAML_GUIDE}"
+            yield amend(
+                item,
+                to(
+                    RuffViolation,
+                    message=f"{item.message}. {codec_inputs.YAML_GUIDE}",
+                ),
             )
         elif retained_api(item, policy=policy) and item not in allowed:
             yield item

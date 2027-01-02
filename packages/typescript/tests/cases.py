@@ -60,14 +60,14 @@ DUMPED: Final = web_fixture("cases/dumped.ts")
 
 
 RECORDED: Final = Path(__file__).parent / "recorded"
-SCANS: Final = FrozenList(("ast-grep-0.jsonl", "ast-grep-1.jsonl"))
+SCANS: Final = FrozenList("ast-grep-0.jsonl", "ast-grep-1.jsonl")
 CONFIG: Final = (
     STANDARDS / "packages/typescript/src/standards_typescript/config"
 )
 EXAMPLE: Final = CONFIG / "fixtures/compliant"
 BASELINE: Final = FrozenOrderedDict.of(
     example_files(EXAMPLE)
-) | FrozenOrderedDict(
+) | FrozenOrderedDict.of_pairs(
     (name, (CONFIG / name).read_text(encoding="utf-8"))
     for name in ("stryker.config.json", "tsconfig.base.json")
 )
@@ -87,14 +87,14 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict(fixture_files(files)),
-        findings=FrozenList(findings),
+        files=FrozenOrderedDict.of_pairs(fixture_files(files)),
+        findings=FrozenList.of(findings),
         recorded=recorded(RECORDED, name=record),
         record=record,
     )
 
 
-CASES: Final = FrozenList((
+CASES: Final = FrozenList(
     case(
         "lint/eslint/no-bitwise",
         "lint",
@@ -304,4 +304,4 @@ CASES: Final = FrozenList((
         }),
         "lowered",
     ),
-))
+)

@@ -35,19 +35,19 @@ GUIDE: Final = Guided(
         "create the iterator on each run inside a step, such as"
         " `parse_report = step(numbered) >> each(parse_line)` and `report >> parse_report`."
         " For incremental reads create it inside an `@stream` source."
-        " Use `FrozenList(rows)` once only for a finite snapshot shared across runs."
+        " Use `FrozenList.of(rows)` once only for a finite snapshot shared across runs."
         " Buffering changes memory use, timing and early termination"
     ),
     topic=Topic.COLLECTIONS,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({ONE_SHOT_PIPELINE_INPUT: GUIDE})
-ITERATORS: Final = FrozenOrderedSet((
+ITERATORS: Final = FrozenOrderedSet(
     "typing.Iterator",
     "typing.AsyncIterator",
     "typing.Generator",
     "typing.AsyncGenerator",
-))
-CONSTRUCTORS: Final = FrozenOrderedSet((
+)
+CONSTRUCTORS: Final = FrozenOrderedSet(
     "builtins.iter",
     "builtins.aiter",
     "builtins.enumerate",
@@ -55,19 +55,16 @@ CONSTRUCTORS: Final = FrozenOrderedSet((
     "builtins.zip",
     "builtins.filter",
     "builtins.reversed",
-))
-OPERATIONS: Final = FrozenOrderedSet((
-    std_api.PIPELINE,
-    "std.stream.PipelineWriter",
-))
+)
+OPERATIONS: Final = FrozenOrderedSet(
+    std_api.PIPELINE, "std.stream.PipelineWriter"
+)
 FACTORIES: Final = (
     OPERATIONS
     | host_paths.FILE_STEPS
-    | FrozenOrderedSet((
-        step_composition.STEP,
-        host_paths.WRITER,
-        "std.stream.each",
-    ))
+    | FrozenOrderedSet(
+        step_composition.STEP, host_paths.WRITER, "std.stream.each"
+    )
 )
 
 

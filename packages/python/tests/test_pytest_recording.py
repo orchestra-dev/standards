@@ -19,7 +19,7 @@ from standards_testkit.runner import write
 from standards_testkit.shells import context, declared
 from standards_testkit.verdicts import ran
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace
+from std.record import amend, to
 from std.runtime import run
 lazy from checks.plan.declaration import Context
 
@@ -139,7 +139,8 @@ def assert_requested_tests(begun: Context) -> None:
     )
     assert verdict.status == Passed()
     assert verdict.unrun == FrozenOrderedDict((
-        (missing, Reason(text=f"pytest collects no test {missing}")),
+        missing,
+        Reason(text=f"pytest collects no test {missing}"),
     ))
 
 
@@ -154,11 +155,14 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
     })
     logs = tmp_path / "logs"
     logs.mkdir()
-    begun = replace(
+    begun = amend(
         context(
             project, environment=environment, tools=SUBPROCESSES, logs=logs
         ),
-        test_tree=lease,
+        to(
+            Context,
+            test_tree=lease,
+        ),
     )
     assert_requested_tests(begun)
     candidates = (
@@ -173,11 +177,11 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
     found = ok(coverage > run(core_limit=1))
     assert found is not None
     assert found.profile == "standards-full"
-    assert found.collected == FrozenOrderedSet((
+    assert found.collected == FrozenOrderedSet(
         "tests/nested/test_nested.py::test_nested",
         "tests/test_demo.py::test_other",
         "tests/test_demo.py::test_value[answer]",
-    ))
+    )
     assert found.tests.get("value_1") == (
         "tests/test_demo.py::test_value[answer]",
     )

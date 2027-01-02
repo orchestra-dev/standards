@@ -39,9 +39,9 @@ def reported(
         loaded(PYPROJECT),
         sources=FrozenOrderedDict.of({path: code}),
         exceptions=load(exceptions),
-        standard=FrozenList(("json",)),
+        standard=FrozenList("json"),
     )
-    return FrozenList(finding.line for finding in outcome.findings)
+    return FrozenList.of(finding.line for finding in outcome.findings)
 
 
 def guarded(body: str) -> str:
@@ -50,7 +50,7 @@ def guarded(body: str) -> str:
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         "return vendor.read()",
         "try:\n        return vendor.read()\n    finally:\n        cleanup()",
         "try:\n        work()\n    except vendor.ReadError:\n        return vendor.read()",
@@ -62,7 +62,7 @@ def guarded(body: str) -> str:
             "try:\n        def nested():\n            return vendor.read()"
             "\n    except vendor.ReadError:\n        return 0"
         ),
-    )),
+    ),
 )
 def test_a_vendor_call_outside_a_handled_try_is_reported(body: str) -> None:
     assert reported(guarded(body))
@@ -70,7 +70,7 @@ def test_a_vendor_call_outside_a_handled_try_is_reported(body: str) -> None:
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         "try:\n        return vendor.read()\n    except ValueError:\n        log()",
         (
             "try:\n        return vendor.read()\n    except vendor.ReadError:"
@@ -84,7 +84,7 @@ def test_a_vendor_call_outside_a_handled_try_is_reported(body: str) -> None:
             "try:\n        def nested(value=vendor.read()):\n            return"
             " value\n    except vendor.ReadError:\n        return 0"
         ),
-    )),
+    ),
 )
 def test_a_vendor_call_inside_a_handled_try_passes(body: str) -> None:
     assert not reported(guarded(body))
@@ -105,13 +105,13 @@ def test_only_the_decorated_body_handles_the_vendor_failure() -> None:
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         'import vendor\nif __name__ == "__main__":\n    vendor.main()\n',
         "import json\ndef read(text):\n    return json.loads(text)\n",
         "from app.core import parsed\ndef read(text):\n    return parsed(text)\n",
         "from app_runtime import Ok\ndef read(text):\n    return Ok(text)\n",
         "from .core import parsed\ndef read(text):\n    return parsed(text)\n",
-    )),
+    ),
 )
 def test_the_standard_library_own_packages_and_the_entry_point_pass(
     code: str,
@@ -121,12 +121,12 @@ def test_the_standard_library_own_packages_and_the_entry_point_pass(
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         "import vendor\nCONFIG = vendor.config(extra=1)\n",
         "import vendor\n@vendor.decorate(1)\ndef read():\n    return 0\n",
         "import vendor\nclass Wire:\n    name: str = vendor.field(alias='a')\n",
         "import vendor\ndef read(value=vendor.default()):\n    return value\n",
-    )),
+    ),
 )
 def test_a_vendor_call_made_while_declaring_passes(code: str) -> None:
     assert not reported(code)
@@ -134,11 +134,11 @@ def test_a_vendor_call_made_while_declaring_passes(code: str) -> None:
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         "import vendor\nclass Wire:\n    def read(self):\n        return vendor.read()\n",
         "import vendor\ndef make():\n    @vendor.decorate(1)\n    def read():\n        return 0\n",
         "import vendor\nREAD = lambda: vendor.read()\n",
-    )),
+    ),
 )
 def test_a_vendor_call_made_when_a_function_runs_is_reported(code: str) -> None:
     assert reported(code)
@@ -152,7 +152,7 @@ def test_a_vendor_call_reached_by_an_imported_name_is_reported() -> None:
 
 @pytest.mark.parametrize(
     ("imported", "call"),
-    FrozenList((
+    FrozenList(
         (
             "from mcp.server.mcpserver import MCPServer",
             'MCPServer("librarian")',
@@ -162,7 +162,7 @@ def test_a_vendor_call_reached_by_an_imported_name_is_reported() -> None:
             'Server(name="librarian")',
         ),
         ("import mcp.server.mcpserver as sdk", 'sdk.MCPServer("librarian")'),
-    )),
+    ),
 )
 def test_a_fixed_mcp_server_name_uses_the_reviewed_defaults(
     imported: str,
@@ -173,7 +173,7 @@ def test_a_fixed_mcp_server_name_uses_the_reviewed_defaults(
 
 @pytest.mark.parametrize(
     ("imported", "call"),
-    FrozenList((
+    FrozenList(
         ("from other import MCPServer", 'MCPServer("librarian")'),
         (
             "from mcp.server.mcpserver import MCPServer",
@@ -191,7 +191,7 @@ def test_a_fixed_mcp_server_name_uses_the_reviewed_defaults(
             "from mcp.server.mcpserver import MCPServer",
             'MCPServer("librarian", **settings)',
         ),
-    )),
+    ),
 )
 def test_other_vendor_calls_still_require_a_guard(
     imported: str,
@@ -258,7 +258,6 @@ def test_a_reviewed_boundary_is_excepted_by_its_path() -> None:
 def test_own_packages_come_from_the_import_contracts_and_the_uv_sources() -> (
     None
 ):
-    assert own_packages(loaded(PYPROJECT)) == FrozenOrderedSet((
-        "app",
-        "app_runtime",
-    ))
+    assert own_packages(loaded(PYPROJECT)) == FrozenOrderedSet(
+        "app", "app_runtime"
+    )

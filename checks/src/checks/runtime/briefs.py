@@ -63,7 +63,7 @@ def home(
 ) -> Steps[str, Malformed]:
     completed = yield from shell.tools.run(
         Invocation(
-            argv=FrozenList(("home", *words)),
+            argv=FrozenList("home", *words),
             cwd=str(shell.folder),
             env=shell.environment,
             streams=SeparateStreams(stdin=data),
@@ -140,7 +140,7 @@ def deliver(
     ticket = brief.assignment
     data = Canvas(
         title=brief.title,
-        blocks=FrozenList((Block(prose=Prose(text=brief.text)),)),
+        blocks=FrozenList(Block(prose=Prose(text=brief.text))),
     )
     encoded = yield from Json(Canvas, tags=Tags.OMITTED).render(data)
     yield from placed(output, content=brief.markdown.encode())

@@ -29,10 +29,10 @@ from tests.cases import CASES, EXAMPLE, RECORDED, SCANS, laid
 COMMAND: Final = (
     "(cd packages/typescript && uv run --frozen -q python -m tests.record)"
 )
-KNIP: Final = FrozenList(("KNIP",))
+KNIP: Final = FrozenList("KNIP")
 OUTPUTS: Final[FrozenOrderedDict[str, FrozenList[PinName]]] = (
     FrozenOrderedDict.of({
-        **FrozenOrderedDict(
+        **FrozenOrderedDict.of_pairs(
             (name, typescript.LINT_TOOLS)
             for name in (
                 "oxlint.json",
@@ -47,7 +47,7 @@ OUTPUTS: Final[FrozenOrderedDict[str, FrozenList[PinName]]] = (
                 "oxlint.inspection.json",
             )
         ),
-        **FrozenOrderedDict(
+        **FrozenOrderedDict.of_pairs(
             (name, KNIP)
             for name in (
                 "knip.json",
@@ -57,10 +57,10 @@ OUTPUTS: Final[FrozenOrderedDict[str, FrozenList[PinName]]] = (
                 "knip-tests-audit.json",
             )
         ),
-        "oxfmt.txt": FrozenList(("OXFMT",)),
-        "effect-tsgo.txt": FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
-        **FrozenOrderedDict(
-            (scan, FrozenList(("AST_GREP",))) for scan in SCANS
+        "oxfmt.txt": FrozenList("OXFMT"),
+        "effect-tsgo.txt": FrozenList("TYPESCRIPT", "EFFECT_TSGO"),
+        **FrozenOrderedDict.of_pairs(
+            (scan, FrozenList("AST_GREP")) for scan in SCANS
         ),
     })
 )
@@ -84,7 +84,7 @@ def oxlint_items(
     )
     for item in items:
         diagnostic = typescript.lint_diagnostic(item)
-        rules = FrozenList(lint_rules(diagnostic, rules=(rule,)))
+        rules = FrozenList.of(lint_rules(diagnostic, rules=(rule,)))
         if not rules:
             message = "Oxlint reported a failure without a rule code"
             raise ValueError(message)
@@ -93,7 +93,7 @@ def oxlint_items(
 
 
 def oxlint(reports: Iterable[Recorded], rule: str) -> Recorded:
-    items = FrozenList(
+    items = FrozenList.of(
         item for report in reports for item in oxlint_items(report, rule)
     )
     result = typescript.OxlintReport(diagnostics=items)
@@ -107,7 +107,7 @@ def oxlint(reports: Iterable[Recorded], rule: str) -> Recorded:
 
 PROJECTIONS: Final = FrozenOrderedDict.of({
     "lint": RuleReports(
-        names=FrozenList(("oxlint.json", "oxlint-imports.json")), select=oxlint
+        names=FrozenList("oxlint.json", "oxlint-imports.json"), select=oxlint
     ),
     "rules": RuleReports(names=SCANS, select=ast_grep),
 })
@@ -153,7 +153,7 @@ def main() -> int:
         writers=WRITERS,
         tools=SUBPROCESSES,
     )
-    cases = FrozenList(
+    cases = FrozenList.of(
         case
         for case in (*CASES, *BEHAVIOURS.values())
         if not chosen or case.record in chosen

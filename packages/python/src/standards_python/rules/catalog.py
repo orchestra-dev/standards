@@ -32,15 +32,13 @@ SHELL_BOUNDARY: Final = RuleId("test-shell-boundary")
 DIRECT_TEST_ENTROPY: Final = RuleId("deterministic-test-input")
 HYPOTHESIS_PROFILE: Final = RuleId("hypothesis-profile-owned")
 HYPOTHESIS_SEED: Final = RuleId("hypothesis-explicit-seed")
-DETERMINISTIC_TEST_RULE_IDS: Final = FrozenOrderedSet((
-    DIRECT_TEST_ENTROPY,
-    HYPOTHESIS_PROFILE,
-    HYPOTHESIS_SEED,
-))
+DETERMINISTIC_TEST_RULE_IDS: Final = FrozenOrderedSet(
+    DIRECT_TEST_ENTROPY, HYPOTHESIS_PROFILE, HYPOTHESIS_SEED
+)
 FAILURE_OVERLAP: Final = RuleId("failure-overlap")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
-BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
+BOOLEAN_RULE_IDS: Final = FrozenOrderedSet(BOOL_FIELD, BOOL_PARAMETER)
 IMPORT_THE_NAME: Final = RuleId("import-the-name")
 NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 NO_TRY_EXCEPT: Final = RuleId("no-try-except")
@@ -86,7 +84,7 @@ PROTOBUF_INPUT: Final = RuleId("protobuf-input")
 UTF8_JSON: Final = RuleId("utf8-json")
 COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
 RETRY_WITH_SCHEDULE: Final = RuleId("retry-with-schedule")
-SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
+SYMBOL_RULE_IDS: Final = FrozenOrderedSet(
     MCP_RUNTIME_ENTRY,
     SHELL_BOUNDARY,
     CHAINED_DICT_GET,
@@ -130,14 +128,14 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     RECORD_TAGGED_UNION_DISCRIMINATOR,
     RETURN_THE_STREAM,
     SPECIALISE_THE_CALL,
-))
+)
 IMMUTABILITY: Final = re.compile(r"IMM\d{3}")
 IDENTIFIER: Final = r"[^\W\d]\w*"
 STRUCTURE: Final = re.compile(
     rf"STR\d{{3}}(?::{IDENTIFIER}(?:\.{IDENTIFIER})*)?",
 )
 RUFF: Final = re.compile(r"(?!STR)[A-Z]+[0-9]*")
-PYTEST_MODULES: Final = FrozenList(("**/test_*.py",))
+PYTEST_MODULES: Final = FrozenList("**/test_*.py")
 PYTHON_CODE: Final = Files(
     files=declared_globs(("**/*.py", "**/*.pyw")),
     tests=declared_globs((*PYTEST_MODULES, "**/conftest.py")),

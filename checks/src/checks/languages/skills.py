@@ -12,7 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import field, replace, stateful
+from std.record import amend, field, stateful, to
 from std.result import Err, Ok, Result, Steps, do, value
 from std.schema import Malformed
 lazy from std.collections import OrderedSet
@@ -92,7 +92,7 @@ def guided_sources(
             origin=f"the {language} checks",
             guide=guide
             if guide.note
-            else Unguided(missing=FrozenOrderedSet((Missing.NOTE,))),
+            else Unguided(missing=FrozenOrderedSet(Missing.NOTE)),
         )
         for rule, guide in guided.items()
     )
@@ -103,7 +103,7 @@ def taught_sources(
     *,
     language: Language,
 ) -> FrozenList[RuleSource]:
-    return FrozenList((
+    return FrozenList(
         *(
             source
             for configs, reach in reaches(teaching)
@@ -112,14 +112,14 @@ def taught_sources(
             is not None
         ),
         *guided_sources(teaching.guided, language=language),
-    ))
+    )
 
 
 def reaches(teaching: Teaching) -> FrozenList[tuple[FrozenList[str], Reach]]:
-    return FrozenList((
+    return FrozenList(
         (teaching.configs, Reach.EVERYWHERE),
         (teaching.core_configs, Reach.CORE),
-    ))
+    )
 
 
 def switched_off(entry: ExceptionEntry) -> bool:
@@ -131,7 +131,7 @@ def switched_off(entry: ExceptionEntry) -> bool:
 
 
 def disabled(exceptions: Exceptions) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         entry.rule for entry in exceptions.entries if switched_off(entry)
     )
 
@@ -144,15 +144,15 @@ def enabled_parts(
     text = text_of(folder / CHECKS_TOML)
     if not text:
         return FrozenOrderedDict()
-    found = load(decode_parts(text), languages=FrozenList(loaders)).entries
-    return FrozenOrderedDict(
+    found = load(decode_parts(text), languages=FrozenList.of(loaders)).entries
+    return FrozenOrderedDict.of_pairs(
         (
             language,
-            FrozenList(
+            FrozenList.of(
                 part.path for part in found if part.language == language
             ),
         )
-        for language in FrozenOrderedSet(part.language for part in found)
+        for language in FrozenOrderedSet.of(part.language for part in found)
     )
 
 
@@ -161,7 +161,7 @@ def enabled(
     *,
     loaders: OrderedMapping[str, Loader],
 ) -> OrderedMapping[Language, Enabled]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (language, Enabled(package=loaded.value, parts=parts))
         for language, parts in enabled_parts(folder, loaders=loaders).items()
         if (loader := loaders.get(language)) is not None
@@ -174,10 +174,10 @@ def core_settings(
     *,
     found: OrderedMapping[Language, Enabled],
 ) -> OrderedMapping[Language, FrozenList[CoreSettings]]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             language,
-            FrozenList(
+            FrozenList.of(
                 settings
                 for part in each.parts
                 if (settings := each.package.cores(folder, part=part))
@@ -194,7 +194,7 @@ def foreign_rules(
     paths: OrderedSequence[PurePosixPath],
     found: OrderedMapping[Language, Teaching],
 ) -> Iterator[Path]:
-    own = FrozenOrderedSet(
+    own = FrozenOrderedSet.of(
         rule.resolve()
         for teaching in found.values()
         for rule in configured_files((
@@ -215,7 +215,7 @@ def project_rules(
     paths: OrderedSequence[PurePosixPath],
     found: OrderedMapping[Language, Teaching],
 ) -> OrderedSequence[tuple[Path, Language]]:
-    return FrozenList(
+    return FrozenList.of(
         (rule, grammar.language)
         for rule in foreign_rules(folder, paths=paths, found=found)
         if (grammar := grammar_of(shown_rule(rule))) is not None
@@ -247,12 +247,12 @@ def taught(
             profiles=FrozenOrderedDict(),
             reads=FrozenList(),
         )
-    found = FrozenOrderedDict(
+    found = FrozenOrderedDict.of_pairs(
         (language, each.package.teaching(standards))
         for language, each in packages.items()
     )
     settings = core_settings(folder, found=packages)
-    formatters = FrozenList(
+    formatters = FrozenList.of(
         each.package.formatter
         for each in packages.values()
         if each.package.formatter is not None
@@ -260,7 +260,7 @@ def taught(
     off = disabled(exceptions)
     local = project_rules(folder, paths=paths, found=found)
     return Taught(
-        sources=FrozenList(
+        sources=FrozenList.of(
             source
             for source in (*every_source(found), *project_sources(local))
             if source.rule not in off
@@ -272,7 +272,7 @@ def taught(
             },
             REPOSITORY: FrozenList[Profile](),
         }),
-        reads=FrozenList((
+        reads=FrozenList(
             *(
                 path
                 for teaching in found.values()
@@ -297,7 +297,7 @@ def taught(
                 for config in formatter.configs
                 if (path := folder / config).is_file()
             ),
-        )),
+        ),
         settings=settings,
         formatters=formatters,
     )
@@ -362,10 +362,7 @@ def wanted(
         )
         for path, text in skills.rendered(skill).items()
     )
-    return (
-        std.effect.collected(texts, at_once=1)
-        >> FrozenOrderedDict[PurePosixPath, str]
-    )
+    return std.effect.collected(texts, at_once=1) >> FrozenOrderedDict.of_pairs
 
 
 def committed(
@@ -373,7 +370,7 @@ def committed(
     *,
     paths: Iterable[PurePosixPath],
 ) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, text_of(folder / path)) for path in paths if generated(path)
     )
 
@@ -391,14 +388,14 @@ def written(
     *,
     wanted: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[PurePosixPath]:
-    stale = FrozenList(
+    stale = FrozenList.of(
         path
         for path in committed(folder, paths=on_disk(folder))
         if path not in wanted
     )
     for path in stale:
         (folder / path).unlink()
-    changed = FrozenOrderedDict(
+    changed = FrozenOrderedDict.of_pairs(
         (path, text)
         for path, text in wanted.items()
         if text_of(folder / path) != text
@@ -407,13 +404,16 @@ def written(
         placed = folder / target
         placed.parent.mkdir(parents=True, exist_ok=True)
         _ = placed.write_bytes(text.encode())
-    return stale + FrozenList(changed)
+    return stale + FrozenList.of(changed)
 
 
 def unguided_lines(found: Taught, *, folder: Path) -> FrozenList[str]:
-    return FrozenList(
+    return FrozenList.of(
         skills.unguided(
-            replace(source, origin=shown(source.origin, folder=folder))
+            amend(
+                source,
+                to(RuleSource, origin=shown(source.origin, folder=folder)),
+            )
             for source in found.sources
         ),
     )
@@ -491,7 +491,7 @@ def skills_check(
         case Err():
             tools = FrozenList()
         case loaded:
-            tools = FrozenList(
+            tools = FrozenList.of(
                 formatter.pin for formatter in loaded.value.formatters
             )
     return Check(

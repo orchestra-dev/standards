@@ -23,8 +23,8 @@ def repository_checks(
     rule_config: Iterable[Config] = (),
     shipped: Iterable[str] = (),
 ) -> FrozenList[Check]:
-    shipped_paths = FrozenList(shipped)
-    return FrozenList((
+    shipped_paths = FrozenList.of(shipped)
+    return FrozenList(
         Check(
             name="exceptions",
             run=Whole(run=policy),
@@ -36,11 +36,11 @@ def repository_checks(
             name=RULES,
             run=scan,
             checkers=checkers_of(scan),
-            shipped=FrozenList(rule_inputs(context, shipped=shipped_paths)),
+            shipped=FrozenList.of(rule_inputs(context, shipped=shipped_paths)),
             units=rules_units(
                 context, shipped=shipped_paths, config=rule_config
             ),
-            tools=FrozenList(("AST_GREP",)),
+            tools=FrozenList("AST_GREP"),
             launches=Launches.PINNED,
         ),
         workflow(context),
@@ -48,4 +48,4 @@ def repository_checks(
         *documentation.checks(context),
         *tracked_files.checks(context),
         skills_check(context, loaders=languages()),
-    ))
+    )

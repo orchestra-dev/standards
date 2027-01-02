@@ -31,7 +31,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
-from std.record import replace
+from std.record import amend, to
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -71,8 +71,8 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     BOOL_FIELD: FIELD_GUIDANCE,
     BOOL_PARAMETER: PARAMETER_GUIDANCE,
 })
-TYPING: Final = FrozenOrderedSet(("typing", "typing_extensions"))
-WRAPPERS: Final = FrozenOrderedSet((
+TYPING: Final = FrozenOrderedSet("typing", "typing_extensions")
+WRAPPERS: Final = FrozenOrderedSet(
     "Annotated",
     "Final",
     "NotRequired",
@@ -80,12 +80,12 @@ WRAPPERS: Final = FrozenOrderedSet((
     "ReadOnly",
     "Required",
     "Union",
-))
-RECORD_DECORATORS: Final = FrozenOrderedSet((
+)
+RECORD_DECORATORS: Final = FrozenOrderedSet(
     ("dataclasses", "dataclass"),
     ("std.record", "closed_record"),
     ("std.record", "record"),
-))
+)
 
 
 class RecordForm(Enum):
@@ -297,15 +297,18 @@ def parameter_findings(
             or not boolean_type(annotation, kinds=kinds)
         ):
             continue
-        yield replace(
+        yield amend(
             guided_finding(
                 annotation,
                 rule=BOOL_PARAMETER,
                 message="A bool parameter leaves the meaning of its two cases to each caller",
                 guide=PARAMETER_GUIDANCE,
             ),
-            line=parameter.lineno,
-            column=parameter.col_offset,
+            to(
+                Finding,
+                line=parameter.lineno,
+                column=parameter.col_offset,
+            ),
         )
 
 
@@ -317,7 +320,7 @@ def findings(
     excluded: OrderedSet[RecordForm] = NO_EXCLUSIONS,
 ) -> Iterator[Finding]:
     bound = bound_steps(tree, kinds=kinds, file=file)
-    classes = FrozenOrderedDict(
+    classes = FrozenOrderedDict.of_pairs(
         ((node.lineno, node.col_offset), node)
         for node in walk(tree)
         if isinstance(node, ClassDef)
@@ -354,7 +357,7 @@ def file_findings(
     if tree is None:
         return
     kinds = index(tree, path)
-    found = FrozenList(
+    found = FrozenList.of(
         findings(tree, kinds=kinds, file=root / path, excluded=excluded)
     )
     if not found:
@@ -362,9 +365,14 @@ def file_findings(
     items = python_items(path, text=text)
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
-        yield replace(
+        yield amend(
             judged,
-            item=ast_grep.item_at_position(path, start=position, items=items),
+            to(
+                Finding,
+                item=ast_grep.item_at_position(
+                    path, start=position, items=items
+                ),
+            ),
         )
 
 
@@ -378,16 +386,16 @@ def run(
 ) -> Outcome:
     return completed(
         RULES,
-        found=FrozenOrderedDict(
+        found=FrozenOrderedDict.of_pairs(
             (
                 path,
-                FrozenList(
+                FrozenList.of(
                     file_findings(
                         root,
                         path=path,
                         text=text,
                         index=index,
-                        excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,))
+                        excluded=FrozenOrderedSet(RecordForm.TYPED_DICT)
                         if path in shell
                         else NO_EXCLUSIONS,
                     )

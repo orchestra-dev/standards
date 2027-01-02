@@ -26,12 +26,12 @@ from std.collections import FrozenList as Items, FrozenOrderedDict as Fields
 """
 POINTS: Final = """\
 def export(path, counts):
-    points = Items(point(count) for count in counts)
+    points = Items.of(point(count) for count in counts)
     gauge = Fields.of({"dataPoints": points})
     metric = Fields[str, object].of({"name": "survivors", "gauge": gauge})
-    scope = Fields.of({"metrics": Items((metric,))})
-    batch = Fields.of({"scopeMetrics": Items((scope,))})
-    payload = Fields.of({"resourceMetrics": Items((batch,))})
+    scope = Fields.of({"metrics": Items(metric)})
+    batch = Fields.of({"scopeMetrics": Items(scope)})
+    payload = Fields.of({"resourceMetrics": Items(batch)})
     line = render(payload, default=dict) + "\\n"
     append = emit(path, data=line.encode(), mode="append")
     return append
@@ -80,7 +80,7 @@ def diagnostics(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         POINTS,
         POINTS.replace('{"name":', '{**attributes, "name":'),
         WRITER.replace("READING", GAUGE),
@@ -95,7 +95,7 @@ def diagnostics(
             'emit(path, data=line.encode(), mode="append")',
             'line >> save(str, mode="append") >> path',
         ),
-    )),
+    ),
 )
 def test_resolved_finite_otlp_append_is_reported_once(
     tmp_path: Path,
@@ -107,7 +107,7 @@ def test_resolved_finite_otlp_append_is_reported_once(
 
 @pytest.mark.parametrize(
     "metric",
-    FrozenList((
+    FrozenList(
         '{"name": "m", "histogram": {"dataPoints": rows}}',
         '{"name": "m", "gauge": {"attributes": rows}}',
         '{"name": "m", "sum": {"dataPoints": rows}}',
@@ -119,19 +119,19 @@ def test_resolved_finite_otlp_append_is_reported_once(
         DELTA.replace(": 1", ": kind"),
         f'{GAUGE}, {{"histogram": {{"dataPoints": rows}}}}',
         "unknown",
-    )),
+    ),
 )
 def test_unsupported_or_mixed_sums_are_not_converted_to_deltas(
     tmp_path: Path,
     metric: str,
 ) -> None:
     observed = diagnostics(tmp_path, WRITER.replace("READING", metric))
-    assert not FrozenList(observed)
+    assert not FrozenList.of(observed)
 
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         POINTS.replace('"scopeMetrics"', '"scopes"'),
         POINTS.replace('"resourceMetrics"', '"metadata"'),
         POINTS.replace("render(payload", "render(batch"),
@@ -162,28 +162,28 @@ def test_unsupported_or_mixed_sums_are_not_converted_to_deltas(
         .replace("def report", "async def report"),
         "batch = json.loads(data)\nfor row in batch['resourceMetrics']:\n    read(row['scopeMetrics'])",
         "emit(path, data=render({'resourceMetrics': []}), mode='append')",
-    )),
+    ),
 )
 def test_unconnected_reader_or_open_ended_export_stays_clear(
     tmp_path: Path,
     source: str,
 ) -> None:
-    assert not FrozenList(diagnostics(tmp_path, source))
+    assert not FrozenList.of(diagnostics(tmp_path, source))
 
 
 def test_only_guide_projects_with_the_metric_consumer(tmp_path: Path) -> None:
     spans = diagnostics(
         tmp_path, POINTS, api=API.replace("write_metrics", "written")
     )
-    assert not FrozenList(spans)
+    assert not FrozenList.of(spans)
     no_counter = diagnostics(
         tmp_path, POINTS, api=API.replace("counter", "total")
     )
-    assert not FrozenList(no_counter)
+    assert not FrozenList.of(no_counter)
     fixture = diagnostics(
         tmp_path, POINTS, path=PurePosixPath("tests/test_writer.py")
     )
-    assert not FrozenList(fixture)
+    assert not FrozenList.of(fixture)
     assert not available(
         context(tmp_path), role="runtime", requested=std_api.SYMBOL_APIS
     )

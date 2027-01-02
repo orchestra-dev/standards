@@ -127,7 +127,7 @@ def test_fallible_encoders_carry_borrowed_numeric_choices_to_a_field(
     )
     given = real(tmp_path / "caller", tools=SUBPROCESSES)
     verdict = completed(checked(given))
-    numbers = FrozenList(
+    numbers = FrozenList.of(
         item for item in verdict.findings if item.rule == "numeric-choice"
     )
     expected = FrozenOrderedDict.of({
@@ -137,7 +137,9 @@ def test_fallible_encoders_carry_borrowed_numeric_choices_to_a_field(
         11: ("four", 11),
         12: ("five", 6),
     })
-    assert FrozenList(item.line for item in numbers) == FrozenList(expected)
+    assert FrozenList.of(item.line for item in numbers) == FrozenList.of(
+        expected
+    )
     for finding in numbers:
         assert finding.line is not None
         pair = expected.get(finding.line)

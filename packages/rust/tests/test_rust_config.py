@@ -46,7 +46,7 @@ def test_a_manifest_without_lints_has_none() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         ("retries = 2\n", RetryDeclaration.PRESENT),
         ("[profile.ci]\nretries = 1\n", RetryDeclaration.PRESENT),
         ("[[profile.ci.overrides]]\nretries = 1\n", RetryDeclaration.PRESENT),
@@ -56,7 +56,7 @@ def test_a_manifest_without_lints_has_none() -> None:
             RetryDeclaration.ABSENT,
         ),
         ("", RetryDeclaration.ABSENT),
-    )),
+    ),
 )
 def test_nextest_retries_anywhere_in_the_config(
     text: str,
@@ -69,13 +69,13 @@ def test_nextest_retries_anywhere_in_the_config(
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         ("[env]\nPROPTEST_CASES = 0\n", 0),
         ('[env]\nPROPTEST_CASES = "0"\n', 0),
         ("[env]\nPROPTEST_CASES = { value = 64 }\n", 64),
         ("[env]\nOTHER = 1\n", None),
         (None, None),
-    )),
+    ),
 )
 def test_proptest_cases_accept_any_non_negative_count(
     text: str | None,
@@ -84,7 +84,7 @@ def test_proptest_cases_accept_any_non_negative_count(
     assert proptest_cases(text) == Ok(expected)
 
 
-@pytest.mark.parametrize("value", FrozenList(("-1", '"-1"', '"many"')))
+@pytest.mark.parametrize("value", FrozenList("-1", '"-1"', '"many"'))
 def test_proptest_cases_reject_anything_else(value: str) -> None:
     found = proptest_cases(f"[env]\nPROPTEST_CASES = {value}\n")
     assert found == Err(

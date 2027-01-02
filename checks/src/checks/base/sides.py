@@ -21,7 +21,7 @@ TEST_FOLDERS: Final = declared_globs((
     "**/tests/**",
     "**/__tests__/**",
 ))
-DATA_FOLDERS: Final = FrozenList(("**/tests/data/**",))
+DATA_FOLDERS: Final = FrozenList("**/tests/data/**")
 
 
 @final
@@ -52,7 +52,7 @@ def is_data(path: PurePosixPath) -> bool:
 
 
 def tests_of(files: Files) -> FrozenList[str]:
-    return FrozenList(map(str, TEST_FOLDERS + files.tests))
+    return FrozenList.of(map(str, TEST_FOLDERS + files.tests))
 
 
 def language_of(

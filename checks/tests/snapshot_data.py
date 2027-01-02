@@ -219,7 +219,7 @@ def unstaged(root: Path) -> Path:
 
 
 FOLDERS: Final = ("", "project", "project/src")
-SCENARIOS: Final = FrozenOrderedDict[str, Callable[[Path], Path]]((
+SCENARIOS: Final = FrozenOrderedDict[str, Callable[[Path], Path]](
     ("linked", linked),
     ("conflict", conflict),
     ("repositories", repositories),
@@ -227,4 +227,4 @@ SCENARIOS: Final = FrozenOrderedDict[str, Callable[[Path], Path]]((
     ("advanced", advanced_link),
     ("no_modes", ignored_modes),
     ("raw_name", raw_name),
-))
+)

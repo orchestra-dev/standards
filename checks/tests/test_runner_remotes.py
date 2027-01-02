@@ -17,8 +17,9 @@ from standards_testkit.runner import (
     told,
 )
 from std.collections import FrozenList
-from std.record import replace
+from std.record import amend, to
 
+from checks.plan.package import Run
 from checks.runtime.runner import UNFETCHED, UNSTORED, Remote, synced
 from tests.runner_data import FAIL, PLAN
 lazy from checks.plan.host import NoteFailure
@@ -39,10 +40,10 @@ def test_unscoped_runs_keep_their_passes_local(work: Path) -> None:
     assert not found.stderr
     assert not recorded_in(work / "origin.git")
     assert recorded(work) == ("passed",)
-    fake = FakeLanguage(declared=FrozenList((check("lint"),)))
-    there = replace(started(work, fake=fake), project=cloned(work))
+    fake = FakeLanguage(declared=FrozenList(check("lint")))
+    there = amend(started(work, fake=fake), to(Run, project=cloned(work)))
     assert synced_run(there, kept=host(work)) == 0
-    assert FrozenList(told(work, status=0).statuses()) == (
+    assert FrozenList.of(told(work, status=0).statuses()) == (
         ("lint", ".", "passed"),
     )
 

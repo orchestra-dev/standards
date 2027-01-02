@@ -18,7 +18,7 @@ from standards_rust.rules.cargo_commands import (
     wraps_sccache,
 )
 
-CARGO: Final = FrozenList(("cargo", "+nightly"))
+CARGO: Final = FrozenList("cargo", "+nightly")
 CONFIG: Final = "/standards/packages/rust/config/mutants.toml"
 
 
@@ -36,11 +36,10 @@ def test_the_property_tests_run_their_release_cases() -> None:
 
 def test_the_package_filter_selects_each_package() -> None:
     assert package_filter(()) == FrozenList()
-    assert package_filter(("app",)) == FrozenList(("-E", "package(=app)"))
-    assert package_filter(("app", "core")) == FrozenList((
-        "-E",
-        "package(=app) | package(=core)",
-    ))
+    assert package_filter(("app",)) == FrozenList("-E", "package(=app)")
+    assert package_filter(("app", "core")) == FrozenList(
+        "-E", "package(=app) | package(=core)"
+    )
 
 
 def test_nextest_runs_the_selection_with_the_standard_config() -> None:
@@ -63,16 +62,16 @@ def test_nextest_runs_the_selection_with_the_standard_config() -> None:
         CARGO,
         selected=(),
         config="/logs/nextest.toml",
-    ) == FrozenList((*common, *rest))
+    ) == FrozenList(*common, *rest)
     assert nextest_argv(
         CARGO,
         selected=("app",),
         config="/logs/nextest.toml",
-    ) == FrozenList((*common, "-E", "package(=app)", *rest))
+    ) == FrozenList(*common, "-E", "package(=app)", *rest)
 
 
 def test_mutation_options_use_the_test_profile_unless_one_is_declared() -> None:
-    with_test = FrozenList(("--config", CONFIG, "--profile", "test"))
+    with_test = FrozenList("--config", CONFIG, "--profile", "test")
     assert mutation_options(CONFIG, manifest=None) == with_test
     assert mutation_options(CONFIG, manifest="") == with_test
     assert mutation_options(CONFIG, manifest="[profile.release]\n") == with_test
@@ -83,19 +82,18 @@ def test_mutation_options_use_the_test_profile_unless_one_is_declared() -> None:
     assert mutation_options(
         CONFIG,
         manifest="[package]\n\n[profile.mutants]\ninherits = 'test'\n",
-    ) == FrozenList(("--config", CONFIG))
+    ) == FrozenList("--config", CONFIG)
 
 
 def test_mutants_flags_name_the_tester_and_each_package() -> None:
-    assert FrozenOrderedSet((0, 2, 3)) == MUTATED
-    assert mutants_flags((), selected=()) == FrozenList((
-        "--test-tool",
-        "nextest",
-    ))
+    assert FrozenOrderedSet(0, 2, 3) == MUTATED
+    assert mutants_flags((), selected=()) == FrozenList(
+        "--test-tool", "nextest"
+    )
     assert mutants_flags(
         ("--config", CONFIG),
         selected=("core", "app"),
-    ) == FrozenList((
+    ) == FrozenList(
         "--config",
         CONFIG,
         "--package",
@@ -104,7 +102,7 @@ def test_mutants_flags_name_the_tester_and_each_package() -> None:
         "app",
         "--test-tool",
         "nextest",
-    ))
+    )
 
 
 def test_a_library_is_a_lib_rs_below_a_src_folder() -> None:

@@ -32,10 +32,10 @@ def test_role_is_read_from_the_project_root_for_part_lint(
 
 @pytest.mark.parametrize(
     ("file", "document"),
-    FrozenList((
+    FrozenList(
         ("pyproject.toml", '[tool.standards]\nrole = "other"\n'),
         ("component/pyproject.toml", RUNTIME),
-    )),
+    ),
 )
 def test_lint_rejects_invalid_runtime_role(
     file: str,

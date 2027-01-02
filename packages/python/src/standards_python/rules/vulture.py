@@ -38,7 +38,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
@@ -55,19 +55,13 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.MODULES,
     ),
 })
-FUNCTION_HOOKS: Final = FrozenOrderedSet((
-    "setup_module",
-    "teardown_module",
-    "setup_function",
-    "teardown_function",
-))
+FUNCTION_HOOKS: Final = FrozenOrderedSet(
+    "setup_module", "teardown_module", "setup_function", "teardown_function"
+)
 HOOK_PREFIX: Final = "pytest_"
-METHOD_HOOKS: Final = FrozenOrderedSet((
-    "setup_class",
-    "teardown_class",
-    "setup_method",
-    "teardown_method",
-))
+METHOD_HOOKS: Final = FrozenOrderedSet(
+    "setup_class", "teardown_class", "setup_method", "teardown_method"
+)
 
 
 def qualified(
@@ -89,7 +83,7 @@ def qualified(
         key=start_line,
     )
     return ItemName(
-        segments=FrozenList((*(item.name for item in enclosing), name)),
+        segments=FrozenList(*(item.name for item in enclosing), name),
     )
 
 
@@ -134,7 +128,7 @@ def finding_of(
             number=int(number),
             message=message.strip(),
         )
-    items = FrozenList(python_items(path, text=text))
+    items = FrozenList.of(python_items(path, text=text))
     return Finding(
         line=line,
         file=path,
@@ -202,16 +196,16 @@ def drops(entry: ExceptionEntry, *, finding: Finding) -> bool:
 def bound(node: AST) -> FrozenList[tuple[int, str]]:
     match node:
         case ClassDef() | FunctionDef() | AsyncFunctionDef():
-            return FrozenList(((first_line(node), node.name),))
+            return FrozenList((first_line(node), node.name))
         case Name(ctx=Store()):
-            return FrozenList(((node.lineno, node.id),))
+            return FrozenList((node.lineno, node.id))
         case Attribute(ctx=Store()):
-            return FrozenList(((node.lineno, node.attr),))
+            return FrozenList((node.lineno, node.attr))
         case alias():
             name, _, _ = (node.asname or node.name).partition(".")
-            return FrozenList(((node.lineno, name),))
+            return FrozenList((node.lineno, name))
         case arg():
-            return FrozenList(((node.lineno, node.arg),))
+            return FrozenList((node.lineno, node.arg))
         case _:
             return FrozenList()
 
@@ -222,7 +216,7 @@ def items(path: PurePosixPath, *, text: str) -> Iterator[ItemName]:
             pass
         case _:
             return iter(())
-    found = FrozenList(python_items(path, text=text))
+    found = FrozenList.of(python_items(path, text=text))
     return (
         qualified(found, line=line, name=name)
         for node in walk(tree)
@@ -246,20 +240,20 @@ def stale(
     swept: Swept,
     texts: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[str]:
-    covered = FrozenList(
+    covered = FrozenList.of(
         file for file in swept.paths if entry.path.matches(file)
     )
-    here = FrozenList(
+    here = FrozenList.of(
         path for path in covered if PYTHON_CODE.side(path) == swept.side
     )
     if not here:
         return iter(())
-    defined_here = FrozenOrderedSet(
+    defined_here = FrozenOrderedSet.of(
         item.dotted()
         for path in here
         for item in items(path, text=text(texts, path=path))
     )
-    defined = FrozenOrderedSet(
+    defined = FrozenOrderedSet.of(
         item.dotted()
         for path in covered
         for item in items(path, text=text(texts, path=path))
@@ -311,27 +305,27 @@ def filter_vulture(
 ) -> Outcome:
     entries = exceptions.entries
     lines = swept.report.splitlines()
-    findings = FrozenList(vulture_findings(lines, texts=texts))
+    findings = FrozenList.of(vulture_findings(lines, texts=texts))
     complete = (*findings, *vulture_findings(swept.other or (), texts=texts))
-    kept = FrozenList(
+    kept = FrozenList.of(
         finding
         for finding in findings
         if not any(drops(entry, finding=finding) for entry in entries)
     )
-    checked = FrozenList(
+    checked = FrozenList.of(
         path for path in swept.paths if PYTHON_CODE.side(path) == swept.side
     )
-    unchecked = FrozenList(
+    unchecked = FrozenList.of(
         path
         for path in swept.paths
         if PYTHON_CODE.side(path) != swept.side and swept.other is None
     )
-    broad = FrozenList(
+    broad = FrozenList.of(
         entry for entry in entries if broad_entry(entry, checked=checked)
     )
     stale_broad = stale_exceptions(
         broad,
-        found=FrozenList(
+        found=FrozenList.of(
             checks.base.stale.Finding(
                 path=finding.file,
                 rule=UNUSED,
@@ -341,7 +335,7 @@ def filter_vulture(
         ),
         unchecked=unchecked,
     )
-    unmatched = FrozenList((
+    unmatched = FrozenList(
         *map(issue_line, stale_broad),
         *(
             line
@@ -353,28 +347,31 @@ def filter_vulture(
                 texts=texts,
             )
         ),
-    ))
-    return replace(
-        listing(FrozenList(finding.line for finding in kept) + unmatched),
-        findings=FrozenList((
-            *(
-                values.Finding(
-                    rule=UNUSED,
-                    message=finding.message,
-                    path=finding.file,
-                    line=finding.number,
-                )
-                for finding in kept
+    )
+    return amend(
+        listing(FrozenList.of(finding.line for finding in kept) + unmatched),
+        to(
+            Outcome,
+            findings=FrozenList(
+                *(
+                    values.Finding(
+                        rule=UNUSED,
+                        message=finding.message,
+                        path=finding.file,
+                        line=finding.number,
+                    )
+                    for finding in kept
+                ),
+                *(
+                    values.Finding(
+                        rule=UNUSED,
+                        message=line,
+                        path=EXCEPTIONS,
+                    )
+                    for line in unmatched
+                ),
             ),
-            *(
-                values.Finding(
-                    rule=UNUSED,
-                    message=line,
-                    path=EXCEPTIONS,
-                )
-                for line in unmatched
-            ),
-        )),
+        ),
     )
 
 
@@ -386,7 +383,7 @@ def pairs_tests(
 ) -> bool:
     return side == "sources" and mixed_unused(
         entries,
-        sided=FrozenList(
+        sided=FrozenList.of(
             (path, found) for path in paths if (found := PYTHON_CODE.side(path))
         ),
     )
@@ -408,7 +405,7 @@ def swept_outcome(
     failed = bool(outcome.lines) or (
         pairing is SweepPairing.REQUIRED and swept.other is None
     )
-    return replace(outcome, status=1 if failed else 0)
+    return amend(outcome, to(Outcome, status=1 if failed else 0))
 
 
 def holds_pytest_items(path: PurePosixPath, *, content: str) -> bool:
@@ -420,8 +417,8 @@ def vulture_texts(
     *,
     exceptions: Exceptions,
 ) -> OrderedMapping[PurePosixPath, str]:
-    entries = FrozenList(unused_by_name(exceptions.entries))
-    return FrozenOrderedDict(
+    entries = FrozenList.of(unused_by_name(exceptions.entries))
+    return FrozenOrderedDict.of_pairs(
         (path, content)
         for path, content in sources.items()
         if holds_pytest_items(path, content=content)

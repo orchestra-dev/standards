@@ -41,7 +41,7 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
 
 @pytest.mark.parametrize(
     ("flag", "unavailable"),
-    FrozenList((
+    FrozenList(
         ("--no-deps", Finished(status=1)),
         (
             "--no-deps",
@@ -55,7 +55,7 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
         ("--all-features", Finished(status=1)),
         ("-vV", Finished(status=1)),
         ("--installed", Finished(status=0, stdout=b"")),
-    )),
+    ),
 )
 def test_an_incomplete_cargo_description_cannot_key_a_pass(
     tmp_path: Path,

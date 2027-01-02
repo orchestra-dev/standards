@@ -32,7 +32,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -49,16 +49,14 @@ FIELD_GUIDANCE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({
     RECORD_FIELD_VALUE_TYPE: FIELD_GUIDANCE,
 })
-RECORD_DECORATORS: Final = FrozenOrderedSet[str]((
-    "std.record.record",
-    "std.record.error",
-))
-DATACLASS_DECORATORS: Final = FrozenOrderedSet((
-    "dataclasses.dataclass",
-    "std.record.stateful",
-))
+RECORD_DECORATORS: Final = FrozenOrderedSet[str](
+    "std.record.record", "std.record.error"
+)
+DATACLASS_DECORATORS: Final = FrozenOrderedSet(
+    "dataclasses.dataclass", "std.record.stateful"
+)
 NO_DECORATORS: Final = FrozenOrderedSet[str]()
-VALUE_TYPES: Final = FrozenOrderedSet((
+VALUE_TYPES: Final = FrozenOrderedSet(
     "builtins.bool",
     "builtins.int",
     "builtins.float",
@@ -74,12 +72,11 @@ VALUE_TYPES: Final = FrozenOrderedSet((
     "decimal.Decimal",
     "_decimal.Decimal",
     "fractions.Fraction",
-))
-VALUE_BASES: Final = FrozenOrderedSet((
-    "pathlib.PurePath",
-    "builtins.BaseException",
-))
-FROZEN_GENERICS: Final = FrozenOrderedSet((
+)
+VALUE_BASES: Final = FrozenOrderedSet(
+    "pathlib.PurePath", "builtins.BaseException"
+)
+FROZEN_GENERICS: Final = FrozenOrderedSet(
     "builtins.tuple",
     "builtins.frozenset",
     "builtins.frozendict",
@@ -90,17 +87,13 @@ FROZEN_GENERICS: Final = FrozenOrderedSet((
     "std.result.Ok",
     "std.result.Err",
     "std.result.Result",
-))
-TYPING_MODULES: Final = FrozenOrderedSet(("typing", "typing_extensions"))
-TYPING_GENERICS: Final = FrozenOrderedSet((
-    "Union",
-    "Optional",
-    "Tuple",
-    "FrozenSet",
-    "Unpack",
-))
-EMPTY_TYPES: Final = FrozenOrderedSet(("Never", "NoReturn"))
-TUPLES: Final = FrozenOrderedSet(("builtins.tuple", "typing.Tuple"))
+)
+TYPING_MODULES: Final = FrozenOrderedSet("typing", "typing_extensions")
+TYPING_GENERICS: Final = FrozenOrderedSet(
+    "Union", "Optional", "Tuple", "FrozenSet", "Unpack"
+)
+EMPTY_TYPES: Final = FrozenOrderedSet("Never", "NoReturn")
+TUPLES: Final = FrozenOrderedSet("builtins.tuple", "typing.Tuple")
 
 
 class Resolution(Enum):
@@ -131,7 +124,7 @@ class Scope:
     ) -> Scope:
         return Scope(
             owner=owner,
-            seen=self.seen | FrozenOrderedSet((owner,)),
+            seen=self.seen | FrozenOrderedSet(owner),
             resolution=resolution,
             arguments=self.arguments,
         )
@@ -155,7 +148,7 @@ class DeclaredField(NamedTuple):
 def merged_ancestors(
     rows: OrderedSequence[OrderedSequence[ClassScope]],
 ) -> Iterator[ClassScope]:
-    tails = FrozenOrderedSet(
+    tails = FrozenOrderedSet.of(
         item.scope.owner for row in rows for item in islice(row, 1, None)
     )
     head = next(
@@ -171,8 +164,8 @@ def merged_ancestors(
         return
     yield head
     yield from merged_ancestors(
-        FrozenList(
-            FrozenList(islice(row, 1, None))
+        FrozenList.of(
+            FrozenList.of(islice(row, 1, None))
             if row and next(iter(row)).scope.owner == head.scope.owner
             else row
             for row in rows
@@ -195,7 +188,7 @@ def unsubscripted(node: expr) -> expr:
 
 
 def arguments_of(node: Subscript) -> FrozenList[expr]:
-    return FrozenList(
+    return FrozenList.of(
         node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
     )
 
@@ -278,7 +271,7 @@ class RecordDefinitions:
             self.kinds.resolve(unsubscripted(base), module=fact.module)
             for base in record.bases
         )
-        visited = seen | FrozenOrderedSet((fact,))
+        visited = seen | FrozenOrderedSet(fact)
         return any(
             self.inherits_value_base(base, seen=visited) for base in bases
         )
@@ -350,7 +343,7 @@ class Records:
         return unparse(shown)
 
     def parent(self, base: expr, *, child: ClassScope) -> ClassScope | None:
-        outer = replace(child.scope, resolution=Resolution.DEFINITION)
+        outer = amend(child.scope, to(Scope, resolution=Resolution.DEFINITION))
         fact = self.definitions.resolve(unsubscripted(base), scope=outer)
         if fact is None or fact in outer.seen:
             return None
@@ -366,24 +359,24 @@ class Records:
         )
         return ClassScope(
             node=record,
-            scope=replace(
-                outer.within(fact), arguments=outer.arguments | bound
+            scope=amend(
+                outer.within(fact), to(Scope, arguments=outer.arguments | bound)
             ),
             anchor=child.anchor or base,
         )
 
     def ancestors(self, shape: ClassScope) -> OrderedSequence[ClassScope]:
-        parents = FrozenList(
+        parents = FrozenList.of(
             parent
             for base in shape.node.bases
             if (parent := self.parent(base, child=shape)) is not None
         )
-        return FrozenList((
+        return FrozenList(
             shape,
             *merged_ancestors(
-                FrozenList((*map(self.ancestors, parents), parents))
+                FrozenList(*map(self.ancestors, parents), parents)
             ),
-        ))
+        )
 
     def invalid_reference(
         self,
@@ -480,7 +473,7 @@ class Records:
         ):
             return FrozenOrderedDict()
         supplied = iter(arguments)
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (
                 f"{qualified(fact)}.{parameter.name}",
                 self.invalid(argument, scope=scope),
@@ -551,7 +544,9 @@ class Records:
         if bound := self.bound_arguments(fact, arguments, scope=scope):
             return self.invalid_reference(
                 fact,
-                scope=replace(scope, arguments=scope.arguments | bound),
+                scope=amend(
+                    scope, to(Scope, arguments=scope.arguments | bound)
+                ),
                 shown=node,
                 site=site,
             )
@@ -595,12 +590,12 @@ class Records:
         *,
         scope: Scope,
     ) -> Iterator[InvalidField]:
-        all_fields = FrozenList(
+        all_fields = FrozenList.of(
             declared
             for ancestor in self.ancestors(ClassScope(node=node, scope=scope))
             for declared in self.definitions.declared_fields(ancestor)
         )
-        fields = FrozenOrderedDict(
+        fields = FrozenOrderedDict.of_pairs(
             (declared.name, declared) for declared in reversed(all_fields)
         )
         for declared in reversed(fields.values()):
@@ -632,7 +627,7 @@ def findings(
                 pass
             case _:
                 continue
-        scope = Scope(owner=owner, seen=FrozenOrderedSet((owner,)))
+        scope = Scope(owner=owner, seen=FrozenOrderedSet(owner))
         for invalid in records.invalid_fields(node, scope=scope):
             yield guided_finding(
                 invalid.place,

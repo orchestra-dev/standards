@@ -54,7 +54,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
     lines = StringIO()
     statuses = pool.run(
         FrozenOrderedDict.of({"part": occupied}),
-        stages=FrozenList(("full",)),
+        stages=FrozenList("full"),
         output=Output(write=lines.write, tell=lines.write),
     )
     assert not any(statuses.values())

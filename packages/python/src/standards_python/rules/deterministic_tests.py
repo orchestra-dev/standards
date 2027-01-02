@@ -22,7 +22,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok
 lazy from checks.base.exceptions import RuleId
 
@@ -54,13 +54,10 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TESTS,
     ),
 })
-OWNED_SETTINGS: Final = FrozenOrderedSet((
-    "database",
-    "deadline",
-    "derandomize",
-    "max_examples",
-))
-ENTROPY_APIS: Final = FrozenOrderedSet((
+OWNED_SETTINGS: Final = FrozenOrderedSet(
+    "database", "deadline", "derandomize", "max_examples"
+)
+ENTROPY_APIS: Final = FrozenOrderedSet(
     "datetime.date.today",
     "datetime.datetime.now",
     "datetime.datetime.today",
@@ -106,7 +103,7 @@ ENTROPY_APIS: Final = FrozenOrderedSet((
             "weibullvariate",
         )
     ),
-))
+)
 
 
 def literal_keywords(node: expr) -> Iterator[tuple[str, expr]]:
@@ -161,7 +158,7 @@ def decorator_rule(
         case "hypothesis.seed":
             return HYPOTHESIS_SEED, "the test sets its own Hypothesis seed"
         case "hypothesis.settings" if isinstance(node, Call):
-            overrides = FrozenOrderedSet(
+            overrides = FrozenOrderedSet.of(
                 setting_overrides(node, bindings=bindings)
             )
             if overrides:
@@ -203,9 +200,12 @@ def diagnostic(
     guide = next(
         guide for defined, guide in GUIDANCE.items() if defined == rule
     )
-    return replace(
+    return amend(
         guided_finding(node, rule=rule, message=message, guide=guide),
-        item=item_at(scope.names),
+        to(
+            Finding,
+            item=item_at(scope.names),
+        ),
     )
 
 
@@ -230,7 +230,7 @@ def judge(
 
 
 def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
-    decorators = FrozenOrderedSet(
+    decorators = FrozenOrderedSet.of(
         decorator
         for node in walk(tree)
         if isinstance(node, FunctionDef | AsyncFunctionDef)

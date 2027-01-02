@@ -27,6 +27,6 @@ def test_project_tools_can_reuse_the_checks_helpers(tmp_path: Path) -> None:
     result = run(executable, "-c", f"print({metadata!r})")
     assert result.returncode == 0
     packages = workspace(read_metadata(result.stdout))
-    assert FrozenList((package.name, package.path) for package in packages) == (
-        ("member", PurePosixPath("member")),
-    )
+    assert FrozenList.of(
+        (package.name, package.path) for package in packages
+    ) == (("member", PurePosixPath("member")),)

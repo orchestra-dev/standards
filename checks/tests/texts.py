@@ -34,7 +34,7 @@ def workflows_result(
     exceptions: Exceptions,
     files: OrderedMapping[str, str] | None = None,
 ) -> Result[Outcome, Malformed]:
-    given = FrozenOrderedDict(
+    given = FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), text)
         for path, text in (files.items() if files else ())
     )

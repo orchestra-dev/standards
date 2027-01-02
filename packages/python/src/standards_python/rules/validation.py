@@ -54,21 +54,21 @@ VALIDATE: Final = Guided(
     topic=Topic.TYPES,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({VALIDATE_PARSED_VALUE: VALIDATE})
-SCALARS: Final = FrozenOrderedSet((
+SCALARS: Final = FrozenOrderedSet(
     "builtins.str",
     "builtins.bool",
     "builtins.int",
     "builtins.float",
     "builtins.bytes",
-))
-CONTAINERS: Final = FrozenOrderedSet((
+)
+CONTAINERS: Final = FrozenOrderedSet(
     "builtins.list",
     "builtins.tuple",
     "builtins.dict",
     "std.collections.FrozenList",
     "std.collections.FrozenOrderedDict",
     "std.collections.FrozenOrderedSet",
-))
+)
 RUN: Final = "std.runtime.run"
 
 

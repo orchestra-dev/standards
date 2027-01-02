@@ -15,7 +15,7 @@ from standards_rust.rules.cargo import (
 )
 lazy from standards_rust.rules.cargo import Artifact, Diagnostic
 
-REPORTED: Final = FrozenList(("error", "warning"))
+REPORTED: Final = FrozenList("error", "warning")
 ABORTING: Final = "aborting due to"
 EMITTED: Final = ("warning emitted", "warnings emitted")
 
@@ -29,7 +29,7 @@ def primary(message: Diagnostic) -> DiagnosticSpan | None:
 def compiler_messages(
     records: Iterable[Artifact | CompilerMessage],
 ) -> OrderedSequence[CompilerMessage]:
-    return FrozenList(
+    return FrozenList.of(
         record for record in records if isinstance(record, CompilerMessage)
     )
 
@@ -42,7 +42,7 @@ def tally(message: Diagnostic) -> bool:
 
 def rendered_messages(messages: Iterable[CompilerMessage]) -> str:
     return "".join(
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             found.message.rendered or ""
             for found in messages
             if not tally(found.message)
@@ -73,7 +73,7 @@ def clippy_findings(
     *,
     messages: Iterable[CompilerMessage],
 ) -> OrderedSet[Finding]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         clippy_finding(message, span=span, root=root)
         for record in messages
         if (message := record.message).level in REPORTED

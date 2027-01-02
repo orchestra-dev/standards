@@ -29,8 +29,8 @@ def entry(
         "name": name,
         "span": FrozenOrderedDict.of({
             "filename": "src/lib.rs",
-            "begin": FrozenList((3, 1)),
-            "end": FrozenList((5, 2)),
+            "begin": FrozenList(3, 1),
+            "end": FrozenList(5, 2),
         }),
         "visibility": "public",
         "inner": FrozenOrderedDict.of({kind: details}),
@@ -48,19 +48,19 @@ def listed[V](index: OrderedMapping[str, V]) -> FrozenList[PublicItem]:
             payload,
         ),
     )
-    return FrozenList(public_items(document.index))
+    return FrozenList.of(public_items(document.index))
 
 
 @pytest.mark.parametrize(
     "span",
-    FrozenList((
+    FrozenList(
         None,
         FrozenOrderedDict.of({
             "filename": "/rustc/src/lib.rs",
-            "begin": FrozenList((3, 1)),
+            "begin": FrozenList(3, 1),
         }),
         FrozenOrderedDict.of({"filename": "src/lib.rs", "begin": FrozenList()}),
-    )),
+    ),
 )
 def test_an_item_outside_the_crate_s_files_is_not_listed(span: object) -> None:
     assert (
@@ -86,13 +86,13 @@ def test_members_are_listed_under_their_owner() -> None:
         "path": "crate::store::Slots",
         "args": FrozenOrderedDict.of({
             "angle_bracketed": FrozenOrderedDict.of({
-                "args": FrozenList((
+                "args": FrozenList(
                     FrozenOrderedDict.of({
                         "type": FrozenOrderedDict.of({
                             "slice": FrozenOrderedDict.of({"primitive": "u8"}),
                         }),
-                    }),
-                )),
+                    })
+                ),
             }),
         }),
     })
@@ -101,7 +101,7 @@ def test_members_are_listed_under_their_owner() -> None:
             "struct",
             FrozenOrderedDict.of({
                 "kind": FrozenOrderedDict.of({
-                    "plain": FrozenOrderedDict.of({"fields": FrozenList((2,))}),
+                    "plain": FrozenOrderedDict.of({"fields": FrozenList(2)}),
                 }),
             }),
         ),
@@ -110,7 +110,7 @@ def test_members_are_listed_under_their_owner() -> None:
             "impl",
             FrozenOrderedDict.of({
                 "for": FrozenOrderedDict.of({"resolved_path": slots}),
-                "items": FrozenList((4,)),
+                "items": FrozenList(4),
             }),
             visibility="default",
         ),
@@ -121,7 +121,7 @@ def test_members_are_listed_under_their_owner() -> None:
                 "for": FrozenOrderedDict.of({
                     "resolved_path": FrozenOrderedDict.of({"path": "Plain"}),
                 }),
-                "items": FrozenList((6,)),
+                "items": FrozenList(6),
             }),
             visibility="default",
         ),

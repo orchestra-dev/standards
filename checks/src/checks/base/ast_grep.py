@@ -10,7 +10,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.consumers import tallied
-from std.record import field, record, replace
+from std.record import amend, field, record, to
 from std.result import Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedCollection
@@ -72,9 +72,9 @@ class Scanned:
 AST_GREP_RECORD: Final[Schema[Match]] = Schema(name="AstGrepRecord")
 ITEM_RECORD: Final[Schema[Item]] = Schema(name="ItemRecord")
 ITEM: Final = "item"
-WITHOUT_ITEMS: Final = FrozenList((f"--off={ITEM}",))
-ONLY_ITEMS: Final = FrozenList(("--filter", f"^{ITEM}$"))
-CONFIGS: Final = FrozenOrderedSet(("sgconfig.yml", "sgconfig.yaml"))
+WITHOUT_ITEMS: Final = FrozenList(f"--off={ITEM}")
+ONLY_ITEMS: Final = FrozenList("--filter", f"^{ITEM}$")
+CONFIGS: Final = FrozenOrderedSet("sgconfig.yml", "sgconfig.yaml")
 
 
 @final
@@ -87,17 +87,17 @@ class Grammar:
 GRAMMARS: Final = FrozenOrderedDict.of({
     "python": Grammar(
         language="python",
-        suffixes=FrozenOrderedSet((".py", ".pyi")),
+        suffixes=FrozenOrderedSet(".py", ".pyi"),
     ),
-    "rust": Grammar(language="rust", suffixes=FrozenOrderedSet((".rs",))),
+    "rust": Grammar(language="rust", suffixes=FrozenOrderedSet(".rs")),
     "typescript": Grammar(
         language="typescript",
-        suffixes=FrozenOrderedSet((".ts", ".mts", ".cts", ".tsx")),
+        suffixes=FrozenOrderedSet(".ts", ".mts", ".cts", ".tsx"),
     ),
-    "tsx": Grammar(language="typescript", suffixes=FrozenOrderedSet((".tsx",))),
+    "tsx": Grammar(language="typescript", suffixes=FrozenOrderedSet(".tsx")),
     "javascript": Grammar(
         language="typescript",
-        suffixes=FrozenOrderedSet((".js", ".mjs", ".cjs", ".jsx")),
+        suffixes=FrozenOrderedSet(".js", ".mjs", ".cjs", ".jsx"),
     ),
 })
 
@@ -122,23 +122,23 @@ def is_rule(path: PurePosixPath, *, folder: PurePosixPath) -> bool:
 
 
 def rules(paths: Iterable[PurePosixPath]) -> Rules:
-    present = FrozenOrderedSet(paths)
-    folders = FrozenOrderedDict(
+    present = FrozenOrderedSet.of(paths)
+    folders = FrozenOrderedDict.of_pairs(
         (path.parent, path) for path in present if path.name in CONFIGS
     )
-    found = FrozenList(
+    found = FrozenList.of(
         (path, folder, config)
         for folder, config in folders.items()
         for path in present
         if is_rule(path, folder=folder)
     )
-    named = FrozenOrderedSet(
+    named = FrozenOrderedSet.of(
         path for rule, _, _ in found for path in (rule, case_of(rule))
     )
-    shared = FrozenList(
+    shared = FrozenList.of(
         (
             folder,
-            FrozenList(
+            FrozenList.of(
                 path
                 for path in present
                 if path not in named and path.is_relative_to(folder)
@@ -147,14 +147,16 @@ def rules(paths: Iterable[PurePosixPath]) -> Rules:
         for folder in folders
     )
     return Rules(
-        configs=FrozenOrderedDict((rule, config) for rule, _, config in found),
-        reads=FrozenOrderedDict(
+        configs=FrozenOrderedDict.of_pairs(
+            (rule, config) for rule, _, config in found
+        ),
+        reads=FrozenOrderedDict.of_pairs(
             (
                 rule,
-                FrozenList((
+                FrozenList(
                     *(case for case in (case_of(rule),) if case in present),
                     *files,
-                )),
+                ),
             )
             for folder, files in shared
             for rule, home, _ in found
@@ -225,7 +227,7 @@ def items_of(
     records: Records,
 ) -> Result[FrozenList[Item], Malformed]:
     return collected(
-        FrozenList(
+        FrozenList.of(
             decoded(
                 records,
                 schema=ITEM_RECORD,
@@ -255,7 +257,7 @@ def item_at_position(
         return ordered(item.span.start)
 
     return item_at(
-        FrozenList(
+        FrozenList.of(
             item.name
             for item in sorted(items, key=by_start)
             if item.path == path
@@ -275,13 +277,13 @@ def numbered(report: str) -> Iterator[tuple[int, str]]:
 
 
 def wanted(report: str, *, items: str = "") -> FrozenList[Wanted]:
-    return FrozenList((
+    return FrozenList(
         *(
             Wanted(schema=AST_GREP_RECORD, text=line)
             for _, line in numbered(report)
         ),
         *(Wanted(schema=ITEM_RECORD, text=line) for _, line in numbered(items)),
-    ))
+    )
 
 
 def parsed(
@@ -290,7 +292,7 @@ def parsed(
     records: Records,
 ) -> Result[FrozenList[Match], Malformed]:
     return collected(
-        FrozenList(
+        FrozenList.of(
             decoded(
                 records,
                 schema=AST_GREP_RECORD,
@@ -307,7 +309,7 @@ def at_threshold(found: OrderedCollection[Match]) -> FrozenList[Match]:
         return str(match.path), (match.line, match.column)
 
     in_file = ((match.rule, match.path) for match in found) ^ tallied()
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             (
                 match
@@ -340,8 +342,8 @@ def located(
     records: Records,
 ) -> Steps[FrozenList[Match], Malformed]:
     matches = yield from parsed(report, records=records)
-    return FrozenList(
-        replace(match, item=item_name(match, items=items))
+    return FrozenList.of(
+        amend(match, to(Match, item=item_name(match, items=items)))
         for match in at_threshold(matches)
     )
 
@@ -366,19 +368,19 @@ def judged(
     exceptions: Exceptions,
 ) -> Outcome:
     stale = stale_exceptions(
-        FrozenList(
+        FrozenList.of(
             entry
             for entry in exceptions.entries
             if entry.rule in scanned.rules
             and any(entry.path.matches(path) for path in scanned.files)
         ),
-        found=FrozenList(
+        found=FrozenList.of(
             Finding(path=match.path, rule=match.rule, item=match.item)
             for match in found
         ),
     )
     return reported(
-        FrozenList(
+        FrozenList.of(
             values.Finding(
                 rule=match.rule,
                 message=match.message,

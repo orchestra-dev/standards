@@ -49,7 +49,7 @@ def test_a_success_without_the_requested_read_trail_cannot_be_reused(
         assert context.audit_pytest is not None
         finished = yield from context.audit_pytest(
             Invocation(
-                argv=FrozenList(("python", "-m", "pytest")),
+                argv=FrozenList("python", "-m", "pytest"),
                 cwd=str(context.project),
                 env=FrozenOrderedDict(),
             )
@@ -76,5 +76,5 @@ def test_a_success_without_the_requested_read_trail_cannot_be_reused(
     first, second = requests.seen()
     assert first == second
     assert first.startswith(f"python -m pytest -p {pytest_audit.PLUGIN}\n")
-    recordings = FrozenList((work / "logs").glob("librarian-reads-*.json"))
+    recordings = FrozenList.of((work / "logs").glob("librarian-reads-*.json"))
     assert len(recordings) == 2

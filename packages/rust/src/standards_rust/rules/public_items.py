@@ -245,15 +245,15 @@ def field_ids(
 ) -> tuple[FrozenList[Identifier], type[Member]]:
     match inner.kind:
         case {"plain": {"fields": FrozenList(found)}}:
-            return FrozenList(
+            return FrozenList.of(
                 field for field in found if isinstance(field, int | str)
             ), OrdinaryMember
         case {"tuple": FrozenList(found)}:
-            return FrozenList(
+            return FrozenList.of(
                 field for field in found if isinstance(field, int | str)
             ), TupleMember
         case _:
-            return FrozenList(inner.fields), OrdinaryMember
+            return FrozenList.of(inner.fields), OrdinaryMember
 
 
 def field_members(
@@ -317,8 +317,8 @@ def exported(entry: PublicEntry) -> bool:
 def public_items(
     index: OrderedMapping[str, PublicEntry],
 ) -> Iterator[PublicItem]:
-    owned = FrozenList(owned_items(index))
-    nested = FrozenOrderedSet(str(member.identifier) for member in owned)
+    owned = FrozenList.of(owned_items(index))
+    nested = FrozenOrderedSet.of(str(member.identifier) for member in owned)
     top = (
         item_of(entry)
         for identifier, entry in index.items()
@@ -360,12 +360,11 @@ def source_wanted(
     envelope = Wanted(schema=RUSTDOC_ENVELOPE, text=source)
     match decoded(records, schema=RUSTDOC_ENVELOPE, source=source):
         case Ok(found) if found.format_version in FORMATS:
-            return FrozenList((
-                envelope,
-                Wanted(schema=PUBLIC_DOCUMENT, text=source),
-            ))
+            return FrozenList(
+                envelope, Wanted(schema=PUBLIC_DOCUMENT, text=source)
+            )
         case _:
-            return FrozenList((envelope,))
+            return FrozenList(envelope)
 
 
 @do
@@ -385,4 +384,4 @@ def read_public(
     document = yield from decoded(
         records, schema=PUBLIC_DOCUMENT, source=source
     )
-    return FrozenOrderedSet(public_items(document.index))
+    return FrozenOrderedSet.of(public_items(document.index))

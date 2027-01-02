@@ -45,13 +45,13 @@ def test_a_collection_step_keeps_the_sort_between_reading_and_decoding() -> (
 
 @pytest.mark.parametrize(
     ("options", "expected"),
-    FrozenList((
+    FrozenList(
         ("", "at_once=None"),
         (", at_once=None", "at_once=None"),
         (", spaced=interval", "spaced=interval, at_once=None"),
         (", at_once=4, spaced=0.5", "at_once=4, spaced=0.5"),
         (", spaced=interval, at_once=limit", "spaced=interval, at_once=limit"),
-    )),
+    ),
 )
 def test_the_remedy_keeps_the_schedule_visible(
     options: str,
@@ -95,7 +95,7 @@ def test_an_async_effect_is_only_an_operation_for_the_effect_collector() -> (
     eager = READ.replace("gather(", "result.collected(").replace(
         ", at_once=1", ""
     )
-    assert not FrozenList(messages(program + eager))
+    assert not FrozenList.of(messages(program + eager))
 
 
 def test_a_single_forwarding_generator_is_a_map() -> None:
@@ -107,7 +107,7 @@ def test_a_single_forwarding_generator_is_a_map() -> None:
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         HEADER.replace("@flow", "@result.do") + READ,
         HEADER.replace("@flow", "") + READ,
         HEADER.replace("std.effect", "project.effect") + READ,
@@ -144,22 +144,18 @@ def test_a_single_forwarding_generator_is_a_map() -> None:
         HEADER + READ.replace("map(read, paths)", "map(read, unknown)"),
         HEADER + READ.replace("at_once=1", "**options"),
         HEADER + "    def nested():\n    " + READ,
-        HEADER + "    return (yield from (paths >> stream ^ collect()))\n",
-    )),
+        HEADER + "    return (yield from (paths >> stream ^ FrozenList))\n",
+    ),
 )
 def test_only_a_known_one_to_one_effect_pipeline_gets_guidance(
     code: str,
 ) -> None:
-    assert not FrozenList(messages(code))
+    assert not FrozenList.of(messages(code))
 
 
 @pytest.mark.parametrize(
     ("module", "expected"),
-    FrozenList((
-        ("std.stream", ("counted",)),
-        ("std.effect", ()),
-        ("other", ()),
-    )),
+    FrozenList(("std.stream", ("counted",)), ("std.effect", ()), ("other", ())),
 )
 def test_each_is_a_stream_pipeline_constructor(
     module: str,
@@ -172,7 +168,7 @@ def test_each_is_a_stream_pipeline_constructor(
     file = PurePosixPath("shop.py")
     kinds = indexed(tree, file, root=Path.cwd())
     assert (
-        FrozenList(
+        FrozenList.of(
             dotted(step)
             for step in std_chains.chain_uses(tree, kinds=kinds, file=file)
         )

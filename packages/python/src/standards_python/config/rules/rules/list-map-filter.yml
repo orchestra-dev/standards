@@ -2,7 +2,7 @@ id: list-map-filter
 language: python
 severity: error
 message: "`list(map(f, xs))` / `list(filter(p, xs))` - use a list comprehension"
-note: "write a generator in the constructor: `FrozenList(str(x) for x in xs)`, with `if` for a filter"
+note: "write a generator in the constructor: `FrozenList.of(str(x) for x in xs)`, with `if` for a filter"
 metadata:
   category: banned
   topic: collections

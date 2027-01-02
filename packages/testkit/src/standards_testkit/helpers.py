@@ -25,7 +25,7 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedMapping,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import Manifests
@@ -54,7 +54,7 @@ GIT: Final = git_environment()
 
 
 def posix_paths(names: Iterable[str]) -> FrozenList[PurePosixPath]:
-    return FrozenList(map(PurePosixPath, names))
+    return FrozenList.of(map(PurePosixPath, names))
 
 
 def entry(pattern: str, *, rule: str, reason: str = "r") -> str:
@@ -62,7 +62,7 @@ def entry(pattern: str, *, rule: str, reason: str = "r") -> str:
 
 
 def dotted(name: str) -> ItemName:
-    return ItemName(segments=FrozenList(name.split(".")))
+    return ItemName(segments=FrozenList.of(name.split(".")))
 
 
 def load(text: str | None) -> Exceptions:
@@ -95,7 +95,7 @@ def ok[T, E](result: Result[T, E]) -> T:
 
 
 def pin_files() -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, (STANDARDS / name).read_text(encoding="utf-8"))
         for name in PIN_FILES
     )
@@ -103,12 +103,12 @@ def pin_files() -> OrderedMapping[str, str]:
 
 PINS: Final = ok(read_pins(STANDARDS))
 LOADERS: Final = languages()
-LANGUAGES: Final = FrozenOrderedDict(files_of(LOADERS))
+LANGUAGES: Final = FrozenOrderedDict.of_pairs(files_of(LOADERS))
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
 def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
-    return replace(base, **changed)
+    return amend(base, to(Pins, **changed))
 
 
 def decode_json[T](text: str, *, schema: type[T]) -> T:
@@ -125,7 +125,7 @@ def as_json[V](
 
 
 def manifests(texts: OrderedMapping[str, str]) -> Manifests:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), decode_package(text))
         for path, text in texts.items()
     )

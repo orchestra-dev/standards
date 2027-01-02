@@ -5,7 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok, Result
 
 
@@ -65,7 +65,7 @@ def project_ignored(taken: Snapshot) -> Iterator[str]:
 def project(taken: Snapshot) -> Iterator[Entry]:
     folder = PurePosixPath(taken.prefix)
     return (
-        replace(entry, path=entry.path.relative_to(folder))
+        amend(entry, to(Entry, path=entry.path.relative_to(folder)))
         for entry in taken.worktree
         if folder in entry.path.parents
     )
@@ -79,18 +79,21 @@ def hidden_from_status(listing: str) -> bool:
 
 
 def tracked(taken: Snapshot) -> Snapshot:
-    paths = FrozenOrderedSet(entry.path for entry in taken.index)
-    return replace(
+    paths = FrozenOrderedSet.of(entry.path for entry in taken.index)
+    return amend(
         taken,
-        worktree=FrozenList(
-            entry for entry in taken.worktree if entry.path in paths
+        to(
+            Snapshot,
+            worktree=FrozenList.of(
+                entry for entry in taken.worktree if entry.path in paths
+            ),
         ),
     )
 
 
 def project_entries(taken: Taken) -> FrozenList[Entry]:
     return (
-        FrozenList(project(taken.value))
+        FrozenList.of(project(taken.value))
         if isinstance(taken, Ok)
         else FrozenList()
     )
@@ -101,7 +104,7 @@ def matching(
     *,
     globs: Iterable[str],
 ) -> Iterator[PurePosixPath]:
-    patterns = FrozenList(globs)
+    patterns = FrozenList.of(globs)
     return (
         path
         for path in paths
@@ -110,6 +113,6 @@ def matching(
 
 
 def listed(taken: Taken, *, globs: Iterable[str]) -> FrozenList[PurePosixPath]:
-    return FrozenList(
+    return FrozenList.of(
         matching((entry.path for entry in project_entries(taken)), globs=globs)
     )

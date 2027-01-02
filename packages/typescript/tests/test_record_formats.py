@@ -14,13 +14,9 @@ from tests.web_fixtures import web_fixture
 @pytest.mark.parametrize(
     ("file", "text", "expected"),
     FrozenList((
-        (
-            "data.ts",
-            web_fixture(
-                "test_record_formats/only-flags-delimiters-at-file-io.ts"
-            ),
-            FrozenList((5, 6, 7)),
-        ),
+        "data.ts",
+        web_fixture("test_record_formats/only-flags-delimiters-at-file-io.ts"),
+        FrozenList(5, 6, 7),
     )),
 )
 def test_only_flags_delimiters_at_file_io(
@@ -29,12 +25,12 @@ def test_only_flags_delimiters_at_file_io(
     expected: OrderedSequence[int],
 ) -> None:
     source = parse(file, text=text)
-    assert FrozenList(record_lines(source)) == expected
+    assert FrozenList.of(record_lines(source)) == expected
 
 
 @pytest.mark.parametrize(
     ("file", "text", "expected"),
-    FrozenList((
+    FrozenList(
         (
             "a.ts",
             (
@@ -125,7 +121,7 @@ def test_only_flags_delimiters_at_file_io(
             ),
             (),
         ),
-    )),
+    ),
 )
 def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
@@ -134,7 +130,7 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     expected: OrderedSequence[int],
 ) -> None:
     source = parse(file, text=text)
-    found = FrozenList(record_lines(source))
+    found = FrozenList.of(record_lines(source))
     assert found == expected
 
 

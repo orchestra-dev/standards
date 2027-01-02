@@ -38,7 +38,7 @@ OPTIONAL: Final = (
 FUTURE: Final = (
     "use `path >> resolved_path` from `std.files` when only missing components are acceptable."
     " It follows symlinks before `..` and reports loops, permission failures and"
-    " non-directory ancestors. Use `dependencies >> resolved_path ^ collect()`"
+    " non-directory ancestors. Use `dependencies >> resolved_path ^ FrozenList`"
     " for ordered paths. Check workspace membership separately"
 )
 STRICT: Final = "preserve `strict=True` so a missing input still fails"
@@ -66,9 +66,9 @@ class Argument(Enum):
 def positional(node: Call, *, bindings: Bindings) -> FrozenList[expr]:
     match node.args:
         case [first, *rest] if path_value(first, bindings=bindings):
-            return FrozenList(rest)
+            return FrozenList.of(rest)
         case _:
-            return FrozenList(node.args)
+            return FrozenList.of(node.args)
 
 
 def directory(node: Call, *, bindings: Bindings) -> str:
@@ -83,10 +83,9 @@ def directory(node: Call, *, bindings: Bindings) -> str:
             given = (("mode", mode), ("parents", parents), ("exist_ok", exists))
         case _:
             return PRESERVE
-    options = FrozenOrderedDict((
-        *given,
-        *((item.arg, item.value) for item in node.keywords),
-    ))
+    options = FrozenOrderedDict(
+        *given, *((item.arg, item.value) for item in node.keywords)
+    )
     if len(options) != len(given) + len(node.keywords):
         return PRESERVE
     match options:

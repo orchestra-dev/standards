@@ -49,10 +49,10 @@ def reported(root: Path, *, exceptions: str = "") -> FrozenList[str]:
         "rust",
         root=root,
         files=project("unfinished", exceptions=exceptions),
-        rules=FrozenOrderedSet(("unfinished",)),
+        rules=FrozenOrderedSet("unfinished"),
         tools=SUBPROCESSES,
     )
-    return FrozenList(reported)
+    return FrozenList.of(reported)
 
 
 def test_a_project_rule_s_finding_is_waived_by_its_item(tmp_path: Path) -> None:

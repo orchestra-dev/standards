@@ -27,12 +27,9 @@ type Sides = Iterable[pygit2.IndexEntry | None]
 
 NAME: Final = "standards"
 EMAIL: Final = "checks@standards.invalid"
-IDENTITY: Final = FrozenList((
-    "-c",
-    f"user.name={NAME}",
-    "-c",
-    f"user.email={EMAIL}",
-))
+IDENTITY: Final = FrozenList(
+    "-c", f"user.name={NAME}", "-c", f"user.email={EMAIL}"
+)
 SHEBANG: Final = b"#!/"
 EMPTY_TREE: Final = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
@@ -101,7 +98,7 @@ def shown(directory: Path, *, revision: str, path: PurePath) -> bytes | None:
 def index_paths(
     index: Iterable[pygit2.IndexEntry],
 ) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(PurePosixPath(item.path) for item in index)
+    return FrozenOrderedSet.of(PurePosixPath(item.path) for item in index)
 
 
 def listed(repo: Repository) -> OrderedSet[PurePosixPath]:
@@ -131,7 +128,7 @@ def entry(item: pygit2.IndexEntry, *, stage: int = 0) -> Entry:
 
 
 def unmerged(index: pygit2.Index) -> FrozenList[Entry]:
-    return FrozenList(conflicted(index.conflicts))
+    return FrozenList.of(conflicted(index.conflicts))
 
 
 def conflicted(conflicts: Iterable[Sides] | None) -> Iterator[Entry]:
@@ -155,10 +152,12 @@ def staged(
     def by_path_and_stage(listed: Entry) -> tuple[bytes, int]:
         return path_bytes(listed.path), listed.stage
 
-    conflicts = FrozenList(sides)
-    split = FrozenOrderedSet(side.path.as_posix() for side in conflicts)
-    merged = FrozenList(entry(item) for item in index if item.path not in split)
-    return FrozenList(
+    conflicts = FrozenList.of(sides)
+    split = FrozenOrderedSet.of(side.path.as_posix() for side in conflicts)
+    merged = FrozenList.of(
+        entry(item) for item in index if item.path not in split
+    )
+    return FrozenList.of(
         sorted(
             (*merged, *conflicts),
             key=by_path_and_stage,
@@ -299,7 +298,7 @@ def tree_of(
 def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> Iterator[str]:
     yield from (
         path
-        for path in FrozenOrderedSet(
+        for path in FrozenOrderedSet.of(
             listed.path.as_posix() for listed in tracked
         )
         if repo.path_is_ignored(path)
@@ -333,7 +332,7 @@ def snapshot_of(
     worktree = entries(index)
     whole = str(index.write_tree())
     tree = tree_of(repo, whole=whole, worktree=worktree, prefix=prefix)
-    ignored_files = FrozenList(ignored(repo, tracked=before))
+    ignored_files = FrozenList.of(ignored(repo, tracked=before))
     return Ok(
         Snapshot(
             root=root,
@@ -361,7 +360,7 @@ def caught_snapshot(directory: Path) -> Result[Snapshot, GitFailure]:
 def headed(
     blobs: Iterable[tuple[PurePosixPath, bytes]],
 ) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, first.decode(errors="replace"))
         for path, data in blobs
         if data.startswith(SHEBANG)
@@ -398,7 +397,7 @@ def scripts(
     among: Iterable[Entry],
 ) -> std.result.Steps[FrozenOrderedSet[PurePosixPath], GitFailure]:
     found = yield from shebangs(root, among=among)
-    return FrozenOrderedSet[PurePosixPath](found)
+    return FrozenOrderedSet.of(found)
 
 
 def untracked(folder: Path, *, name: PurePath) -> bool:

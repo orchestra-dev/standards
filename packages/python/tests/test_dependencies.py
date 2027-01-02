@@ -69,7 +69,7 @@ own = { workspace = true }
     member = '[tool.uv.sources]\nOwn = { path = "../own" }\n'
     assert inherited_sources(member, root, PurePosixPath("../..")) == (
         UvSource(name="own", path=PurePosixPath("../own")),
-        UvSource(name="shared-lib", origins=FrozenOrderedSet((UvOrigin.GIT,))),
+        UvSource(name="shared-lib", origins=FrozenOrderedSet(UvOrigin.GIT)),
         UvSource(name="near", path=PurePosixPath("../../libs/near")),
     )
 
@@ -143,7 +143,7 @@ def snapshot(prefix: str) -> Snapshot:
         prefix=prefix,
         tree="tree",
         index=FrozenList(),
-        worktree=FrozenList(
+        worktree=FrozenList.of(
             Entry(path=PurePosixPath(path), mode="100644", blob="blob")
             for path in listed
         ),
@@ -152,7 +152,7 @@ def snapshot(prefix: str) -> Snapshot:
 
 
 def paths(entries: Iterable[Entry]) -> OrderedSequence[str]:
-    return FrozenList(entry.path.as_posix() for entry in entries)
+    return FrozenList.of(entry.path.as_posix() for entry in entries)
 
 
 def test_a_snapshot_names_the_folder_of_its_project() -> None:
@@ -196,12 +196,12 @@ def test_python_entries_take_one_side_of_a_folder() -> None:
 def test_manifest_folders_leave_out_the_project_itself() -> None:
     taken = snapshot("")
     app = PurePosixPath("app")
-    assert FrozenList(manifest_folders(taken, folder=app)) == (
+    assert FrozenList.of(manifest_folders(taken, folder=app)) == (
         PurePosixPath("lib"),
         PurePosixPath(),
     )
     root = PurePosixPath()
-    assert FrozenList(manifest_folders(taken, folder=root)) == (
+    assert FrozenList.of(manifest_folders(taken, folder=root)) == (
         PurePosixPath("app"),
         PurePosixPath("lib"),
     )
@@ -284,7 +284,7 @@ def test_a_dev_use_is_called_from_the_tests() -> None:
 
 def test_the_project_calls_its_tests_from_its_sources() -> None:
     taken = snapshot("app/")
-    assert FrozenList(own_callers(taken, side="sources")) == ()
+    assert FrozenList.of(own_callers(taken, side="sources")) == ()
     assert paths(own_callers(taken, side="tests")) == ("app/main.py",)
 
 

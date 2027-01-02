@@ -9,5 +9,7 @@ from standards_typescript.languages.typescript import DECODERS
 
 def test_the_language_adds_package_json_and_its_rules_schemas() -> None:
     declared = declared_schema_names(standards_typescript.rules)
-    added = FrozenOrderedSet(DECODERS) - FrozenOrderedSet(schemas.DECODERS)
+    added = FrozenOrderedSet.of(DECODERS) - FrozenOrderedSet.of(
+        schemas.DECODERS
+    )
     assert sorted((*declared, PACKAGE_MANIFEST.name)) == sorted(added)

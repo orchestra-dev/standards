@@ -127,7 +127,7 @@ def test_workflows_passes_a_finding_the_project_excepts(uvx: Path) -> None:
 
 @pytest.mark.parametrize(
     ("status", "errors"),
-    FrozenList(((1, ""), (2, ""), (2, UNQUOTED))),
+    FrozenList((1, ""), (2, ""), (2, UNQUOTED)),
 )
 def test_workflows_fails_when_actionlint_fails_without_findings(
     uvx: Path,

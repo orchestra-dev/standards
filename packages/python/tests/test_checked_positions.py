@@ -22,7 +22,7 @@ def sample_at(samples: FrozenList[int], position: int) -> int:
 
 @pytest.mark.parametrize(
     ("fragment", "count"),
-    FrozenList((
+    FrozenList(
         ("return samples[position]", 1),
         ("return samples[-1]", 1),
         ("return samples[position : position + 1]", 0),
@@ -41,7 +41,7 @@ def sample_at(samples: FrozenList[int], position: int) -> int:
             "[sample] = samples[position : position + 1 : 2]\n    return sample",
             0,
         ),
-    )),
+    ),
 )
 def test_exact_singleton_unpack_is_reported(fragment: str, count: int) -> None:
     assert (
@@ -57,7 +57,7 @@ def judged(source: str) -> FrozenList[Finding]:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         CHECKED_POSITION,
         CHECKED_POSITION
         .replace(
@@ -72,7 +72,7 @@ def judged(source: str) -> FrozenList[Finding]:
             "    return samples[position]",
             "    sample = samples[position]\n    return Ok(sample)",
         ),
-    )),
+    ),
 )
 def test_adjacent_guard_allows_the_frozen_sequence_read(source: str) -> None:
     assert judged(source) == ()
@@ -92,12 +92,12 @@ class One:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         CHECKED_POSITION.replace("FrozenList[int]", "tuple[int, str]"),
         CHECKED_POSITION.replace("FrozenList[int]", "list[int]"),
         CHECKED_POSITION.replace(
             "def sample_at(samples: FrozenList[int], position: int) -> int:",
-            "samples: FrozenList[int] = FrozenList((1, 2))\ndef sample_at(position: int) -> int:",
+            "samples: FrozenList[int] = FrozenList(1, 2)\ndef sample_at(position: int) -> int:",
         ),
         CHECKED_POSITION.replace("FrozenList[int]", "OrderedSequence[int]"),
         CHECKED_POSITION.replace(
@@ -140,7 +140,7 @@ def outer(samples: FrozenList[int], position: int):
             "        raise ValueError('invalid sample position')\n"
             "    return samples[position]\n"
         ),
-    )),
+    ),
 )
 def test_guard_proves_only_the_adjacent_read_on_a_frozen_sequence(
     source: str,

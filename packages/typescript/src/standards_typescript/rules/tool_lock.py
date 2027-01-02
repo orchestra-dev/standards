@@ -4,7 +4,7 @@ from checks.base.pins import NPM_TOOLS, PinName, Pins
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 
-LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict(
+LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of_pairs(
     (package, pin) for pin, package in NPM_TOOLS.items()
 )
 
@@ -23,7 +23,7 @@ def lock_mismatch(lock: Lock, *, pins: Pins) -> str | None:
         resolved = lock.resolved.get(package)
         if declared not in {"*", pin} or resolved != pin:
             locked = " and ".join(
-                FrozenOrderedSet(
+                FrozenOrderedSet.of(
                     version or "nothing"
                     for version in (declared, resolved)
                     if version != "*"

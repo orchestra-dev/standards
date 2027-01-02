@@ -21,7 +21,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 
 from checks.cli import commanded
 from checks.plan import receipts
@@ -68,10 +68,10 @@ def subject(
             case _:
                 return PINNED(invocation)
 
-    checks = FrozenList(
+    checks = FrozenList.of(
         Check(
             name=name,
-            run=Command(argv=FrozenList((command,))),
+            run=Command(argv=FrozenList(command)),
             checkers=FrozenList(),
         )
         for name, command in (("lint", "lint"), ("test", program))
@@ -108,7 +108,7 @@ def test_a_receipt_verifies_the_last_full_run_without_ever_skipping_execution(
 
 
 @pytest.mark.parametrize(
-    "later", FrozenList((("run", "--static"), ("run", "."), ("run", "missing")))
+    "later", FrozenList(("run", "--static"), ("run", "."), ("run", "missing"))
 )
 def test_a_partial_rerun_retires_the_previous_receipt(
     tmp_path: Path,
@@ -181,7 +181,7 @@ def test_a_local_receipt_cannot_stand_in_for_a_merge_group_run(
     supplied = example(tmp_path)
     assert commanded(supplied, given=("run",)) == 0
     event = FrozenOrderedDict.of({"GITHUB_EVENT_NAME": "merge_group"})
-    merge = replace(supplied, environment=supplied.environment | event)
+    merge = amend(supplied, to(Shell, environment=supplied.environment | event))
     assert commanded(merge, given=("verify",)) == 1
     assert commanded(supplied, given=("verify",)) == 0
 
@@ -208,15 +208,18 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
 
     check = Check(
         name="rules",
-        run=Command(argv=FrozenList(("lint",))),
+        run=Command(argv=FrozenList("lint")),
         checkers=FrozenList(),
-        shipped=FrozenList((str(base / "sgconfig.yml"), str(base / "utils"))),
+        shipped=FrozenList(str(base / "sgconfig.yml"), str(base / "utils")),
         units=Units(grain=PerRule(rules=rules)),
     )
-    fake = FakeLanguage(declared=FrozenList((check,)))
-    scan = replace(
+    fake = FakeLanguage(declared=FrozenList(check))
+    scan = amend(
         supplied,
-        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        to(
+            Shell,
+            languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        ),
     )
     assert commanded(scan, given=("run",)) == 0
     [stamp] = evidence(scan).coverage.executions
@@ -234,10 +237,13 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
 
 
 def configured(supplied: Shell, *checks: Check) -> Shell:
-    fake = FakeLanguage(declared=FrozenList(checks))
-    return replace(
+    fake = FakeLanguage(declared=FrozenList.of(checks))
+    return amend(
         supplied,
-        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        to(
+            Shell,
+            languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        ),
     )
 
 
@@ -248,7 +254,7 @@ def test_verification_rejects_receipt_entries_for_removed_checks(
     assert commanded(supplied, given=("run",)) == 0
     lint = Check(
         name="lint",
-        run=Command(argv=FrozenList(("lint",))),
+        run=Command(argv=FrozenList("lint")),
         checkers=FrozenList(),
     )
     assert commanded(configured(supplied, lint), given=("verify",)) == 1
@@ -262,7 +268,7 @@ def test_duplicate_definitions_cannot_erase_a_selected_check(
     supplied = example(tmp_path)
     lint = Check(
         name="lint",
-        run=Command(argv=FrozenList(("lint",))),
+        run=Command(argv=FrozenList("lint")),
         checkers=FrozenList(),
     )
     duplicate = configured(supplied, lint, lint)
@@ -284,7 +290,7 @@ def test_a_missing_rule_definition_blocks_execution_and_verification(
 
     check = Check(
         name="rules",
-        run=Command(argv=FrozenList(("lint",))),
+        run=Command(argv=FrozenList("lint")),
         checkers=FrozenList(),
         units=Units(grain=PerRule(rules=rules)),
     )
@@ -298,15 +304,17 @@ def test_a_missing_rule_definition_blocks_execution_and_verification(
 def test_a_receipt_cannot_drop_a_reusable_check_from_a_mixed_plan(
     tmp_path: Path,
 ) -> None:
-    supplied = replace(example(tmp_path), profile=controlled("checks.toml"))
+    supplied = amend(
+        example(tmp_path), to(Shell, profile=controlled("checks.toml"))
+    )
     lint = Check(
         name="lint",
-        run=Command(argv=FrozenList(("lint",))),
+        run=Command(argv=FrozenList("lint")),
         checkers=FrozenList(),
     )
     test = Check(
         name="test",
-        run=Command(argv=FrozenList(("test",))),
+        run=Command(argv=FrozenList("test")),
         checkers=FrozenList(),
         units=Units(grain=PerTest()),
     )

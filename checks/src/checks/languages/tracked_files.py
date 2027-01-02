@@ -59,9 +59,9 @@ def modes_of(
     staged = yield from shebangs(taken.root, among=index)
     unstaged = yield from scripts(taken.root, among=worktree)
     return Modes(
-        index=FrozenList(files(index)),
-        scripts=FrozenOrderedSet(staged),
-        worktree=FrozenList(files(worktree)),
+        index=FrozenList.of(files(index)),
+        scripts=FrozenOrderedSet.of(staged),
+        worktree=FrozenList.of(files(worktree)),
         worktree_scripts=unstaged,
         shebangs=FrozenOrderedDict.of(staged),
     )
@@ -94,7 +94,7 @@ def project_paths(
     *,
     taken: Snapshot,
 ) -> OrderedMapping[PurePosixPath, Language]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (entry.path, language)
         for entry in project(taken)
         if (language := language_of(entry.path, languages=context.languages))
@@ -125,7 +125,7 @@ def coverage_outcome(
         project_paths(context, taken=taken),
         declared=(yield from readable(context.project, path=CHECKS_TOML)),
         excepted=(yield from exceptions_at(context.project)),
-        languages=FrozenList(context.languages),
+        languages=FrozenList.of(context.languages),
     )
 
 
@@ -144,10 +144,9 @@ def covered(context: Context) -> Verdict:
 
 
 def checks(context: Context) -> Iterator[Check]:
-    worktree_checks = FrozenOrderedDict[str, WholeStep]((
-        ("mode", defer(executable)),
-        ("parts", defer(covered)),
-    ))
+    worktree_checks = FrozenOrderedDict[str, WholeStep](
+        ("mode", defer(executable)), ("parts", defer(covered))
+    )
     return (
         Check(
             name=check,

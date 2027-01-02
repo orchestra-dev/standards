@@ -14,7 +14,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import field, record, replace
+from std.record import amend, field, record, to
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
@@ -27,28 +27,16 @@ lazy from checks.base.pins import Pins
 lazy from checks.plan.declaration import Check
 
 CHECKS_TOML: Final = PurePosixPath("checks.toml")
-COMMAND_CHECK_KEYS: Final = FrozenOrderedSet[str]((
-    "name",
-    "command",
-    "tools",
-    "reads",
-    "paths",
-    "packages",
-    "cases",
-))
+COMMAND_CHECK_KEYS: Final = FrozenOrderedSet[str](
+    "name", "command", "tools", "reads", "paths", "packages", "cases"
+)
 NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
 GLOB: Final = re.compile(r"[*?{}\[\]]")
 PIN: Final = re.compile(r"\$([A-Z][A-Z0-9_]*)")
 CHECK_TABLE: Final = "[[check]]"
-TABLES: Final = FrozenOrderedSet((
-    "check",
-    "part",
-    "e2e",
-    "specs",
-    "fixtures",
-    "baseline",
-    "tools",
-))
+TABLES: Final = FrozenOrderedSet(
+    "check", "part", "e2e", "specs", "fixtures", "baseline", "tools"
+)
 PART_E2E: Final = (
     f"{CHECKS_TOML}: a part's own {CHECKS_TOML} declares `[[e2e]]`, which"
     " the gate reads only from the root; fix: move the table to the root"
@@ -166,7 +154,7 @@ def unknown_problem(where: str, *, unknown: str, known: str) -> str:
 
 
 def texts(value: OrderedSequence[str] | None) -> FrozenList[str] | None:
-    return FrozenList(value) if value is not None and all(value) else None
+    return FrozenList.of(value) if value is not None and all(value) else None
 
 
 def place(text: str) -> PurePosixPath | None:
@@ -345,11 +333,11 @@ def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
     return CommandCheck(
         name=str(fields.name),
         command=texts(fields.command) or FrozenList(),
-        tools=FrozenList(
+        tools=FrozenList.of(
             tool for tool in texts(fields.tools) or () if is_pin(tool)
         ),
-        reads=FrozenList(located(fields.reads)),
-        paths=FrozenList(located(fields.paths)),
+        reads=FrozenList.of(located(fields.reads)),
+        paths=FrozenList.of(located(fields.paths)),
         packages=texts(fields.packages) or FrozenList(),
         manifest=fields.cases
         if isinstance(fields.cases, PurePosixPath)
@@ -367,7 +355,7 @@ def repeats(
         f"{where} repeats the name `{fields.name}`; fix:"
         " give each check its own name"
     )
-    return FrozenList((repeat,) if fields.name in earlier else ())
+    return FrozenList.of((repeat,) if fields.name in earlier else ())
 
 
 def case_fields(row: RunnerCase) -> CommandCheckTable:
@@ -375,7 +363,7 @@ def case_fields(row: RunnerCase) -> CommandCheckTable:
         name=row.name,
         command=row.arguments
         if row.arguments is not None
-        else FrozenList((row.name,)),
+        else FrozenList(row.name),
         paths=case_places(row.paths),
         reads=case_places(row.reads),
     )
@@ -383,7 +371,7 @@ def case_fields(row: RunnerCase) -> CommandCheckTable:
 
 def case_places(items: OrderedSequence[str]) -> FrozenList[Place] | None:
     parsed = places(items)
-    return FrozenList(parsed) if parsed is not None else None
+    return FrozenList.of(parsed) if parsed is not None else None
 
 
 def case_paths(
@@ -400,7 +388,7 @@ def case_paths(
         and (runner := place(program.removeprefix("./")))
         and runner not in paths
     ):
-        return FrozenList((*paths, runner))
+        return FrozenList(*paths, runner)
     return paths
 
 
@@ -409,17 +397,20 @@ def invocation(
     *,
     case: CommandCheck,
 ) -> CommandCheck:
-    return replace(
+    return amend(
         shared,
-        name=f"{shared.name}.{case.name}",
-        command=shared.command + case.command,
-        paths=case_paths(shared, case=case),
-        reads=shared.reads + case.reads,
+        to(
+            CommandCheck,
+            name=f"{shared.name}.{case.name}",
+            command=shared.command + case.command,
+            paths=case_paths(shared, case=case),
+            reads=shared.reads + case.reads,
+        ),
     )
 
 
 def rejected(problem: str) -> CommandChecks:
-    return CommandChecks(entries=FrozenList(), problems=FrozenList((problem,)))
+    return CommandChecks(entries=FrozenList(), problems=FrozenList(problem))
 
 
 def expanded(
@@ -429,9 +420,7 @@ def expanded(
 ) -> CommandChecks:
     path = shared.manifest
     if path is None:
-        return CommandChecks(
-            entries=FrozenList((shared,)), problems=FrozenList()
-        )
+        return CommandChecks(entries=FrozenList(shared), problems=FrozenList())
     match manifests.get(path):
         case Ok(CaseManifest(case=[_, *_] as rows)):
             pass
@@ -448,13 +437,13 @@ def expanded(
                 f"{path}: case manifest unavailable; fix: name a tracked file in the part"
             )
     cases = checked_entries(
-        FrozenList(case_fields(row) for row in rows),
+        FrozenList.of(case_fields(row) for row in rows),
         source=path,
         language="case",
         packages=None,
     )
     return CommandChecks(
-        entries=FrozenList(
+        entries=FrozenList.of(
             invocation(shared, case=case) for case in cases.entries
         ),
         problems=cases.problems,
@@ -468,12 +457,12 @@ def checked_entries(
     language: str,
     packages: OrderedSet[str] | None,
 ) -> CommandChecks:
-    names = FrozenList(str(fields.name) for fields in entries)
+    names = FrozenList.of(str(fields.name) for fields in entries)
     kind = "check" if source == CHECKS_TOML else "case"
-    checked = FrozenList(
+    checked = FrozenList.of(
         (
             fields,
-            FrozenList((
+            FrozenList(
                 *command_check_problems(
                     where := f"{source}: {kind} {index + 1}",
                     fields=fields,
@@ -481,17 +470,19 @@ def checked_entries(
                     packages=packages,
                 ),
                 *repeats(where, fields=fields, earlier=names[:index]),
-            )),
+            ),
         )
         for index, fields in enumerate(entries)
     )
     return CommandChecks(
-        entries=FrozenList(
+        entries=FrozenList.of(
             parse_command_check(fields)
             for fields, found in checked
             if not found
         ),
-        problems=FrozenList(chain.from_iterable(found for _, found in checked)),
+        problems=FrozenList.of(
+            chain.from_iterable(found for _, found in checked)
+        ),
     )
 
 
@@ -507,40 +498,42 @@ def load(
             problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
             return CommandChecks(
                 entries=FrozenList(),
-                problems=FrozenList((problem,)),
+                problems=FrozenList(problem),
             )
         case Ok(data):
             pass
         case None:
             data = ChecksFile()
-    available = FrozenOrderedSet(packages) if packages is not None else None
+    available = FrozenOrderedSet.of(packages) if packages is not None else None
     tables = data.tables
-    problems = FrozenList(
+    problems = FrozenList.of(
         f"{CHECKS_TOML}: unknown table `{key}`; fix: remove it, or make it a {CHECK_TABLE}"
         for key in tables
         if key not in TABLES
-    ) + FrozenList(
+    ) + FrozenList.of(
         (PART_E2E,) if "e2e" in tables and "part" not in tables else (),
     )
-    entries = FrozenList(entry or CommandCheckTable() for entry in data.checks)
+    entries = FrozenList.of(
+        entry or CommandCheckTable() for entry in data.checks
+    )
     checked = checked_entries(
         entries,
         source=CHECKS_TOML,
         language=language,
         packages=available,
     )
-    groups = FrozenList(
+    groups = FrozenList.of(
         expanded(check, manifests=manifests) for check in checked.entries
     )
     return CommandChecks(
-        entries=FrozenList(
+        entries=FrozenList.of(
             chain.from_iterable(group.entries for group in groups)
         ),
-        problems=FrozenList((
+        problems=FrozenList(
             *problems,
             *checked.problems,
             *chain.from_iterable(group.problems for group in groups),
-        )),
+        ),
     )
 
 
@@ -562,7 +555,7 @@ def command_verdict(
             pass
         case _:
             return explained(verdict_of(status), log=log)
-    findings = FrozenList(
+    findings = FrozenList.of(
         Finding(
             rule=check.name,
             message=row.removeprefix(DIFFERENCE).strip()
@@ -630,4 +623,4 @@ def nameable(
     *,
     scope: CommandCheckScope,
 ) -> FrozenList[str] | None:
-    return FrozenList(packages) if isinstance(scope, NamedPackages) else None
+    return FrozenList.of(packages) if isinstance(scope, NamedPackages) else None

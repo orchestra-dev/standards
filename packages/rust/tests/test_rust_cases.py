@@ -5,6 +5,7 @@ lazy from pathlib import Path
 import checks.runtime.git
 import pytest
 from checks.base.values import Failed, Skipped
+from checks.plan.declaration import Context
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
@@ -14,7 +15,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 
 
 @final
@@ -55,7 +56,7 @@ CASES: Final = FrozenOrderedDict.of({
             PASSING_SOURCE: "pub(crate) const fn seen(seq: u64) -> u64 {\n    seq\n}\n",
             FAILING_SOURCE: "pub const fn seen(seq: u64) -> u64 {\n    seq\n}\n",
         }),
-        findings=FrozenList(("src/fail.rs:1: unreachable_pub",)),
+        findings=FrozenList("src/fail.rs:1: unreachable_pub"),
     ),
     "shadow": Case(
         files=FrozenOrderedDict.of({
@@ -74,7 +75,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "    first + size\n}\n"
             ),
         }),
-        findings=FrozenList(("src/fail.rs:4: clippy::shadow_unrelated",)),
+        findings=FrozenList("src/fail.rs:4: clippy::shadow_unrelated"),
     ),
     "catch-all": Case(
         files=FrozenOrderedDict.of({
@@ -100,9 +101,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "    }\n}\n"
             ),
         }),
-        findings=FrozenList((
-            "src/fail.rs:6: clippy::wildcard_enum_match_arm",
-        )),
+        findings=FrozenList("src/fail.rs:6: clippy::wildcard_enum_match_arm"),
     ),
     "discard": Case(
         files=FrozenOrderedDict.of({
@@ -118,10 +117,10 @@ CASES: Final = FrozenOrderedDict.of({
                 '    writeln!(text, "done").ok();\n}\n'
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:4: clippy::unused_result_ok",
             "src/fail.rs:4: unused_results",
-        )),
+        ),
     ),
     "choose": Case(
         files=FrozenOrderedDict.of({
@@ -150,10 +149,10 @@ CASES: Final = FrozenOrderedDict.of({
                 "    ]\n}\n"
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:3: clippy::disallowed_methods",
             "src/fail.rs:4: clippy::disallowed_methods",
-        )),
+        ),
     ),
     "for": Case(
         files=FrozenOrderedDict.of({
@@ -178,11 +177,11 @@ CASES: Final = FrozenOrderedDict.of({
                 '    sizes.iter().try_for_each(|size| write!(out, "{size}"))\n}\n'
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:4: clippy::disallowed_methods",
             "src/fail.rs:4: clippy::needless_for_each",
             "src/fail.rs:8: clippy::disallowed_methods",
-        )),
+        ),
     ),
     "split-at": Case(
         files=FrozenOrderedDict.of({
@@ -203,11 +202,11 @@ CASES: Final = FrozenOrderedDict.of({
                 "    bytes.split_at_mut(2).0\n}\n"
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:2: clippy::disallowed_methods",
             "src/fail.rs:6: clippy::disallowed_methods",
             "src/fail.rs:10: clippy::disallowed_methods",
-        )),
+        ),
     ),
     "readers": Case(
         files=FrozenOrderedDict.of({
@@ -226,10 +225,10 @@ CASES: Final = FrozenOrderedDict.of({
                 "    header.get_u16_le()\n}\n"
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:1: clippy::disallowed_types",
             "src/fail.rs:9: clippy::disallowed_methods",
-        )),
+        ),
         dependencies='bytes = "1"\n',
     ),
     "interior": Case(
@@ -247,14 +246,14 @@ CASES: Final = FrozenOrderedDict.of({
                 "}\n"
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:2: clippy::disallowed_types",
             "src/fail.rs:3: clippy::disallowed_types",
             "src/fail.rs:4: clippy::disallowed_types",
             "src/fail.rs:5: clippy::disallowed_types",
             "src/fail.rs:6: clippy::disallowed_types",
             "src/fail.rs:7: clippy::disallowed_types",
-        )),
+        ),
         dependencies=(
             'parking_lot = "0.12"\n'
             'tokio = { version = "1", default-features = false, features = ["sync"] }\n'
@@ -277,10 +276,10 @@ CASES: Final = FrozenOrderedDict.of({
                 "    out.flush()\n}\n"
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:1: clippy::wildcard_imports",
             "src/fail.rs:2: clippy::wildcard_imports",
-        )),
+        ),
     ),
     "depth": Case(
         files=FrozenOrderedDict.of({
@@ -306,7 +305,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "    0\n}\n"
             ),
         }),
-        findings=FrozenList(("src/fail.rs:4: clippy::excessive_nesting",)),
+        findings=FrozenList("src/fail.rs:4: clippy::excessive_nesting"),
     ),
     "params": Case(
         files=FrozenOrderedDict.of({
@@ -323,7 +322,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "        .into_iter()\n        .map(u32::from)\n        .sum()\n}\n"
             ),
         }),
-        findings=FrozenList(("src/fail.rs:1: clippy::too_many_arguments",)),
+        findings=FrozenList("src/fail.rs:1: clippy::too_many_arguments"),
     ),
     "bool": Case(
         files=FrozenOrderedDict.of({
@@ -340,10 +339,10 @@ CASES: Final = FrozenOrderedDict.of({
                 "    if verbose { 2 } else { 1 }\n}\n"
             ),
         }),
-        findings=FrozenList((
+        findings=FrozenList(
             "src/fail.rs:1: clippy::struct_excessive_bools",
             "src/fail.rs:5: clippy::fn_params_excessive_bools",
-        )),
+        ),
     ),
 })
 
@@ -403,20 +402,21 @@ def crate_findings(
     verdict = checked(
         "rust",
         check="lint",
-        given=replace(given, environment=environment),
+        given=amend(given, to(Context, environment=environment)),
     )
     reason = (
         verdict.status.reason
         if isinstance(verdict.status, Failed | Skipped)
         else None
     )
-    diagnosed = FrozenOrderedSet(
+    diagnosed = FrozenOrderedSet.of(
         root_name(found.path.as_posix())
         for found in verdict.findings
         if found.path is not None
     )
     unreached = sorted(
-        FrozenOrderedSet(root_name(name) for name in verdict.unrun) - diagnosed
+        FrozenOrderedSet.of(root_name(name) for name in verdict.unrun)
+        - diagnosed
     )
     if reason is not None or unreached:
         detail = reason.text if reason is not None else ", ".join(unreached)
@@ -424,7 +424,7 @@ def crate_findings(
             f"Clippy did not verify all cases: {detail}\nSee {given.logs / 'lint.log'}",
             pytrace=False,
         )
-    return FrozenList(
+    return FrozenList.of(
         f"{found.path}:{found.line}: {found.rule}" for found in verdict.findings
     )
 
@@ -432,7 +432,7 @@ def crate_findings(
 def test_every_finding_belongs_to_a_case(
     crate_findings: OrderedSequence[str],
 ) -> None:
-    cases = FrozenList(f"{name}/src/" for name in CASES)
+    cases = FrozenList.of(f"{name}/src/" for name in CASES)
     assert [
         finding for finding in crate_findings if not finding.startswith(cases)
     ] == []

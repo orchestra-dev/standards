@@ -105,7 +105,7 @@ def composition(function: FunctionDef, *, kinds: SymbolKinds) -> str | None:
             pass
         case _:
             return None
-    names = FrozenList(
+    names = FrozenList.of(
         target.id
         for statement in function.body
         if isinstance(statement, Assign)
@@ -114,7 +114,7 @@ def composition(function: FunctionDef, *, kinds: SymbolKinds) -> str | None:
     )
     if previous in names or (names ^ duplicated(at_most=1)):
         return None
-    steps = FrozenList((
+    steps = FrozenList(
         forwarded(first, source=previous, kinds=kinds, function=function),
         *(
             forwarded(
@@ -125,7 +125,7 @@ def composition(function: FunctionDef, *, kinds: SymbolKinds) -> str | None:
             for target in prior.targets
             if isinstance(target, Name)
         ),
-    ))
+    )
     if len(steps) != len(function.body) or None in steps:
         return None
     return " >> ".join(filter(None, steps))

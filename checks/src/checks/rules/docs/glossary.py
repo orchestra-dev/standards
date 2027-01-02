@@ -38,9 +38,9 @@ lazy from checks.base.values import Outcome
 AVOID: Final = re.compile(r"^_Avoid_:[ \t]*(.*)$")
 TERM: Final = re.compile(r"^\*\*(.+?)\*\*:\s*")
 QUALIFIER: Final = re.compile(r"^(?:as|which)\s", IGNORECASE)
-SVG_LABELS: Final = FrozenOrderedSet(("text", "title", "desc", "foreignObject"))
-SVG_POSITIONS: Final = FrozenOrderedSet(("x", "y", "dx", "dy"))
-UNSEEN: Final = FrozenOrderedSet(("style", "script"))
+SVG_LABELS: Final = FrozenOrderedSet("text", "title", "desc", "foreignObject")
+SVG_POSITIONS: Final = FrozenOrderedSet("x", "y", "dx", "dy")
+UNSEEN: Final = FrozenOrderedSet("style", "script")
 UNSEEN_HTML: Final = re.compile(
     rf"<(/?)(?:{'|'.join(UNSEEN)})(?![\w-])",
     IGNORECASE,
@@ -85,7 +85,7 @@ def extended(span: tuple[int, int], part: tuple[int, int]) -> tuple[int, int]:
 def label_at(parts: OrderedSequence[tuple[int, str]]) -> Label:
     return Label(
         text="".join(content for _, content in parts),
-        lines=FrozenList(
+        lines=FrozenList.of(
             accumulate(
                 ((len(content), line) for line, content in parts),
                 extended,
@@ -120,28 +120,27 @@ def is_read(path: PurePosixPath, *, scope: Scope) -> bool:
 def governed(
     scope: Scope,
 ) -> OrderedMapping[PurePosixPath, FrozenList[PurePosixPath]]:
-    pairs = FrozenList(
+    pairs = FrozenList.of(
         (path, glossary)
         for path in scope.files
         if is_read(path, scope=scope)
         and (glossary := glossary_path(path.parent, files=scope.files))
         is not None
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             glossary,
-            FrozenList(path for path, owner in pairs if owner == glossary),
+            FrozenList.of(path for path, owner in pairs if owner == glossary),
         )
-        for glossary in FrozenOrderedSet(glossary for _, glossary in pairs)
+        for glossary in FrozenOrderedSet.of(glossary for _, glossary in pairs)
     )
 
 
 def documents(scope: Scope) -> OrderedSet[PurePosixPath]:
     groups = governed(scope)
-    return FrozenOrderedSet((
-        *groups,
-        *(path for paths in groups.values() for path in paths),
-    ))
+    return FrozenOrderedSet(
+        *groups, *(path for paths in groups.values() for path in paths)
+    )
 
 
 def glossary_lines(
@@ -174,7 +173,7 @@ def avoided(preferred: str | None, *, avoid: str) -> Iterator[Term]:
     if preferred is not None:
         yield Term(
             preferred=preferred,
-            avoided=FrozenList(
+            avoided=FrozenList.of(
                 whole_phrase(item.strip("`"))
                 for item in takewhile(
                     unqualified,
@@ -237,14 +236,14 @@ def unseen_slash(previous: str, token: Token) -> str:
 def markdown_parts(inline: Token, *, start: int) -> Iterator[tuple[int, str]]:
     children = inline.children or ()
     slashes = accumulate(children, unseen_slash, initial=CLOSING)
-    hidden = FrozenOrderedSet((
+    hidden = FrozenOrderedSet(
         *(
             index + 1
             for index, token in enumerate(children)
             if token.type == "link_open" and token.markup == AUTOLINK
         ),
         *(index for index, slash in enumerate(slashes) if slash != CLOSING),
-    ))
+    )
     return (
         (
             start
@@ -261,7 +260,7 @@ def html_label(block: Token) -> Label:
     start, _ = block.map or FrozenList[int]()
     [inline] = markdown().parseInline(block.content)
     parts = markdown_parts(inline, start=start + 1)
-    return label_at(FrozenList(parts))
+    return label_at(FrozenList.of(parts))
 
 
 class MarkdownRole(Enum):
@@ -280,13 +279,13 @@ def markdown_labels(
         if token.type != "inline":
             continue
         start, _ = token.map or FrozenList[int]()
-        excluded = FrozenOrderedSet(
+        excluded = FrozenOrderedSet.of(
             number
             for number, line in enumerate(token.content.splitlines(), start + 1)
             if role is MarkdownRole.GLOSSARY and AVOID.fullmatch(line.strip())
         )
         yield label_at(
-            FrozenList(
+            FrozenList.of(
                 (line, "\x00" if line in excluded else content)
                 for line, content in markdown_parts(token, start=start + 1)
             ),
@@ -344,7 +343,7 @@ def svg_labels(source: str) -> FrozenList[Label]:
             target.at_line(number)
             parser.feed(chunk)
             parser.flush()
-    return FrozenList(target.labels)
+    return FrozenList.of(target.labels)
 
 
 def whole_phrase(phrase: str) -> Pattern[str]:
@@ -381,7 +380,7 @@ def findings(
     glossary: OrderedSequence[Term],
     protections: OrderedSequence[Pattern[str]],
 ) -> Iterator[str]:
-    preferred = FrozenList(
+    preferred = FrozenList.of(
         match.span()
         for pattern in protections
         for match in pattern.finditer(label.text)
@@ -454,10 +453,10 @@ def glossary_findings(
     project: PurePosixPath,
 ) -> Iterator[str]:
     tokens = tokens_at(texts, path=name)
-    declared = FrozenList(terms(tokens))
+    declared = FrozenList.of(terms(tokens))
     if not any(term.avoided for term in declared):
         return
-    protections = FrozenList(
+    protections = FrozenList.of(
         whole_phrase(term.preferred) for term in declared if not term.avoided
     )
     for path in paths:
@@ -473,7 +472,7 @@ def glossary_findings(
 def run(scope: Scope, *, texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
     project = scope.prefix
     return summarized(
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             finding
             for name, paths in governed(scope).items()
             for finding in glossary_findings(

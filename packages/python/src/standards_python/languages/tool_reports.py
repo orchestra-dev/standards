@@ -10,7 +10,7 @@ from std.schema import Malformed
 
 from standards_python.rules.tool_output import RuffViolation, reported_path
 
-REPORTED: Final = FrozenOrderedSet(("error", "warning"))
+REPORTED: Final = FrozenOrderedSet("error", "warning")
 
 
 class Location(TypedDict, extra_items=JsonValue):
@@ -70,7 +70,7 @@ def ruff_violations(
         return (ruff_violation(root, found=item) for item in items)
 
     found = yield from Json(FrozenList[RuffFinding]).parse(report)
-    return FrozenList[RuffViolation](violations(found))
+    return FrozenList.of(violations(found))
 
 
 def ruff_scanned(listing: str, *, root: Path) -> Iterator[PurePosixPath]:
@@ -107,4 +107,4 @@ def type_findings(
         )
 
     found = yield from Json(TypeReport).parse(report)
-    return FrozenList[Finding](findings(found))
+    return FrozenList.of(findings(found))

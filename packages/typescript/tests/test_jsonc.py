@@ -29,7 +29,7 @@ def test_jsonc_keeps_non_json_number_literals_inside_strings() -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "[,]",
         "[1,,]",
         "[1/* unfinished]",
@@ -37,7 +37,7 @@ def test_jsonc_keeps_non_json_number_literals_inside_strings() -> None:
         "[false,]",
         "[/* limit */ NaN,]",
         "[-Infinity,]",
-    )),
+    ),
 )
 def test_invalid_jsonc_or_wrong_value_type_fails(source: str) -> None:
     found = Json(list[int]).parse(json_source(source))

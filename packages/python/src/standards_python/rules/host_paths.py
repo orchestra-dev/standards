@@ -25,27 +25,18 @@ GUIDE: Final = Guided(
     topic=Topic.TYPES,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({HOST_FILESYSTEM_PATH: GUIDE})
-PURE: Final = FrozenOrderedSet((
-    "pathlib.PurePath",
-    "pathlib.PurePosixPath",
-    "pathlib.PureWindowsPath",
-))
-OPEN: Final = FrozenOrderedSet(("builtins.open", "io.open", "_io.open"))
+PURE: Final = FrozenOrderedSet(
+    "pathlib.PurePath", "pathlib.PurePosixPath", "pathlib.PureWindowsPath"
+)
+OPEN: Final = FrozenOrderedSet("builtins.open", "io.open", "_io.open")
 PATH_MODULES: Final = ("genericpath", "os.path", "posixpath", "ntpath")
-TARGET_METHODS: Final = FrozenOrderedSet((
-    "rename",
-    "replace",
-    "samefile",
-    "hardlink_to",
-))
-DERIVED_NAMES: Final = FrozenOrderedSet((
-    "joinpath",
-    "relative_to",
-    "with_name",
-    "with_stem",
-    "with_suffix",
-))
-PAIR: Final = FrozenOrderedSet((
+TARGET_METHODS: Final = FrozenOrderedSet(
+    "rename", "replace", "samefile", "hardlink_to"
+)
+DERIVED_NAMES: Final = FrozenOrderedSet(
+    "joinpath", "relative_to", "with_name", "with_stem", "with_suffix"
+)
+PAIR: Final = FrozenOrderedSet(
     *(f"{module}.samefile" for module in PATH_MODULES),
     "os.link",
     "os.rename",
@@ -55,11 +46,11 @@ PAIR: Final = FrozenOrderedSet((
     "shutil.copyfile",
     "shutil.copytree",
     "shutil.move",
-))
+)
 FILES: Final = (
     OPEN
     | PAIR
-    | FrozenOrderedSet((
+    | FrozenOrderedSet(
         "os.access",
         "os.chdir",
         "os.chmod",
@@ -81,7 +72,7 @@ FILES: Final = (
         "std.files.renamed",
         FILE_LINES,
         *(f"{module}.{name}" for module in PATH_MODULES for name in OS_PATH),
-    ))
+    )
 )
 
 
@@ -166,17 +157,17 @@ def file_arguments(
             yield argument.value
 
 
-FILE_STEPS: Final = FrozenOrderedSet((
+FILE_STEPS: Final = FrozenOrderedSet(
     "std.files.read",
     "std.files.exclusive",
     "std.files.shared",
     "std.files.with_suffix",
-))
-PATH_STEPS: Final = std_api.METADATA | FrozenOrderedSet((
+)
+PATH_STEPS: Final = std_api.METADATA | FrozenOrderedSet(
     "std.files.ensured_directory",
     "std.files.resolved_path",
     "std.files.unlinked",
-))
+)
 WRITER: Final = "std.files.write"
 NO_SYMBOLS: Final = FrozenOrderedSet[SymbolFact]()
 
@@ -205,7 +196,7 @@ def file_step(
                 value,
                 kinds=kinds,
                 module=fact.module,
-                seen=seen | FrozenOrderedSet((fact,)),
+                seen=seen | FrozenOrderedSet(fact),
             )
         case _:
             return ""

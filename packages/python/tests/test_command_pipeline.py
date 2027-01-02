@@ -18,22 +18,22 @@ def since(base):
 
 def history(resolve):
 """
-CHAIN: Final = """    base = invoke(resolve) > enter
+CHAIN: Final = """    base = resolve >> invoke > enter
     if isinstance(base, Refused):
         return base
-    return invoke(since(base.value)) > enter
+    return since(base.value) >> invoke > enter
 """
 
 
 def messages(source: str) -> OrderedSequence[str]:
     tree = parse(source)
     kinds = indexed(tree, PurePosixPath("history.py"), root=Path.cwd())
-    return FrozenList(item.message for item in findings(tree, kinds=kinds))
+    return FrozenList.of(item.message for item in findings(tree, kinds=kinds))
 
 
 def test_the_remedy_names_the_builder_and_the_resolved_aliases() -> None:
     [message] = messages(HEADER + CHAIN)
-    assert "invoke(resolve) >> since >> invoke > enter" in message
+    assert "resolve >> invoke >> since >> invoke > enter" in message
     qualified = "from std import command as tools, runtime, result\n"
     source = (
         CHAIN
@@ -43,26 +43,27 @@ def test_the_remedy_names_the_builder_and_the_resolved_aliases() -> None:
     )
     [second] = messages(qualified + HEADER + source)
     assert (
-        "tools.command(resolve) >> since >> tools.command > runtime.run"
+        "resolve >> tools.command >> since >> tools.command > runtime.run"
         in second
     )
 
 
 def test_a_call_form_can_forward_the_unchanged_error() -> None:
     source = CHAIN.replace(
-        "invoke(resolve) > enter", "enter(invoke(resolve))"
+        "resolve >> invoke > enter", "enter(resolve >> invoke)"
     ).replace(
-        "invoke(since(base.value)) > enter", "enter(invoke(since(base.value)))"
+        "since(base.value) >> invoke > enter",
+        "enter(since(base.value) >> invoke)",
     )
     [message] = messages(HEADER + source)
-    assert "invoke(resolve) >> since >> invoke > enter" in message
+    assert "resolve >> invoke >> since >> invoke > enter" in message
 
 
 @pytest.mark.parametrize(
     ("old", "new"),
-    FrozenList((
-        ("invoke(resolve)", "executed(resolve)"),
-        ("invoke(since", "executed(since"),
+    FrozenList(
+        ("resolve >> invoke", "resolve >> executed"),
+        ("since(base.value) >> invoke", "since(base.value) >> executed"),
         ("return base", "return recovered(base)"),
         ("return base", "return other"),
         ("return base", "close()\n        return base"),
@@ -73,11 +74,11 @@ def test_a_call_form_can_forward_the_unchanged_error() -> None:
         ("since(base.value)", "next_args"),
         ("since(base.value)", "base.prepare(base.value)"),
         ("since(base.value)", "builder()(base.value)"),
-        ("since(base.value)", "since(base.value), cwd=root"),
-        ("invoke(resolve) > enter", "enter(invoke(resolve), core_limit=1)"),
+        ("since(base.value)", "since(base.value, cwd=root)"),
+        ("resolve >> invoke > enter", "enter(resolve >> invoke, core_limit=1)"),
         (
-            "invoke(resolve) > enter",
-            "invoke(resolve) >> since >> invoke > enter",
+            "resolve >> invoke > enter",
+            "resolve >> invoke >> since >> invoke > enter",
         ),
         ("Refused):", "Other):"),
         ("history(resolve)", "history(resolve, enter)"),
@@ -86,7 +87,7 @@ def test_a_call_form_can_forward_the_unchanged_error() -> None:
         ("history(resolve)", "history(resolve, isinstance)"),
         ("std.command", "vendor.command"),
         ("std.runtime", "vendor.runtime"),
-    )),
+    ),
 )
 def test_recovery_cleanup_other_actions_and_shadowing_are_left_alone(
     old: str,
@@ -96,8 +97,8 @@ def test_recovery_cleanup_other_actions_and_shadowing_are_left_alone(
 
 
 def test_independent_checks_have_no_success_dependency() -> None:
-    body = """    first = invoke(resolve) > enter
-    second = invoke(other) > enter
+    body = """    first = resolve >> invoke > enter
+    second = other >> invoke > enter
     return first, second
 """
     assert not messages(HEADER + body)
@@ -105,12 +106,12 @@ def test_independent_checks_have_no_success_dependency() -> None:
 
 @pytest.mark.parametrize(
     "builder",
-    FrozenList((
+    FrozenList(
         'return ("git", "log")',
         'base = earlier\n    return ("git", base.stdout)',
         "yield base.stdout",
         "return lambda base: base.stdout",
-    )),
+    ),
 )
 def test_a_named_builder_must_use_the_input_it_receives(builder: str) -> None:
     assert not messages(

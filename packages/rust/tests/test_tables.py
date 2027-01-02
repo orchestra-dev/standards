@@ -65,7 +65,7 @@ impl Custom {
 """,
     )
     verdict = compiler_verdict(tmp_path)
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "threshold-order"
     ) == (16, 17, 18, 19, 33, 39)
     assert any(
@@ -75,7 +75,7 @@ impl Custom {
     check_review(
         tmp_path,
         rule="model-threshold-boundaries",
-        lines=FrozenList((12, 13, 14, 15, 32, 38)),
+        lines=FrozenList(12, 13, 14, 15, 32, 38),
     )
 
 
@@ -104,7 +104,7 @@ impl Rules {
 """,
     )
     check_review(
-        tmp_path, rule="model-single-winner", lines=FrozenList((8, 9, 10))
+        tmp_path, rule="model-single-winner", lines=FrozenList(8, 9, 10)
     )
 
 
@@ -141,4 +141,4 @@ fn array(out: &mut [u8], runs: [Run; 2]) {
 }
 """,
     )
-    check_review(tmp_path, rule="model-run-extent", lines=FrozenList((7, 24)))
+    check_review(tmp_path, rule="model-run-extent", lines=FrozenList(7, 24))

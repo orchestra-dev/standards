@@ -18,7 +18,7 @@ lazy from standards_rust.rules.clippy import ClippyBan
 lazy from standards_rust.rules.sources import SyntaxNode
 
 ASSERT_COMPARISON: Final = "assert-comparison"
-ASSERTIONS: Final = FrozenOrderedSet(("assert", "debug_assert"))
+ASSERTIONS: Final = FrozenOrderedSet("assert", "debug_assert")
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(ASSERT_COMPARISON): Guided(
         note=(
@@ -28,7 +28,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TESTS,
     ),
 })
-LOOSER: Final = FrozenOrderedSet(("&&", "||", "|", "..", "..=", "="))
+LOOSER: Final = FrozenOrderedSet("&&", "||", "|", "..", "..=", "=")
 
 
 def use_references(node: SyntaxNode, *, line: int) -> Iterator[tuple[int, str]]:
@@ -60,7 +60,7 @@ def type_issues(
     *,
     bans: Iterable[ClippyBan],
 ) -> Iterator[Issue]:
-    messages = FrozenOrderedDict(
+    messages = FrozenOrderedDict.of_pairs(
         (str(ban.path), explain_ban(ban))
         for ban in bans
         if str(ban.path).startswith((
@@ -77,7 +77,7 @@ def type_issues(
                 message=f"[{RECORD_FORMAT}] {message}",
                 rule=RECORD_FORMAT,
             )
-            for line, path in FrozenOrderedSet(type_references(syntax))
+            for line, path in FrozenOrderedSet.of(type_references(syntax))
             if (message := messages.get(path)) is not None
         )
 
@@ -88,8 +88,10 @@ def macro_name(node: SyntaxNode) -> str:
 
 
 def condition(arguments: SyntaxNode) -> FrozenList[str]:
-    tokens = FrozenList(node_text(child) for child in arguments.children)
-    return FrozenList(tokens[: tokens.index(",")]) if "," in tokens else tokens
+    tokens = FrozenList.of(node_text(child) for child in arguments.children)
+    return (
+        FrozenList.of(tokens[: tokens.index(",")]) if "," in tokens else tokens
+    )
 
 
 def in_constant(node: SyntaxNode | None) -> bool:

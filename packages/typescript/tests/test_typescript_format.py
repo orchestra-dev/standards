@@ -39,7 +39,7 @@ def tracked(
     *paths: PurePosixPath,
     mode: str = "100644",
 ) -> OrderedSequence[File]:
-    return FrozenList(File(path=path, blob=f"{mode} sha") for path in paths)
+    return FrozenList.of(File(path=path, blob=f"{mode} sha") for path in paths)
 
 
 FILES: Final = tracked(*map(PurePosixPath, PATHS))
@@ -48,41 +48,40 @@ FILES: Final = tracked(*map(PurePosixPath, PATHS))
 def workspaces(
     declared: Iterable[str],
 ) -> Result[PackageManifest, Malformed]:
-    return Ok(PackageManifest(workspaces=FrozenList(declared)))
+    return Ok(PackageManifest(workspaces=FrozenList.of(declared)))
 
 
 @pytest.mark.parametrize(
     "declared",
-    FrozenList((
-        FrozenList(("./packages/*/", "tools")),
-        FrozenList(("packages/a", "packages/b")),
-        FrozenList(("packages/*",)),
-    )),
+    FrozenList(
+        FrozenList("./packages/*/", "tools"),
+        FrozenList("packages/a", "packages/b"),
+        FrozenList("packages/*"),
+    ),
 )
 def test_the_members_are_the_manifests_the_workspaces_match(
     declared: Iterable[str],
 ) -> None:
-    assert member_manifests(FILES, manifest=workspaces(declared)) == FrozenList(
-        map(PurePosixPath, MEMBERS)
-    )
+    assert member_manifests(
+        FILES, manifest=workspaces(declared)
+    ) == FrozenList.of(map(PurePosixPath, MEMBERS))
 
 
 @pytest.mark.parametrize(
     "files",
-    FrozenList((
+    FrozenList(
         FILES[1:],
-        FrozenList((
-            *FILES,
-            *tracked(PurePosixPath("packages/a/link"), mode="120000"),
-        )),
-        FrozenList((*FILES, *tracked(PurePosixPath(".oxfmtrc.json")))),
-        FrozenList((*FILES, *tracked(PurePosixPath(".oxfmtrc.jsonc")))),
-        FrozenList((*FILES, *tracked(PurePosixPath("src/[id].ts")))),
-        FrozenList((*FILES, *tracked(PurePosixPath("src/a?.ts")))),
-        FrozenList((*FILES, *tracked(PurePosixPath("-rf.ts")))),
-        FrozenList((*FILES, *tracked(PurePosixPath("!a.ts")))),
-        FrozenList((*FILES, *tracked(PurePosixPath("src\\a.ts")))),
-    )),
+        FrozenList(
+            *FILES, *tracked(PurePosixPath("packages/a/link"), mode="120000")
+        ),
+        FrozenList(*FILES, *tracked(PurePosixPath(".oxfmtrc.json"))),
+        FrozenList(*FILES, *tracked(PurePosixPath(".oxfmtrc.jsonc"))),
+        FrozenList(*FILES, *tracked(PurePosixPath("src/[id].ts"))),
+        FrozenList(*FILES, *tracked(PurePosixPath("src/a?.ts"))),
+        FrozenList(*FILES, *tracked(PurePosixPath("-rf.ts"))),
+        FrozenList(*FILES, *tracked(PurePosixPath("!a.ts"))),
+        FrozenList(*FILES, *tracked(PurePosixPath("src\\a.ts"))),
+    ),
 )
 def test_files_formatting_cannot_name_safely_leave_no_members(
     files: OrderedSequence[File],
@@ -91,28 +90,27 @@ def test_files_formatting_cannot_name_safely_leave_no_members(
 
 
 def test_an_executable_file_keeps_the_members() -> None:
-    files = FrozenList((
-        *FILES,
-        *tracked(PurePosixPath("bin/run.ts"), mode="100755"),
-    ))
+    files = FrozenList(
+        *FILES, *tracked(PurePosixPath("bin/run.ts"), mode="100755")
+    )
     assert member_manifests(
         files, manifest=workspaces(["packages/*"])
-    ) == FrozenList(map(PurePosixPath, MEMBERS))
+    ) == FrozenList.of(map(PurePosixPath, MEMBERS))
 
 
 @pytest.mark.parametrize(
     "manifest",
-    FrozenList((
+    FrozenList(
         None,
         Err(Malformed(message="bad")),
         Ok(PackageManifest()),
         workspaces(FrozenList()),
-        workspaces(FrozenList(("packages/**",))),
-        workspaces(FrozenList(("packages/*", "packages/a*"))),
-        workspaces(FrozenList(("packages/*", "../shared"))),
-        workspaces(FrozenList(("packages/*", "packages/./a"))),
-        workspaces(FrozenList(("packages/*", "packages/{a,b}"))),
-    )),
+        workspaces(FrozenList("packages/**")),
+        workspaces(FrozenList("packages/*", "packages/a*")),
+        workspaces(FrozenList("packages/*", "../shared")),
+        workspaces(FrozenList("packages/*", "packages/./a")),
+        workspaces(FrozenList("packages/*", "packages/{a,b}")),
+    ),
 )
 def test_workspaces_formatting_cannot_follow_leave_no_members(
     manifest: Result[PackageManifest, Malformed] | None,
@@ -122,7 +120,7 @@ def test_workspaces_formatting_cannot_follow_leave_no_members(
 
 @pytest.mark.parametrize(
     "pattern",
-    FrozenList(("packages/*", "@scope/a-b_c.d", "*", "packages/a")),
+    FrozenList("packages/*", "@scope/a-b_c.d", "*", "packages/a"),
 )
 def test_a_pattern_of_literal_or_wildcard_parts_is_supported(
     pattern: str,
@@ -132,13 +130,9 @@ def test_a_pattern_of_literal_or_wildcard_parts_is_supported(
 
 @pytest.mark.parametrize(
     "pattern",
-    FrozenList((
-        "packages/.",
-        "../packages",
-        "packages/a*",
-        "packages/**",
-        "packages//a",
-    )),
+    FrozenList(
+        "packages/.", "../packages", "packages/a*", "packages/**", "packages//a"
+    ),
 )
 def test_a_pattern_with_any_other_part_is_unsupported(pattern: str) -> None:
     assert not pattern_supported(pattern)
@@ -146,7 +140,7 @@ def test_a_pattern_with_any_other_part_is_unsupported(pattern: str) -> None:
 
 NAMED: Final = FrozenOrderedDict.of({
     "package.json": dumps(
-        FrozenOrderedDict.of({"workspaces": FrozenList(("packages/*",))}),
+        FrozenOrderedDict.of({"workspaces": FrozenList("packages/*")}),
         default=dict,
     ),
     "packages/a/package.json": '{"name": "a"}',
@@ -163,7 +157,7 @@ def test_each_uniquely_named_member_is_a_format_scope() -> None:
 
 @pytest.mark.parametrize(
     "member",
-    FrozenList(("{}", '{"name": ""}', '{"name": "a"}', "[")),
+    FrozenList("{}", '{"name": ""}', '{"name": "a"}', "["),
 )
 def test_members_without_unique_names_leave_no_scopes(member: str) -> None:
     texts = FrozenOrderedDict.of({**NAMED, "packages/b/package.json": member})
@@ -177,12 +171,12 @@ def test_a_member_missing_its_manifest_leaves_no_scopes() -> None:
     assert scopes(FILES, manifests=manifests(texts)) == ()
 
 
-@pytest.mark.parametrize("member", FrozenList((".config", "node_modules")))
+@pytest.mark.parametrize("member", FrozenList(".config", "node_modules"))
 def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
     path = f"{member}/package.json"
     texts: OrderedMapping[str, str] = FrozenOrderedDict.of({
         "package.json": dumps(
-            FrozenOrderedDict.of({"workspaces": FrozenList(("*",))}),
+            FrozenOrderedDict.of({"workspaces": FrozenList("*")}),
             default=dict,
         ),
         path: '{"name": "hidden"}',
@@ -213,7 +207,7 @@ def test_a_path_is_owned_by_its_deepest_scope() -> None:
 
 WORKSPACE: Final = FrozenOrderedDict.of({
     "package.json": dumps(
-        FrozenOrderedDict.of({"workspaces": FrozenList(("packages/*",))}),
+        FrozenOrderedDict.of({"workspaces": FrozenList("packages/*")}),
         default=dict,
     ),
     "packages/a/package.json": '{"name":"a"}',
@@ -226,7 +220,7 @@ def test_workspace_format_scopes_the_root_and_each_member() -> None:
     root = tracked(PurePosixPath("tools/build.ts"))
     member = tracked(PurePosixPath("packages/a/src/x.ts"))
     formatting = workspace_format(
-        FrozenList((*common, *root, *member)),
+        FrozenList(*common, *root, *member),
         manifests=manifests(WORKSPACE),
     )
     assert formatting.owners == FrozenOrderedDict.of({
@@ -240,7 +234,7 @@ def test_workspace_format_leaves_out_a_project_scope_without_scripts() -> None:
     common = tracked(*map(PurePosixPath, WORKSPACE))
     member = tracked(PurePosixPath("packages/a/src/x.ts"))
     formatting = workspace_format(
-        FrozenList((*common, *member)),
+        FrozenList(*common, *member),
         manifests=manifests(WORKSPACE),
     )
     assert formatting.scopes == ("packages/a", "packages/b")

@@ -19,14 +19,14 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Scope, Steps, Tracer, TracerPort, do
-from std.record import record, replace
+from std.record import amend, record, to
 from std.schema import Malformed
 
 from standards_rust.languages.resolved import (
     AnalysisMode,
     analysed,
 )
-from standards_rust.rules.resolved import Diagnostic, Report, findings
+from standards_rust.rules.resolved import Diagnostic, Report, Site, findings
 
 
 @final
@@ -69,8 +69,8 @@ def prepared(
 
 def relative(diagnostic: Diagnostic, *, root: PurePosixPath) -> Diagnostic:
     site = diagnostic.site
-    local = replace(site, path=site.path.relative_to(root))
-    return replace(diagnostic, site=local)
+    local = amend(site, to(Site, path=site.path.relative_to(root)))
+    return amend(diagnostic, to(Diagnostic, site=local))
 
 
 def summary(
@@ -84,8 +84,8 @@ def summary(
     return Summary(
         jobs=context.jobs,
         reports=len(reports),
-        rules=FrozenList(selected),
-        findings=FrozenList(
+        rules=FrozenList.of(selected),
+        findings=FrozenList.of(
             relative(row, root=root) for row in rows if row.rule in selected
         ),
     )

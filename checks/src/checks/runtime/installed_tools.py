@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 import std.result
 from std.codec import Json, JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -88,7 +88,7 @@ def python_versions(
     text: str,
 ) -> std.result.Steps[FrozenOrderedDict[str, str], Malformed]:
     lock = yield from Toml(PythonLock).parse(text)
-    return FrozenOrderedDict[str, str](python_lock_versions(lock))
+    return FrozenOrderedDict.of_pairs(python_lock_versions(lock))
 
 
 def python_lock_versions(
@@ -107,7 +107,7 @@ def npm_versions(
     text: str,
 ) -> std.result.Steps[FrozenOrderedDict[str, str], Malformed]:
     lock = yield from Json(NpmLock).parse(text)
-    return FrozenOrderedDict[str, str](npm_lock_versions(lock))
+    return FrozenOrderedDict.of_pairs(npm_lock_versions(lock))
 
 
 def npm_lock_versions(lock: NpmLock) -> Iterator[tuple[str, str]]:
@@ -152,11 +152,11 @@ def decoded_versions(
                 )
             )
     engines = manifest.get("engines")
-    versions = FrozenOrderedDict[str, str]((
+    versions = FrozenOrderedDict[str, str](
         ("UV", uv.removeprefix("==")),
         ("NODE", engines.get("node", "")),
         ("PYTHON", python),
-    ))
+    )
     invalid = next(
         (
             name
@@ -216,7 +216,7 @@ def pins_from(
         runtime
         | python
         | npm
-        | FrozenOrderedDict(
+        | FrozenOrderedDict.of_pairs(
             (name, tool.get("version")) for name, tool in tools.items()
         )
     )
@@ -236,12 +236,12 @@ def decode_pins(
                 )
             )
         case Ok(pins):
-            installs = FrozenOrderedDict(
+            installs = FrozenOrderedDict.of_pairs(
                 (name, tool.get("install"))
                 for name, tool in tools.items()
                 if is_pin(name)
             )
-            return Ok(replace(pins, installs=installs))
+            return Ok(amend(pins, to(Pins, installs=installs)))
         case _:
             assert_never(parsed)
 
@@ -262,18 +262,18 @@ def read_pins(home: Path) -> Result[Pins, Malformed]:
             assert_never(found)
 
 
-RUNTIME: Final = FrozenList((
+RUNTIME: Final = FrozenList(
     Tool(
         pin="UV",
-        version=FrozenList(("uv", "--version")),
+        version=FrozenList("uv", "--version"),
         install="uv self update {}",
     ),
     Tool(
         pin="PYTHON",
-        version=FrozenList(("uv", "run", "--no-project", "-q", "python", "-V")),
+        version=FrozenList("uv", "run", "--no-project", "-q", "python", "-V"),
         install="uv python install {}",
     ),
-))
+)
 
 
 def packaged_pins() -> Path:
@@ -293,7 +293,7 @@ def standards() -> Path:
 def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
     work = shell.tools.run(
         Invocation(
-            argv=FrozenList(argv),
+            argv=FrozenList.of(argv),
             cwd=shell.folder.as_posix(),
             env=shell.environment,
         ),

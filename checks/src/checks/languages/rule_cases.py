@@ -12,7 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Steps, do
 from std.schema import Malformed
 
@@ -24,7 +24,7 @@ from checks.languages.rule_files import rule_guide
 from checks.languages.tools import NO_UVX, ast_grep_cli
 from checks.plan.declaration import Check, Launches, Whole
 from checks.plan.skills import Unguided, unguided_line
-from checks.plan.units import WHOLE, config_names
+from checks.plan.units import WHOLE, Units, config_names
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.process import appended, kept
 from checks.runtime.runner import log_of
@@ -42,7 +42,7 @@ def ruled_files(context: Context) -> Steps[ast_grep.Rules, Malformed]:
             taken = returned.value
     scope = yield from scoped(context, taken=taken)
     return ast_grep.rules(
-        FrozenList(
+        FrozenList.of(
             entry.path.relative_to(taken.prefix)
             for entry in owned(scope, entries=taken.worktree)
             if entry.path.is_relative_to(taken.prefix)
@@ -82,7 +82,7 @@ def unguided_rules(
     *,
     selected: Iterable[PurePosixPath],
 ) -> OrderedMapping[PurePosixPath, Unguided]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (rule, guide)
         for rule in selected
         if (guide := rule_guide(context.project / rule)) is not None
@@ -100,13 +100,15 @@ def cased(
             return undecoded(context, check=RULE_CASES, error=error)
         case loaded:
             configs = loaded.value.configs
-    chosen = FrozenList(map(PurePosixPath, selected))
-    grouped = FrozenOrderedDict(
+    chosen = FrozenList.of(map(PurePosixPath, selected))
+    grouped = FrozenOrderedDict.of_pairs(
         (
             config,
-            FrozenList(rule for rule in chosen if configs.get(rule) == config),
+            FrozenList.of(
+                rule for rule in chosen if configs.get(rule) == config
+            ),
         )
-        for config in FrozenOrderedSet(configs.get(rule) for rule in chosen)
+        for config in FrozenOrderedSet.of(configs.get(rule) for rule in chosen)
         if config is not None
     )
     decisions = std.effect.collected(
@@ -122,21 +124,21 @@ def cased(
         case configs_found:
             pass
     unguided = unguided_rules(context, selected=chosen)
-    lines = FrozenList(
+    lines = FrozenList.of(
         unguided_line(path.as_posix(), rule=path.stem, guide=guide)
         for path, guide in unguided.items()
     )
     path: Path = log_of(context, name=RULE_CASES)
     summary = "".join(f"{line}\n" for line in lines).encode()
     yield from kept(path, text=summary)
-    failed = FrozenList(
+    failed = FrozenList.of(
         config for config in configs_found if config is not None
     )
     if not failed and not unguided:
         return Verdict(status=Passed())
     return Verdict(
         status=Failed(),
-        passed=FrozenOrderedSet(
+        passed=FrozenOrderedSet.of(
             rule.as_posix()
             for config, rules in grouped.items()
             if config not in failed
@@ -151,16 +153,18 @@ def rule_cases(context: Context) -> FrozenList[Check]:
         case Err():
             rules = FrozenList()
         case loaded:
-            rules = FrozenList(map(str, loaded.value.configs))
+            rules = FrozenList.of(map(str, loaded.value.configs))
             if not rules:
                 return FrozenList()
-    return FrozenList((
+    return FrozenList(
         Check(
             name=RULE_CASES,
             run=Whole(run=partial(cased, selected=rules)),
             checkers=checkers_of(cased),
-            tools=FrozenList(("AST_GREP",)),
+            tools=FrozenList("AST_GREP"),
             launches=Launches.PINNED,
-            units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),
-        ),
-    ))
+            units=amend(
+                WHOLE, to(Units, configs=config_names(*ast_grep.CONFIGS))
+            ),
+        )
+    )

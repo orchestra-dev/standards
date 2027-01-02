@@ -10,11 +10,11 @@ valid:
         required: Iterable[str],
         present: OrderedSet[str],
     ) -> OrderedSequence[str]:
-        return FrozenList(item for item in required if item not in present)
+        return FrozenList.of(item for item in required if item not in present)
   - |
     def f(required, target):
-        present = FrozenOrderedSet(target)
-        return FrozenList(item for item in required if item not in present)
+        present = FrozenOrderedSet.of(target)
+        return FrozenList.of(item for item in required if item not in present)
 invalid:
   - |
     def f(required, target):

@@ -10,7 +10,7 @@ valid:
     from collections.abc import Mapping, Sequence
 
     def counted(rows: Mapping[str, Sequence[int]]) -> int:
-        seen: FrozenOrderedSet[str] = FrozenOrderedSet(())
+        seen: FrozenOrderedSet[str] = FrozenOrderedSet()
         return len(seen) + len(rows)
   - |
     def counted(rows: list[int]) -> dict[str, int]:
@@ -30,7 +30,7 @@ valid:
   - |
     class Report:
         def __init__(self) -> None:
-            self._rows: list[int] = FrozenList(())
+            self._rows: list[int] = FrozenList()
   - |
     def timed(work: Callable[[int], str]) -> str:
         return work(1)
@@ -46,7 +46,7 @@ invalid:
         return len(rows)
   - |
     def counted(rows: Sequence[int]) -> int:
-        seen: set[str] = FrozenOrderedSet(())
+        seen: set[str] = FrozenOrderedSet()
         return len(seen) + len(rows)
   - |
     def counted(rows: list[dict[str, int]]) -> None:
@@ -86,9 +86,9 @@ invalid:
         print(index)
   - |
     def counted() -> Sequence[bytearray]:
-        return FrozenList(())
+        return FrozenList()
   - |
     class Report:
         def __init__(self) -> None:
-            self.rows: list[int] = FrozenList(())
+            self.rows: list[int] = FrozenList()
   - "TABLE: Final[dict[str, int]] = FrozenOrderedDict.of({})"

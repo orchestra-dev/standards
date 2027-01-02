@@ -30,7 +30,7 @@ PROPTEST_EXPLORE: Final = PROPTEST_GATE | FrozenOrderedDict.of({
 LIBRARY: Final = "lib.rs"
 SOURCES: Final = "src"
 NEXTEST: Final = "nextest"
-MUTATED: Final = FrozenOrderedSet((0, 2, 3))
+MUTATED: Final = FrozenOrderedSet(0, 2, 3)
 MUTANTS_PROFILE: Final = re.compile(r"^\[profile\.mutants\]", MULTILINE)
 
 
@@ -41,7 +41,7 @@ def wraps_sccache(environment: OrderedMapping[str, str]) -> bool:
 
 def package_filter(selected: Iterable[str]) -> FrozenList[str]:
     expression = " | ".join(f"package(={name})" for name in selected)
-    return FrozenList(("-E", expression)) if expression else FrozenList()
+    return FrozenList("-E", expression) if expression else FrozenList()
 
 
 def nextest_argv(
@@ -50,7 +50,7 @@ def nextest_argv(
     selected: Iterable[str],
     config: str,
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *cargo,
         NEXTEST,
         "run",
@@ -67,16 +67,14 @@ def nextest_argv(
         "flaky",
         "--run-ignored",
         "all",
-    ))
+    )
 
 
 def mutation_options(config: str, *, manifest: str | None) -> FrozenList[str]:
     profiled = manifest is not None and MUTANTS_PROFILE.search(manifest)
-    return FrozenList((
-        "--config",
-        config,
-        *(() if profiled else ("--profile", "test")),
-    ))
+    return FrozenList(
+        "--config", config, *(() if profiled else ("--profile", "test"))
+    )
 
 
 def mutants_flags(
@@ -84,12 +82,12 @@ def mutants_flags(
     *,
     selected: Iterable[str],
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *options,
         *(word for name in selected for word in ("--package", name)),
         "--test-tool",
         NEXTEST,
-    ))
+    )
 
 
 class SourceLocation(Enum):

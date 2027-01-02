@@ -238,14 +238,14 @@ def nextest_config(exceptions: Exceptions, *, junit: str) -> str:
     )
 
 
-BANS: Final = FrozenList((
+BANS: Final = FrozenList(
     "-D",
     "clippy::disallowed_types",
     "-D",
     "clippy::disallowed_methods",
     "-D",
     "clippy::disallowed_macros",
-))
+)
 FLAGS: Final = FrozenOrderedDict.of({
     "allow": "-A",
     "warn": "-W",
@@ -286,7 +286,7 @@ def lint_flags(section: Lints, *, prefix: str) -> Iterator[str]:
 
 def fragment_lints(fragment: CargoManifest) -> FrozenList[str]:
     lints = fragment.lints if fragment.lints is not None else NO_LINTS
-    return FrozenList((
+    return FrozenList(
         *lint_flags(lints.rust, prefix=""),
         *lint_flags(lints.clippy, prefix="clippy::"),
-    ))
+    )

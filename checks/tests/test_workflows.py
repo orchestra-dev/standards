@@ -50,7 +50,7 @@ def test_a_finding_fails_with_its_rule_and_fix() -> None:
 def test_an_excepted_finding_is_not_reported() -> None:
     excepting = entry(".github/workflows/ci.yml", rule="workflows/expression")
     outcome = workflows_run(f"{FINDING}\n", load(excepting))
-    assert outcome == Outcome(lines=FrozenList(("All checks passed",)))
+    assert outcome == Outcome(lines=FrozenList("All checks passed"))
 
 
 ACTION: Final = "action.yml"
@@ -84,7 +84,7 @@ def test_a_run_step_finding_is_reported_at_its_file_without_the_path() -> None:
         exceptions,
         FrozenOrderedDict.of({ACTION: SCRIPTED}),
     )
-    assert excepted == Outcome(lines=FrozenList(("All checks passed",)))
+    assert excepted == Outcome(lines=FrozenList("All checks passed"))
 
 
 SHELLCHECK: Final = dumps(
@@ -141,14 +141,14 @@ def test_clean_actionlint_output_reports_the_stale_workflow_exception() -> None:
 
 @pytest.mark.parametrize(
     ("status", "errors", "outcome"),
-    FrozenList((
+    FrozenList(
         (0, "", "reported"),
         (0, "{}", "reported"),
         (1, "{}", "reported"),
         (1, "", "crashed"),
         (2, "{}", "crashed"),
         (127, "", "crashed"),
-    )),
+    ),
 )
 def test_actionlint_fails_on_a_crash_or_an_error_status_without_errors(
     status: int,

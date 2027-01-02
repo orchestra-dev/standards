@@ -17,12 +17,12 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 
 def words(text: str) -> FrozenList[str]:
-    return FrozenList(word.lower() for word in text.split())
+    return FrozenList.of(word.lower() for word in text.split())
 
 
 def counts(text: str) -> FrozenOrderedDict[str, int]:
     found = words(text)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (word, found.count(word)) for word in found
     )
 
@@ -134,13 +134,13 @@ SPLIT_READ: Final = """
 
 
 def fields(path: Path) -> FrozenList[str]:
-    return FrozenList(path.read_text().split(","))
+    return FrozenList.of(path.read_text().split(","))
 """
 LINES_READ: Final = """
 
 
 def fields(path: Path) -> FrozenList[str]:
-    return FrozenList(path.read_text().splitlines())
+    return FrozenList.of(path.read_text().splitlines())
 """
 SCRIPT: Final = "run.py"
 SHEBANG: Final = """\
@@ -497,7 +497,7 @@ def without_profile() -> str:
 
 
 RECORDED: Final = Path(__file__).parent / "recorded"
-SCANS: Final = FrozenList(("ast-grep-0.jsonl", "ast-grep-1.jsonl"))
+SCANS: Final = FrozenList("ast-grep-0.jsonl", "ast-grep-1.jsonl")
 
 
 def case(
@@ -510,15 +510,15 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict(fixture_files(files)),
-        findings=FrozenList(findings),
+        files=FrozenOrderedDict.of_pairs(fixture_files(files)),
+        findings=FrozenList.of(findings),
         recorded=recorded(RECORDED, name=record),
         record=record,
     )
 
 
 BASELINE: Final = entry("thresholds.toml", rule="baseline")
-CASES: Final = FrozenList((
+CASES: Final = FrozenList(
     case(
         "baseline",
         "exceptions",
@@ -1004,4 +1004,4 @@ CASES: Final = FrozenList((
         Found(rule=ADDOPTS, path=PurePosixPath(PYPROJECT)),
     ),
     case(ADDOPTS, "exceptions", FrozenOrderedDict()),
-))
+)

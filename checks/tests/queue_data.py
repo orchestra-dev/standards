@@ -12,7 +12,7 @@ from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import PINNED, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import replace
+from std.record import amend, to
 
 from checks.base.pins import PYTHON_TOOLS
 from checks.base.values import Reason, Skipped, Verdict
@@ -39,16 +39,16 @@ SKIPPED: Final = Check(
 
 
 KNOWN: Final = FrozenOrderedDict.of({
-    "python": partial(loadable, FakeLanguage(declared=FrozenList((SKIPPED,)))),
+    "python": partial(loadable, FakeLanguage(declared=FrozenList(SKIPPED))),
 })
 
 
 def verify_at(project: Path, *, scope: str, fixture: str = "initial") -> Shell:
     if not (project / ".venv").exists():
-        metadata = FrozenOrderedDict(tool_metadata())
+        metadata = FrozenOrderedDict.of_pairs(tool_metadata())
         write(project, files=metadata)
     environment = GIT | cache_at(project.parent / f"{project.name}-cache")
-    return replace(
+    return amend(
         shell(
             project,
             known=KNOWN,
@@ -58,7 +58,10 @@ def verify_at(project: Path, *, scope: str, fixture: str = "initial") -> Shell:
                 "LIBRARIAN_OUTCOME_SCOPE": scope,
             }),
         ),
-        home=project,
+        to(
+            Shell,
+            home=project,
+        ),
     )
 
 
@@ -110,10 +113,13 @@ class QueueCase(Enum):
 
 
 def queue_event(shell_at: Shell) -> Shell:
-    return replace(
+    return amend(
         shell_at,
-        environment=shell_at.environment
-        | FrozenOrderedDict.of({"GITHUB_EVENT_NAME": "merge_group"}),
+        to(
+            Shell,
+            environment=shell_at.environment
+            | FrozenOrderedDict.of({"GITHUB_EVENT_NAME": "merge_group"}),
+        ),
     )
 
 
@@ -143,21 +149,24 @@ def delta_fixture(
             case _:
                 return PINNED(invocation)
 
-    checks = FrozenList(
+    checks = FrozenList.of(
         Check(
             name=name,
-            run=Command(argv=FrozenList((name,))),
+            run=Command(argv=FrozenList(name)),
             checkers=FrozenList(),
         )
         for name in ("quick", "test")
     )
-    return replace(
+    return amend(
         supplied,
-        tools=faked(invoke),
-        profile=controlled("checks.toml"),
-        languages=FrozenOrderedDict.of({
-            "python": partial(loadable, FakeLanguage(declared=checks)),
-        }),
+        to(
+            Shell,
+            tools=faked(invoke),
+            profile=controlled("checks.toml"),
+            languages=FrozenOrderedDict.of({
+                "python": partial(loadable, FakeLanguage(declared=checks)),
+            }),
+        ),
     )
 
 
@@ -171,7 +180,7 @@ def origin_for(project: Path) -> pygit2.Repository:
 
 def remote_refs(project: Path) -> OrderedMapping[str, str]:
     repo = origin_for(project)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (ref, str(repo.lookup_reference(ref).target))
         for ref in sorted(repo.references)
     )

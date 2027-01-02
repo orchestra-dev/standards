@@ -1,6 +1,6 @@
 from functools import cache, partial, wraps
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, Protocol
+from typing import Final, Never, Protocol, assert_never
 lazy from ast import Module
 lazy from collections.abc import Callable
 
@@ -15,7 +15,12 @@ from checks.languages.judging import (
     told,
     verdict_logged,
 )
-from librarian.core.python_bindings import MissingModule
+from librarian.core.python_bindings import (
+    FoundModule,
+    MissingModule,
+    ModuleSource,
+    UnknownModule,
+)
 from librarian.core.symbol_kinds import SymbolKinds
 from librarian.shell.python_symbols import (
     MissingTypeStubsError,
@@ -30,7 +35,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, Scope
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
@@ -155,7 +160,9 @@ def available(
             root = context.project.absolute()
     project = context.project.absolute()
     read = cache(source_reader(project))
-    return FrozenOrderedSet(std_api.provided(requested, root=root, read=read))
+    return FrozenOrderedSet.of(
+        std_api.provided(requested, root=root, read=read)
+    )
 
 
 def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
@@ -180,8 +187,14 @@ def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
         case MissingModule():
             return lookup
         case stub if stub.source is not None and stub.source.file == expected:
-            aliased = replace(stub.source, module=source.module)
-            return replace(stub, source=aliased)
+            aliased = amend(stub.source, to(ModuleSource, module=source.module))
+            match stub:
+                case FoundModule():
+                    return amend(stub, to(FoundModule, source=aliased))
+                case UnknownModule():
+                    return amend(stub, to(UnknownModule, source=aliased))
+                case _:
+                    assert_never(stub)
         case _:
             return lookup
 
@@ -231,9 +244,9 @@ def checked(
         case MissingTypeStubsError() as error:
             unavailable = Outcome(
                 status=1,
-                lines=FrozenList((
-                    f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment",
-                )),
+                lines=FrozenList(
+                    f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment"
+                ),
             )
             result = yield from blocking.call(
                 partial(told, context, check=check, outcome=unavailable)

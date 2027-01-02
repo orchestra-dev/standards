@@ -97,23 +97,25 @@ def rewritten(
 
 
 def control_lines(prefix: str) -> OrderedSequence[str]:
-    return FrozenList((
+    return FrozenList(
         f"from builtins import int as {prefix}_int, object as {prefix}_object, str as {prefix}_str",
         f"from collections.abc import Callable as {prefix}_callable",
         f"from typing import reveal_type as {prefix}_reveal",
         f"from typing_extensions import TypeIs as {prefix}_type_is",
         f"def {prefix}_control(value: {prefix}_int, wrong: {prefix}_str) -> None:",
         "    [value].append(wrong)",
-    ))
+    )
 
 
 def overlay(text: str, *, candidates: OrderedSequence[Candidate]) -> Overlay:
     prefix = prefix_for(text)
-    expanded = FrozenList(rewritten(text, prefix=prefix, candidates=candidates))
+    expanded = FrozenList.of(
+        rewritten(text, prefix=prefix, candidates=candidates)
+    )
     tail = control_lines(prefix)
     return Overlay(
         text="\n".join(chain((line for line, _ in expanded), tail)) + "\n",
-        probes=FrozenList(
+        probes=FrozenList.of(
             Probe(candidate=candidate, line=index)
             for index, (_, candidate) in enumerate(expanded)
             if candidate is not None
@@ -128,7 +130,7 @@ def overlays(
     candidates: OrderedSequence[Candidate],
 ) -> OrderedMapping[PurePosixPath, Overlay]:
     groups = candidates ^ grouped(by=candidate_path)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, overlay(text, candidates=hits))
         for path, hits in groups.items()
         if (text := sources.get(path)) is not None
@@ -140,7 +142,7 @@ def evidence(
     *,
     diagnostics: Iterable[ProbeDiagnostic],
 ) -> Evidence:
-    code_at = FrozenOrderedDict(
+    code_at = FrozenOrderedDict.of_pairs(
         ((row.line, row.code), row.message)
         for row in diagnostics
         if probe.line <= row.line <= probe.line + 5

@@ -162,7 +162,7 @@ row = "migration-plan"
 
 @pytest.mark.parametrize(
     ("after", "rationale_text", "expected"),
-    FrozenList((
+    FrozenList(
         (37, None, 0),
         (37, "## Migration plan\n", 0),
         (
@@ -172,7 +172,7 @@ row = "migration-plan"
         ),
         (37, "## Different plan\n", 1),
         (38, "## Migration plan\n", 1),
-    )),
+    ),
 )
 def test_verify_requires_an_exact_allowance_and_any_cited_rationale(
     tmp_path: Path,
@@ -203,7 +203,7 @@ def test_verify_requires_an_exact_allowance_and_any_cited_rationale(
 
 @pytest.mark.parametrize(
     ("path_text", "text", "message"),
-    FrozenList((
+    FrozenList(
         ("checks.toml", "", "removed or changed the baseline declaration"),
         (
             "checks.toml",
@@ -222,7 +222,7 @@ def test_verify_requires_an_exact_allowance_and_any_cited_rationale(
             '["production/another.rs"]\ndecisions = 10\n',
             "removed baseline key",
         ),
-    )),
+    ),
 )
 def test_verify_prevents_hiding_values_or_reversing_the_direction(
     tmp_path: Path,

@@ -62,14 +62,13 @@ from standards_typescript.rules.tool_config import (
 
 VITEST_MODE_RUNS: Final = re.compile(r"\b(\w+):\s*\{[^{}]*?\bruns:\s*(\d+)")
 
-VITEST_CONFIGS_IN_ORDER_READ: Final = FrozenList((
-    "vitest.config.ts",
-    "vite.config.ts",
-))
+VITEST_CONFIGS_IN_ORDER_READ: Final = FrozenList(
+    "vitest.config.ts", "vite.config.ts"
+)
 
 PNPM_WORKSPACE: Final = "pnpm-workspace.yaml"
 
-TYPESCRIPT_FILES: Final = FrozenList((
+TYPESCRIPT_FILES: Final = FrozenList(
     "oxlint.config.ts",
     "tsconfig.json",
     "stryker.config.json",
@@ -77,22 +76,16 @@ TYPESCRIPT_FILES: Final = FrozenList((
     "knip.jsonc",
     "vitest.config.ts",
     "vite.config.ts",
-))
+)
 
 PRINTED_PLUGIN_NAMES: Final = FrozenOrderedDict.of({
     "jsx_a11y": "jsx-a11y",
     "react_perf": "react-perf",
 })
 
-REACT_HOOKS_RULES: Final = FrozenOrderedSet((
-    "rules-of-hooks",
-    "exhaustive-deps",
-))
+REACT_HOOKS_RULES: Final = FrozenOrderedSet("rules-of-hooks", "exhaustive-deps")
 
-RESTRICTED: Final = FrozenList((
-    "no-restricted-globals",
-    "no-restricted-imports",
-))
+RESTRICTED: Final = FrozenList("no-restricted-globals", "no-restricted-imports")
 
 STANDARD_OXLINT: Final = "#standards/oxlint"
 
@@ -109,7 +102,7 @@ def printed(configured: str) -> str:
 def by_printed(
     rules: OrderedMapping[str, FrozenJsonValue],
 ) -> OrderedMapping[str, FrozenJsonValue]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (printed(rule), value) for rule, value in rules.items()
     )
 
@@ -164,7 +157,7 @@ def option_names(option: JsonValue) -> Iterator[str]:
 
 def restricted(value: RuleSetting | None) -> OrderedSequence[str]:
     options = value[1:] if isinstance(value, list | tuple) else FrozenList()
-    return FrozenList(
+    return FrozenList.of(
         name for option in options for name in option_names(option)
     )
 
@@ -181,9 +174,9 @@ class OxlintOverride:
 
 
 def oxlint_overrides(config: OxlintConfig) -> OrderedSet[OxlintOverride]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         OxlintOverride(
-            files=FrozenList(
+            files=FrozenList.of(
                 glob for glob in override.files if isinstance(glob, Glob)
             ),
             rule=rule,
@@ -316,7 +309,7 @@ def typescript_oxlint_drift(
         case Err(error):
             return Err(error)
         case _:
-            extends = FrozenList(
+            extends = FrozenList.of(
                 oxlint_inspection_drift(path, inspected=inspected.value)
                 if inspected is not None
                 else (),
@@ -362,14 +355,14 @@ def oxlint_settings_drift(
         case Ok((wanted_config, project_config)):
             issues = oxlint_drift(wanted_config, project=project_config)
             return Ok(
-                FrozenList(issues),
+                FrozenList.of(issues),
             )
         case failed:
             return Err(failed.error)
 
 
 def vitest_runs(source: str) -> OrderedMapping[str, int]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (match.group(1), int(match.group(2)))
         for match in VITEST_MODE_RUNS.finditer(source)
     )
@@ -383,7 +376,7 @@ def stryker_drift(
     yield from extra(
         PurePosixPath("stryker.config.json"),
         key="mutate",
-        project=FrozenList(
+        project=FrozenList.of(
             glob for glob in project.mutate if glob.startswith("!")
         ),
         standard=standard.mutate,
@@ -435,7 +428,7 @@ def compiler_options(
 
 
 def knip_sources(snapshot: Snapshot) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, text)
         for path in knip.FILES
         if (text := snapshot.project.get(path.as_posix())) is not None
@@ -443,7 +436,7 @@ def knip_sources(snapshot: Snapshot) -> OrderedMapping[PurePosixPath, str]:
 
 
 def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
-    sources = FrozenList[tuple[Schema[object], str | None]]((
+    sources = FrozenList[tuple[Schema[object], str | None]](
         (OXLINT_INSPECTION, snapshot.resolved.get(f"{OXLINT}#inspection")),
         (OXLINT_SETTINGS, snapshot.resolved.get(OXLINT)),
         (OXLINT_SETTINGS, snapshot.resolved.get(f"{CONFIG}/{OXLINT}")),
@@ -451,7 +444,7 @@ def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
         (TSCONFIG, tsconfig_text(snapshot.standards.get(TSCONFIG_BASE))),
         (STRYKER_FIELDS, snapshot.project.get(STRYKER)),
         (STRYKER_FIELDS, snapshot.standards.get(STRYKER_STANDARD)),
-    ))
+    )
     configured = config_wanted(knip_sources(snapshot), records=snapshot.records)
     return chain(
         (
@@ -482,10 +475,10 @@ def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
             return Err(error)
         case _:
             options, base = found.value, standard.value
-    switches = FrozenOrderedSet((
+    switches = FrozenOrderedSet(
         "strict",
         *(key for key, value in base.items() if isinstance(value, bool)),
-    ))
+    )
     mistyped = next(
         (
             switch
@@ -497,18 +490,18 @@ def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     if mistyped is not None:
         message = f"tsconfig.json: {compiler}.{mistyped} must be a boolean"
         return Err(Malformed(message=message))
-    turned_off = FrozenList(
+    turned_off = FrozenList.of(
         name
         for name, value in base.items()
         if value is True and options.get(name) is False
     )
     switched_off = (
-        FrozenList(("strict", *turned_off))
+        FrozenList("strict", *turned_off)
         if options.get("strict") is False and "strict" not in turned_off
         else turned_off
     )
     return Ok(
-        FrozenList(
+        FrozenList.of(
             drift(
                 PurePosixPath("tsconfig.json"),
                 key=f"{compiler}.{name}",
@@ -528,8 +521,8 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
             return Err(error)
         case _:
             configured = found_config.value
-    files = FrozenList(map(str, snapshot.files))
-    refused = FrozenList(
+    files = FrozenList.of(map(str, snapshot.files))
+    refused = FrozenList.of(
         refusal(
             configured.path,
             problem=(
@@ -543,7 +536,7 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
         )
         for found in refusals(configured.table, files=files)
     )
-    pnpm = FrozenList(
+    pnpm = FrozenList.of(
         (
             refusal(
                 PurePosixPath(PNPM_WORKSPACE),
@@ -575,7 +568,7 @@ def stryker_config_drift(
         snapshot.standards.get(STRYKER_STANDARD)
     )
     project = yield from configuration(snapshot.project.get(STRYKER))
-    return FrozenList(stryker_drift(standard, project=project))
+    return FrozenList.of(stryker_drift(standard, project=project))
 
 
 def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
@@ -602,7 +595,7 @@ def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
         standard=standard,
         project=project,
     )
-    return Ok(FrozenList(issues))
+    return Ok(FrozenList.of(issues))
 
 
 TYPESCRIPT_DRIFTS: Final = (
@@ -624,28 +617,20 @@ def typescript_drift(
     sections = yield from collected(
         part(snapshot) for part in TYPESCRIPT_DRIFTS
     )
-    return FrozenList[Issue](issues(sections))
+    return FrozenList.of(issues(sections))
 
 
 TYPESCRIPT: Final = Configuration(
-    extensions=FrozenList((
-        ".ts",
-        ".tsx",
-        ".mts",
-        ".cts",
-        ".js",
-        ".jsx",
-        ".mjs",
-    )),
+    extensions=FrozenList(".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs"),
     project=TYPESCRIPT_FILES,
-    standards=FrozenList((
+    standards=FrozenList(
         f"{CONFIG}/oxlint.config.ts",
         TSCONFIG_BASE,
         STRYKER_STANDARD,
         f"{CONFIG}/vitest.config.ts",
-    )),
+    ),
     rules=TYPESCRIPT_RULES,
-    rule_folders=FrozenList((f"{CONFIG}/rules/rules",)),
+    rule_folders=FrozenList(f"{CONFIG}/rules/rules"),
 )
 
 
@@ -663,7 +648,7 @@ def oxlint_validate(
         case Err(error):
             return Err(error)
         case _:
-            lines = FrozenList(
+            lines = FrozenList.of(
                 f"{issue.location}: {issue.message}"
                 for issue in oxlint_inspection_drift(
                     path, inspected=inspected.value

@@ -5,15 +5,15 @@ valid:
 
 
     def defaults() -> OrderedSequence[int]:
-        return FrozenList((1,))
+        return FrozenList(1)
   - |
     def counted(rows: Sequence[int]) -> None:
         listed = (1, 2)
         mapped = FrozenOrderedDict.of({"one": 1})
-        setted = FrozenOrderedSet((1, 2))
-        doubled = FrozenList(row * 2 for row in rows)
+        setted = FrozenOrderedSet(1, 2)
+        doubled = FrozenList.of(row * 2 for row in rows)
         keyed = FrozenOrderedDict.of({row: row for row in rows})
-        unique = FrozenOrderedSet(row for row in rows)
+        unique = FrozenOrderedSet.of(row for row in rows)
         print(listed, mapped, setted, doubled, keyed, unique)
   - |
     def split(pair: tuple[int, int]) -> int:
@@ -47,7 +47,7 @@ valid:
   - |
     def merged(base: Mapping[str, int], names: Sequence[str]) -> Mapping[str, int]:
         return FrozenOrderedDict.of({**base, **{name: 1 for name in names}})
-  - "listed = FrozenList((*[1, 2], 3))"
+  - "listed = FrozenList(*[1, 2], 3)"
   - |
     def checked(rows: Mapping[str, Sequence[int]]) -> None:
         assert rows == FrozenOrderedDict.of({"one": [1, 2]})
@@ -115,7 +115,7 @@ invalid:
   - |
     def checked(names: Set[str]) -> None:
         assert names == {"one"}
-  - "nested = FrozenList(([1],))"
+  - "nested = FrozenList([1])"
   - |
     def checked(rows: Sequence[int]) -> None:
         assert rows == (lambda: [1, 2])()

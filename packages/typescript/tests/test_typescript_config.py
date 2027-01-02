@@ -28,7 +28,7 @@ from standards_typescript.rules.config import (
 
 @pytest.mark.parametrize(
     ("value", "level"),
-    FrozenList((
+    FrozenList(
         ("off", "off"),
         ("allow", "allow"),
         ("warn", "warn"),
@@ -45,8 +45,8 @@ from standards_typescript.rules.config import (
         ("on", None),
         ("Error", None),
         (None, None),
-        (FrozenList(("error",)), None),
-    )),
+        (FrozenList("error"), None),
+    ),
 )
 def test_a_setting_names_an_oxlint_severity_by_word_or_number(
     value: JsonValue,
@@ -71,15 +71,15 @@ def rules(
 
 CONFIG: Final = OxlintConfig(
     categories=rules(correctness="error", style=0),
-    rules=rules(eqeqeq=FrozenList(("deny", "smart"))),
-    overrides=FrozenList((
+    rules=rules(eqeqeq=FrozenList("deny", "smart")),
+    overrides=FrozenList(
         OxlintOverride(
-            files=FrozenList((parse_glob("a.ts"),)), rules=rules(semi="warn")
+            files=FrozenList(parse_glob("a.ts")), rules=rules(semi="warn")
         ),
         OxlintOverride(
-            files=FrozenList((parse_glob("b.ts"),)), rules=rules(quotes=1)
+            files=FrozenList(parse_glob("b.ts")), rules=rules(quotes=1)
         ),
-    )),
+    ),
 )
 
 
@@ -91,25 +91,25 @@ def test_a_config_with_known_severities_is_accepted() -> None:
 
 @pytest.mark.parametrize(
     ("config", "message"),
-    FrozenList((
+    FrozenList(
         (
             OxlintConfig(categories=rules(correctness="error", style="loud")),
             "categories.style has unknown Oxlint severity in 'loud'",
         ),
         (
-            OxlintConfig(rules=rules(eqeqeq="warn", semi=FrozenList(("on",)))),
-            "rules.semi has unknown Oxlint severity in FrozenList(('on',))",
+            OxlintConfig(rules=rules(eqeqeq="warn", semi=FrozenList("on"))),
+            "rules.semi has unknown Oxlint severity in FrozenList('on')",
         ),
         (
             OxlintConfig(
-                overrides=FrozenList((
+                overrides=FrozenList(
                     OxlintOverride(rules=rules(semi="warn")),
                     OxlintOverride(rules=rules(quotes="warn", eqeqeq=7)),
-                )),
+                ),
             ),
             "overrides[1].rules.eqeqeq has unknown Oxlint severity in 7",
         ),
-    )),
+    ),
 )
 def test_an_unknown_severity_is_refused_naming_where_it_is_set(
     config: OxlintConfig,
@@ -140,22 +140,22 @@ LOUD: Final = OxlintConfig(categories=rules(style="loud"))
 
 @pytest.mark.parametrize(
     ("inspection", "path"),
-    FrozenList((
+    FrozenList(
         (
             OxlintInspection(
                 inheritance=OxlintInheritance.EXTENDS_STANDARD,
-                project=FrozenList((CONFIG, LOUD)),
+                project=FrozenList(CONFIG, LOUD),
             ),
             PurePosixPath("p.json"),
         ),
         (
             OxlintInspection(
                 inheritance=OxlintInheritance.EXTENDS_STANDARD,
-                standard=FrozenList((CONFIG, LOUD)),
+                standard=FrozenList(CONFIG, LOUD),
             ),
             PurePosixPath("s.json"),
         ),
-    )),
+    ),
 )
 def test_an_inspection_names_the_config_with_the_unknown_severity(
     inspection: OxlintInspection,
@@ -175,8 +175,8 @@ def test_an_inspection_names_the_config_with_the_unknown_severity(
 def test_an_inspection_with_known_severities_is_accepted() -> None:
     inspection = OxlintInspection(
         inheritance=OxlintInheritance.EXTENDS_STANDARD,
-        project=FrozenList((CONFIG,)),
-        standard=FrozenList((CONFIG,)),
+        project=FrozenList(CONFIG),
+        standard=FrozenList(CONFIG),
     )
     assert oxlint_inspection_of(
         Ok(inspection),
@@ -187,10 +187,10 @@ def test_an_inspection_with_known_severities_is_accepted() -> None:
 
 @pytest.mark.parametrize(
     ("payload", "inheritance"),
-    FrozenList((
+    FrozenList(
         ('{"extendsStandard": true}', OxlintInheritance.EXTENDS_STANDARD),
         ('{"extendsStandard": false}', OxlintInheritance.STANDALONE),
-    )),
+    ),
 )
 def test_the_oxlint_inspection_wire_flag_selects_the_inheritance(
     payload: str,

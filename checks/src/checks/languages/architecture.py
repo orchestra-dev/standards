@@ -15,7 +15,7 @@ from checks.languages.judging import (
     text_read,
 )
 
-TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
+TIERS: Final = FrozenList("interfaces", "application", "infrastructure")
 PROJECT: Final = PurePosixPath("pyproject.toml")
 
 
@@ -45,7 +45,7 @@ def declarations(modules: OrderedSet[str], *, package: str) -> Iterator[str]:
         if tier(module, package=package) is None
     )
     for name in TIERS:
-        members = FrozenList(
+        members = FrozenList.of(
             module
             for module in modules
             if tier(module, package=package) == name
@@ -58,7 +58,7 @@ def declarations(modules: OrderedSet[str], *, package: str) -> Iterator[str]:
 
 
 def edges(graph: ModuleImports, *, core: str) -> Iterator[str]:
-    links = FrozenOrderedSet(
+    links = FrozenOrderedSet.of(
         (collapsed(importer, core=core), collapsed(imported, core=core))
         for importer, imported in graph.links
     )
@@ -71,7 +71,7 @@ def edges(graph: ModuleImports, *, core: str) -> Iterator[str]:
 
 def mermaid(graph: ModuleImports, *, package: str) -> str:
     core = f"{package}.core"
-    modules = FrozenOrderedSet(
+    modules = FrozenOrderedSet.of(
         sorted(collapsed(module, core=core) for module in graph.modules)
     )
     return "\n".join((

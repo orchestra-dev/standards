@@ -29,7 +29,7 @@ from checks.base.items import UNNAMED, ItemName
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok, catching
 lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided
@@ -132,10 +132,10 @@ def stale_found(
     found: OrderedSequence[checks.base.stale.Finding],
     unchecked: OrderedSequence[PurePosixPath] = NO_PATHS,
 ) -> FrozenList[Issue]:
-    entries = FrozenList(
+    entries = FrozenList.of(
         stale_entries(family, paths=paths, exceptions=exceptions)
     )
-    return FrozenList(
+    return FrozenList.of(
         stale_exceptions(entries, found=found, unchecked=unchecked)
     )
 
@@ -169,25 +169,28 @@ def concluded(
     stale: OrderedSequence[Issue],
 ) -> Outcome:
     outcome = summarized(
-        FrozenList((
+        FrozenList(
             *(describe(path, finding=finding) for path, finding in found),
             *map(issue_line, stale),
-        )),
+        ),
     )
-    return replace(
+    return amend(
         outcome,
-        findings=FrozenList((
-            *(
-                values.Finding(
-                    rule=rule_of(finding),
-                    message=finding.message,
-                    path=path,
-                    line=finding.line,
-                )
-                for path, finding in found
+        to(
+            Outcome,
+            findings=FrozenList(
+                *(
+                    values.Finding(
+                        rule=rule_of(finding),
+                        message=finding.message,
+                        path=path,
+                        line=finding.line,
+                    )
+                    for path, finding in found
+                ),
+                *(stale_finding(family, issue=issue) for issue in stale),
             ),
-            *(stale_finding(family, issue=issue) for issue in stale),
-        )),
+        ),
     )
 
 
@@ -196,10 +199,10 @@ def for_rules(
     *,
     rules: OrderedSet[RuleId],
 ) -> Exceptions:
-    entries = FrozenList(
+    entries = FrozenList.of(
         entry for entry in exceptions.entries if entry.rule in rules
     )
-    return replace(exceptions, entries=entries)
+    return amend(exceptions, to(Exceptions, entries=entries))
 
 
 def completed(
@@ -208,7 +211,7 @@ def completed(
     found: OrderedMapping[PurePosixPath, FrozenList[Finding]],
     exceptions: Exceptions,
 ) -> Outcome:
-    evidence = FrozenList(
+    evidence = FrozenList.of(
         checks.base.stale.Finding(
             path=path,
             rule=finding.key(),
@@ -219,13 +222,13 @@ def completed(
     )
     stale = stale_found(
         family,
-        paths=FrozenList(found),
+        paths=FrozenList.of(found),
         exceptions=exceptions,
         found=evidence,
     )
     return concluded(
         family,
-        found=FrozenList(
+        found=FrozenList.of(
             (path, finding)
             for path, findings in found.items()
             for finding in kept(path, findings=findings, exceptions=exceptions)
@@ -235,12 +238,12 @@ def completed(
 
 
 def parameters(arguments: ast.arguments) -> FrozenList[arg]:
-    return FrozenList((
+    return FrozenList(
         *arguments.posonlyargs,
         *arguments.args,
         *arguments.kwonlyargs,
         *filter(None, (arguments.vararg, arguments.kwarg)),
-    ))
+    )
 
 
 @catching(SyntaxError)

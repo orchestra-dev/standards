@@ -23,7 +23,7 @@ from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerCase, Units
 lazy from checks.plan.declaration import Context
 
-FAIL: Final = Command(argv=FrozenList(("fail",)))
+FAIL: Final = Command(argv=FrozenList("fail"))
 
 
 def file_of(test_id: str) -> str:
@@ -60,8 +60,8 @@ def collected_module(path: PurePosixPath) -> bool:
 
 def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
     def tested(_: Context, *, selected: OrderedSequence[str]) -> CheckWork:
-        given.record(FrozenList(selected))
-        found = FrozenList(
+        given.record(FrozenList.of(selected))
+        found = FrozenList.of(
             Finding(
                 rule="pytest:failure",
                 message="f",

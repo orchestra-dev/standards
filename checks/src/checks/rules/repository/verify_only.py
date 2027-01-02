@@ -33,12 +33,12 @@ def allowed(job: WorkflowJob, *, every: Iterable[str]) -> Iterator[str]:
     condition = job.condition
     if condition is LiteralCondition.DISABLED:
         return iter(())
-    found = FrozenList(
+    found = FrozenList.of(
         (match.group("sign"), match.group("event"))
         for match in CONDITION.finditer(str(condition))
     )
-    wanted = FrozenList(event for sign, event in found if sign == "==")
-    excluded = FrozenList(event for sign, event in found if sign == "!=")
+    wanted = FrozenList.of(event for sign, event in found if sign == "==")
+    excluded = FrozenList.of(event for sign, event in found if sign == "!=")
     return (
         event
         for event in every
@@ -64,7 +64,7 @@ def ran(path: PurePosixPath, *, file: Workflow) -> Iterator[str]:
 
 def placeholders(path: PurePosixPath, *, file: Workflow) -> Iterator[str]:
     every = file.events
-    checks = FrozenList(
+    checks = FrozenList.of(
         f"{job.name or name} / "
         for name, job in file.jobs.items()
         if runs(job, command=VERIFY)
@@ -105,7 +105,7 @@ class StepFinding:
 def findings(
     files: OrderedMapping[PurePosixPath, Workflow],
 ) -> FrozenList[StepFinding]:
-    return FrozenList((
+    return FrozenList(
         *(
             StepFinding(rule=RULE, path=path, line=found)
             for path, file in files.items()
@@ -116,4 +116,4 @@ def findings(
             for path, file in files.items()
             for found in placeholders(path, file=file)
         ),
-    ))
+    )

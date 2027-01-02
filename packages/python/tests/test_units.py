@@ -6,7 +6,7 @@ from typing import Final
 import pytest
 from checks.base.modules import module_name
 from checks.base.values import Failed, Finding, Verdict
-from checks.plan.declaration import Checker
+from checks.plan.declaration import Checker, Context
 from checks.plan.units import Matching, PerCase, PerRule, Units, Wanted
 from checks.runtime.units import (
     Checking,
@@ -33,7 +33,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import replace
+from std.record import amend, to
 
 from standards_python.languages import units
 
@@ -51,7 +51,7 @@ TEST_C: Final = (
     "    assert app.f() == 1\n\n\n@pytest.mark.parametrize('n', (1, 2))\n"
     "def test_many(n):\n    assert app.g() == 2\n"
 )
-SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
+SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     ("project/pyproject.toml", PYPROJECT),
     ("fake-runner.txt", "controlled rule fixture"),
     ("project/app.py", APP),
@@ -60,12 +60,12 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("project/tests/test_b.py", TEST_B),
     ("rules/one.yml", RULE.format(name="one")),
     ("rules/two.yml", RULE.format(name="two")),
-))
+)
 APP_RULES: Final = ("rules project/app.py",)
 
 
 def rules_at(root: Path) -> OrderedMapping[str, PurePosixPath]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, PurePosixPath(root) / "rules" / f"{name}.yml")
         for name in ("one", "two")
     )
@@ -84,7 +84,7 @@ def checking(name: str, *, given: Units) -> Checking:
 
 
 def checkings(root: Path) -> FrozenList[Checking]:
-    return FrozenList((
+    return FrozenList(
         checking("lint", given=units.LINT),
         checking("types", given=units.TYPES),
         checking("test", given=units.TESTS),
@@ -96,7 +96,7 @@ def checkings(root: Path) -> FrozenList[Checking]:
                 tool="ast-grep",
             ),
         ),
-    ))
+    )
 
 
 def sources(path: PurePosixPath) -> bool:
@@ -107,7 +107,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
     def select_sources(_checking: Checking) -> Wanted:
         return sources
 
-    named = FrozenOrderedDict(
+    named = FrozenOrderedDict.of_pairs(
         (each.check.removeprefix("python "), each) for each in checkings(root)
     )
     return Growing(
@@ -116,14 +116,14 @@ def growing(library: Opened, *, root: Path) -> Growing:
         root=root.resolve(),
         otherwise=select_sources,
         by=named.get,
-        enforced=FrozenOrderedSet((controlled("fake-runner.txt"),)),
+        enforced=FrozenOrderedSet(controlled("fake-runner.txt")),
     )
 
 
 def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     found = keyed(checkings(root), growing=growing(library, root=root))
     assert not found.unknown
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             f"{check.removeprefix('python ')} {each.scope}",
             str(each.fingerprint),
@@ -166,7 +166,7 @@ def changed(root: Path, *, edits: OrderedMapping[str, str]) -> FrozenList[str]:
     after = keys_of(Opened(keys=fresh, part=first.part), root=root)
     assert after.keys() == before.keys()
     assert all(before.values())
-    return FrozenList(
+    return FrozenList.of(
         sorted(name for name, key in before.items() if after.get(name) != key),
     )
 
@@ -180,18 +180,18 @@ def edited(
     name = path.as_posix()
     text = SOURCES.get(name, "")
     assert old in text
-    return FrozenOrderedDict(((name, text.replace(old, new)),))
+    return FrozenOrderedDict((name, text.replace(old, new)))
 
 
 def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
     first = opened(root / "project", root=root)
     assert isinstance(first, Opened)
-    before = FrozenOrderedDict(
+    before = FrozenOrderedDict.of_pairs(
         (name, key)
         for name, key in keys_of(first, root=root).items()
         if name.startswith(("test ", "mutation "))
     )
-    assert FrozenList(sorted(before)) == (
+    assert FrozenList.of(sorted(before)) == (
         "mutation project/app.py::f",
         "mutation project/app.py::g",
         "test project/tests/test_a.py::test_f",
@@ -204,7 +204,7 @@ def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
     )
     fresh = opened(root / "project", root=root)
     assert isinstance(fresh, Opened)
-    after = FrozenOrderedDict(
+    after = FrozenOrderedDict.of_pairs(
         (name, key)
         for name, key in keys_of(fresh, root=root).items()
         if name.startswith(("test ", "mutation "))
@@ -250,31 +250,31 @@ def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
         growing=growing(library, root=root),
     )
     assert not found.unknown
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (f"{check} {each.scope}", str(each.fingerprint))
         for check, units_for_check in found.plan.checks.items()
         for each in units_for_check
     )
 
 
-@pytest.mark.parametrize("name", FrozenList(("ruff.toml", ".ruff.toml")))
+@pytest.mark.parametrize("name", FrozenList("ruff.toml", ".ruff.toml"))
 def test_adding_and_removing_a_ruff_config_only_rekeys_format_and_lint(
     root: Path,
     name: str,
 ) -> None:
     path = f"project/{name}"
     before = format_lint_and_types(root)
-    write(root, files=FrozenOrderedDict(((path, "line-length = 88\n"),)))
+    write(root, files=FrozenOrderedDict((path, "line-length = 88\n")))
     tracked(root)
     after = format_lint_and_types(root)
-    ruff = FrozenOrderedSet((
+    ruff = FrozenOrderedSet(
         "python format project/app.py",
         "python format project/lib.py",
         "python lint project",
-    ))
+    )
     assert before.keys() == after.keys()
     assert (
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             check for check, key in before.items() if after.get(check) != key
         )
         == ruff
@@ -284,7 +284,7 @@ def test_adding_and_removing_a_ruff_config_only_rekeys_format_and_lint(
     removed = format_lint_and_types(root)
     assert after.keys() == removed.keys()
     assert (
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             check for check, key in after.items() if removed.get(check) != key
         )
         == ruff
@@ -359,7 +359,7 @@ def test_a_rule_finding_fails_only_its_file(root: Path) -> None:
     )
     trial = Observing(
         grain=rules.units.grain,
-        verdict=Verdict(status=Failed(), findings=FrozenList((found,))),
+        verdict=Verdict(status=Failed(), findings=FrozenList(found)),
         ran=grew,
     )
     charged = attributed(trial, keys=library.keys, part=library.part)
@@ -377,12 +377,12 @@ def test_a_rule_finding_fails_only_its_file(root: Path) -> None:
     assert diagnostic.span is not None
     assert diagnostic.span.start.line == 2
     assert diagnostic.message == "wrong call"
-    assert FrozenList(others) == (("project/lib.py", Passed()),)
+    assert FrozenList.of(others) == (("project/lib.py", Passed()),)
 
 
 @pytest.mark.parametrize(
     ("arguments", "expected"),
-    FrozenList((
+    FrozenList(
         (("tests/test_a.py",), ("tests/test_b.py",)),
         (("tests/test_b.py",), ("tests/test_a.py", "tests/test_b.py")),
         (
@@ -390,7 +390,7 @@ def test_a_rule_finding_fails_only_its_file(root: Path) -> None:
             ("tests/test_a.py", "tests/test_b.py"),
         ),
         (("tests/test_a.py", "tests/test_b.py"), ("tests/test_b.py",)),
-    )),
+    ),
 )
 def test_only_a_full_command_for_an_ignored_module_owns_its_cases(
     tmp_path: Path,
@@ -404,13 +404,13 @@ def test_only_a_full_command_for_an_ignored_module_owns_its_cases(
             + 'addopts = ["--ignore=tests/test_a.py"]\n',
         }),
     )
-    command = FrozenList((*units.FULL_PYTEST, *arguments))
-    given = replace(context(tmp_path), commands=FrozenList((command,)))
+    command = FrozenList(*units.FULL_PYTEST, *arguments)
+    given = amend(context(tmp_path), to(Context, commands=FrozenList(command)))
     grain = units.test_units(given).grain
     assert isinstance(grain, PerCase)
     assert isinstance(grain.files, Matching)
     assert (
-        FrozenList(
+        FrozenList.of(
             path
             for path in ("tests/test_a.py", "tests/test_b.py")
             if grain.files.wanted(PurePosixPath(path))
@@ -422,10 +422,9 @@ def test_only_a_full_command_for_an_ignored_module_owns_its_cases(
 def test_a_partial_recording_still_plans_every_test_of_the_file(
     tmp_path: Path,
 ) -> None:
-    files = FrozenOrderedDict((
-        *SOURCES.items(),
-        ("project/tests/test_c.py", TEST_C),
-    ))
+    files = FrozenOrderedDict(
+        *SOURCES.items(), ("project/tests/test_c.py", TEST_C)
+    )
     assert committed(tmp_path, files=files)
     one = trace(tmp_path, file="test_c.py", test="test_one", function="f")
     record_calls(tmp_path, traces=(one,))
@@ -435,7 +434,7 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
         (checking("test", given=units.TESTS),),
         growing=growing(library, root=tmp_path),
     )
-    scopes = FrozenList(
+    scopes = FrozenList.of(
         each.scope
         for grew in found.plan.checks.values()
         for each in grew
@@ -472,24 +471,24 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
 
 @pytest.mark.parametrize(
     ("path", "expected"),
-    FrozenList((
-        (PurePosixPath("checks/docs.py"), FrozenOrderedSet(("doc-links",))),
+    FrozenList(
+        (PurePosixPath("checks/docs.py"), FrozenOrderedSet("doc-links")),
         (
             PurePosixPath("checks/ruff.py"),
-            FrozenOrderedSet(("python lint", "rules")),
+            FrozenOrderedSet("python lint", "rules"),
         ),
         (
             PurePosixPath("checks/helper.py"),
-            FrozenOrderedSet(("doc-links", "python lint", "rules")),
+            FrozenOrderedSet("doc-links", "python lint", "rules"),
         ),
-    )),
+    ),
 )
 def test_an_adapter_edit_changes_each_dependent_check_key(
     tmp_path: Path,
     path: PurePosixPath,
     expected: OrderedSet[str],
 ) -> None:
-    adapters = FrozenOrderedDict[str, str]((
+    adapters = FrozenOrderedDict[str, str](
         (
             "checks/docs.py",
             "from checks.helper import shared\n\ndef links():\n    return shared() + 1\n",
@@ -499,36 +498,36 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
             "from checks.helper import shared\n\ndef lint():\n    return shared() + 1\n",
         ),
         ("checks/helper.py", "def shared():\n    return 1\n"),
-    ))
+    )
     assert committed(tmp_path, files=SOURCES | adapters)
     first = opened(tmp_path / "project", root=tmp_path)
     assert isinstance(first, Opened)
-    lint = FrozenList((
-        Checker(module=module_name("checks.ruff"), qualname="lint"),
-    ))
+    lint = FrozenList(
+        Checker(module=module_name("checks.ruff"), qualname="lint")
+    )
     declarations = (
         Checking(
             check="doc-links",
             units=Units(),
-            checkers=FrozenList((
-                Checker(module=module_name("checks.docs"), qualname="links"),
-            )),
+            checkers=FrozenList(
+                Checker(module=module_name("checks.docs"), qualname="links")
+            ),
             version="1",
         ),
         Checking(
             check="python lint",
             units=units.LINT,
-            checkers=FrozenList((
-                Checker(module=module_name("checks.ruff"), qualname="lint"),
-            )),
+            checkers=FrozenList(
+                Checker(module=module_name("checks.ruff"), qualname="lint")
+            ),
             version="ruff=1",
         ),
         Checking(
             check="external lint",
             units=units.LINT,
-            checkers=FrozenList((
-                Checker(module=module_name("checks.ruff"), qualname="lint"),
-            )),
+            checkers=FrozenList(
+                Checker(module=module_name("checks.ruff"), qualname="lint")
+            ),
             version="ruff=1 standards=2",
             standards_source=ExternalStandards(),
         ),
@@ -548,7 +547,7 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
     assert original is not None
     write(
         tmp_path,
-        files=FrozenOrderedDict(((name, original.replace("1", "2")),)),
+        files=FrozenOrderedDict((name, original.replace("1", "2"))),
     )
     refreshed = first.keys.refreshed()
     assert isinstance(refreshed, Keys)
@@ -560,10 +559,10 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         assert not batch.unknown
         for entries in batch.plan.checks.values():
             assert entries
-            found = FrozenOrderedSet(each.fingerprint for each in entries)
+            found = FrozenOrderedSet.of(each.fingerprint for each in entries)
             assert len(found) == len(entries)
     assert (
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             name
             for name, entries in before.plan.checks.items()
             if entries != after.plan.checks.get(name)
@@ -582,7 +581,7 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
         growing=growing(library, root=root),
     )
     assert not found.unknown
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (str(each.scope), str(each.fingerprint))
         for batch in found.plan.checks.values()
         for each in batch
@@ -602,9 +601,9 @@ def test_a_local_framework_package_rekeys_the_hook_checks(
     tracked(tmp_path)
     after = view_keys(tmp_path)
     assert before.keys() == after.keys()
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         name for name, key in before.items() if after.get(name) != key
-    ) == FrozenOrderedSet(("project/app.py",))
+    ) == FrozenOrderedSet("project/app.py")
     (tmp_path / shadow).unlink()
     tracked(tmp_path)
     assert view_keys(tmp_path) == before
@@ -617,13 +616,13 @@ class PytestDiscovery(Enum):
 
 @pytest.mark.parametrize(
     ("path", "discovery"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("tests/test_a.py"), PytestDiscovery.COLLECTED),
         (PurePosixPath("test_a.py"), PytestDiscovery.COLLECTED),
         (PurePosixPath("tests/conftest.py"), PytestDiscovery.SKIPPED),
         (PurePosixPath("tests/helpers.py"), PytestDiscovery.SKIPPED),
         (PurePosixPath("tests/data/test_a.py"), PytestDiscovery.SKIPPED),
-    )),
+    ),
 )
 def test_the_test_units_are_the_test_files_pytest_collects(
     path: PurePosixPath,
@@ -640,12 +639,12 @@ def symbol_fingerprints(library: Opened, *, root: Path) -> FrozenList[str]:
     batch = keyed((check,), growing=growing(library, root=root))
     assert not batch.unknown
     [unit] = batch.plan.checks.get(check.check, FrozenList())
-    return FrozenList((unit.fingerprint,))
+    return FrozenList(unit.fingerprint)
 
 
 @pytest.mark.parametrize(
     ("path", "text"),
-    FrozenList((
+    FrozenList(
         (
             PurePosixPath("checks.toml"),
             '[[e2e]]\npath = "project/tests/test_a.py"\n',
@@ -656,7 +655,7 @@ def symbol_fingerprints(library: Opened, *, root: Path) -> FrozenList[str]:
             + '[[tool.importlinter.contracts]]\ntype = "layers"\ncontainers = ["app"]\nlayers = ["shell", "core"]\n',
         ),
         (PurePosixPath("project/tests/helper.py"), "import app\n"),
-    )),
+    ),
 )
 def test_shell_inputs_invalidate_a_warm_symbol_result(
     root: Path,
@@ -666,7 +665,7 @@ def test_shell_inputs_invalidate_a_warm_symbol_result(
     library = opened(root / "project", root=root)
     assert isinstance(library, Opened)
     before = symbol_fingerprints(library, root=root)
-    write(root, files=FrozenOrderedDict(((path.as_posix(), text),)))
+    write(root, files=FrozenOrderedDict((path.as_posix(), text)))
     tracked(root)
     fresh = library.keys.refreshed()
     assert isinstance(fresh, Keys)
@@ -675,7 +674,7 @@ def test_shell_inputs_invalidate_a_warm_symbol_result(
     )
     assert changed != before
     if path == PurePosixPath("project/pyproject.toml"):
-        write(root, files=FrozenOrderedDict(((path.as_posix(), PYPROJECT),)))
+        write(root, files=FrozenOrderedDict((path.as_posix(), PYPROJECT)))
     else:
         (root / path).unlink()
     tracked(root)

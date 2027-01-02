@@ -45,7 +45,7 @@ def identify(row: Finding) -> str:
     return row.name
 
 def report_ids(report: Report, rule_id: Step[Finding, str]):
-    return report >> rule_id ^ collect()
+    return report >> rule_id ^ FrozenList
 """
 
 
@@ -71,12 +71,12 @@ def reports(
 
 @pytest.mark.parametrize(
     "chain",
-    FrozenList((
+    FrozenList(
         "report >> rule_id",
         "report >> pipe >> rule_id",
         "report >> identify",
         "Report(rows=()) >> rule_id",
-    )),
+    ),
 )
 def test_known_row_step_on_a_record_names_the_distinct_inputs(
     tmp_path: Path,
@@ -99,7 +99,7 @@ def test_the_record_and_row_can_be_imported(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "command",
-    FrozenList((
+    FrozenList(
         COMMAND.replace("Step[Finding, str]", "Step[Report, int]"),
         COMMAND.replace("Step[Finding, str]", "Step[Finding | Report, str]"),
         COMMAND.replace("Step[Finding, str]", "Step[object, str]"),
@@ -113,13 +113,13 @@ def test_the_record_and_row_can_be_imported(tmp_path: Path) -> None:
         COMMAND.replace("report >> rule_id", "Ok(report) >> rule_id"),
         COMMAND.replace("report: Report", "report: Rows[Finding]"),
         COMMAND.replace("from std.stream", "from custom"),
-    )),
+    ),
 )
 def test_whole_record_streams_and_unresolved_inputs_pass(
     tmp_path: Path,
     command: str,
 ) -> None:
-    assert not FrozenList(reports(tmp_path, command))
+    assert not FrozenList.of(reports(tmp_path, command))
 
 
 def test_ordinary_and_custom_shifts_pass_and_a_missing_feature_disables_the_rule(
@@ -129,15 +129,15 @@ def test_ordinary_and_custom_shifts_pass_and_a_missing_feature_disables_the_rule
     shift = MODEL + "    def __rshift__(self, step): ...\n"
     old = STREAM.replace(" or is_dataclass(source)", "")
     waiver = entry(FILE.as_posix(), rule=RULE)
-    assert not FrozenList(reports(tmp_path / "ordinary", models=ordinary))
-    assert not FrozenList(reports(tmp_path / "overload", models=shift))
-    assert not FrozenList(reports(tmp_path / "legacy", stream=old))
-    assert not FrozenList(reports(tmp_path / "excepted", exceptions=waiver))
+    assert not FrozenList.of(reports(tmp_path / "ordinary", models=ordinary))
+    assert not FrozenList.of(reports(tmp_path / "overload", models=shift))
+    assert not FrozenList.of(reports(tmp_path / "legacy", stream=old))
+    assert not FrozenList.of(reports(tmp_path / "excepted", exceptions=waiver))
 
 
 @pytest.mark.parametrize(
     "row",
-    FrozenList(("object", "Sized", "Counted")),
+    FrozenList("object", "Sized", "Counted"),
 )
 def test_a_step_accepting_the_record_and_its_rows_passes(
     tmp_path: Path,
@@ -152,4 +152,4 @@ class Counted(Protocol):
 """
     models = declared + MODEL.replace("Rows[Finding]", f"Rows[{row}]")
     command = COMMAND.replace("Step[Finding, str]", f"Step[{row}, str]")
-    assert not FrozenList(reports(tmp_path, command, models=models))
+    assert not FrozenList.of(reports(tmp_path, command, models=models))

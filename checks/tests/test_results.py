@@ -10,7 +10,7 @@ from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
 from std.codec import Json
 from std.collections import FrozenList
-from std.record import asdict, replace
+from std.record import amend, asdict, to
 from std.result import Err
 lazy from std.collections import OrderedSequence
 
@@ -55,7 +55,7 @@ def check(status: Status, *findings: Finding) -> CheckLine:
             fix="install cargo-machete",
         ),
         logged=None,
-        findings=FrozenList(findings),
+        findings=FrozenList.of(findings),
     )
 
 
@@ -76,7 +76,7 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
         language="rust",
         check="unused-dependencies",
         scope=ScopeName("."),
-        keys=FrozenList((Key("3f9c"),)),
+        keys=FrozenList(Key("3f9c")),
         decision=Judged(
             status=Skipped(
                 reason=Reason(
@@ -90,14 +90,14 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
     assert compact(check_line(judged)) == SKIPPED
 
 
-@pytest.mark.parametrize("origin", FrozenList(("check", "command")))
+@pytest.mark.parametrize("origin", FrozenList("check", "command"))
 @pytest.mark.parametrize(
     ("keys", "key"),
-    FrozenList((
+    FrozenList(
         (FrozenList[Key](), None),
-        (FrozenList((Key("3f9c"),)), "3f9c"),
-        (FrozenList((Key("b"), Key("a"))), "b a"),
-    )),
+        (FrozenList(Key("3f9c")), "3f9c"),
+        (FrozenList(Key("b"), Key("a")), "b a"),
+    ),
 )
 def test_the_origin_is_independent_of_the_key_and_decision(
     origin: Kind,
@@ -109,11 +109,13 @@ def test_the_origin_is_independent_of_the_key_and_decision(
         language="rust",
         check="unused-dependencies",
         scope=ScopeName("."),
-        keys=FrozenList(keys),
+        keys=FrozenList.of(keys),
         decision=Recorded(),
         findings=FrozenList(),
     )
-    expected = replace(check("recorded"), kind=origin, key=key, reason=None)
+    expected = amend(
+        check("recorded"), to(CheckLine, kind=origin, key=key, reason=None)
+    )
     line = check_line(result)
     assert line == expected
     assert decode_json(compact(line), schema=CheckLine) == expected
@@ -138,7 +140,7 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
         '"path":"README.md","line":3},{"rule":"mode",'
         '"message":"not executable","path":null,"line":null}]'
     ) in line
-    assert FrozenList(decode_json(line, schema=CheckLine).findings) == (
+    assert FrozenList.of(decode_json(line, schema=CheckLine).findings) == (
         finding,
         Finding(rule="mode", message="not executable"),
     )
@@ -161,7 +163,9 @@ def test_the_record_field_marks_a_check_line() -> None:
 
 
 def test_a_check_stream_only_reports_the_log_location() -> None:
-    ran = replace(check("passed"), logged=Logged(log="/logs/lint.log"))
+    ran = amend(
+        check("passed"), to(CheckLine, logged=Logged(log="/logs/lint.log"))
+    )
     line = compact(ran)
     assert "seconds" not in line
     assert compact(decode_json(line, schema=CheckLine)) == line
@@ -192,14 +196,14 @@ def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
 
 @pytest.mark.parametrize(
     ("statuses", "errors", "status", "code"),
-    FrozenList((
+    FrozenList(
         ((), (), "passed", 0),
         (("passed", "flaky", "recorded", "skipped"), (), "passed", 0),
         (("passed", "failed"), (), "failed", 1),
         (("unproven", "recorded"), (), "failed", 1),
         (("passed",), ("no such check",), "error", 2),
         (("failed",), ("no such check",), "error", 2),
-    )),
+    ),
 )
 def test_the_run_fails_on_a_failed_or_unproven_check_and_errs_on_an_error(
     statuses: Iterable[Status],
@@ -207,6 +211,6 @@ def test_the_run_fails_on_a_failed_or_unproven_check_and_errs_on_an_error(
     status: str,
     code: int,
 ) -> None:
-    found = run_status(statuses, errors=FrozenList(errors))
+    found = run_status(statuses, errors=FrozenList.of(errors))
     assert found == status
     assert exit_code(found) == code

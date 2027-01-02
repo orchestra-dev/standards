@@ -19,28 +19,28 @@ PREFIX: Final = (
 
 @pytest.mark.parametrize(
     ("source", "locations"),
-    FrozenList((
-        ("FrozenList(Unique(xs))", ("app.py:3:1:",)),
-        ("Unique(FrozenList(xs))", ("app.py:3:1:",)),
-        ("FrozenList(FrozenList(xs))", ("app.py:3:1:",)),
-        ("Unique(Unique(xs))", ("app.py:3:1:",)),
+    FrozenList(
+        ("FrozenList.of(Unique(xs))", ("app.py:3:1:",)),
+        ("Unique.of(FrozenList.of(xs))", ("app.py:3:1:",)),
+        ("FrozenList.of(FrozenList.of(xs))", ("app.py:3:1:",)),
+        ("Unique.of(Unique.of(xs))", ("app.py:3:1:",)),
         (
             (
-                "def collect(xs):\n    return frozen.FrozenList[str](\n"
-                "        Unique[str](x for x in xs)\n    )"
+                "def collect(xs):\n    return frozen.FrozenList[str].of(\n"
+                "        Unique[str].of(x for x in xs)\n    )"
             ),
             ("app.py:4:12:",),
         ),
-        ("def f(Unique): return FrozenList(Unique(xs))", ()),
-        ("FrozenList(other.FrozenOrderedSet(xs))", ()),
-        ("FrozenList(sorted(Unique(xs)))", ()),
-        ("FrozenList(render(x) for x in Unique(xs))", ()),
-        ("FrozenList((Unique(xs),))", ()),
+        ("def f(Unique): return FrozenList.of(Unique(xs))", ()),
+        ("FrozenList.of(other.FrozenOrderedSet(xs))", ()),
+        ("FrozenList.of(sorted(Unique(xs)))", ()),
+        ("FrozenList.of(render(x) for x in Unique(xs))", ()),
+        ("FrozenList(Unique(xs))", ()),
         (
             "from std.consumers import duplicated\nif xs ^ duplicated(): reject()",
             (),
         ),
-    )),
+    ),
 )
 def test_diagnoses_the_outer_conversion(
     tmp_path: Path,
@@ -56,7 +56,7 @@ def test_diagnoses_the_outer_conversion(
         index=partial(indexed, root=tmp_path),
     )
     assert (
-        FrozenList(
+        FrozenList.of(
             start
             for line in outcome.lines
             if f" {CONVERSION} " in line
@@ -73,9 +73,9 @@ def test_exception_covers_a_vendor_api_that_indexes_its_input(
     source = PREFIX + (
         "from difflib import SequenceMatcher\n"
         "def compare(paths):\n"
-        "    return SequenceMatcher(a=FrozenList(Unique(paths))).get_opcodes()\n"
+        "    return SequenceMatcher(a=FrozenList.of(Unique(paths))).get_opcodes()\n"
         "def collect(paths):\n"
-        "    return FrozenList(Unique(paths))\n"
+        "    return FrozenList.of(Unique(paths))\n"
     )
     exceptions = load(
         f"""[[exception]]
@@ -91,6 +91,6 @@ reason = "SequenceMatcher indexes the first-seen unique paths."
         exceptions=exceptions,
         index=partial(indexed, root=tmp_path),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.rule, finding.line) for finding in outcome.findings
     ) == (("nested-calls", 5), (CONVERSION, 7))

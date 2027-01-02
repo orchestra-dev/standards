@@ -25,7 +25,7 @@ def test_generator_keeps_behavioral_strings_and_removes_assertion_wording() -> (
             '    return "ready" if n > 3 and command == "init" else "empty"\n'
         ),
     )
-    changes = FrozenOrderedSet(
+    changes = FrozenOrderedSet.of(
         (
             module.code_for_node(mutation.original_node),
             module.code_for_node(mutation.mutated_node),
@@ -78,13 +78,13 @@ def shadowed(x, impossible):
         code=source,
     )
     mutations = (*retained_mutations(module, generated),)
-    changed = FrozenOrderedSet(
+    changed = FrozenOrderedSet.of(
         mutation.contained_by_top_level_function.name.value
         for mutation in mutations
         if mutation.contained_by_top_level_function is not None
         and module.code_for_node(mutation.mutated_node) == "impossible(None)"
     )
-    assert changed == FrozenOrderedSet(("reachable", "shadowed"))
+    assert changed == FrozenOrderedSet("reachable", "shadowed")
     assert any(
         mutation.contained_by_top_level_function is not None
         and mutation.contained_by_top_level_function.name.value == "proven"
@@ -92,17 +92,16 @@ def shadowed(x, impossible):
         for mutation in mutations
     )
 
-    assert removed_catchalls(module, mutations) == FrozenOrderedSet((
-        "reachable",
-        "shadowed",
-    ))
+    assert removed_catchalls(module, mutations) == FrozenOrderedSet(
+        "reachable", "shadowed"
+    )
 
 
 def removed_catchalls(
     module: libcst.Module,
     mutations: Iterable[Mutation],
 ) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         mutation.contained_by_top_level_function.name.value
         for mutation in mutations
         if mutation.contained_by_top_level_function is not None

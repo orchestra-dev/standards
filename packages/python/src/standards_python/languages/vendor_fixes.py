@@ -117,12 +117,16 @@ def proposed(
         yield from brackets(original, changed=changed, start=start)
         return
     constructor = rewrite_bindings.CONVERTS.get(rule)
-    if not constructor or not original.startswith(constructor.encode()):
-        return
-    yield Patch(
+    if constructor and original.startswith(constructor.encode()):
+        yield renamed(changed, old=constructor, needed=needed, start=start)
+
+
+def renamed(changed: bytes, *, old: str, needed: str, start: int) -> Patch:
+    reader = f"{needed}.of".encode()
+    return Patch(
         start=start,
-        end=start + len(constructor),
-        code=needed.encode(),
+        end=start + len(old),
+        code=reader if changed.startswith(reader + b"(") else needed.encode(),
         needed=needed,
     )
 
@@ -140,7 +144,10 @@ def brackets(original: bytes, *, changed: bytes, start: int) -> Iterator[Patch]:
         return
     body = inside if inside in changed else inside.strip()
     before, matched, after = changed.rpartition(body)
-    if not matched or not before.startswith(b"FrozenList("):
+    if not matched or not before.startswith((
+        b"FrozenList(",
+        b"FrozenList.of(",
+    )):
         return
     content = start + 1 + inside.index(body)
     yield Patch(
@@ -197,12 +204,12 @@ def rewritten(
         yield from proposed(source, edit=edit, needed=needed)
 
     changes = (change for edit in edits for change in patches(edit))
-    ordered = FrozenList(sorted(changes, key=start_of))
+    ordered = FrozenList.of(sorted(changes, key=start_of))
     if not ordered or any(
         left.end > right.start for left, right in pairwise(ordered)
     ):
         return source
-    used = FrozenOrderedSet(patch.needed for patch in ordered)
+    used = FrozenOrderedSet.of(patch.needed for patch in ordered)
     text = b"".join(chunks(ordered, source=source))
     return prefix + plan.completed(text.removeprefix(BOM_UTF8), used=used)
 
@@ -226,7 +233,7 @@ def changes(
         for edit in decoded
         if file_of(edit) in allowed.get(edit.get("ruleId"), ())
     ) ^ grouped(by=file_of)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, rewritten(text, edits=edits, path=path))
         for path, text in texts.items()
         if (edits := kept.get(path))
@@ -243,10 +250,10 @@ def fixes_with_imports(
     scan: Scan,
     exceptions: Exceptions,
 ) -> std.effect.Steps[None, Verdict | Malformed]:
-    allowed = FrozenOrderedDict(
+    allowed = FrozenOrderedDict.of_pairs(
         (
             rule,
-            FrozenOrderedSet(
+            FrozenOrderedSet.of(
                 unexcepted(rule, files=scan.files, exceptions=exceptions)
             ),
         )
@@ -280,7 +287,7 @@ def fixed(
         _ = yield from fixes_with_imports(
             context, scan=general, exceptions=exceptions
         )
-    excluded = FrozenOrderedDict(
+    excluded = FrozenOrderedDict.of_pairs(
         (rule, general.files) for rule in rewrite_bindings.REQUIRES
     )
     verdict = yield from rules_fixed(

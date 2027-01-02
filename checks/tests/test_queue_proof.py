@@ -7,10 +7,10 @@ from pygit2.enums import ResetMode
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.worktrees import track
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 
 from checks.cli import commanded
-from checks.plan.declaration import Command
+from checks.plan.declaration import Check, Command
 from tests.queue_data import (
     MAIN,
     PART,
@@ -40,7 +40,7 @@ def checked_both_ways(
     return capsys.readouterr().out
 
 
-@pytest.mark.parametrize("fixture", FrozenList(("initial", "changed")))
+@pytest.mark.parametrize("fixture", FrozenList("initial", "changed"))
 def test_queue_reuses_only_matching_declared_inputs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -146,14 +146,17 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
 ) -> None:
     fresh, head = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     pygit2.Repository(fresh).reset(head, ResetMode.HARD)
-    unproven = replace(SKIPPED, run=Command(argv=FrozenList(("test",))))
-    supplied = replace(
+    unproven = amend(SKIPPED, to(Check, run=Command(argv=FrozenList("test"))))
+    supplied = amend(
         verify_at(fresh, scope="pr/17"),
-        languages=FrozenOrderedDict.of({
-            "python": partial(
-                loadable, FakeLanguage(declared=FrozenList((unproven,)))
-            ),
-        }),
+        to(
+            Shell,
+            languages=FrozenOrderedDict.of({
+                "python": partial(
+                    loadable, FakeLanguage(declared=FrozenList(unproven))
+                ),
+            }),
+        ),
     )
     assert commanded(supplied, given=("verify", "--publish-proof")) == 1
     assert '"status":"unproven"' in capsys.readouterr().out
@@ -163,7 +166,7 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
     )
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 1)))
+@pytest.mark.parametrize("status", FrozenList(0, 1))
 def test_queue_runs_only_the_units_with_changed_keys(
     tmp_path: Path,
     status: int,
@@ -179,14 +182,17 @@ def test_queue_runs_only_the_units_with_changed_keys(
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
     before = remote_refs(fresh)
-    changed = replace(
+    changed = amend(
         initial,
-        environment=initial.environment
-        | FrozenOrderedDict.of({
-            "FIXTURE": "changed",
-            "GH_TOKEN": "fixture",
-            "GITHUB_TOKEN": "fixture",
-        }),
+        to(
+            Shell,
+            environment=initial.environment
+            | FrozenOrderedDict.of({
+                "FIXTURE": "changed",
+                "GH_TOKEN": "fixture",
+                "GITHUB_TOKEN": "fixture",
+            }),
+        ),
     )
     assert commanded(changed, given=("verify", "--reuse-proof")) == 1
     assert commanded(queue_event(changed), given=("verify",)) == 1
@@ -238,11 +244,14 @@ def test_an_existing_tree_proof_cannot_skip_newly_uncontrolled_checks(
     tmp_path: Path,
 ) -> None:
     project, _ = queued(tmp_path)
-    given = replace(delta_fixture(project, status=0), profile=None)
-    scoped = replace(
+    given = amend(delta_fixture(project, status=0), to(Shell, profile=None))
+    scoped = amend(
         given,
-        environment=given.environment
-        | FrozenOrderedDict.of({"LIBRARIAN_OUTCOME_SCOPE": "merge/17"}),
+        to(
+            Shell,
+            environment=given.environment
+            | FrozenOrderedDict.of({"LIBRARIAN_OUTCOME_SCOPE": "merge/17"}),
+        ),
     )
     assert commanded(scoped, given=("verify", "--reuse-proof")) == 1
     assert not (tmp_path / "calls").exists()

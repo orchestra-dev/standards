@@ -2,7 +2,7 @@ from re import fullmatch
 from sys import stderr
 
 from std.collections import FrozenList
-from std.command import executed
+from std.command import Argv, executed
 from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import Malformed
@@ -19,12 +19,12 @@ def command(
     *,
     pins: Pins,
 ) -> Result[OrderedSequence[str], Malformed]:
-    argv = FrozenList(installation(pin, pins=pins).split())
+    argv = FrozenList.of(installation(pin, pins=pins).split())
     match pin, argv:
         case "SCC", ["go", "install", module] if fullmatch(
             r"github\.com/boyter/scc/v\d+@v\d+\.\d+\.\d+", module
         ) and module.endswith(f"@v{pins.SCC}"):
-            return Ok(FrozenList(argv))
+            return Ok(FrozenList.of(argv))
         case "RUST", [
             "rustup",
             "toolchain",
@@ -40,7 +40,7 @@ def command(
             and fullmatch(r"[a-z][a-z0-9,-]*", components)
             and fullmatch(r"[a-z][a-z0-9-]*", target)
         ):
-            return Ok(FrozenList(argv))
+            return Ok(FrozenList.of(argv))
         case _:
             return Err(
                 Malformed(
@@ -63,7 +63,7 @@ def main() -> int:
                 return 2
             case ready:
                 argv = ready.value
-        match executed(argv) > run(core_limit=1):
+        match Argv.of(*argv) >> executed > run(core_limit=1):
             case Err(error):
                 _ = stderr.write(f"{error}\n")
                 return 1

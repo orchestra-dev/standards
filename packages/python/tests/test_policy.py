@@ -50,7 +50,7 @@ def test_policy_passes_a_clean_project() -> None:
         FrozenOrderedDict.of({"a.py": "x = 1\n"}),
     )
     assert outcome == Outcome(
-        lines=FrozenList(("All checks passed",)),
+        lines=FrozenList("All checks passed"),
         status=0,
     )
 
@@ -175,7 +175,7 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
 
 @pytest.mark.parametrize(
     "rule_id",
-    FrozenList(("for-range-len", "'for-range-len'", '"for-range-len"')),
+    FrozenList("for-range-len", "'for-range-len'", '"for-range-len"'),
 )
 def test_policy_validates_rule_and_structure_rules_against_their_definitions(
     rule_id: str,
@@ -245,7 +245,7 @@ def test_a_drift_exception_that_covers_a_drift_is_not_stale() -> None:
         texts,
     )
     assert outcome == Outcome(
-        lines=FrozenList(("All checks passed",)),
+        lines=FrozenList("All checks passed"),
         status=0,
     )
 
@@ -277,12 +277,12 @@ def test_a_drift_exception_that_covers_no_drift_fails_as_stale() -> None:
 
 @pytest.mark.parametrize(
     "definition",
-    FrozenList((
+    FrozenList(
         "id: another-rule\n",
         'id: "another-rule"\n',
         "id: [for-range-len\n",
         "id: 1\n",
-    )),
+    ),
 )
 def test_policy_rejects_a_rule_definition_without_the_excepted_id(
     definition: str,
@@ -344,7 +344,7 @@ def test_a_comment_exception_covers_a_path_holding_a_colon() -> None:
         }),
     )
     assert outcome == Outcome(
-        lines=FrozenList(("All checks passed",)),
+        lines=FrozenList("All checks passed"),
         status=0,
     )
 
@@ -368,7 +368,7 @@ def drift_excepted(
         "exceptions.toml": entry("**", rule=rule),
         **texts,
     })
-    files = FrozenList(path for path in texts if path != "exceptions.toml")
+    files = FrozenList.of(path for path in texts if path != "exceptions.toml")
     outcome = policy_run(
         Policy(
             configuration=PYTHON,
@@ -382,7 +382,7 @@ def drift_excepted(
     )
 
 
-@pytest.mark.parametrize("rule", FrozenList(("comment", "record-format")))
+@pytest.mark.parametrize("rule", FrozenList("comment", "record-format"))
 def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
     outcome = policy_run(
         Policy(

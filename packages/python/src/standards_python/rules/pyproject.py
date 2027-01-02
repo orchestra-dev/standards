@@ -143,7 +143,7 @@ class ImportLinter:
 
 SHELL_LAYERS: Final = LayerSettings(
     coverage=LayerCoverage.EXHAUSTIVE,
-    layers=FrozenList(("(__main__)", "shell", "core")),
+    layers=FrozenList("(__main__)", "shell", "core"),
 )
 
 
@@ -158,7 +158,7 @@ def shell_containers(project: ImportLinter) -> OrderedSet[ModuleName]:
         for contract in project.contracts
         if contract.kind == "layers" and contract.layer_settings == SHELL_LAYERS
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         container
         for contract in profiles
         for container in contract.containers

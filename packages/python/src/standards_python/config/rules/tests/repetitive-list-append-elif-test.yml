@@ -10,14 +10,14 @@ valid:
 
 
     def labels(codes: Iterable[int]) -> OrderedSequence[str]:
-        return FrozenList(
+        return FrozenList.of(
             label for code in codes if (label := LABELS.get(code)) is not None
         )
   - |
     LABELS = FrozenOrderedDict.of({1: "one", 2: "two", 3: "three"})
 
     def f(codes):
-        return FrozenList(
+        return FrozenList.of(
             label for code in codes if (label := LABELS.get(code)) is not None
         )
 invalid:

@@ -23,13 +23,10 @@ RUST_CODE: Final = Files(
 )
 
 RUST: Final = Language(tree_sitter_rust.language())
-RUST_COMMENTS: Final = FrozenOrderedSet(("line_comment", "block_comment"))
-ATTRIBUTES: Final = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
-BEFORE_ITEM: Final = FrozenOrderedSet(("attribute_item", *RUST_COMMENTS))
-STATEMENTS: Final = FrozenOrderedSet((
-    "expression_statement",
-    "let_declaration",
-))
+RUST_COMMENTS: Final = FrozenOrderedSet("line_comment", "block_comment")
+ATTRIBUTES: Final = FrozenOrderedSet("attribute_item", "inner_attribute_item")
+BEFORE_ITEM: Final = FrozenOrderedSet("attribute_item", *RUST_COMMENTS)
+STATEMENTS: Final = FrozenOrderedSet("expression_statement", "let_declaration")
 UNSAFE: Final = "unsafe_block"
 
 
@@ -120,7 +117,7 @@ def rust_attribute(node: Node) -> Attribute:
 def predicates(tree: Node) -> Iterator[FrozenList[Node]]:
     for comma, tokens in groupby(tree.children[1:-1], key=is_comma):
         if not comma:
-            yield FrozenList(tokens)
+            yield FrozenList.of(tokens)
 
 
 def is_comma(node: Node) -> bool:
@@ -178,13 +175,13 @@ def is_inline_test_module(node: Node) -> bool:
 
 def rust_source(text: str) -> Source:
     tree = Parser(RUST).parse(text.encode())
-    nodes = FrozenList(named_children(tree.root_node))
+    nodes = FrozenList.of(named_children(tree.root_node))
     return Source(
         text=text,
-        comments=FrozenList(
+        comments=FrozenList.of(
             rust_comment(node) for node in nodes if node.type in RUST_COMMENTS
         ),
-        attributes=FrozenList(
+        attributes=FrozenList.of(
             rust_attribute(node) for node in nodes if node.type in ATTRIBUTES
         ),
         parse_status=ParseStatus.PARTIAL

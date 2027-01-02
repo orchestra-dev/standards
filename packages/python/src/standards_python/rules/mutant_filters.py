@@ -21,7 +21,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.consumers import tallied
-from std.record import record, replace
+from std.record import amend, record, to
 
 from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
 
@@ -75,7 +75,7 @@ def defined(statement: stmt) -> Iterator[stmt]:
 
 
 def mutant_functions(source: str) -> OrderedMapping[str, Function]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (node.name, node)
         for statement in parse(source).body
         for node in defined(statement)
@@ -112,9 +112,9 @@ def canonical(value: object) -> Compiled:
         case CodeType():
             return CompiledCode(
                 co_code=value.co_code,
-                co_names=FrozenList(value.co_names),
-                co_varnames=FrozenList(value.co_varnames),
-                co_consts=FrozenList(map(canonical, value.co_consts)),
+                co_names=FrozenList.of(value.co_names),
+                co_varnames=FrozenList.of(value.co_varnames),
+                co_consts=FrozenList.of(map(canonical, value.co_consts)),
             )
         case frozenset():
             items = sorted(map(repr, value))
@@ -137,7 +137,7 @@ def spans_of(functions: OrderedMapping[str, Function]) -> FrozenList[Span]:
     def first_line(span: Span) -> int:
         return span.first
 
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             (
                 Span(
@@ -169,7 +169,7 @@ def killed_by_types(
     findings: Iterable[Finding],
 ) -> OrderedSet[str]:
     spans = spans_of(functions)
-    complaints = FrozenList(
+    complaints = FrozenList.of(
         Complaint(
             function=name,
             rule=found.rule,
@@ -182,10 +182,12 @@ def killed_by_types(
     counts = complaints ^ tallied()
 
     def surplus(complaint: Complaint, *, count: int) -> bool:
-        original = replace(complaint, function=original_of(complaint.function))
+        original = amend(
+            complaint, to(Complaint, function=original_of(complaint.function))
+        )
         return count > counts.get(original, 0)
 
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         each.function
         for each, count in counts.items()
         if not each.function.endswith(ORIGINAL) and surplus(each, count=count)
@@ -198,9 +200,9 @@ def filtered(
     codes: OrderedMapping[str, Compiled],
     findings: Iterable[Finding],
 ) -> Filtered:
-    same = FrozenOrderedSet(same_bytecode(codes))
+    same = FrozenOrderedSet.of(same_bytecode(codes))
     return Filtered(
-        killed=FrozenOrderedSet(
+        killed=FrozenOrderedSet.of(
             name
             for name in killed_by_types(functions, findings=findings)
             if name not in same
@@ -219,7 +221,7 @@ def filtered_codes(
     *,
     found: Filtered,
 ) -> OrderedMapping[str, int | None]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (key, KILLED_BY_TYPES if function in found.killed else code)
         for key, code in codes.items()
         if (function := function_of(key)) not in found.same

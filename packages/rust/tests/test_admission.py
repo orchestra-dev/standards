@@ -36,7 +36,7 @@ pub fn find(k: Key) {
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "keyed-table"
     ) == (7, 8)
 
@@ -97,7 +97,7 @@ pub fn play(rows: &mut Rows, other: &mut Rows, part: Part, input: &[u8]) {
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "select-before-call"
     ) == (16, 21, 22, 23, 24, 25)
 
@@ -147,7 +147,7 @@ fn adjusted(out: &mut Vec<&[u8]>, tag: u8) {
 }
 """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line
         for rule, line in sites(compiler_verdict(tmp_path))
         if rule == "select-before-call"
@@ -213,7 +213,7 @@ fn append(rows: &mut Vec<u8>, tag: Tag) {
             "rust", check="rules", given=real(project, tools=SUBPROCESSES)
         )
         assert (
-            FrozenList(
+            FrozenList.of(
                 rule
                 for rule, _ in sites(verdict)
                 if rule in {"select-before-call", "state-clone"}
@@ -255,7 +255,7 @@ pub const fn narrow(é: u16) -> u8 { é as u8 }
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "construct-expr-cast"
     ) == (2,)
 
@@ -271,11 +271,11 @@ pub struct Port { pub(in crate) number: u8 }
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (rule, line)
         for rule, line in sites(verdict)
         if rule in {"pub-field-private-struct", "vis-crate"}
-    ) == FrozenOrderedSet((("pub-field-private-struct", 1), ("vis-crate", 2)))
+    ) == FrozenOrderedSet(("pub-field-private-struct", 1), ("vis-crate", 2))
 
 
 def test_discarded_results_keep_the_error_visible(tmp_path: Path) -> None:
@@ -306,17 +306,17 @@ fn write_message(out: &mut impl std::io::Write) {
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (rule, line)
         for rule, line in sites(verdict)
         if rule in {"discarded-result-error", "construct-expr-infer"}
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("discarded-result-error", 3),
         ("discarded-result-error", 4),
         ("discarded-result-error", 12),
         ("discarded-result-error", 18),
         ("construct-expr-infer", 6),
-    ))
+    )
 
 
 def test_discarded_records_and_counters(tmp_path: Path) -> None:
@@ -343,7 +343,7 @@ pub fn checked() -> Result<Vec<u8>, std::num::TryFromIntError> {
 }
 """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(compiler_verdict(tmp_path))
         if rule != "zip-pairs-by-position"
@@ -412,7 +412,7 @@ mod nested {
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (rule, line)
         for rule, line in sites(verdict)
         if rule
@@ -422,12 +422,12 @@ mod nested {
             "checked-vector-escape",
             "cloned-wire-vector",
         }
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("checked-vector-escape", 12),
         ("serde-keys", 16),
         ("cloned-wire-vector", 24),
         ("cloned-wire-vector", 38),
-    ))
+    )
 
 
 def test_operators(tmp_path: Path) -> None:
@@ -473,12 +473,12 @@ fn primitive(p: Point, n: i16) -> Point { p.add(n) }
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert (
-        FrozenList(
+        FrozenList.of(
             line for rule, line in sites(verdict) if rule == "impl-trait"
         )
         == ()
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "domain-arithmetic"
     ) == (26, 27, 28, 29)
 
@@ -518,18 +518,18 @@ fn check(a: Child,b: Ordered,c: Optional,d: Skipped,e: Large) {
         > runtime.run(core_limit=1)
     )
     assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (row.rule, row.site.line)
         for report in reports
         for row in report.findings
         if row.rule
         in {"canonical-unordered", "positional-omission", "checkpoint-tag"}
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("canonical-unordered", 12),
         ("canonical-unordered", 13),
         ("positional-omission", 15),
         ("checkpoint-tag", 17),
-    ))
+    )
 
 
 def test_fixture_decoders_and_review_evidence(tmp_path: Path) -> None:
@@ -569,7 +569,7 @@ fn cases(t: &Test) {
         > runtime.run(core_limit=1)
     )
     assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (row.rule, row.site.line)
         for report in reports
         for row in report.findings
@@ -581,12 +581,12 @@ fn cases(t: &Test) {
             "model-optional-guard",
             "model-optional-order",
         }
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("redundant-option-default", 3),
         ("duplicate-fixture-enum", 13),
         ("model-optional-guard", 20),
         ("model-optional-order", 21),
-    ))
+    )
 
 
 def test_index_rebuild_and_mutable_vector(tmp_path: Path) -> None:
@@ -644,14 +644,14 @@ impl std::ops::DerefMut for Checked {
         > runtime.run(core_limit=1)
     )
     assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (row.rule, row.site.line)
         for report in reports
         for row in report.findings
         if row.rule in {"checked-serde", "checked-vector-escape"}
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("checked-serde", 5),
         ("checked-serde", 8),
         ("checked-vector-escape", 28),
         ("checked-vector-escape", 38),
-    ))
+    )

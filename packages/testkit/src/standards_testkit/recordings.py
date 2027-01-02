@@ -135,7 +135,7 @@ class Watch:
     @do
     def run(self, invocation: Invocation) -> Steps[Finished, Never]:
         done = yield from self.watched.run(invocation)
-        names = FrozenList(named((*invocation.argv, invocation.output)))
+        names = FrozenList.of(named((*invocation.argv, invocation.output)))
         self.seen += ((names, done),)
         return done
 
@@ -154,7 +154,7 @@ def statuses_of(
         for _, done in seen
         if text and done.stdout == text
     })
-    return printed | FrozenOrderedDict(
+    return printed | FrozenOrderedDict.of_pairs(
         (name, done.status) for names, done in seen for name in names
     )
 
@@ -164,7 +164,9 @@ def written_by(
     *,
     writers: OrderedMapping[str, str],
 ) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict(statuses.items()) | FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
+        statuses.items()
+    ) | FrozenOrderedDict.of_pairs(
         (name, status)
         for name, writer in writers.items()
         if (status := statuses.get(writer)) is not None
@@ -177,7 +179,7 @@ def check_run(language: str) -> CheckRun:
         part = Part(
             language=language,
             path=PurePosixPath(project),
-            checks=FrozenList((check,)),
+            checks=FrozenList(check),
         )
         shell = Shell(
             folder=project,
@@ -203,7 +205,7 @@ def check_run(language: str) -> CheckRun:
 def unchanged(project: Path) -> None:
     statuses = pygit2.Repository(str(project)).status()
     current = FrozenOrderedDict.of(statuses)
-    changes = FrozenList(edited(current, kinds=EDITS))
+    changes = FrozenList.of(edited(current, kinds=EDITS))
     untouched(changes)
 
 
@@ -226,7 +228,7 @@ def checked_status(report: Recorded, *, expected: int) -> None:
 
 
 def matches_of(report: Recorded) -> FrozenList[tuple[str, AstGrepRecord]]:
-    items = FrozenList(
+    items = FrozenList.of(
         (line, decode_json(line, schema=AstGrepRecord))
         for line in report.text.splitlines()
     )
@@ -245,7 +247,7 @@ def stable_match(line: str) -> str:
 
 
 def ast_grep(reports: Iterable[Recorded], rule: str) -> Recorded:
-    selected = FrozenList(
+    selected = FrozenList.of(
         (line, item)
         for report in reports
         for line, item in matches_of(report)
@@ -310,10 +312,10 @@ def made(
         else None
     )
     names = projection.names if projection else recorder.outputs.keys()
-    raw = FrozenOrderedDict(written(names, logs=logs))
+    raw = FrozenOrderedDict.of_pairs(written(names, logs=logs))
     captured = statuses_of(watch.seen, texts=raw.items())
     statuses = written_by(captured, writers=recorder.writers)
-    texts = FrozenOrderedDict(
+    texts = FrozenOrderedDict.of_pairs(
         (name, portable(data.decode(), places=places))
         for name, data in raw.items()
     )
@@ -336,7 +338,7 @@ def record(
     scratch: Path,
     run_check: CheckRun,
 ) -> FrozenList[str]:
-    chosen = FrozenOrderedDict(
+    chosen = FrozenOrderedDict.of_pairs(
         (case.record, case) for case in cases if case.record
     )
     write(
@@ -351,4 +353,4 @@ def record(
             for name, case in chosen.items()
         }),
     )
-    return FrozenList(chosen)
+    return FrozenList.of(chosen)

@@ -2,7 +2,7 @@ id: consume-iterator-once
 language: python
 severity: error
 message: "`$NAME` is an iterator, and the second statement that traverses it finds it empty"
-note: "collect it once with `FrozenList($NAME)` where it is built, and traverse the collection"
+note: "collect it once with `FrozenList.of($NAME)` where it is built, and traverse the collection"
 metadata:
   category: banned
   topic: collections

@@ -12,7 +12,7 @@ from standards_typescript.rules.format_scopes import SCRIPTS
 OXLINT_PLUGIN: Final = r"(?:@[\w-]+/[\w-]+|@[\w-]+|[\w-]+)"
 OXLINT: Final = re.compile(rf"lint/({OXLINT_PLUGIN}/[\w-]+)")
 TYPESCRIPT_CODE: Final = Files(
-    files=declared_globs(FrozenList(f"**/*{suffix}" for suffix in SCRIPTS)),
+    files=declared_globs(FrozenList.of(f"**/*{suffix}" for suffix in SCRIPTS)),
     tests=declared_globs(("**/*.test.*", "**/*.spec.*")),
 )
 TYPESCRIPT_PURITY: Final = re.compile(

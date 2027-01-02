@@ -15,13 +15,9 @@ from std.schema import Malformed
 type RuleSetting = JsonValue
 type Severity = Literal["off", "allow", "warn", "error", "deny"]
 
-SEVERITIES: Final[FrozenList[Severity]] = FrozenList((
-    "off",
-    "allow",
-    "warn",
-    "error",
-    "deny",
-))
+SEVERITIES: Final[FrozenList[Severity]] = FrozenList(
+    "off", "allow", "warn", "error", "deny"
+)
 NUMERIC_LEVELS: Final[FrozenOrderedDict[int, Severity]] = FrozenOrderedDict.of({
     0: "off",
     1: "warn",

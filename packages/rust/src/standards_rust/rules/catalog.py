@@ -21,14 +21,14 @@ BOX: Final = "box"
 UNUSED_PUBLIC: Final = "unused-public"
 
 
-COMPARISON_MACROS: Final = FrozenOrderedSet((
+COMPARISON_MACROS: Final = FrozenOrderedSet(
     "assert_eq",
     "assert_ne",
     "std::assert_eq",
     "std::assert_ne",
     "core::assert_eq",
     "core::assert_ne",
-))
+)
 
 
 def allowed_macro(match: Match) -> bool:

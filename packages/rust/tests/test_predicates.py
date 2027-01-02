@@ -13,7 +13,7 @@ from std.collections import (
 
 from tests.crates import MANIFEST
 
-PREDICATES: Final = FrozenOrderedSet[str](("bool-bound",))
+PREDICATES: Final = FrozenOrderedSet[str]("bool-bound")
 ANSWERS: Final = """\
 type Answer = bool;
 fn is_empty(n: u8) -> bool { n == 0 }
@@ -74,10 +74,7 @@ fn is_negative(flag: Flag) -> bool { return std::hint::black_box(!flag); }
 
 @pytest.mark.parametrize(
     ("source", "lines"),
-    FrozenList((
-        (ANSWERS, (18, 30)),
-        (MASKS, (7, 13, 16, 18, 22)),
-    )),
+    FrozenList((ANSWERS, (18, 30)), (MASKS, (7, 13, 16, 18, 22))),
 )
 def test_only_proven_answers_and_integer_complements_leave_the_check(
     tmp_path: Path,
@@ -94,12 +91,12 @@ def test_only_proven_answers_and_integer_complements_leave_the_check(
         rules=PREDICATES,
         tools=SUBPROCESSES,
     )
-    expected = FrozenList(f"src/lib.rs:{line}: bool-bound" for line in lines)
-    assert FrozenList(sorted(retained)) == FrozenList(sorted(expected))
+    expected = FrozenList.of(f"src/lib.rs:{line}: bool-bound" for line in lines)
+    assert FrozenList.of(sorted(retained)) == FrozenList.of(sorted(expected))
 
 
 @pytest.mark.parametrize(
-    "order", FrozenList(("mod bits; mod flag;", "mod flag; mod bits;"))
+    "order", FrozenList("mod bits; mod flag;", "mod flag; mod bits;")
 )
 def test_repeated_sites_keep_each_predicate_finding(
     tmp_path: Path,
@@ -125,8 +122,8 @@ def test_repeated_sites_keep_each_predicate_finding(
         rules=PREDICATES,
         tools=SUBPROCESSES,
     )
-    assert FrozenList(sorted(retained)) == FrozenList((
+    assert FrozenList.of(sorted(retained)) == FrozenList(
         "src/shared.rs:1: bool-bound",
         "src/shared.rs:2: bool-bound",
         "src/shared.rs:3: bool-bound",
-    ))
+    )

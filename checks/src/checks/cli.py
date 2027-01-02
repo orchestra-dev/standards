@@ -24,7 +24,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Steps, catching, collected, do
 lazy from std.result import Result
 
@@ -38,7 +38,7 @@ from checks.languages.documentation import generate
 from checks.languages.judging import exceptions_at, parent_exceptions_at
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
-from checks.plan.host import Shell
+from checks.plan.host import RunRoot, Shell
 from checks.plan.package import Loader, Package, Run
 from checks.plan.parts import failures
 from checks.plan.selection import CommandMode, Mode, Selection, Stage, stages_of
@@ -150,7 +150,7 @@ def unready(ready: Prepared, *, shell: Shell) -> str | None:
     )
     tools = probed(selection.mode, tools=tools_declared, unused=unused)
     return unpinned(
-        replace(shell, folder=started.project),
+        amend(shell, to(Shell, folder=started.project)),
         tools=(*RUNTIME, *tools),
         pins=started.pins,
         home=home,
@@ -197,7 +197,7 @@ def started_run(
         logs=logs_in(shell.root, name=logs_name(part)),
         tools=shell.tools,
         environment=shell.environment,
-        languages=FrozenOrderedDict(files_of(shell.languages)),
+        languages=FrozenOrderedDict.of_pairs(files_of(shell.languages)),
         test_env=part.test_env,
         test_file_variables=part.test_file_variables,
         test_trees=part.test_trees,
@@ -265,14 +265,14 @@ def fix_lines(part: Part, *, done: Fixed) -> FrozenList[str]:
     reason = reason_of(status)
     stated = (reason.text, reason.fix) if reason is not None else ()
     told = "; ".join(text for text in (*stated, done.log) if text)
-    return FrozenList((
+    return FrozenList(
         *(f"{part.path}: {done.check} changed {path}" for path in done.changed),
         *(
             ()
             if isinstance(status, Passed)
             else (f"{part.path}: {done.check} {status_name(status)}: {told}",)
         ),
-    ))
+    )
 
 
 def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
@@ -305,9 +305,11 @@ def fixed(shell: Shell, *, given: OrderedSequence[str]) -> int:
         return 2
     pins = pinned("fix", shell=shell)
     if pins is not None:
-        placed = replace(shell, environment=shell.environment | selected(pins))
-        others = FrozenList(part for part in parts if part.path.parts)
-        roots = FrozenList(part for part in parts if not part.path.parts)
+        placed = amend(
+            shell, to(Shell, environment=shell.environment | selected(pins))
+        )
+        others = FrozenList.of(part for part in parts if part.path.parts)
+        roots = FrozenList.of(part for part in parts if not part.path.parts)
         return max(
             (
                 part_fixed(part, shell=placed, pins=pins)
@@ -323,7 +325,7 @@ def read_parts(shell: Shell) -> Parts | None:
     text = path.read_text(encoding="utf-8") if path.is_file() else None
     found = checks.plan.parts.load(
         decode_parts(text) if text is not None else None,
-        languages=FrozenList(shell.languages),
+        languages=FrozenList.of(shell.languages),
     )
     if found.problems:
         complain(found.problems)
@@ -336,10 +338,10 @@ def chosen(
     *,
     given: OrderedSequence[str],
 ) -> Iterator[Part] | None:
-    paths = FrozenList(str(part.path) for part in loaded.entries)
-    if unknown := FrozenList(path for path in given if path not in paths):
+    paths = FrozenList.of(str(part.path) for part in loaded.entries)
+    if unknown := FrozenList.of(path for path in given if path not in paths):
         complain(
-            FrozenList(
+            FrozenList.of(
                 (
                     f"checks run: {path} is no part of {CHECKS_TOML}; fix: name"
                     f" one of {', '.join(paths)}"
@@ -361,7 +363,7 @@ def declared_parts(
     if not (found := read_parts(shell)):
         return None
     parts = chosen(found, given=given)
-    return FrozenList(parts) if parts is not None else None
+    return FrozenList.of(parts) if parts is not None else None
 
 
 def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
@@ -396,7 +398,7 @@ def ratchet(shell: Shell) -> int:
             return 1
         case current:
             after = current.value
-    issues = FrozenList(
+    issues = FrozenList.of(
         ratcheted(
             before.entries,
             after=after.entries,
@@ -452,7 +454,10 @@ def run_parts(
     ledger = receipts.runs(shell) if mode == "run" else None
     before = ledger.start() if ledger is not None else None
     placed = (
-        replace(shell, root=replace(shell.root, run=before.run))
+        amend(
+            shell,
+            to(Shell, root=amend(shell.root, to(RunRoot, run=before.run))),
+        )
         if before is not None and shell.root is not None
         else shell
     )
@@ -481,17 +486,17 @@ def staged(
         selection = Selection(
             mode=mode, checks=part.checks or None, stage=stage
         )
-        placed = replace(shell, write=output.write, tell=output.tell)
+        placed = amend(shell, to(Shell, write=output.write, tell=output.tell))
         return checked(part, selection=selection, shell=placed, pins=pins)
 
-    tasks = FrozenOrderedDict[str, Task[Stage]](
+    tasks: FrozenOrderedDict[str, Task[Stage]] = FrozenOrderedDict.of_pairs(
         (str(part.path), partial(part_checked, part=part)) for part in parts
     )
     return workers(shell.environment).run(
         tasks,
         stages=stages_of(mode, scope=shell.run_scope),
         output=Output(write=shell.write, tell=shell.tell),
-        last=FrozenOrderedSet(
+        last=FrozenOrderedSet.of(
             str(part.path) for part in parts if not part.path.parts
         ),
     )
@@ -534,7 +539,7 @@ def concluded(
     pins: Pins,
     unfetched: NoteFailure | None,
 ) -> int:
-    placed = replace(shell, unfetched=unfetched)
+    placed = amend(shell, to(Shell, unfetched=unfetched))
     phased(
         partial(
             warmed,
@@ -567,7 +572,9 @@ def all_checked(
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
-    prepared = replace(shell, environment=shell.environment | selected(pins))
+    prepared = amend(
+        shell, to(Shell, environment=shell.environment | selected(pins))
+    )
     scoped, share = scoped_run(prepared, mode=mode)
     match publication_at(scoped, mode=mode):
         case Err(error):
@@ -662,7 +669,9 @@ def pinned_proof(
     mode: ProofMode,
     installed: Pins,
 ) -> Proof | None:
-    placed = replace(shell, environment=shell.environment | selected(installed))
+    placed = amend(
+        shell, to(Shell, environment=shell.environment | selected(installed))
+    )
     match collected(
         part_inputs(part, shell=placed, pins=installed) for part in parts
     ):
@@ -670,7 +679,7 @@ def pinned_proof(
             return None
         case returned:
             findings = returned.value
-    inputs = FrozenList(item for item in findings if item is not None)
+    inputs = FrozenList.of(item for item in findings if item is not None)
     return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
 
 
@@ -744,8 +753,9 @@ def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
     _ = shell.tell(
         f"checks verify: confirming fresh results from {proof.run} for tree {proof.checkout.tree}\n"
     )
-    placed = replace(
-        shell, accepted=FrozenOrderedSet(proof.coverage.executions)
+    placed = amend(
+        shell,
+        to(Shell, accepted=FrozenOrderedSet.of(proof.coverage.executions)),
     )
     status = ratcheted_checks(placed, mode="verify", parts=parts)
     if not status and not receipts.matches(
@@ -846,16 +856,16 @@ def silent(_line: str) -> None:
 
 
 def still_proven(shell: Shell, *, parts: OrderedSequence[Part]) -> bool:
-    placed = replace(shell, write=silent, tell=silent)
+    placed = amend(shell, to(Shell, write=silent, tell=silent))
     return all_checked(placed, mode="verify", parts=parts) == 0
 
 
-QUEUE_TOKENS: Final = FrozenOrderedSet(("GH_TOKEN", "GITHUB_TOKEN"))
+QUEUE_TOKENS: Final = FrozenOrderedSet("GH_TOKEN", "GITHUB_TOKEN")
 
 
 @contextmanager
 def without_queue_tokens() -> Generator[None]:
-    tokens = FrozenOrderedDict(
+    tokens = FrozenOrderedDict.of_pairs(
         (name, token)
         for name in QUEUE_TOKENS
         if (token := os.environ.pop(name, None)) is not None
@@ -872,12 +882,12 @@ def queue_verified(
     parts: OrderedSequence[Part],
     pins: Pins,
 ) -> int:
-    environment = FrozenOrderedDict(
+    environment = FrozenOrderedDict.of_pairs(
         (name, value)
         for name, value in shell.environment.items()
         if name not in QUEUE_TOKENS
     )
-    placed = replace(shell, environment=environment | selected(pins))
+    placed = amend(shell, to(Shell, environment=environment | selected(pins)))
     if status := verified_ratchets(placed):
         return status
     remote = Remote(
@@ -938,7 +948,7 @@ def skills_context(shell: Shell, *, pins: Pins) -> Context:
         logs=logs_in(shell.root, name="skills"),
         tools=shell.tools,
         environment=shell.environment,
-        languages=FrozenOrderedDict(files_of(shell.languages)),
+        languages=FrozenOrderedDict.of_pairs(files_of(shell.languages)),
     )
 
 
@@ -961,7 +971,7 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
         standards=shell.home.as_posix(),
         loaders=shell.languages,
         exceptions=exceptions,
-        paths=FrozenList(
+        paths=FrozenList.of(
             entry.path for entry in project_entries(worktree(shell.folder))
         ),
     )
@@ -995,7 +1005,9 @@ def keys_for(
     )
     match plan_keys(started, host=host):
         case Err(error=errors):
-            return Err(FrozenList(f"{part.path}: {error}" for error in errors))
+            return Err(
+                FrozenList.of(f"{part.path}: {error}" for error in errors)
+            )
         case keys:
             return keys
 
@@ -1068,7 +1080,9 @@ def plan_for(
     if inputs is None:
         return None
     parts, pins = inputs
-    placed = replace(shell, environment=shell.environment | selected(pins))
+    placed = amend(
+        shell, to(Shell, environment=shell.environment | selected(pins))
+    )
     planning = Host(
         interpreter=None,
         clock=shell.clock,
@@ -1124,13 +1138,13 @@ def attested_batches(
     planned: OrderedSequence[runner.PlanKeys],
     verification: Path | None,
 ) -> OutcomePlan | None:
-    checked = FrozenOrderedSet(
+    checked = FrozenOrderedSet.of(
         key for batch in planned for key in batch.verification
     )
-    keys = checked | FrozenOrderedSet(
+    keys = checked | FrozenOrderedSet.of(
         key for batch in planned for key in batch.mutations
     )
-    plan = OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
+    plan = OutcomePlan(commit=commit, keys=FrozenList.of(sorted(keys)))
     trusted = attested(shell, plan=plan)
     if trusted is not None and verification is not None:
         queue_evidence.write_keys(verification, commit=commit, keys=checked)
@@ -1170,7 +1184,7 @@ def explored(
             "checks explore: supply test selectors without options\n"
         )
         return 2
-    match declared_parts(shell, given=FrozenList((part_name,))):
+    match declared_parts(shell, given=FrozenList(part_name)):
         case [part]:
             pass
         case _:
@@ -1208,7 +1222,10 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
     with owned(base_of(shell.environment)) as root:
         temp = FrozenOrderedDict.of({TMPDIR: str(root.temp)})
         return work(
-            replace(shell, root=root, environment=shell.environment | temp),
+            amend(
+                shell,
+                to(Shell, root=root, environment=shell.environment | temp),
+            ),
         )
 
 
@@ -1273,7 +1290,7 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
                 else "full"
             )
             return owning(
-                replace(shell, run_scope=scope),
+                amend(shell, to(Shell, run_scope=scope)),
                 work=partial(every, mode=command.command, given=command.parts),
             )
         case _:

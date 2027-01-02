@@ -35,7 +35,7 @@ from standards_rust.rules.rustdoc import (
 )
 from standards_rust.rules.verdicts import RunCompletion
 
-ALLOWED: Final = FrozenOrderedSet((
+ALLOWED: Final = FrozenOrderedSet(
     "core::borrow::Borrow",
     "core::clone::Clone",
     "core::cmp::Eq",
@@ -55,7 +55,7 @@ ALLOWED: Final = FrozenOrderedSet((
     "core::marker::Send",
     "core::marker::Sized",
     "core::marker::Sync",
-))
+)
 ONLY_DATA: Final = (
     "; fix: take the plain values it would give, and keep the trait, closure"
     " or future in the shell, or, if it can't apply, an `api` exception with"
@@ -138,7 +138,7 @@ def crate_findings(crate: Crate | UnsupportedFormat) -> Iterator[Finding]:
             return
         case _:
             for item in crate.items:
-                for message in FrozenOrderedSet(problems(item, crate=crate)):
+                for message in FrozenOrderedSet.of(problems(item, crate=crate)):
                     yield Finding(
                         path=item.path,
                         line=item.line,
@@ -155,14 +155,14 @@ def documents(
     if metadata.target_directory is None:
         return FrozenList()
     folder = metadata.target_directory / "doc"
-    selected = FrozenOrderedSet(packages)
+    selected = FrozenOrderedSet.of(packages)
     targets = (
         target
         for package in metadata.packages
         if package.name in selected
         for target in package.targets
     )
-    return FrozenList(
+    return FrozenList.of(
         folder / f"{target.name.replace('-', '_')}.json"
         for target in targets
         if target.name is not None and is_library(target)
@@ -193,13 +193,13 @@ def run(
         read_crate(document, records=records) for document in documented
     )
     crates = read
-    findings = FrozenOrderedSet(
+    findings = FrozenOrderedSet.of(
         finding for crate in crates for finding in crate_findings(crate)
     )
     stale = (
         stale_exceptions(
             exceptions.entries,
-            found=FrozenList(
+            found=FrozenList.of(
                 checks.base.stale.Finding(
                     path=finding.path,
                     rule=finding.rule,
@@ -215,7 +215,7 @@ def run(
         else FrozenList()
     )
     return reported(
-        FrozenList(
+        FrozenList.of(
             finding.reported(API)
             for finding in sorted(
                 findings,

@@ -36,9 +36,9 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
         "tests/test_sizes.py": TESTS,
         "exceptions.toml": NAMED,
     })
-    rules = FrozenOrderedSet[str](("list-map-filter",))
+    rules = FrozenOrderedSet[str]("list-map-filter")
     assert (
-        FrozenList(
+        FrozenList.of(
             reported_findings(
                 "python",
                 root=tmp_path / "project",
@@ -83,20 +83,20 @@ def matched_at(line: int) -> FindingItem:
         message="",
         item=UNNAMED,
     )
-    items = FrozenList(python_items(SIZES_PATH, text=SIZES))
+    items = FrozenList.of(python_items(SIZES_PATH, text=SIZES))
     return item_name(match, items=items)
 
 
 @pytest.mark.parametrize(
     ("line", "item"),
-    FrozenList((
+    FrozenList(
         (1, UNNAMED),
         (5, dotted("Sizes.size")),
         (8, dotted("Sizes.size")),
         (10, dotted("Sizes.pause")),
         (14, dotted("Sizes.Counters")),
         (18, dotted("Label")),
-    )),
+    ),
 )
 def test_a_match_is_named_by_the_python_items_around_it(
     line: int,

@@ -26,7 +26,7 @@ USE: Final = (
     "def name(debug: Flag) -> str:\n"
     "    return normalize(text='item')\n"
 )
-FILES: Final = FrozenList(map(PurePosixPath, (API, "first.py", "second.py")))
+FILES: Final = FrozenList.of(map(PurePosixPath, (API, "first.py", "second.py")))
 
 
 def callers(directory: Path, *, exceptions: str = "") -> Path:
@@ -49,13 +49,13 @@ def test_two_callers_see_changes_to_an_import_on_the_next_check(
     given = context(root)
     symbols = ok(symbol_rules_judged(given, files=FILES))
     booleans = ok(bool_rules_judged(given, files=FILES))
-    assert FrozenList(
+    assert FrozenList.of(
         (str(item.path), item.line, item.rule) for item in symbols.findings
     ) == (
         ("first.py", 3, "positional-single-argument"),
         ("second.py", 3, "positional-single-argument"),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (str(item.path), item.line, item.rule) for item in booleans.findings
     ) == (
         ("first.py", 2, "bool-parameter"),

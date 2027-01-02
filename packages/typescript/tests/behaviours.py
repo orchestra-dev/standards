@@ -15,7 +15,7 @@ from std.collections import (
 from tests.cases import BASELINE, EXAMPLE, RECORDED
 from tests.web_fixtures import web_fixture
 
-DEPENDENCIES: Final = FrozenList(("dependencies", "devDependencies"))
+DEPENDENCIES: Final = FrozenList("dependencies", "devDependencies")
 
 
 INDEX: Final = BASELINE.get("packages/core/src/index.ts", "")
@@ -50,15 +50,15 @@ def piped(manifest: str) -> FrozenOrderedDict[str, str]:
         (EXAMPLE / manifest).read_text(),
         schema=dict[str, JsonValue],
     )
-    keys = FrozenList(fields)
+    keys = FrozenList.of(fields)
     at = min(keys.index(key) for key in DEPENDENCIES if key in fields)
-    entries = FrozenList(fields.items())
+    entries = FrozenList.of(fields.items())
     piping = FrozenOrderedDict.of({
-        **FrozenOrderedDict(entries[:at]),
+        **FrozenOrderedDict.of_pairs(entries[:at]),
         "scripts": FrozenOrderedDict.of({
             "pipe": "wasm-pack build ../crates/web"
         }),
-        **FrozenOrderedDict(entries[at:]),
+        **FrozenOrderedDict.of_pairs(entries[at:]),
     })
     return FrozenOrderedDict.of({
         manifest: f"{dumps(piping, indent=2, default=dict)}\n",
@@ -223,7 +223,7 @@ import { expect, {name} } from "{module}";
 EXTENDING: Final = web_fixture("behaviours/extending.ts")
 
 
-LAYERS: Final = FrozenList(("core", "shell", "ui"))
+LAYERS: Final = FrozenList("core", "shell", "ui")
 
 
 AWAITED: Final = web_fixture("behaviours/awaited.ts")
@@ -420,10 +420,10 @@ def behaviour(
     return name, Case(
         rule=check,
         check=check,
-        files=FrozenOrderedDict(fixture_files(files)),
+        files=FrozenOrderedDict.of_pairs(fixture_files(files)),
         recorded=recorded(RECORDED, name=name),
         record=name,
-        removed=FrozenList(removed),
+        removed=FrozenList.of(removed),
     )
 
 
@@ -458,7 +458,7 @@ def unused_package() -> str:
     )
 
 
-KINDS_OF_RULE: Final = FrozenList((
+KINDS_OF_RULE: Final = FrozenList(
     (
         "packages/core/src/deferred.ts",
         "eslint(no-restricted-globals)",
@@ -470,8 +470,8 @@ KINDS_OF_RULE: Final = FrozenList((
         STARTED,
     ),
     ("packages/core/src/masked.ts", "eslint(no-bitwise)", MASKED),
-))
-REACT_PLUGINS: Final = FrozenList((
+)
+REACT_PLUGINS: Final = FrozenList(
     ("packages/core/src/hooked.tsx", "react-hooks(rules-of-hooks)", HOOKED),
     ("packages/core/src/pictured.tsx", "jsx-a11y(alt-text)", PICTURED),
     ("packages/core/src/indexed.tsx", "react(no-array-index-key)", INDEXED),
@@ -480,36 +480,35 @@ REACT_PLUGINS: Final = FrozenList((
         "react-perf(jsx-no-new-function-as-prop)",
         PRESSED,
     ),
-))
+)
 TAGGED_PATH: Final = "packages/core/src/tagged.ts"
 PRIVATE_PATH: Final = "packages/core/src/private.ts"
-TEST_CALLS: Final = FrozenList((
-    "packages/shell/src/entry.test.ts",
-    "packages/shell/test/entry.ts",
-))
+TEST_CALLS: Final = FrozenList(
+    "packages/shell/src/entry.test.ts", "packages/shell/test/entry.ts"
+)
 EXCEPTED: Final = "packages/core/src/excepted.ts"
 DESCRIBED_PATH: Final = "packages/core/src/described.ts"
 UNEXCEPTED: Final = "packages/core/src/unexcepted.ts"
 TESTED_PATH: Final = "packages/core/src/tested.test.ts"
 HOOKED_PATH: Final = "packages/core/src/hooked.tsx"
-BANNED: Final = FrozenOrderedDict(
+BANNED: Final = FrozenOrderedDict.of_pairs(
     (f"packages/{layer}/src/{name}.ts", (rule, text))
     for layer in LAYERS
     for name, (rule, text) in BANS.items()
 )
-EFFECTFUL_PATHS: Final = FrozenList(
+EFFECTFUL_PATHS: Final = FrozenList.of(
     f"packages/{layer}/src/effectful.ts" for layer in ("shell", "ui")
 )
 READ: Final = "packages/core/src/read.ts"
 FOLDER: Final = "packages/core/src"
 ALLOWED_IMPORT: Final = f"{FOLDER}/allowed.ts"
 TOGGLED_PATH: Final = "packages/ui/src/toggled.tsx"
-UI_EVERYWHERE: Final = FrozenOrderedDict(
+UI_EVERYWHERE: Final = FrozenOrderedDict.of_pairs(
     (f"packages/{layer}/src/{name}", found)
     for layer in ("core", "ui")
     for name, found in EVERYWHERE.items()
 )
-TITLED_PATHS: Final = FrozenList(
+TITLED_PATHS: Final = FrozenList.of(
     f"packages/{layer}/src/titled.ts" for layer in ("core", "shell")
 )
 MAIN: Final = "packages/ui/src/main.tsx"
@@ -567,7 +566,7 @@ ROOT_MEMBERS: Final = FrozenOrderedDict.of({
 PURITY: Final = "packages/core/src/purity.ts"
 CLEAN: Final = web_fixture("behaviours/clean.ts")
 LOCAL_ROOT: Final = "packages/core/src"
-LOCAL_PATHS: Final = FrozenList(("selected.ts", "ordinary.ts", "ignored.ts"))
+LOCAL_PATHS: Final = FrozenList("selected.ts", "ordinary.ts", "ignored.ts")
 LOCAL_PLUGINS: Final = FrozenOrderedDict.of({
     "oxlint.config.ts": web_fixture(
         "behaviours/local-plugins-oxlint-config.ts"
@@ -592,7 +591,7 @@ MISTYPED_PATH: Final = "packages/core/src/mistyped.ts"
 FLOATING_PATH: Final = "packages/shell/src/floating.ts"
 
 
-BEHAVIOURS: Final = FrozenOrderedDict((
+BEHAVIOURS: Final = FrozenOrderedDict(
     behaviour(
         "only-a-test-imports",
         "unused",
@@ -658,7 +657,7 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             "knip.json": dumps(
                 FrozenOrderedDict.of({
                     **decode_json(KNIP, schema=dict[str, JsonValue]),
-                    "entry": FrozenList(("src/cli.ts!",)),
+                    "entry": FrozenList("src/cli.ts!"),
                 }),
                 default=dict,
             ),
@@ -779,7 +778,7 @@ BEHAVIOURS: Final = FrozenOrderedDict((
     behaviour(
         "test-setup-calls",
         "lint",
-        FrozenOrderedDict((path, ENTRY_CALL) for path in TEST_CALLS),
+        FrozenOrderedDict.of_pairs((path, ENTRY_CALL) for path in TEST_CALLS),
     ),
     behaviour(
         "react-plugins",
@@ -886,7 +885,9 @@ BEHAVIOURS: Final = FrozenOrderedDict((
     behaviour(
         "effectful",
         "lint",
-        FrozenOrderedDict((path, EFFECTFUL) for path in EFFECTFUL_PATHS),
+        FrozenOrderedDict.of_pairs(
+            (path, EFFECTFUL) for path in EFFECTFUL_PATHS
+        ),
     ),
     behaviour("node-imports", "lint", NODE_IMPORTS),
     behaviour(
@@ -994,7 +995,9 @@ BEHAVIOURS: Final = FrozenOrderedDict((
         "titled",
         "lint",
         FrozenOrderedDict.of({
-            **FrozenOrderedDict((path, TITLED) for path in TITLED_PATHS),
+            **FrozenOrderedDict.of_pairs(
+                (path, TITLED) for path in TITLED_PATHS
+            ),
             "packages/shell/src/hooked.ts": web_fixture(
                 "behaviours/behaviours-hooked.ts"
             ),
@@ -1041,7 +1044,7 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             FLAGS: web_fixture("behaviours/behaviours-7.ts"),
             **exception(FLAGS, "lint/eslint/no-bitwise"),
         }),
-        FrozenList(path for path in BASELINE if path != ".gitignore"),
+        FrozenList.of(path for path in BASELINE if path != ".gitignore"),
     ),
     behaviour(
         "project-override",
@@ -1075,4 +1078,4 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             **exception("oxlint.config.ts", "drift:rules.eslint/no-bitwise"),
         }),
     ),
-))
+)

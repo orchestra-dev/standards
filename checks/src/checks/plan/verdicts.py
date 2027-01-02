@@ -2,7 +2,7 @@ from typing import Final, assert_never
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
-from std.record import replace
+from std.record import amend, to
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 lazy from checks.base.values import Finding
@@ -30,7 +30,7 @@ def stopped(
 def verdict_of(status: int, *, findings: Iterable[Finding] = ()) -> Verdict:
     return Verdict(
         status=Passed() if status == 0 else Failed(),
-        findings=FrozenList(findings),
+        findings=FrozenList.of(findings),
     )
 
 
@@ -53,9 +53,12 @@ def explained(verdict: Verdict, *, log: str) -> Verdict:
                 *(line for line in log.splitlines() if line.strip()),
             )
             told = ending.strip()
-            return replace(
+            return amend(
                 verdict,
-                status=Failed(reason=Reason(text=told) if told else None),
+                to(
+                    Verdict,
+                    status=Failed(reason=Reason(text=told) if told else None),
+                ),
             )
         case Passed() | Failed() | Flaky() | Skipped():
             return verdict

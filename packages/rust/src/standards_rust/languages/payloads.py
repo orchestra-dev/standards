@@ -116,13 +116,9 @@ from standards_rust.rules.rustdoc import (
     TraitObject,
 )
 
-AUTOMATIC: Final = FrozenList((
-    "autolib",
-    "autobins",
-    "autoexamples",
-    "autotests",
-    "autobenches",
-))
+AUTOMATIC: Final = FrozenList(
+    "autolib", "autobins", "autoexamples", "autotests", "autobenches"
+)
 
 
 class LintOptions(TypedDict, extra_items=TomlValue):
@@ -254,8 +250,8 @@ def lints_table(fields: LintsFields) -> CargoLints:
     rust = fields.get("rust", EMPTY_LINTS)
     clippy = fields.get("clippy", EMPTY_LINTS)
     return CargoLints(
-        rust=FrozenOrderedDict(lint_section(rust)),
-        clippy=FrozenOrderedDict(lint_section(clippy)),
+        rust=FrozenOrderedDict.of_pairs(lint_section(rust)),
+        clippy=FrozenOrderedDict.of_pairs(lint_section(clippy)),
         inheritance=CargoInheritance.WORKSPACE
         if fields.get("workspace", False)
         else CargoInheritance.LOCAL,
@@ -279,7 +275,7 @@ def dependency(spec: str | DependencySpec) -> Dependency:
 def dependency_table(
     table: OrderedMapping[str, str | DependencySpec],
 ) -> Dependencies:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, dependency(spec)) for name, spec in table.items()
     )
 
@@ -293,7 +289,7 @@ def cargo_target(fields: TargetFields) -> CargoTarget:
     return variant(
         name=fields.get("name"),
         path=PurePosixPath(path) if path is not None else None,
-        crate_types=FrozenList(crate_types),
+        crate_types=FrozenList.of(crate_types),
     )
 
 
@@ -306,7 +302,7 @@ def package_publication(fields: PackageFields) -> Publish | FromWorkspace:
         case False:
             return PublishPolicy.DISABLED
         case registries:
-            return FrozenList(registries)
+            return FrozenList.of(registries)
 
 
 def workspace_publication(fields: SharedPackageFields) -> Publish:
@@ -316,7 +312,7 @@ def workspace_publication(fields: SharedPackageFields) -> Publish:
         case False:
             return PublishPolicy.DISABLED
         case registries:
-            return FrozenList(registries)
+            return FrozenList.of(registries)
 
 
 def standards_metadata(fields: PackageFields) -> StandardsMetadata | None:
@@ -344,7 +340,7 @@ def package_table(fields: PackageFields) -> CargoPackageTable:
         name=fields.get("name"),
         publish=package_publication(fields),
         build=build_setting(fields),
-        automatic=FrozenOrderedDict(
+        automatic=FrozenOrderedDict.of_pairs(
             (
                 key,
                 TargetDiscovery.AUTOMATIC
@@ -364,7 +360,7 @@ def cargo_workspace(fields: WorkspaceFields) -> CargoWorkspace:
         lints=lints_table(lints)
         if (lints := fields.get("lints")) is not None
         else None,
-        members=FrozenList(fields.get("members", ())),
+        members=FrozenList.of(fields.get("members", ())),
         dependencies=dependency_table(
             fields.get("dependencies", EMPTY_DEPENDENCIES),
         ),
@@ -395,7 +391,7 @@ def target_tables(
         ("bench", document.get("bench", ())),
     )
     return (
-        (kind, FrozenList(map(cargo_target, targets)))
+        (kind, FrozenList.of(map(cargo_target, targets)))
         for kind, targets in groups
     )
 
@@ -411,8 +407,8 @@ def cargo_manifest(document: ManifestDocument) -> CargoManifest:
         workspace=cargo_workspace(workspace) if workspace is not None else None,
         package=package_table(package) if package is not None else None,
         lib=cargo_target(library) if library is not None else None,
-        targets=FrozenOrderedDict(target_tables(document)),
-        dependencies=FrozenList(dependency_tables(document)),
+        targets=FrozenOrderedDict.of_pairs(target_tables(document)),
+        dependencies=FrozenList.of(dependency_tables(document)),
     )
 
 
@@ -439,7 +435,7 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
         proptest_cases=setting.get("value")
         if isinstance(setting, dict)
         else setting,
-        forced_proptest_settings=FrozenList(
+        forced_proptest_settings=FrozenList.of(
             key
             for key in PROPTEST_GATE
             if isinstance(value := env.get(key), dict)
@@ -459,15 +455,15 @@ class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
 
 
 def parsed_globs(expressions: Iterable[str]) -> FrozenList[Glob | InvalidGlob]:
-    return FrozenList(map(parse_glob, expressions))
+    return FrozenList.of(map(parse_glob, expressions))
 
 
 def mutants_config(document: MutantsDocument) -> MutantsConfig:
     return MutantsConfig(
         exclude_globs=parsed_globs(document.get("exclude_globs", ())),
-        exclude_re=FrozenList(document.get("exclude_re", ())),
+        exclude_re=FrozenList.of(document.get("exclude_re", ())),
         examine_globs=parsed_globs(document.get("examine_globs", ())),
-        examine_re=FrozenList(document.get("examine_re", ())),
+        examine_re=FrozenList.of(document.get("examine_re", ())),
     )
 
 
@@ -490,7 +486,7 @@ def nextest_profile(fields: NextestProfileFields) -> NextestProfile:
         retries=RetryDeclaration.PRESENT
         if "retries" in fields
         else RetryDeclaration.ABSENT,
-        overrides=FrozenList(
+        overrides=FrozenList.of(
             RetryDeclaration.PRESENT
             if "retries" in entry
             else RetryDeclaration.ABSENT
@@ -505,7 +501,7 @@ def nextest_config(document: NextestDocument) -> NextestConfig:
         retries=RetryDeclaration.PRESENT
         if "retries" in document
         else RetryDeclaration.ABSENT,
-        profiles=FrozenList(
+        profiles=FrozenList.of(
             nextest_profile(fields) for fields in profiles.values()
         ),
     )
@@ -615,7 +611,7 @@ def reference(trait: TraitReference) -> Reference:
 @step
 def trait_object(found: ObjectPayload) -> Effect:
     return TraitObject(
-        traits=FrozenList(
+        traits=FrozenList.of(
             reference(bound.get("trait")) for bound in found.get("traits")
         ),
     )
@@ -690,7 +686,7 @@ def implementation(payload: ImplementationPayload) -> Implementation:
     )
     return variant(
         trait=reference(trait) if trait is not None else None,
-        items=FrozenList(
+        items=FrozenList.of(
             ItemId(text=str(member)) for member in payload.get("items", ())
         ),
     )
@@ -738,7 +734,7 @@ def documented_item(
 
 def item_path(entry: RustdocPath) -> RustPath:
     return RustPath(
-        segments=FrozenList(
+        segments=FrozenList.of(
             part for part in entry.get("path", ()) if isinstance(part, str)
         ),
     )
@@ -753,8 +749,8 @@ def rustdoc_document(
         for key, item in payload.get("index").items()
     )
     return RustdocDocument(
-        index=FrozenOrderedDict(items),
-        paths=FrozenOrderedDict(
+        index=FrozenOrderedDict.of_pairs(items),
+        paths=FrozenOrderedDict.of_pairs(
             (ItemId(text=identifier), path)
             for identifier, entry in payload.get("paths").items()
             if (path := item_path(entry)).segments
@@ -817,22 +813,22 @@ class PublicPayload(TypedDict, extra_items=JsonValue):
 def impl_block(fields: ImplFields) -> ImplBlock:
     return ImplBlock(
         target=fields.get("for"),
-        items=FrozenList(fields.get("items", ())),
+        items=FrozenList.of(fields.get("items", ())),
     )
 
 
 def struct_inner(fields: StructFields) -> StructInner:
     return StructInner(
         kind=fields.get("kind"),
-        fields=FrozenList(fields.get("fields", ())),
+        fields=FrozenList.of(fields.get("fields", ())),
     )
 
 
 def public_span(fields: PublicSpanFields) -> PublicSpan:
     return PublicSpan(
         filename=fields.get("filename", "?"),
-        begin=FrozenList(fields.get("begin", ())),
-        end=FrozenList(fields.get("end", ())),
+        begin=FrozenList.of(fields.get("begin", ())),
+        end=FrozenList.of(fields.get("end", ())),
     )
 
 
@@ -842,10 +838,10 @@ def public_inner(inner: PublicInnerPayload) -> PublicInner:
     return PublicInner(
         struct=struct_inner(struct) if struct is not None else None,
         union=struct_inner(union) if union is not None else None,
-        enum=EnumInner(variants=FrozenList(enum.get("variants", ())))
+        enum=EnumInner(variants=FrozenList.of(enum.get("variants", ())))
         if enum is not None
         else None,
-        trait=TraitInner(items=FrozenList(trait.get("items", ())))
+        trait=TraitInner(items=FrozenList.of(trait.get("items", ())))
         if trait is not None
         else None,
         impl=impl_block(impl) if impl is not None else None,
@@ -870,7 +866,7 @@ def public_entry(payload: PublicEntryPayload) -> PublicEntry:
 
 def public_document(payload: PublicPayload) -> PublicDocument:
     return PublicDocument(
-        index=FrozenOrderedDict(
+        index=FrozenOrderedDict.of_pairs(
             (key, public_entry(entry))
             for key, entry in payload.get("index").items()
         ),
@@ -908,7 +904,7 @@ def filter_match(case: ListedTest) -> FilterMatch:
 def test_suite(suite: SuitePayload) -> TestSuite:
     return TestSuite(
         status=suite.get("status"),
-        testcases=FrozenOrderedDict(
+        testcases=FrozenOrderedDict.of_pairs(
             (name, filter_match(case))
             for name, case in suite.get("testcases").items()
         ),
@@ -917,7 +913,7 @@ def test_suite(suite: SuitePayload) -> TestSuite:
 
 def nextest_list(listing: NextestListing) -> NextestList:
     return NextestList(
-        suites=FrozenOrderedDict(
+        suites=FrozenOrderedDict.of_pairs(
             (binary, test_suite(suite))
             for binary, suite in listing.get("rust-suites").items()
         ),
@@ -982,7 +978,7 @@ def mutant(payload: MutantPayload) -> Mutant:
 
 
 def mutants(payload: Iterable[MutantPayload]) -> FrozenList[Mutant]:
-    return FrozenList(map(mutant, payload))
+    return FrozenList.of(map(mutant, payload))
 
 
 def trial(payload: TrialPayload) -> Trial:
@@ -997,7 +993,7 @@ def trial(payload: TrialPayload) -> Trial:
 
 def mutation_report(payload: ReportPayload) -> MutationReport:
     outcomes = payload.get("outcomes")
-    return MutationReport(outcomes=FrozenList(map(trial, outcomes)))
+    return MutationReport(outcomes=FrozenList.of(map(trial, outcomes)))
 
 
 class DiagnosticSpanFields(TypedDict, extra_items=JsonValue):
@@ -1044,7 +1040,7 @@ def diagnostic(fields: DiagnosticFields) -> Diagnostic:
         code=DiagnosticCode(code=code.get("code"))
         if code is not None
         else None,
-        spans=FrozenList(map(diagnostic_span, spans)),
+        spans=FrozenList.of(map(diagnostic_span, spans)),
         rendered=fields.get("rendered"),
     )
 
@@ -1092,7 +1088,7 @@ def clippy_ban(setting: BanSetting) -> ClippyBan:
         case _:
             return ClippyBan(
                 path=rust_path(setting.get("path")),
-                options=FrozenOrderedDict(
+                options=FrozenOrderedDict.of_pairs(
                     (key, option)
                     for key, option in setting.items()
                     if key != "path"
@@ -1105,7 +1101,7 @@ def frozen_setting(
 ) -> FrozenTomlValue:
     match value:
         case FrozenList():
-            return FrozenList(map(frozen_setting, value))
+            return FrozenList.of(map(frozen_setting, value))
         case (
             bool()
             | int()
@@ -1122,7 +1118,7 @@ def frozen_setting(
 
 
 def clippy_bans(settings: Iterable[BanSetting]) -> FrozenList[ClippyBan]:
-    return FrozenList(map(clippy_ban, settings))
+    return FrozenList.of(map(clippy_ban, settings))
 
 
 def clippy_config(document: ClippyDocument) -> ClippyConfig:
@@ -1130,7 +1126,7 @@ def clippy_config(document: ClippyDocument) -> ClippyConfig:
         disallowed_types=clippy_bans(document.get("disallowed-types", ())),
         disallowed_methods=clippy_bans(document.get("disallowed-methods", ())),
         disallowed_macros=clippy_bans(document.get("disallowed-macros", ())),
-        settings=FrozenOrderedDict(
+        settings=FrozenOrderedDict.of_pairs(
             (key, frozen_setting(value))
             for key, value in document.items()
             if key not in BAN_KEYS
@@ -1189,7 +1185,7 @@ def decode_rustdoc(text: str) -> Result[RustdocDocument, Malformed]:
             return std.result.Err(failure.error)
 
 
-DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
+DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict(
     schemas.declared(
         ARTIFACT,
         decode=schemas.unconverted("json", payload=Artifact),
@@ -1221,7 +1217,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
         ),
     ),
     schemas.declared(RUSTDOC_DOCUMENT, decode=decode_rustdoc),
-))
+)
 
 
 def staged(want: schemas.Want) -> Records:

@@ -15,7 +15,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok
 
 from checks.base.globs import declared_globs
@@ -70,7 +70,7 @@ def unscanned(
     *,
     selected: OrderedSequence[str],
 ) -> CheckWork:
-    passed = FrozenOrderedSet(selected)
+    passed = FrozenOrderedSet.of(selected)
     return settled(Ok(Verdict(status=Passed(), passed=passed)))
 
 
@@ -82,7 +82,7 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
         policy=unpoliced,
         scan=unscanned,
     )
-    assert FrozenList(check.name for check in declared) == (
+    assert FrozenList.of(check.name for check in declared) == (
         "exceptions",
         "rules",
         "workflows",
@@ -97,19 +97,19 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
     assert first == Check(
         name="exceptions",
         run=Whole(run=unpoliced),
-        checkers=FrozenList((
-            Checker(module=module_name(__name__), qualname="unpoliced"),
-        )),
+        checkers=FrozenList(
+            Checker(module=module_name(__name__), qualname="unpoliced")
+        ),
         launches=Launches.NONE,
     )
     assert scan.units.tool == "ast-grep"
-    assert replace(scan, units=PART) == Check(
+    assert amend(scan, to(Check, units=PART)) == Check(
         name="rules",
         run=unscanned,
-        tools=FrozenList(("AST_GREP",)),
-        checkers=FrozenList((
-            Checker(module=module_name(__name__), qualname="unscanned"),
-        )),
+        tools=FrozenList("AST_GREP"),
+        checkers=FrozenList(
+            Checker(module=module_name(__name__), qualname="unscanned")
+        ),
         launches=Launches.PINNED,
     )
 
@@ -272,7 +272,7 @@ def test_the_document_and_mode_checks_name_why_they_need_a_git_worktree(
 ) -> None:
     work = tmp_path / "work"
     write(work, files=FrozenOrderedDict.of({"README.md": "[gone](gone.md)\n"}))
-    given = replace(context(work), snapshot=NO_REPOSITORY)
+    given = amend(context(work), to(Context, snapshot=NO_REPOSITORY))
     skipped = Verdict(
         status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )
@@ -566,19 +566,22 @@ SOURCES: Final = FrozenOrderedDict.of({
 
 
 def parts_context(root: Path, *, logs: Path | None = None) -> Context:
-    return replace(
+    return amend(
         context(root, logs=logs),
-        languages=FrozenOrderedDict.of({
-            "python": Files(
-                files=declared_globs(("**/*.py",)), tests=FrozenList()
-            ),
-            "rust": Files(
-                files=declared_globs(("**/*.rs",)), tests=FrozenList()
-            ),
-            "typescript": Files(
-                files=declared_globs(("**/*.ts",)), tests=FrozenList()
-            ),
-        }),
+        to(
+            Context,
+            languages=FrozenOrderedDict.of({
+                "python": Files(
+                    files=declared_globs(("**/*.py",)), tests=FrozenList()
+                ),
+                "rust": Files(
+                    files=declared_globs(("**/*.rs",)), tests=FrozenList()
+                ),
+                "typescript": Files(
+                    files=declared_globs(("**/*.ts",)), tests=FrozenList()
+                ),
+            }),
+        ),
     )
 
 
@@ -592,7 +595,7 @@ def test_parts_counts_a_part_with_explicit_checks_for_its_language(
     assert check.name == "parts"
     result = ran(check, given=given)
     lines = log(given, check="parts").splitlines()
-    indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
+    indexed = FrozenList.of(entry.path for entry in ok(given.snapshot).index)
     assert isinstance(result.status, Failed), (lines, indexed)
     assert len(lines) == 2, (lines, indexed)
     web, summary = lines
@@ -616,7 +619,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     tracked(root)
     given = parts_context(root)
     result = repository_verdict("parts", given=given)
-    indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
+    indexed = FrozenList.of(entry.path for entry in ok(given.snapshot).index)
     assert result == Verdict(status=Passed()), (
         log(given, check="parts"),
         indexed,
@@ -691,7 +694,7 @@ def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({**SOURCES, "checks.toml": PARTS}))
     tracked(root)
     check = repository_check("parts", parts_context(root))
-    bare = replace(parts_context(root), snapshot=NO_REPOSITORY)
+    bare = amend(parts_context(root), to(Context, snapshot=NO_REPOSITORY))
     skipped = Verdict(
         status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )
@@ -720,13 +723,13 @@ def test_the_rule_scan_declares_configuration_and_utilities_but_no_test_cases(
         shipped=((root.parent / "packaged/rules").as_posix(),),
     )
     _, scan, *_ = checks
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         Path(path).relative_to(root.parent).as_posix() for path in scan.shipped
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         "packaged/sgconfig.yml",
         "packaged/sgconfig.yaml",
         "packaged/utils",
         "work/project/sgconfig.yml",
         "work/project/sgconfig.yaml",
         "work/project/utils",
-    ))
+    )

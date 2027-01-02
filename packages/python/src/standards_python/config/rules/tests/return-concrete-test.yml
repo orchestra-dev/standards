@@ -23,7 +23,7 @@ valid:
     from std.collections import FrozenOrderedDict, OrderedMapping
 
     def indexed(rows: Iterable[str]) -> OrderedMapping[str, int]:
-        return FrozenOrderedDict((row, 1) for row in rows)
+        return FrozenOrderedDict.of_pairs((row, 1) for row in rows)
   - |
     from typing import Protocol
 

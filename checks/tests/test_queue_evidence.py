@@ -16,7 +16,7 @@ from librarian.shell.results import Results, outcomes_at
 from standards_testkit.helpers import GIT
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 from std.result import raised
 
 from checks.cli import commanded
@@ -39,15 +39,18 @@ lazy from checks.plan.host import Shell
 def exporting(supplied: Shell, *, directory: Path) -> Shell:
     directory.mkdir()
     return queue_event(
-        replace(
+        amend(
             supplied,
-            environment=supplied.environment
-            | FrozenOrderedDict.of({
-                "GITHUB_SHA": revision(supplied.folder),
-                "GITHUB_RUN_ATTEMPT": "2",
-                "GITHUB_RUN_ID": "91",
-                "STANDARDS_QUEUE_EVIDENCE": str(directory),
-            }),
+            to(
+                Shell,
+                environment=supplied.environment
+                | FrozenOrderedDict.of({
+                    "GITHUB_SHA": revision(supplied.folder),
+                    "GITHUB_RUN_ATTEMPT": "2",
+                    "GITHUB_RUN_ID": "91",
+                    "STANDARDS_QUEUE_EVIDENCE": str(directory),
+                }),
+            ),
         )
     )
 
@@ -82,7 +85,7 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert not exported.receipt.coverage.executions
 
 
-@pytest.mark.parametrize("quick_status", FrozenList((0, 1)))
+@pytest.mark.parametrize("quick_status", FrozenList(0, 1))
 def test_queue_requires_static_checks_before_tests_and_commands(
     tmp_path: Path,
     quick_status: int,
@@ -111,20 +114,26 @@ def queued_change(project: Path, *, status: int) -> Shell:
     initial = delta_fixture(project, status=status, scope="main")
     assert commanded(initial, given=("run",)) == 0
     retained(initial, artifact=None)
-    return replace(
+    return amend(
         initial,
-        environment=initial.environment
-        | FrozenOrderedDict.of({"FIXTURE": "changed"}),
+        to(
+            Shell,
+            environment=initial.environment
+            | FrozenOrderedDict.of({"FIXTURE": "changed"}),
+        ),
     )
 
 
 def main_at(folder: Path) -> Shell:
     checkout(folder, branch="main")
     main = delta_fixture(folder, status=0, scope="main")
-    return replace(
+    return amend(
         main,
-        environment=main.environment
-        | FrozenOrderedDict.of({"FIXTURE": "changed"}),
+        to(
+            Shell,
+            environment=main.environment
+            | FrozenOrderedDict.of({"FIXTURE": "changed"}),
+        ),
     )
 
 
@@ -146,7 +155,7 @@ def retained(
     stream = StringIO()
     assert (
         commanded(
-            replace(main, write=stream.write),
+            amend(main, to(Shell, write=stream.write)),
             given=(
                 "outcome-plan",
                 commit,
@@ -168,7 +177,7 @@ def retained(
         assert all(key in read_plan(verified).keys for key in evidence.passes)
         observations = outcomes_at(repo, environment=main.environment)
         observations.put(
-            FrozenOrderedDict(
+            FrozenOrderedDict.of_pairs(
                 (
                     Key(key),
                     Observed(
@@ -182,7 +191,7 @@ def retained(
     assert target.publish(MainPublication(path=plan))
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 1)))
+@pytest.mark.parametrize("status", FrozenList(0, 1))
 def test_only_the_successful_queue_delta_reaches_retention(
     tmp_path: Path,
     status: int,
@@ -191,10 +200,13 @@ def test_only_the_successful_queue_delta_reaches_retention(
     changed = queued_change(project, status=status)
     directory = tmp_path / "outgoing"
     supplied = exporting(
-        replace(
+        amend(
             changed,
-            environment=changed.environment
-            | FrozenOrderedDict.of({OUTCOME_SCOPE: "merge/17"}),
+            to(
+                Shell,
+                environment=changed.environment
+                | FrozenOrderedDict.of({OUTCOME_SCOPE: "merge/17"}),
+            ),
         ),
         directory=directory,
     )
@@ -222,8 +234,9 @@ def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishin
     project, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     landed(project)
     directory = tmp_path / "outgoing"
-    uncontrolled = replace(
-        delta_fixture(project, status=0, scope="merge/17"), profile=None
+    uncontrolled = amend(
+        delta_fixture(project, status=0, scope="merge/17"),
+        to(Shell, profile=None),
     )
     supplied = exporting(uncontrolled, directory=directory)
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 0
@@ -234,10 +247,10 @@ def test_fresh_queue_receipt_verifies_only_the_landed_checkout_without_publishin
     evidence = read_evidence(artifact)
     assert not evidence.passes
     assert len(evidence.receipt.coverage.executions) == 2
-    trusted = replace(main_at(tmp_path / "retain"), profile=None)
+    trusted = amend(main_at(tmp_path / "retain"), to(Shell, profile=None))
     matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
     retained(
-        replace(trusted, environment=trusted.environment | matching),
+        amend(trusted, to(Shell, environment=trusted.environment | matching)),
         artifact=artifact,
     )
     assert_retained(tmp_path, evidence=evidence)
@@ -251,7 +264,7 @@ def assert_retained(
     evidence: receipts.Evidence,
 ) -> None:
     matching = FrozenOrderedDict.of({"FIXTURE": "initial"})
-    main = replace(main_at(tmp_path / "verify"), profile=None)
+    main = amend(main_at(tmp_path / "verify"), to(Shell, profile=None))
     assert commanded(main, given=("verify",)) == 1
     environment = (
         main.environment
@@ -263,7 +276,7 @@ def assert_retained(
             "GITHUB_SHA": evidence.receipt.checkout.commit,
         })
     )
-    confirmed = replace(main, environment=environment)
+    confirmed = amend(main, to(Shell, environment=environment))
     assert commanded(confirmed, given=("verify",)) == 0
     assert commanded(queue_event(confirmed), given=("verify",)) == 1
     assert commanded(main, given=("run", "missing")) == 2

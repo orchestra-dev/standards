@@ -68,7 +68,7 @@ impl Independent {
     check_review(
         tmp_path,
         rule="model-configuration-source",
-        lines=FrozenList((11, 12, 17, 21)),
+        lines=FrozenList(11, 12, 17, 21),
     )
 
 
@@ -125,7 +125,7 @@ fn explicit() {
         + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\ntoml = "1"\n'
     )
     check_review(
-        tmp_path, rule="model-test-sequence", lines=FrozenList((7, 13, 40))
+        tmp_path, rule="model-test-sequence", lines=FrozenList(7, 13, 40)
     )
 
 
@@ -189,5 +189,5 @@ pub fn ordered(t: &Table, id: u8) -> bool {
         + '\n[dependencies]\nassets = { path = "../assets" }\n'
     )
     check_review(
-        tmp_path, rule="model-lookup-agreement", lines=FrozenList((4, 5))
+        tmp_path, rule="model-lookup-agreement", lines=FrozenList(4, 5)
     )

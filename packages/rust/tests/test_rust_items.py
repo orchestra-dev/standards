@@ -32,9 +32,9 @@ def test_an_attribute_s_finding_is_named_by_the_item_it_precedes(
         "src/lib.rs": LIBRARY,
         "exceptions.toml": NAMED,
     })
-    rules = FrozenOrderedSet[str](("construct-derive", "cfg-predicate"))
+    rules = FrozenOrderedSet[str]("construct-derive", "cfg-predicate")
     assert (
-        FrozenList(
+        FrozenList.of(
             reported_findings(
                 "rust",
                 root=tmp_path / "project",

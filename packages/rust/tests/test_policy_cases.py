@@ -23,7 +23,7 @@ def policed(_: Case, project: OrderedMapping[str, str]) -> Outcome:
 @pytest.mark.parametrize(
     "case",
     POLICY_CASES,
-    ids=FrozenList(case.name for case in POLICY_CASES),
+    ids=FrozenList.of(case.name for case in POLICY_CASES),
 )
 def test_policy_finds_what_the_case_expects(case: Case) -> None:
     found = ran(case, project=case.sources(), judge=policed)

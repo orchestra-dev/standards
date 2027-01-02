@@ -3,7 +3,7 @@ from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, replace
+from std.record import amend, record, to
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.git_index import project_entries
@@ -25,7 +25,7 @@ class Fixed:
 
 
 def blobs(project: Path) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (entry.path.as_posix(), entry.blob)
         for entry in project_entries(worktree(project))
     )
@@ -36,11 +36,11 @@ def fixed(*, context: Context, check: Check) -> Fixed:
     before = blobs(project)
     ran = executed(
         attempt=Attempt(context=context),
-        check=replace(check, run=check.fix),
+        check=amend(check, to(Check, run=check.fix or check.run)),
         chosen=Chosen(selected=FrozenOrderedSet()),
     )
     after = blobs(project)
-    changed = FrozenOrderedSet(
+    changed = FrozenOrderedSet.of(
         path for path, blob in after.items() if before.get(path) != blob
     )
     return Fixed(
@@ -58,9 +58,12 @@ def refixed(
     earlier: Fixed,
 ) -> Fixed:
     later = fixed(context=context, check=check)
-    return replace(
+    return amend(
         later,
-        changed=earlier.changed | later.changed,
+        to(
+            Fixed,
+            changed=earlier.changed | later.changed,
+        ),
     )
 
 
@@ -69,7 +72,7 @@ def settled(
     context: Context,
     checks: Iterable[Check],
 ) -> Iterator[Fixed]:
-    first = FrozenList(
+    first = FrozenList.of(
         (check, fixed(context=context, check=check)) for check in checks
     )
     if not any(found.changed for _, found in first[1:]):
@@ -86,7 +89,7 @@ def fixes(found: Prepared) -> OrderedSequence[Fixed]:
         session.run.selection,
         checks=session.declared.checks,
     )
-    return FrozenList(
+    return FrozenList.of(
         settled(
             context=found.project.context,
             checks=(check for check in declared if check.fix),
