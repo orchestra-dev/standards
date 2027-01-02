@@ -8,6 +8,7 @@ from time import monotonic
 from typing import Final, Literal, assert_never
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
+import std.files
 from librarian.core.receipts import coverage
 from librarian.shell.execution import Output, Task
 from librarian.shell.outcome_plan import (
@@ -17,6 +18,7 @@ from librarian.shell.outcome_plan import (
 )
 from pygit2 import GitError
 from std import runtime
+from std.codec import Json, encode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -25,7 +27,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import amend, to
-from std.result import Err, Ok, Steps, catching, collected, do
+from std.result import Err, Ok, Steps, catching, collected, do, raised
 lazy from std.result import Result
 
 import checks.plan.parts
@@ -80,6 +82,7 @@ from checks.runtime.process import SUBPROCESSES
 from checks.runtime.queue_proof import ProofMode
 from checks.runtime.runner import (
     Host,
+    PlanKeys,
     Remote,
     Sharing,
     plan_keys,
@@ -87,7 +90,7 @@ from checks.runtime.runner import (
     synced,
 )
 from checks.runtime.schemas import decode_parts
-from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
+from checks.runtime.temp import TMPDIR, base_of, logs_in, owned, scratch
 from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
@@ -995,7 +998,7 @@ def keys_for(
     shell: Shell,
     pins: Pins,
     host: Host,
-) -> Result[runner.PlanKeys, FrozenList[str]]:
+) -> Result[PlanKeys, FrozenList[str]]:
     found = package_at(part, shell=shell)
     if found is None:
         return Err(FrozenList())
@@ -1046,6 +1049,77 @@ def loaded_runs(shell: Shell) -> bool:
     return failed is None
 
 
+def part_planned(
+    _: object,
+    output: Output,
+    /,
+    *,
+    part: Part,
+    path: Path,
+    shell: Shell,
+    pins: Pins,
+) -> int:
+    placed = amend(shell, to(Shell, write=output.write, tell=output.tell))
+    planning = Host(
+        interpreter=None,
+        clock=placed.clock,
+        write=placed.write,
+        tell=placed.tell,
+        profile=placed.profile,
+    )
+    match planned := keys_for(part, shell=placed, pins=pins, host=planning):
+        case Err(errors):
+            _ = placed.tell("".join(f"{line}\n" for line in errors))
+            return 2
+        case Ok(found):
+            stored = found >> encode(Json(PlanKeys)) >> std.files.File(path)
+            _ = raised(stored > runtime.run(core_limit=1))
+            return 0
+        case _:
+            assert_never(planned)
+
+
+def part_keys(path: Path) -> PlanKeys:
+    stored = receipts.read(path)
+    return raised(Json(PlanKeys).parse(stored))
+
+
+def planned_parts(
+    parts: OrderedSequence[Part],
+    *,
+    shell: Shell,
+    pins: Pins,
+) -> Result[FrozenList[PlanKeys], FrozenList[str]]:
+    with scratch(shell.root, prefix="plan-") as folder:
+        paths = FrozenOrderedDict.of_pairs(
+            (part, folder / f"{number}.json")
+            for number, part in enumerate(parts)
+        )
+        tasks: FrozenOrderedDict[str, Task[None]] = FrozenOrderedDict.of_pairs(
+            (
+                str(part.path),
+                partial(
+                    part_planned, part=part, path=path, shell=shell, pins=pins
+                ),
+            )
+            for part, path in paths.items()
+        )
+        statuses = workers(shell.environment).run(
+            tasks,
+            stages=FrozenList(None),
+            output=Output(write=shell.write, tell=shell.tell),
+        )
+        unplanned = FrozenList.of(
+            f"checks outcome-plan: could not plan {name}"
+            for name, status in statuses.items()
+            if status
+        )
+        if unplanned:
+            return Err(unplanned)
+        planned = FrozenList.of(part_keys(path) for path in paths.values())
+        return Ok(planned)
+
+
 def planning_inputs(shell: Shell) -> tuple[OrderedSequence[Part], Pins] | None:
     parts = declared_parts(shell, given=FrozenList())
     if parts is None:
@@ -1083,13 +1157,6 @@ def plan_for(
     placed = amend(
         shell, to(Shell, environment=shell.environment | selected(pins))
     )
-    planning = Host(
-        interpreter=None,
-        clock=shell.clock,
-        write=shell.write,
-        tell=shell.tell,
-        profile=shell.profile,
-    )
     warmed(
         shell.folder,
         prepare=(
@@ -1098,9 +1165,7 @@ def plan_for(
             else Warmup.INDEX
         ),
     )
-    match collected(
-        keys_for(part, shell=placed, pins=pins, host=planning) for part in parts
-    ):
+    match planned_parts(parts, shell=placed, pins=pins):
         case Err(error):
             complain(error)
             return None
@@ -1135,7 +1200,7 @@ def attested_batches(
     shell: Shell,
     *,
     commit: str,
-    planned: OrderedSequence[runner.PlanKeys],
+    planned: OrderedSequence[PlanKeys],
     verification: Path | None,
 ) -> OutcomePlan | None:
     checked = FrozenOrderedSet.of(
