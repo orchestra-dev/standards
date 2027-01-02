@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path
 from typing import assert_never
 lazy from collections.abc import Iterable, Iterator
@@ -15,11 +14,14 @@ from librarian.core.receipts import (
 )
 from librarian.shell.execution import Runs
 from pygit2 import GitError
-from std import runtime
+from std import blocking, runtime
 from std.codec import Json, encode
 from std.collections import FrozenList
+from std.effect import do
 from std.result import Ok, catching, raised, value
 lazy from std.collections import OrderedSequence
+lazy from std.effect import Steps
+lazy from std.schema import Malformed
 
 from checks.plan.receipts import CURRENT, IMPORTED, RECEIPT, Expected, expected
 from checks.runtime.git import repository, resolved, top, worktree
@@ -73,6 +75,7 @@ def checkout(folder: Path) -> Checkout | None:
             return None
 
 
+@blocking.step
 def current(folder: Path) -> Checkout | None:
     return value(checkout(folder) | Ok(None))
 
@@ -82,7 +85,7 @@ def runs(shell: Shell) -> Runs | None:
         return Runs(
             current=folder / CURRENT,
             receipt=folder / RECEIPT,
-            checkout=partial(current, shell.folder),
+            checkout=shell.folder >> current,
         )
     return None
 
@@ -126,16 +129,17 @@ def matches(
     )
 
 
+@do
 def finished(
     before: Started,
     *,
     shell: Shell,
     projects: Iterable[Path],
     stages: OrderedSequence[Stage],
-) -> int:
+) -> Steps[int, OSError | Malformed]:
     match runs(shell), shell.root:
         case Runs() as ledger, root if root is not None:
-            outcome = ledger.finish(
+            outcome = yield from ledger.finish(
                 before,
                 folder=root.temp,
                 steps=steps(projects, stages=stages),
@@ -157,13 +161,15 @@ def finished(
     return 2
 
 
-def accepted(shell: Shell) -> Receipt | None:
+@do
+def accepted(shell: Shell) -> Steps[Receipt | None, OSError]:
     env = shell.environment
     ledger = runs(shell)
     if ledger is None or env.get("GITHUB_EVENT_NAME") == "merge_group":
         return None
     if IMPORTED not in env:
-        return ledger.accepted()
+        local = yield from ledger.accepted()
+        return local
     if (
         env.get("GITHUB_EVENT_NAME") != "push"
         or env.get("GITHUB_REF") != "refs/heads/main"
@@ -171,6 +177,7 @@ def accepted(shell: Shell) -> Receipt | None:
         return None
     match Json(Receipt).parse(env.get(IMPORTED, "")):
         case Ok(proof) if proof.checkout.commit == env.get("GITHUB_SHA"):
-            return ledger.accepted(imported=proof)
+            remote = yield from ledger.accepted(imported=proof)
+            return remote
         case _:
             return None

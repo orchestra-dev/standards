@@ -7,12 +7,15 @@ from librarian.shell.outcome_scope import OUTCOME_SCOPE, outcome_scope
 from librarian.shell.results import Results
 from pygit2 import Commit, GitError
 from pygit2.enums import FileMode
+from std import effect, runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.effect import do
 from std.record import amend, stateful, to
-from std.result import Err, Ok, catching, value
+from std.result import Err, Ok, catching, raised, value
 lazy from librarian.shell.results import VerificationSnapshot
 lazy from pygit2 import IndexEntry, Repository
 lazy from std.collections import OrderedSequence
+lazy from std.effect import Effect, Environment, Steps
 
 from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
@@ -100,9 +103,10 @@ def candidate(
     results = Results(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    snapshot = results.snapshot(
+    reading = results.snapshot(
         number=number, channel="standards-queue", slot=number % PROOF_SLOTS
     )
+    snapshot = raised(reading > runtime.run(core_limit=1))
     if snapshot is None:
         return None
     facts = FrozenList(
@@ -147,11 +151,13 @@ def read_only(shell: Shell, *, number: int) -> Shell:
     )
 
 
-@catching(GitError, KeyError, OSError, ValueError)
-def reused(proof: Proof) -> bool:
-    return proof.snapshot.proof() == proof.message
+@effect.catching(GitError, KeyError, ValueError)
+@do
+def reused(proof: Proof) -> Steps[bool, OSError, Environment]:
+    saved = yield from proof.snapshot.proof()
+    return saved == proof.message
 
 
-@catching(GitError, KeyError, OSError, ValueError)
-def published(proof: Proof) -> bool:
+@effect.catching(GitError, KeyError, ValueError)
+def published(proof: Proof) -> Effect[bool, OSError, Environment]:
     return proof.snapshot.publish(proof.message)

@@ -31,7 +31,7 @@ from librarian.core.symbols import Function
 from librarian.core.tree import RepoPath, Segment
 from librarian.shell import application
 from librarian.shell.results import local_outcomes
-from std import blocking
+from std import blocking, runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -40,7 +40,7 @@ from std.collections import (
 )
 from std.effect import Effect, Steps, do
 from std.record import field, record, stateful
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, raised
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.package import Cores, Unready
@@ -328,7 +328,8 @@ def entered(
     name: str,
 ) -> Code:
     relative = path.relative_to(library.checkout.root).as_posix()
-    for item in library.symbols(relative):
+    found = raised(library.symbols(relative) > runtime.run(core_limit=1))
+    for item in found:
         match item:
             case Function() if str(item.id.qualname) == name:
                 return Code(
@@ -366,7 +367,8 @@ def module_trace(path: Path) -> ModuleRun:
 
 
 def record_calls(project: Path, *, traces: Iterable[Trace]) -> None:
-    library = application.Librarian.at(project, environment=GIT)
+    opening = application.Librarian.at(project, environment=GIT)
+    library = raised(opening > runtime.run(core_limit=1))
     if library is None:
         message = f"no checkout at {project} to record"
         raise ValueError(message)

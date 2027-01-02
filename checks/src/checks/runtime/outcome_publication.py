@@ -12,6 +12,7 @@ from librarian.shell.outcome_scope import (
     outcome_scope,
 )
 from librarian.shell.results import Results, has_staged_outcomes
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, stateful, to
 from std.result import Err, Ok, catching, value
@@ -88,7 +89,7 @@ def bounded_run(
     results = Results(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    match catching(OSError)(results.publication_state)():
+    match results.publication_state() > runtime.run(core_limit=1):
         case Err():
             return local_run(shell, mode=mode)
         case found:
