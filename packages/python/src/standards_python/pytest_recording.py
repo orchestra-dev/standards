@@ -17,7 +17,7 @@ from librarian.shell.interfaces.recorder import start_recording
 from std.codec import Json, Tags, encode
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import amend, stateful, to
-from std.result import catching, raised
+from std.result import catching, raised, value
 from std.runtime import run
 lazy from librarian.core.recordings import CaseRecording, Recording, Unrecorded
 lazy from librarian.core.session_runs import CaseRun, ModuleRun
@@ -75,9 +75,8 @@ def save(
         modules=FrozenList.of(map(tree.located, runs.modules)),
         cases=FrozenList.of(map(tree.located, runs.cases)),
     )
-    found = recorded(librarian, runs=located)
-    run = output.parent.name
-    record_run(librarian, run=run, recordings=found.recordings)
+    found = value(recorded(librarian, runs=located) > run(core_limit=1))
+    record_run(librarian, run=output.parent.name, recordings=found.recordings)
     project = config.rootpath.relative_to(tree.root)
     prefix = "" if project == Path() else f"{project.as_posix()}/"
     cases = FrozenOrderedDict.of_pairs(
