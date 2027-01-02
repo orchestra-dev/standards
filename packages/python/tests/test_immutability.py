@@ -454,7 +454,7 @@ def test_completed_immutability_reports_stale_exceptions() -> None:
             "policy = retry(on=OSError)\nselected = policy[schedule]\nresult = selected(work)",
             0,
         ),
-        ("result = locked[shared(wait=False)](work)", 0),
+        ("result = locked[shared()](work)", 0),
         ("result = published[writer](work)", 0),
         ("result = retry[policies[0]](rows[0])", 2),
         ("import std.files as files\nresult = files.locked[acquire](work)", 0),

@@ -353,7 +353,9 @@ async def sccache_ready(
         / content_digest(socket.encode())
     )
     raised(await (folder >> std.files.ensured_directory))
-    guard = std.files.locked[(folder / "0") >> std.files.exclusive()]
+    guard = std.files.locked[
+        (folder / "0") >> std.files.waiting(std.files.exclusive())
+    ]
     work = guard(sccache_started(context, scratch=scratch))
     return Ok(raised(await work))
 

@@ -879,7 +879,11 @@ CLOSE_CONNECTION: Final = (
 )
 CLEANUP: Final = FrozenOrderedDict.of({
     DIRECTORY: runtime_inputs.SCRATCH.note,
-    FLOCK: f"use `locked[exclusive()](body)` from `std.files` or {UNLOCK_DESCRIPTOR}",
+    FLOCK: (
+        "use `locked[exclusive()](body)` from `std.files`, or"
+        " `locked[waiting(exclusive())](body)` to wait for a busy lock, or"
+        f" {UNLOCK_DESCRIPTOR}"
+    ),
     THREAD_START: "compose the work with `std.effect` so its owner waits for it to finish",
     **FrozenOrderedDict.of_pairs((name, SPAWN_GUIDANCE) for name in SPAWNS),
 })

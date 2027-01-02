@@ -215,10 +215,22 @@ def managed(node: expr, *, loop: For, index: Name, values: LocalValues) -> bool:
     )
 
 
+def takes_lock(step: expr, *, values: LocalValues) -> bool:
+    match step:
+        case Call(func=wrapper, args=[attempt]) if (
+            values.target(wrapper) == "std.files.waiting"
+        ):
+            return takes_lock(attempt, values=values)
+        case Call(func=lock):
+            return values.target(lock) == "std.files.exclusive"
+        case _:
+            return False
+
+
 def taken(node: expr, *, loop: For, index: Name, values: LocalValues) -> bool:
     match node:
-        case BinOp(left=path, op=RShift(), right=Call(func=lock)):
-            return values.target(lock) == "std.files.exclusive" and numbered(
+        case BinOp(left=path, op=RShift(), right=step):
+            return takes_lock(step, values=values) and numbered(
                 path, index=index, values=values
             )
         case Call(func=lock, args=[handle, mode]) if (
