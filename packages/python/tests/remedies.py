@@ -391,7 +391,6 @@ from typing import Final, final
 
 from std import blocking
 from std.codec import Json, decode, encode
-from std.consumers import collect
 from std.effect import Effect, Steps, do
 from std.files import (
     ensured_directory,
