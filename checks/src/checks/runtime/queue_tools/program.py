@@ -63,7 +63,7 @@ def main() -> int:
                 return 2
             case ready:
                 argv = ready.value
-        match Argv.of(*argv) >> executed > run(core_limit=1):
+        match Argv(*argv) >> executed > run(core_limit=1):
             case Err(error):
                 _ = stderr.write(f"{error}\n")
                 return 1

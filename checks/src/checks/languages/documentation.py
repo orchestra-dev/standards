@@ -301,11 +301,7 @@ def write_generated(
 ) -> std.effect.Steps[FrozenList[str], Malformed]:
     for path, text in files.items():
         match (
-            yield from (
-                text.encode()
-                >> std.files.write(bytes, mode="replace")
-                >> folder / path
-            ).merged()
+            yield from (text.encode() >> std.files.File(folder / path)).merged()
         ):
             case OSError() as error:
                 yield from Err(Malformed(message=f"{path}: {error}"))

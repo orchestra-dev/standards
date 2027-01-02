@@ -667,7 +667,9 @@ def lint_outcome(
         for message in compiler_messages(report.records)
     )
     log = log_of(context, name="lint")
-    yield from kept(log, text=rendered_messages(messages).encode())
+    yield from kept(
+        std.files.Log(log), text=rendered_messages(messages).encode()
+    )
     findings = clippy_findings(root, messages=messages)
     reached = yield from collected(
         clippy_reached(report, scope=ClippyScope.LINT, metadata=metadata)
@@ -1247,7 +1249,8 @@ def documented(
     )
     if status and status != NOT_STARTED:
         yield from kept(
-            log, text=f"error: could not document `{library}`\n".encode()
+            std.files.Log(log),
+            text=f"error: could not document `{library}`\n".encode(),
         )
     return library, status
 
@@ -1664,7 +1667,7 @@ def indexed(
     if not libraries:
         return 0
     settings: Path = context.logs / "rust-analyzer.json"
-    yield from kept(settings, text=INDEX_SETTINGS.encode(), mode="truncate")
+    yield from kept(std.files.File(settings), text=INDEX_SETTINGS.encode())
     status = yield from appended(
         context,
         argv=(

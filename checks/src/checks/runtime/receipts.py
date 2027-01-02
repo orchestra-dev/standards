@@ -16,7 +16,7 @@ from librarian.core.receipts import (
 from librarian.shell.execution import Runs
 from pygit2 import GitError
 from std import runtime
-from std.codec import Json
+from std.codec import Json, encode
 from std.collections import FrozenList
 from std.result import Ok, catching, raised, value
 lazy from std.collections import OrderedSequence
@@ -32,7 +32,7 @@ def rendered(proof: Receipt) -> str:
 
 
 def read(path: Path) -> str:
-    match path >> std.files.read(str) > runtime.run(core_limit=1):
+    match path >> std.files.read >> std.files.text > runtime.run(core_limit=1):
         case Ok(text):
             return text
         case _:
@@ -97,12 +97,8 @@ def write_expected(
         coverage=coverage,
         audited=FrozenList.of(sorted(audited)),
     )
-    publish = (
-        plan
-        >> std.files.write(Json(Expected), mode="replace")
-        >> expected(path)
-    )
-    raised(publish > runtime.run(core_limit=1))
+    publish = plan >> encode(Json(Expected)) >> std.files.File(expected(path))
+    _ = raised(publish > runtime.run(core_limit=1))
 
 
 def projection(folder: Path, *, project: Path) -> Path:

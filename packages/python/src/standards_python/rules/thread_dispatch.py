@@ -17,7 +17,7 @@ lazy from standards_python.rules.source import Finding
 ADAPTER: Final = Guided(
     note=(
         "compose a public std effect with `>>`. For example, use"
-        " `path >> read(str)` from `std.files` to read text."
+        " `path >> read >> text` from `std.files` to read text."
         " Keep blocking SDK calls behind one named shell adapter"
     ),
     topic=Topic.FUNCTIONS,

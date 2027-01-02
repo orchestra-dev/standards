@@ -18,7 +18,7 @@ from std.collections import (
 )
 from std.consumers import grouped
 from std.effect import Effect, Scope, Steps, do, settled
-from std.files import ensured_directory, write
+from std.files import New, ensured_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -91,7 +91,7 @@ def staged(
         yield from parent >> ensured_directory
     for path, text in overlay.sources.items():
         target = scratch / path.relative_to(overlay.repo)
-        yield from text >> write(str, mode="exclusive") >> target
+        yield from text >> New(target)
     for linked in links:
         destination = scratch / linked.relative_to(overlay.repo)
         yield from (destination >> symlinked(target=linked))
@@ -196,7 +196,7 @@ def analyzed(
     document = settings(scratch, overlay=overlay)
     rendered = yield from Json.render(document)
     yield from staged(scratch, overlay=overlay)
-    yield from rendered >> write(str, mode="exclusive") >> config
+    yield from rendered >> New(config)
     paths = FrozenOrderedDict.of_pairs(
         (mapped(path, repo=overlay.repo, scratch=scratch), path)
         for path in overlay.sources

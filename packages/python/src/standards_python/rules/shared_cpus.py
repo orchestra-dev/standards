@@ -112,9 +112,9 @@ def inline(
 
 def words(call: Call, *, values: LocalValues) -> OrderedSequence[expr]:
     match values.target(call.func), call.args:
-        case "std.command.Argv.of", [Starred(value=argv)]:
+        case "std.command.Argv", [Starred(value=argv)]:
             return values.sequence(argv)
-        case "std.command.Argv.of", items:
+        case "std.command.Argv", items:
             return FrozenList.of(items)
         case target, [argv, *_] if target in COMMANDS:
             return values.sequence(argv)

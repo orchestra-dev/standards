@@ -27,7 +27,7 @@ from std.collections import (
     OrderedMapping,
 )
 from std.effect import Scope, Steps, do
-from std.files import temp_directory
+from std.files import Log, temp_directory
 from std.record import amend, stateful, to
 from std.result import Ok
 lazy from checks.base.pins import PinName
@@ -160,7 +160,7 @@ class PythonTree:
             streams=MergedStreams() if log is not None else SEPARATE_STREAMS,
         )
         if log is not None:
-            yield from kept(log, text=done.stdout)
+            yield from kept(Log(log), text=done.stdout)
         return done
 
 

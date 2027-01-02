@@ -31,7 +31,7 @@ COMMAND: Final = (
     "use `std.command.command` for text on success and `CommandFailed` on nonzero exit,"
     " `std.command.executed` for bytes and exit status, or `std.command.command_status`"
     " for inherited output and a status. Use `command_lines` to stream stdout."
-    " Build the words with `argv = Argv.of(program, *arguments)` and pipe them in,"
+    " Build the words with `argv = Argv(program, *arguments)` and pipe them in,"
     " as in `argv >> command`. To pass settings, use `argv >> executed(cwd=root) >> checked`"
 )
 ROUTES: Final = (

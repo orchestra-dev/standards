@@ -1824,7 +1824,7 @@ from std.files import read
 
 
 def contents(path: Path) -> Effect[bytes, OSError]:
-    return path >> read(bytes)
+    return path >> read
 ```
 
 ## `function-with-many-type-guards`
@@ -2720,7 +2720,7 @@ from std.files import read
 
 
 def contents(path: Path) -> Effect[bytes, OSError]:
-    return path >> read(bytes)
+    return path >> read
 ```
 
 ## `no-try-except`

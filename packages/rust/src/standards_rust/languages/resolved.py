@@ -185,7 +185,9 @@ def logged(
     argv: Iterable[str],
 ) -> std.effect.Steps[Finished, Never]:
     result = yield from invoked(context, argv=argv)
-    yield from kept(log_of(context, name=CHECK), text=result.stderr)
+    yield from kept(
+        std.files.Log(log_of(context, name=CHECK)), text=result.stderr
+    )
     return result
 
 
@@ -436,11 +438,12 @@ def cargo_check(
             mode=build.inspection.mode,
         ),
     )
-    yield from kept(log_of(context, name=CHECK), text=result.stderr)
     yield from kept(
-        context.logs / f"{CHECK}-{directory.name}.jsonl",
+        std.files.Log(log_of(context, name=CHECK)), text=result.stderr
+    )
+    yield from kept(
+        std.files.File(context.logs / f"{CHECK}-{directory.name}.jsonl"),
         text=result.stdout,
-        mode="truncate",
     )
     return result
 
@@ -527,7 +530,7 @@ def confirmed_sources(
             case None:
                 return None
             case text:
-                observed = (project / name) >> std.files.read(bytes)
+                observed = (project / name) >> std.files.read
                 match (yield from observed.merged()):
                     case bytes() as content if content == text.encode():
                         return path, sha256(content).hexdigest()
@@ -595,7 +598,7 @@ def evidence_files(
 
 
 def evidence_text(path: Path) -> Effect[str, Malformed]:
-    contents = (path >> std.files.read(bytes)).failing_as(filesystem_error)
+    contents = (path >> std.files.read).failing_as(filesystem_error)
     return contents >> partial(decoded_text, path=path)
 
 
@@ -945,9 +948,7 @@ def inventory_written(
         FrozenList[ReportFields], tags=Tags.OMITTED
     ).render(rows)
     _ = yield from (
-        encoded.encode()
-        >> std.files.write(bytes, mode="replace")
-        >> context.logs / "inventory.json"
+        encoded.encode() >> std.files.File(context.logs / "inventory.json")
     ).failing_as(filesystem_error)
     return None
 

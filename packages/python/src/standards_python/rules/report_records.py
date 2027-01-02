@@ -45,7 +45,7 @@ KEYS: Final = Guided(
 REPORT: Final = Guided(
     note=(
         "decode an extensible report with `Json(Case).parse(text)` or"
-        " `path >> read(Json(Case))`. Give each partial record its own"
+        " `path >> read >> decode(Json(Case))`. Give each partial record its own"
         ' `@record(unknown="ignore")` and use `@keyed(camel)` for wire names.'
         " Keep owned schemas strict and keep real conversions in named steps"
     ),

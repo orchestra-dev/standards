@@ -30,11 +30,11 @@ def detected(body: str) -> FrozenList[Finding]:
 @pytest.mark.parametrize(
     ("manager", "expected"),
     FrozenList(
-        ('path.open("a", encoding="utf-8")', 'write(str, mode="append")'),
-        ('path.open(mode="xb")', 'write(bytes, mode="exclusive")'),
-        ('opened(path, "ab")', 'write(bytes, mode="append")'),
-        ('open(path, mode="xt")', 'write(str, mode="exclusive")'),
-        ('Local("marker").open("x")', 'write(str, mode="exclusive")'),
+        ('path.open("a", encoding="utf-8")', "line >> Log(log)"),
+        ('path.open(mode="xb")', "winner >> New(marker)"),
+        ('opened(path, "ab")', "line >> Log(log)"),
+        ('open(path, mode="xt")', "winner >> New(marker)"),
+        ('Local("marker").open("x")', "winner >> New(marker)"),
     ),
 )
 def test_a_single_write_keeps_its_publication_mode(
@@ -47,7 +47,7 @@ def test_a_single_write_keeps_its_publication_mode(
     assert finding.scope == "direct-io"
     assert finding.line == 7
     assert expected in finding.message
-    if "append" in expected:
+    if "Log" in expected:
         assert "newline" in finding.message
         assert "partial" in finding.message
     else:
@@ -55,20 +55,18 @@ def test_a_single_write_keeps_its_publication_mode(
 
 
 @pytest.mark.parametrize(
-    ("mode", "kind", "publication"),
+    ("mode", "publication"),
     FrozenList(
-        ("", "bytes", "Local(pending.name).replace(path)"),
+        ("", "Local(pending.name).replace(path)"),
         (
             'mode="w", encoding="utf-8", ',
-            "str",
             "_ = Local(pending.name).replace(path)",
         ),
-        ('"wb", ', "bytes", "publish(pending.name, path)"),
+        ('"wb", ', "publish(pending.name, path)"),
     ),
 )
 def test_staging_next_to_the_destination_reports_one_replacement(
     mode: str,
-    kind: str,
     publication: str,
 ) -> None:
     code = (
@@ -80,7 +78,7 @@ def test_staging_next_to_the_destination_reports_one_replacement(
     [finding] = detected(code)
     assert finding.scope == "direct-io"
     assert finding.line == 8
-    assert f'write({kind}, mode="replace")' in finding.message
+    assert "payload >> File(cache)" in finding.message
     assert "ownership" in finding.message
     assert "durability" in finding.message
 
@@ -120,12 +118,12 @@ def test_general_io_does_not_imply_a_publication_mode(body: str) -> None:
 
 def test_plain_writes_and_other_writers_keep_their_behaviour() -> None:
     [finding] = detected("    path.write_text(data)\n")
-    assert "write(str)" in finding.message
+    assert "text >> File(target)" in finding.message
     body = """\
-    from std.files import write
+    from std.files import Log
     with other.open("a") as stream:
         stream.write(data)
-    return data >> write(str, mode="append") >> path
+    return data >> Log(path)
 """
     assert not detected(body)
 
@@ -137,6 +135,6 @@ def test_an_append_does_not_hide_an_independent_operation() -> None:
     path.replace(other)
 """
     append, moved = detected(body)
-    assert 'mode="append"' in append.message
+    assert "Log(log)" in append.message
     assert "pathlib.Path.replace" in moved.message
     assert 'mode="' not in moved.message

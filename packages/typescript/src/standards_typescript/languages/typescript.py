@@ -641,7 +641,7 @@ def lock_problem(folder: Path, *, pins: Pins) -> str | None:
 
 @do
 def tools_folder(context: Context) -> Steps[Path, OSError]:
-    lock = yield from ((HOME / TOOLS / LOCK) >> std.files.read(bytes))
+    lock = yield from ((HOME / TOOLS / LOCK) >> std.files.read)
     digest = sha256(lock).hexdigest()[:16]
     return cache_root(context.environment) / "typescript-tools" / digest
 
@@ -665,9 +665,8 @@ def installed_at(
     for name in (MANIFEST, LOCK):
         yield from (
             (HOME / TOOLS / name)
-            >> std.files.read(bytes)
-            >> std.files.write(bytes)
-            >> (fresh / name)
+            >> std.files.read
+            >> std.files.File(fresh / name)
         )
     install = (npm, "ci", "--prefix", str(fresh), "--no-audit", "--no-fund")
     if (
@@ -1185,8 +1184,8 @@ async def shown(
     output: Path,
 ) -> Result[None, Never]:
     log = log_of(context, name=check)
-    data = raised(await (output >> std.files.read(bytes)))
-    return await kept(log, text=data)
+    data = raised(await (output >> std.files.read))
+    return await kept(std.files.Log(log), text=data)
 
 
 def written_out(writes: OrderedMapping[str, str]) -> None:
@@ -1515,8 +1514,11 @@ def tsgolint_binary(oxlint: OxlintRun) -> Steps[str, Verdict]:
     output: Path = oxlint.context.logs / "tsgolint.path"
     argv = ("node", "-p", RESOLVE_TSGOLINT)
     done = yield from invoked(oxlint.context, argv=argv, cwd=str(oxlint.tools))
-    yield from kept(output, text=done.stdout, mode="truncate")
-    yield from kept(log_of(oxlint.context, name=oxlint.check), text=done.stderr)
+    yield from kept(std.files.File(output), text=done.stdout)
+    yield from kept(
+        std.files.Log(log_of(oxlint.context, name=oxlint.check)),
+        text=done.stderr,
+    )
     if done.status == NOT_STARTED:
         yield from Err(NO_NODE)
     if done.status:

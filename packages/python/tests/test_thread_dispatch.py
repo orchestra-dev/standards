@@ -71,7 +71,7 @@ from vendor import to_thread
 from std.files import read
 
 def fetch(path):
-    return path >> read(str)
+    return path >> read >> text
 
 def convert(aio):
     return aio.to_thread(job)
@@ -139,7 +139,7 @@ def snapshot(folder):
     return blocking.call(partial(worktree, folder), catching=OSError)
 
 def inputs(path):
-    return path >> read(bytes)
+    return path >> read
 
 def name(item):
     return item.name

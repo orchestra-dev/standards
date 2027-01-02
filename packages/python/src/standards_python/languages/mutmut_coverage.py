@@ -110,7 +110,7 @@ def complete_recording(work: MutationWork) -> RecordedCoverage | None:
 @do
 def write_request(document: Coverage, *, path: Path) -> Steps[str, OSError]:
     payload = dumps(document, default=dict).encode("utf-8")
-    yield from (payload >> std.files.write(bytes) >> path)
+    yield from (payload >> std.files.File(path))
     resolved = yield from canonical(path)
     return str(resolved)
 

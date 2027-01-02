@@ -96,7 +96,7 @@ def append(
     assert FrozenList.of(argv) == ("report",)
     assert log == cwd / "run.log"
     printed = f"{cwd}\n{env.get('A')}".encode()
-    yield from (printed >> std.files.write(bytes, mode="append") >> log)
+    yield from (printed >> std.files.Log(log))
     return Exited(argv=FrozenList.of(argv), status=3, stdout=b"", stderr=b"")
 
 

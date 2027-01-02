@@ -9,7 +9,7 @@ from std.codec import Json, Tags
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import Argv, executed
 from std.effect import Environment, Scope, Steps, do
-from std.files import ensured_directory, read, temp_directory, write
+from std.files import File, ensured_directory, read, temp_directory
 from std.result import Err, raised
 from std.runtime import run
 from std.schema import Malformed
@@ -59,7 +59,7 @@ def output(
         if index is not None
         else GIT
     )
-    done = yield from Argv.of("git", *arguments) >> executed(
+    done = yield from Argv("git", *arguments) >> executed(
         cwd=directory, env=environment
     )
     if done.status and (arguments != GREP or done.status != 1):
@@ -77,7 +77,7 @@ def staged(
         directory, "rev-parse", "--path-format=absolute", "--git-path", "index"
     )
     source = Path(location.decode().strip())
-    yield from (source >> read(bytes) >> write(bytes) >> index)
+    yield from (source >> read >> File(index))
     _ = yield from output(directory, "add", "-A", "--", ".", index=index)
 
 
@@ -153,9 +153,9 @@ def captured(scratch: Path) -> Steps[GitEvidence, OSError, Environment]:
     paths = yield from blocking.call(partial(prepared, scratch))
     root = scratch / "intent"
     _ = yield from output(root, "add", "-N", "new.txt")
-    index = yield from ((root / ".git/index") >> read(bytes))
+    index = yield from ((root / ".git/index") >> read)
     empty = yield from output(root, "hash-object", "-t", "tree", "/dev/null")
-    refused = yield from Argv.of("git", "add", "-A", "--dry-run") >> executed(
+    refused = yield from Argv("git", "add", "-A", "--dry-run") >> executed(
         cwd=scratch / "missing", env=GIT
     )
     if not refused.status or b"unborn" not in refused.stderr:
@@ -180,7 +180,7 @@ def refresh() -> Steps[None, OSError | Malformed, Scope | Environment]:
     evidence = yield from captured(scratch)
     text = yield from Json(GitEvidence, tags=Tags.OMITTED).render(evidence)
     yield from (DATA.parent >> ensured_directory)
-    yield from (f"{text}\n" >> write(str, mode="replace") >> DATA)
+    yield from (f"{text}\n" >> File(DATA))
 
 
 def main() -> None:

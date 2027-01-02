@@ -369,13 +369,13 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
             "import pathlib as disk\n",
             "disk.Path(path).read_bytes()",
             "pathlib.Path.read_bytes",
-            "source >> read(bytes)",
+            "source >> read",
         ),
         (
             "from pathlib import Path as File\n",
             "File(path).write_bytes(data)",
             "pathlib.Path.write_bytes",
-            "data >> write(bytes) >> target",
+            "data >> File(target)",
         ),
         (
             "import tempfile as tmp\n",
@@ -685,7 +685,7 @@ def test_process_guidance_distinguishes_launch_from_supervision(
         assert finding.rule == "acquire-in-with"
         assert "ToFile" in finding.message
         assert ">> checked" in finding.message
-        assert "std.command.detached" in finding.message
+        assert "detached(log=path)" in finding.message
         assert "waitpid" in finding.message
         assert "PID" in finding.message
 
@@ -694,7 +694,7 @@ def test_the_std_command_steps_already_own_the_launcher() -> None:
     text = (
         "from std.command import MERGED, ToFile, checked, detached, executed\n"
         "async def start_workers(argv, log):\n"
-        "    first = await detached(argv, log=log)\n"
+        "    first = await (argv >> detached(log=log))\n"
         "    output = ToFile(path=log, mode='append')\n"
         "    second = await (executed(argv, stdout=output, stderr=MERGED) >> checked)\n"
         "    return first, second\n"
@@ -942,7 +942,7 @@ def test_command_guidance_respects_aliases_scheduling_and_named_waivers() -> (
         "from std.command import executed, command_status, command, command_lines\n"
         "async def allowed(spawn, argv):\n"
         "    await spawn(*argv)\n"
-        "    return executed(argv), command_status(argv), command(argv), command_lines(argv)\n"
+        "    return executed(argv), command_status(argv), command(argv), argv >> command_lines\n"
         "async def one(argv): return await spawn(*argv)\n"
         "async def other(argv): return await spawn(*argv)\n"
     )
@@ -1082,7 +1082,7 @@ def test_read_text_guidance_preserves_the_callers_text_contract() -> None:
     )
     [finding] = checked(source).findings
     assert finding.rule == "direct-io"
-    assert "source >> read(str)" in finding.message
+    assert "source >> read >> text" in finding.message
     assert "std.files.file_lines(source)" in finding.message
     assert "line endings" in finding.message
     assert "Malformed" in finding.message

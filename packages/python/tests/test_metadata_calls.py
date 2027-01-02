@@ -103,7 +103,7 @@ one = link >> identify
 two = stream >> file_kind
 three = name >> size
 four = path >> fs.file_stat
-five = published[write(bytes)](size)
+five = published[File(path)](size)
 def shadow(size, fs):
     return size(path), fs.file_kind(path), file_size(path)
 """

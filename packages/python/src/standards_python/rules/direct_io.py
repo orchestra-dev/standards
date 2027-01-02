@@ -139,7 +139,7 @@ SPAWN_GUIDANCE: Final = (
     f" {command_io.GROUP}. Keep a supervisor for PID access, graceful escalation"
     " or external groups and reap its own child with `os.waitpid(pid, 0)`."
     " For a worker that must outlive its caller and append both streams to one log,"
-    " use `std.command.detached(argv, log=path)` when your std pin provides it."
+    " use `argv >> detached(log=path)` from `std.command` when your std pin provides it."
     " Success confirms launch only. The host must reap orphans."
     " Check the worker's state before retrying a cancelled launch"
 )
@@ -360,9 +360,9 @@ APIS: Final = FrozenOrderedSet(
 )
 FILE_LINES: Final = "std.files.file_lines"
 ALTERNATIVES: Final = FrozenOrderedDict.of({
-    "pathlib.Path.read_bytes": "source >> read(bytes)",
-    "pathlib.Path.write_bytes": "data >> write(bytes) >> target",
-    "pathlib.Path.write_text": "text >> write(str) >> target",
+    "pathlib.Path.read_bytes": "source >> read",
+    "pathlib.Path.write_bytes": "data >> File(target)",
+    "pathlib.Path.write_text": "text >> File(target)",
 })
 
 
@@ -414,7 +414,7 @@ def fallback(api: str) -> str:
     match api:
         case _ if api == f"{PATH_TYPE}.read_text":
             return (
-                "for UTF-8 use `source >> read(str)` to keep the whole text."
+                "for UTF-8 use `source >> read >> text` to keep the whole text."
                 f" Use `{FILE_LINES}(source)` to stream lines without their"
                 " line endings. Handle `OSError` and `Malformed`. Preserve"
                 " any custom encoding, newline conversion or error handling"

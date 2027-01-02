@@ -20,8 +20,7 @@ def write_metrics(service, *, root): ...
 PREAMBLE: Final = """\
 import json
 from json import dumps as render
-from checks.runtime.publication import published as emit
-from std.files import write as save
+from std.files import File as Whole, Log as Entries
 from std.collections import FrozenList as Items, FrozenOrderedDict as Fields
 """
 POINTS: Final = """\
@@ -33,7 +32,7 @@ def export(path, counts):
     batch = Fields.of({"scopeMetrics": Items(scope)})
     payload = Fields.of({"resourceMetrics": Items(batch)})
     line = render(payload, default=dict) + "\\n"
-    append = emit(path, data=line.encode(), mode="append")
+    append = line.encode() >> Entries(path)
     return append
 """
 GAUGE: Final = '{"name": "m", "gauge": {"dataPoints": [{"asInt": "0"}]}}'
@@ -60,11 +59,8 @@ def diagnostics(
         files=FrozenOrderedDict.of({
             "std/__init__.py": "",
             "std/telemetry.py": api,
-            "std/files.py": "def write(target, *, mode): ...\n",
+            "std/files.py": "def File(path): ...\ndef Log(path): ...\n",
             "std/collections.py": "class FrozenList: ...\nclass FrozenOrderedDict:\n    def of(self, value): ...\n",
-            "checks/__init__.py": "",
-            "checks/runtime/__init__.py": "",
-            "checks/runtime/publication.py": "def published(path, *, data, mode): ...\n",
         }),
     )
     given = available(context(root), role=None, requested=std_api.SYMBOL_APIS)
@@ -92,8 +88,7 @@ def diagnostics(
             "stream.write(json.dumps(event))", "json.dump(event, stream)"
         ),
         POINTS.replace(
-            'emit(path, data=line.encode(), mode="append")',
-            'line >> save(str, mode="append") >> path',
+            "line.encode() >> Entries(path)", "line >> Entries(path)"
         ),
     ),
 )
@@ -136,16 +131,14 @@ def test_unsupported_or_mixed_sums_are_not_converted_to_deltas(
         POINTS.replace('"resourceMetrics"', '"metadata"'),
         POINTS.replace("render(payload", "render(batch"),
         POINTS.replace("line.encode()", "message"),
-        POINTS.replace('mode="append"', 'mode="truncate"'),
+        POINTS.replace("Entries(path)", "Whole(path)"),
         POINTS.replace("path, counts", "path, counts, render"),
-        POINTS.replace("path, counts", "path, counts, emit"),
+        POINTS.replace("path, counts", "path, counts, Entries"),
         POINTS.replace("path, counts", "path, counts, Fields"),
         POINTS.replace(
             "line = render(payload, default=dict)", "line = payload"
         ),
-        POINTS.replace(
-            'emit(path, data=line.encode(), mode="append")', "analyse(line)"
-        ),
+        POINTS.replace("line.encode() >> Entries(path)", "analyse(line)"),
         WRITER.replace("READING", GAUGE).replace('"a"', '"w"'),
         WRITER.replace("READING", GAUGE).replace("stream.write", "other.write"),
         WRITER.replace("READING", GAUGE).replace(

@@ -719,7 +719,7 @@ def refused_launch(
     marker: Path,
 ) -> Steps[Finished, Never, Never]:
     asked = " ".join(invocation.argv)
-    _ = yield from (asked >> std.files.write(str) >> marker).merged()
+    _ = yield from (asked >> std.files.File(marker)).merged()
     return Finished(status=NOT_STARTED, stderr=asked.encode())
 
 

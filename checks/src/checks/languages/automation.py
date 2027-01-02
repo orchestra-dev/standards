@@ -6,6 +6,7 @@ lazy from collections.abc import Iterable
 import std.effect
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict
+from std.files import File
 from std.record import amend, to
 from std.result import Steps, do
 from std.schema import Malformed
@@ -100,7 +101,7 @@ def linted(
             return failure
     config: Path = context.logs / "actionlint.yaml"
     errors: Path = context.logs / "actionlint.jsonl"
-    yield from kept(config, text=b"", mode="truncate")
+    yield from kept(File(config), text=b"")
     status = yield from captured(
         context,
         argv=(

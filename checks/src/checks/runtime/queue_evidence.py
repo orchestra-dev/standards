@@ -43,7 +43,7 @@ def write_keys(path: Path, *, commit: str, keys: Iterable[str]) -> None:
     ordered = FrozenList.of(sorted(unique))
     plan = OutcomePlan(commit=commit, keys=ordered)
     data = plan_json(plan).encode()
-    raised(data >> std.files.write(bytes, mode="exclusive") >> path > run)
+    _ = raised(data >> std.files.New(path) > run)
 
 
 def part_file(folder: Path, *, step: Step) -> Path:
@@ -150,7 +150,7 @@ def exported(shell: Shell, *, folder: Path, projects: Iterable[Path]) -> None:
     export = Evidence(receipt=receipt, passes=FrozenOrderedDict.of(passed))
     data = raised(evidence_text(export))
     path = folder / artifact_name(tree, attempt=attempt)
-    raised(data >> std.files.write(str, mode="exclusive") >> path > run)
+    _ = raised(data >> std.files.New(path) > run)
 
 
 def concluded(shell: Shell, *, status: int, projects: Iterable[Path]) -> int:
