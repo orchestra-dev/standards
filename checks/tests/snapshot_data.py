@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from os import fsdecode, fsencode
 from pathlib import Path
-from typing import Annotated, Final
+from typing import Final
 
 import pygit2
 from pygit2.enums import FileMode
@@ -28,7 +28,7 @@ class Comparison:
 
 @record
 class GitEvidence:
-    version: Annotated[str, Pattern(regex=r"^git version [0-9][^\n]*$")]
+    version: Pattern = Pattern(regex=r"^git version [0-9][^\n]*$")
     cases: FrozenOrderedDict[str, Comparison]
     intent_index: str
     unborn_status: int

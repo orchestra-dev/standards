@@ -1,8 +1,8 @@
-from typing import Annotated
+from typing import final
 
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
-from std.schema import Pattern, camel, keyed
+from std.schema import Text, camel, keyed
 
 
 @record
@@ -16,10 +16,12 @@ class TelemetryStatus:
     code: int
 
 
-type TraceId = Annotated[str, Pattern(regex=r"^[0-9a-f]{32}$")]
+@final
+class TraceId(Text, pattern="[0-9a-f]{32}"): ...
 
 
-type SpanId = Annotated[str, Pattern(regex=r"^[0-9a-f]{16}$")]
+@final
+class SpanId(Text, pattern="[0-9a-f]{16}"): ...
 
 
 @keyed(camel)

@@ -13,6 +13,8 @@ from librarian.core.receipts import coverage
 from librarian.shell.execution import Output, Task
 from librarian.shell.outcome_plan import (
     OutcomePlan,
+    Revision,
+    UnitAddress,
     attest_plan,
     plan_json,
 )
@@ -1209,7 +1211,10 @@ def attested_batches(
     keys = checked | FrozenOrderedSet.of(
         key for batch in planned for key in batch.mutations
     )
-    plan = OutcomePlan(commit=commit, keys=FrozenList.of(sorted(keys)))
+    plan = OutcomePlan(
+        commit=Revision(commit),
+        keys=FrozenList.of(UnitAddress(key) for key in sorted(keys)),
+    )
     trusted = attested(shell, plan=plan)
     if trusted is not None and verification is not None:
         queue_evidence.write_keys(verification, commit=commit, keys=checked)

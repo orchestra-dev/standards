@@ -13,6 +13,8 @@ from librarian.core.outcomes import Evidence, Observed, Passed
 from librarian.core.receipts import Checkout, Coverage, Receipt
 from librarian.shell.outcome_plan import (
     OutcomePlan,
+    Revision,
+    UnitAddress,
     attest_plan,
     plan_json,
 )
@@ -134,7 +136,9 @@ RUN: Final = queue.Run(
 KEY: Final = Key("c" * 64)
 
 
-PLAN: Final = OutcomePlan(commit=HEAD.id, keys=FrozenList(KEY))
+PLAN: Final = OutcomePlan(
+    commit=Revision(HEAD.id), keys=FrozenList(UnitAddress(KEY))
+)
 
 
 def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
@@ -379,7 +383,7 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
         ),
     )
     plan, verified = tmp_path / "main.json", tmp_path / "verified.json"
-    main = amend(PLAN, to(OutcomePlan, commit=revision))
+    main = amend(PLAN, to(OutcomePlan, commit=Revision(revision)))
     audited = main.keys if proof is Evidence.PYTEST_READS else FrozenList[str]()
     write_plan(
         plan, verified=verified, main=main, expected=expected, audited=audited
