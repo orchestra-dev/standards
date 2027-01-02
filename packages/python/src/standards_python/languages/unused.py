@@ -1,15 +1,8 @@
 import re
 from ast import (
-    AnnAssign,
-    Assign,
-    AsyncFunctionDef,
-    ClassDef,
-    FunctionDef,
     Name,
     Store,
-    TypeAlias,
     parse,
-    stmt,
     walk,
 )
 from pathlib import Path, PurePosixPath
@@ -18,6 +11,7 @@ from re import IGNORECASE
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base.exceptions import unused_by_name
 from checks.base.imports import source
 from checks.base.values import Outcome, normalized
 from std.collections import (
@@ -27,15 +21,17 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import amend, record, to
+from std.record import amend, field, record, to
 from std.result import Ok, catching
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 lazy from std.collections import OrderedMapping
 
 from standards_python.rules.catalog import PYTHON_CODE
+from standards_python.rules.definitions import exported, private, special
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
+from standards_python.rules.reached import unreached
 from standards_python.rules.vulture import (
     SweepPairing,
     Swept,
@@ -46,12 +42,16 @@ from vulture import Vulture
 lazy from standards_python.rules.outside_users import UsedBy
 lazy from standards_python.rules.pyproject import Pyproject
 
-VARIABLE_CONFIDENCE: Final = 60
+CONFIDENCE: Final = 60
 PACKAGE: Final = "__init__.py"
 NOQA: Final = re.compile(r"# noqa", IGNORECASE)
 TESTS_ONLY: Final = (
     ". Used only by tests. Fix: connect it to the production code that needs"
     " it or remove it and its tests."
+)
+OUT_OF_REACH: Final = (
+    ". Nothing that runs reaches it. Fix: remove it together with the unused"
+    " code that names it."
 )
 
 ADVICE: Final = (
@@ -66,44 +66,6 @@ class Unused:
     name: str
     message: str
     confidence: int
-
-
-def private(name: str) -> bool:
-    return name.startswith("_") and not name.startswith("__") and name != "_"
-
-
-def special(name: str) -> bool:
-    return name.startswith("__") and name.endswith("__")
-
-
-def defined(node: stmt) -> Iterator[str]:
-    match node:
-        case (
-            ClassDef(name=name)
-            | FunctionDef(name=name)
-            | AsyncFunctionDef(name=name)
-        ):
-            yield name
-        case AnnAssign(target=Name(id=name)) | TypeAlias(name=Name(id=name)):
-            yield name
-        case Assign(targets=targets):
-            yield from (
-                target.id for target in targets if isinstance(target, Name)
-            )
-        case _:
-            return
-
-
-def exported(body: Iterable[stmt]) -> Iterator[str]:
-    for node in body:
-        for name in defined(node):
-            if not private(name):
-                yield name
-        match node:
-            case ClassDef(name=name, body=members) if not private(name):
-                yield from exported(members)
-            case _:
-                pass
 
 
 def offered_names(
@@ -155,6 +117,16 @@ def stores_private(node: Name) -> bool:
     return isinstance(node.ctx, Store) and private(node.id)
 
 
+@record
+class Started:
+    loaded: FrozenList[tuple[PurePosixPath, str]] = field(
+        default_factory=FrozenList
+    )
+    spared: FrozenList[tuple[PurePosixPath, str]] = field(
+        default_factory=FrozenList
+    )
+
+
 def private_variables(path: PurePosixPath, *, text: str) -> Iterator[Unused]:
     return (
         Unused(
@@ -162,7 +134,7 @@ def private_variables(path: PurePosixPath, *, text: str) -> Iterator[Unused]:
             line=node.lineno,
             name=node.id,
             message=f"unused variable '{node.id}'",
-            confidence=VARIABLE_CONFIDENCE,
+            confidence=CONFIDENCE,
         )
         for node in walk(parse(text))
         if isinstance(node, Name) and stores_private(node)
@@ -295,14 +267,57 @@ def read_from(
     )
 
 
+def spared_names(
+    exceptions: Exceptions,
+    *,
+    paths: OrderedSequence[PurePosixPath],
+) -> FrozenList[tuple[PurePosixPath, str]]:
+    return FrozenList.of(
+        (path, segment)
+        for entry in unused_by_name(exceptions.entries)
+        for path in paths
+        if entry.path.matches(path)
+        for name in entry.names
+        for segment in name.split(".")
+    )
+
+
+def dead_groups(
+    sources: OrderedMapping[PurePosixPath, str],
+    *,
+    reported: OrderedSet[PurePosixPath],
+    entered: Iterable[tuple[PurePosixPath, str]],
+    known: Iterable[Unused],
+) -> FrozenList[Unused]:
+    named = FrozenOrderedSet.of((item.path, item.name) for item in known)
+    return FrozenList.of(
+        Unused(
+            path=item.path,
+            line=item.line,
+            name=item.name,
+            message=f"unused {item.kind} '{item.name}'",
+            confidence=CONFIDENCE,
+        )
+        for item in unreached(sources, own=reported, entered=entered)
+        if (item.path, item.name) not in named
+    )
+
+
+def reason(item: Unused, *, tests: Vulture | None, grouped: bool) -> str:
+    if tests is not None and item.name in tests.used_names:
+        return TESTS_ONLY
+    return OUT_OF_REACH if grouped else ""
+
+
 def findings(
     side: Side,
     *,
     paths: OrderedSequence[PurePosixPath],
     sources: OrderedMapping[PurePosixPath, str],
     callers: Iterable[PurePosixPath] = (),
-    loaded: Iterable[tuple[PurePosixPath, str]] = (),
+    started: Started | None = None,
 ) -> Iterator[str] | None:
+    begun = started or Started()
     checked = FrozenList.of(sided(paths, side=side))
     scanned = read_from(sources, paths=(*checked, *callers))
     scan = scanned_all(scanned)
@@ -311,22 +326,35 @@ def findings(
     reported = FrozenOrderedSet.of(map(normalized_path, checked))
     fields = keyed(scanned)
     entered = FrozenOrderedSet.of(
-        (normalized_path(path), name) for path, name in loaded
+        (normalized_path(path), name) for path, name in begun.loaded
     )
     items = FrozenList.of(
         item
         for item in unused_code(scan, sources=scanned)
         if kept(item, reported=reported, entered=entered, fields=fields)
     )
-    if side == "sources" and items:
+    grouped = (
+        dead_groups(
+            scanned,
+            reported=reported,
+            entered=FrozenList(
+                *entered,
+                *((normalized_path(path), name) for path, name in begun.spared),
+            ),
+            known=items,
+        )
+        if side == "sources"
+        else FrozenList[Unused]()
+    )
+    if side == "sources" and (items or grouped):
         test_sources = read_from(sources, paths=sided(paths, side="tests"))
         tests = scanned_all(test_sources)
     else:
         tests = None
     return (
-        report(item)
-        + (TESTS_ONLY if tests and item.name in tests.used_names else "")
-        for item in items
+        report(item) + reason(item, tests=tests, grouped=together)
+        for found, together in ((items, False), (grouped, True))
+        for item in found
     )
 
 
@@ -350,7 +378,10 @@ def swept(
         paths=paths,
         sources=sources,
         callers=reach.callers,
-        loaded=reach.loaded,
+        started=Started(
+            loaded=reach.loaded,
+            spared=spared_names(excepted, paths=paths),
+        ),
     )
     if found is None:
         return Outcome(status=1)
@@ -360,7 +391,7 @@ def swept(
             paths=paths,
             sources=sources,
             callers=reach.tests,
-            loaded=reach.loaded,
+            started=Started(loaded=reach.loaded),
         )
         if reach.tests is not None
         else None
@@ -385,7 +416,7 @@ def swept(
 def advised(outcome: Outcome, *, strict: Outcome) -> Outcome:
     known = FrozenOrderedSet.of(outcome.lines)
     advice = FrozenList.of(
-        line.removesuffix(TESTS_ONLY)
+        line.removesuffix(TESTS_ONLY).removesuffix(OUT_OF_REACH)
         for line in strict.lines
         if line not in known
     )
