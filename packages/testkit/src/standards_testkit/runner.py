@@ -22,7 +22,7 @@ from checks.plan.package import (
 )
 from checks.plan.stream import CheckLine, RunResult
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import Host, Remote, defer, run, synced
+from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.units import warmed
 from librarian.core import outcomes
 from librarian.core.hermetic import FixedInput, InputEffect, RunnerProfile
@@ -87,8 +87,10 @@ class FakeLanguage:
     def packages(self, _: Context, /) -> FrozenList[str]:
         return self.folders
 
-    @defer
-    def checks(self, context: Context, /) -> FrozenList[Check]:
+    def checks(self, context: Context, /) -> Effect[FrozenList[Check]]:
+        return context >> blocking.step(self.made_for)
+
+    def made_for(self, context: Context, /) -> FrozenList[Check]:
         return self.declared + FrozenList.of(
             make(context) for make in self.made
         )

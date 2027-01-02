@@ -1095,7 +1095,8 @@ def planned_parts(
     shell: Shell,
     pins: Pins,
 ) -> Result[FrozenList[PlanKeys], FrozenList[str]]:
-    with scratch(shell.root, prefix="plan-") as folder:
+    temporary = shell.root.temp if shell.root is not None else None
+    with scratch(temporary, prefix="plan-") as folder:
         paths = FrozenOrderedDict.of_pairs(
             (part, folder / f"{number}.json")
             for number, part in enumerate(parts)

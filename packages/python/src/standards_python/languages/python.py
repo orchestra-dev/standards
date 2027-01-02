@@ -71,7 +71,7 @@ from checks.rules.repository.drift import Configuration
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, kept, removed
-from checks.runtime.runner import defer, log_of
+from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
 from librarian.shell.python_symbols import MissingTypeStubsError
 from std import blocking
@@ -135,9 +135,10 @@ from standards_python.languages.mutation_fates import (
     execution_stamp,
     filtered_sources,
     measured_scopes,
+    module_metadata,
     mutation_work,
     observed,
-    reusable_metadata,
+    reused,
     scanned_sources,
 )
 from standards_python.languages.mutmut_coverage import (
@@ -1948,7 +1949,9 @@ def score_mutants(
     context = tree.context
     modules = FrozenOrderedSet.of(each.path for each in definitions)
     metadata = yield from (
-        context.logs >> reusable_metadata(modules=modules, work=work)
+        context.logs
+        >> blocking.step(module_metadata)(modules=modules)
+        >> reused(work=work)
     )
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     scores = yield from judge_mutmut(ran, definitions=definitions)
@@ -2936,7 +2939,7 @@ LANGUAGE: Final = Package(
     toolchain=toolchain,
     teaching=teaching,
     cores=profiles.core_settings,
-    explore=defer(exploration),
+    explore=blocking.step(exploration),
     formatter=Formatter(
         pin="RUFF",
         configs=FrozenList(PYPROJECT.as_posix()),

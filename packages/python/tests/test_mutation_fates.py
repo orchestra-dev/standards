@@ -162,10 +162,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     recorded = ok(
         module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))
     )
-    found = reused(
-        recorded,
-        work=work,
-    )
+    found = reused(recorded, work=work)
     loaded = found.get(PurePosixPath("mutants/src/app.py.meta"))
     assert loaded is not None
     assert ok(loaded).exit_code_by_key == FrozenOrderedDict(
