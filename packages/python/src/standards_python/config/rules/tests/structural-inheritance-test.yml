@@ -97,6 +97,19 @@ valid:
 
     @final
     class Clock(std.effect.Service[ClockPort]): ...
+  - |
+    from std.schema import Text, Whole
+
+    class Revision(Text, pattern="[0-9a-f]{40}"):
+        pass
+
+    class Frame(Whole, least=0):
+        pass
+  - |
+    import std.schema
+
+    class Revision(std.schema.Text, pattern="[0-9a-f]{40}"):
+        pass
 invalid:
   - |
     import ast
@@ -239,3 +252,9 @@ invalid:
     from std.effect import Service
 
     class Clock(Service): ...
+  - |
+    class Revision(str):
+        pass
+  - |
+    class Frame(int):
+        pass

@@ -23,6 +23,8 @@ rule:
       has: { field: value, matches: interface-name }
     - kind: subscript
       has: { field: value, regex: "^(std[.]effect[.])?Service$" }
+    - any: [{ kind: identifier }, { kind: attribute }]
+      regex: "^(std[.]schema[.])?(Text|Whole)$"
     - all:
         - any:
             - kind: identifier
