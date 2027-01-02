@@ -1,6 +1,6 @@
 from functools import cache, partial, wraps
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, Protocol
+from typing import Final, Never, Protocol, assert_never
 lazy from ast import Module
 lazy from collections.abc import Callable
 
@@ -193,6 +193,8 @@ def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
                     return amend(stub, to(FoundModule, source=aliased))
                 case UnknownModule():
                     return amend(stub, to(UnknownModule, source=aliased))
+                case _:
+                    assert_never(stub)
         case _:
             return lookup
 

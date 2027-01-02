@@ -83,7 +83,6 @@ from checks.plan.selection import Selection
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
 from checks.runtime import runner
-from checks.runtime.keying import Declared
 from checks.runtime.runner import (
     Host,
     Session,
@@ -1353,9 +1352,8 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
             ),
         ),
     )
-    changed = amend(
-        ready.session.declared, to(Declared, checks=FrozenList(missing))
-    )
+    declared = ready.session.declared
+    changed = amend(declared, to(type(declared), checks=FrozenList(missing)))
     replanned = runner.initial(
         amend(ready.session, to(Session, declared=changed)),
         project=ready.project,

@@ -40,6 +40,12 @@ from standards_python.rules.source import (
 
 LIMIT: Final = 3
 RECORD_CHANGE: Final = ("std.record", "to")
+DISPLAYS: Final = FrozenOrderedSet(
+    ("std.collections", "FrozenList"),
+    ("std.collections", "FrozenOrderedSet"),
+    ("std.collections", "FrozenOrderedDict"),
+    ("std.collections", "Relation"),
+)
 GUIDE: Final = Guided(
     note=(
         "compose a pipeline in execution order, such as `read_input(path) >> parse >> validate`"
@@ -77,6 +83,11 @@ def inputs(call: Call) -> Iterator[Call]:
         for value in (*call.args, *(item.value for item in call.keywords))
         if (nested := argument(value)) is not None
     )
+
+
+def lists_items(call: Call, *, kinds: SymbolKinds) -> bool:
+    fact = kinds.resolve(unsubscripted(call.func))
+    return fact is not None and (fact.module, fact.name) in DISPLAYS
 
 
 def construction(call: Call, *, definitions: RecordDefinitions) -> bool:
@@ -124,13 +135,19 @@ def operation_name(call: Call) -> str:
 
 
 type Operation = Callable[[Call], bool]
+type Inputs = Callable[[Call], Iterator[Call]]
 
 
-def chains(call: Call, *, operation: Operation) -> Iterator[FrozenList[Call]]:
+def chains(
+    call: Call,
+    *,
+    operation: Operation,
+    inner: Inputs,
+) -> Iterator[FrozenList[Call]]:
     paths = FrozenList.of(
         path
-        for child in inputs(call)
-        for path in chains(child, operation=operation)
+        for child in inner(call)
+        for path in chains(child, operation=operation, inner=inner)
     )
     if not operation(call):
         yield from paths
@@ -157,8 +174,12 @@ def findings(
         decorators=RECORD_DECORATORS | DATACLASS_DECORATORS | decorators,
     )
     calls = FrozenList.of(node for node in walk(tree) if isinstance(node, Call))
+
+    def inner(call: Call) -> Iterator[Call]:
+        return iter(()) if lists_items(call, kinds=kinds) else inputs(call)
+
     nested = FrozenOrderedSet.of(
-        child for call in calls for child in inputs(call)
+        child for call in calls for child in inner(call)
     )
 
     def operation(call: Call) -> bool:
@@ -166,12 +187,12 @@ def findings(
 
     for call in calls:
         if call in nested or not any(
-            grandchild for child in inputs(call) for grandchild in inputs(child)
+            grandchild for child in inner(call) for grandchild in inner(child)
         ):
             continue
         paths = FrozenList.of(
             path
-            for path in chains(call, operation=operation)
+            for path in chains(call, operation=operation, inner=inner)
             if len(path) >= LIMIT
         )
         yield from reported(paths, kinds=kinds)

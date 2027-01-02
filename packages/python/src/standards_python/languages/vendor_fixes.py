@@ -117,12 +117,15 @@ def proposed(
         yield from brackets(original, changed=changed, start=start)
         return
     constructor = rewrite_bindings.CONVERTS.get(rule)
-    if not constructor or not original.startswith(constructor.encode()):
-        return
+    if constructor and original.startswith(constructor.encode()):
+        yield renamed(changed, old=constructor, needed=needed, start=start)
+
+
+def renamed(changed: bytes, *, old: str, needed: str, start: int) -> Patch:
     reader = f"{needed}.of".encode()
-    yield Patch(
+    return Patch(
         start=start,
-        end=start + len(constructor),
+        end=start + len(old),
         code=reader if changed.startswith(reader + b"(") else needed.encode(),
         needed=needed,
     )

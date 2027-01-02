@@ -14,7 +14,7 @@ RULES: Final = STANDARDS / "packages/rust/src/standards_rust/config/rules/rules"
 BARE: Final = FrozenOrderedSet("kind")
 UNION: Final = FrozenOrderedSet("any")
 
-ALLOWED: Final = FrozenOrderedSet(
+ALLOWED: Final = FrozenOrderedSet[str](
     "abstract_type",
     "array_expression",
     "array_type",
@@ -105,7 +105,7 @@ ALLOWED: Final = FrozenOrderedSet(
     "visibility_modifier",
 )
 
-PARTS: Final = FrozenOrderedSet(
+PARTS: Final = FrozenOrderedSet[str](
     "arguments",
     "associated_type",
     "closure_parameters",
@@ -150,7 +150,7 @@ PARTS: Final = FrozenOrderedSet(
     "where_predicate",
 )
 
-COMMENTS: Final = FrozenOrderedSet(
+COMMENTS: Final = FrozenOrderedSet[str](
     "block_comment",
     "doc_comment",
     "inner_doc_comment_marker",

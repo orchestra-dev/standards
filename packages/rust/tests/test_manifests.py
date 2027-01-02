@@ -6,6 +6,7 @@ from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
+lazy from std.collections import OrderedMapping
 
 from standards_rust.languages.manifests import described
 from standards_rust.rules.cargo import (
@@ -67,7 +68,7 @@ def packaged(tmp_path: Path, **environment: str) -> MetadataPayload:
     return ok(found)
 
 
-def by_name(found: MetadataPayload) -> FrozenOrderedDict[str, PackagePayload]:
+def by_name(found: MetadataPayload) -> OrderedMapping[str, PackagePayload]:
     return FrozenOrderedDict.of({
         package.name: package for package in found.packages
     })

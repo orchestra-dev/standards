@@ -155,6 +155,18 @@ def test_the_fields_of_a_record_change_add_no_operation() -> None:
     assert "load → normalize → amend" in found.message
 
 
+def test_the_items_of_a_collection_are_listed_side_by_side() -> None:
+    header = "from std.collections import FrozenList as Items\n"
+    listed = "saved(Items(parsed(one), parsed(two)))\n"
+    assert not violations(header + listed)
+    deep = "saved(Items(stored(parsed(read(one)))))\n"
+    [found] = violations(header + deep)
+    assert "read → parsed → stored" in found.message
+    assert "Items" not in found.message
+    [read] = violations(header + "saved(Items.of(parsed(rows)))\n")
+    assert "parsed → Items.of → saved" in read.message
+
+
 def test_a_shadowed_record_and_a_custom_initializer_are_operations() -> None:
     code = (
         RECORDS

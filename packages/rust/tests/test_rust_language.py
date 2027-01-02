@@ -2272,7 +2272,7 @@ def binary_runs(
     root: Path,
     *,
     count: int,
-) -> FrozenOrderedDict[str, FrozenList[int | None]]:
+) -> OrderedMapping[str, FrozenList[int | None]]:
     write(
         root,
         files=FrozenOrderedDict.of({
