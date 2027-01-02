@@ -85,7 +85,6 @@ from checks.plan.selection import Selection
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
 from checks.runtime import runner
-from checks.runtime.adapters import completed
 from checks.runtime.runner import (
     Host,
     Session,
@@ -233,7 +232,7 @@ def test_a_tree_lease_surrounds_the_running_check(
     )
     assert not acquired.exists()
     assert not released.exists()
-    result = completed(attempt.perform(inspected))
+    result = value(attempt.perform(inspected) > runtime.run)
     expected = Failed if failure else Passed
     assert isinstance(result.status, expected)
     assert released.read_bytes() == b"closed"
@@ -242,15 +241,18 @@ def test_a_tree_lease_surrounds_the_running_check(
 def test_a_tree_acquisition_error_fails_before_running_the_check(
     work: Path,
 ) -> None:
+    missing = Err(OSError("missing tree root"))
+
     def refused(
-        _checking: runner.OnTree, /
+        _checking: runner.OnTree,
+        /,
     ) -> Effect[Verdict, OSError | Malformed, Scope]:
-        return settled(Err(OSError("missing tree root")))
+        return settled(missing)
 
     attempt = runner.Attempt(
         context=shells.context(work / "project"), lend_tree=refused
     )
-    failed = completed(attempt.perform(deferred))
+    failed = value(attempt.perform(deferred) > runtime.run)
     assert failed.status == Failed(reason=Reason(text="missing tree root"))
     assert not (work / "logs/observed").exists()
 

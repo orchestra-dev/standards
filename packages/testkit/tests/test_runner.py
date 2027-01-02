@@ -304,6 +304,6 @@ def test_recordings_require_a_checkout_and_at_least_one_case(
 ) -> None:
     with pytest.raises(ValueError, match="no checkout"):
         raised(record_calls(work, traces=()) > runtime.run(core_limit=1))
+    recording = record_calls(work / "project", traces=())
     with pytest.raises(ValueError, match="at least one case"):
-        recording = record_calls(work / "project", traces=())
         raised(recording > runtime.run(core_limit=1))
