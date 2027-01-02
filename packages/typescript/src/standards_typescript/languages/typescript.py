@@ -91,7 +91,7 @@ from checks.rules.repository.drift import Configuration
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.process import appended, captured, invoked, kept
-from checks.runtime.runner import defer, log_of
+from checks.runtime.runner import log_of
 from librarian.core.units import Interface
 from std import blocking
 from std.capabilities import capability
@@ -2824,12 +2824,12 @@ LANGUAGE: Final = Package(
     language="typescript",
     files=TYPESCRIPT_CODE,
     tools=tools,
-    checks=defer(checks),
+    checks=blocking.step(checks),
     toolchain=toolchain,
     packages=workspace_packages,
     unready=unlocked,
     teaching=taught,
-    explore=defer(exploration),
+    explore=blocking.step(exploration),
     formatter=Formatter(
         pin="OXFMT",
         configs=FrozenList.of(format_scopes.CONFIGS),

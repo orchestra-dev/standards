@@ -34,7 +34,7 @@ from std.effect import catching, effect, settled
 from std.files import files_under
 from std.record import amend, record, stateful, to
 from std.result import Ok, Result, Steps, collected, do, raised, value
-from std.stream import kept, streamed
+from std.stream import kept, step, streamed
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,
@@ -373,6 +373,7 @@ def mutation_work(
     )
 
 
+@step
 def reused(
     metadata: OrderedMapping[PurePosixPath, Result[MutmutMetadata, Malformed]],
     *,
@@ -401,20 +402,6 @@ def reused(
     return FrozenOrderedDict.of_pairs(
         (path, reuse(result)) for path, result in metadata.items()
     )
-
-
-@blocking.step
-@do
-def reusable_metadata(
-    project: Path,
-    *,
-    modules: Iterable[PurePosixPath],
-    work: MutationWork | None,
-) -> Steps[
-    OrderedMapping[PurePosixPath, Result[MutmutMetadata, Malformed]], Malformed
-]:
-    found = yield from module_metadata(project, modules=modules)
-    return reused(found, work=work)
 
 
 def observations_of(

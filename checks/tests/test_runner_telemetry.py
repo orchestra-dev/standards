@@ -7,6 +7,7 @@ from standards_testkit.runner import (
     run_fake,
     write,
 )
+from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -17,7 +18,6 @@ from checks.base.values import Passed, Verdict
 from checks.plan.declaration import Check, Definition, PerDefinition
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerMutant, Units
-from checks.runtime.runner import defer
 from tests.runner_data import (
     FAIL,
     MUTATE,
@@ -65,7 +65,7 @@ def test_survivor_gauges_keep_the_function_and_zero_counts(work: Path) -> None:
     home = work / "home"
     environment = FrozenOrderedDict.of({"HOME": str(home)})
 
-    @defer
+    @blocking.step
     def measured(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert not selected
         counts = FrozenOrderedDict.of({"a.py::f": 3, "a.py::g": 0})
@@ -211,7 +211,7 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     write_tested(work / "project")
     recorded_tests(work / "project")
 
-    @defer
+    @blocking.step
     def measured(
         _: Context,
         *,
