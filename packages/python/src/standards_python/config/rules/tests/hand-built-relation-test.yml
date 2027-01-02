@@ -1,0 +1,43 @@
+id: hand-built-relation
+valid:
+  - |
+    from collections.abc import Iterable
+
+    from std.collections import Relation
+    from std.consumers import related
+
+
+    def owners(pairs: Iterable[tuple[str, str]]) -> Relation[str, str]:
+        return pairs ^ related()
+  - |
+    def f(relation, key):
+        return relation.at(key)
+  - |
+    def f(seen, value):
+        seen.add(value)
+  - |
+    def f(totals, key, amount):
+        totals[key] = totals.get(key, 0) + amount
+invalid:
+  - |
+    def f(pairs):
+        found = {}
+        for key, value in pairs:
+            found.setdefault(key, set()).add(value)
+        return found
+  - |
+    def f(pairs, found):
+        for key, value in pairs:
+            found[key].add(value)
+  - |
+    def f(pairs, found):
+        for key, value in pairs:
+            found[key] = found.get(key, frozenset()) | {value}
+  - |
+    def f(pairs):
+        found = defaultdict(set)
+        return found
+  - |
+    def f(pairs):
+        found = collections.defaultdict(set)
+        return found

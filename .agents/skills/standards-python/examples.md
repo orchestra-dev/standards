@@ -3060,6 +3060,31 @@ def amount(rows: OrderedMapping[str, int]) -> int:
             return found
 ```
 
+## `hand-built-relation`
+
+Fails:
+
+```python
+def f(pairs):
+    found = {}
+    for key, value in pairs:
+        found.setdefault(key, set()).add(value)
+    return found
+```
+
+Passes:
+
+```python
+from collections.abc import Iterable
+
+from std.collections import Relation
+from std.consumers import related
+
+
+def owners(pairs: Iterable[tuple[str, str]]) -> Relation[str, str]:
+    return pairs ^ related()
+```
+
 ## `len-as-condition`
 
 Fails:

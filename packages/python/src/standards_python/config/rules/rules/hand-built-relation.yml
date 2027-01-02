@@ -1,0 +1,15 @@
+id: hand-built-relation
+language: python
+severity: error
+message: "this code groups pairs into a mapping of sets by hand"
+note: "relate the pairs with `pairs ^ related()`, importing `related` from `std.consumers`, and read a key's values with `relation.at(key)`"
+metadata:
+  category: banned
+  topic: collections
+rule:
+  any:
+  - pattern: "$DICT.setdefault($KEY, set()).add($VALUE)"
+  - pattern: "$DICT[$KEY].add($VALUE)"
+  - pattern: "$DICT[$KEY] = $DICT.get($KEY, $EMPTY) | $MORE"
+  - pattern: "defaultdict(set)"
+  - pattern: "collections.defaultdict(set)"
