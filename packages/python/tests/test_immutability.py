@@ -89,7 +89,7 @@ def test_hash_ordered_sets(source: str, built: str) -> None:
         "ok = x not in {1, 2}\n",
         "ok = a < b in {1}\n",
         "x = obj.set()\n",
-        "x = FrozenOrderedSet((1,))\n",
+        "x = FrozenOrderedSet(1)\n",
     ),
 )
 def test_membership_sets_and_other_calls(source: str) -> None:

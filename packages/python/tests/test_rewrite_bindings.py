@@ -22,12 +22,13 @@ PREAMBLE: Final = (
     "from __future__ import annotations\n"
 )
 FUNCTION: Final = "def sample(items):\n    return tuple(items)\n"
-EXPECTED: Final = "def sample(items):\n    return FrozenList(items)\n"
+EXPECTED: Final = "def sample(items):\n    return FrozenList.of(items)\n"
 UNTOUCHED: Final = FrozenOrderedDict.of({
     "marked.py": "\ufeffdef pack(items): return 'å', tuple(tuple(items))\n",
     "chained.py": "def pack(items): return list(tuple(items))\n",
     "tupled.py": "def pack(items): return tuple(tuple(items))\n",
-    "frozen.py": FROZEN + "def pack(items): return FrozenList(tuple(items))\n",
+    "frozen.py": FROZEN
+    + "def pack(items): return FrozenList.of(tuple(items))\n",
     "aliased.py": "from std.collections import FrozenList as Values\n"
     + FUNCTION,
     "shadowed.py": "def sample(items, tuple): return tuple(items)\n",
@@ -91,7 +92,7 @@ def assert_sources(project: Path) -> None:
         assert held(project / name) == text
     assert (
         held(project / "initial.py")
-        == FROZEN + "def pack(i): return FrozenList((i,))\n"
+        == FROZEN + "def pack(i): return FrozenList(i)\n"
     )
     assert held(project / "bare.py") == FROZEN + EXPECTED
     assert held(project / "future.py") == PREAMBLE + FROZEN + EXPECTED
@@ -99,18 +100,18 @@ def assert_sources(project: Path) -> None:
     assert held(project / "limit.py") == TYPING + "LIMIT: Final = 3\n"
     assert (
         held(project / "values.py")
-        == TYPING + FROZEN + "VALUES: Final = FrozenList((1,))\n"
+        == TYPING + FROZEN + "VALUES: Final = FrozenList(1)\n"
     )
     assert (
         held(project / "multi.py")
         == FROZEN
-        + "def pack(items): return FrozenList((FrozenList((items,)), FrozenList((FrozenList(items),))))\n"
+        + "def pack(items): return FrozenList(FrozenList(items), FrozenList(FrozenList.of(items)))\n"
     )
     assert (
         held(project / "nested.py")
         == FROZEN
-        + "def pack(items): return FrozenList(FrozenList((x,)) for x in items)\n"
+        + "def pack(items): return FrozenList.of(FrozenList(x) for x in items)\n"
     )
     assert (project / "marker.py").read_bytes() == (
-        "\ufeff" + TYPING + FROZEN + "NAMES: Final = FrozenList((7,))\n"
+        "\ufeff" + TYPING + FROZEN + "NAMES: Final = FrozenList(7)\n"
     ).encode()

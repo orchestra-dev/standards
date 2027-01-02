@@ -22,7 +22,7 @@ valid:
   - |
     class Reader:
         def __init__(self, rows):
-            self.rows = FrozenList(rows)
+            self.rows = FrozenList.of(rows)
   - |
     def work(rows):
         values: Iterator[int] = iter(rows)

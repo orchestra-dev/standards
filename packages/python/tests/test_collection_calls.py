@@ -28,26 +28,34 @@ FALLBACK: Final = "eager-next-default"
         (DISCARDED, "{x: print(x) for x in xs}", (4,)),
         (DISCARDED, "(print(x) for x in xs)", (4,)),
         (DISCARDED, "names = [str(x) for x in xs]", ()),
-        (DISCARDED, "FrozenList(f(x) for x in xs)", (4,)),
+        (DISCARDED, "FrozenList.of(f(x) for x in xs)", (4,)),
         (
             DISCARDED,
-            "_ = frozen.FrozenOrderedDict(\n    entry(x) for x in xs\n)",
+            "_ = frozen.FrozenOrderedDict.of_pairs(\n    entry(x) for x in xs\n)",
             (4,),
         ),
-        (DISCARDED, "_ = Unique[object](work(x) for x in xs)", (4,)),
-        (DISCARDED, "_: FrozenList[int] = FrozenList(f(x) for x in xs)", (4,)),
-        (DISCARDED, "saved = FrozenList(f(x) for x in xs)", ()),
-        (DISCARDED, "def build(xs): return FrozenList(f(x) for x in xs)", ()),
-        (DISCARDED, "use(FrozenList(f(x) for x in xs))", ()),
-        (DISCARDED, "_ = FrozenList(xs)", ()),
-        (DISCARDED, "_ = FrozenList(x for x in xs)", ()),
+        (DISCARDED, "_ = Unique[object].of(work(x) for x in xs)", (4,)),
+        (
+            DISCARDED,
+            "_: FrozenList[int] = FrozenList.of(f(x) for x in xs)",
+            (4,),
+        ),
+        (DISCARDED, "saved = FrozenList.of(f(x) for x in xs)", ()),
+        (
+            DISCARDED,
+            "def build(xs): return FrozenList.of(f(x) for x in xs)",
+            (),
+        ),
+        (DISCARDED, "use(FrozenList.of(f(x) for x in xs))", ()),
+        (DISCARDED, "_ = FrozenList.of(xs)", ()),
+        (DISCARDED, "_ = FrozenList.of(x for x in xs)", ()),
         (DISCARDED, "_ = (f(x) for x in xs)", ()),
-        (DISCARDED, "def f(FrozenList): FrozenList(g(x) for x in xs)", ()),
+        (DISCARDED, "def f(FrozenList): FrozenList.of(g(x) for x in xs)", ()),
         (DISCARDED, "factory.FrozenList(f(x) for x in xs)", ()),
         (DISCARDED, "for x in xs: f(x)", ()),
         (FALLBACK, "advance(first, next(second, None))", (4,)),
-        (FALLBACK, "next(first, FrozenList(x for x in xs))", (4,)),
-        (FALLBACK, "next(first, Result(items=Unique(x for x in xs)))", (4,)),
+        (FALLBACK, "next(first, FrozenList.of(x for x in xs))", (4,)),
+        (FALLBACK, "next(first, Result(items=Unique.of(x for x in xs)))", (4,)),
         (FALLBACK, "next(first, sum(x for x in xs))", (4,)),
         (FALLBACK, "next(first, sum((x for x in xs), 1))", (4,)),
         (FALLBACK, "next(first, max((x for x in xs), key))", ()),
@@ -78,7 +86,7 @@ FALLBACK: Final = "eager-next-default"
         (FALLBACK, "def f(next): return next(first, next(second, None))", ()),
         (
             FALLBACK,
-            "def f(FrozenList): return next(first, FrozenList(x for x in xs))",
+            "def f(FrozenList): return next(first, FrozenList.of(x for x in xs))",
             (),
         ),
         (FALLBACK, "def f(advance): return next(first, advance(second))", ()),
@@ -112,9 +120,9 @@ def test_one_named_exception_waives_both_discarded_comprehension_forms(
     source = PREFIX + (
         "def waived(xs):\n"
         "    [print(x) for x in xs]\n"
-        "    _ = FrozenList(print(x) for x in xs)\n"
+        "    _ = FrozenList.of(print(x) for x in xs)\n"
         "def checked(xs):\n"
-        "    FrozenList(print(x) for x in xs)\n"
+        "    FrozenList.of(print(x) for x in xs)\n"
     )
     exceptions = load(
         f"""[[exception]]

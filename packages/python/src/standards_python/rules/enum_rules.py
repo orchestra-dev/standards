@@ -89,9 +89,11 @@ MEMBER_SET_GUIDANCE: Final = Guided(
     topic=Topic.TYPES,
 )
 SET_FACTORIES: Final = FrozenOrderedSet(
-    ("builtins", "set"),
-    ("builtins", "frozenset"),
-    ("std.collections", "FrozenOrderedSet"),
+    ("builtins", "set"), ("builtins", "frozenset")
+)
+ITEM_SET: Final = ("std.collections", "FrozenOrderedSet")
+ITEM_COLLECTIONS: Final = FrozenOrderedSet(
+    ITEM_SET, ("std.collections", "FrozenList")
 )
 GUIDANCE: Final = FrozenOrderedDict.of({
     ENUM_MEMBER_SET: MEMBER_SET_GUIDANCE,
@@ -144,6 +146,10 @@ def set_owner(value: expr, *, kinds: SymbolKinds) -> SymbolFact | None:
             keywords=[],
         ) if called(value, kinds=kinds) in SET_FACTORIES:
             pass
+        case Call(args=elements, keywords=[]) if (
+            called(value, kinds=kinds) == ITEM_SET
+        ):
+            pass
         case _:
             return None
     match elements:
@@ -191,6 +197,13 @@ def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
                     | List(elts=elements)
                 ]
             )
+        ):
+            return any(
+                member_owner(element, kinds=kinds) is not None
+                for element in elements
+            )
+        case Call(args=elements, keywords=[]) if (
+            called(node, kinds=kinds) in ITEM_COLLECTIONS
         ):
             return any(
                 member_owner(element, kinds=kinds) is not None

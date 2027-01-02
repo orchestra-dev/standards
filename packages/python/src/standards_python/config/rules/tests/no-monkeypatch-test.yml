@@ -18,7 +18,7 @@ valid:
     def test_environment():
         assert os.environ.get("HOME") is not None
   - |
-    shell = Shell(environment=FrozenOrderedDict(os.environ))
+    shell = Shell(environment=FrozenOrderedDict.of_pairs(os.environ))
   - |
     def __post_init__(self):
         object.__setattr__(self, "seen", 1)

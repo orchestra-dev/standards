@@ -89,11 +89,11 @@ def findings(
         BODY.replace("Settings", "Other"),
         BODY.replace(
             DEFAULTS,
-            "Table((f.name, f.default) for f in members(Settings) if f.default is not required)",
+            "Table.of_pairs((f.name, f.default) for f in members(Settings) if f.default is not required)",
         ),
         BODY.replace(
             DEFAULTS,
-            "Table[str, object]((f.name, f.default) for f in members(Settings) if f.default is not required)",
+            "Table[str, object].of_pairs((f.name, f.default) for f in members(Settings) if f.default is not required)",
         ),
         BODY.replace(
             DEFAULTS,

@@ -8,7 +8,7 @@ snapshots:
       start: 8
       end: 18
   __all__ = ['TABLE']:
-    fixed: __all__ = FrozenList(('TABLE',))
+    fixed: __all__ = FrozenList('TABLE')
     labels:
     - source: '[''TABLE'']'
       style: primary
@@ -30,7 +30,7 @@ snapshots:
         return row in [1, 2]
   : fixed: |
       def checked(row: int) -> bool:
-          return row in FrozenList((1, 2))
+          return row in FrozenList(1, 2)
     labels:
     - source: '[1, 2]'
       style: primary
@@ -63,21 +63,21 @@ snapshots:
         assert rows == (lambda: [1, 2])()
   : fixed: |
       def checked(rows: Sequence[int]) -> None:
-          assert rows == (lambda: FrozenList((1, 2)))()
+          assert rows == (lambda: FrozenList(1, 2))()
     labels:
     - source: '[1, 2]'
       style: primary
       start: 70
       end: 76
   doubled = [row * 2 for row in rows]:
-    fixed: doubled = FrozenList(row * 2 for row in rows)
+    fixed: doubled = FrozenList.of(row * 2 for row in rows)
     labels:
     - source: '[row * 2 for row in rows]'
       style: primary
       start: 10
       end: 35
   empty = []:
-    fixed: empty = FrozenList(())
+    fixed: empty = FrozenList()
     labels:
     - source: '[]'
       style: primary
@@ -90,7 +90,7 @@ snapshots:
   : fixed: |
       from pytest import main as launch
 
-      launch(FrozenList(()))
+      launch(FrozenList())
     labels:
     - source: '[]'
       style: primary
@@ -105,7 +105,7 @@ snapshots:
       import pygit2
 
       def parents(parent: pygit2.Commit) -> Sequence[pygit2.Oid]:
-          return FrozenList((parent.id,))
+          return FrozenList(parent.id)
     labels:
     - source: '[parent.id]'
       style: primary
@@ -118,7 +118,7 @@ snapshots:
   : fixed: |
       import pygit2
 
-      parents = FrozenList((parent.id,))
+      parents = FrozenList(parent.id)
     labels:
     - source: '[parent.id]'
       style: primary
@@ -131,7 +131,7 @@ snapshots:
   : fixed: |
       import pygit2
 
-      project_call(FrozenList(()))
+      project_call(FrozenList())
     labels:
     - source: '[]'
       style: primary
@@ -144,7 +144,7 @@ snapshots:
   : fixed: |
       import pygit2
 
-      repo.create_commit(None, who, who, "notes", tree, (FrozenList((parent.id,)), 1))
+      repo.create_commit(None, who, who, "notes", tree, (FrozenList(parent.id), 1))
     labels:
     - source: '[parent.id]'
       style: primary
@@ -157,7 +157,7 @@ snapshots:
   : fixed: |
       import pygit2
 
-      repo.create_commit(None, who, who, "notes", tree, FrozenList(row for row in rows))
+      repo.create_commit(None, who, who, "notes", tree, FrozenList.of(row for row in rows))
     labels:
     - source: '[row for row in rows]'
       style: primary
@@ -183,7 +183,7 @@ snapshots:
   : fixed: |
       import pygit3
 
-      repo.create_commit(None, who, who, "notes", tree, FrozenList((parent.id,)))
+      repo.create_commit(None, who, who, "notes", tree, FrozenList(parent.id))
     labels:
     - source: '[parent.id]'
       style: primary
@@ -202,10 +202,10 @@ snapshots:
         "two",
     ]
   : fixed: |
-      lines = FrozenList((
+      lines = FrozenList(
           "one",
           "two",
-      ))
+      )
     labels:
     - source: |-
         [
@@ -216,7 +216,7 @@ snapshots:
       start: 8
       end: 33
   listed = [1, 2]:
-    fixed: listed = FrozenList((1, 2))
+    fixed: listed = FrozenList(1, 2)
     labels:
     - source: '[1, 2]'
       style: primary
@@ -229,15 +229,15 @@ snapshots:
       style: primary
       start: 9
       end: 19
-  nested = FrozenList(([1],)):
-    fixed: nested = FrozenList((FrozenList((1,)),))
+  nested = FrozenList([1]):
+    fixed: nested = FrozenList(FrozenList(1))
     labels:
     - source: '[1]'
       style: primary
-      start: 21
-      end: 24
+      start: 20
+      end: 23
   repo.create_commit(None, who, who, 'notes', tree, [parent.id]):
-    fixed: repo.create_commit(None, who, who, 'notes', tree, FrozenList((parent.id,)))
+    fixed: repo.create_commit(None, who, who, 'notes', tree, FrozenList(parent.id))
     labels:
     - source: '[parent.id]'
       style: primary
@@ -251,7 +251,7 @@ snapshots:
       start: 9
       end: 15
   single = [1]:
-    fixed: single = FrozenList((1,))
+    fixed: single = FrozenList(1)
     labels:
     - source: '[1]'
       style: primary

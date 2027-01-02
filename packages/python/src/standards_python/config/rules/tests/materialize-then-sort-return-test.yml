@@ -7,7 +7,7 @@ valid:
 
 
     def ordered(names: Iterable[str]) -> OrderedSequence[str]:
-        return FrozenList(sorted(name.strip() for name in names))
+        return FrozenList.of(sorted(name.strip() for name in names))
   - |
     def f(items):
         return sorted(item.name for item in items)

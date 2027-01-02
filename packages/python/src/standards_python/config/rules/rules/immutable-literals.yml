@@ -14,7 +14,7 @@ utils:
         kind: call
         has:
           field: function
-          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[|$)|FrozenOrderedDict[.]of$|TypedDict$)"
+          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[.*\\])?[.]of(_pairs)?$|TypedDict$)"
   parameter-list:
     kind: list
     inside: { any: [{ kind: subscript }, { kind: type_parameter }, { kind: type }] }
@@ -56,17 +56,17 @@ rewriters:
       kind: list
       pattern: "[$ITEM]"
       not: { has: { regex: "^,$" } }
-    fix: FrozenList(($ITEM,))
+    fix: FrozenList($ITEM)
   - id: frozen-list
     rule: { kind: list, pattern: $LIST }
     transform:
       ITEMS: { substring: { source: $LIST, startChar: 1, endChar: -1 } }
-    fix: FrozenList(($ITEMS))
+    fix: FrozenList($ITEMS)
   - id: frozen-list-comprehension
     rule: { kind: list_comprehension, pattern: $COMPREHENSION }
     transform:
       GENERATOR: { substring: { source: $COMPREHENSION, startChar: 1, endChar: -1 } }
-    fix: FrozenList($GENERATOR)
+    fix: FrozenList.of($GENERATOR)
   - id: kept
     rule: { pattern: $KEPT }
     fix: $KEPT

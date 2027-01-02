@@ -28,7 +28,7 @@ PREFIX: Final = (
         (
             (
                 "def names(rows) -> FrozenList[str]:\n"
-                "    return FrozenList(row.name for row in rows)"
+                "    return FrozenList.of(row.name for row in rows)"
             ),
             "return an `Iterator`",
         ),
@@ -45,7 +45,7 @@ PREFIX: Final = (
             "return an `Iterator`",
         ),
         (
-            "def names(rows): return FrozenList([row.name for row in rows])",
+            "def names(rows): return FrozenList.of([row.name for row in rows])",
             "return an `Iterator`",
         ),
         (
@@ -57,13 +57,13 @@ PREFIX: Final = (
             "`std.collections.OrderedMapping`",
         ),
         (
-            "def names(rows): return FrozenOrderedSet(row.name for row in rows)",
+            "def names(rows): return FrozenOrderedSet.of(row.name for row in rows)",
             "`std.collections.OrderedSet`",
         ),
         (
             (
                 "def names(rows):\n"
-                "    return FrozenOrderedDict((row.name, row.value) for row in rows)"
+                "    return FrozenOrderedDict.of_pairs((row.name, row.value) for row in rows)"
             ),
             "`std.collections.OrderedMapping`",
         ),
@@ -83,21 +83,21 @@ PREFIX: Final = (
                 "    found = []\n"
                 "    for row in rows:\n"
                 "        found.append(row.name)\n"
-                "    return FrozenList(found)"
+                "    return FrozenList.of(found)"
             ),
             "return an `Iterator`",
         ),
         (
             (
                 "import std.collections as collections\n"
-                "def names(rows): return collections.FrozenList(row.name for row in rows)"
+                "def names(rows): return collections.FrozenList.of(row.name for row in rows)"
             ),
             "return an `Iterator`",
         ),
         (
             (
                 "from std.collections import FrozenList as Snapshot\n"
-                "def names(rows): return Snapshot(row.name for row in rows)"
+                "def names(rows): return Snapshot.of(row.name for row in rows)"
             ),
             "return an `Iterator`",
         ),
@@ -143,21 +143,21 @@ PREFIX: Final = (
         (
             (
                 "def names(rows) -> OrderedSequence[str]:\n"
-                "    return FrozenList(row.name for row in rows)"
+                "    return FrozenList.of(row.name for row in rows)"
             ),
             "",
         ),
         (
             (
                 "def names(rows) -> OrderedSet[str]:\n"
-                "    return FrozenOrderedSet(row.name for row in rows)"
+                "    return FrozenOrderedSet.of(row.name for row in rows)"
             ),
             "",
         ),
         (
             (
                 "def names(rows) -> OrderedMapping[str, int]:\n"
-                "    return FrozenOrderedDict((row.name, row.value) for row in rows)"
+                "    return FrozenOrderedDict.of_pairs((row.name, row.value) for row in rows)"
             ),
             "",
         ),
@@ -168,14 +168,14 @@ PREFIX: Final = (
                 "class Item:\n"
                 "    tags: FrozenList[str]\n"
                 "def names(rows) -> Item:\n"
-                "    return Item(tags=FrozenList(row.name for row in rows))"
+                "    return Item(tags=FrozenList.of(row.name for row in rows))"
             ),
             "",
         ),
         (
             (
                 "def names(rows) -> tuple[int, FrozenList[str]]:\n"
-                "    return 1, FrozenList(row.name for row in rows)"
+                "    return 1, FrozenList.of(row.name for row in rows)"
             ),
             "",
         ),
@@ -183,7 +183,7 @@ PREFIX: Final = (
             (
                 "def names(path):\n"
                 "    with path.open() as source:\n"
-                "        return FrozenList(line.strip() for line in source)"
+                "        return FrozenList.of(line.strip() for line in source)"
             ),
             "",
         ),
@@ -191,7 +191,7 @@ PREFIX: Final = (
             (
                 "def names(rows):\n"
                 "    try:\n"
-                "        return FrozenList(row.name for row in rows)\n"
+                "        return FrozenList.of(row.name for row in rows)\n"
                 "    except AttributeError:\n"
                 "        return ()"
             ),
@@ -202,7 +202,7 @@ PREFIX: Final = (
                 "from typing import override\n"
                 "class Child(Base):\n"
                 "    @override\n"
-                "    def names(self): return FrozenList(row.name for row in self.rows)"
+                "    def names(self): return FrozenList.of(row.name for row in self.rows)"
             ),
             "",
         ),
@@ -210,7 +210,7 @@ PREFIX: Final = (
             (
                 "class FrozenList:\n"
                 "    pass\n"
-                "def names(rows): return FrozenList(row.name for row in rows)"
+                "def names(rows): return FrozenList.of(row.name for row in rows)"
             ),
             "",
         ),
@@ -218,7 +218,7 @@ PREFIX: Final = (
             (
                 "def names(rows):\n"
                 "    FrozenList = Render\n"
-                "    return FrozenList(row.name for row in rows)"
+                "    return FrozenList.of(row.name for row in rows)"
             ),
             "",
         ),
@@ -232,7 +232,7 @@ PREFIX: Final = (
         (
             (
                 "from vendor import FrozenList\n"
-                "def names(rows): return FrozenList(row.name for row in rows)"
+                "def names(rows): return FrozenList.of(row.name for row in rows)"
             ),
             "",
         ),
@@ -288,14 +288,14 @@ def test_an_accumulator_report_replaces_only_its_overlapping_loop(
         "        if row.active:\n"
         "            if row.ready:\n"
         "                found.append(row.name)\n"
-        "    return FrozenList(found)\n"
+        "    return FrozenList.of(found)\n"
         "def retained(rows) -> OrderedSequence[str]:\n"
         "    found = []\n"
         "    for row in rows:\n"
         "        if row.active:\n"
         "            if row.ready:\n"
         "                found.append(row.name)\n"
-        "    return FrozenList(found)\n"
+        "    return FrozenList.of(found)\n"
     )
     hits = FrozenList.of(
         Match(

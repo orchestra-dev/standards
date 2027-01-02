@@ -1,4 +1,4 @@
-from ast import Call, List, Name, Subscript, Tuple, expr
+from ast import Attribute, Call, List, Name, Subscript, Tuple, expr
 from typing import final
 lazy from pathlib import PurePath
 
@@ -41,9 +41,15 @@ class LocalValues:
         match self.origin(node):
             case Tuple(elts=items) | List(elts=items):
                 return FrozenList.of(items)
-            case Call(func=callee, args=[source], keywords=[]) if (
+            case Call(
+                func=Attribute(value=callee, attr="of"),
+                args=[source],
+                keywords=[],
+            ) if self.target(callee) == "std.collections.FrozenList":
+                return self.sequence(source)
+            case Call(func=callee, args=items, keywords=[]) if (
                 self.target(callee) == "std.collections.FrozenList"
             ):
-                return self.sequence(source)
+                return FrozenList.of(items)
             case _:
                 return FrozenList()

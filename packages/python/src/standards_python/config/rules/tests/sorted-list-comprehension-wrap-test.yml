@@ -7,7 +7,7 @@ valid:
 
 
     def ranked(words: Iterable[str]) -> OrderedSequence[int]:
-        return FrozenList(sorted(len(word) for word in words))
+        return FrozenList.of(sorted(len(word) for word in words))
   - |
     ys = sorted(f(x) for x in xs)
 invalid:

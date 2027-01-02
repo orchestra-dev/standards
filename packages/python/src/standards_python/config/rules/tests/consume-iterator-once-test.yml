@@ -7,7 +7,7 @@ valid:
 
 
     def total_and_count(rows: Iterable[int]) -> tuple[int, int]:
-        values = FrozenList(rows)
+        values = FrozenList.of(rows)
         return sum(values), len(values)
   - |
     def work(rows):
@@ -49,7 +49,7 @@ valid:
         return tuple(values)
   - |
     def consume(rows):
-        values = FrozenList(map(str, rows))
+        values = FrozenList.of(map(str, rows))
         first = tuple(values)
         return first, tuple(values)
 invalid:

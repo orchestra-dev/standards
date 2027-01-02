@@ -2,7 +2,7 @@ id: slice-assign-listcomp-self
 language: python
 severity: error
 message: "`lst[:] = [.. for .. in lst]` mutates a list while reading it - prefer assigning a new list unless in-place mutation is required"
-note: "return a new collection: `return FrozenList(x + 1 for x in xs)`"
+note: "return a new collection: `return FrozenList.of(x + 1 for x in xs)`"
 metadata:
   category: banned
   topic: immutability

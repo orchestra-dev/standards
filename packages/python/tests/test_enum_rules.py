@@ -54,10 +54,11 @@ def test_dispatch_recognizes_actual_enum_members(
     )
     text = (
         "import choices\n"
+        "from std.collections import FrozenOrderedSet\n"
         "from reexport import chosen as choice\n"
         "class ChoiceKind:\n"
         "    READY = 1\n"
-        "options = FrozenOrderedSet((choice.ready,))\n"
+        "options = FrozenOrderedSet(choice.ready)\n"
         "invalid = [ChoiceKind.READY]\n"
         f"{statement}\n"
     )
@@ -164,10 +165,8 @@ def test_the_enum_owns_the_script_classification(tmp_path: Path) -> None:
     source = (
         IMPORTS
         + """\
-SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
-    Language.TYPESCRIPT,
-    Language.JAVASCRIPT,
-))
+SCRIPT_LANGUAGES: Final = FrozenOrderedSet(Language.TYPESCRIPT,
+    Language.JAVASCRIPT)
 """
     )
     outcome = run(
@@ -193,7 +192,7 @@ SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
     ("statement", "matches"),
     FrozenList(
         ("group = {L.TYPESCRIPT, Language.JAVASCRIPT}", 1),
-        ("group = Unique[L]([L.TYPESCRIPT, L.JAVASCRIPT])", 1),
+        ("group = Unique[L](L.TYPESCRIPT, L.JAVASCRIPT)", 1),
         ("group = frozen({L.TYPESCRIPT, L.JAVASCRIPT})", 1),
         ("group = set((L.TYPESCRIPT, L.JAVASCRIPT))", 1),
         ("group = {L.TYPESCRIPT, L.JAVASCRIPT, L.PYTHON}", 1),
@@ -205,8 +204,8 @@ SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
         ("group = {L.TYPESCRIPT, L.JAVASCRIPT, *more}", 0),
         ("group = {Labels.LEFT, Labels.RIGHT}", 0),
         ("group = {L.TYPESCRIPT: L.JAVASCRIPT}", 0),
-        ("group = Unique(L)", 0),
-        ("group = Unique(item for item in L if allowed(item))", 0),
+        ("group = Unique.of(L)", 0),
+        ("group = Unique.of(item for item in L if allowed(item))", 0),
         ("group = L.TYPESCRIPT, L.JAVASCRIPT", 0),
         ("group = [L.TYPESCRIPT, L.JAVASCRIPT]", 0),
         ("group = consume((L.TYPESCRIPT, L.JAVASCRIPT))", 0),
@@ -346,10 +345,10 @@ def schedule():
     return (
         BuildContext(profile="test"),
         BuildContext(profile="test", rustflags=FrozenList()),
-        BuildContext(profile="test", rustflags=FrozenList(("-C",))),
+        BuildContext(profile="test", rustflags=FrozenList("-C")),
         BuildContext(profile="verify"),
         BuildContext(profile="verify", rustflags=FrozenList()),
-        BuildContext(profile="verify", rustflags=FrozenList(("-C",))),
+        BuildContext(profile="verify", rustflags=FrozenList("-C")),
     )
 """,
         """\

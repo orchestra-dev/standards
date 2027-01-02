@@ -25,12 +25,12 @@ from std.collections import FrozenList as Items, FrozenOrderedDict as Fields
 """
 POINTS: Final = """\
 def export(path, counts):
-    points = Items(point(count) for count in counts)
+    points = Items.of(point(count) for count in counts)
     gauge = Fields.of({"dataPoints": points})
     metric = Fields[str, object].of({"name": "survivors", "gauge": gauge})
-    scope = Fields.of({"metrics": Items((metric,))})
-    batch = Fields.of({"scopeMetrics": Items((scope,))})
-    payload = Fields.of({"resourceMetrics": Items((batch,))})
+    scope = Fields.of({"metrics": Items(metric)})
+    batch = Fields.of({"scopeMetrics": Items(scope)})
+    payload = Fields.of({"resourceMetrics": Items(batch)})
     line = render(payload, default=dict) + "\\n"
     append = emit(path, data=line.encode(), mode="append")
     return append

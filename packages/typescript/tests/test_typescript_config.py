@@ -97,7 +97,7 @@ def test_a_config_with_known_severities_is_accepted() -> None:
         ),
         (
             OxlintConfig(rules=rules(eqeqeq="warn", semi=FrozenList("on"))),
-            "rules.semi has unknown Oxlint severity in FrozenList(('on',))",
+            "rules.semi has unknown Oxlint severity in FrozenList('on')",
         ),
         (
             OxlintConfig(

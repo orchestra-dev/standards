@@ -70,6 +70,8 @@ MATERIALIZERS: Final = FrozenOrderedSet(
     ("builtins", "list"),
     ("builtins", "set"),
     ("builtins", "tuple"),
+)
+FROZEN: Final = FrozenOrderedSet(
     ("std.collections", "FrozenList"),
     ("std.collections", "FrozenOrderedDict"),
     ("std.collections", "FrozenOrderedSet"),
@@ -89,9 +91,20 @@ class Accumulated:
 STREAM_TYPES: Final = FrozenOrderedSet("Iterable", "Iterator", "Generator")
 
 
+def frozen(node: expr, *, kinds: SymbolKinds) -> bool:
+    fact = kinds.resolve(node.value if isinstance(node, Subscript) else node)
+    return fact is not None and (fact.module, fact.name) in FROZEN
+
+
 def materializer(node: expr, *, kinds: SymbolKinds) -> bool:
-    fact = kinds.resolve(node)
-    return fact is not None and (fact.module, fact.name) in MATERIALIZERS
+    match node:
+        case Attribute(value=owner, attr="of" | "of_pairs"):
+            return frozen(owner, kinds=kinds)
+        case _:
+            fact = kinds.resolve(node)
+            return (
+                fact is not None and (fact.module, fact.name) in MATERIALIZERS
+            )
 
 
 def producer(annotation: expr | None, *, kinds: SymbolKinds) -> bool:
@@ -115,7 +128,7 @@ def producer(annotation: expr | None, *, kinds: SymbolKinds) -> bool:
         case _:
             fact = kinds.resolve(annotation)
             return fact is not None and (
-                (fact.module, fact.name) in MATERIALIZERS
+                (fact.module, fact.name) in MATERIALIZERS | FROZEN
                 or (fact.module == "typing" and fact.name in STREAM_TYPES)
             )
 
@@ -201,7 +214,10 @@ def empty_accumulator(node: stmt, *, kinds: SymbolKinds) -> str | None:
         ) if (
             not create.args
             and not create.keywords
-            and materializer(create.func, kinds=kinds)
+            and (
+                materializer(create.func, kinds=kinds)
+                or frozen(create.func, kinds=kinds)
+            )
         ):
             return name
         case _:

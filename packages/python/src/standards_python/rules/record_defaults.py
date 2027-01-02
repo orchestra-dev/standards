@@ -171,7 +171,9 @@ def extracted(node: expr, *, values: LocalValues) -> expr:
         ) if values.target(table) == TABLE:
             return mapping
         case Call(
-            func=table, args=[GeneratorExp() as entries], keywords=[]
+            func=Attribute(value=table, attr="of_pairs"),
+            args=[GeneratorExp() as entries],
+            keywords=[],
         ) if values.target(table) == TABLE:
             return entries
         case _:

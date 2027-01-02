@@ -87,8 +87,8 @@ FORMATTING: Final = FrozenOrderedSet(
     "builtins.round",
     "builtins.tuple",
     "builtins.list",
-    "std.collections.FrozenList",
 )
+ITEMS: Final = "std.collections.FrozenList"
 
 
 def console(call: Call, *, kinds: SymbolKinds) -> bool:
@@ -233,6 +233,16 @@ class Rendering:
             case _:
                 return False
 
+    def listed(self, call: Call) -> bool:
+        return qualified(self.kinds.resolve(call.func)) == ITEMS
+
+    def formatting(self, call: Call) -> bool:
+        match call.func:
+            case Attribute(value=owner, attr="of"):
+                return qualified(self.kinds.resolve(owner)) == ITEMS
+            case _:
+                return qualified(self.kinds.resolve(call.func)) in FORMATTING
+
     def inputs(self, node: expr) -> Iterator[expr]:
         match node:
             case Name():
@@ -242,7 +252,9 @@ class Rendering:
                     case _:
                         pass
             case Call(func=Name() | Attribute()):
-                if qualified(self.kinds.resolve(node.func)) in FORMATTING:
+                if self.listed(node):
+                    yield from node.args
+                elif self.formatting(node):
                     yield from node.args[:1]
                 else:
                     match self.local(node.func):

@@ -1,4 +1,5 @@
 from ast import (
+    Attribute,
     Call,
     Constant,
     Expr,
@@ -180,10 +181,14 @@ SEQUENCES: Final = FrozenOrderedSet.of(
 
 
 def converting(call: Call, *, scope: Bindings) -> bool:
-    factory = call.func.value if isinstance(call.func, Subscript) else call.func
-    return (
-        isinstance(factory, Name) and factory.id in CONVERTS.values()
-    ) or reference(factory, bindings=scope) in SEQUENCES
+    match call.func:
+        case Attribute(value=owner, attr="of"):
+            factory = owner.value if isinstance(owner, Subscript) else owner
+            return reference(factory, bindings=scope) in SEQUENCES
+        case Name(id=name):
+            return name in CONVERTS.values()
+        case _:
+            return False
 
 
 def conversions(tree: Module) -> Iterator[expr]:

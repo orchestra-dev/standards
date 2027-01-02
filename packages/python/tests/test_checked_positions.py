@@ -96,7 +96,7 @@ class One:
         CHECKED_POSITION.replace("FrozenList[int]", "list[int]"),
         CHECKED_POSITION.replace(
             "def sample_at(samples: FrozenList[int], position: int) -> int:",
-            "samples: FrozenList[int] = FrozenList((1, 2))\ndef sample_at(position: int) -> int:",
+            "samples: FrozenList[int] = FrozenList(1, 2)\ndef sample_at(position: int) -> int:",
         ),
         CHECKED_POSITION.replace("FrozenList[int]", "OrderedSequence[int]"),
         CHECKED_POSITION.replace(

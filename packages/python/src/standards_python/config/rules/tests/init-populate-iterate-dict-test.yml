@@ -7,11 +7,11 @@ valid:
 
 
     def inventory(keys: Iterable[str]) -> Iterator[str]:
-        lengths = FrozenOrderedDict((key, len(key)) for key in keys)
+        lengths = FrozenOrderedDict.of_pairs((key, len(key)) for key in keys)
         return (f"{key} has {size} letters" for key, size in lengths.items())
   - |
     def f(rows):
-        totals = FrozenOrderedDict((row.key, row.value) for row in rows)
+        totals = FrozenOrderedDict.of_pairs((row.key, row.value) for row in rows)
         for key, value in totals.items():
             g(key, value)
 invalid:

@@ -7,7 +7,7 @@ valid:
 
 
     def lengths(keys: Iterable[str]) -> OrderedMapping[str, int]:
-        return FrozenOrderedDict((name, len(name)) for name in keys)
+        return FrozenOrderedDict.of_pairs((name, len(name)) for name in keys)
   - |
     def f(rows):
         return {row.key: row.value for row in rows}

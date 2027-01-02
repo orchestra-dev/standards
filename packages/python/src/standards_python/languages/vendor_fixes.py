@@ -119,10 +119,11 @@ def proposed(
     constructor = rewrite_bindings.CONVERTS.get(rule)
     if not constructor or not original.startswith(constructor.encode()):
         return
+    reader = f"{needed}.of".encode()
     yield Patch(
         start=start,
         end=start + len(constructor),
-        code=needed.encode(),
+        code=reader if changed.startswith(reader + b"(") else needed.encode(),
         needed=needed,
     )
 
@@ -140,7 +141,10 @@ def brackets(original: bytes, *, changed: bytes, start: int) -> Iterator[Patch]:
         return
     body = inside if inside in changed else inside.strip()
     before, matched, after = changed.rpartition(body)
-    if not matched or not before.startswith(b"FrozenList("):
+    if not matched or not before.startswith((
+        b"FrozenList(",
+        b"FrozenList.of(",
+    )):
         return
     content = start + 1 + inside.index(body)
     yield Patch(

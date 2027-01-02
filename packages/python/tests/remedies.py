@@ -120,7 +120,7 @@ def snapshot(rows: OrderedSequence[int]) -> OrderedSequence[int]:
     return list(reversed(rows))
 """,
         before="return list(",
-        after="return FrozenList(",
+        after="return FrozenList.of(",
     ),
     Rewrite(
         rule=RuleId("immutable-literals"),
@@ -132,7 +132,7 @@ def defaults() -> OrderedSequence[int]:
     return [1]
 """,
         before="[1]",
-        after="FrozenList((1,))",
+        after="FrozenList(1)",
     ),
     Rewrite(
         rule=RuleId("rewrap-the-domain-type"),
@@ -159,7 +159,7 @@ def selected(rows: OrderedSequence[int]) -> OrderedSequence[int]:
     return tuple(row for row in rows if row > 0)
 """,
         before="tuple(",
-        after="FrozenList(",
+        after="FrozenList.of(",
     ),
 )
 
@@ -206,19 +206,19 @@ class LanguageInfo:
 class Language(Enum):
     TYPESCRIPT = LanguageInfo(
         family=Family.SCRIPT,
-        suffixes=FrozenList((".ts", ".tsx", ".mts", ".cts")),
+        suffixes=FrozenList(".ts", ".tsx", ".mts", ".cts"),
     )
     JAVASCRIPT = LanguageInfo(
         family=Family.SCRIPT,
-        suffixes=FrozenList((".js", ".jsx", ".mjs", ".cjs")),
+        suffixes=FrozenList(".js", ".jsx", ".mjs", ".cjs"),
     )
     MARKDOWN = LanguageInfo(
         family=Family.DOCUMENT,
-        suffixes=FrozenList((".md",)),
+        suffixes=FrozenList(".md"),
     )
 
 
-BY_SUFFIX: Final = FrozenOrderedDict(
+BY_SUFFIX: Final = FrozenOrderedDict.of_pairs(
     (suffix, language)
     for language in Language
     for suffix in language.value.suffixes
@@ -585,7 +585,7 @@ def totals(
     *,
     counts: OrderedMapping[str, int],
 ) -> OrderedSequence[int]:
-    return FrozenList(counts.get(name, 0) for name in labels)
+    return FrozenList.of(counts.get(name, 0) for name in labels)
 """
 COMPOSED_COMMANDS: Final = """\
 from std.collections import FrozenList, OrderedSequence
@@ -595,7 +595,7 @@ from std.runtime import run
 
 
 def arguments(base: Finished) -> OrderedSequence[str]:
-    return FrozenList(("git", "log", f"{base.stdout.strip()}..HEAD"))
+    return FrozenList("git", "log", f"{base.stdout.strip()}..HEAD")
 
 
 def history(

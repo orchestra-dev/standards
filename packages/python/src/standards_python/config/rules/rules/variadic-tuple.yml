@@ -2,12 +2,24 @@ id: variadic-tuple
 language: python
 severity: error
 message: "`tuple(...)` builds a sequence of any length, which a tuple's type can't name"
-note: "build a `FrozenList(...)` from std.collections"
+note: "build a `FrozenList` from std.collections: `FrozenList(a, b)` from items, `FrozenList.of(items)` from an iterable"
 metadata:
   category: banned
   topic: immutability
 rule:
-  kind: identifier
-  regex: "^tuple$"
-  inside: { kind: call, field: function }
-fix: FrozenList
+  kind: call
+  pattern: $CALL
+  has: { field: function, kind: identifier, regex: "^tuple$" }
+rewriters:
+  - id: frozen-empty
+    rule: { pattern: "tuple()" }
+    fix: FrozenList()
+  - id: frozen-read
+    rule: { kind: call, pattern: $READ }
+    transform:
+      REST: { substring: { source: $READ, startChar: 5 } }
+    fix: FrozenList.of$REST
+transform:
+  FROZEN:
+    rewrite: { rewriters: [frozen-empty, frozen-read], source: $CALL }
+fix: $FROZEN

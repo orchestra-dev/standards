@@ -17,12 +17,12 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 
 def words(text: str) -> FrozenList[str]:
-    return FrozenList(word.lower() for word in text.split())
+    return FrozenList.of(word.lower() for word in text.split())
 
 
 def counts(text: str) -> FrozenOrderedDict[str, int]:
     found = words(text)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (word, found.count(word)) for word in found
     )
 
@@ -134,13 +134,13 @@ SPLIT_READ: Final = """
 
 
 def fields(path: Path) -> FrozenList[str]:
-    return FrozenList(path.read_text().split(","))
+    return FrozenList.of(path.read_text().split(","))
 """
 LINES_READ: Final = """
 
 
 def fields(path: Path) -> FrozenList[str]:
-    return FrozenList(path.read_text().splitlines())
+    return FrozenList.of(path.read_text().splitlines())
 """
 SCRIPT: Final = "run.py"
 SHEBANG: Final = """\

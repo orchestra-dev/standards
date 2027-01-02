@@ -1351,7 +1351,7 @@ def test_rules_fix_keeps_vendor_displays_and_fixes_other_lists(
     ))
     write(root, files=FrozenOrderedDict.of({"a.py": source}))
     candidates = FrozenList(
-        ("[]", 1, 12, "FrozenList(())"), ("[1]", 2, 8, "FrozenList((1,))")
+        ("[]", 1, 12, "FrozenList()"), ("[1]", 2, 8, "FrozenList(1)")
     )
     report = "".join(
         dumps(
@@ -1382,7 +1382,7 @@ def test_rules_fix_keeps_vendor_displays_and_fixes_other_lists(
         "from std.collections import FrozenList",
         "import pytest",
         "pytest.main([])",
-        "owned = FrozenList((1,))",
+        "owned = FrozenList(1)",
         "",
     )).encode()
 

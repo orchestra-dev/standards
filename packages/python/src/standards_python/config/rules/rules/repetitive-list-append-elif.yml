@@ -1,8 +1,8 @@
 id: repetitive-list-append-elif
 language: python
 severity: error
-message: "`.append()` in each elif branch - map each item to its value in one expression, such as `FrozenList(label for x in xs if (label := LABELS.get(x)) is not None)` over a `FrozenOrderedDict`"
-note: "look each item up in a constant mapping: `FrozenList(label for code in codes if (label := LABELS.get(code)) is not None)`"
+message: "`.append()` in each elif branch - map each item to its value in one expression, such as `FrozenList.of(label for x in xs if (label := LABELS.get(x)) is not None)` over a `FrozenOrderedDict`"
+note: "look each item up in a constant mapping: `FrozenList.of(label for code in codes if (label := LABELS.get(code)) is not None)`"
 metadata:
   category: banned
   topic: collections
