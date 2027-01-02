@@ -175,7 +175,8 @@ def retained(
             main.folder, "HEAD^{tree}"
         )
         assert evidence.receipt.coverage.executions == executions_of(verified)
-        assert all(key in read_plan(verified).keys for key in evidence.passes)
+        checked = raised(read_plan(verified) > runtime.run)
+        assert all(key in checked.keys for key in evidence.passes)
         observations = outcomes_at(repo, environment=main.environment)
         observations.put(
             FrozenOrderedDict.of_pairs(

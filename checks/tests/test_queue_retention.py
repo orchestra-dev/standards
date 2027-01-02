@@ -403,7 +403,7 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
             repo, plan=plan, verified=verified, repository=PROJECT, fetch=fetch
         )
     assert "trusted retention plan" in failure.value.message
-    attest_plan(repo, main)
+    raised(attest_plan(repo, main) > run)
     assert (
         queue.stage(
             repo, plan=plan, verified=verified, repository=PROJECT, fetch=fetch
