@@ -1,15 +1,31 @@
 from atexit import register
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import assert_never
 lazy from collections.abc import Iterable
 
-from checks.base.values import Outcome, Passed, Verdict
+from checks.base.values import Failed, Finding, Outcome, Passed, Verdict
 from checks.languages.judging import undecoded
 from checks.plan.declaration import Context
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import (
+    AnalysisMode,
+    ReportFields,
+    analysed,
+    compile_driver,
+    evidence_text,
+    failed,
+    report,
+)
+from standards_rust.rules.resolved import (
+    CHECK,
+    RULES,
+    Report,
+    described,
+    findings,
+)
 from standards_testkit.shells import real
 from std import runtime
 from std.codec import Json
@@ -24,18 +40,6 @@ from std.result import Err, Ok
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case
 
-from standards_rust.languages.resolved import (
-    AnalysisMode,
-    ReportFields,
-    analysed,
-    checked,
-    compile_driver,
-    evidence_text,
-    failed,
-    report,
-    reported,
-)
-from standards_rust.rules.resolved import CHECK, Report
 from tests.cases import LIBRARY
 
 
@@ -51,6 +55,44 @@ def fixture_driver() -> Path:
     failure = completed(compile_driver(given, binary=binary))
     assert failure is None, failure
     return binary
+
+
+def judged(
+    context: Context,
+    *,
+    reports: Iterable[Report],
+    rules: Iterable[str] = RULES,
+) -> Verdict:
+    project = PurePosixPath(context.project.absolute())
+    active = FrozenOrderedSet.of(rules)
+    found = FrozenList.of(
+        Finding(
+            rule=row.rule,
+            message=described(row),
+            path=row.site.path.relative_to(project),
+            line=row.site.line,
+        )
+        for row in findings(reports, project=project)
+        if row.rule in active
+    )
+    return Verdict(status=Failed() if found else Passed(), findings=found)
+
+
+def compiler_check(
+    context: Context,
+    *,
+    prebuilt: Path | None = None,
+) -> Verdict:
+    work = analysed(context, prebuilt=prebuilt)
+    match work > runtime.run(core_limit=1):
+        case Err(error):
+            return completed(context >> undecoded(check=CHECK, error=error))
+        case Ok(found):
+            return (
+                found
+                if isinstance(found, Verdict)
+                else judged(context, reports=found)
+            )
 
 
 def compiled(case: Case, project: OrderedMapping[str, str]) -> Outcome:
@@ -76,7 +118,7 @@ path = "core/src/lib.rs"
         verdict = (
             host_capabilities(given, libraries=("fixture",))
             if case.rule == "core-host-capability"
-            else completed(checked(given, prebuilt=driver))
+            else compiler_check(given, prebuilt=driver)
         )
         return Outcome(
             status=int(not isinstance(verdict.status, Passed)),
@@ -128,10 +170,8 @@ def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
                 return failed(
                     f"missing resolved core library evidence for {', '.join(missing)}"
                 )
-            return completed(
-                reported(
-                    context, reports=chosen, rules=("core-host-capability",)
-                )
+            return judged(
+                context, reports=chosen, rules=("core-host-capability",)
             )
         case _:
             assert_never(inventory)

@@ -22,8 +22,7 @@ lazy from markdown_it.parser_inline import RuleFuncInlineType
 lazy from markdown_it.rules_inline import StateInline
 
 from checks.base.guidance import generated
-from checks.base.values import normalized, summarized, text
-lazy from checks.base.values import Outcome
+from checks.base.values import normalized, text
 
 
 @record
@@ -342,10 +341,6 @@ def span_findings(
         for span in path_spans(tokens_at(texts, path=source))
         if span_target(source, path=span.path, paths=paths, names=names) is None
     )
-
-
-def run(scope: Scope, *, texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
-    return summarized(findings(scope, texts=texts))
 
 
 def with_folders(

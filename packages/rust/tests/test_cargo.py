@@ -3,14 +3,6 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Final
 
 import pytest
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-)
-from std.result import Err
-
 from standards_rust.rules import cargo
 from standards_rust.rules.cargo import (
     Artifact,
@@ -20,12 +12,19 @@ from standards_rust.rules.cargo import (
     dependencies,
     dependents,
     metadata_of,
-    owned,
     owner,
     package_of,
     relative,
     workspace,
 )
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
+from std.result import Err
+
 from tests.texts import cargo_known, cargo_records, metadata, read_metadata
 
 ROOT: Final = "C:\\work"
@@ -139,27 +138,23 @@ def test_dependencies_close_over_dependencies_in_order() -> None:
     )
 
 
-def test_owned_files_are_every_file_in_a_package_s_folder() -> None:
-    assert (
-        owned(PurePosixPath("crates/home/src/lib.rs"), packages=members())
-        == "home"
-    )
-    assert (
-        owned(PurePosixPath("crates/home/README.md"), packages=members())
-        == "home"
-    )
-    assert (
-        owned(PurePosixPath("crates/home/Cargo.toml"), packages=members())
-        == "home"
-    )
-    assert (
-        owned(
-            PurePosixPath("crates/home/src/flow/test-flow.toml"),
-            packages=members(),
-        )
-        == "home"
-    )
-    assert not owned(PurePosixPath("tools/check.sh"), packages=members())
+@pytest.mark.parametrize(
+    "file",
+    FrozenList(
+        "crates/home/src/lib.rs",
+        "crates/home/README.md",
+        "crates/home/Cargo.toml",
+        "crates/home/src/flow/test-flow.toml",
+    ),
+)
+def test_a_package_owns_every_file_in_its_folder(file: str) -> None:
+    found = owner(PurePosixPath(file), packages=members())
+    assert found is not None
+    assert found.name == "home"
+
+
+def test_a_file_outside_every_package_has_no_owner() -> None:
+    assert owner(PurePosixPath("tools/check.sh"), packages=members()) is None
 
 
 def test_relative_points_to_the_current_directory_at_root_and_is_whole_outside_it() -> (

@@ -5,6 +5,7 @@ lazy from collections.abc import Iterable
 
 import pytest
 from standards_testkit.helpers import entry, load, ok, posix_paths
+from standards_testkit.scans import scan_judged
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -88,7 +89,7 @@ def judged_result(
     report = "".join(f"{line}\n" for line in lines)
     listed = "".join(f"{line}\n" for line in items)
     required = ast_grep.wanted(report, items=listed)
-    return ast_grep.run(
+    return scan_judged(
         ast_grep.Scanned(
             report=report,
             files=posix_paths(files),

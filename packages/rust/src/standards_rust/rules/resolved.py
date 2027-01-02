@@ -4,12 +4,9 @@ from re import fullmatch
 from typing import Final, NamedTuple
 lazy from collections.abc import Iterable
 
-from checks.base import stale
 from checks.base.ast_grep import Match, Position, Span
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
-from checks.base.items import item_at
-from checks.base.values import Finding, Outcome
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -19,7 +16,6 @@ from std.collections import (
 )
 from std.consumers import tallied
 from std.record import record
-lazy from checks.base.exceptions import Exceptions
 
 from standards_rust.rules.serde import BOOL_CODEC
 
@@ -499,48 +495,3 @@ def described(diagnostic: Diagnostic) -> str:
     if diagnostic.owner:
         return f"{diagnostic.owner}: {diagnostic.message}"
     return diagnostic.message
-
-
-def exception_site(
-    diagnostic: Diagnostic,
-    *,
-    project: PurePosixPath,
-) -> stale.Finding:
-    return stale.Finding(
-        path=diagnostic.site.path.relative_to(project),
-        rule=diagnostic.rule,
-        item=item_at(diagnostic.owner.split("::"))
-        if diagnostic.owner
-        else item_at(()),
-    )
-
-
-def outcome(
-    exceptions: Exceptions,
-    /,
-    *,
-    diagnostics: Iterable[Diagnostic],
-    project: PurePosixPath,
-    rules: Iterable[str],
-) -> Outcome:
-    found = FrozenList.of(
-        (diagnostic, exception_site(diagnostic, project=project))
-        for diagnostic in diagnostics
-    )
-    active = FrozenOrderedSet.of(rules)
-    return stale.reported(
-        (
-            Finding(
-                rule=diagnostic.rule,
-                message=described(diagnostic),
-                path=site.path,
-                line=diagnostic.site.line,
-            )
-            for diagnostic, site in found
-            if not exceptions.covers(site.rule, path=site.path, item=site.item)
-        ),
-        stale=stale.stale_exceptions(
-            (entry for entry in exceptions.entries if entry.rule in active),
-            found=(site for _, site in found),
-        ),
-    )

@@ -19,7 +19,8 @@ from standards_testkit.worktrees import track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import settled
 from std.record import amend, to
-from std.result import Ok
+from std.result import Ok, value
+from std.runtime import run
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.git_index import hidden_from_status
@@ -129,9 +130,9 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     )
     assert output == plan_json(actual)
     repo = pygit2.Repository(project)
-    assert plan_is_attested(repo, actual)
+    assert value(plan_is_attested(repo, actual) > run)
     empty = amend(actual, to(OutcomePlan, keys=FrozenList()))
-    assert not plan_is_attested(repo, empty)
+    assert not value(plan_is_attested(repo, empty) > run)
 
 
 @pytest.mark.parametrize(
@@ -213,9 +214,8 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
     assert not actual.out
     assert "two: the part names the check missing" in actual.err
     repo = pygit2.Repository(project)
-    assert not plan_is_attested(
-        repo, OutcomePlan(commit=Revision(commit), keys=FrozenList())
-    )
+    unplanned = OutcomePlan(commit=Revision(commit), keys=FrozenList())
+    assert not value(plan_is_attested(repo, unplanned) > run)
 
 
 def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(

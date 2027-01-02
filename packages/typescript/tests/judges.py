@@ -12,6 +12,10 @@ from checks.languages.policies import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths
+from standards_testkit.scans import scan_judged
+from standards_typescript.languages import typescript
+from standards_typescript.rules import knip, staleness, tool_output
+from standards_typescript.rules.staleness import Audit
 from std.codec import Json
 from std.collections import (
     FrozenList,
@@ -23,9 +27,6 @@ from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import typescript
-from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.staleness import Audit
 from tests import texts
 from tests.cases import SCANS
 
@@ -136,7 +137,7 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
         if (found := case.recorded.get(name)) is not None
     )
     records = schemas.known(schemas.DECODERS, wanted=ast_grep.wanted(report))
-    return ast_grep.run(
+    return scan_judged(
         ast_grep.Scanned(report=report, files=scripts(project)),
         exceptions=excepted(project),
         records=records,

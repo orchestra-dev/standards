@@ -1,12 +1,11 @@
 from pathlib import Path
 from typing import Final
 
-from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.shells import real
 from std.collections import FrozenList
 
-from standards_rust.languages.resolved import checked
+from tests.compiler import compiler_check
 from tests.crates import crate
 
 SOURCE: Final = """\
@@ -78,7 +77,7 @@ def test_fieldless_enum_ordinals_reach_only_labeled_stored_arguments(
     crate(tmp_path, source=SOURCE + CONTROLS)
     _ = (tmp_path / "src/codes.rs").write_text(CODES)
     context = real(tmp_path, tools=SUBPROCESSES)
-    verdict = completed(checked(context))
+    verdict = compiler_check(context)
     numbers = FrozenList.of(
         item for item in verdict.findings if item.rule == "numeric-choice"
     )

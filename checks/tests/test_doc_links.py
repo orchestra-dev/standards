@@ -13,12 +13,13 @@ from std.collections import (
 )
 from std.record import amend, to
 
+from checks.base.values import summarized
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
     SPAN_FIX,
+    findings,
     inline_spans,
     parse,
-    run,
     scope_of,
     targets,
 )
@@ -48,7 +49,9 @@ def checked(
     *,
     files: Iterable[PurePosixPath] = FILES,
 ) -> Outcome:
-    return run(scope_of(files, prefix=prefix), texts=keyed(texts))
+    scope = scope_of(files, prefix=prefix)
+    sources = keyed(texts)
+    return summarized(findings(scope, texts=sources))
 
 
 def read(

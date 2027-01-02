@@ -1,12 +1,11 @@
 from pathlib import Path
 from typing import Final
 
-from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.shells import real
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.languages.resolved import checked
+from tests.compiler import compiler_check
 from tests.crates import MANIFEST, crate
 
 ENCODER: Final = """\
@@ -126,7 +125,7 @@ def test_fallible_encoders_carry_borrowed_numeric_choices_to_a_field(
         extra='records = { path = "../records" }\n',
     )
     given = real(tmp_path / "caller", tools=SUBPROCESSES)
-    verdict = completed(checked(given))
+    verdict = compiler_check(given)
     numbers = FrozenList.of(
         item for item in verdict.findings if item.rule == "numeric-choice"
     )

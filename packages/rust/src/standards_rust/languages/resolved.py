@@ -18,11 +18,9 @@ lazy from collections.abc import Iterable, Iterator
 
 import std.effect
 import std.files
-from checks.base.values import Failed, Outcome, Reason, Verdict
+from checks.base.values import Failed, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
-    exceptions_read,
-    judged,
     undecoded,
     utf8,
 )
@@ -50,15 +48,12 @@ from std.stream import each
 
 from standards_rust.rules.resolved import (
     CHECK,
-    RULES,
     Diagnostic,
     Report,
     Site,
     SourceProof,
     Target,
     TargetKind,
-    findings,
-    outcome,
     uncovered,
 )
 
@@ -994,52 +989,8 @@ def analysed(
     return result
 
 
-@std.effect.do
-def report_outcome(
-    context: Context,
-    *,
-    reports: Iterable[Report],
-    rules: Iterable[str],
-) -> std.effect.Steps[Outcome, Malformed]:
-    project = yield from absolute(Path(), project=context.project)
-    active = FrozenOrderedSet.of(rules)
-    rows = FrozenList.of(
-        row for row in findings(reports, project=project) if row.rule in active
-    )
-    exceptions = yield from (context.project >> exceptions_read)
-    return outcome(exceptions, diagnostics=rows, project=project, rules=active)
-
-
-@std.effect.effect
-async def reported(
-    context: Context,
-    *,
-    reports: Iterable[Report],
-    rules: Iterable[str],
-) -> Result[Verdict, Never]:
-    result = await report_outcome(context, reports=reports, rules=rules)
-    return await (context >> judged(check=CHECK, result=result))
-
-
 def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:
     return context >> undecoded(check=CHECK, error=error)
-
-
-@std.effect.do
-def checked(
-    context: Context,
-    *,
-    prebuilt: Path | None = None,
-) -> std.effect.Steps[Verdict, Never, Scope]:
-    match (yield from analysed(context, prebuilt=prebuilt).merged()):
-        case Malformed() as error:
-            failure = yield from unreadable(error, context=context)
-            return failure
-        case Verdict() as verdict:
-            return verdict
-        case reports:
-            result = yield from reported(context, reports=reports, rules=RULES)
-            return result
 
 
 def source_paths() -> FrozenList[str]:

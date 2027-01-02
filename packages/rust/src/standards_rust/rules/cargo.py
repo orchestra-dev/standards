@@ -425,11 +425,6 @@ def owner(
     )
 
 
-def owned(file: PurePosixPath, *, packages: Iterable[Package]) -> str:
-    package = owner(file, packages=packages)
-    return package.name if package else ""
-
-
 def package_links(packages: Iterable[Package]) -> PackageLinks:
     return PackageLinks.of(
         (package.name, package.dependencies) for package in packages

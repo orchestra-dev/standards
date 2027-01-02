@@ -7,8 +7,22 @@ from checks.base.ast_grep import Match, Position
 from checks.base.items import UNNAMED
 from checks.base.values import Failed, Passed, Verdict, reason_of
 from checks.plan.declaration import Finished, Invocation, Tools
-from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import (
+    CargoPackageId,
+    WorkspaceFields,
+    analysed,
+    checked_reports,
+    confirmed_sources,
+    inventory_written,
+)
+from standards_rust.rules.resolved import (
+    Diagnostic,
+    Report,
+    SourceProof,
+    proven_at_span,
+    syntax_evidence,
+)
 from standards_testkit import shells
 from standards_testkit.fakes import installed
 from standards_testkit.helpers import ok
@@ -26,30 +40,14 @@ from std.record import amend, to
 from std.result import Err, Ok
 from std.schema import Malformed
 
-from standards_rust.languages.resolved import (
-    CargoPackageId,
-    WorkspaceFields,
-    analysed,
-    checked,
-    checked_reports,
-    confirmed_sources,
-    inventory_written,
-)
-from standards_rust.rules.resolved import (
-    Diagnostic,
-    Report,
-    SourceProof,
-    proven_at_span,
-    syntax_evidence,
-)
-from tests.compiler import fixture_driver, host_capabilities
+from tests.compiler import compiler_check, fixture_driver, host_capabilities
 from tests.crates import MANIFEST, crate
 
 
 def compiler_verdict(project: Path) -> Verdict:
     given = real(project, tools=SUBPROCESSES)
     driver = fixture_driver()
-    return completed(checked(given, prebuilt=driver))
+    return compiler_check(given, prebuilt=driver)
 
 
 def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
@@ -773,7 +771,7 @@ def test_missing_compiler_coverage_is_not_a_pass(tmp_path: Path) -> None:
         return SUBPROCESSES.run(request)
 
     given = real(tmp_path, tools=Tools(run=opaque_cargo, locate=installed))
-    verdict = completed(checked(given))
+    verdict = compiler_check(given)
     assert isinstance(verdict.status, Failed)
     assert verdict.status.reason is not None
     assert verdict.status.reason.text.startswith(
@@ -988,9 +986,10 @@ def test_compiler_work_starts_at_the_runner(tmp_path: Path) -> None:
         return Finished(status=1)
 
     given = real(tmp_path, tools=faked(unavailable))
-    work = checked(given)
+    work = analysed(given)
     assert not marker.exists()
-    result = completed(work)
+    result = ok(work > runtime.run(core_limit=1))
+    assert isinstance(result, Verdict)
     assert isinstance(result.status, Failed)
     assert "rustc -vV" in marker.read_text()
 
