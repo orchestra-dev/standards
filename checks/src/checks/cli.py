@@ -1042,7 +1042,8 @@ def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
             return None
         case returned:
             opened = returned.value
-    match catching(OSError, ValueError)(attest_plan)(opened, plan):
+    attesting = attest_plan(opened, plan)
+    match attesting > runtime.run(core_limit=1):
         case Err(error):
             complain((f"checks outcome-plan: {error}",))
             return None

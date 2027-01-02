@@ -386,7 +386,7 @@ def record_calls(
         raise ValueError(message)
     modules = FrozenList.of(module_trace(case.path) for case in cases)
     runs = SessionRuns(modules=modules, cases=cases)
-    found = application.recorded(library, runs=runs)
+    found = yield from application.recorded(library, runs=runs)
     if found.unrecorded or len(found.recordings) != len(cases):
         locations = ", ".join(
             f"{code.co_filename}:{code.co_firstlineno} ({code.co_name})"

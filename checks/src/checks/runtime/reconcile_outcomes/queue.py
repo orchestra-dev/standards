@@ -25,7 +25,7 @@ from std.capabilities import retry
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.command import Argv, executed
 from std.record import record
-from std.result import Err, Ok, Result, raised
+from std.result import Err, Ok, Result, raised, value
 from std.runtime import run
 from std.schedule import Exponential, take
 lazy from std.command import Exited
@@ -247,13 +247,13 @@ def stage(
     repository: str,
     fetch: Fetch,
 ) -> Receipt:
-    main = read_plan(plan)
-    verification = read_plan(verified)
+    main = raised(read_plan(plan) > run)
+    verification = raised(read_plan(verified) > run)
     head = repo.head.peel(pygit2.Commit)
     if (
         str(head.id) != main.commit
         or verification.commit != main.commit
-        or not plan_is_attested(repo, main)
+        or not value(plan_is_attested(repo, main) > run)
         or not FrozenOrderedSet.of(verification.keys)
         <= FrozenOrderedSet.of(main.keys)
     ):
