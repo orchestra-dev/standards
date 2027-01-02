@@ -57,7 +57,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.consumers import duplicated
-from std.effect import Effect, Scope, Steps, do
+from std.effect import Effect, Scope, Steps, do, settled
 from std.record import amend, field, record, stateful, to
 from std.result import Err, Ok, Result, catching, raised
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
@@ -654,8 +654,12 @@ def log_of(context: Context, *, name: str) -> Path:
     return context.logs / f"{name}.log"
 
 
-def logged(log: Path) -> str:
-    return log.read_bytes().decode(errors="replace")
+def shown(data: bytes) -> str:
+    return data.decode(errors="replace")
+
+
+def logged(log: Path) -> Effect[str, OSError]:
+    return log >> std.files.read >> shown
 
 
 def missing_of(context: Context, *, command: Command) -> str | None:
@@ -666,12 +670,13 @@ def missing_of(context: Context, *, command: Command) -> str | None:
     return None if found else program
 
 
+@do
 def commanded(
     *,
     context: Context,
     check: CommandCheck | Check,
     command: Command,
-) -> FinishedRun:
+) -> Steps[FinishedRun, OSError]:
     missing = missing_of(context, command=command)
     if missing is not None:
         return FinishedRun(
@@ -685,10 +690,10 @@ def commanded(
             ),
         )
     log = log_of(context, name=check.name)
-    work = process.logged(context.tools, command=command, log=log)
-    status = completed(work)
+    status = yield from process.logged(context.tools, command=command, log=log)
+    text = yield from logged(log)
     return FinishedRun(
-        verdict=command_verdict(check, status=status, log=logged(log)),
+        verdict=command_verdict(check, status=status, log=text),
         logged=Logged(log=str(log)),
     )
 
@@ -814,33 +819,42 @@ def fixed(attempt: Attempt, *, check: Check) -> Attempt:
     )
 
 
+@do
 def launch_checked(
     ran: FinishedRun,
     *,
     context: Context,
     check: Check,
-) -> FinishedRun:
+) -> Steps[FinishedRun, OSError]:
     marker = launch_marker(context, name=check.name)
-    if check.launches is not Launches.NONE or not marker.exists():
+    asked = yield from (marker >> std.files.optional(std.files.read >> shown))
+    if check.launches is not Launches.NONE or asked is None:
         return ran
     text = (
         f"{check.name} is declared to launch nothing, but it asked for"
-        f" `{logged(marker)}`"
+        f" `{asked}`"
     )
     failed = Verdict(status=Failed(reason=Reason(text=text)))
     return amend(ran, to(FinishedRun, verdict=failed))
 
 
-def stepped(*, attempt: Attempt, name: str, run: WholeStep) -> FinishedRun:
+@do
+def stepped(
+    *,
+    attempt: Attempt,
+    name: str,
+    run: WholeStep,
+) -> Steps[FinishedRun, OSError, Scope]:
     log: Path = log_of(attempt.context, name=name)
-    log.touch()
-    verdict = completed(attempt.perform(run))
+    _ = yield from (b"" >> std.files.Log(log))
+    verdict = yield from attempt.perform(run)
     match verdict.status:
         case Skipped():
             return FinishedRun(verdict=verdict)
         case Passed() | Failed() | Flaky():
+            text = yield from logged(log)
             return FinishedRun(
-                verdict=explained(verdict, log=logged(log)),
+                verdict=explained(verdict, log=text),
                 logged=Logged(log=str(log)),
             )
         case _:
@@ -862,18 +876,20 @@ def executed(
     attempt: Attempt,
     check: Check,
     chosen: Chosen,
-) -> FinishedRun:
+) -> Effect[FinishedRun, OSError, Scope]:
     context = attempt.context
     match check.launches, check.run:
         case (Launches.ANY | Launches.PINNED, _) | (_, Command() | Verdict()):
             pass
         case _:
-            ran = executed(
+            running = executed(
                 attempt=sealed(attempt, check=check),
                 check=amend(check, to(Check, launches=Launches.ANY)),
                 chosen=chosen,
             )
-            return launch_checked(ran, context=context, check=check)
+            return running >> partial(
+                launch_checked, context=context, check=check
+            )
     match check.run:
         case Command() as command:
             placed = amend(
@@ -897,20 +913,13 @@ def executed(
                 command=placed,
             )
         case Verdict() as verdict:
-            return FinishedRun(verdict=verdict)
+            return settled(Ok(FinishedRun(verdict=verdict)))
         case Whole(run=run):
-            ran = stepped(
+            return stepped(
                 attempt=fixed(attempt, check=check),
                 name=check.name,
                 run=run,
-            )
-            return amend(
-                ran,
-                to(
-                    FinishedRun,
-                    verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
-                ),
-            )
+            ) >> partial(run_scoped, scopes=chosen.scopes)
         case PerDefinition(run=run):
             mutation = amend(
                 context, to(Context, plan_mutations=chosen.plan_mutations)
@@ -922,18 +931,20 @@ def executed(
             )
         case step:
             selected = FrozenList.of(chosen.selected)
-            ran = stepped(
+            return stepped(
                 attempt=attempt,
                 name=check.name,
                 run=partial(step, selected=selected),
-            )
-            return amend(
-                ran,
-                to(
-                    FinishedRun,
-                    verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
-                ),
-            )
+            ) >> partial(run_scoped, scopes=chosen.scopes)
+
+
+def run_scoped(
+    ran: FinishedRun,
+    *,
+    scopes: OrderedMapping[str, ScopeName],
+) -> FinishedRun:
+    verdict = unrun_scoped(ran.verdict, scopes=scopes)
+    return amend(ran, to(FinishedRun, verdict=verdict))
 
 
 def unrun_scoped(
@@ -978,9 +989,9 @@ def pinned_command(
     )
 
 
-def measured(attempt: Callable[[], FinishedRun]) -> FinishedRun:
+def measured(work: Effect[FinishedRun, OSError, Scope]) -> FinishedRun:
     opening = measurements.opening_check()
-    ran = attempt()
+    ran = raised(work > runtime.run(core_limit=1))
     if opening is not None and ran.logged is not None:
         measurements.ended_check(opening)
     return ran
@@ -1369,7 +1380,7 @@ def batch_checked(
     match state.early.get(name):
         case None:
             ran = measured(
-                partial(executed, attempt=attempt, check=check, chosen=chosen)
+                executed(attempt=attempt, check=check, chosen=chosen)
             )
         case early:
             ran = early.ran
@@ -1432,13 +1443,20 @@ def started_early(
         batching=Batching(check=check, checking=checking, jobs=1),
     )
     chosen = chosen_of(check, state=state, scopes=scopes)
-    opened = time_ns()
-    ran = executed(attempt=attempt, check=check, chosen=chosen)
-    interval = measurements.Interval(started_ns=opened, ended_ns=time_ns())
-    early = Early(ran=ran, interval=interval)
-    stored = early >> encode(Json(Early)) >> std.files.File(path)
+    running = timed(executed(attempt=attempt, check=check, chosen=chosen))
+    stored = running >> encode(Json(Early)) >> std.files.File(path)
     _ = raised(stored > runtime.run(core_limit=1))
     return 0
+
+
+@do
+def timed(
+    work: Effect[FinishedRun, OSError, Scope],
+) -> Steps[Early, OSError, Scope]:
+    opened = time_ns()
+    ran = yield from work
+    interval = measurements.Interval(started_ns=opened, ended_ns=time_ns())
+    return Early(ran=ran, interval=interval)
 
 
 def early_at(path: Path) -> Early:
@@ -1539,9 +1557,7 @@ def command_checked(
         return told
     command = pinned_command(session.host, context=project.context, check=check)
     ran = measured(
-        partial(
-            commanded, context=project.context, check=check, command=command
-        )
+        commanded(context=project.context, check=check, command=command)
     )
     reached = Reached(
         name=check.name,

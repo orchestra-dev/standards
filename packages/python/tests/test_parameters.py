@@ -9,7 +9,9 @@ from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.worktrees import repository, tracked, write
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import raised
 
 from standards_python.languages.python import checks
 from standards_python.rules.parameters import commas, corrected
@@ -96,12 +98,16 @@ def test_the_pinned_formatter_expands_a_wrapped_header_once(
         "multiline-parameter-comma",
     )
     assert (root / "subject.py").read_bytes() == BEFORE.encode()
-    assert isinstance(fixed(context=given, check=check).verdict.status, Passed)
+    assert isinstance(
+        raised(fixed(check, context=given) > runtime.run).verdict.status, Passed
+    )
     assert (root / "subject.py").read_bytes() == AFTER.encode()
     assert isinstance(
         shells.checked("python", check="format", given=given).status, Passed
     )
-    assert isinstance(fixed(context=given, check=check).verdict.status, Passed)
+    assert isinstance(
+        raised(fixed(check, context=given) > runtime.run).verdict.status, Passed
+    )
     assert (root / "subject.py").read_bytes() == AFTER.encode()
 
 
@@ -142,6 +148,8 @@ def test_the_formatter_wraps_an_overlong_single_line_and_finishes_in_one_fix(
     [check] = (
         step for step in completed(checks(given)) if step.name == "format"
     )
-    assert isinstance(fixed(context=given, check=check).verdict.status, Passed)
+    assert isinstance(
+        raised(fixed(check, context=given) > runtime.run).verdict.status, Passed
+    )
     assert (root / "subject.py").read_bytes() == AFTER.encode()
-    assert not fixed(context=given, check=check).changed
+    assert not raised(fixed(check, context=given) > runtime.run).changed

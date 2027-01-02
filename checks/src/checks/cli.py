@@ -299,7 +299,7 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     ready = runner.prepared(started, host=host(shell, pins=pins))
     if blocked(ready, part=part, shell=shell):
         return 2
-    done = fixes(ready)
+    done = raised(fixes(ready) > runtime.run(core_limit=1))
     for line in (line for each in done for line in fix_lines(part, done=each)):
         _ = shell.write(f"{line}\n")
     return max(

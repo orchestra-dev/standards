@@ -1,9 +1,12 @@
+from functools import partial
 from pathlib import Path
-lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import do
 from std.record import amend, record, to
+from std.stream import streamed
 lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.effect import Effect, Scope, Steps
 
 from checks.base.git_index import project_entries
 from checks.plan.selection import chosen_checks
@@ -29,10 +32,11 @@ def blobs(project: Path) -> OrderedMapping[str, str]:
     )
 
 
-def fixed(*, context: Context, check: Check) -> Fixed:
+@do
+def fixed(check: Check, *, context: Context) -> Steps[Fixed, OSError, Scope]:
     project = context.project
     before = blobs(project)
-    ran = executed(
+    ran = yield from executed(
         attempt=Attempt(context=context),
         check=amend(check, to(Check, run=check.fix or check.run)),
         chosen=Chosen(selected=FrozenOrderedSet()),
@@ -49,13 +53,14 @@ def fixed(*, context: Context, check: Check) -> Fixed:
     )
 
 
+@do
 def refixed(
+    found: tuple[Check, Fixed],
     *,
     context: Context,
-    check: Check,
-    earlier: Fixed,
-) -> Fixed:
-    later = fixed(context=context, check=check)
+) -> Steps[Fixed, OSError, Scope]:
+    check, earlier = found
+    later = yield from fixed(check, context=context)
     return amend(
         later,
         to(
@@ -65,31 +70,30 @@ def refixed(
     )
 
 
+@do
 def settled(
+    checks: OrderedSequence[Check],
     *,
     context: Context,
-    checks: Iterable[Check],
-) -> Iterator[Fixed]:
-    first = FrozenList.of(
-        (check, fixed(context=context, check=check)) for check in checks
+) -> Steps[OrderedSequence[Fixed], OSError, Scope]:
+    fixing = streamed(checks) >> partial(fixed, context=context)
+    first = yield from (fixing ^ FrozenList)
+    if not any(found.changed for found in first[1:]):
+        return first
+    again = streamed(FrozenList.of(zip(checks, first, strict=True)))
+    second = yield from (
+        again >> partial(refixed, context=context) ^ FrozenList
     )
-    if not any(found.changed for _, found in first[1:]):
-        return (found for _, found in first)
-    return (
-        refixed(context=context, check=check, earlier=earlier)
-        for check, earlier in first
-    )
+    return second
 
 
-def fixes(found: Prepared) -> OrderedSequence[Fixed]:
+def fixes(
+    found: Prepared,
+) -> Effect[OrderedSequence[Fixed], OSError, Scope]:
     session = found.session
     declared = chosen_checks(
         session.run.selection,
         checks=session.declared.checks,
     )
-    return FrozenList.of(
-        settled(
-            context=found.project.context,
-            checks=(check for check in declared if check.fix),
-        )
-    )
+    wanted = FrozenList.of(check for check in declared if check.fix)
+    return settled(wanted, context=found.project.context)
