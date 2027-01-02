@@ -137,7 +137,7 @@ requires-dist = [
     { name = "actionlint-py" },
     { name = "ast-grep-cli" },
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=fa5252dfbcff671d73271a0cb3d9f6205ec30e8b" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7a3c2a7e7d045da4b9466301948cdcf022fac731" },
     { name = "markdown-it-py" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -351,7 +351,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=fa5252dfbcff671d73271a0cb3d9f6205ec30e8b#fa5252dfbcff671d73271a0cb3d9f6205ec30e8b" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=7a3c2a7e7d045da4b9466301948cdcf022fac731#7a3c2a7e7d045da4b9466301948cdcf022fac731" }
 dependencies = [
     { name = "iniconfig" },
     { name = "mfusepy", marker = "sys_platform == 'linux'" },
@@ -780,7 +780,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=fa5252dfbcff671d73271a0cb3d9f6205ec30e8b" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7a3c2a7e7d045da4b9466301948cdcf022fac731" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=ade8c2b42dd8f6ca2618ace466b9df5b07e66172" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-css", specifier = ">=0.25.0" },
@@ -829,7 +829,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=fa5252dfbcff671d73271a0cb3d9f6205ec30e8b" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7a3c2a7e7d045da4b9466301948cdcf022fac731" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=ade8c2b42dd8f6ca2618ace466b9df5b07e66172" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
