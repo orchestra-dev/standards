@@ -54,7 +54,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import amend, field, record, stateful, to
-from std.result import Err, value
+from std.result import Err, raised, value
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check
 
@@ -452,7 +452,7 @@ def cargo_check_versions(
     *,
     project: Path,
 ) -> OrderedMapping[str, str]:
-    library = opened(project, root=root)
+    library = raised(opened(project, root=root) > runtime.run(core_limit=1))
     assert isinstance(library, Opened)
     found = checks(context(project))
     return FrozenOrderedDict.of_pairs(
@@ -854,7 +854,10 @@ def test_lint_rekeys_when_the_loaded_project_config_changes(
     cargo: Cargo,
 ) -> None:
     config = cargo.root / "clippy.toml"
-    keys = Keys.at(cargo.root, environment=cargo.context().environment)
+    keys = raised(
+        Keys.at(cargo.root, environment=cargo.context().environment)
+        > runtime.run(core_limit=1)
+    )
     assert isinstance(keys, Keys)
     without = lint_config_key(cargo, keys=keys)
     _ = config.write_text('msrv = "1.80"\n', encoding="utf-8")
@@ -879,7 +882,9 @@ def no_projection(_: str) -> None:
 
 
 def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
-    library = opened(given.project, root=given.project)
+    library = raised(
+        opened(given.project, root=given.project) > runtime.run(core_limit=1)
+    )
     assert isinstance(library, Opened)
     declaration = named(given, check)
     checking = Checking(

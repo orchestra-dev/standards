@@ -14,7 +14,9 @@ from standards_testkit.runner import (
 from standards_testkit.worktrees import commit_index, tracked
 from std.collections import FrozenList, OrderedSequence
 from std.effect import settled
-from std.result import Ok
+from std.result import Ok, raised
+from std.runtime import run
+lazy from std.effect import Effect
 
 from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.plan.declaration import Check, CheckWork, Command
@@ -104,8 +106,10 @@ def record_tests(
     project: Path,
     *,
     selected: OrderedSequence[str],
-) -> None:
-    record_calls(project, traces=chosen_traces(project, selected=selected))
+) -> Effect[None, OSError]:
+    return record_calls(
+        project, traces=chosen_traces(project, selected=selected)
+    )
 
 
 def chosen_traces(
@@ -129,7 +133,8 @@ def chosen_traces(
 
 def recorded_tests(project: Path) -> None:
     committed_tests(project)
-    record_tests(project, selected=FrozenList())
+    recording = record_tests(project, selected=FrozenList())
+    raised(recording > run(core_limit=1))
 
 
 def is_lib_py(path: PurePosixPath) -> bool:

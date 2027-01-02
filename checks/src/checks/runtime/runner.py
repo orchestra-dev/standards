@@ -1,4 +1,4 @@
-from contextlib import ExitStack, nullcontext
+from contextlib import nullcontext
 from enum import Enum, auto
 from functools import partial, reduce
 from itertools import chain
@@ -11,7 +11,6 @@ lazy from collections.abc import (
     Iterable,
     Iterator,
 )
-lazy from contextlib import AbstractContextManager
 
 import librarian.shell.execution
 import std.files
@@ -58,7 +57,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.consumers import duplicated
-from std.effect import Effect, Steps, do
+from std.effect import Effect, Scope, Steps, do
 from std.record import amend, field, record, stateful, to
 from std.result import Err, Ok, Result, catching, raised
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
@@ -67,6 +66,7 @@ lazy from librarian.core.tree import RepoPath
 lazy from librarian.shell.execution import Task
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import PytestRun
+lazy from std.schema import Malformed
 
 from checks.base.values import (
     Failed,
@@ -195,6 +195,7 @@ lazy from checks.base.git_index import GitFailure
 lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Files, Side
 lazy from checks.plan.declaration import (
+    CheckWork,
     Context,
     Definition,
     Invocation,
@@ -692,22 +693,28 @@ def commanded(
     )
 
 
-type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]
+type OnTree = Callable[[TreeRun | Unrunnable], Effect[Verdict, OSError, Scope]]
+
+
+class LendTree(Protocol):
+    @staticmethod
+    def __call__(
+        work: OnTree,
+        /,
+    ) -> Effect[Verdict, OSError | Malformed, Scope]: ...
+
+
+def unprepared(error: OSError | Malformed) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
 
 
 @stateful
 class Attempt:
     context: Context
-    open_tree: OpenTree | None = None
+    lend_tree: LendTree | None = None
     audit: pytest_audit.Pending | None = None
 
-    @catching(OSError)
-    def prepared(self, stack: ExitStack, /) -> Context:
-        tree = (
-            stack.enter_context(self.open_tree())
-            if self.open_tree is not None
-            else None
-        )
+    def _context(self, tree: TreeRun | Unrunnable | None) -> Context:
         match tree:
             case EnvironmentFailed():
                 return amend(self.context, to(Context, test_tree=tree))
@@ -726,16 +733,25 @@ class Attempt:
             ),
         )
 
-    def perform(self, run: WholeStep, /) -> Verdict:
-        with ExitStack() as stack:
-            match ready := self.prepared(stack):
-                case Err(error):
-                    reason = Reason(text=str(error))
-                    return Verdict(status=Failed(reason=reason))
-                case Ok(context):
-                    return completed(run(context))
-                case _:
-                    assert_never(ready)
+    @do
+    def _checked(
+        self,
+        tree: TreeRun | Unrunnable | None,
+        *,
+        run: WholeStep,
+    ) -> Steps[Verdict, OSError, Scope]:
+        context = yield from catching(OSError)(self._context)(tree)
+        verdict = yield from run(context)
+        return verdict
+
+    def perform(self, run: WholeStep, /) -> CheckWork:
+        checking = partial(self._checked, run=run)
+        work = (
+            self.lend_tree(checking)
+            if self.lend_tree is not None
+            else checking(None)
+        )
+        return work | unprepared
 
 
 @do
@@ -818,7 +834,7 @@ def launch_checked(
 def stepped(*, attempt: Attempt, name: str, run: WholeStep) -> FinishedRun:
     log: Path = log_of(attempt.context, name=name)
     log.touch()
-    verdict = attempt.perform(run)
+    verdict = completed(attempt.perform(run))
     match verdict.status:
         case Skipped():
             return FinishedRun(verdict=verdict)
@@ -1329,7 +1345,7 @@ def batch_context(
     return Attempt(
         context=context,
         audit=audit,
-        open_tree=state.library.keys.tree_run
+        lend_tree=state.library.keys.tree_run
         if state.library is not None
         and batching.check.options.workspace is Workspace.TRACKED_TREE
         else None,
@@ -1864,18 +1880,21 @@ def carried(session: Session, *, state: State) -> State:
     return through(session, state=state)
 
 
+@do
 def library_of(
     started: Run,
     *,
     repo: Result[Repository, GitFailure],
-) -> Opened | NoLibrarian | str:
+) -> Steps[Opened | NoLibrarian | str, OSError | Malformed]:
     project = started.project
     match repo:
         case Ok(found):
-            match opened(
-                project,
-                root=top(found),
-                environment=started.environment,
+            match (
+                yield from opened(
+                    project,
+                    root=top(found),
+                    environment=started.environment,
+                )
             ):
                 case Opened() | NoLibrarian() as library:
                     return library
@@ -1995,7 +2014,8 @@ def bound_state(
 ) -> State:
     started = session.run
     mode = started.selection.mode
-    found = library_of(started, repo=session.repo)
+    opening = library_of(started, repo=session.repo)
+    found = raised(opening > runtime.run(core_limit=1))
     indexing = Indexing(refreshes=1)
     match found:
         case Opened() as opened_library:

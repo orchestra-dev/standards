@@ -1,5 +1,6 @@
 from enum import Enum, auto
 from pathlib import Path, PurePosixPath
+from typing import Never
 
 import pygit2
 import pytest
@@ -8,8 +9,8 @@ from standards_testkit.fakes import Spy
 from standards_testkit.runner import read, recorded, run_fake, write
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.effect import settled
-from std.result import Ok
+from std.effect import do
+lazy from std.effect import Steps
 
 from checks.base.values import (
     Failed,
@@ -20,7 +21,6 @@ from checks.base.values import (
 )
 from checks.plan.declaration import (
     Check,
-    CheckWork,
     Definition,
     PerDefinition,
 )
@@ -167,18 +167,18 @@ def test_a_recording_alone_cannot_certify_a_pytest_run(
     )
     committed_tests(project)
 
+    @do
     def tested(
         _context: Context,
         *,
         selected: OrderedSequence[str],
-    ) -> CheckWork:
-        record_tests(project, selected=selected)
+    ) -> Steps[Verdict, Never]:
+        yield from record_tests(project, selected=selected).merged()
         if change is SourceChange.EDITED and read(source) == LIB:
             _ = source.write_text(
                 LIB.replace("return 1", "return 10"), encoding="utf-8"
             )
-        result = Verdict(status=Passed())
-        return settled(Ok(result))
+        return Verdict(status=Passed())
 
     tests = Check(
         name="test",
