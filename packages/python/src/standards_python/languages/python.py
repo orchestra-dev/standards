@@ -1811,8 +1811,8 @@ def reset_mutants(
     inputs: str | None,
 ) -> std.effect.Steps[None, OSError]:
     folder = project / "mutants"
-    yield from blocking.call(partial(removed, folder))
-    yield from blocking.call(std.result.catching(OSError)(folder.mkdir))
+    yield from (folder >> blocking.step(removed))
+    yield from (folder >> std.files.ensured_directory)
     if inputs is not None:
         yield from (inputs.encode() >> std.files.File(project / MUTANT_INPUTS))
 

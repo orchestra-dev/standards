@@ -4,10 +4,12 @@ lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 from std.effect import Effect, Steps, do
+from std.files import read
 from std.result import Err
 from std.schema import Malformed
+from std.stream import step
 
-from checks.base.values import Reason, Skipped, Verdict
+from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.plan.declaration import Invocation, SeparateStreams
 from checks.runtime.process import captured
 from checks.runtime.runner import log_of
@@ -20,6 +22,19 @@ NO_UVX: Final = Verdict(
 
 def logged_text(path: Path) -> str:
     return path.read_bytes().decode(errors="replace") if path.is_file() else ""
+
+
+@step
+def decoded(data: bytes) -> str:
+    return data.decode(errors="replace")
+
+
+def unread(error: OSError) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
+
+
+def report_text(path: Path) -> Effect[str, Verdict]:
+    return (path >> read >> decoded).failing_as(unread)
 
 
 def ast_grep_cli(context: Context) -> FrozenList[str]:

@@ -1,4 +1,3 @@
-from io import StringIO
 from json import dumps
 from pathlib import Path
 from sys import executable
@@ -9,6 +8,7 @@ from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.files import STDIN
 
 from standards_typescript.cli import launched
 
@@ -131,7 +131,7 @@ def test_checks_tsgolint_outside_a_run_names_what_it_needs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert launched(FrozenList("headless"), stdin=StringIO(), cwd=tmp_path) == 2
+    assert launched(FrozenList("headless"), stdin=STDIN, cwd=tmp_path) == 2
     assert "the file of its settings" in capsys.readouterr().err
 
 
@@ -159,5 +159,5 @@ def test_the_launcher_reports_invalid_settings(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _ = (tmp_path / "launcher.json").write_bytes(b"\xff")
-    assert launched(FrozenList("launcher"), stdin=StringIO(), cwd=tmp_path) == 1
+    assert launched(FrozenList("launcher"), stdin=STDIN, cwd=tmp_path) == 1
     assert "checks-tsgolint: Invalid UTF-8" in capsys.readouterr().err

@@ -19,7 +19,6 @@ lazy from collections.abc import Iterable, Iterator
 
 import std.effect
 import std.files
-import std.result
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
@@ -584,14 +583,18 @@ def report(
     )
 
 
+matches: Final = blocking.step(catching=OSError)(glob)
+
+
 @std.effect.do
 def evidence_files(
     directory: Path,
     *,
     pattern: str,
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
-    matches = partial(glob, pattern, root_dir=directory, include_hidden=True)
-    names = yield from blocking.call(std.result.catching(OSError)(matches))
+    names = yield from (
+        pattern >> matches(root_dir=directory, include_hidden=True)
+    )
     return FrozenList.of(directory / name for name in sorted(names))
 
 
