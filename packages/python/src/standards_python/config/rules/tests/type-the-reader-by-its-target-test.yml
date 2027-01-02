@@ -1,0 +1,31 @@
+id: type-the-reader-by-its-target
+valid:
+  - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def names(found: Iterable[str]) -> OrderedSequence[str]:
+        return FrozenList.of(found)
+  - |
+    names: FrozenList[str] = FrozenList.of(found)
+  - |
+    empty = FrozenList[str]()
+  - |
+    table = FrozenOrderedDict.of_pairs((name, len(name)) for name in names)
+  - |
+    first = FrozenList[int](1, 2)
+  - |
+    owners: Relation[str, str] = Relation.of(pairs)
+invalid:
+  - |
+    names = FrozenList[str].of(found)
+  - |
+    lengths = FrozenOrderedDict[str, int].of_pairs((name, len(name)) for name in names)
+  - |
+    unique = collections.FrozenOrderedSet[object].of(name for name in names)
+  - |
+    table = FrozenOrderedDict[str, FrozenList[int]].of(given)
+  - |
+    owners = Relation[str, str].of(pairs)

@@ -2533,6 +2533,26 @@ def label(node: Name | Index) -> str:
             assert_never(node)
 ```
 
+## `type-the-reader-by-its-target`
+
+Fails:
+
+```python
+names = FrozenList[str].of(found)
+```
+
+Passes:
+
+```python
+from collections.abc import Iterable
+
+from std.collections import FrozenList, OrderedSequence
+
+
+def names(found: Iterable[str]) -> OrderedSequence[str]:
+    return FrozenList.of(found)
+```
+
 ## `typeis-predicate`
 
 Fails:
