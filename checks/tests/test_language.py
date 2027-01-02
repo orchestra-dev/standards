@@ -31,7 +31,7 @@ from std.result import Err
 from std.schema import Malformed
 
 from checks.base.values import Failed, Reason, Skipped, Verdict
-from checks.cli import every, report_total
+from checks.cli import every, phased, report_total
 from checks.plan.declaration import (
     Check,
     Command,
@@ -362,4 +362,36 @@ def test_elapsed_time_includes_failed_commands_and_preserves_precision(
         "scope": "full",
         "mode": "run",
         "outcome": "failed",
+    })
+
+
+def test_a_phase_reports_its_seconds_and_returns_the_work(work: Path) -> None:
+    home = work / "home"
+    given = shell(
+        work / "project", environment=FrozenOrderedDict.of({"HOME": str(home)})
+    )
+    expected = 7
+
+    def work_done() -> int:
+        return expected
+
+    assert (
+        phased(work_done, shell=given, mode="verify", name="index") == expected
+    )
+    target = home / ".local/share/telemetry/standards"
+    [path] = target.glob("metrics-*.jsonl")
+    request = decode_json(
+        path.read_text(encoding="utf-8"), schema=MetricRequest
+    )
+    [resource] = request.resource_metrics
+    [scope] = resource.scope_metrics
+    [reading] = scope.metrics
+    assert reading.name == "checks.phase"
+    [point] = reading.gauge.data_points
+    assert point.as_double is not None
+    assert point.as_double >= 0
+    assert attributes(point) == FrozenOrderedDict.of({
+        "repo": "project",
+        "mode": "verify",
+        "phase": "index",
     })
