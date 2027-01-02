@@ -223,6 +223,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - name the fold: `sum`, `math.prod`, `min`, `max`, `any`, `all`, `str.join`, a union or unpacking, or `functools.reduce` over a generator. For effectful steps, compose a std pipeline with `first() >> step` and execute it with `> run` at the boundary (`fold-the-accumulator`)
 - iterate the sequence, `for x in xs:`, or pair each item with its index: `for i, x in enumerate(xs):` (`for-range-len`)
 - match on the lookup: `match d.get(key):` with `case None:` and `case found:` (`get-then-none-check`)
+- relate the pairs with `pairs ^ related()`, importing `related` from `std.consumers`, and read a key's values with `relation.at(key)` (`hand-built-relation`)
 - test the container itself: `if not xs:` when empty, `if xs:` when not (`len-as-condition`)
 - test the container itself: `if xs:` (`len-comparison`)
 - when your std pin supports the limit, use `if ids ^ duplicated(at_most=1):` for a truth test. To name the first hit, use `match ids ^ duplicated(at_most=1):` with `case [repeated]:` and `case _:`. A repeated `None` gives `[None]`. No hit gives `[]`. In `ABBA`, the repeated value is `B` and the final `A` stays unread. Pass computed keys as a generator. Keep the full scan when reading the tail matters (`limit-duplicates`)
