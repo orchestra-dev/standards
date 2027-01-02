@@ -181,6 +181,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - when std preserves quoted TOML strings, use `TomlTable` or `TomlValue` from std.codec for generic data. Keep frozen containers with the existing `FrozenTomlValue` in Standards. Remove the extra Field ordering. Keep explicit precedence when a domain type should win (`toml-scalar-order`)
 - dispatch with class patterns: `match x: case int(): ... case str(): ...` (`type-probe-ladder`)
 - declare the union and dispatch on it with `match subject: case A(): ... case B(): ...` (`type-tests-are-variants`)
+- drop the type argument and give the type where the value lands: `names: FrozenList[str] = FrozenList.of(found)`, or a declared return or parameter type (`type-the-reader-by-its-target`)
 - annotate it `-> TypeIs[T]`, where `T` is the class it tests or the union of the classes (`typeis-predicate`)
 - use `decode(Utf8) >> decode(Json(Schema))` for UTF-8 bytes. Check the command status first and keep raw stderr on failure. For a synchronous result, bind `Utf8.parse(data)` then `Json(Schema).parse(text)`. Use only the JSON step for text (`utf8-json`)
 - when std provides it, return `validated(value, Schema)` from `std.codec`. It checks one parsed value, including a whole mapping or sequence, and returns a Result immediately. Keep `decode(Schema)` in a larger pipeline. Keep the JSON check when the wire format matters. Removing a round trip can change the accepted values and turn Invalid JSON into Invalid data (`validate-parsed-value`)
