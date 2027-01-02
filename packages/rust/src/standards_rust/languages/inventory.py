@@ -1,6 +1,4 @@
 import os
-import sys
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import final
 
@@ -9,7 +7,6 @@ from checks.base.values import Verdict
 from checks.plan.declaration import Context
 from checks.runtime.git import worktree
 from checks.runtime.process import SUBPROCESSES
-from std import blocking
 from std.codec import Json, Tags
 from std.collections import (
     FrozenList,
@@ -19,12 +16,14 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Scope, Steps, Tracer, TracerPort, do
+from std.files import STDOUT
 from std.record import amend, record, to
 from std.schema import Malformed
 
 from standards_rust.languages.resolved import (
     AnalysisMode,
     analysed,
+    filesystem_error,
 )
 from standards_rust.rules.resolved import Diagnostic, Report, Site, findings
 
@@ -100,7 +99,7 @@ def published(
 ) -> Steps[int, Malformed]:
     report = summary(context, reports=reports, selected=selected)
     line = yield from Json(Summary, tags=Tags.OMITTED).render(report)
-    _ = yield from blocking.call(partial(sys.stdout.write, line + "\n"))
+    _ = yield from (f"{line}\n".encode() >> STDOUT).failing_as(filesystem_error)
     return 1 if report.findings else 0
 
 

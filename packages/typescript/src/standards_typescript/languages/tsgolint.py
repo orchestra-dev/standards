@@ -1,12 +1,11 @@
 from pathlib import Path, PurePosixPath
-from typing import Literal, NotRequired, TextIO, TypedDict
+from typing import Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
 import std.files
 import std.result
 from checks.base.schema import FrozenJsonValue
-from std import blocking
-from std.codec import Json, JsonValue, Utf8
+from std.codec import Json, JsonValue, Utf8, decode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -14,7 +13,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.command import Argv, shown, status_of
-from std.effect import Environment, Steps, collected, do, effect
+from std.effect import Effect, Environment, Steps, collected, do, effect
 from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -191,16 +190,13 @@ def tsgolint(
     text: str,
     *,
     flags: OrderedSequence[str],
-    stdin: TextIO,
+    stdin: Effect[bytes, OSError],
     cwd: Path,
 ) -> Steps[int, Malformed | OSError, Environment]:
     launch = yield from Json(Launch).parse(text)
     original = cwd / COMPILER
     found = yield from overlaid(launch, original=original, cwd=cwd)
-    incoming = yield from blocking.call(
-        std.result.catching(OSError)(stdin.read)
-    )
-    payload = yield from Json(HeadlessPayload).parse(incoming)
+    payload = yield from (stdin >> decode(Json(HeadlessPayload)))
     headless = headless_of(payload)
     outcome = yield from overlay(found, headless=Ok(headless))
     for line in outcome.lines:
@@ -217,7 +213,7 @@ def tsgolint(
 def requested(
     given: OrderedSequence[str],
     *,
-    stdin: TextIO,
+    stdin: Effect[bytes, OSError],
     cwd: Path,
 ) -> Steps[int | None, Malformed | OSError, Environment]:
     if not given:

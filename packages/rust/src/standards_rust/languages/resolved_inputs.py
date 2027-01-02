@@ -7,7 +7,6 @@ from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
-import std.result
 from checks.languages.judging import utf8
 from checks.plan.units import PartScope, ProjectedPart
 from checks.runtime.adapters import scratch_directory
@@ -132,12 +131,14 @@ def external_dependencies(
     )
 
 
+entry_names: Final = blocking.step(catching=OSError)(listdir)
+
+
 @std.effect.do
 def directory_entries(
     folder: Path,
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
-    entries = partial(listdir, folder)
-    names = yield from blocking.call(std.result.catching(OSError)(entries))
+    names = yield from (folder >> entry_names)
     return FrozenList.of(
         folder / name for name in sorted(names) if name not in FOLDERS
     )
