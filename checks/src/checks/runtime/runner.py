@@ -1712,7 +1712,7 @@ def complained(
 
 
 def unshared(repo: Repository, *, remote: Remote) -> int:
-    failed = notes.notes_shared(repo, environment=remote.environment)
+    failed = completed(notes.notes_shared(repo, environment=remote.environment))
     complained(remote.tell, failed=failed, prefix=f"{UNSTORED}: ")
     return 2 if failed is not None else 0
 
@@ -1737,7 +1737,9 @@ def synced(
             return launch(unfetched=None)
         case found:
             repo = found.value
-    failed = notes.notes_fetched(repo, environment=remote.environment)
+    failed = completed(
+        notes.notes_fetched(repo, environment=remote.environment)
+    )
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
     if remote.mode == "verify" or share is Sharing.LOCAL_ONLY:
@@ -1764,12 +1766,13 @@ def finished(session: Session, *, state: State) -> int:
     ):
         journal = session.host.journal
         if state.coverage is not None:
-            librarian.shell.execution.record(
+            recording = librarian.shell.execution.record(
                 step,
                 run=journal.run,
                 folder=journal.temp,
                 coverage=state.coverage,
             )
+            _ = raised(recording > runtime.run(core_limit=1))
     if (
         status == "passed"
         and session.run.selection.mode == "queue"

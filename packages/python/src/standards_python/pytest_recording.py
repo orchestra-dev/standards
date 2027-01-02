@@ -141,7 +141,8 @@ def pytest_configure(config: pytest.Config) -> None:
         case _:
             return
     tree = RecordedTree(root=Path(root), checkout=Path(checkout))
-    librarian = Librarian.at(tree.checkout, environment=environ)
+    opening = Librarian.at(tree.checkout, environment=environ)
+    librarian = raised(opening > run(core_limit=1))
     if librarian is None:
         return
     save_recording = partial(

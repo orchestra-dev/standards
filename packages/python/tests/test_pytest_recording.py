@@ -20,6 +20,7 @@ from standards_testkit.shells import context, declared
 from standards_testkit.verdicts import ran
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import amend, to
+from std.result import raised
 from std.runtime import run
 lazy from checks.plan.declaration import Context
 
@@ -107,9 +108,10 @@ def test_other(project_value, tmp_path):
 
 def tracked_lease(repository: pygit2.Repository) -> TreeRun:
     assert repository.workdir is not None
-    library = Librarian.at(Path(repository.workdir), environment=GIT)
+    opening = Librarian.at(Path(repository.workdir), environment=GIT)
+    library = raised(opening > run)
     assert library is not None
-    tracked = library.tree.synced()
+    tracked = raised(library.tree.syncing() > run)
     assert not isinstance(tracked, EnvironmentFailed)
     scratch = Scratch.within(
         PurePosixPath(tracked.root.parent / "runs" / "scratch")

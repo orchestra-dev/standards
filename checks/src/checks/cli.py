@@ -62,6 +62,7 @@ from checks.runtime import (
     receipts,
     runner,
 )
+from checks.runtime.adapters import completed
 from checks.runtime.cache import workers
 from checks.runtime.eligibility import summary
 from checks.runtime.fixing import fixes
@@ -460,7 +461,11 @@ def run_parts(
     given: OrderedSequence[str],
 ) -> int | None:
     ledger = receipts.runs(shell) if mode == "run" else None
-    before = ledger.start() if ledger is not None else None
+    before = (
+        raised(ledger.start() > runtime.run(core_limit=1))
+        if ledger is not None
+        else None
+    )
     placed = (
         amend(
             shell,
@@ -475,12 +480,13 @@ def run_parts(
     status = ratcheted_checks(placed, mode=mode, parts=parts)
     if status or before is None or given or placed.run_scope != "full":
         return status
-    return receipts.finished(
+    finishing = receipts.finished(
         before,
         shell=placed,
         projects=((placed.folder / part.path).resolve() for part in parts),
         stages=stages_of(mode),
     )
+    return raised(finishing > runtime.run(core_limit=1))
 
 
 def staged(
@@ -723,7 +729,7 @@ def publish_complete(
         and after is not None
         and before.message == after.message
     ):
-        match queue_proof.published(before):
+        match queue_proof.published(before) > runtime.run(core_limit=1):
             case Ok(value=True):
                 _ = shell.tell(
                     "checks verify: published complete pass for the queue\n"
@@ -755,7 +761,7 @@ def verify(shell: Shell, *, proof: options.ProofUse | None) -> int:
 
 
 def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
-    proof = receipts.accepted(shell)
+    proof = raised(receipts.accepted(shell) > runtime.run(core_limit=1))
     if proof is None or not proof.coverage.executions:
         return ratcheted_checks(shell, mode="verify", parts=parts)
     _ = shell.tell(
@@ -775,7 +781,9 @@ def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
             "checks verify: the receipt covers a different set of checks\n"
         )
         return 1
-    if not status and receipts.accepted(shell) != proof:
+    if not status and (
+        raised(receipts.accepted(shell) > runtime.run(core_limit=1)) != proof
+    ):
         _ = shell.tell(
             "checks verify: execution receipt changed during verification\n"
         )
@@ -847,7 +855,7 @@ def queue_reused(
     )
     if proof is None:
         return False
-    match queue_proof.reused(proof):
+    match queue_proof.reused(proof) > runtime.run(core_limit=1):
         case Ok(value=True) if still_proven(shell, parts=parts):
             _ = shell.write(
                 "checks verify: reused complete pass after checking eligibility\n"
@@ -1046,7 +1054,9 @@ def loaded_runs(shell: Shell) -> bool:
             return False
         case returned:
             opened = returned.value
-    failed = notes.runs_fetched(opened, environment=shell.environment)
+    failed = completed(
+        notes.runs_fetched(opened, environment=shell.environment)
+    )
     if failed is not None:
         complain((
             f"checks outcome-plan: could not load run notes: {failed.diagnostic}",

@@ -7,10 +7,11 @@ from tempfile import TemporaryDirectory
 from typing import Final, TypedDict
 
 from librarian.shell.results import Results
+from std import runtime
 from std.codec import JsonValue
 from std.collections import FrozenList
 from std.record import record
-from std.result import Err, Ok
+from std.result import Err, Ok, raised
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.plan.queue import SHA, CommandError, ResolutionError
@@ -73,7 +74,8 @@ def scopes() -> OrderedSet[int]:
             raise ResolutionError(message=error.message)
         case opened:
             repo = opened.value
-    return Results(repository=repo, environment=environ).pull_requests()
+    results = Results(repository=repo, environment=environ)
+    return raised(results.pull_requests() > runtime.run(core_limit=1))
 
 
 def closed_pull(number: int, *, repository: str) -> ClosedPull | None:

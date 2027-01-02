@@ -109,11 +109,12 @@ def coverage_of(
     if not parts:
         return Coverage()
     stages = stages_of("queue")
-    match collect(
+    collecting = collect(
         root.temp,
         run=root.run,
         steps=receipts.steps(parts, stages=stages),
-    ):
+    )
+    match raised(collecting > run):
         case Refused():
             message = "incomplete execution evidence for the merge group"
             raise ValueError(message)

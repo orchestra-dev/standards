@@ -18,7 +18,7 @@ from checks.runtime.git import worktree
 from librarian.shell import application
 from std import blocking, runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.result import value
+from std.result import raised, value
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import GIT, PINS, ok
@@ -284,7 +284,8 @@ def test_recorded_functions_use_their_declared_positions(work: Path) -> None:
     project = work / "project"
     path = project / "app.py"
     write(path, text="def first(): pass\n\ndef second(): pass\n")
-    library = application.Librarian.at(project, environment=GIT)
+    opening = application.Librarian.at(project, environment=GIT)
+    library = raised(opening > runtime.run(core_limit=1))
     assert library is not None
     code = entered(library, path=path, name="second")
     assert (code.co_filename, code.co_name, code.co_firstlineno) == (
