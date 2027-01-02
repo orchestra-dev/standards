@@ -170,11 +170,12 @@ def test_recursive_default_creation_can_prepare_a_parent(
     FrozenList(
         "",
         "parents=True",
-        "exist_ok=True",
+        "mode=0o700, exist_ok=True",
         "mode=0o700, parents=True, exist_ok=True",
         "0o700, True, True",
         "0o777, True, False",
-        "0o777, False, True",
+        "0o777, False, False",
+        "exist_ok=choice",
         "mode=mode, parents=True, exist_ok=True",
         "exist_ok=True, parents=choice",
         "parents=True, exist_ok=choice",
@@ -189,15 +190,35 @@ def test_directory_ownership_and_creation_policy_are_preserved(
 ) -> None:
     note = message(f"path.mkdir({arguments})")
     assert "ensured_directory" not in note
+    assert "ensured_child" not in note
     assert "mode" in note
     assert "existing" in note
     assert "ancestor" in note
     assert "root" in note
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    FrozenList(
+        "exist_ok=True",
+        "parents=False, exist_ok=True",
+        "mode=0o777, exist_ok=True",
+        "0o777, False, True",
+        "0o777, exist_ok=True",
+    ),
+)
+def test_creation_inside_an_existing_parent_uses_the_child_step(
+    arguments: str,
+) -> None:
+    note = message(f"path.mkdir({arguments})")
+    assert "folder >> ensured_child" in note
+    assert "ensured_directory" not in note
+
+
 def test_directory_lookalikes_and_existing_steps_do_not_report() -> None:
     assert not message("other.mkdir(parents=True, exist_ok=True)")
     assert not message("path >> ensured_directory")
+    assert not message("path >> ensured_child")
     assert not message("prepare_parent >> locked[guard](replace)")
 
 

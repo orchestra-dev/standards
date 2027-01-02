@@ -4,14 +4,13 @@ from typing import Final
 lazy from ast import Call, expr
 
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSet
 
 from standards_python.rules import std_api
 from standards_python.rules.data_index import path_value, reference
 lazy from standards_python.rules.data_index import Bindings
 
 MKDIR: Final = "pathlib.Path.mkdir"
-DEFAULT_MODE: Final = 0o777
 PREPARE: Final = (
     "use `folder >> ensured_directory` from `std.files` for"
     " `mkdir(parents=True, exist_ok=True)` with the default mode."
@@ -19,6 +18,12 @@ PREPARE: Final = (
     " and return the target. Then use `prepare_parent >> locked[guard](replace)`"
     " to prepare the directory before taking the lock and replacing the file."
     " Leave preparation out when the lock or write requires an existing parent"
+)
+CHILD: Final = (
+    "use `folder >> ensured_child` from `std.files` for `mkdir(exist_ok=True)`"
+    " with the default mode. It creates only the last folder and fails with"
+    " `FileNotFoundError` when the parent is missing. To create several levels below an"
+    " existing root, use `streamed(levels) >> ensured_child ^ drain()`"
 )
 PRESERVE: Final = (
     "keep a named shell operation that preserves the mode, handling of existing directories"
@@ -48,7 +53,7 @@ INPUT_CALL: Final = (
 )
 DEFAULT_CALL: Final = "`blocking.call(path.resolve, catching=OSError)`"
 GUIDANCE: Final = (
-    f"For directories, {PREPARE}. For other creation policies, {PRESERVE}."
+    f"For directories, {PREPARE}. When the parent must exist, {CHILD}. For other creation policies, {PRESERVE}."
     f" For `unlink()` or `missing_ok=False`, {REQUIRED}. With `missing_ok=True`, {OPTIONAL}."
     f" For future outputs, {FUTURE}. This can expose errors hidden by default resolution."
     f" With `std.blocking`, {BEST_EFFORT} using {DEFAULT_CALL}."
@@ -71,6 +76,35 @@ def positional(node: Call, *, bindings: Bindings) -> FrozenList[expr]:
             return FrozenList.of(node.args)
 
 
+def default_mode(mode: expr | None) -> bool:
+    match mode:
+        case None | Constant(value=0o777):
+            return True
+        case _:
+            return False
+
+
+def creation(options: OrderedMapping[str | None, expr]) -> str:
+    match options:
+        case {"exist_ok": Constant(value=True), **policy} if default_mode(
+            options.get("mode")
+        ):
+            pass
+        case _:
+            return PRESERVE
+    match FrozenOrderedDict.of_pairs(
+        (name, value) for name, value in policy.items() if name != "mode"
+    ):
+        case {"parents": Constant(value=True), **rest} if not rest:
+            return PREPARE
+        case {"parents": Constant(value=False), **rest} if not rest:
+            return CHILD
+        case rest if not rest:
+            return CHILD
+        case _:
+            return PRESERVE
+
+
 def directory(node: Call, *, bindings: Bindings) -> str:
     match positional(node, bindings=bindings):
         case []:
@@ -88,21 +122,7 @@ def directory(node: Call, *, bindings: Bindings) -> str:
     )
     if len(options) != len(given) + len(node.keywords):
         return PRESERVE
-    match options:
-        case {
-            "parents": Constant(value=True),
-            "exist_ok": Constant(value=True),
-            **remaining,
-        }:
-            match remaining:
-                case {"mode": Constant(value=int(number))} if (
-                    number == DEFAULT_MODE and len(remaining) == 1
-                ):
-                    return PREPARE
-                case _:
-                    return PRESERVE if remaining else PREPARE
-        case _:
-            return PRESERVE
+    return creation(options)
 
 
 def argument(node: Call, *, name: str, bindings: Bindings) -> Argument:
