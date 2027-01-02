@@ -1406,7 +1406,9 @@ def flaked(
 @blocking.step
 @std.result.do
 def junit_document(
-    root: Path, *, junit: Path
+    root: Path,
+    *,
+    junit: Path,
 ) -> std.result.Steps[NextestRun, Malformed]:
     text = yield from readable(root, path=junit)
     run = yield from nextest_document(text)

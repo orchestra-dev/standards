@@ -158,7 +158,8 @@ def told(
     outcome: Outcome,
 ) -> std.effect.Steps[Verdict, Never]:
     lines = "".join(f"{line}\n" for line in outcome.lines)
-    yield from kept(Log(log_of(context, name=check)), text=lines.encode())
+    log = Log(log_of(context, name=check))
+    yield from kept(log, text=lines.encode())
     return amend(
         verdict_of(outcome.status, findings=outcome.findings),
         to(
