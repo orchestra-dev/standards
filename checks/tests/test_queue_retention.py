@@ -10,6 +10,7 @@ from checks.plan import receipts
 from checks.plan.queue import ResolutionError
 from checks.plan.receipts import Expected
 from checks.runtime.reconcile_outcomes import queue
+from checks.runtime.reconcile_outcomes.queue import HeadCommit, Run
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
@@ -169,28 +170,44 @@ def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
 @pytest.mark.parametrize(
     "candidate",
     FrozenList((
-        replace(
+        amend(
             RUN,
-            head_repository=queue.Project(full_name="fork/project"),
+            to(
+                Run,
+                head_repository=queue.Project(full_name="fork/project"),
+            ),
         ),
-        replace(RUN, repository=queue.Project(full_name="other/project")),
-        replace(RUN, run_attempt=0),
-        replace(RUN, status="in_progress"),
-        replace(RUN, conclusion="failure"),
-        replace(RUN, event="pull_request"),
-        replace(RUN, path=PurePosixPath(".github/workflows/other.yml")),
-        replace(RUN, head_sha=Commit("1" * 40)),
-        replace(
-            RUN,
-            head_commit=replace(HEAD, tree_id=TreeId("2" * 40)),
+        amend(
+            RUN, to(Run, repository=queue.Project(full_name="other/project"))
         ),
-        replace(
+        amend(RUN, to(Run, run_attempt=0)),
+        amend(RUN, to(Run, status="in_progress")),
+        amend(RUN, to(Run, conclusion="failure")),
+        amend(RUN, to(Run, event="pull_request")),
+        amend(RUN, to(Run, path=PurePosixPath(".github/workflows/other.yml"))),
+        amend(RUN, to(Run, head_sha=Commit("1" * 40))),
+        amend(
             RUN,
-            head_commit=replace(HEAD, id=Commit("3" * 40)),
+            to(
+                Run,
+                head_commit=amend(
+                    HEAD, to(HeadCommit, tree_id=TreeId("2" * 40))
+                ),
+            ),
         ),
-        replace(
+        amend(
             RUN,
-            head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}",
+            to(
+                Run,
+                head_commit=amend(HEAD, to(HeadCommit, id=Commit("3" * 40))),
+            ),
+        ),
+        amend(
+            RUN,
+            to(
+                Run,
+                head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}",
+            ),
         ),
     )),
 )

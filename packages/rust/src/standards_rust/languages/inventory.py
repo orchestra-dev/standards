@@ -19,8 +19,9 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Scope, Steps, Tracer, TracerPort, do
-from std.record import amend, record, replace, to
+from std.record import amend, record, to
 from std.schema import Malformed
+from tests.test_report_records import Site
 
 from standards_rust.languages.resolved import (
     AnalysisMode,
@@ -69,7 +70,7 @@ def prepared(
 
 def relative(diagnostic: Diagnostic, *, root: PurePosixPath) -> Diagnostic:
     site = diagnostic.site
-    local = replace(site, path=site.path.relative_to(root))
+    local = amend(site, to(Site, path=site.path.relative_to(root)))
     return amend(diagnostic, to(Diagnostic, site=local))
 
 

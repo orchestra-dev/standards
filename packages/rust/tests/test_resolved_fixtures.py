@@ -19,7 +19,9 @@ from standards_rust.languages.resolved import (
     inventory_written,
 )
 from standards_rust.rules.resolved import (
+    Diagnostic,
     Report,
+    SourceProof,
     proven_at_span,
     syntax_evidence,
 )
@@ -36,7 +38,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, settled
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Err, Ok
 from std.schema import Malformed
 
@@ -555,7 +557,9 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
                 second,
                 to(
                     Report,
-                    findings=FrozenList((replace(vote, proof=None),)),
+                    findings=FrozenList((
+                        amend(vote, to(Diagnostic, proof=None)),
+                    )),
                 ),
             ),
         ))
@@ -570,9 +574,12 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
             amend(second, to(Report, findings=FrozenList((vote, vote)))),
         ))
     )
-    conflict = replace(
+    conflict = amend(
         vote,
-        proof=replace(vote.proof, identity_sha256="0" * 64),
+        to(
+            Diagnostic,
+            proof=amend(vote.proof, to(SourceProof, identity_sha256="0" * 64)),
+        ),
     )
     assert not accepted(
         FrozenList((
