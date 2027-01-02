@@ -51,6 +51,8 @@ The Python `rules` check rejects external process calls in tests. Under `symbol-
 
 Run `python -m standards_python boundaries PART` to see the routes to extra modules. It exits with status 1 on findings. Fake the collaborator or record its output and tool version. In this repository, refresh the Git snapshot fixtures in `checks/tests/data/` from `checks/` with `uv run --frozen --all-packages python -m tools.record_snapshots`.
 
+A library lists the modules it offers to other repositories as `interfaces` under `[tool.standards]` in its `pyproject.toml`. By itself, that list makes `unused` count every public name in those modules as used. To have the names checked, run `checks-used-by CHECKOUT...` in the library's folder with a clean checkout of each repository that uses it, and commit the `used-by.toml` it writes. `unused` then counts a public name as used only when another repository's code outside tests uses it. Run the command again when those repositories change. Give code that waits for its first user an entry in `exceptions.toml` with the reason. With `role = "runtime"`, `unused` lists the unclaimed names in its log and doesn't fail on them.
+
 Python runs tests in a tracked copy with a fresh home. To run a tool from a test fixture, list its pin under `[tool.standards]` in the part's `pyproject.toml`. For example, `test_tools = ["UV", "NODE"]` makes uv, uvx, Node, npm and npx available. `RUST` selects the pinned rustup toolchain and `SCC` selects scc. The test and mutation keys include each selected version.
 
 Add these optional inputs to the part that runs the tests. Run and verify both need the declared inputs when they select the test check.
