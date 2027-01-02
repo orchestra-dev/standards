@@ -74,7 +74,10 @@ VALUE_TYPES: Final = FrozenOrderedSet(
     "fractions.Fraction",
 )
 VALUE_BASES: Final = FrozenOrderedSet(
-    "pathlib.PurePath", "builtins.BaseException"
+    "pathlib.PurePath",
+    "builtins.BaseException",
+    "std.schema.Text",
+    "std.schema.Whole",
 )
 FROZEN_GENERICS: Final = FrozenOrderedSet(
     "builtins.tuple",

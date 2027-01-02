@@ -1,10 +1,8 @@
-from functools import partial
 from pathlib import Path
 from typing import assert_never, final
 
 from checks.base.values import Failed, Reason, Verdict
 from checks.runtime.installed_tools import read_pins, standards
-from std import blocking
 from std.collections import FrozenList, FrozenOrderedSet
 from std.effect import Scope, Steps, do
 from std.files import STDOUT
@@ -110,8 +108,8 @@ def audited(
     logs = yield from canonical(options.output).failing_as(filesystem_error)
     _ = yield from create_directory(logs).failing_as(filesystem_error)
     jobs = yield from reserved_cores(at_most=options.jobs, wait=True)
-    context = yield from blocking.call(
-        partial(prepared, root, home=home, logs=logs, pins=pins, jobs=jobs)
+    context = yield from (
+        root >> prepared(home=home, logs=logs, pins=pins, jobs=jobs)
     )
     found = yield from inspected(context, selected=selected, tracer=printed())
     yield from passing(found)

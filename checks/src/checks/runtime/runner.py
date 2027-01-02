@@ -652,7 +652,10 @@ def defer[**P, T: (Verdict, FrozenList[Check], Command | None)](
 ) -> Callable[P, Effect[T]]:
     @wraps(step)
     def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[T]:
-        return blocking.call(partial(step, *args, **kwargs))
+        def run_step() -> T:
+            return step(*args, **kwargs)
+
+        return blocking.call(run_step)
 
     return pending
 

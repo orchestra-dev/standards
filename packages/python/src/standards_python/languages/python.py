@@ -135,10 +135,9 @@ from standards_python.languages.mutation_fates import (
     execution_stamp,
     filtered_sources,
     measured_scopes,
-    module_metadata,
-    mutation_observations,
     mutation_work,
-    reused,
+    observed,
+    reusable_metadata,
     scanned_sources,
 )
 from standards_python.languages.mutmut_coverage import (
@@ -1787,23 +1786,31 @@ def planned_mutations(
     return work
 
 
+@blocking.step
+def inputs_digest(
+    context: Context,
+    *,
+    contents: OrderedSequence[bytes],
+) -> str | None:
+    snapshot = coverage_context_stamp(context)
+    if not snapshot:
+        return None
+    digest = sha256(snapshot.encode())
+    for content in contents:
+        digest.update(sha256(content).digest())
+    return digest.hexdigest()
+
+
 @std.effect.do
 def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
     if context.plan_mutations is None:
         return None
-    snapshot = yield from blocking.call(
-        partial(coverage_context_stamp, context)
-    )
-    if not snapshot:
-        return None
-    digest = sha256(snapshot.encode())
     scripts = (PREPARE, Path(MUTMUT_RUNNER), *FILTERS, Path(__file__))
     contents = yield from collected(
         script >> std.files.read for script in scripts
     )
-    for content in contents:
-        digest.update(sha256(content).digest())
-    return digest.hexdigest()
+    digest = yield from (context >> inputs_digest(contents=contents))
+    return digest
 
 
 @blocking.step
@@ -1925,30 +1932,27 @@ def score_mutants(
 ) -> std.effect.Steps[Verdict, Malformed | OSError]:
     context = tree.context
     modules = FrozenOrderedSet.of(each.path for each in definitions)
-    found = yield from blocking.call(
-        partial(module_metadata, context.logs, modules=modules)
+    metadata = yield from (
+        context.logs >> reusable_metadata(modules=modules, work=work)
     )
-    metadata = reused(found, work=work)
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     scores = yield from judge_mutmut(ran, definitions=definitions)
     durations = FrozenOrderedDict.of_pairs(
         measured_scopes(scores, run=ran, work=work)
     )
     if trial is not None and work is not None and trial.killers is not None:
-        observed = yield from observed_work(
+        updated = yield from observed_work(
             tree, definitions=definitions, trial=trial
         )
-        if observed is not None:
-            observe = partial(
-                mutation_observations,
-                ran,
-                definitions=definitions,
-                selected=FrozenOrderedSet.of(work.selected),
-                killers=trial.killers,
-            )
-            observations = yield from blocking.call(observe)
-            yield from blocking.call(
-                partial(observed.plan.observe, observations)
+        if updated is not None:
+            yield from (
+                ran
+                >> observed(
+                    definitions=definitions,
+                    selected=FrozenOrderedSet.of(work.selected),
+                    killers=trial.killers,
+                    plan=updated.plan,
+                )
             )
     verdict = yield from (context >> mutation_verdict(scores=scores))
     return amend(
@@ -2426,6 +2430,24 @@ def dependency_folders(
     )
 
 
+@blocking.step
+@do
+def declared_use(
+    place: Path,
+    *,
+    member: Pyproject | None,
+    dependent: PurePosixPath,
+    folder: PurePosixPath,
+    name: str,
+) -> Steps[Use | None, Malformed]:
+    declared = (
+        Ok(member) if member is not None else (yield from pyproject_at(place))
+    )
+    return dependent_use(
+        declared, dependent=dependent, folder=folder, name=name
+    )
+
+
 @std.effect.do
 def dependents(
     taken: Snapshot,
@@ -2439,18 +2461,16 @@ def dependents(
         dependent: PurePosixPath,
     ) -> std.effect.Steps[tuple[PurePosixPath, Use | None], Malformed]:
         place = yield from canonical(taken.root / dependent)
-        member = members.get(place)
-        declared = (
-            Ok(member)
-            if member is not None
-            else (yield from blocking.call(partial(pyproject_at, place)))
+        use = yield from (
+            place
+            >> declared_use(
+                member=members.get(place),
+                dependent=dependent,
+                folder=folder,
+                name=name,
+            )
         )
-        return dependent, dependent_use(
-            declared,
-            dependent=dependent,
-            folder=folder,
-            name=name,
-        )
+        return dependent, use
 
     uses = yield from (
         Ok(manifest_folders(taken, folder=folder)) >> each(use_at, at_once=None)
@@ -2526,7 +2546,7 @@ def vultured(
     side: Side,
 ) -> std.effect.Steps[Outcome, Malformed]:
     cwd = context.project
-    excepted = yield from blocking.call(partial(exceptions_at, cwd))
+    excepted = yield from (cwd >> exceptions_read)
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     caller_paths = yield from callers(context, side=side)
     test_paths = (yield from callers(context, side="tests")) if paired else None

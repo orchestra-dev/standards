@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path
 from typing import Final, Never
 lazy from collections.abc import Iterable
@@ -41,12 +40,23 @@ def witness_of(context: Context, *, stamp: str) -> Path:
     )
 
 
-@blocking.step
-def stamp_now(context: Context) -> str | None:
+def current_stamp(context: Context) -> str | None:
     snapshot = worktree(context.project)
     return coverage_context_stamp(
         amend(context, to(Context, snapshot=snapshot))
     )
+
+
+@blocking.step
+def unchanged_stamp(context: Context) -> str | None:
+    stamp = coverage_context_stamp(context)
+    return stamp if stamp == current_stamp(context) else None
+
+
+@blocking.step
+def recorded_witness(context: Context) -> Path | None:
+    stamp = coverage_context_stamp(context)
+    return witness_of(context, stamp=stamp) if stamp is not None else None
 
 
 @stateful
@@ -89,7 +99,7 @@ def run_recording(
     if (
         recorded == 0
         and (yield from regular(output))
-        and (yield from (request.tree.context >> stamp_now)) == stamp
+        and (yield from (request.tree.context >> unchanged_stamp)) == stamp
     ):
         _ = yield from std.files.renamed(output, to=destination).merged()
     return recorded
@@ -108,8 +118,8 @@ def recording_run(
         log=log,
     )
     context = tree.context
-    stamp = yield from blocking.call(partial(coverage_context_stamp, context))
-    if stamp is None or (yield from (context >> stamp_now)) != stamp:
+    stamp = yield from (context >> unchanged_stamp)
+    if stamp is None:
         status = yield from request.called()
         return status
     destination = witness_of(context, stamp=stamp)
@@ -136,11 +146,10 @@ def recorded_coverage(
     context: Context,
     candidates: Iterable[Candidate],
 ) -> Steps[RecordedCoverage | None, OSError]:
-    stamp = yield from blocking.call(partial(coverage_context_stamp, context))
-    if stamp is None:
+    witness = yield from (context >> recorded_witness)
+    if witness is None:
         return None
-    payload = yield from read_regular(witness_of(context, stamp=stamp))
-
+    payload = yield from read_regular(witness)
     if payload is None:
         return None
     decoded = Json(TestRecording).parse(source_text(payload))

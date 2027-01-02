@@ -22,7 +22,7 @@ from std.collections import FrozenList, FrozenOrderedDict, Relation
 from std.program import Flag, OneOf, Option, Positional
 from std.record import error, record as row
 from std.result import Ok, Err, Result
-from std.schema import Length, Pattern, Range
+from std.schema import Length, Pattern, Range, Text, Whole
 
 class Plain:
     pass
@@ -136,6 +136,20 @@ class Command:
     title: Length[str]
     share: Range[float]
     revision: Pattern
+"""
+    assert FrozenList.of(diagnoses(tmp_path, text)) == ()
+
+
+def test_named_value_types_are_record_values(tmp_path: Path) -> None:
+    text = f"""{IMPORTS}
+class Digest(Text, pattern="[0-9a-f]{{40}}"): ...
+
+class Port(Whole, least=1): ...
+
+@row
+class Deployment:
+    commit: Digest
+    ports: FrozenList[Port]
 """
     assert FrozenList.of(diagnoses(tmp_path, text)) == ()
 

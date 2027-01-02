@@ -6,6 +6,7 @@ from checks.base.values import Verdict
 from checks.plan.declaration import Context
 from checks.runtime.git import worktree
 from checks.runtime.process import SUBPROCESSES
+from std import blocking
 from std.codec import Json, Tags
 from std.collections import (
     FrozenList,
@@ -43,6 +44,7 @@ class Summary:
     findings: FrozenList[Diagnostic]
 
 
+@blocking.step
 def prepared(
     root: Path,
     *,

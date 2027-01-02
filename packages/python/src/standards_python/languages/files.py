@@ -1,12 +1,12 @@
-from functools import partial
+from glob import glob
 from pathlib import Path, PurePosixPath
-from typing import Final
-lazy from collections.abc import Callable, Iterable
+from typing import Final, Never
+lazy from collections.abc import Iterable
 
 import std.files
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.effect import Effect, collected, effect
+from std.effect import Effect, Steps, collected, do, effect
 from std.result import Err, Ok, Result, raised, value
 from std.schema import Malformed
 
@@ -36,15 +36,19 @@ async def canonical(path: Path) -> Ok[Path]:
 symlinked: Final = blocking.step(catching=OSError)(Path.symlink_to)
 
 
-def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
-    paths = scan()
-    return FrozenList.of(sorted(paths))
+matches: Final = blocking.step(glob)
 
 
-def sorted_paths(
-    scan: Callable[[], Iterable[Path]],
-) -> Effect[FrozenList[Path]]:
-    return blocking.call(partial(scanned_paths, scan))
+@do
+def sorted_matches(
+    folder: Path,
+    *,
+    pattern: str,
+) -> Steps[FrozenList[Path], Never]:
+    names = yield from (
+        pattern >> matches(root_dir=folder, include_hidden=True)
+    )
+    return FrozenList.of(folder / name for name in sorted(names))
 
 
 def source_text(contents: bytes) -> str:
