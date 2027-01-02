@@ -38,7 +38,7 @@ OPTIONAL: Final = (
 FUTURE: Final = (
     "use `path >> resolved_path` from `std.files` when only missing components are acceptable."
     " It follows symlinks before `..` and reports loops, permission failures and"
-    " non-directory ancestors. Use `dependencies >> resolved_path ^ collect()`"
+    " non-directory ancestors. Use `dependencies >> resolved_path ^ FrozenList`"
     " for ordered paths. Check workspace membership separately"
 )
 STRICT: Final = "preserve `strict=True` so a missing input still fails"

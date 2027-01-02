@@ -6,16 +6,14 @@ lazy from collections.abc import Iterator
 from standards_testkit.helpers import GIT
 from std import blocking
 from std.codec import Json, Tags
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 from std.command import Argv, executed
-from std.consumers import collect
 from std.effect import Environment, Scope, Steps, do
 from std.files import ensured_directory, read, temp_directory, write
 from std.result import Err, raised
 from std.runtime import run
 from std.schema import Malformed
 from std.stream import streamed
-
 from tests.snapshot_data import (
     DATA,
     FOLDERS,
@@ -163,7 +161,7 @@ def captured(scratch: Path) -> Steps[GitEvidence, OSError, Environment]:
         yield from Err(OSError(refused.stderr))
     compare_one = partial(named_comparison, index=scratch / "index")
     comparisons = yield from (
-        streamed(paths.items()) >> compare_one ^ collect()
+        streamed(paths.items()) >> compare_one ^ FrozenList
     )
     cases = FrozenOrderedDict(comparisons)
     return GitEvidence(

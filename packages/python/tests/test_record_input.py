@@ -45,7 +45,7 @@ def identify(row: Finding) -> str:
     return row.name
 
 def report_ids(report: Report, rule_id: Step[Finding, str]):
-    return report >> rule_id ^ collect()
+    return report >> rule_id ^ FrozenList
 """
 
 

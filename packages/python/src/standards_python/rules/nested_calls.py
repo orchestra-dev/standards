@@ -42,7 +42,7 @@ RECORD_CHANGE: Final = ("std.record", "to")
 GUIDE: Final = Guided(
     note=(
         "compose a pipeline in execution order, such as `read_input(path) >> parse >> validate`"
-        " for an effect. For a stream use `rows >> step ^ collect()`."
+        " for an effect. For a stream use `rows >> step ^ FrozenList`."
         " Run it once at the boundary. In synchronous code, pass a generator"
         " to its consumer or name the intermediate values."
         " Plain record construction can stay together, and so can the fields"

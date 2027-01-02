@@ -2,10 +2,9 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from standards_python.rules import banned, std_api
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from standards_python.rules import banned, std_api
 
 SUPPORTED: Final = banned.RuleScope(
     provided=FrozenOrderedSet((std_api.BLOCKING,))
@@ -112,7 +111,7 @@ def test_missing_components_are_the_only_tolerated_lookup_failure(
 ) -> None:
     note = message(f"path.resolve({argument})", policy=SUPPORTED)
     assert "path >> resolved_path" in note
-    assert "dependencies >> resolved_path ^ collect()" in note
+    assert "dependencies >> resolved_path ^ FrozenList" in note
     assert "blocking.call" not in note
 
 

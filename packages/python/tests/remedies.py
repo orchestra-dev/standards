@@ -460,7 +460,7 @@ def best_effort(path: Path) -> Effect[Path, OSError]:
 def destinations(
     dependencies: OrderedSequence[Path],
 ) -> Effect[FrozenList[Path], OSError]:
-    return dependencies >> resolved_path ^ collect()
+    return dependencies >> resolved_path ^ FrozenList
 """
 SCOPED_DATABASE: Final = """\
 from contextlib import closing, contextmanager

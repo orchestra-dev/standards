@@ -306,7 +306,7 @@ def test_file_operations_keep_absence_local_to_the_chosen_step(
     assert "(path >> unlinked).on(FileNotFoundError) | Ok(None)" in text
     assert "removal alone" in text
     assert "missing executable" in text
-    assert "dependencies >> resolved_path ^ collect()" in text
+    assert "dependencies >> resolved_path ^ FrozenList" in text
     assert (
         "blocking.call(partial(path.resolve, strict=True), catching=OSError)"
         in text

@@ -32,7 +32,7 @@ GUIDE: Final = Guided(
         " Set a limit for concurrent work. Keep formerly unbounded work explicit"
         " with `at_once=None` when upgrading to a serial default."
         " Preserve spacing, sorting and failure order. Serial failure can leave"
-        " the rest of an iterator unread. Keep `stream >> step ^ collect()` for streams"
+        " the rest of an iterator unread. Keep `stream >> step ^ FrozenList` for streams"
     ),
     topic=Topic.COLLECTIONS,
 )
