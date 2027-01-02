@@ -8,9 +8,9 @@ from std.result import Err, catching
 from checks.plan.budget import CheckTimeoutError
 from checks.plan.declaration import Invocation, MergedStreams
 from checks.runtime.adapters import completed
-from checks.runtime.budget import bounded
 lazy from checks.plan.declaration import Command, Context, Finished
 lazy from checks.plan.host import Write
+lazy from checks.runtime.budget import bounded
 
 EXPIRED: Final = 124
 USAGE: Final = 2

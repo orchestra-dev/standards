@@ -10,7 +10,7 @@ members = ["checks", "packages/testkit", "packages/python", "packages/rust", "pa
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "a0f1dc0812b3ae10de1383d51ab7e90a0cfa4d62" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "661d3e741e1fda0334e785f8252f6146c977fdd6" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "4110ab186e2d3431cdb842fe4b683efde3940aac" }
 
 [tool.librarian]
 data = [
@@ -22,6 +22,14 @@ data = [
 ]
 
 [tool.librarian.reads]
+"packages/testkit/src/standards_testkit/helpers.py::PINS" = [
+    ".python-version",
+    "checks.toml",
+    "packages/typescript/src/standards_typescript/config/tools/package-lock.json",
+    "packages/typescript/src/standards_typescript/config/tools/package.json",
+    "pyproject.toml",
+    "uv.lock",
+]
 "checks/tests/test_imports.py::test_standards_uses_librarian_without_importing_its_stores" = [
     "checks/build_backend",
     "checks/src",
