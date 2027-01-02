@@ -45,17 +45,15 @@ GUIDE: Final = Guided(
     topic=Topic.FUNCTIONS,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({SHARED_CPU_RESERVATION: GUIDE})
-COUNTS: Final = FrozenOrderedSet((
-    "os.cpu_count",
-    "os.process_cpu_count",
-    "multiprocessing.cpu_count",
-))
-JOBS: Final = FrozenOrderedSet[str](("-j", "--jobs"))
-WORKERS: Final = FrozenOrderedSet[str](("-n", "--numprocesses"))
-CHILDREN: Final = FrozenOrderedSet[str](("--max-children",))
-OPENERS: Final = OPEN | FrozenOrderedSet(("os.open",))
-LOCKS: Final = FrozenOrderedSet(("fcntl.flock", "fcntl.lockf"))
-FORKS: Final = FrozenOrderedSet(("os.fork", "os.forkpty"))
+COUNTS: Final = FrozenOrderedSet(
+    "os.cpu_count", "os.process_cpu_count", "multiprocessing.cpu_count"
+)
+JOBS: Final = FrozenOrderedSet[str]("-j", "--jobs")
+WORKERS: Final = FrozenOrderedSet[str]("-n", "--numprocesses")
+CHILDREN: Final = FrozenOrderedSet[str]("--max-children")
+OPENERS: Final = OPEN | FrozenOrderedSet("os.open")
+LOCKS: Final = FrozenOrderedSet("fcntl.flock", "fcntl.lockf")
+FORKS: Final = FrozenOrderedSet("os.fork", "os.forkpty")
 
 
 def machine(node: expr, *, values: LocalValues) -> bool:
@@ -77,7 +75,7 @@ def machine(node: expr, *, values: LocalValues) -> bool:
 def flags(argv: OrderedSequence[expr]) -> OrderedSet[str]:
     match argv:
         case [Constant(value="uv"), Constant(value="run"), *args]:
-            return flags(FrozenList(args))
+            return flags(FrozenList.of(args))
         case [
             Constant(value="cargo"),
             Constant(value="mutants" | "build" | "check" | "test"),
@@ -252,7 +250,7 @@ def transferred(tree: Module, *, values: LocalValues) -> Iterator[For]:
 
 
 def findings(tree: Module, *, values: LocalValues) -> Iterator[Finding]:
-    inherited = FrozenOrderedSet(transferred(tree, values=values))
+    inherited = FrozenOrderedSet.of(transferred(tree, values=values))
     for node in walk(tree):
         match node:
             case Call(func=callee, args=[argv, *_]) if values.target(

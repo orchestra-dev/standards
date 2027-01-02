@@ -95,7 +95,7 @@ def member_manifests(
     loaded = yield from collected(
         inherited_member(Path(line)) for line in listed if line
     )
-    return FrozenOrderedDict(loaded)
+    return FrozenOrderedDict.of_pairs(loaded)
 
 
 def workspace_members(
@@ -112,7 +112,7 @@ def workspace_members(
     return (
         member_manifests(context)
         >> named
-        >> FrozenOrderedDict[str, PurePosixPath]
+        >> FrozenOrderedDict[str, PurePosixPath].of_pairs
     )
 
 
@@ -147,7 +147,7 @@ def dependencies(
         if workspace_sourced(own)
         else FrozenOrderedDict[str, PurePosixPath]()
     )
-    return FrozenList(
+    return FrozenList.of(
         context.project / found
         for found in dependency_roots(own, members=members)
     )
@@ -170,7 +170,7 @@ def git_pins(
         return error.at(str(lock))
 
     pins = yield from decode_lock(text or "").failing_as(at_lock)
-    found = FrozenOrderedDict((pin.name, pin) for pin in pins)
+    found = FrozenOrderedDict.of_pairs((pin.name, pin) for pin in pins)
     for name in names:
         if name not in found:
             yield from Err(
@@ -181,7 +181,7 @@ def git_pins(
                     )
                 )
             )
-    return FrozenList(pin for pin in pins if pin.name in names)
+    return FrozenList.of(pin for pin in pins if pin.name in names)
 
 
 @do
@@ -242,7 +242,7 @@ def trusted_cores(
             for pin in pins
         ),
     ))
-    return FrozenList(
+    return FrozenList.of(
         module
         for declared in loaded
         for module in purity.trusted_modules(declared)
@@ -282,7 +282,7 @@ def shared_sources(context: Context) -> Steps[FrozenList[Config], Never]:
     shared = repo_path(top / PYPROJECT, root=root)
     if shared is None:
         return FrozenList()
-    return FrozenList((Config(file=At(path=shared), under=UV_SOURCES),))
+    return FrozenList(Config(file=At(path=shared), under=UV_SOURCES))
 
 
 @do
@@ -306,7 +306,7 @@ def trusted_sources(context: Context) -> Steps[FrozenList[Config], Never]:
     locked = yield from lock_of(context)
     lock = repo_path(locked, root=root)
     shared = yield from shared_sources(context)
-    return FrozenList((
+    return FrozenList(
         *shared,
         *(
             Config(file=At(path=path), under=under)
@@ -320,4 +320,4 @@ def trusted_sources(context: Context) -> Steps[FrozenList[Config], Never]:
             for name in git_sourced(declared)
             if lock is not None
         ),
-    ))
+    )

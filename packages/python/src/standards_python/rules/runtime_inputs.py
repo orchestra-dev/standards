@@ -53,15 +53,15 @@ from standards_python.rules.vendor_literals import (
 lazy from standards_python.rules.type_applications import IndexSymbols
 
 ENVIRONMENT: Final = "std.effect.Environment"
-FOREGROUND: Final = FrozenOrderedSet((
+FOREGROUND: Final = FrozenOrderedSet(
     "std.command.command",
     "std.command.executed",
     "std.command.command_lines",
     "std.command.command_status",
-))
-COMMANDS: Final = FOREGROUND | FrozenOrderedSet(("std.command.detached",))
+)
+COMMANDS: Final = FOREGROUND | FrozenOrderedSet("std.command.detached")
 ALLOCATE: Final = "std.files.allocate_directory"
-DIRECTORIES: Final = FrozenOrderedSet(("std.files.temp_directory", ALLOCATE))
+DIRECTORIES: Final = FrozenOrderedSet("std.files.temp_directory", ALLOCATE)
 OVERLAY: Final = Guided(
     note=(
         "provide the environment once at the runtime boundary. When the std pin"
@@ -300,7 +300,7 @@ def short_scopes(tree: Module, *, kinds: SymbolKinds) -> Iterator[Call]:
 
 
 def inputs(call: Call) -> OrderedMapping[str, expr]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (item.arg, item.value) for item in call.keywords if item.arg
     )
 
@@ -363,7 +363,7 @@ def handles_parent(outer: Call, *, inner: Call, kinds: SymbolKinds) -> bool:
 
 
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
-    scopes = FrozenOrderedSet(short_scopes(tree, kinds=kinds))
+    scopes = FrozenOrderedSet.of(short_scopes(tree, kinds=kinds))
     calls = (
         node
         for node in walk(tree)
@@ -398,7 +398,7 @@ def overlays(
         case _:
             return
     kinds = index(tree, path)
-    lines = FrozenList(text.encode().splitlines())
+    lines = FrozenList.of(text.encode().splitlines())
     for issue in findings(tree, kinds=kinds):
         if issue.scope == COMMAND_ENVIRONMENT:
             yield source_position(issue.line, issue.column, lines=lines)
@@ -410,14 +410,14 @@ def without_overlays(
     sources: OrderedMapping[PurePosixPath, str],
     index: IndexSymbols,
 ) -> Iterator[Match]:
-    candidates = FrozenList(matches)
-    paths = FrozenOrderedSet(
+    candidates = FrozenList.of(matches)
+    paths = FrozenOrderedSet.of(
         item.path
         for item in candidates
         if item.rule in {IMMUTABLE_LITERALS, CONSTRUCTORS}
     )
-    covered = FrozenOrderedDict(
-        (path, FrozenOrderedSet(overlays(path, text=text, index=index)))
+    covered = FrozenOrderedDict.of_pairs(
+        (path, FrozenOrderedSet.of(overlays(path, text=text, index=index)))
         for path in paths
         if (text := sources.get(path)) and "env" in text
     )

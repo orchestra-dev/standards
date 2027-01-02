@@ -26,8 +26,8 @@ from standards_rust.rules.use_paths import path_of, rust_imports
 
 type ModulePath = FrozenList[str]
 
-CONFIGURATION: Final = FrozenOrderedSet(("cfg", "cfg_attr", "path"))
-INERT_ATTRIBUTES: Final = FrozenOrderedSet((
+CONFIGURATION: Final = FrozenOrderedSet("cfg", "cfg_attr", "path")
+INERT_ATTRIBUTES: Final = FrozenOrderedSet(
     "doc",
     "allow",
     "warn",
@@ -42,7 +42,7 @@ INERT_ATTRIBUTES: Final = FrozenOrderedSet((
     "no_std",
     "recursion_limit",
     "type_length_limit",
-))
+)
 GLOB: Final = "*"
 
 
@@ -126,7 +126,7 @@ def items(body: SyntaxNode) -> Iterator[SyntaxNode]:
 
 
 def coverage(nodes: Iterable[SyntaxNode]) -> Coverage:
-    names = FrozenOrderedSet(
+    names = FrozenOrderedSet.of(
         attribute.name
         for node in nodes
         if (attribute := rust_attribute(node)).name != "cfg"
@@ -172,7 +172,7 @@ def absolute_scope(node: SyntaxNode) -> bool:
 
 
 def import_paths(item: SyntaxNode) -> Iterator[tuple[str, str]]:
-    offsets = FrozenList(
+    offsets = FrozenList.of(
         node.start_byte - item.start_byte
         for node in named_children(item)
         if absolute_scope(node)
@@ -260,7 +260,7 @@ def child_module(
     name_node = item.child_by_field_name("name")
     if name_node is None:
         return None
-    attrs = FrozenList(attributes(item))
+    attrs = FrozenList.of(attributes(item))
     if any(rust_attribute(node).name in {"path", "cfg_attr"} for node in attrs):
         return None
     name = path_of(name_node)
@@ -274,7 +274,7 @@ def child_module(
     return Module(
         root=parent.root,
         file=file or parent.file,
-        path=FrozenList((*parent.path, name)),
+        path=FrozenList(*parent.path, name),
         body=body,
         directory=parent.directory / name,
         visibility=visibility(item),
@@ -294,7 +294,7 @@ def child_body(
     if body is not None:
         return None, body
     conventional = directory.parent / f"{directory.name}.rs"
-    match FrozenList(
+    match FrozenList.of(
         file for file in (conventional, directory / "mod.rs") if file in sources
     ):
         case [file] if (syntax := standalone(file, sources)) is not None:
@@ -304,20 +304,20 @@ def child_body(
 
 
 def local_path(source: str, module: ModulePath) -> ModulePath | None:
-    match parts := FrozenList(source.split("::")):
+    match parts := FrozenList.of(source.split("::")):
         case ["", *_]:
             return None
         case ["crate", *tail]:
-            return FrozenList(tail)
+            return FrozenList.of(tail)
         case ["self", *tail]:
-            return FrozenList((*module, *tail))
+            return FrozenList(*module, *tail)
         case ["super", *tail] if module:
             return (
                 local_path("::".join(tail), module[:-1])
                 if tail[:1] == ["super"]
-                else FrozenList((*module[:-1], *tail))
+                else FrozenList(*module[:-1], *tail)
             )
         case ["super", *_]:
             return None
         case _:
-            return FrozenList((*module, *parts))
+            return FrozenList(*module, *parts)

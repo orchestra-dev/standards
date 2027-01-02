@@ -2,6 +2,12 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from standards_python.languages.python import DECODERS
+from standards_python.rules.drift import (
+    PYTHON_STANDARD,
+    python_drift,
+    python_wanted,
+)
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
@@ -14,13 +20,6 @@ from std.collections import (
 from std.result import Err
 lazy from checks.base.exceptions import Issue
 lazy from checks.rules.repository.drift import Snapshot
-
-from standards_python.languages.python import DECODERS
-from standards_python.rules.drift import (
-    PYTHON_STANDARD,
-    python_drift,
-    python_wanted,
-)
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=python_wanted)
 
@@ -318,7 +317,7 @@ def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
 
 @pytest.mark.parametrize(
     ("project", "expected"),
-    FrozenList((
+    FrozenList(
         ("[tool.ruff]\nline-length = 100\n", ()),
         (
             '[tool.ruff]\nline-length = 100\n[tool.ruff.lint.per-file-ignores]\n"t/**" = ["S101"]\n',
@@ -330,7 +329,7 @@ def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
                 ),
             ),
         ),
-    )),
+    ),
 )
 def test_ruff_settings_either_side_leaves_out_are_empty(
     project: str,
@@ -362,7 +361,7 @@ def test_a_pyw_script_s_all_and_aliases_are_drift() -> None:
         "tools/run.pyw": "import os as os\n__all__ = ()\n",
     })
     found = drifted(snapshot(project, PYTHON_STANDARDS))
-    assert FrozenList(issue.location for issue in found) == (
+    assert FrozenList.of(issue.location for issue in found) == (
         "tools/run.pyw",
         "tools/run.pyw",
     )

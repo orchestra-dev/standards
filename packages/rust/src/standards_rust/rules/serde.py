@@ -53,34 +53,27 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
 })
-BOOL: Final = FrozenOrderedSet((
-    "bool",
-    "core::primitive::bool",
-    "std::primitive::bool",
-))
-INTO: Final = FrozenOrderedSet((
-    "Into",
-    "core::convert::Into",
-    "std::convert::Into",
-))
+BOOL: Final = FrozenOrderedSet(
+    "bool", "core::primitive::bool", "std::primitive::bool"
+)
+INTO: Final = FrozenOrderedSet(
+    "Into", "core::convert::Into", "std::convert::Into"
+)
 SERDE_BOOLEAN: Final = FrozenOrderedDict.of({
     "serialize_bool": SERIALIZER,
     "deserialize_bool": DESERIALIZER,
 })
-NESTED_CALLABLES: Final = FrozenOrderedSet((
-    "closure_expression",
-    "function_item",
-    "impl_item",
-    "mod_item",
-))
-BOOL_CONTAINERS: Final = FrozenOrderedSet((
+NESTED_CALLABLES: Final = FrozenOrderedSet(
+    "closure_expression", "function_item", "impl_item", "mod_item"
+)
+BOOL_CONTAINERS: Final = FrozenOrderedSet(
     "array_type",
     "bracketed_type",
     "generic_type",
     "reference_type",
     "tuple_type",
     "type_arguments",
-))
+)
 
 
 def carries_bool(node: SyntaxNode) -> bool:
@@ -131,7 +124,7 @@ def transparent(item: SyntaxNode) -> bool:
     match children(attribute_of(item)):
         case (serde, arguments) if node_text(serde) == "serde":
             options = children(arguments)
-            return FrozenList(map(node_text, options)) == ("transparent",)
+            return FrozenList.of(map(node_text, options)) == ("transparent",)
         case _:
             return False
 
@@ -278,7 +271,7 @@ def bool_converters(
     *,
     names: OrderedMapping[str, str],
 ) -> Iterator[str]:
-    into_bool = FrozenOrderedSet(
+    into_bool = FrozenOrderedSet.of(
         name
         for name, trait in bound_parts(node)
         if bound_name(trait, names=names) in INTO and carries_bool(trait)
@@ -336,12 +329,12 @@ def sends_bool_conversion(
 
 
 def codecs_in(node: SyntaxNode) -> Iterator[SyntaxNode]:
-    parameters = FrozenOrderedSet(codec_parameters(node))
+    parameters = FrozenOrderedSet.of(codec_parameters(node))
     body = node.child_by_field_name("body")
     if not parameters or body is None:
         return
     names = bindings(body)
-    converters = FrozenOrderedSet(bool_converters(node, names=names))
+    converters = FrozenOrderedSet.of(bool_converters(node, names=names))
     yield from (
         call
         for call in codec_calls(body)
@@ -385,10 +378,10 @@ def functions(
 def codec_matches(
     texts: OrderedMapping[PurePosixPath, str],
 ) -> OrderedSequence[Match]:
-    sources = FrozenOrderedDict(
+    sources = FrozenOrderedDict.of_pairs(
         (path.as_posix(), rust_source(text)) for path, text in texts.items()
     )
-    return FrozenList(
+    return FrozenList.of(
         Match(
             path=PurePosixPath(file),
             line=call.start_point.row + 1,

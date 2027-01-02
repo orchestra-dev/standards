@@ -82,13 +82,13 @@ def reason(
 
 
 def eligibility(plan: verification.Plan) -> Eligibility:
-    reasons = FrozenList(
+    reasons = FrozenList.of(
         reason(item.required) for work in plan.checks.values() for item in work
     )
     return Eligibility(
         part=str(plan.part.path) or ".",
         reusable=0 if plan.refusals else reasons.count(None),
-        fresh=FrozenOrderedDict(
+        fresh=FrozenOrderedDict.of_pairs(
             (each, count)
             for each in Fresh
             if (count := reasons.count(each)) > 0

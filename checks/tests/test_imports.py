@@ -4,10 +4,6 @@ lazy from ast import Module
 lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
-from standards_testkit.helpers import STANDARDS
-from std.collections import FrozenList
-lazy from std.collections import OrderedSequence
-
 from checks.base.imports import (
     ImportStatement,
     ModuleSource,
@@ -17,6 +13,9 @@ from checks.base.imports import (
     source,
 )
 from checks.base.modules import ModuleName, module_name, within
+from standards_testkit.helpers import STANDARDS
+from std.collections import FrozenList
+lazy from std.collections import OrderedSequence
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:
@@ -86,7 +85,7 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
     assert isinstance(nested, If)
     [inner] = nested.body
     origin = ModuleSource(module=module_name("app.core"))
-    assert FrozenList(
+    assert FrozenList.of(
         imported(tree, origin=origin),
     ) == (
         ImportStatement(
@@ -102,7 +101,7 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
         ImportStatement(
             statement=inner,
             module=module_name("app.d"),
-            members=FrozenList(map(module_name, ("app.d.e", "app.d.f"))),
+            members=FrozenList.of(map(module_name, ("app.d.e", "app.d.f"))),
         ),
     )
 
@@ -112,12 +111,12 @@ def test_a_name_has_its_first_part_as_its_top() -> None:
 
 
 def test_language_checks_leave_std_runtime_to_the_runner() -> None:
-    runtime = FrozenList((module_name("std.runtime"),))
+    runtime = FrozenList(module_name("std.runtime"))
     roots = (
         STANDARDS / "checks" / "src",
         *(STANDARDS / "packages").glob("*/src"),
     )
-    files = FrozenList(
+    files = FrozenList.of(
         path for root in roots for path in root.glob("*/languages/**/*.py")
     )
     for path, tree in parsed_sources(files):
@@ -154,7 +153,7 @@ def assert_no_imports(
 
 
 def test_standards_uses_librarian_without_importing_its_stores() -> None:
-    private = FrozenList(
+    private = FrozenList.of(
         map(
             module_name,
             (
@@ -181,7 +180,7 @@ def test_standards_uses_librarian_without_importing_its_stores() -> None:
         for project in projects
         for folder in ("src", "tests", "tools", "build_backend")
     )
-    files = FrozenList(path for root in roots for path in root.rglob("*.py"))
+    files = FrozenList.of(path for root in roots for path in root.rglob("*.py"))
     for path, tree in parsed_sources(files):
         assert_no_imports(
             tree,

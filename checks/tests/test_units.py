@@ -1,3 +1,7 @@
+from checks.base.values import Finding, Verdict
+from checks.plan.selection import credited
+from checks.plan.units import named
+from checks.runtime.units import by_place
 from hypothesis import assume, given, strategies
 from librarian.core.units import Unit
 from librarian.core.verification import ScopeName
@@ -10,18 +14,13 @@ from std.collections import (
 )
 from std.record import replace
 
-from checks.base.values import Finding, Verdict
-from checks.plan.selection import credited
-from checks.plan.units import named
-from checks.runtime.units import by_place
-
 
 def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:
     match finding.path:
         case None:
             return finding, FrozenList()
         case path:
-            return finding, FrozenList((str(path),))
+            return finding, FrozenList(str(path))
 
 
 def has_path(finding: Finding) -> bool:
@@ -37,7 +36,7 @@ def others(
         case None:
             return None
         case found:
-            return FrozenOrderedDict(
+            return FrozenOrderedDict.of_pairs(
                 (where, each) for where, each in found.items() if where != place
             )
 
@@ -51,8 +50,8 @@ def test_a_finding_at_another_unit_leaves_each_unit_charge(
     added: Finding,
 ) -> None:
     unit = str(added.path)
-    before = by_place(FrozenList(at_path(hit) for hit in findings))
-    after = by_place(FrozenList(at_path(hit) for hit in (*findings, added)))
+    before = by_place(FrozenList.of(at_path(hit) for hit in findings))
+    after = by_place(FrozenList.of(at_path(hit) for hit in (*findings, added)))
     assert others(after, place=unit) == others(before, place=unit)
 
 
@@ -71,7 +70,7 @@ def test_a_finding_in_another_scope_leaves_the_credited_findings(
     added: Finding,
 ) -> None:
     _ = assume(scope != other)
-    original = FrozenList(findings)
+    original = FrozenList.of(findings)
     before = replace(
         verdict,
         findings=original,
@@ -79,9 +78,8 @@ def test_a_finding_in_another_scope_leaves_the_credited_findings(
     )
     after = replace(
         before,
-        findings=FrozenList((*findings, added)),
-        owned=before.owned
-        | FrozenOrderedDict.of({other: FrozenList((added,))}),
+        findings=FrozenList(*findings, added),
+        owned=before.owned | FrozenOrderedDict.of({other: FrozenList(added)}),
     )
     assert (
         credited(after, scope=scope).findings
@@ -96,5 +94,5 @@ def test_findings_stay_attached_to_the_units_own_scope(
     finding: Finding,
 ) -> None:
     scope = named(unit.subject)
-    charged = by_place(FrozenList(((finding, FrozenList((scope,))),)))
-    assert charged == FrozenOrderedDict.of({scope: FrozenList((finding,))})
+    charged = by_place(FrozenList((finding, FrozenList(scope))))
+    assert charged == FrozenOrderedDict.of({scope: FrozenList(finding)})

@@ -32,22 +32,12 @@ class Modes:
     shebangs: FrozenOrderedDict[PurePosixPath, str]
 
 
-SHELL_SUFFIXES: Final = FrozenOrderedSet((
-    ".sh",
-    ".bash",
-    ".zsh",
-    ".ksh",
-    ".fish",
-))
-SHELLS: Final = FrozenOrderedSet((
-    "sh",
-    "bash",
-    "zsh",
-    "dash",
-    "ksh",
-    "ash",
-    "fish",
-))
+SHELL_SUFFIXES: Final = FrozenOrderedSet(
+    ".sh", ".bash", ".zsh", ".ksh", ".fish"
+)
+SHELLS: Final = FrozenOrderedSet(
+    "sh", "bash", "zsh", "dash", "ksh", "ash", "fish"
+)
 
 
 def violations(
@@ -55,7 +45,7 @@ def violations(
     *,
     scripts: OrderedSet[PurePosixPath],
 ) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         file.path
         for file in files
         if file.mode == "100644" and file.path in scripts
@@ -84,7 +74,7 @@ def runs_in_shell(shebang: str) -> bool:
     names = (
         PurePosixPath(word).name for word in shebang.removeprefix("#!").split()
     )
-    interpreter = FrozenList(
+    interpreter = FrozenList.of(
         name for name in names if name != "env" and not name.startswith("-")
     )[:1]
     return any(name in SHELLS for name in interpreter)
@@ -95,10 +85,10 @@ def shell_scripts(
     *,
     shebangs: OrderedMapping[PurePosixPath, str],
 ) -> OrderedSet[PurePosixPath]:
-    shebanged = FrozenOrderedSet(
+    shebanged = FrozenOrderedSet.of(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         file.path
         for file in files
         if file.path.suffix in SHELL_SUFFIXES or file.path in shebanged
@@ -111,15 +101,15 @@ SHELL_ADVICE: Final = (
 )
 
 
-YAML_SUFFIXES: Final = FrozenOrderedSet((".yml", ".yaml"))
+YAML_SUFFIXES: Final = FrozenOrderedSet(".yml", ".yaml")
 ISSUE_TEMPLATES: Final = PurePosixPath(".github") / "ISSUE_TEMPLATE"
-GITHUB_YAML: Final = FrozenList((
+GITHUB_YAML: Final = FrozenList(
     ".github/workflows/*",
     ".github/actions/*/action.yml",
     ".github/actions/*/action.yaml",
     "action.yml",
     "action.yaml",
-))
+)
 YAML_ADVICE: Final = (
     "is YAML; fix: rewrite it as TOML, or, if its tool reads only YAML, a"
     f" `{YAML_CONFIG}` exception with its reason"
@@ -127,11 +117,11 @@ YAML_ADVICE: Final = (
 
 
 def yaml_files(files: Iterable[File]) -> OrderedSet[PurePosixPath]:
-    paths = FrozenList(file.path for file in files)
-    configs = FrozenOrderedSet(
+    paths = FrozenList.of(file.path for file in files)
+    configs = FrozenOrderedSet.of(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         path
         for path in paths
         if is_config_yaml(path) and configs.isdisjoint(path.parents)
@@ -152,7 +142,7 @@ def stale(
     rule: str,
     paths: OrderedSet[PurePosixPath],
 ) -> FrozenList[Issue]:
-    return FrozenList(
+    return FrozenList.of(
         stale_exceptions(
             exceptions.entries,
             found=(
@@ -173,15 +163,17 @@ class Flagged:
 
 
 def flagged(modes: Modes) -> Flagged:
-    tracked = FrozenOrderedSet(file.path for file in modes.index)
+    tracked = FrozenOrderedSet.of(file.path for file in modes.index)
     return Flagged(
-        staged=FrozenOrderedSet(violations(modes.index, scripts=modes.scripts)),
+        staged=FrozenOrderedSet.of(
+            violations(modes.index, scripts=modes.scripts)
+        ),
         unstaged=violations(modes.worktree, scripts=modes.worktree_scripts)
         & tracked,
-        shells=FrozenOrderedSet(
+        shells=FrozenOrderedSet.of(
             shell_scripts(modes.index, shebangs=modes.shebangs)
         ),
-        yamls=FrozenOrderedSet(yaml_files(modes.index)),
+        yamls=FrozenOrderedSet.of(yaml_files(modes.index)),
     )
 
 
@@ -190,7 +182,7 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
     staged, unstaged = found.staged, found.unstaged
     shells, yamls = found.shells, found.yamls
     return reported(
-        FrozenList((
+        FrozenList(
             *(
                 values.Finding(
                     rule=MODE,
@@ -222,7 +214,7 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
                 for path in yamls
                 if not exceptions.covers(YAML_CONFIG, path=path, item=UNNAMED)
             ),
-        )),
+        ),
         stale=stale(exceptions, rule=MODE, paths=staged | unstaged)
         + stale(exceptions, rule=SHELL_SCRIPT, paths=shells)
         + stale(exceptions, rule=YAML_CONFIG, paths=yamls),

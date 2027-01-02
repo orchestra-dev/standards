@@ -14,14 +14,6 @@ from checks.base.mutation import (
 from checks.base.values import Finding
 from checks.plan.declaration import Definition
 from librarian.core.verification import ScopeName
-from standards_testkit.helpers import ok
-from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok
-from std.runtime import run
-from std.schema import Malformed
-lazy from checks.base.mutation import EffectiveCoverage
-
 from standards_python.languages.mutation_fates import (
     MUTMUT_VERSION,
     CoverageMembership,
@@ -40,6 +32,13 @@ from standards_python.rules.mutmut import (
     MutmutRun,
     judge_mutmut,
 )
+from standards_testkit.helpers import ok
+from standards_testkit.worktrees import write
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok
+from std.runtime import run
+from std.schema import Malformed
+lazy from checks.base.mutation import EffectiveCoverage
 
 
 def ignore_observations(_observed: object) -> None:
@@ -50,7 +49,7 @@ def definition() -> Definition:
     return Definition(
         scope=ScopeName("src/app.py::f"),
         path=PurePosixPath("src/app.py"),
-        name=FrozenList(("f",)),
+        name=FrozenList("f"),
         first=1,
         last=2,
     )
@@ -58,11 +57,11 @@ def definition() -> Definition:
 
 @pytest.mark.parametrize(
     "path",
-    FrozenList((
+    FrozenList(
         PurePosixPath("mutants/src/app.py.changes"),
         PurePosixPath("mutants/src/app.py.meta"),
         MUTMUT_VERSION,
-    )),
+    ),
 )
 def test_mutation_work_rejects_invalid_utf8_artifacts(
     tmp_path: Path,
@@ -93,16 +92,16 @@ class MembershipOrigin(Enum):
 
 
 @pytest.mark.parametrize(
-    "origin", FrozenList((MembershipOrigin.NATIVE, MembershipOrigin.RECORDED))
+    "origin", FrozenList(MembershipOrigin.NATIVE, MembershipOrigin.RECORDED)
 )
 def test_work_selects_protocol_string_mutants_without_kept_fates(
     tmp_path: Path,
     *,
     origin: MembershipOrigin,
 ) -> None:
-    names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
+    names = FrozenList.of(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     survived, killed, stale = names
-    changes = FrozenOrderedDict(
+    changes = FrozenOrderedDict.of_pairs(
         (
             key,
             FrozenOrderedDict.of({
@@ -120,7 +119,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
             "mutants/checks-mutmut-version": "3.10.0",
             "mutants/src/app.py.meta": dumps(
                 FrozenOrderedDict.of({
-                    "exit_code_by_key": FrozenOrderedDict(
+                    "exit_code_by_key": FrozenOrderedDict.of_pairs(
                         (name, None) for name in names
                     ),
                 }),
@@ -132,21 +131,19 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
 
     def planned(selection: MutationSelection) -> MutationPlan:
         assert isinstance(selection.keying, ImmediateKeying)
-        assert FrozenList(each.key for each in selection.candidates) == names
-        assert selection.effective == FrozenOrderedDict(
+        assert FrozenList.of(each.key for each in selection.candidates) == names
+        assert selection.effective == FrozenOrderedDict.of_pairs(
             (key, ("tests/test_app.py::test_value",)) for key in names
         )
         return MutationPlan(
-            kept=FrozenOrderedDict((
-                (survived, "survived"),
-                (killed, "killed"),
-            )),
+            kept=FrozenOrderedDict((survived, "survived"), (killed, "killed")),
             coverage=FrozenOrderedDict(),
             observe=ignore_observations,
         )
 
     membership: EffectiveCoverage = FrozenOrderedDict((
-        ("app.x_f", FrozenList(("tests/test_app.py::test_value",))),
+        "app.x_f",
+        FrozenList("tests/test_app.py::test_value"),
     ))
     work = ok(
         mutation_work(
@@ -170,11 +167,9 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
     loaded = found.get(PurePosixPath("mutants/src/app.py.meta"))
     assert loaded is not None
-    assert ok(loaded).exit_code_by_key == FrozenOrderedDict((
-        (survived, 0),
-        (killed, 1),
-        (stale, None),
-    ))
+    assert ok(loaded).exit_code_by_key == FrozenOrderedDict(
+        (survived, 0), (killed, 1), (stale, None)
+    )
     ran = MutmutRun(
         metadata=FrozenOrderedDict.of({
             PurePosixPath("mutants/src/app.py.meta"): Ok(
@@ -194,12 +189,12 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         }),
     )
     scores = ok(judge_mutmut(ran, definitions=(definition(),)))
-    assert FrozenOrderedDict(measured_scopes(scores, run=ran, work=work)) == (
-        FrozenOrderedDict.of({"src/app.py::f": 2})
-    )
-    assert FrozenOrderedDict(measured_scopes(scores, run=ran, work=None)) == (
-        FrozenOrderedDict.of({"src/app.py::f": 82})
-    )
+    assert FrozenOrderedDict.of_pairs(
+        measured_scopes(scores, run=ran, work=work)
+    ) == (FrozenOrderedDict.of({"src/app.py::f": 2}))
+    assert FrozenOrderedDict.of_pairs(
+        measured_scopes(scores, run=ran, work=None)
+    ) == (FrozenOrderedDict.of({"src/app.py::f": 82}))
 
 
 def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
@@ -217,13 +212,13 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
         files=FrozenOrderedDict.of({
             "mutants/src/app.py.meta": dumps(
                 FrozenOrderedDict.of({
-                    "exit_code_by_key": FrozenOrderedDict((
+                    "exit_code_by_key": FrozenOrderedDict(
                         (killed, 1),
                         (survived, 0),
                         (timeout, 36),
                         (crashed, 3),
                         (unrun, 0),
-                    )),
+                    ),
                 }),
                 default=dict,
             ),
@@ -237,9 +232,9 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
     assert mutation_observations(
         ran,
         definitions=(definition(),),
-        selected=FrozenOrderedSet((killed, survived, timeout, crashed)),
+        selected=FrozenOrderedSet(killed, survived, timeout, crashed),
         killers=tmp_path / "killers",
-    ) == FrozenOrderedDict((
+    ) == FrozenOrderedDict(
         (killed, KilledBy(test=node)),
         (
             survived,
@@ -250,7 +245,7 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
                 line=1,
             ),
         ),
-    ))
+    )
 
 
 def test_recorded_membership_never_proves_unseen_functions() -> None:
@@ -258,7 +253,7 @@ def test_recorded_membership_never_proves_unseen_functions() -> None:
         verified_membership(
             ("app.x_f__mutmut_1", "app.x_g__mutmut_1"),
             native=None,
-            recorded=FrozenOrderedDict((("app.x_f", FrozenList[str]()),)),
+            recorded=FrozenOrderedDict(("app.x_f", FrozenList[str]())),
         )
         is None
     )
@@ -268,7 +263,7 @@ def test_recorded_membership_keeps_tests_for_an_iterator_of_mutant_keys() -> (
     None
 ):
     key = "app.x_f__mutmut_1"
-    tests = FrozenList(("tests/test_app.py::test_f",))
+    tests = FrozenList("tests/test_app.py::test_f")
     found = verified_membership(
         iter((key,)),
         native=None,
@@ -294,7 +289,7 @@ def x_f__mutmut_3(x: int) -> int:
 def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
     tmp_path: Path,
 ) -> None:
-    names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
+    names = FrozenList.of(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     rejected, equivalent, kept = names
     meta = tmp_path / "mutants/src/app.py.meta"
     write(
@@ -304,7 +299,7 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
             "mutants/src/app.py": GENERATED,
             "mutants/src/app.py.meta": dumps(
                 FrozenOrderedDict.of({
-                    "exit_code_by_key": FrozenOrderedDict(
+                    "exit_code_by_key": FrozenOrderedDict.of_pairs(
                         (name, None) for name in names
                     ),
                     "hash_by_function_name": FrozenOrderedDict.of({"x_f": "h"}),
@@ -356,6 +351,6 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         definitions=(definition(),),
     )
     scores = ok(judged)
-    assert FrozenList(
+    assert FrozenList.of(
         (score.tally, score.killed_by_types) for score in scores
     ) == ((Tally(killed=1), 1),)

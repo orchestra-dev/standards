@@ -4,15 +4,6 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 from standards_testkit.helpers import ok
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-)
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-lazy from checks.base.values import Outcome
-
 from standards_typescript.languages.tsgolint import (
     CompilerOptions,
     HeadlessPayload,
@@ -25,13 +16,21 @@ from standards_typescript.languages.tsgolint import (
     resolved_files,
 )
 from standards_typescript.rules.tsgolint import Overlay, overlay
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+)
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+lazy from checks.base.values import Outcome
 
 
 def merged() -> MergedConfig:
     return MergedConfig(
         extends=("/p/./tsconfig.json", "/s/base.json"),
         compilerOptions=CompilerOptions(
-            typeRoots=FrozenList(("/p/node_modules/@types",)),
+            typeRoots=FrozenList("/p/node_modules/@types"),
         ),
     )
 
@@ -43,11 +42,11 @@ ROOT_FILES: Final = ("src/a.ts", "/p/pkg/src/b.ts", "/p/top.ts", "/q/z.ts")
 OVERRIDES: Final = FrozenOrderedDict.of({"/p/x.ts": "x"})
 CONFIGS: Final = (
     RulesPayload(
-        file_paths=FrozenList((*ROOT_FILES, "other/c.ts")),
-        rules=FrozenList((Rule(name="r"),)),
+        file_paths=FrozenList(*ROOT_FILES, "other/c.ts"),
+        rules=FrozenList(Rule(name="r")),
     ),
-    RulesPayload(file_paths=FrozenList(("other/d.ts",)), rules=FrozenList()),
-    RulesPayload(file_paths=FrozenList(("/p/top.ts",)), rules=FrozenList()),
+    RulesPayload(file_paths=FrozenList("other/d.ts"), rules=FrozenList()),
+    RulesPayload(file_paths=FrozenList("/p/top.ts"), rules=FrozenList()),
 )
 
 
@@ -57,8 +56,8 @@ def headless(
 ) -> HeadlessPayload:
     return HeadlessPayload(
         version=2,
-        configs=FrozenList(configs),
-        source_overrides=FrozenOrderedDict(overrides.items())
+        configs=FrozenList.of(configs),
+        source_overrides=FrozenOrderedDict.of_pairs(overrides.items())
         if overrides is not None
         else None,
         report_syntactic=True,
@@ -93,7 +92,7 @@ def applied(
 def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
     extended = FrozenOrderedDict.of({
         **MERGED,
-        "extends": FrozenList((ORIGINAL, "/s/base.json")),
+        "extends": FrozenList(ORIGINAL, "/s/base.json"),
     })
     overrides = FrozenOrderedDict.of({
         "/p/x.ts": "x",
@@ -103,31 +102,28 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
     redirect = dumps(
         FrozenOrderedDict.of({
             "files": FrozenList(),
-            "references": FrozenList((
-                FrozenOrderedDict.of({"path": "/p/tsconfig.json"}),
-            )),
+            "references": FrozenList(
+                FrozenOrderedDict.of({"path": "/p/tsconfig.json"})
+            ),
         }),
         default=dict,
     )
-    files = FrozenList((
-        "/p/src/a.ts",
-        "/p/env.d.ts",
-        "/p/pkg/src/b.ts",
-        "/p/top.ts",
-    ))
+    files = FrozenList(
+        "/p/src/a.ts", "/p/env.d.ts", "/p/pkg/src/b.ts", "/p/top.ts"
+    )
     root = dumps(
         FrozenOrderedDict.of({
             **PAYLOAD,
-            "configs": FrozenList((
+            "configs": FrozenList(
                 FrozenOrderedDict.of({
-                    "file_paths": FrozenList(ROOT_FILES),
-                    "rules": FrozenList((FrozenOrderedDict.of({"name": "r"}),)),
+                    "file_paths": FrozenList.of(ROOT_FILES),
+                    "rules": FrozenList(FrozenOrderedDict.of({"name": "r"})),
                 }),
                 FrozenOrderedDict.of({
-                    "file_paths": FrozenList(("/p/top.ts",)),
+                    "file_paths": FrozenList("/p/top.ts"),
                     "rules": FrozenList(),
                 }),
-            )),
+            ),
             "source_overrides": FrozenOrderedDict.of({
                 **overrides,
                 "/p/src/tsconfig.json": redirect,
@@ -136,7 +132,7 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
                     FrozenOrderedDict.of({
                         **extended,
                         "include": FrozenList(),
-                        "files": FrozenList((*files, "/q/z.ts")),
+                        "files": FrozenList(*files, "/q/z.ts"),
                     }),
                     default=dict,
                 ),
@@ -147,22 +143,22 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
     other = dumps(
         FrozenOrderedDict.of({
             **PAYLOAD,
-            "configs": FrozenList((
+            "configs": FrozenList(
                 FrozenOrderedDict.of({
-                    "file_paths": FrozenList(("other/c.ts",)),
-                    "rules": FrozenList((FrozenOrderedDict.of({"name": "r"}),)),
+                    "file_paths": FrozenList("other/c.ts"),
+                    "rules": FrozenList(FrozenOrderedDict.of({"name": "r"})),
                 }),
                 FrozenOrderedDict.of({
-                    "file_paths": FrozenList(("other/d.ts",)),
+                    "file_paths": FrozenList("other/d.ts"),
                     "rules": FrozenList(),
                 }),
-            )),
+            ),
             "source_overrides": overrides,
         }),
         default=dict,
     )
     resolved: ResolvedConfig = ResolvedConfig(
-        files=FrozenList(("../p/src/a.ts", "../p/env.d.ts")),
+        files=FrozenList("../p/src/a.ts", "../p/env.d.ts"),
     )
     resolved_config = Ok(resolved)
     assert ok(
@@ -172,16 +168,12 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
 
 def test_a_root_program_without_declared_files_lists_only_the_linted() -> None:
     payload = headless(
-        (
-            RulesPayload(
-                file_paths=FrozenList(("/p/top.ts",)), rules=FrozenList()
-            ),
-        ),
+        (RulesPayload(file_paths=FrozenList("/p/top.ts"), rules=FrozenList()),),
         overrides=None,
     )
     extended = FrozenOrderedDict.of({
         **MERGED,
-        "extends": FrozenList((ORIGINAL, "/s/base.json")),
+        "extends": FrozenList(ORIGINAL, "/s/base.json"),
     })
     resolved_config = Ok(ResolvedConfig())
     assert ok(
@@ -219,7 +211,7 @@ def test_an_overlay_without_root_files_leaves_the_resolved_config_unread() -> (
     payload = headless(
         (
             RulesPayload(
-                file_paths=FrozenList(("other/d.ts",)), rules=FrozenList()
+                file_paths=FrozenList("other/d.ts"), rules=FrozenList()
             ),
         ),
         overrides=None,

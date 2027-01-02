@@ -6,6 +6,19 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
+from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
+from checks.cli import UNRATCHETED, commanded, ratchet
+from checks.plan.declaration import (
+    Check,
+    CheckWork,
+    Command,
+    Context,
+    Finished,
+    Invocation,
+    Whole,
+)
+from checks.plan.stream import CheckLine, RunResult
+from checks.plan.tools import Tool
 from standards_testkit.helpers import GIT, decode_json, entry
 from standards_testkit.runner import (
     FakeLanguage,
@@ -29,35 +42,21 @@ from std.collections import (
 from std.effect import settled
 from std.result import Ok
 
-from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
-from checks.cli import UNRATCHETED, commanded, ratchet
-from checks.plan.declaration import (
-    Check,
-    CheckWork,
-    Command,
-    Context,
-    Finished,
-    Invocation,
-    Whole,
-)
-from checks.plan.stream import CheckLine, RunResult
-from checks.plan.tools import Tool
-
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
     name="format",
-    run=Command(argv=FrozenList(("fmt", "--check"))),
-    fix=Command(argv=FrozenList(("fmt",))),
+    run=Command(argv=FrozenList("fmt", "--check")),
+    fix=Command(argv=FrozenList("fmt")),
     checkers=FrozenList(),
 )
 KNOWN: Final = FrozenOrderedDict.of({
-    "python": partial(loadable, FakeLanguage(declared=FrozenList((FORMAT,)))),
+    "python": partial(loadable, FakeLanguage(declared=FrozenList(FORMAT))),
 })
 
 
 @pytest.mark.parametrize(
     "arguments",
-    FrozenList((
+    FrozenList(
         (),
         ("immutability", "a.py"),
         ("verify-plan", "emit", "0"),
@@ -67,7 +66,7 @@ KNOWN: Final = FrozenOrderedDict.of({
         ("generate", "unknown"),
         ("explore", "checks"),
         ("explore", "--seconds", "none", "checks", "tests"),
-    )),
+    ),
 )
 def test_any_other_command_is_refused_with_the_usage(
     tmp_path: Path,
@@ -135,7 +134,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     _ = capsys.readouterr()
     assert commanded(given, given=("fix",)) == 0
     assert capsys.readouterr().out == ".: format changed a.txt\n"
-    assert not FrozenList(untidy(project))
+    assert not FrozenList.of(untidy(project))
     assert not notes_of(project)
     assert not notes_of(tmp_path / "origin.git")
     assert commanded(given, given=("run",)) == 0
@@ -161,7 +160,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
         checkers=FrozenList(),
     )
     known = FrozenOrderedDict.of({
-        "python": partial(loadable, FakeLanguage(declared=FrozenList((read,)))),
+        "python": partial(loadable, FakeLanguage(declared=FrozenList(read))),
     })
     assert commanded(shell(tmp_path, known=known), given=("fix",)) == 1
     assert capsys.readouterr().out.startswith(
@@ -175,7 +174,7 @@ def counted_row(count: int) -> str:
 
 @pytest.mark.parametrize(
     ("later", "status"),
-    FrozenList(((5, 1), (3, 0), (2, 0))),
+    FrozenList((5, 1), (3, 0), (2, 0)),
 )
 def test_verify_fails_a_count_that_rose_since_head_s_parent(
     tmp_path: Path,
@@ -197,7 +196,7 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
     )
 
 
-@pytest.mark.parametrize("revision", FrozenList(("HEAD^1", "worktree")))
+@pytest.mark.parametrize("revision", FrozenList("HEAD^1", "worktree"))
 def test_ratchet_reports_invalid_utf8(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -235,7 +234,7 @@ def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
 
 
 WAITS: Final = 300
-PARTS: Final = FrozenList(("a", "b"))
+PARTS: Final = FrozenList("a", "b")
 LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 
 
@@ -267,7 +266,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
     known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
-            FakeLanguage(declared=FrozenList((tests,))),
+            FakeLanguage(declared=FrozenList(tests)),
         ),
     })
     given = shell(
@@ -277,10 +276,10 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
     )
     assert commanded(given, given=("run",)) == 0
     slow = capsys.readouterr().out.splitlines()[-4:]
-    assert FrozenList(
+    assert FrozenList.of(
         decode_json(line, schema=CheckLine).status for line in slow[::2]
     ) == ("passed", "skipped")
-    assert FrozenList(
+    assert FrozenList.of(
         decode_json(line, schema=RunResult).status for line in slow[1::2]
     ) == ("passed", "passed")
 
@@ -299,7 +298,7 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
     known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
-            FakeLanguage(declared=FrozenList((check,))),
+            FakeLanguage(declared=FrozenList(check)),
         ),
     })
     (tmp_path / "temp").mkdir()
@@ -326,8 +325,10 @@ def test_a_run_removes_its_temp_and_keeps_its_logs(tmp_path: Path) -> None:
     check = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
     assert run_in_temp(tmp_path, check=check) == 0
     [root] = (tmp_path / "temp").iterdir()
-    logs = FrozenOrderedSet(part_of(found) for found in sorted(root.iterdir()))
-    assert logs == FrozenOrderedSet(PARTS)
+    logs = FrozenOrderedSet.of(
+        part_of(found) for found in sorted(root.iterdir())
+    )
+    assert logs == FrozenOrderedSet.of(PARTS)
 
 
 def test_run_and_verify_leave_mutation_out_of_the_gate(
@@ -350,13 +351,13 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
     tests = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
     mutation = Check(
         name="mutation",
-        run=Command(argv=FrozenList(("mutant",))),
+        run=Command(argv=FrozenList("mutant")),
         checkers=FrozenList(),
     )
     known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
-            FakeLanguage(declared=FrozenList((tests, mutation))),
+            FakeLanguage(declared=FrozenList(tests, mutation)),
         ),
     })
     given = shell(
@@ -382,7 +383,7 @@ def test_static_proves_only_the_fast_checks_and_a_full_run_reuses_them(
         }),
     )
     _ = with_origin(project)
-    checks = FrozenList(
+    checks = FrozenList.of(
         Check(name=name, run=Whole(run=passing), checkers=FrozenList())
         for name in ("lint", "test", "mutation")
     )
@@ -437,9 +438,9 @@ def test_mutate_runs_the_chosen_python_part_without_scc(
         run=Whole(run=passing),
         checkers=FrozenList(),
     )
-    volume = Tool(pin="SCC", version=FrozenList(("scc", "--version")))
+    volume = Tool(pin="SCC", version=FrozenList("scc", "--version"))
     fake = FakeLanguage(
-        declared=FrozenList((FORMAT, mutation)), required=FrozenList((volume,))
+        declared=FrozenList(FORMAT, mutation), required=FrozenList(volume)
     )
     known = FrozenOrderedDict.of({
         "python": partial(loadable, fake),

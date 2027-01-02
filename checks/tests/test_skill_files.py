@@ -1,6 +1,12 @@
 from pathlib import Path, PurePosixPath
 
 import pytest
+from checks.base.values import Failed, Passed
+from checks.languages import skills
+from checks.languages.skills import skills_drifted
+from checks.plan.skills import (
+    Formatter,
+)
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
@@ -9,12 +15,6 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import replace
 from std.result import value
 
-from checks.base.values import Failed, Passed
-from checks.languages import skills
-from checks.languages.skills import skills_drifted
-from checks.plan.skills import (
-    Formatter,
-)
 from tests.skill_data import (
     BRACKETED,
     DROPPED,
@@ -184,7 +184,7 @@ def test_the_skill_lists_the_project_rules_of_an_enabled_language(
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path),
         exceptions=load(DROPPED),
-        paths=FrozenList(PurePosixPath(path) for path in rules),
+        paths=FrozenList.of(PurePosixPath(path) for path in rules),
     )
     written = wanted(found, root=project).get(PurePosixPath(SKILL_MD), "")
     assert "- own it short (`own`)\n" in written
@@ -196,7 +196,7 @@ def test_a_counted_row_over_every_path_leaves_its_rule_taught() -> None:
     exceptions = load(
         entry("**", rule="gone") + entry("**", rule="ledger") + "count = 3\n",
     )
-    assert FrozenList(skills.disabled(exceptions)) == ("gone",)
+    assert FrozenList.of(skills.disabled(exceptions)) == ("gone",)
 
 
 def test_the_skills_are_written_as_the_language_formatter_shapes_them(

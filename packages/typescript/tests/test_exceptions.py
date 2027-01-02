@@ -2,9 +2,8 @@ from typing import Final
 
 import pytest
 from checks.base.catalog import supported_kind
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES
+from std.collections import FrozenList, FrozenOrderedDict
 
 CATALOGS: Final = FrozenOrderedDict.of({"typescript": TYPESCRIPT_RULES})
 
@@ -16,7 +15,7 @@ def test_a_known_rule_is_exceptable_and_an_unknown_one_is_not() -> None:
 
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
-    FrozenList((
+    FrozenList(
         ("typescript", "flaky", ""),
         ("typescript", "unused", "unused"),
         ("typescript", "lint/typescript/no-floating-promises", "oxlint"),
@@ -31,7 +30,7 @@ def test_a_known_rule_is_exceptable_and_an_unknown_one_is_not() -> None:
         ("typescript", "purity:", ""),
         ("typescript", "schema-any", "rules"),
         ("typescript", "workflows/shellcheck", "workflows"),
-    )),
+    ),
 )
 def test_kind(language: str, rule: str, expected: str) -> None:
     found = CATALOGS.get(language)

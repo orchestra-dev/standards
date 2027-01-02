@@ -4,6 +4,11 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
+from checks.base import ast_grep
+from checks.base.items import UNNAMED
+from checks.base.schema import EMPTY_MAPPING
+from checks.base.values import Finding, Outcome
+from checks.runtime.schemas import DECODERS, known
 from standards_testkit.helpers import entry, load, ok, posix_paths
 from std.collections import (
     FrozenList,
@@ -13,12 +18,6 @@ from std.collections import (
 )
 from std.result import Err, Result
 from std.schema import Malformed
-
-from checks.base import ast_grep
-from checks.base.items import UNNAMED
-from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Finding, Outcome
-from checks.runtime.schemas import DECODERS, known
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"
@@ -92,7 +91,7 @@ def judged_result(
         ast_grep.Scanned(
             report=report,
             files=posix_paths(files),
-            rules=FrozenOrderedSet((RULE,)),
+            rules=FrozenOrderedSet(RULE),
             items=listed,
         ),
         exceptions=load(exceptions),
@@ -162,7 +161,7 @@ def test_a_match_prints_the_rules_note_as_its_fix() -> None:
 
 @pytest.mark.parametrize(
     "variables",
-    FrozenList((
+    FrozenList(
         None,
         FrozenOrderedDict.of({
             "transformed": FrozenOrderedDict.of({"NAME": "field"})
@@ -172,7 +171,7 @@ def test_a_match_prints_the_rules_note_as_its_fix() -> None:
                 "NAME": FrozenOrderedDict.of({"text": "field"}),
             }),
         }),
-    )),
+    ),
 )
 def test_unrelated_metavariables_keep_the_match(variables: object) -> None:
     note = "drop the field's `pub`"
@@ -246,7 +245,7 @@ def test_a_rule_reports_once_it_reaches_its_count_in_one_file() -> None:
         at(PurePosixPath("d.rs"), 1, 0),
         at(PurePosixPath("d.rs"), 2, 0, "other"),
     )
-    assert ast_grep.at_threshold(FrozenList(found)) == (
+    assert ast_grep.at_threshold(FrozenList.of(found)) == (
         at(PurePosixPath("a.rs"), 5, 1),
         at(PurePosixPath("a.rs"), 5, 2),
         at(PurePosixPath("b.rs"), 1, 0),
@@ -256,9 +255,9 @@ def test_a_rule_reports_once_it_reaches_its_count_in_one_file() -> None:
 
 def test_an_exception_outside_the_scanned_files_is_left_alone() -> None:
     excepted = entry("src/*.rs", rule=RULE) + entry("src/a.rs", rule="shell")
-    assert not judged(files=FrozenList(("lib/a.rs",)), exceptions=excepted)
+    assert not judged(files=FrozenList("lib/a.rs"), exceptions=excepted)
     [stale] = judged(
-        files=FrozenList(("lib/a.rs", "src/a.rs")),
+        files=FrozenList("lib/a.rs", "src/a.rs"),
         exceptions=excepted,
     )
     assert RULE in stale.message
@@ -279,14 +278,14 @@ def test_an_exception_covers_a_match_by_its_rule_id() -> None:
     excepted = entry("src/*.rs", rule=RULE)
     assert not judged(
         record(),
-        files=FrozenList(("src/a.rs",)),
+        files=FrozenList("src/a.rs"),
         exceptions=excepted,
     )
 
 
 def test_an_exception_without_a_match_is_stale() -> None:
     excepted = entry("src/*.rs", rule=RULE)
-    [stale] = judged(files=FrozenList(("src/a.rs",)), exceptions=excepted)
+    [stale] = judged(files=FrozenList("src/a.rs"), exceptions=excepted)
     assert stale.path == PurePosixPath("exceptions.toml")
 
 
@@ -304,7 +303,7 @@ def at_line(line: int) -> str:
 
 
 TWO_MATCHES: Final = (at_line(1), at_line(5))
-IN_SRC: Final = FrozenList(("src/a.rs",))
+IN_SRC: Final = FrozenList("src/a.rs")
 
 
 def test_a_counted_exception_waives_exactly_its_count() -> None:
@@ -334,7 +333,7 @@ def test_a_counted_exception_without_a_match_is_stale() -> None:
 
 @pytest.mark.parametrize(
     ("line", "field"),
-    FrozenList((
+    FrozenList(
         (without("ruleId"), "ruleId"),
         (without("file"), "file"),
         (without("message"), "message"),
@@ -345,7 +344,7 @@ def test_a_counted_exception_without_a_match_is_stale() -> None:
             "metadata",
         ),
         ("[1]", ""),
-    )),
+    ),
 )
 def test_a_malformed_record_reports_its_line_and_field(
     line: str,
@@ -399,17 +398,16 @@ def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
             ),
         }),
         reads=FrozenOrderedDict.of({
-            PurePosixPath("rules/top.yml"): FrozenList((
+            PurePosixPath("rules/top.yml"): FrozenList(
                 PurePosixPath("tests/top-test.yml"),
                 PurePosixPath("sgconfig.yml"),
                 *shared,
                 PurePosixPath("loose/rules/free.yml"),
-            )),
-            PurePosixPath("py/rules/bare.yml"): FrozenList(shared),
-            PurePosixPath("py/rules/dotted.name.yml"): FrozenList((
-                PurePosixPath("py/tests/dotted.name-test.yml"),
-                *shared,
-            )),
+            ),
+            PurePosixPath("py/rules/bare.yml"): FrozenList.of(shared),
+            PurePosixPath("py/rules/dotted.name.yml"): FrozenList(
+                PurePosixPath("py/tests/dotted.name-test.yml"), *shared
+            ),
         }),
     )
 

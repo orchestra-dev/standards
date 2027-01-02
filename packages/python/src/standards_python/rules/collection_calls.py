@@ -86,14 +86,14 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     NESTED_FROZEN_CONVERSION: CONVERSION,
     LIMIT_DUPLICATES: LIMIT,
 })
-SEQUENCES_AND_SETS: Final = FrozenOrderedSet((
-    ("std.collections", "FrozenList"),
-    ("std.collections", "FrozenOrderedSet"),
-))
+SEQUENCES_AND_SETS: Final = FrozenOrderedSet(
+    ("std.collections", "FrozenList"), ("std.collections", "FrozenOrderedSet")
+)
 FROZEN: Final = SEQUENCES_AND_SETS | FrozenOrderedSet((
-    ("std.collections", "FrozenOrderedDict"),
+    "std.collections",
+    "FrozenOrderedDict",
 ))
-CONSUMERS: Final = FROZEN | FrozenOrderedSet((
+CONSUMERS: Final = FROZEN | FrozenOrderedSet(
     ("builtins", "all"),
     ("builtins", "any"),
     ("builtins", "dict"),
@@ -105,7 +105,7 @@ CONSUMERS: Final = FROZEN | FrozenOrderedSet((
     ("builtins", "sorted"),
     ("builtins", "sum"),
     ("builtins", "tuple"),
-))
+)
 NEXT: Final = ("builtins", "next")
 SUM: Final = ("builtins", "sum")
 

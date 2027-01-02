@@ -133,12 +133,12 @@ def posix(raw: str) -> str:
 
 def resolve_part(parts: OrderedSequence[str], part: str) -> FrozenList[str]:
     if part == "." or (not part and parts):
-        return FrozenList(parts)
+        return FrozenList.of(parts)
     if part == ".." and parts and next(reversed(parts)) != "..":
-        return FrozenList(
+        return FrozenList.of(
             parts if len(parts) == 1 and not next(iter(parts)) else parts[:-1]
         )
-    return FrozenList((*parts, part))
+    return FrozenList(*parts, part)
 
 
 def normalized(raw: str) -> str:
@@ -169,13 +169,13 @@ def summarized(
 ) -> Outcome:
     summary = f"Found {len(lines)} issues" if lines else passing
     return Outcome(
-        lines=FrozenList((*lines, summary)),
+        lines=FrozenList(*lines, summary),
         status=1 if lines else 0,
     )
 
 
 def listing(lines: Iterable[str]) -> Outcome:
-    return Outcome(lines=FrozenList(line for line in lines if line))
+    return Outcome(lines=FrozenList.of(line for line in lines if line))
 
 
 def text[P](texts: OrderedMapping[P, str], *, path: P) -> str:

@@ -5,14 +5,6 @@ lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
-from standards_testkit.fixes import assert_findings_name_the_fix
-from standards_testkit.helpers import entry, excepted, ok
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-)
-
 from standards_rust.rules.core_crates import (
     BUILDS_NO_STD,
     NO_POINTER,
@@ -23,6 +15,14 @@ from standards_rust.rules.core_crates import (
     sources_of,
 )
 from standards_rust.rules.verdicts import RunCompletion
+from standards_testkit.fixes import assert_findings_name_the_fix
+from standards_testkit.helpers import entry, excepted, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+)
+
 from tests.texts import core_run, read_metadata
 
 ROOT: Final = "C:\\work"
@@ -38,16 +38,16 @@ def package(
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}\\{name}\\Cargo.toml",
-        "targets": FrozenList((
+        "targets": FrozenList(
             FrozenOrderedDict.of({
-                "kind": FrozenList((kind,)),
+                "kind": FrozenList(kind),
                 "src_path": f"{ROOT}\\{name}\\src\\lib.rs",
             }),
             FrozenOrderedDict.of({
-                "kind": FrozenList(("test",)),
+                "kind": FrozenList("test"),
                 "src_path": f"{ROOT}\\{name}\\tests\\it.rs",
             }),
-        )),
+        ),
         "metadata": FrozenOrderedDict.of({
             "standards": FrozenOrderedDict.of({"layer": layer}),
         })
@@ -59,11 +59,11 @@ def package(
 METADATA: Final = dumps(
     FrozenOrderedDict.of({
         "workspace_root": ROOT,
-        "packages": FrozenList((
+        "packages": FrozenList(
             package("core", "lib"),
             package("io", "lib", layer="shell"),
             package("app", "bin"),
-        )),
+        ),
     }),
     default=dict,
 )
@@ -91,13 +91,13 @@ def diagnostic(
                 "code": FrozenOrderedDict.of({"code": code})
                 if code is not None
                 else None,
-                "spans": FrozenList((
+                "spans": FrozenList(
                     FrozenOrderedDict.of({
                         "file_name": file,
                         "line_start": 7,
                         "is_primary": True,
-                    }),
-                ))
+                    })
+                )
                 if file is not None
                 else FrozenList(),
             }),
@@ -112,7 +112,7 @@ def core(
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
-    paths = FrozenList(map(PurePosixPath, files))
+    paths = FrozenList.of(map(PurePosixPath, files))
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
     sources = FrozenOrderedDict.of({
@@ -158,7 +158,7 @@ def checked(
 def test_the_core_sources_are_the_core_files_the_metadata_names() -> None:
     found = libraries(read_metadata(METADATA))
     paths = map(PurePosixPath, FILES)
-    assert FrozenList(sources_of(found, files=paths)) == (
+    assert FrozenList.of(sources_of(found, files=paths)) == (
         PurePosixPath(CORE_ROOT),
         PurePosixPath("core/src/a.rs"),
     )
@@ -171,7 +171,7 @@ def test_a_clean_core_passes() -> None:
     assert checked(
         finished,
         "noise",
-    ) == (Outcome(lines=FrozenList(("no_std: core",))))
+    ) == (Outcome(lines=FrozenList("no_std: core")))
     empty = dumps(
         FrozenOrderedDict.of({
             "workspace_root": ROOT,
@@ -180,7 +180,7 @@ def test_a_clean_core_passes() -> None:
         default=dict,
     )
     assert core(FrozenOrderedDict.of({"m.json": empty}), ()) == Outcome(
-        lines=FrozenList(("no libraries",)),
+        lines=FrozenList("no libraries"),
     )
 
 
@@ -291,10 +291,9 @@ def test_every_core_library_is_named() -> None:
     metadata = dumps(
         FrozenOrderedDict.of({
             "workspace_root": ROOT,
-            "packages": FrozenList((
-                package("core", "lib"),
-                package("wire", "rlib"),
-            )),
+            "packages": FrozenList(
+                package("core", "lib"), package("wire", "rlib")
+            ),
         }),
         default=dict,
     )

@@ -1,10 +1,9 @@
 import pytest
+from checks.runtime.queue_tools.program import command
 from standards_testkit.helpers import PINS, ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import replace
 from std.result import Err
-
-from checks.runtime.queue_tools.program import command
 lazy from checks.base.pins import PinName
 
 
@@ -37,7 +36,7 @@ def test_the_queue_reads_versions_and_install_templates_from_the_pins() -> None:
 
 @pytest.mark.parametrize(
     ("pin", "install"),
-    FrozenList((
+    FrozenList(
         ("SCC", "sh -c invalid"),
         ("SCC", "go install github.com/unknown/scc/v4@v{}"),
         ("SCC", "go install github.com/boyter/scc/v4@v9.9.9"),
@@ -46,7 +45,7 @@ def test_the_queue_reads_versions_and_install_templates_from_the_pins() -> None:
             "RUST",
             "rustup toolchain install {} --component missing --target --help",
         ),
-    )),
+    ),
 )
 def test_the_queue_rejects_unrecognised_install_commands(
     pin: PinName,

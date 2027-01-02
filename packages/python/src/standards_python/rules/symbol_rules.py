@@ -147,7 +147,7 @@ def schema_findings(
     if std_api.VALIDATED not in provided:
         return
     copies = (
-        FrozenOrderedSet(record_defaults.sites(tree, values=values))
+        FrozenOrderedSet.of(record_defaults.sites(tree, values=values))
         if provided >= std_api.RECORD_DEFAULTS
         else record_defaults.NONE
     )
@@ -214,7 +214,7 @@ def file_findings(
         if production
         else ()
     )
-    found = FrozenList((
+    found = FrozenList(
         *specific,
         *updated_calls(source, provided=declarations.provided),
         *runtime_inputs.findings(tree, kinds=kinds),
@@ -240,10 +240,10 @@ def file_findings(
         *collection_calls.findings(tree, kinds=kinds),
         *collection_returns.findings(tree, kinds=kinds),
         *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),
-    ))
+    )
     if not found:
         return
-    items = FrozenList(python_items(path, text=source.text))
+    items = FrozenList.of(python_items(path, text=source.text))
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
         yield replace(
@@ -275,8 +275,8 @@ def run(
     prepared = cache(partial(prepare, root=root, sources=sources, index=index))
     declarations = Declarations(
         provided=policy.provided,
-        files=FrozenOrderedSet(root / path for path in sources),
-        single_parameters=FrozenOrderedDict(
+        files=FrozenOrderedSet.of(root / path for path in sources),
+        single_parameters=FrozenOrderedDict.of_pairs(
             entry
             for path in sources
             if (source := prepared(path)) is not None
@@ -296,7 +296,7 @@ def run(
 
     def findings_at(path: PurePosixPath) -> FrozenList[Finding]:
         source = prepared(path)
-        return FrozenList((
+        return FrozenList(
             *file_findings(
                 path,
                 source=source,
@@ -305,10 +305,12 @@ def run(
                 decorators=policy.decorators,
             ),
             *boundaries.get(path, ()),
-        ))
+        )
 
     return completed(
         RULES,
-        found=FrozenOrderedDict((path, findings_at(path)) for path in sources),
+        found=FrozenOrderedDict.of_pairs(
+            (path, findings_at(path)) for path in sources
+        ),
         exceptions=for_rules(exceptions, rules=SYMBOL_RULE_IDS),
     )

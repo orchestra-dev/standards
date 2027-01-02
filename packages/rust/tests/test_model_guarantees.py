@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import AnalysisMode, analysed
 from standards_testkit import shells
 from standards_testkit.helpers import ok
 from standards_testkit.shells import real
@@ -8,7 +9,6 @@ from standards_testkit.worktrees import repository
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedSet
 
-from standards_rust.languages.resolved import AnalysisMode, analysed
 from tests.compiler import fixture_driver
 from tests.crates import crate
 
@@ -42,19 +42,19 @@ pub fn second(v: u32) -> u8 { narrow!(v) }
     )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (row.rule, row.site.line)
         for report in reports
         for row in report.findings
         if row.rule in {"const-widening", "construct-expr-cast"}
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("const-widening", 1),
         ("const-widening", 2),
         *(("construct-expr-cast", line) for line in range(3, 9)),
         ("construct-expr-cast", 11),
         ("const-widening", 12),
         ("construct-expr-cast", 15),
-    ))
+    )
 
 
 def test_model_review_distinguishes_fixed_keys_and_repeated_choices(
@@ -97,12 +97,12 @@ pub fn valid(row: Row, n: u8) -> bool {
     )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         (row.rule, row.site.line)
         for report in reports
         for row in report.findings
         if row.rule.startswith("model-")
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("model-split-choice", 8),
         ("model-parallel-sequences", 13),
         ("model-optional-cases", 14),
@@ -110,7 +110,7 @@ pub fn valid(row: Row, n: u8) -> bool {
         ("model-encoded-field", 17),
         ("model-quantity-limits", 21),
         ("model-derived-field", 25),
-    ))
+    )
 
 
 def test_cast_syntax_only_yields_at_the_proven_site(tmp_path: Path) -> None:
@@ -126,7 +126,7 @@ pub const fn inline(value: u8) -> usize { (value as usize) + 3 }
     )
     given = real(project, tools=SUBPROCESSES)
     verdict = shells.checked("rust", check="rules", given=given)
-    assert FrozenList(
+    assert FrozenList.of(
         item.line
         for item in verdict.findings
         if item.rule == "construct-expr-cast"

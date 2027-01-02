@@ -1,6 +1,13 @@
 from pathlib import Path
 from typing import Final
 
+from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
+from checks.languages.rule_cases import cased, rule_cases
+from checks.plan.declaration import (
+    Finished,
+    Invocation,
+)
+from checks.plan.verdicts import NOT_STARTED
 from standards_testkit.helpers import PINS
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
@@ -12,14 +19,6 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.result import value
-
-from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
-from checks.languages.rule_cases import cased, rule_cases
-from checks.plan.declaration import (
-    Finished,
-    Invocation,
-)
-from checks.plan.verdicts import NOT_STARTED
 
 RULES_CONFIG: Final = "ruleDirs:\n  - rules\ntestConfigs:\n  - testDir: tests\n"
 
@@ -50,15 +49,15 @@ def test_rule_cases_test_the_selected_rules_of_each_config(
     assert check.tools == ("AST_GREP",)
     assert ran(check, given=given) == Verdict(
         status=Failed(),
-        passed=FrozenOrderedSet(("a/rules/w.yml", "a/rules/x.y.yml")),
+        passed=FrozenOrderedSet("a/rules/w.yml", "a/rules/x.y.yml"),
     )
     _ = (given.logs / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
     assert value(
-        cased(given, selected=FrozenList(chosen)) > runtime.run
+        cased(given, selected=FrozenList.of(chosen)) > runtime.run
     ) == Verdict(
         status=Failed(),
-        passed=FrozenOrderedSet(chosen[:2]),
+        passed=FrozenOrderedSet.of(chosen[:2]),
     )
     pinned = f"-q --from ast-grep-cli=={PINS.AST_GREP} ast-grep test"
     tested = f"{pinned} --config {{}}/sgconfig.yml --skip-snapshot-tests"
@@ -67,12 +66,12 @@ def test_rule_cases_test_the_selected_rules_of_each_config(
         f"{tested.format('b')} --filter ^(?:z)$",
     ]
     assert value(
-        cased(given, selected=FrozenList(chosen[:2])) > runtime.run
+        cased(given, selected=FrozenList.of(chosen[:2])) > runtime.run
     ) == Verdict(status=Passed())
     unavailable = faked(printed(status=NOT_STARTED))
     missing = context(root, tools=unavailable)
     assert value(
-        cased(missing, selected=FrozenList(chosen)) > runtime.run
+        cased(missing, selected=FrozenList.of(chosen)) > runtime.run
     ) == Verdict(
         status=Skipped(
             reason=Reason(text="uvx not installed", fix="install uvx"),
@@ -117,10 +116,10 @@ def test_rule_cases_fail_each_rule_without_a_note_or_a_known_topic(
         "a/rules/quiet.yml",
     )
     assert value(
-        cased(given, selected=FrozenList(selected)) > runtime.run
+        cased(given, selected=FrozenList.of(selected)) > runtime.run
     ) == Verdict(
         status=Failed(),
-        passed=FrozenOrderedSet(("a/rules/kept.yml", "a/rules/quiet.yml")),
+        passed=FrozenOrderedSet("a/rules/kept.yml", "a/rules/quiet.yml"),
     )
     assert log(given, check="rule-cases").splitlines()[-2:] == [
         (

@@ -4,13 +4,12 @@ from checks.base.comments import Attribute
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.policies import sources_of
 from checks.rules.repository.suppressions import used_attributes
-from standards_testkit.fixes import assert_each_names_the_fix
-from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-
 from standards_rust.languages.rust import STANDARD_POLICY
 from standards_rust.rules.policy import suppressions
 from standards_rust.rules.sources import parse
+from standards_testkit.fixes import assert_each_names_the_fix
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 ALLOW: Final = (
     " silences a lint; fix: change the code so the lint passes, or, if it"
@@ -24,7 +23,7 @@ def found(
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     sources = sources_of(STANDARD_POLICY, texts=texts)
-    issues = FrozenList(
+    issues = FrozenList.of(
         suppressions(
             ExceptedSources(
                 parsed=sources,
@@ -110,7 +109,7 @@ def test_used_attributes() -> None:
         "b.py": '#[expect(clippy::c, reason = "x")]',
     })
     sources = sources_of(STANDARD_POLICY, texts=texts)
-    assert FrozenList(
+    assert FrozenList.of(
         used_attributes(sources),
     ) == (("a.rs", "clippy::a"), ("a.rs", "clippy::b"))
 

@@ -47,8 +47,8 @@ GUIDE: Final = Guided(
     topic=Topic.FUNCTIONS,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({METRIC_EXPORT: GUIDE})
-APPEND_MODES: Final = FrozenOrderedSet(("a", "at", "ab", "a+", "a+t", "a+b"))
-BATCH: Final = FrozenList[str](("resourceMetrics", "scopeMetrics", "metrics"))
+APPEND_MODES: Final = FrozenOrderedSet("a", "at", "ab", "a+", "a+t", "a+b")
+BATCH: Final = FrozenList[str]("resourceMetrics", "scopeMetrics", "metrics")
 
 
 def frozen(node: expr, *, values: LocalValues) -> bool:
@@ -62,7 +62,7 @@ def frozen(node: expr, *, values: LocalValues) -> bool:
 def fields(node: expr, *, values: LocalValues) -> OrderedMapping[str, expr]:
     match values.origin(node):
         case Dict() as table:
-            return FrozenOrderedDict(
+            return FrozenOrderedDict.of_pairs(
                 (key.value, item)
                 for key, item in dictionary_items(table)
                 if isinstance(key, Constant) and isinstance(key.value, str)
@@ -109,7 +109,7 @@ def supported(
             if group is None or not (members := values.sequence(group)):
                 return False
             return all(
-                supported(item, values=values, levels=FrozenList(rest))
+                supported(item, values=values, levels=FrozenList.of(rest))
                 for item in members
             )
         case _:
@@ -238,7 +238,7 @@ def findings(tree: Module, *, values: LocalValues) -> Iterator[Finding]:
         for node in walk(tree)
     ):
         return
-    repeated = FrozenOrderedSet(
+    repeated = FrozenOrderedSet.of(
         item
         for loop in walk(tree)
         if isinstance(loop, (While, For, AsyncFor))

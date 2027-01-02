@@ -31,19 +31,16 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TESTS,
     ),
 })
-FLAKY_RUNS: Final = FrozenOrderedSet(("flakyFailure", "flakyError"))
+FLAKY_RUNS: Final = FrozenOrderedSet("flakyFailure", "flakyError")
 TEST_OUTCOMES: Final = FrozenOrderedDict.of({
     "failure": "nextest:failure",
     "error": "nextest:error",
-    **FrozenOrderedDict((run, "nextest:flaky") for run in FLAKY_RUNS),
+    **FrozenOrderedDict.of_pairs((run, "nextest:flaky") for run in FLAKY_RUNS),
 })
-UNFINISHED: Final = FrozenOrderedSet[str](("failure", "error", "skipped"))
-RETRIES: Final = FrozenOrderedSet[str]((
-    "flakyFailure",
-    "flakyError",
-    "rerunFailure",
-    "rerunError",
-))
+UNFINISHED: Final = FrozenOrderedSet[str]("failure", "error", "skipped")
+RETRIES: Final = FrozenOrderedSet[str](
+    "flakyFailure", "flakyError", "rerunFailure", "rerunError"
+)
 MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     "CaughtMutant": "killed",
     "Timeout": "uncovered",
@@ -79,7 +76,7 @@ def no_retry_needed(
     suites = report.suites
     if any(suite.status != "listed" for suite in suites.values()):
         return False
-    matched = FrozenOrderedSet(
+    matched = FrozenOrderedSet.of(
         (binary, test)
         for binary, suite in suites.items()
         for test, details in suite.testcases.items()
@@ -138,13 +135,13 @@ def case_finding(binary: str, *, case: XmlElement, ended: Ended) -> Finding:
 
 
 def nextest_run(report: XmlElement) -> NextestRun:
-    outcomes = FrozenList(
+    outcomes = FrozenList.of(
         (binary, case, ended)
         for binary, case in junit_cases(report)
         if (ended := first_outcome(case)) is not None
     )
     return NextestRun(
-        findings=FrozenList(
+        findings=FrozenList.of(
             case_finding(binary, case=case, ended=ended)
             for binary, case, ended in outcomes
         ),
@@ -171,30 +168,30 @@ def flaky_run(
         else Ok((glob, listing.value))
         for glob, listing in listings.items()
     )
-    cases = FrozenList(junit_cases(report))
-    finished = FrozenOrderedSet(
+    cases = FrozenList.of(junit_cases(report))
+    finished = FrozenOrderedSet.of(
         (binary, case.attribute("name"))
         for binary, case in cases
         if not ran_with(case, tags=UNFINISHED)
     )
-    retried = FrozenOrderedSet(
+    retried = FrozenOrderedSet.of(
         (binary, case.attribute("name"))
         for binary, case in cases
         if ran_with(case, tags=RETRIES)
     )
-    stale = FrozenOrderedSet(
+    stale = FrozenOrderedSet.of(
         glob
         for glob, listing in listed
         if no_retry_needed(listing, finished=finished, retried=retried)
     )
     issues = stale_exceptions(
-        FrozenList(
+        FrozenList.of(
             entry
             for entry in exceptions.entries
             if entry.rule == FLAKY and str(entry.path) in stale
         ),
     )
-    lines = FrozenList(map(issue_line, issues))
+    lines = FrozenList.of(map(issue_line, issues))
     return summarized(lines)
 
 
@@ -255,14 +252,14 @@ def mutation_trials(
     *,
     report: MutationReport,
 ) -> FrozenList[tuple[Mutant, Summary]] | None:
-    trials = FrozenList[tuple[Mutant, Summary]](
+    trials = FrozenList[tuple[Mutant, Summary]].of(
         (trial.mutant, trial.summary)
         for trial in report.outcomes
         if trial.mutant is not None
     )
-    planned = FrozenOrderedSet(discovered)
-    completed = FrozenOrderedSet(item for item, _ in trials)
-    baselines = FrozenList(
+    planned = FrozenOrderedSet.of(discovered)
+    completed = FrozenOrderedSet.of(item for item, _ in trials)
+    baselines = FrozenList.of(
         trial.summary for trial in report.outcomes if trial.mutant is None
     )
     if (
@@ -279,12 +276,12 @@ def mutation_trials(
 def package_scores(
     trials: OrderedSequence[tuple[Mutant, str]],
 ) -> Iterator[tuple[str, Tally]]:
-    packages = FrozenOrderedSet(item.package for item, _ in trials)
+    packages = FrozenOrderedSet.of(item.package for item, _ in trials)
     return (
         (
             package,
             fate_tally(
-                FrozenList(
+                FrozenList.of(
                     fate
                     for item, summary in trials
                     if item.package == package
@@ -299,16 +296,16 @@ def package_scores(
 def function_survivors(
     trials: Iterable[tuple[Mutant, Summary]],
 ) -> Iterator[tuple[str, int]]:
-    named = FrozenList(
+    named = FrozenList.of(
         (f"{item.file}::{item.function}", summary)
         for item, summary in trials
         if item.function
     )
-    timed_out = FrozenOrderedSet(
+    timed_out = FrozenOrderedSet.of(
         name for name, summary in named if summary == "Timeout"
     )
     completed = (
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             name
             for name, summary in named
             if summary in {"CaughtMutant", "MissedMutant"}
@@ -332,14 +329,14 @@ def mutation_run(ran: MutantsRun) -> Steps[Outcome, Malformed]:
     trials = mutation_trials(mutants, report=report)
     if trials is None:
         return summarized(
-            FrozenList((
-                "cargo-mutants did not report a complete mutation run; fix: review the tool log",
-            )),
+            FrozenList(
+                "cargo-mutants did not report a complete mutation run; fix: review the tool log"
+            ),
         )
     return Outcome(
-        survivors=FrozenOrderedDict(function_survivors(trials)),
+        survivors=FrozenOrderedDict.of_pairs(function_survivors(trials)),
         status=int(any(summary == "Timeout" for _, summary in trials)),
-        lines=FrozenList((
+        lines=FrozenList(
             *(
                 f"{package}: {tally.text()}"
                 for package, tally in package_scores(trials)
@@ -349,5 +346,5 @@ def mutation_run(ran: MutantsRun) -> Steps[Outcome, Malformed]:
                 for item, summary in trials
                 if summary == "MissedMutant"
             ),
-        )),
+        ),
     )

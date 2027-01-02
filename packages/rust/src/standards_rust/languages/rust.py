@@ -221,17 +221,11 @@ PROJECT_ROOT: Final = PurePosixPath()
 NO_FINDINGS: Final = FrozenList[Finding]()
 CORE_TARGET: Final = "wasm32v1-none"
 UNINSTALLED: Final = "may not be installed"
-TOOLCHAINS: Final = FrozenList(("rust-toolchain", "rust-toolchain.toml"))
+TOOLCHAINS: Final = FrozenList("rust-toolchain", "rust-toolchain.toml")
 RUST_PIN: Final = "RUST"
 RUST_TOOLCHAIN: Final = Tool(
     pin=RUST_PIN,
-    version=FrozenList((
-        "rustup",
-        "which",
-        "--toolchain",
-        "{}",
-        "rust-analyzer",
-    )),
+    version=FrozenList("rustup", "which", "--toolchain", "{}", "rust-analyzer"),
 )
 INDEX: Final = "index.scip"
 INDEX_SETTINGS: Final = '{"cfg": {"setTest": false}}\n'
@@ -246,24 +240,24 @@ RULES_CORE_CONFIG: Final = CONFIG / "rules-core/sgconfig.yml"
 def cargo(pin: PinName, *, command: str) -> Tool:
     return Tool(
         pin=pin,
-        version=FrozenList(("cargo", command, "--version")),
+        version=FrozenList("cargo", command, "--version"),
     )
 
 
 def rust_tools(project: Path) -> FrozenList[Tool]:
     owned = any((project / name).exists() for name in TOOLCHAINS)
-    return FrozenList((
+    return FrozenList(
         *(() if owned else (RUST_TOOLCHAIN,)),
         cargo("NEXTEST", command="nextest"),
         Tool(
             pin="SCCACHE",
             availability=Availability.IF_INSTALLED,
-            version=FrozenList(("sccache", "--version")),
+            version=FrozenList("sccache", "--version"),
         ),
         cargo("CARGO_MUTANTS", command="mutants"),
         cargo("CARGO_MACHETE", command="machete"),
         metrics.SCC,
-    ))
+    )
 
 
 def tools(
@@ -308,8 +302,8 @@ def installed(context: Context, *programs: str) -> Verdict | None:
 
 def cargo_of(context: Context) -> FrozenList[str]:
     if existing(context, names=TOOLCHAINS):
-        return FrozenList(("cargo",))
-    return FrozenList(("cargo", f"+{context.pins.RUST}"))
+        return FrozenList("cargo")
+    return FrozenList("cargo", f"+{context.pins.RUST}")
 
 
 def toolchain(context: Context) -> str:
@@ -332,10 +326,10 @@ def environment(
         )
         is None
     ):
-        return FrozenOrderedDict(extra.items())
+        return FrozenOrderedDict.of_pairs(extra.items())
     scratch = sccache_scratch(context)
     if not (yield from sccache_ready(context, scratch=scratch)):
-        return FrozenOrderedDict(extra.items())
+        return FrozenOrderedDict.of_pairs(extra.items())
     return FrozenOrderedDict.of({
         **scratch,
         "RUSTC_WRAPPER": "sccache",
@@ -433,7 +427,7 @@ def rustfmt(context: Context, *, flags: Iterable[str] = ()) -> Command:
         )
     )
     return Command(
-        argv=FrozenList((*cargo_of(context), "fmt", *flags, *options)),
+        argv=FrozenList(*cargo_of(context), "fmt", *flags, *options),
     )
 
 
@@ -460,7 +454,7 @@ def standard_unless(
 ) -> FrozenList[str]:
     if existing(context, names=names):
         return FrozenList()
-    return FrozenList(((CONFIG / name).as_posix(),))
+    return FrozenList((CONFIG / name).as_posix())
 
 
 def lint_standards(context: Context) -> Iterator[str]:
@@ -503,7 +497,7 @@ def lints(
     advice = match_advice(
         effective or NO_LINTS, standard=standard.lints or NO_LINTS
     )
-    return FrozenList((*BANS, *advice))
+    return FrozenList(*BANS, *advice)
 
 
 def text_at(path: Path) -> Result[str | None, Malformed]:
@@ -597,7 +591,7 @@ def credited(
         records=cargo_known(built),
         findings=analysis_findings(checked),
         tests=junit_report(context, check=check),
-        undocumented=FrozenList(undocumented),
+        undocumented=FrozenList.of(undocumented),
     )
     found = passed(
         check,
@@ -625,8 +619,8 @@ def lint_unrun(
             return
         case _:
             pass
-    diagnosed = FrozenOrderedSet(finding.path for finding in findings)
-    unverified = FrozenOrderedSet(
+    diagnosed = FrozenOrderedSet.of(finding.path for finding in findings)
+    unverified = FrozenOrderedSet.of(
         package for package in packages if package.name not in verified
     )
     yield from (
@@ -666,7 +660,7 @@ def lint_outcome(
     if any(report.status == NOT_STARTED for report in reports):
         return NO_CARGO
     root = PurePosixPath(context.project)
-    messages = FrozenList(
+    messages = FrozenList.of(
         message
         for report in reports
         for message in compiler_messages(report.records)
@@ -678,8 +672,8 @@ def lint_outcome(
         clippy_reached(report, scope=ClippyScope.LINT, metadata=metadata)
         for report in reports
     )
-    verified = FrozenOrderedSet(name for group in reached for name in group)
-    reasons = FrozenOrderedSet(
+    verified = FrozenOrderedSet.of(name for group in reached for name in group)
+    reasons = FrozenOrderedSet.of(
         reason
         for report in reports
         if (reason := report.failure(log)) is not None
@@ -687,11 +681,13 @@ def lint_outcome(
     failed = any(report.status for report in reports)
     return Verdict(
         status=Failed(reason=next(iter(reasons), None)) if failed else Passed(),
-        findings=FrozenList(findings),
-        passed=FrozenOrderedSet(name for name in selected if name in verified)
+        findings=FrozenList.of(findings),
+        passed=FrozenOrderedSet.of(
+            name for name in selected if name in verified
+        )
         if failed
         else FrozenOrderedSet(),
-        unrun=FrozenOrderedDict(
+        unrun=FrozenOrderedDict.of_pairs(
             lint_unrun(
                 context, packages=packages, verified=verified, findings=findings
             )
@@ -749,11 +745,11 @@ def clippy_metadata(
     return metadata_from(
         MetadataPayload(
             workspace_root=metadata.get("workspace_root"),
-            packages=FrozenList(
+            packages=FrozenList.of(
                 PackagePayload(
                     name=member.get("name"),
                     manifest_path=PurePosixPath(member.get("manifest_path")),
-                    dependencies=FrozenList(
+                    dependencies=FrozenList.of(
                         CargoDependency(path=path)
                         for dependency in member.get("dependencies")
                         if (path := dependency.get("path")) is not None
@@ -792,7 +788,7 @@ def clippy_invocation(
     flags = (
         (yield from lints(context, member=member))
         if scope is ClippyScope.LINT
-        else FrozenList(("--cap-lints", "warn"))
+        else FrozenList("--cap-lints", "warn")
     )
     return ClippyInvocation(config=folder, flags=flags)
 
@@ -808,15 +804,15 @@ def clippy_batches(
         default = yield from clippy_invocation(
             context, scope=scope, member=PurePosixPath()
         )
-        return FrozenList((ClippyBatch(invocation=default),))
+        return FrozenList(ClippyBatch(invocation=default))
     invocations = yield from collected(
         named_invocation(context, scope=scope, package=package)
         for package in packages
     )
-    return FrozenList(
+    return FrozenList.of(
         ClippyBatch(
             invocation=invocation,
-            packages=FrozenList(name for name, _ in members),
+            packages=FrozenList.of(name for name, _ in members),
         )
         for invocation, members in (
             invocations ^ grouped(by=batch_invocation)
@@ -932,7 +928,7 @@ def run_clippy(
     packages = (
         ("--workspace",)
         if report.selection is ClippySelection.WORKSPACE
-        else FrozenList(
+        else FrozenList.of(
             word for name in batch.packages for word in ("-p", name)
         )
     )
@@ -990,7 +986,7 @@ def clippy_reached(
     built = built_packages(
         report.records, packages=packages, root=metadata.root
     )
-    selected = FrozenList(name for name in report.packages if name in built)
+    selected = FrozenList.of(name for name in report.packages if name in built)
     if report.status == 0 and not findings:
         return selected
     if report.completion is RunCompletion.INCOMPLETE:
@@ -1001,11 +997,11 @@ def clippy_reached(
         evidence=Evidence(
             built=report.text,
             records=cargo_known(report.text),
-            findings=FrozenList(findings),
+            findings=FrozenList.of(findings),
         ),
     )
     return (
-        FrozenList(name for name in selected if name not in failed)
+        FrozenList.of(name for name in selected if name not in failed)
         if failed is not None
         else FrozenList()
     )
@@ -1073,7 +1069,7 @@ def cored(
 ) -> std.effect.Steps[Verdict, Never]:
     match (
         yield from cored_outcome(
-            context, libraries=FrozenOrderedSet(libraries), selected=selected
+            context, libraries=FrozenOrderedSet.of(libraries), selected=selected
         ).merged()
     ):
         case Malformed() as error:
@@ -1092,7 +1088,7 @@ def cored_outcome(
     metadata = yield from clippy_metadata(context)
     if metadata is None:
         return NO_CARGO
-    packages = FrozenList(
+    packages = FrozenList.of(
         package for package in workspace(metadata) if package.name in libraries
     )
     reports = yield from clippy_reports(
@@ -1125,7 +1121,7 @@ def cored_outcome(
     verified = yield from core_reached(
         reports, metadata=metadata, findings=checked.findings
     )
-    unrun = FrozenOrderedDict(
+    unrun = FrozenOrderedDict.of_pairs(
         lint_unrun(
             context,
             packages=packages,
@@ -1140,7 +1136,7 @@ def cored_outcome(
             return replace(
                 checked,
                 status=Failed(),
-                passed=FrozenOrderedSet(
+                passed=FrozenOrderedSet.of(
                     name for name in selected if name in verified
                 ),
                 unrun=unrun,
@@ -1160,7 +1156,7 @@ def core_reached(
         )
         for report in reports
     )
-    return FrozenOrderedSet(name for group in reached for name in group)
+    return FrozenOrderedSet.of(name for group in reached for name in group)
 
 
 @do
@@ -1206,7 +1202,7 @@ def api_of(
     metadata = yield from metadata_of(context)
     documents = api.documents(metadata, packages=built)
     found = yield from readable_texts(root, paths=documents)
-    sources = FrozenList(found.get(document) for document in documents)
+    sources = FrozenList.of(found.get(document) for document in documents)
     exceptions = yield from exceptions_at(root)
     records = staged(partial(api.wanted, sources))
     outcome = yield from api.run(
@@ -1264,7 +1260,9 @@ def apis(
     )
     if NOT_STARTED in statuses.values():
         return NO_CARGO
-    built = FrozenList(name for name, status in statuses.items() if not status)
+    built = FrozenList.of(
+        name for name, status in statuses.items() if not status
+    )
     completed = (
         RunCompletion.COMPLETE
         if len(built) == len(libraries)
@@ -1283,7 +1281,7 @@ def apis(
         check="api",
         judge=partial(api_of, context, built=built, completed=completed),
     )
-    undocumented = FrozenList(unfinished(statuses))
+    undocumented = FrozenList.of(unfinished(statuses))
     if not undocumented:
         match checked.status:
             case Passed():
@@ -1321,7 +1319,7 @@ def listed_flaky(
     globs: Iterable[str],
 ) -> std.effect.Steps[Verdict, Never]:
     junit = context.logs / f"{check}.junit.xml"
-    reports = FrozenList(
+    reports = FrozenList.of(
         (glob, context.logs / f"flaky-{index}.json")
         for index, glob in enumerate(globs)
     )
@@ -1365,12 +1363,12 @@ def flaked(
     reports: Iterable[tuple[str, Path]],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    paths = FrozenList(reports)
+    paths = FrozenList.of(reports)
     sources = yield from readable_texts(
         root,
         paths=(path for _, path in paths),
     )
-    listings = FrozenOrderedDict(
+    listings = FrozenOrderedDict.of_pairs(
         (glob, decode_nextest_list(sources.get(path) or ""))
         for glob, path in paths
     )
@@ -1431,7 +1429,7 @@ def nextested(
         case loaded:
             excepted = loaded.value
     flaky = excepted.paths(FLAKY)
-    globs = FrozenOrderedSet(map(str, flaky))
+    globs = FrozenOrderedSet.of(map(str, flaky))
     config = nextest_settings(context, junit=junit, exceptions=excepted)
     status = yield from appended(
         context,
@@ -1493,7 +1491,7 @@ def doctested(context: Context) -> std.effect.Steps[Verdict, Never]:
 
 @catching(OSError)
 def listed_children(folder: Path) -> FrozenList[Path]:
-    return FrozenList(folder.iterdir())
+    return FrozenList.of(folder.iterdir())
 
 
 def children_of(folder: Path) -> FrozenList[Path]:
@@ -1694,7 +1692,7 @@ def public_documents(
         for library in libraries
     )
     documents = yield from std.effect.collected(tasks, at_once=1)
-    return FrozenOrderedDict(documents)
+    return FrozenOrderedDict.of_pairs(documents)
 
 
 def scip_index(
@@ -1718,19 +1716,21 @@ def public_of(
         paths = api.documents(metadata, packages=(name,))
         return next(iter(paths), None)
 
-    documents = FrozenOrderedDict((name, document_for(name)) for name in built)
+    documents = FrozenOrderedDict.of_pairs(
+        (name, document_for(name)) for name in built
+    )
     found = yield from readable_texts(
         root,
         paths=(document for document in documents.values() if document),
     )
-    sources = FrozenOrderedDict[str, str | None](
+    sources = FrozenOrderedDict[str, str | None].of_pairs(
         (name, found.get(document) if document else None)
         for name, document in documents.items()
     )
-    documents_text = FrozenList(sources.values())
+    documents_text = FrozenList.of(sources.values())
     records = staged(partial(public_wanted, documents_text))
     index = yield from scip_index(context)
-    publics = FrozenOrderedDict(
+    publics = FrozenOrderedDict.of_pairs(
         (name, read_public(source, records=records))
         for name, source in sources.items()
     )
@@ -1778,7 +1778,7 @@ def unused_public_items(context: Context) -> std.effect.Steps[Verdict, Never]:
     )
     if stopped is not None:
         return stopped
-    built = FrozenList(name for name, code in statuses.items() if not code)
+    built = FrozenList.of(name for name, code in statuses.items() if not code)
     checked = ruled(
         context,
         check=UNUSED_PUBLIC,
@@ -1810,7 +1810,7 @@ RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict.of({
     "core": Rule(
         judge=cored,
         units=CORE,
-        shipped=FrozenList((CLIPPY_STANDARD,)),
+        shipped=FrozenList(CLIPPY_STANDARD),
     ),
     "api": Rule(judge=apis, units=API),
 })
@@ -1836,7 +1836,7 @@ def rule_check(
         run=action,
         checkers=checkers_of(row.judge),
         units=row.units,
-        shipped=FrozenList(
+        shipped=FrozenList.of(
             (standards / path).as_posix() for path in row.shipped
         ),
     )
@@ -1854,7 +1854,7 @@ def core_scan(
             libraries = core_crates.libraries(metadata.value)
             return scanning.Scan(
                 config=RULES_CORE_CONFIG,
-                files=FrozenOrderedSet(
+                files=FrozenOrderedSet.of(
                     core_crates.core_files(libraries, files=files)
                 ),
                 item_matching=scanning.ItemMatching.UNNAMED,
@@ -1862,19 +1862,19 @@ def core_scan(
 
 
 def rule_scans(context: Context) -> FrozenList[scanning.Scan] | Verdict:
-    files = FrozenOrderedSet(written_in(context, language="rust"))
+    files = FrozenOrderedSet.of(written_in(context, language="rust"))
     match core_scan(context, files=files):
         case Verdict() as verdict:
             return verdict
         case core:
-            return FrozenList((
+            return FrozenList(
                 scanning.Scan(
                     config=RULES_CONFIG,
                     files=files,
                     item_matching=scanning.ItemMatching.NAMED,
                 ),
                 core,
-            ))
+            )
 
 
 def keyed_rules(check: Check, *, context: Context) -> Check:
@@ -1882,7 +1882,7 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
         return replace(
             check,
             shipped=check.shipped
-            + FrozenList(
+            + FrozenList.of(
                 (HOME / "rules" / name).as_posix()
                 for name in (
                     "drift.py",
@@ -1899,7 +1899,7 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
     keyed = replace(
         check,
         shipped=check.shipped
-        + FrozenList(
+        + FrozenList.of(
             path.as_posix()
             for path in (
                 shared / "base/ast_grep.py",
@@ -1946,7 +1946,7 @@ def cargo_configs(context: Context) -> Iterator[str]:
 
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
-    configured_cargo = FrozenList(cargo_configs(context))
+    configured_cargo = FrozenList.of(cargo_configs(context))
     policy = partial(
         defer(policies.policed),
         standard=STANDARD_POLICY,
@@ -1963,7 +1963,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 context,
                 policy=policy,
                 scan=scan,
-                rule_config=FrozenList((nearest(MANIFEST.as_posix()),)),
+                rule_config=FrozenList(nearest(MANIFEST.as_posix())),
                 shipped=policies.shipped_standards(
                     STANDARD_POLICY.configuration,
                     standards=context.standards,
@@ -1991,7 +1991,7 @@ def checks(context: Context) -> FrozenList[Check]:
             units=LINT,
             options=CheckOptions(toolchain=Toolchain.PINNED),
             launches=Launches.PINNED,
-            shipped=FrozenList(lint_standards(context)),
+            shipped=FrozenList.of(lint_standards(context)),
         ),
         *(
             rule_check(
@@ -2007,7 +2007,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=partial(nextested, check="test"),
             checkers=checkers_of(nextested),
             units=CRATES,
-            tools=FrozenList(("NEXTEST",)),
+            tools=FrozenList("NEXTEST"),
             options=CheckOptions(
                 jobs=JobAllocation.SHARED, toolchain=Toolchain.PINNED
             ),
@@ -2032,7 +2032,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=mutated,
             checkers=checkers_of(mutated),
             units=CRATES,
-            tools=FrozenList(("CARGO_MUTANTS",)),
+            tools=FrozenList("CARGO_MUTANTS"),
             shipped=standard_unless(
                 context,
                 names=(".cargo/mutants.toml",),
@@ -2047,7 +2047,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name="unused-dependencies",
             run=Whole(run=unused_dependencies),
             checkers=checkers_of(unused_dependencies),
-            tools=FrozenList(("CARGO_MACHETE",)),
+            tools=FrozenList("CARGO_MACHETE"),
         ),
         Check(
             name=UNUSED_PUBLIC,
@@ -2058,7 +2058,7 @@ def checks(context: Context) -> FrozenList[Check]:
         metrics.duplication(context, formats="rust"),
         metrics.volume("rs"),
     )
-    cargo_checks = FrozenOrderedSet((
+    cargo_checks = FrozenOrderedSet(
         "format",
         "lint",
         "rules",
@@ -2068,11 +2068,11 @@ def checks(context: Context) -> FrozenList[Check]:
         "mutation",
         "unused-dependencies",
         UNUSED_PUBLIC,
-    ))
+    )
     add_configs = partial(
         cargo_check, names=cargo_checks, configured=configured_cargo
     )
-    return FrozenList(map(add_configs, declared))
+    return FrozenList.of(map(add_configs, declared))
 
 
 def cargo_check(
@@ -2082,7 +2082,7 @@ def cargo_check(
     configured: OrderedSequence[str],
 ) -> Check:
     return (
-        replace(check, shipped=FrozenList((*check.shipped, *configured)))
+        replace(check, shipped=FrozenList(*check.shipped, *configured))
         if check.name in names
         else check
     )
@@ -2133,14 +2133,14 @@ def exploration(
         PROPTEST_SEED: str(randbits(64))
     })
     return Command(
-        argv=FrozenList((
+        argv=FrozenList(
             *cargo_of(context),
             "test",
             "--workspace",
             "--locked",
             "--",
             *targets,
-        )),
+        ),
         env=(yield from environment(context, extra=profile)),
         cwd=context.project.as_posix(),
     )

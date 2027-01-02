@@ -84,8 +84,8 @@ def summary(
     return Summary(
         jobs=context.jobs,
         reports=len(reports),
-        rules=FrozenList(selected),
-        findings=FrozenList(
+        rules=FrozenList.of(selected),
+        findings=FrozenList.of(
             relative(row, root=root) for row in rows if row.rule in selected
         ),
     )

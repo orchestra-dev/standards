@@ -21,6 +21,9 @@ from checks.runtime import schemas
 from checks.runtime.adapters import completed
 from checks.runtime.git import headed
 from checks.runtime.process import SUBPROCESSES
+from standards_python.languages import python
+from standards_python.rules import banned
+from standards_python.rules.catalog import FAILURE_OVERLAP, PYTHON_CODE
 from standards_testkit import shells
 from standards_testkit.cases import ran
 from standards_testkit.helpers import (
@@ -45,9 +48,6 @@ lazy from checks.plan.declaration import Context, Invocation
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import python
-from standards_python.rules import banned
-from standards_python.rules.catalog import FAILURE_OVERLAP, PYTHON_CODE
 from tests.cases import CASES, EXAMPLE, PYPROJECT, SCANS
 
 type Project = OrderedMapping[str, str]
@@ -60,7 +60,7 @@ pure = ["std.collections", "std.record", "std.schema"]
 
 
 def files(project: Project) -> OrderedSequence[PurePosixPath]:
-    return FrozenList(
+    return FrozenList.of(
         path for path in posix_paths(project) if PYTHON_CODE.holds(path)
     )
 
@@ -69,7 +69,7 @@ def among(
     project: Project,
     paths: OrderedSequence[PurePosixPath],
 ) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, text)
         for path in paths
         if (text := project.get(path.as_posix())) is not None
@@ -138,7 +138,7 @@ def policed(_: Case, project: Project) -> Outcome:
         standards=STANDARDS.as_posix(),
         files=posix_paths(project),
     )
-    found = FrozenOrderedDict(
+    found = FrozenOrderedDict.of_pairs(
         (path.as_posix(), text)
         for path in policy.paths(asked, exceptions=excepted(project))
         if (text := shared_text(project, path)) is not None
@@ -153,13 +153,13 @@ def policed(_: Case, project: Project) -> Outcome:
 
 
 def executable(_: Case, project: Project) -> Outcome:
-    index = FrozenList(
+    index = FrozenList.of(
         File(path=PurePosixPath(path), blob="100644 blob") for path in project
     )
     shebangs = headed(
         (PurePosixPath(path), text.encode()) for path, text in project.items()
     )
-    scripts = FrozenOrderedSet(shebangs)
+    scripts = FrozenOrderedSet.of(shebangs)
     modes = Modes(
         index=index,
         scripts=scripts,
@@ -173,20 +173,20 @@ def executable(_: Case, project: Project) -> Outcome:
 def covered(_: Case, project: Project) -> Outcome:
     declared = project.get(CHECKS_TOML.as_posix())
     return declared_coverage(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (path, language)
             for path in posix_paths(project)
             if (language := language_of(path, languages=LANGUAGES))
         ),
         declared=declared,
         excepted=excepted(project),
-        languages=FrozenList(LANGUAGES),
+        languages=FrozenList.of(LANGUAGES),
     )
 
 
 def budgeted(_: Case, project: Project) -> Outcome:
     return markdown.budgeted(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text) for path, text in project.items()
         ),
         prefix=PurePosixPath(),
@@ -198,7 +198,7 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
     report = recorded.text
-    steps = FrozenOrderedDict(
+    steps = FrozenOrderedDict.of_pairs(
         (path, text)
         for path in matching(posix_paths(project), globs=STEP_FILES)
         if (text := project.get(path.as_posix())) is not None
@@ -218,14 +218,14 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     )
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]((
+JUDGES: Final = FrozenOrderedDict[str, Judge](
     ("exceptions", policed),
     ("markdown", budgeted),
     ("mode", executable),
     ("parts", covered),
     ("rules", scanned),
     ("workflows", actionlinted),
-))
+)
 
 
 def checker(invocation: Invocation) -> Effect[Finished]:
@@ -265,7 +265,7 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
 @pytest.mark.parametrize(
     "case",
     CASES,
-    ids=FrozenList(case.record or case.name for case in CASES),
+    ids=FrozenList.of(case.record or case.name for case in CASES),
 )
 def test_the_rule_finds_what_the_case_expects(
     case: Case,

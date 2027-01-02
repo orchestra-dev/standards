@@ -2,10 +2,6 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.schema import Wanted, decoded
 from checks.rules.repository import run_steps
 from checks.rules.repository.run_steps import (
@@ -14,18 +10,22 @@ from checks.rules.repository.run_steps import (
     WorkflowJob,
     WorkflowStep,
 )
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict
+
 from tests.texts import known, workflows_run
 
 PATH: Final = PurePosixPath(".github/workflows/ci.yml")
 
 
 def from_yaml(source: str) -> Workflow:
-    records = known(FrozenList((Wanted(schema=STEP_FILE, text=source),)))
+    records = known(FrozenList(Wanted(schema=STEP_FILE, text=source)))
     return ok(decoded(records, schema=STEP_FILE, source=source))
 
 
 def findings(path: PurePosixPath, *, file: Workflow) -> FrozenList[str]:
-    return FrozenList(run_steps.findings(path, file=file))
+    return FrozenList.of(run_steps.findings(path, file=file))
 
 
 def named(line: str, end: str) -> str:
@@ -39,7 +39,7 @@ def faults(script: str, shell: str | None = None) -> str:
         PATH,
         file=Workflow(
             jobs=FrozenOrderedDict.of({
-                "build": WorkflowJob(steps=FrozenList((step,)))
+                "build": WorkflowJob(steps=FrozenList(step))
             }),
         ),
     )
@@ -54,7 +54,7 @@ def faults(script: str, shell: str | None = None) -> str:
 
 @pytest.mark.parametrize(
     "script",
-    FrozenList((
+    FrozenList(
         "cargo build --release",
         "npm ci --prefix a\nnpm ci --prefix b\n",
         'uv run --project "$ROOT/checks" \\\n  python -I -m checks run "${PART}"\n',
@@ -66,7 +66,7 @@ def faults(script: str, shell: str | None = None) -> str:
         "make \\\n  for",
         "echo '$(date) ${NAME#prefix}'",
         "",
-    )),
+    ),
 )
 def test_plain_commands_pass(script: str) -> None:
     assert not faults(script)
@@ -75,7 +75,7 @@ def test_plain_commands_pass(script: str) -> None:
 
 @pytest.mark.parametrize(
     ("script", "named"),
-    FrozenList((
+    FrozenList(
         ("go env GOPATH | sed s/a/b/", "`|`"),
         ("make a && make b", "`&&`"),
         ("make a || true", "`||`"),
@@ -105,7 +105,7 @@ def test_plain_commands_pass(script: str) -> None:
         ("node -e 1 -p 2", "inline `node -e` code"),
         ("pyth\\\non -c 1", "inline `python -c` code"),
         ("echo 'unclosed", "an unclosed quote"),
-    )),
+    ),
 )
 def test_shell_logic_and_inline_code_fail(script: str, named: str) -> None:
     assert faults(script) == named
@@ -117,7 +117,7 @@ def test_a_fault_is_named_once_a_step() -> None:
 
 @pytest.mark.parametrize(
     "shell",
-    FrozenList(("python", "pwsh", "sh", "bash -e {0}")),
+    FrozenList("python", "pwsh", "sh", "bash -e {0}"),
 )
 def test_a_step_runs_under_bash_alone(shell: str) -> None:
     assert faults("make", shell) == f"`shell: {shell}`"
@@ -141,7 +141,7 @@ runs:
     - run: a | b
       shell: bash
 """)
-    assert FrozenList(
+    assert FrozenList.of(
         named(line, " [")
         for line in findings(PurePosixPath("action.yml"), file=file)
     ) == (
@@ -155,7 +155,7 @@ def test_a_job_or_action_without_steps_checks_only_its_defaults() -> None:
     file = from_yaml(
         "jobs:\n  build:\n    defaults:\n      run:\n        shell: python\n"
     )
-    assert FrozenList(
+    assert FrozenList.of(
         named(line, " [")
         for line in findings(PurePosixPath("a.yml"), file=file)
     ) == ("a.yml: the defaults of job `build` uses `shell: python`",)
@@ -170,7 +170,7 @@ def test_a_composite_action_without_steps_keeps_its_runner() -> None:
 
 
 def test_only_a_composite_action_runs_its_steps() -> None:
-    steps = FrozenList((WorkflowStep(run="a | b"),))
+    steps = FrozenList(WorkflowStep(run="a | b"))
     path = PurePosixPath("action.yml")
     assert not findings(path, file=Workflow(steps=steps))
     assert not findings(path, file=Workflow(using="node24", steps=steps))

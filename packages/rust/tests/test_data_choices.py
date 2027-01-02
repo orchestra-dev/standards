@@ -40,7 +40,7 @@ pub fn resume(at: Position) -> Pace {
     check_review(
         tmp_path,
         rule="model-explicit-mapping",
-        lines=FrozenList((12, 13, 25)),
+        lines=FrozenList(12, 13, 25),
     )
 
 
@@ -131,7 +131,7 @@ fn execute(access: Access) {
     check_review(
         tmp_path,
         rule="model-shared-payload",
-        lines=FrozenList((12, 27, 75)),
+        lines=FrozenList(12, 27, 75),
     )
 
 
@@ -180,4 +180,4 @@ pub fn unrelated(pair: &Pair, key: u8) {
 }
 """,
     )
-    check_review(tmp_path, rule="model-keyed-record", lines=FrozenList((6, 17)))
+    check_review(tmp_path, rule="model-keyed-record", lines=FrozenList(6, 17))

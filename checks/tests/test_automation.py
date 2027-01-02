@@ -3,15 +3,6 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from standards_testkit.helpers import PINS, entry
-from standards_testkit.shells import context, faked, log
-from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import repository, tracked, write
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-)
-
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.languages.automation import workflow
 from checks.plan.declaration import (
@@ -20,6 +11,14 @@ from checks.plan.declaration import (
     Invocation,
 )
 from checks.plan.verdicts import NOT_STARTED
+from standards_testkit.helpers import PINS, entry
+from standards_testkit.shells import context, faked, log
+from standards_testkit.verdicts import ran
+from standards_testkit.worktrees import repository, tracked, write
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+)
 
 WORKFLOW: Final = ".github/workflows/ci.yml"
 
@@ -127,7 +126,7 @@ def test_workflows_passes_a_finding_the_project_excepts(uvx: Path) -> None:
 
 @pytest.mark.parametrize(
     ("status", "errors"),
-    FrozenList(((1, ""), (2, ""), (2, UNQUOTED))),
+    FrozenList((1, ""), (2, ""), (2, UNQUOTED)),
 )
 def test_workflows_fails_when_actionlint_fails_without_findings(
     uvx: Path,

@@ -1,12 +1,13 @@
+import standards_rust.rules
 from checks.runtime import schemas
+from standards_rust.languages.payloads import DECODERS
 from standards_testkit.declarations import declared_schema_names
 from std.collections import FrozenOrderedSet
-
-import standards_rust.rules
-from standards_rust.languages.payloads import DECODERS
 
 
 def test_the_language_adds_every_schema_its_rules_declare() -> None:
     declared = declared_schema_names(standards_rust.rules)
-    added = FrozenOrderedSet(DECODERS) - FrozenOrderedSet(schemas.DECODERS)
+    added = FrozenOrderedSet.of(DECODERS) - FrozenOrderedSet.of(
+        schemas.DECODERS
+    )
     assert sorted(declared) == sorted(added)

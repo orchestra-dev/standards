@@ -32,4 +32,4 @@ def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
 
 def main() -> int:
     _, *given = sys.argv
-    return launched(FrozenList(given), stdin=sys.stdin, cwd=Path.cwd())
+    return launched(FrozenList.of(given), stdin=sys.stdin, cwd=Path.cwd())

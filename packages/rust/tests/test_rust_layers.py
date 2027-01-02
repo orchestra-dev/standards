@@ -3,6 +3,7 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 from checks.base.values import Outcome
+from standards_rust.rules.layering import UNLISTED, Layers
 from standards_testkit.fixes import assert_lines_name_the_fix
 from std.collections import (
     FrozenList,
@@ -10,7 +11,6 @@ from std.collections import (
     OrderedMapping,
 )
 
-from standards_rust.rules.layering import UNLISTED, Layers
 from tests.texts import layered, layers_run
 
 CORELESS: Final = (
@@ -29,12 +29,12 @@ def package(
         "name": name,
         "id": f"path+file:///C:/work/{name}#0.1.0",
         "manifest_path": f"C:\\work\\{name}\\Cargo.toml",
-        "targets": FrozenList((
+        "targets": FrozenList(
             FrozenOrderedDict.of({
-                "kind": FrozenList(kinds),
+                "kind": FrozenList.of(kinds),
                 "src_path": f"C:\\work\\{name}\\src\\lib.rs",
-            }),
-        )),
+            })
+        ),
         "metadata": FrozenOrderedDict.of({
             "standards": FrozenOrderedDict.of({"layer": layer}),
         })
@@ -67,7 +67,7 @@ def test_undeclared_libraries_are_core() -> None:
         package("macros", ("proc-macro",)),
         package("app", ("bin",)),
         package("cli", ("lib", "bin"), layer="shell"),
-    ) == Outcome(lines=FrozenList(("core", "pure")))
+    ) == Outcome(lines=FrozenList("core", "pure"))
 
 
 def test_core_libraries_report_invalid_layers() -> None:
@@ -77,11 +77,11 @@ def test_core_libraries_report_invalid_layers() -> None:
         package("c", ("lib",), layer=["shell"]),
         package("d", ("lib",)),
     ) == Outcome(
-        lines=FrozenList((
+        lines=FrozenList(
             'a/Cargo.toml: package.metadata.standards.layer is "Shell"; fix: set package.metadata.standards.layer to "core" or "shell"',
             'b/Cargo.toml: package.metadata.standards.layer is 1; fix: set package.metadata.standards.layer to "core" or "shell"',
             'c/Cargo.toml: package.metadata.standards.layer is ["shell"]; fix: set package.metadata.standards.layer to "core" or "shell"',
-        )),
+        ),
         status=1,
     )
 
@@ -91,16 +91,15 @@ def test_core_libraries_need_a_library_when_there_are_binaries() -> None:
         package("app", ("bin",)),
         package("cli", ("bin",), layer="core"),
     ) == Outcome(
-        lines=FrozenList((
-            f"app/Cargo.toml: {CORELESS}",
-            f"cli/Cargo.toml: {CORELESS}",
-        )),
+        lines=FrozenList(
+            f"app/Cargo.toml: {CORELESS}", f"cli/Cargo.toml: {CORELESS}"
+        ),
         status=1,
     )
     assert core_libraries(
         package("app", ("bin",)),
         package("io", ("lib",), layer="shell"),
-    ) == Outcome(lines=FrozenList((f"app/Cargo.toml: {CORELESS}",)), status=1)
+    ) == Outcome(lines=FrozenList(f"app/Cargo.toml: {CORELESS}"), status=1)
     assert core_libraries(package("app", ("bin",), layer="shell")) == Outcome()
     assert (
         core_libraries(package("app", ("lib", "bin"), layer="shell"))
@@ -109,13 +108,13 @@ def test_core_libraries_need_a_library_when_there_are_binaries() -> None:
     assert core_libraries(
         package("app", ("bin",)),
         package("core", ("lib",)),
-    ) == Outcome(lines=FrozenList(("core",)))
+    ) == Outcome(lines=FrozenList("core"))
 
 
 def test_layers_name_the_core_libraries() -> None:
     library = package("core", ("lib",), "core")
     found = layered(metadata(library))
-    assert found == Layers(libraries=FrozenList(("core",)))
+    assert found == Layers(libraries=FrozenList("core"))
     assert found.problem is None
 
 

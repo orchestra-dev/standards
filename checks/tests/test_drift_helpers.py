@@ -1,8 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.exceptions import EXCEPTION_DOCUMENT, Issue
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
@@ -15,6 +13,7 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
+from std.collections import FrozenList, FrozenOrderedDict
 
 PROJECT: Final = PurePosixPath("p.toml")
 FIX: Final = ", or, if it can't apply, a `drift:{}` exception with its reason"
@@ -29,7 +28,7 @@ def drifted(path: PurePosixPath, rule: str, problem: str, fix: str) -> Issue:
 
 
 def test_extra_names_each_item_the_standard_lacks() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         extra(PROJECT, key="select", project=("A", "B"), standard=("A",)),
     ) == (
         drifted(
@@ -42,8 +41,8 @@ def test_extra_names_each_item_the_standard_lacks() -> None:
 
 
 def test_hidden_settings_names_each_set_key_that_hides_code() -> None:
-    settings = (("exclude", FrozenList(("x",))), ("ignore", FrozenList()))
-    assert FrozenList(
+    settings = (("exclude", FrozenList("x")), ("ignore", FrozenList()))
+    assert FrozenList.of(
         hidden_settings(PROJECT, prefix="lint", settings=settings),
     ) == (
         drifted(
@@ -63,7 +62,7 @@ def test_intensity_names_each_setting_below_the_standard() -> None:
         standard=FrozenOrderedDict.of({"ci": 100, "dev": 10}),
         project=FrozenOrderedDict.of({"ci": 99, "dev": 10}),
     )
-    assert FrozenList(found) == (
+    assert FrozenList.of(found) == (
         drifted(
             PROJECT,
             "profile.ci",
@@ -80,7 +79,7 @@ def test_ceilings_name_each_limit_above_the_standard() -> None:
         standard=FrozenOrderedDict.of({"max-a": 20, "max-b": 5, "max-c": 3}),
         project=FrozenOrderedDict.of({"max-a": 21, "max-b": 5}),
     )
-    assert FrozenList(found) == (
+    assert FrozenList.of(found) == (
         drifted(
             PROJECT,
             "lint.max-a",
@@ -91,7 +90,7 @@ def test_ceilings_name_each_limit_above_the_standard() -> None:
 
 
 def test_missing_names_each_item_the_project_lacks() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         missing(PROJECT, key="select", standard=("A", "B"), project=("B",)),
     ) == (
         drifted(PROJECT, "select:A", "select lacks `A`", "add `A` to select"),

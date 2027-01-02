@@ -6,15 +6,14 @@ import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from librarian.shell.python_symbols import symbol_kinds
-from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from librarian.core.symbol_kinds import SymbolKinds
-
 from standards_python.rules.catalog import RETURN_THE_STREAM
 from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
 from standards_python.rules.symbol_rules import run
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 PREFIX: Final = (
     "from collections.abc import Iterable, Iterator\n"
@@ -25,7 +24,7 @@ PREFIX: Final = (
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
+    FrozenList(
         (
             (
                 "def names(rows) -> FrozenList[str]:\n"
@@ -247,7 +246,7 @@ PREFIX: Final = (
             ),
             "",
         ),
-    )),
+    ),
 )
 def test_collection_return_contract(
     tmp_path: Path,
@@ -263,7 +262,7 @@ def test_collection_return_contract(
         exceptions=load(None),
         index=indexed,
     )
-    found = FrozenList(
+    found = FrozenList.of(
         item.message
         for item in outcome.findings
         if item.rule == RETURN_THE_STREAM
@@ -298,7 +297,7 @@ def test_an_accumulator_report_replaces_only_its_overlapping_loop(
         "                found.append(row.name)\n"
         "    return FrozenList(found)\n"
     )
-    hits = FrozenList(
+    hits = FrozenList.of(
         Match(
             path=PurePosixPath(path),
             line=line,
@@ -314,4 +313,4 @@ def test_an_accumulator_report_replaces_only_its_overlapping_loop(
         sources=FrozenOrderedDict.of({PurePosixPath(path): text}),
         index=indexed,
     )
-    assert FrozenList(item.line for item in retained) == (13,)
+    assert FrozenList.of(item.line for item in retained) == (13,)

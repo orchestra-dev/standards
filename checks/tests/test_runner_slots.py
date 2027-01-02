@@ -1,13 +1,6 @@
 from io import StringIO
 from pathlib import Path
 
-from librarian.shell.execution import Output, Workers
-from standards_testkit.fakes import Spy
-from standards_testkit.runner import run_fake
-from std.collections import FrozenList, FrozenOrderedDict
-from std.effect import settled
-from std.result import Ok
-
 from checks.base.values import Passed, Verdict
 from checks.plan.declaration import (
     Check,
@@ -16,6 +9,12 @@ from checks.plan.declaration import (
     JobAllocation,
     Whole,
 )
+from librarian.shell.execution import Output, Workers
+from standards_testkit.fakes import Spy
+from standards_testkit.runner import run_fake
+from std.collections import FrozenList, FrozenOrderedDict
+from std.effect import settled
+from std.result import Ok
 lazy from checks.plan.declaration import Context
 
 
@@ -54,7 +53,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
     lines = StringIO()
     statuses = pool.run(
         FrozenOrderedDict.of({"part": occupied}),
-        stages=FrozenList(("full",)),
+        stages=FrozenList("full"),
         output=Output(write=lines.write, tell=lines.write),
     )
     assert not any(statuses.values())

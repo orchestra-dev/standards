@@ -1,16 +1,15 @@
 from pathlib import Path
 
+from checks.languages.metrics import duplication, volume
+from checks.plan.declaration import (
+    Command,
+)
 from standards_testkit.helpers import PINS, STANDARDS
 from standards_testkit.shells import context
 from standards_testkit.worktrees import repository
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-)
-
-from checks.languages.metrics import duplication, volume
-from checks.plan.declaration import (
-    Command,
 )
 
 
@@ -21,7 +20,7 @@ def test_duplication_runs_over_the_whole_project(tmp_path: Path) -> None:
     whole = duplication(given, formats="python")
     assert (whole.name, whole.tools) == ("duplication", ("JSCPD",))
     assert whole.run == Command(
-        argv=FrozenList((
+        argv=FrozenList(
             "npx",
             "-y",
             f"jscpd@{pin}",
@@ -31,7 +30,7 @@ def test_duplication_runs_over_the_whole_project(tmp_path: Path) -> None:
             "python",
             "--silent",
             ".",
-        )),
+        ),
     )
 
 
@@ -40,7 +39,7 @@ def test_volume_counts_the_sources() -> None:
     assert check.name == "volume"
     assert check.tools == ("SCC",)
     assert check.run == Command(
-        argv=FrozenList((
+        argv=FrozenList(
             "scc",
             "--exclude-dir",
             ".git,mutants,mutants.out,mutants.out.old,.stryker-tmp",
@@ -48,6 +47,6 @@ def test_volume_counts_the_sources() -> None:
             "py,pyw",
             "--no-cocomo",
             ".",
-        )),
+        ),
         env=FrozenOrderedDict(),
     )

@@ -9,7 +9,9 @@ from tests.record.program import COMMAND, actionlint, ruff
 
 def test_each_python_recording_names_the_pinned_tool_versions() -> None:
     versions = PINS
-    assert FrozenList(stale(RECORDED, versions=versions, command=COMMAND)) == ()
+    assert (
+        FrozenList.of(stale(RECORDED, versions=versions, command=COMMAND)) == ()
+    )
 
 
 def example(name: str) -> Recorded:

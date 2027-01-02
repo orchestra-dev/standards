@@ -2,6 +2,7 @@ from typing import Final
 
 import pytest
 from standards_testkit.helpers import PINS
+from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -9,9 +10,7 @@ from std.collections import (
 )
 lazy from checks.base.pins import PinName
 
-from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
-
-PINNED: Final = FrozenOrderedDict(
+PINNED: Final = FrozenOrderedDict.of_pairs(
     (package, PINS.version(name)) for package, name in LOCKED.items()
 )
 
@@ -21,13 +20,13 @@ def lock_at(
     resolved: OrderedMapping[str, str],
 ) -> Lock:
     return Lock(
-        declared=FrozenOrderedDict(declared.items()),
-        resolved=FrozenOrderedDict(resolved.items()),
+        declared=FrozenOrderedDict.of_pairs(declared.items()),
+        resolved=FrozenOrderedDict.of_pairs(resolved.items()),
     )
 
 
 def without(package: str) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, pin) for name, pin in PINNED.items() if name != package
     )
 
@@ -36,7 +35,7 @@ def test_a_lock_of_every_tool_at_its_pin_matches() -> None:
     assert lock_mismatch(lock_at(PINNED, PINNED), pins=PINS) is None
 
 
-LOCKED_TOOLS: Final = FrozenList(LOCKED.items())
+LOCKED_TOOLS: Final = FrozenList.of(LOCKED.items())
 
 
 @pytest.mark.parametrize(("package", "name"), LOCKED_TOOLS)

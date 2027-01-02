@@ -51,13 +51,11 @@ GUIDE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({COPIED_RECORD_DEFAULTS: GUIDE})
 NONE: Final = FrozenOrderedSet[expr]()
 TABLE: Final = "std.collections.FrozenOrderedDict"
-UNSET: Final = FrozenOrderedSet(("dataclasses.MISSING", "std.record.MISSING"))
-LISTED: Final = FrozenOrderedSet(("dataclasses.fields", "std.record.fields"))
-COLLECTIONS: Final = FrozenOrderedSet((
-    "std.collections.FrozenList",
-    "std.collections.FrozenOrderedSet",
-    TABLE,
-))
+UNSET: Final = FrozenOrderedSet("dataclasses.MISSING", "std.record.MISSING")
+LISTED: Final = FrozenOrderedSet("dataclasses.fields", "std.record.fields")
+COLLECTIONS: Final = FrozenOrderedSet(
+    "std.collections.FrozenList", "std.collections.FrozenOrderedSet", TABLE
+)
 
 
 def constant(node: expr, *, owner: SymbolFact, kinds: SymbolKinds) -> bool:
@@ -91,7 +89,7 @@ def defaults(owner: SymbolFact, *, kinds: SymbolKinds) -> Iterator[str]:
     record = record_variants.definition(owner, kinds=kinds)
     if record is None:
         return
-    fields = FrozenOrderedDict(assignments(record))
+    fields = FrozenOrderedDict.of_pairs(assignments(record))
     if all(
         constant(value, owner=owner, kinds=kinds) for value in fields.values()
     ):
@@ -182,7 +180,7 @@ def extracted(node: expr, *, values: LocalValues) -> expr:
 
 def copied(node: expr, *, owner: SymbolFact, values: LocalValues) -> bool:
     kinds = values.kinds
-    fields = FrozenOrderedSet(defaults(owner, kinds=kinds))
+    fields = FrozenOrderedSet.of(defaults(owner, kinds=kinds))
     match extracted(node, values=values):
         case _ if not fields:
             return False

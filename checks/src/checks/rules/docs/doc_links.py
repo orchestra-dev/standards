@@ -50,7 +50,7 @@ class Scope:
     parts: FrozenList[PurePosixPath]
 
     def owns(self, path: PurePosixPath) -> bool:
-        holders = FrozenList(
+        holders = FrozenList.of(
             part for part in self.parts if path.is_relative_to(part)
         )
         return not holders or max(holders, key=depth) == self.prefix
@@ -60,7 +60,7 @@ class Scope:
 
     @property
     def sources(self) -> FrozenList[PurePosixPath]:
-        return FrozenList(filter(self.reads, self.files))
+        return FrozenList.of(filter(self.reads, self.files))
 
     def reads(self, path: PurePosixPath) -> bool:
         return is_markdown(path) and self.contains(path) and not generated(path)
@@ -90,8 +90,8 @@ def scope_of(
 ) -> Scope:
     return Scope(
         prefix=prefix,
-        files=FrozenOrderedSet(files),
-        parts=FrozenList(parts),
+        files=FrozenOrderedSet.of(files),
+        parts=FrozenList.of(parts),
     )
 
 
@@ -100,7 +100,7 @@ def is_markdown(path: PurePosixPath) -> bool:
 
 
 SOURCE_BREAK: Final = "source_break"
-SLUG_PUNCTUATION: Final = FrozenOrderedSet(" _-")
+SLUG_PUNCTUATION: Final = FrozenOrderedSet.of(" _-")
 
 
 def source_breaks(rule: RuleFuncInlineType) -> RuleFuncInlineType:
@@ -111,7 +111,7 @@ def source_breaks(rule: RuleFuncInlineType) -> RuleFuncInlineType:
         if matched and silent is not True:
             represented = sum(map(line_breaks, state.tokens[previous:]))
             skipped = state.src.count("\n", start, state.pos) - represented
-            breaks = FrozenList(
+            breaks = FrozenList.of(
                 Token(SOURCE_BREAK, "", 0, level=state.level)
                 for _ in range(skipped)
             )
@@ -135,7 +135,7 @@ def markdown() -> MarkdownIt:
 
 
 def parse(source: str) -> FrozenList[Token]:
-    return FrozenList(markdown().parse(source))
+    return FrozenList.of(markdown().parse(source))
 
 
 def tokens_at(
@@ -178,7 +178,7 @@ def targets(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         link.target
         for _, link in scope.links(sources)
         if heading_target(link, files=scope.files)
@@ -211,7 +211,7 @@ def free_anchor(used: OrderedSet[str], *, base: str, suffix: int = 0) -> str:
 
 
 def add_anchor(used: OrderedSet[str], base: str) -> FrozenOrderedSet[str]:
-    return used | FrozenOrderedSet((free_anchor(used, base=base),))
+    return used | FrozenOrderedSet(free_anchor(used, base=base))
 
 
 def anchors(source: str) -> FrozenOrderedSet[str]:
@@ -354,7 +354,7 @@ def run(scope: Scope, *, texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
 def with_folders(
     files: OrderedSet[PurePosixPath],
 ) -> FrozenOrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(files) | FrozenOrderedSet(
+    return FrozenOrderedSet.of(files) | FrozenOrderedSet.of(
         parent for file in files for parent in file.parents
     )
 
@@ -362,7 +362,7 @@ def with_folders(
 def named(
     files: OrderedSet[PurePosixPath],
 ) -> OrderedMapping[str, PurePosixPath]:
-    return FrozenOrderedDict((file.name, file) for file in files)
+    return FrozenOrderedDict.of_pairs((file.name, file) for file in files)
 
 
 class TargetLookup(Enum):
@@ -386,13 +386,13 @@ def reached(
     tokens = parse(text)
     paths = with_folders(files)
     names = named(files)
-    links = FrozenList(
+    links = FrozenList.of(
         link
         for destination in destinations(tokens)
         if (link := relative_link(source, destination=destination)) is not None
         and link.target in paths
     )
-    return FrozenOrderedSet((
+    return FrozenOrderedSet(
         *(
             Target(
                 path=link.target,
@@ -415,7 +415,7 @@ def reached(
             )
             is not None
         ),
-    ))
+    )
 
 
 def findings(
@@ -423,13 +423,13 @@ def findings(
     *,
     texts: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[str]:
-    links = FrozenList(scope.links(texts))
+    links = FrozenList.of(scope.links(texts))
     paths = with_folders(scope.files)
-    headings = FrozenOrderedDict(
+    headings = FrozenOrderedDict.of_pairs(
         (target, anchors(text(texts, path=target)))
         for target in targets(scope, sources=texts)
     )
-    return FrozenList(
+    return FrozenList.of(
         issue
         for source, link in links
         if (
@@ -440,4 +440,4 @@ def findings(
                 headings=headings,
             )
         )
-    ) + FrozenList(span_findings(scope, texts=texts, paths=paths))
+    ) + FrozenList.of(span_findings(scope, texts=texts, paths=paths))

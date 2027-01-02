@@ -28,7 +28,7 @@ def schema_names(text: str) -> Iterator[str]:
 
 def modules_of(package: ModuleType) -> Iterator[Path]:
     return iter(
-        FrozenList(
+        FrozenList.of(
             path
             for folder in package.__path__
             for path in sorted(Path(folder).glob("*.py"))
@@ -38,7 +38,7 @@ def modules_of(package: ModuleType) -> Iterator[Path]:
 
 def package_schema_names(package: ModuleType) -> Iterator[str]:
     return iter(
-        FrozenList(
+        FrozenList.of(
             name
             for path in modules_of(package)
             for name in schema_names(path.read_text(encoding="utf-8"))
@@ -47,5 +47,5 @@ def package_schema_names(package: ModuleType) -> Iterator[str]:
 
 
 def declared_schema_names(*packages: ModuleType) -> Iterator[str]:
-    groups = FrozenList(map(package_schema_names, packages))
+    groups = FrozenList.of(map(package_schema_names, packages))
     return chain.from_iterable(groups)

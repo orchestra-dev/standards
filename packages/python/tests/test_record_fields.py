@@ -6,6 +6,8 @@ lazy from pathlib import Path
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
+from standards_python.languages.python import symbol_rules_judged
+from standards_python.rules.record_fields import findings
 from standards_testkit.shells import context
 from std.collections import (
     FrozenList,
@@ -14,9 +16,6 @@ from std.collections import (
     OrderedSet,
 )
 from std.result import Ok
-
-from standards_python.languages.python import symbol_rules_judged
-from standards_python.rules.record_fields import findings
 
 IMPORTS: Final = """\
 from queue import Queue
@@ -49,7 +48,7 @@ def diagnoses(
 
 @pytest.mark.parametrize(
     ("annotation", "invalid"),
-    FrozenList((
+    FrozenList(
         ("SimpleNamespace", "SimpleNamespace"),
         ("object", "object"),
         ("Any", "Any"),
@@ -62,7 +61,7 @@ def diagnoses(
         ("Ok[list[int], str]", "list[int]"),
         ('"Later"', "Later"),
         ("Later", "Later"),
-    )),
+    ),
 )
 def test_record_fields_identify_the_first_non_value_type(
     tmp_path: Path,
@@ -119,7 +118,7 @@ class Entry[T]:
     legacy: Legacy
     count: Count
 """
-    assert FrozenList(diagnoses(tmp_path, text)) == ()
+    assert FrozenList.of(diagnoses(tmp_path, text)) == ()
 
 
 def test_resolving_imported_records_and_recursive_aliases(
@@ -184,7 +183,7 @@ class Reason(Exception):
     value: object
 """
     custom, error = diagnoses(
-        tmp_path, text, decorators=FrozenOrderedSet(("model.freeze",))
+        tmp_path, text, decorators=FrozenOrderedSet("model.freeze")
     )
     assert "Custom.value` holds `FrozenList`" in custom
     assert "Reason.value` holds `object`" in error
@@ -232,11 +231,11 @@ class Row:
 
 @pytest.mark.parametrize(
     ("manifest", "reported"),
-    FrozenList((
-        ("", FrozenList(("record-field-value-type",))),
-        ('[project]\nname = "std"\n', FrozenList(("record-field-value-type",))),
+    FrozenList(
+        ("", FrozenList("record-field-value-type")),
+        ('[project]\nname = "std"\n', FrozenList("record-field-value-type")),
         ('[tool.standards]\nrole = "runtime"\n', FrozenList[str]()),
-    )),
+    ),
 )
 def test_only_the_runtime_role_may_hold_any_type_in_a_record(
     tmp_path: Path,
@@ -254,7 +253,7 @@ class Row:
     )
     assert isinstance(result, Ok)
     found = result.value.findings
-    assert FrozenList(finding.rule for finding in found) == reported
+    assert FrozenList.of(finding.rule for finding in found) == reported
 
 
 def test_inherited_fields_are_checked_at_each_record_declaration(

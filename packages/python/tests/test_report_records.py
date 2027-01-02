@@ -5,13 +5,12 @@ lazy from pathlib import Path
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
+from standards_python.languages.python import symbol_rules_judged
+from standards_python.rules.report_records import findings
 from standards_testkit.helpers import entry, ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import tracked_project, write
 from std.collections import FrozenList, FrozenOrderedDict
-
-from standards_python.languages.python import symbol_rules_judged
-from standards_python.rules.report_records import findings
 lazy from standards_python.rules.source import Finding
 
 ALIASES: Final = """\
@@ -43,19 +42,19 @@ def case_of(payload: Payload) -> Case:
 def judged(root: Path, text: str) -> FrozenList[Finding]:
     tree = parse(text)
     kinds = symbol_kinds(tree, file=root / "report.py", root=root)
-    return FrozenList(findings(tree, kinds=kinds))
+    return FrozenList.of(findings(tree, kinds=kinds))
 
 
 @pytest.mark.parametrize(
     "decorators",
-    FrozenList((
+    FrozenList(
         "@config(options)\n@row",
         "@row\n@config(ConfigDict(alias_generator=camel))",
         "@config(strict=True)\n@row(unknown='ignore')",
         "@row()\n@config(options)\n@config(strict=True)",
         "import std.record as records\nimport pydantic as pd\n@pd.with_config(options)\n@records.record",
         "from pydantic.config import with_config\n@row\n@with_config(options)",
-    )),
+    ),
 )
 def test_pydantic_can_replace_the_record_policy_in_either_order(
     tmp_path: Path,
@@ -110,7 +109,7 @@ def test_only_the_report_projection_gets_the_partial_record_guidance(
 
 @pytest.mark.parametrize(
     "operation",
-    FrozenList((
+    FrozenList(
         "return payload",
         "return payload.items()",
         "return Case(full_name=payload.get('fullName').strip(), status=payload.get('status'))",
@@ -122,7 +121,7 @@ def test_only_the_report_projection_gets_the_partial_record_guidance(
         "return Case(**payload)",
         "return Case(full_name=payload.get('fullName'), status=payload.get('status')) if 'status' in payload else None",
         "publish(payload)\n    return Case(full_name=payload.get('fullName'), status=payload.get('status'))",
-    )),
+    ),
 )
 def test_conversions_dynamic_keys_and_mapping_consumers_keep_the_payload(
     tmp_path: Path,
@@ -148,10 +147,10 @@ def test_closed_schemas_and_ordinary_classes_are_not_partial_records(
 
 @pytest.mark.parametrize(
     "report",
-    FrozenList((
+    FrozenList(
         TYPES.replace("extra_items=", "total=False, extra_items="),
         TYPES.replace("status: str", "status: OptionalKey[str]", 1),
-    )),
+    ),
 )
 def test_omissible_keys_keep_their_missing_value_semantics(
     tmp_path: Path,
@@ -163,7 +162,7 @@ def test_omissible_keys_keep_their_missing_value_semantics(
 
 @pytest.mark.parametrize(
     "args",
-    FrozenList(("payload: Payload, /", "*, payload: Payload")),
+    FrozenList("payload: Payload, /", "*, payload: Payload"),
 )
 def test_parameter_kind_and_key_order_do_not_change_a_projection(
     tmp_path: Path,
@@ -189,7 +188,7 @@ def test_projection_resolves_imported_shapes_and_owns_its_exception(
 ) -> None:
     reader = "from reports import Payload, Case\n" + READ
     rule = "decode-report-record"
-    files = FrozenList(map(PurePosixPath, ("reports.py", "reader.py")))
+    files = FrozenList.of(map(PurePosixPath, ("reports.py", "reader.py")))
     root = tracked_project(
         tmp_path,
         files=FrozenOrderedDict.of({
@@ -201,7 +200,7 @@ def test_projection_resolves_imported_shapes_and_owns_its_exception(
     )
     given = context(root)
     result = ok(symbol_rules_judged(given, files=files))
-    assert FrozenList(
+    assert FrozenList.of(
         (str(f.path), f.line) for f in result.findings if f.rule == rule
     ) == (("reader.py", 3),)
     waiver = entry("reader.py", rule=rule) + 'names = ["case_of"]\n'

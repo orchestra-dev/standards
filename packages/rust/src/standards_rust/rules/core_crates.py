@@ -82,7 +82,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 
 
 def libraries(metadata: CargoMetadata) -> OrderedSequence[Library]:
-    return FrozenList(
+    return FrozenList.of(
         library
         for package in core_packages(metadata.packages)
         for library in library_of(package, root=metadata.root)
@@ -109,13 +109,15 @@ def code_lines(source: str) -> Iterator[str]:
 
 
 def std_findings(path: PurePosixPath, *, source: str) -> Iterator[Finding]:
-    code = FrozenList(
+    code = FrozenList.of(
         (number, line)
         for number, line in enumerate(code_lines(source), start=1)
         if line
     )
     for index, (number, line) in enumerate(code):
-        before = FrozenList(previous for _, previous in code[index - 1 : index])
+        before = FrozenList.of(
+            previous for _, previous in code[index - 1 : index]
+        )
         if (
             STD.search(line)
             and not line.startswith(TEST_ONLY)
@@ -228,8 +230,8 @@ def diagnostic_findings(
     if ran.diagnostics is None:
         return FrozenList()
     records = yield from cargo_records(ran.diagnostics, records=ran.records)
-    sources = FrozenList(library.source for library in found)
-    return FrozenList(
+    sources = FrozenList.of(library.source for library in found)
+    return FrozenList.of(
         finding
         for message in records
         if isinstance(message, CompilerMessage)
@@ -248,8 +250,8 @@ def sources_of(
     *,
     files: Iterable[PurePosixPath],
 ) -> FrozenOrderedSet[PurePosixPath]:
-    roots = FrozenList(library.root for library in found)
-    return FrozenOrderedSet((*roots, *core_files(found, files=files)))
+    roots = FrozenList.of(library.root for library in found)
+    return FrozenOrderedSet(*roots, *core_files(found, files=files))
 
 
 @final
@@ -272,11 +274,10 @@ def run(
 ) -> Steps[Outcome, Malformed]:
     root = ran.metadata.root
     diagnosed = yield from diagnostic_findings(ran, found=found, root=root)
-    findings = FrozenList((
-        *source_findings(found, files=files, texts=sources),
-        *diagnosed,
-    ))
-    pointers = FrozenList(
+    findings = FrozenList(
+        *source_findings(found, files=files, texts=sources), *diagnosed
+    )
+    pointers = FrozenList.of(
         checks.base.stale.Finding(
             path=finding.path,
             rule=BOX,
@@ -291,12 +292,12 @@ def run(
         and ran.diagnostics is not None
         else FrozenList()
     )
-    names = " ".join(FrozenOrderedSet(library.name for library in found))
+    names = " ".join(FrozenOrderedSet.of(library.name for library in found))
     return reported(
-        FrozenList(
+        FrozenList.of(
             finding.reported("core")
             for finding in sorted(
-                FrozenOrderedSet(findings),
+                FrozenOrderedSet.of(findings),
                 key=Finding.sort_key,
             )
             if not exceptions.covers(

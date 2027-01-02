@@ -46,10 +46,7 @@ CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
 RUFF: Final = nearest(PYPROJECT, "tool", "ruff")
 RUFF_FILES: Final = (".ruff.toml", "ruff.toml")
 RUFF_CONFIGS: Final = config_names(*RUFF_FILES, PYPROJECT)
-RUFF_SETTINGS: Final = FrozenList((
-    RUFF,
-    *(nearest(name) for name in RUFF_FILES),
-))
+RUFF_SETTINGS: Final = FrozenList(RUFF, *(nearest(name) for name in RUFF_FILES))
 RUFF_ROOT: Final = Listing(directory=ROOT)
 
 FORMAT: Final = Units(
@@ -57,60 +54,55 @@ FORMAT: Final = Units(
     config=RUFF_SETTINGS,
     tool="ruff format",
     configs=RUFF_CONFIGS,
-    scans=FrozenList((RUFF_ROOT,)),
+    scans=FrozenList(RUFF_ROOT),
 )
 LINT: Final = Units(
-    config=FrozenList((
-        *RUFF_SETTINGS,
-        *POLICY,
-        LOCK,
-        PURE,
-        INTERFACES,
-        CONTRACTS,
-    )),
+    config=FrozenList(
+        *RUFF_SETTINGS, *POLICY, LOCK, PURE, INTERFACES, CONTRACTS
+    ),
     tool="ruff check",
     configs=RUFF_CONFIGS,
-    scans=FrozenList((RUFF_ROOT, Beside(name=Segment("__init__.py")))),
+    scans=FrozenList(RUFF_ROOT, Beside(name=Segment("__init__.py"))),
 )
 TYPES: Final = Units(
     grain=PerFile(reach=Interface()),
-    config=FrozenList((nearest(PYPROJECT, "tool", "basedpyright"), LOCK)),
+    config=FrozenList(nearest(PYPROJECT, "tool", "basedpyright"), LOCK),
     tool="basedpyright",
     configs=config_names(PYPROJECT),
 )
 UNUSED: Final = Units(
-    config=FrozenList((
+    config=FrozenList(
         nearest(PYPROJECT, "tool", "vulture"),
         nearest(PYPROJECT, "project", "entry-points"),
         nearest(PYPROJECT, "tool", "standards", "interfaces"),
         nearest(EXCEPTIONS.as_posix(), NAMES),
         EXCEPTED,
-    )),
+    ),
 )
 
 
 RECORD_RULES: Final = Units(
     grain=PerPart(scope=PartScope.WHOLE),
-    config=FrozenList((
+    config=FrozenList(
         *POLICY,
         LOCK,
         at_root(PYPROJECT, "tool", "standards", "record_decorators"),
-    )),
+    ),
 )
 
 BOOLEAN_RULES: Final = Units(
     grain=RECORD_RULES.grain,
-    config=FrozenList((*RECORD_RULES.config, CONTRACTS)),
+    config=FrozenList(*RECORD_RULES.config, CONTRACTS),
 )
 
 SYMBOL_RULES: Final = Units(
     grain=RECORD_RULES.grain,
-    config=FrozenList((*RECORD_RULES.config, CONTRACTS, SUITE_CONFIG)),
+    config=FrozenList(*RECORD_RULES.config, CONTRACTS, SUITE_CONFIG),
 )
 
 FAILURE_OVERLAP: Final = Units(
     grain=SYMBOL_RULES.grain,
-    config=FrozenList((*POLICY, *TYPES.config)),
+    config=FrozenList(*POLICY, *TYPES.config),
     tool=TYPES.tool,
     configs=TYPES.configs,
 )
@@ -118,26 +110,21 @@ FAILURE_OVERLAP: Final = Units(
 
 CLI_MAIN: Final = Units(
     grain=PerPart(scope=PartScope.WHOLE),
-    config=FrozenList((
-        EXCEPTED,
-        nearest(PYPROJECT, "project", "scripts"),
-        CONTRACTS,
-        PURE,
-    )),
+    config=FrozenList(
+        EXCEPTED, nearest(PYPROJECT, "project", "scripts"), CONTRACTS, PURE
+    ),
 )
 
 
-SOURCED: Final = Units(grain=PerFile(), config=FrozenList(POLICY))
+SOURCED: Final = Units(grain=PerFile(), config=FrozenList.of(POLICY))
 
 
 def guarded(context: Context) -> Units:
     return Units(
         grain=PerFile(),
-        config=FrozenList((
-            *POLICY,
-            CONTRACTS,
-            nearest(PYPROJECT, "tool", "uv", "sources"),
-        )),
+        config=FrozenList(
+            *POLICY, CONTRACTS, nearest(PYPROJECT, "tool", "uv", "sources")
+        ),
         found=partial(workspace.shared_sources, context),
     )
 
@@ -145,12 +132,12 @@ def guarded(context: Context) -> Units:
 def purity(context: Context) -> Units:
     return Units(
         grain=PerPart(scope=PartScope.PART),
-        config=FrozenList((*POLICY, PURE, CONTRACTS)),
+        config=FrozenList(*POLICY, PURE, CONTRACTS),
         found=partial(workspace.trusted_sources, context),
     )
 
 
-IMPORTS: Final = Units(config=FrozenList((LOCK,)), tool="import-linter")
+IMPORTS: Final = Units(config=FrozenList(LOCK), tool="import-linter")
 
 
 def collected_test(path: PurePosixPath) -> bool:
@@ -162,12 +149,12 @@ FIXTURE_TOOLS: Final = nearest(PYPROJECT, "tool", "standards", "test_tools")
 
 TESTS: Final = Units(
     grain=PerCase(files=Matching(wanted=collected_test)),
-    config=FrozenList((nearest(PYPROJECT, "tool", "pytest"), FIXTURE_TOOLS)),
+    config=FrozenList(nearest(PYPROJECT, "tool", "pytest"), FIXTURE_TOOLS),
     tool="pytest",
 )
 
 
-FULL_PYTEST: Final = FrozenList((
+FULL_PYTEST: Final = FrozenList(
     *UV_RUN,
     "--all-packages",
     "python",
@@ -176,13 +163,13 @@ FULL_PYTEST: Final = FrozenList((
     "-q",
     "-m=",
     "--standards-hypothesis-profile=full",
-))
+)
 
 
 def fixture_modules(command: OrderedSequence[str]) -> FrozenList[str]:
     if command[: len(FULL_PYTEST)] != FULL_PYTEST:
         return FrozenList()
-    paths = FrozenList(command[len(FULL_PYTEST) :])
+    paths = FrozenList.of(command[len(FULL_PYTEST) :])
     if any(
         arg.startswith(("-", "@")) or not arg.endswith(".py") for arg in paths
     ):
@@ -198,7 +185,7 @@ def test_units(context: Context) -> Units:
             options = manifest.tools.pytest_addopts
         case _:
             return TESTS
-    separate = FrozenOrderedSet(
+    separate = FrozenOrderedSet.of(
         path
         for command in context.commands
         for path in fixture_modules(command)
@@ -217,12 +204,12 @@ def mutation(mutable: Iterable[PurePosixPath]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",
-            files=Matching(wanted=partial(contains, FrozenOrderedSet(mutable))),
+            files=Matching(
+                wanted=partial(contains, FrozenOrderedSet.of(mutable))
+            ),
         ),
-        config=FrozenList((
-            PURE,
-            nearest(PYPROJECT, "tool", "mutmut"),
-            FIXTURE_TOOLS,
-        )),
+        config=FrozenList(
+            PURE, nearest(PYPROJECT, "tool", "mutmut"), FIXTURE_TOOLS
+        ),
         tool="mutmut",
     )

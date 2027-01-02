@@ -9,8 +9,6 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_rust.rules.evidence import NextestStability
 from standards_rust.rules.layering import Layers
 from standards_rust.rules.verdicts import (
@@ -22,19 +20,20 @@ from standards_rust.rules.verdicts import (
     library_verdicts,
     nextest_verdict,
 )
+from std.collections import FrozenList, FrozenOrderedDict
 
 MISSING: Final = Verdict(
     status=Skipped(
         reason=Reason(text="cargo not installed", fix="install cargo"),
     ),
 )
-LIBRARIES: Final = FrozenList(("core", "model"))
+LIBRARIES: Final = FrozenList("core", "model")
 RUN: Final = Finding(rule="nextest:failure", message="app t: boom")
 LISTED: Final = Finding(rule="stale-exception", message="no test matches")
 
 
 def test_the_library_checks_and_their_fixed_verdicts() -> None:
-    assert FrozenList(("core", "api")) == LIBRARY_CHECKS
+    assert FrozenList("core", "api") == LIBRARY_CHECKS
     assert (
         Verdict(status=Skipped(reason=Reason(text="no libraries")))
         == NO_LIBRARIES
@@ -75,13 +74,13 @@ def test_library_verdicts_settle_the_checks_without_libraries() -> None:
 def test_a_failed_flaky_listing_carries_the_run_findings() -> None:
     stale = Verdict(
         status=Failed(reason=Reason(text="listing failed")),
-        findings=FrozenList((LISTED,)),
+        findings=FrozenList(LISTED),
     )
     assert nextest_verdict(
         (RUN,), stale=stale, stability=NextestStability.FLAKY
     ) == Verdict(
         status=Failed(reason=Reason(text="listing failed")),
-        findings=FrozenList((RUN, LISTED)),
+        findings=FrozenList(RUN, LISTED),
     )
     skipped = Verdict(status=Skipped(reason=Reason(text="no exceptions")))
     assert (
@@ -91,16 +90,16 @@ def test_a_failed_flaky_listing_carries_the_run_findings() -> None:
 
 
 def test_a_passed_run_is_flaky_only_when_retried() -> None:
-    passed = Verdict(status=Passed(), findings=FrozenList((LISTED,)))
+    passed = Verdict(status=Passed(), findings=FrozenList(LISTED))
     assert nextest_verdict(
         (RUN,), stale=passed, stability=NextestStability.STABLE
     ) == Verdict(
         status=Passed(),
-        findings=FrozenList((RUN,)),
+        findings=FrozenList(RUN),
     )
     assert nextest_verdict(
         (RUN,), stale=passed, stability=NextestStability.FLAKY
     ) == Verdict(
         status=Flaky(),
-        findings=FrozenList((RUN,)),
+        findings=FrozenList(RUN),
     )

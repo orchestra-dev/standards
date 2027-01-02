@@ -14,22 +14,6 @@ from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.schemas import decode_definition
-from standards_testkit import shells
-from standards_testkit.helpers import STANDARDS, ok
-from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import held, tracked, tracked_project, write
-from std import runtime
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-)
-from std.consumers import duplicated
-from std.record import record
-lazy from checks.base.values import Finding
-lazy from checks.plan.declaration import Check, Context
-lazy from std.collections import OrderedMapping, OrderedSet
-
 from standards_python.languages import python
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
@@ -46,6 +30,22 @@ from standards_python.rules.catalog import (
     SPECIALISE_THE_CALL,
     UTF8_JSON,
 )
+from standards_testkit import shells
+from standards_testkit.helpers import STANDARDS, ok
+from standards_testkit.verdicts import ran
+from standards_testkit.worktrees import held, tracked, tracked_project, write
+from std import runtime
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+)
+from std.consumers import duplicated
+from std.record import record
+lazy from checks.base.values import Finding
+lazy from checks.plan.declaration import Check, Context
+lazy from std.collections import OrderedMapping, OrderedSet
+
 from tests.cases import CASES
 from tests.remedies import (
     ABSENCE_PIPELINE,
@@ -76,11 +76,9 @@ from tests.remedies import (
 )
 
 LAZY_IMPORT: Final = "lazy-import"
-CORE_GUARDS: Final = FrozenOrderedSet((
-    "double-guard-same-value",
-    "else-is-a-guard",
-    "lambda-generator-throw",
-))
+CORE_GUARDS: Final = FrozenOrderedSet(
+    "double-guard-same-value", "else-is-a-guard", "lambda-generator-throw"
+)
 
 
 def shipped_rules() -> Iterator[Path]:
@@ -97,13 +95,15 @@ def has_fix(path: Path) -> bool:
 
 
 def fix_rules() -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         path.stem for path in shipped_rules() if has_fix(path)
     )
 
 
 def test_every_shipped_python_rewrite_has_a_project_example() -> None:
-    assert fix_rules() == FrozenOrderedSet(example.rule for example in REWRITES)
+    assert fix_rules() == FrozenOrderedSet.of(
+        example.rule for example in REWRITES
+    )
 
 
 @final
@@ -134,7 +134,7 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
 
 
 def passing_examples() -> OrderedMapping[str, Example]:
-    examples = FrozenList((
+    examples = FrozenList(
         *catalog_examples(),
         (
             rule_path(IGNORED_COMPREHENSION),
@@ -206,12 +206,12 @@ def passing_examples() -> OrderedMapping[str, Example]:
                 code=catalog_pass(),
             ),
         ),
-    ))
+    )
     assert not ((path for path, _ in examples) ^ duplicated(at_most=1))
     assert not (
         (example.rule for _, example in examples) ^ duplicated(at_most=1)
     )
-    return FrozenOrderedDict(examples)
+    return FrozenOrderedDict.of_pairs(examples)
 
 
 def catalog_pass() -> str:
@@ -238,7 +238,7 @@ def assert_typed(
     *,
     producers: OrderedMapping[str, str],
 ) -> None:
-    files = FrozenList(map(PurePosixPath, producers))
+    files = FrozenList.of(map(PurePosixPath, producers))
     checking = python.type_checked(
         given,
         check="types",
@@ -277,14 +277,10 @@ def check_project(
     *,
     producers: OrderedMapping[str, str],
 ) -> None:
-    names = FrozenOrderedSet((
-        "exceptions",
-        "rules",
-        "lint",
-        "format",
-        *python.rules(given),
-    ))
-    refusals = FrozenList(
+    names = FrozenOrderedSet(
+        "exceptions", "rules", "lint", "format", *python.rules(given)
+    )
+    refusals = FrozenList.of(
         line
         for check in completed(python.checks(given))
         if check.name in names
@@ -314,7 +310,7 @@ def make_project(root: Path, *, examples: OrderedMapping[str, Example]) -> Path:
             rule_path(NESTED_CALLS): NESTED_ABSENCE,
             rule_path(COLLECTION_PIPELINE): COLLECTED_PAYLOADS,
             rule_path(COMPOSE_FORWARDED_STEPS): FORWARDED_PRICE,
-            **FrozenOrderedDict(
+            **FrozenOrderedDict.of_pairs(
                 (example.path, example.source) for example in REWRITES
             ),
         }),
@@ -322,19 +318,19 @@ def make_project(root: Path, *, examples: OrderedMapping[str, Example]) -> Path:
 
 
 def observed(verdict: Verdict) -> OrderedSet[tuple[str, str]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (str(found.path), found.rule) for found in verdict.findings
     )
 
 
 def apply_rewrites(given: Context, *, rules: Check) -> None:
-    expected = FrozenOrderedSet(
+    expected = FrozenOrderedSet.of(
         (example.path, example.rule) for example in REWRITES
     )
     assert expected <= observed(ran(rules, given=given))
     done = fixed(context=given, check=rules)
     assert done.verdict.status == Passed(), done.log
-    assert FrozenOrderedSet(done.changed) == FrozenOrderedSet(
+    assert FrozenOrderedSet.of(done.changed) == FrozenOrderedSet.of(
         example.path for example in REWRITES
     )
 
@@ -359,20 +355,20 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     checks = completed(python.checks(given))
     [symbols] = (check for check in checks if check.name == "symbol-rules")
     [rules] = (check for check in checks if check.name == RULES)
-    expected = FrozenOrderedSet((
+    expected = FrozenOrderedSet(
         (rule_path(SPECIALISE_THE_CALL), SPECIALISE_THE_CALL),
         (rule_path(RETRY_WITH_SCHEDULE), RETRY_WITH_SCHEDULE),
         (rule_path(NESTED_CALLS), NESTED_CALLS),
         (rule_path(COLLECTION_PIPELINE), COLLECTION_PIPELINE),
         (rule_path(COMPOSE_FORWARDED_STEPS), COMPOSE_FORWARDED_STEPS),
-    ))
+    )
     assert observed(ran(symbols, given=given)) == expected
     apply_rewrites(given, rules=rules)
-    rewritten = FrozenOrderedSet(example.path for example in REWRITES)
-    assert rewritten <= FrozenOrderedSet(examples)
+    rewritten = FrozenOrderedSet.of(example.path for example in REWRITES)
+    assert rewritten <= FrozenOrderedSet.of(examples)
     write(
         root,
-        files=FrozenOrderedDict(
+        files=FrozenOrderedDict.of_pairs(
             (path, example.code)
             for path, example in examples.items()
             if path not in rewritten
@@ -381,13 +377,13 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     tracked(root)
     check_project(
         shells.real(root, tools=SUBPROCESSES),
-        producers=FrozenOrderedDict(
+        producers=FrozenOrderedDict.of_pairs(
             (path, example.rule) for path, example in examples.items()
         ),
     )
     assert_rewrites(
         root,
-        examples=FrozenOrderedDict(
+        examples=FrozenOrderedDict.of_pairs(
             (example.rule, example.code) for example in examples.values()
         ),
     )
@@ -430,12 +426,12 @@ class Imported(Options):
         step for step in completed(python.checks(given)) if step.name == RULES
     )
     for _ in range(2):
-        sites = FrozenList(
+        sites = FrozenList.of(
             (row.path, row.line)
             for row in ran(rules, given=given).findings
             if row.rule == "closed-typeddict"
         )
-        assert FrozenList((str(path), line) for path, line in sites) == (
+        assert FrozenList.of((str(path), line) for path, line in sites) == (
             ("src/remedies/base.py", 4),
             ("src/remedies/base.py", 12),
         )

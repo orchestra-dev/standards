@@ -2,14 +2,13 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from checks.languages.documentation import link_texts, linked, linked_digest
+from checks.rules.docs.doc_links import scope_of
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
-
-from checks.languages.documentation import link_texts, linked, linked_digest
-from checks.rules.docs.doc_links import scope_of
 lazy from checks.rules.docs.doc_links import Scope
 
 ROOT: Final = PurePosixPath()
@@ -50,7 +49,7 @@ def test_only_the_part_owning_the_document_reports_its_missing_symbols(
     })
     write(tmp_path, files=files)
     part = PurePosixPath("part")
-    paths = FrozenList(map(PurePosixPath, files))
+    paths = FrozenList.of(map(PurePosixPath, files))
     parts = (ROOT, part)
     root = scope_of(paths, prefix=ROOT, parts=parts)
     nested = scope_of(paths, prefix=part, parts=parts)
@@ -86,7 +85,7 @@ def unavailable(root: Path, *, scope: Scope) -> str:
     return judgement.error.message
 
 
-@pytest.mark.parametrize("contents", FrozenList((b"def parse(:", b"\xff")))
+@pytest.mark.parametrize("contents", FrozenList(b"def parse(:", b"\xff"))
 def test_an_unreadable_dependency_prevents_a_reusable_key(
     tmp_path: Path,
     contents: bytes,

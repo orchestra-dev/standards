@@ -14,8 +14,8 @@ lazy from checks.plan.declaration import Check
 lazy from checks.plan.selection import Mode, Selection
 
 PLACEHOLDER: Final = "{}"
-MUTATION_ONLY: Final = FrozenOrderedSet(("CARGO_MUTANTS", "STRYKER"))
-MUTATION_TOOLS: Final = FrozenOrderedSet((
+MUTATION_ONLY: Final = FrozenOrderedSet("CARGO_MUTANTS", "STRYKER")
+MUTATION_TOOLS: Final = FrozenOrderedSet(
     *MUTATION_ONLY,
     "UV",
     "PYTHON",
@@ -24,7 +24,7 @@ MUTATION_TOOLS: Final = FrozenOrderedSet((
     "NODE",
     "VITEST",
     "EFFECT",
-))
+)
 
 
 class Availability(Enum):
@@ -62,10 +62,10 @@ def unused_pins(
 ) -> OrderedSet[PinName]:
     if selection.checks is None or selection.mode == "mutate":
         return FrozenOrderedSet()
-    offered = FrozenOrderedSet[PinName](
+    offered = FrozenOrderedSet[PinName].of(
         pin for check in checks for pin in check.tools
     )
-    wanted = FrozenOrderedSet[PinName](
+    wanted = FrozenOrderedSet[PinName].of(
         pin
         for check in (
             *chosen_checks(selection, checks=checks),
@@ -136,8 +136,8 @@ def cache_parts(
 ) -> FrozenList[str]:
     local = variables.get("LOCALAPPDATA")
     if local and platform is CachePlatform.WINDOWS:
-        return FrozenList((local, "standards"))
+        return FrozenList(local, "standards")
     xdg = variables.get("XDG_CACHE_HOME")
-    return FrozenList(
+    return FrozenList.of(
         (xdg, "standards") if xdg else (home, ".cache", "standards"),
     )

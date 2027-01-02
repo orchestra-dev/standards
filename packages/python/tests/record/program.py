@@ -8,6 +8,7 @@ lazy from collections.abc import Iterable
 from checks.base.pins import PinName
 from checks.rules.repository import workflows
 from checks.runtime.process import SUBPROCESSES
+from standards_python.languages.tool_reports import RuffFinding
 from standards_testkit.catalogued import Recorded
 from standards_testkit.helpers import decode_json, ok
 from standards_testkit.recorded import overlaid
@@ -28,7 +29,6 @@ from std.collections import (
 )
 lazy from standards_testkit.catalogued import Case
 
-from standards_python.languages.tool_reports import RuffFinding
 from tests.cases import CASES, EXAMPLE, RECORDED, SCANS
 
 COMMAND: Final = (
@@ -36,11 +36,11 @@ COMMAND: Final = (
 )
 OUTPUTS: Final[FrozenOrderedDict[str, FrozenList[PinName]]] = (
     FrozenOrderedDict.of({
-        "ruff.json": FrozenList(("RUFF",)),
-        **FrozenOrderedDict(
-            (scan, FrozenList(("AST_GREP",))) for scan in SCANS
+        "ruff.json": FrozenList("RUFF"),
+        **FrozenOrderedDict.of_pairs(
+            (scan, FrozenList("AST_GREP")) for scan in SCANS
         ),
-        "actionlint.jsonl": FrozenList(("ACTIONLINT", "SHELLCHECK")),
+        "actionlint.jsonl": FrozenList("ACTIONLINT", "SHELLCHECK"),
     })
 )
 
@@ -52,7 +52,7 @@ def ruff(reports: Iterable[Recorded], rule: str) -> Recorded:
     if any(not item.get("code") for item in items):
         message = "Ruff reported a failure without a rule code"
         raise ValueError(message)
-    selected = FrozenList(item for item in items if item.get("code") == rule)
+    selected = FrozenList.of(item for item in items if item.get("code") == rule)
     return Recorded(
         text=ok(Json(FrozenList[RuffFinding]).render(selected)),
         status=1 if selected else 0,
@@ -66,7 +66,7 @@ def actionlint_rule(line: str) -> str:
 
 def actionlint(reports: Iterable[Recorded], rule: str) -> Recorded:
     [report] = reports
-    lines = FrozenList(workflows.reported_lines(report.text))
+    lines = FrozenList.of(workflows.reported_lines(report.text))
     checked_status(report, expected=1 if lines else 0)
     selected = "".join(
         f"{line}\n" for line in lines if actionlint_rule(line) == rule
@@ -75,10 +75,10 @@ def actionlint(reports: Iterable[Recorded], rule: str) -> Recorded:
 
 
 PROJECTIONS: Final = FrozenOrderedDict.of({
-    "lint": RuleReports(names=FrozenList(("ruff.json",)), select=ruff),
+    "lint": RuleReports(names=FrozenList("ruff.json"), select=ruff),
     "rules": RuleReports(names=SCANS, select=ast_grep),
     "workflows": RuleReports(
-        names=FrozenList(("actionlint.jsonl",)), select=actionlint
+        names=FrozenList("actionlint.jsonl"), select=actionlint
     ),
 })
 
@@ -88,7 +88,7 @@ def example(case: Case) -> OrderedMapping[str, str]:
 
 
 def main() -> int:
-    wanted = FrozenOrderedSet(sys.argv[1:])
+    wanted = FrozenOrderedSet.of(sys.argv[1:])
     scratch = Path(mkdtemp(prefix="recorded."))
     recorder = Recorder(
         laid=example,
@@ -97,7 +97,7 @@ def main() -> int:
         projections=PROJECTIONS,
         tools=SUBPROCESSES,
     )
-    cases = FrozenList(
+    cases = FrozenList.of(
         case for case in CASES if not wanted or case.record in wanted
     )
     names = record(

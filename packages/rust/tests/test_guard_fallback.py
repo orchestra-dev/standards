@@ -8,6 +8,8 @@ from checks.base.ast_grep import Match, Position
 from checks.base.items import UNNAMED
 from checks.base.values import reason_of
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import analysed
+from standards_rust.rules.resolved import Diagnostic, Report, syntax_evidence
 from standards_testkit.helpers import ok
 from standards_testkit.shells import checked, real
 from standards_testkit.worktrees import tracked_project
@@ -20,11 +22,9 @@ from std.collections import (
 )
 from std.record import replace
 
-from standards_rust.languages.resolved import analysed
-from standards_rust.rules.resolved import Diagnostic, Report, syntax_evidence
 from tests.crates import MANIFEST
 
-DEFAULT_RULES: Final = FrozenList(("guard-fallback", "assign-field"))
+DEFAULT_RULES: Final = FrozenList("guard-fallback", "assign-field")
 REPORT: Final = """\
 enum Report { Arrive(u8), Leave(u8), Station(u8), Read }
 use Report::*;
@@ -42,7 +42,7 @@ def findings(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert reason_of(result.status) is None
-    return FrozenList(
+    return FrozenList.of(
         f"{row.path}:{row.line}: {row.rule}"
         for row in result.findings
         if row.rule in rules
@@ -216,18 +216,18 @@ fn configured(report: Report) {
     assert findings(
         tmp_path,
         FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
-    ) == FrozenList(
+    ) == FrozenList.of(
         f"src/lib.rs:{line}: guard-fallback" for line in (28, 32, 39, 46)
     )
 
 
 @pytest.mark.parametrize(
     "modules",
-    FrozenList((
+    FrozenList(
         "mod plain; mod owned;",
         "mod owned; mod plain;",
         "mod plain; mod again;",
-    )),
+    ),
 )
 def test_reused_source_requires_one_match_per_owner(
     tmp_path: Path,
@@ -355,7 +355,7 @@ def test_sibling_proof_needs_fresh_unique_complete_spans(
 ) -> None:
     project = tmp_path / "project"
     first, second = sibling_reports(project, GUARDED_PAIR)
-    a, b = FrozenList(
+    a, b = FrozenList.of(
         row for row in first.findings if row.rule == "guard-sibling"
     )
     one, two = guarded_arm(a), guarded_arm(b)
@@ -363,10 +363,10 @@ def test_sibling_proof_needs_fresh_unique_complete_spans(
 
     def accepted(other: Report, *matches: Match, stamp: str = digest) -> int:
         evidence = syntax_evidence(
-            FrozenList(matches),
-            reports=FrozenList((first, other)),
+            FrozenList.of(matches),
+            reports=FrozenList(first, other),
             project=PurePosixPath(project),
-            hashes=FrozenOrderedDict(((a.site.path, stamp),)),
+            hashes=FrozenOrderedDict((a.site.path, stamp)),
         )
         return sum(row.rule == "guard-sibling" for row in evidence)
 
@@ -377,9 +377,9 @@ def test_sibling_proof_needs_fresh_unique_complete_spans(
     assert accepted(second, one, replace(two, end=None)) == 0
     assert accepted(second, one, replace(two, column=two.column + 1)) == 0
     assert accepted(second, one, replace(two, end=one.end)) == 0
-    missing = replace(second, findings=FrozenList((a,)))
+    missing = replace(second, findings=FrozenList(a))
     assert accepted(missing, one, two) == 0
-    repeated = replace(second, findings=FrozenList((a, b, b)))
+    repeated = replace(second, findings=FrozenList(a, b, b))
     assert accepted(repeated, one, two) == 0
     absent = replace(second, files=FrozenList())
     assert accepted(absent, one, two) == 0
@@ -403,11 +403,7 @@ fn record(item: Report, time: u8) {
     assert findings(
         tmp_path,
         FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
-        rules=FrozenList((
-            "guard-fallback",
-            "guard-pattern",
-            "guard-bound",
-        )),
+        rules=FrozenList("guard-fallback", "guard-pattern", "guard-bound"),
     ) == (
         "src/lib.rs:5: guard-pattern",
         "src/lib.rs:6: guard-bound",
@@ -459,4 +455,6 @@ fn redirected(report: Report) {
     assert findings(
         tmp_path,
         FrozenOrderedDict.of({"Cargo.toml": MANIFEST, "src/lib.rs": source}),
-    ) == FrozenList(f"src/lib.rs:{line}: guard-fallback" for line in (14, 15))
+    ) == FrozenList.of(
+        f"src/lib.rs:{line}: guard-fallback" for line in (14, 15)
+    )

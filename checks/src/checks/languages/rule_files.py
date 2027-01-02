@@ -16,7 +16,7 @@ from checks.runtime.payloads import RuleDefinition, RuleMetadata
 from checks.runtime.schemas import decode_definition
 lazy from checks.plan.skills import Guide
 
-HIDDEN: Final = FrozenOrderedSet(("hint", "off"))
+HIDDEN: Final = FrozenOrderedSet("hint", "off")
 
 
 class RuleCases(TypedDict, extra_items=JsonValue):
@@ -29,7 +29,7 @@ def guide_of(note: str | None, *, topic: str, reach: Reach) -> Guide:
     if note and named is not None:
         return Guided(note=note, topic=named, reach=reach)
     return Unguided(
-        missing=FrozenOrderedSet(
+        missing=FrozenOrderedSet.of(
             missing
             for missing, absent in (
                 (Missing.NOTE, not note),
@@ -128,7 +128,7 @@ def writes_in(head: RuleDefinition, *, suffixes: Iterable[str]) -> bool:
 
 
 def rule_files(folder: Path) -> FrozenList[Path]:
-    return FrozenList(
+    return FrozenList.of(
         sorted(folder.glob("*.yml")) if folder.name == "rules" else (),
     )
 

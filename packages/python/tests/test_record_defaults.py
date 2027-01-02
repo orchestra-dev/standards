@@ -3,13 +3,12 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
+from standards_python.languages.sourced import available, project_index
+from standards_python.rules import std_api, symbol_rules
 from standards_testkit.helpers import entry, load
 from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
-
-from standards_python.languages.sourced import available, project_index
-from standards_python.rules import std_api, symbol_rules
 
 FILE: Final = PurePosixPath("src/app/reader.py")
 RULE: Final = "copied-record-defaults"
@@ -85,7 +84,7 @@ def findings(
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         BODY,
         BODY.replace("Settings", "Other"),
         BODY.replace(
@@ -111,15 +110,15 @@ def findings(
         BODY.replace(PROGRAM, PIPE + " >> process"),
         BODY.replace(PROGRAM, "run(" + PIPE + ")"),
         BODY.replace(PROGRAM, "(" + PIPE + ") > run"),
-    )),
+    ),
 )
 def test_copied_defaults_give_one_remedy(tmp_path: Path, body: str) -> None:
-    assert FrozenList(findings(tmp_path, body)) == FrozenList((RULE,))
+    assert FrozenList.of(findings(tmp_path, body)) == FrozenList(RULE)
 
 
 @pytest.mark.parametrize(
     ("old", "new"),
-    FrozenList((
+    FrozenList(
         ("defaults | values", "values | defaults"),
         ("f.name: f.default", "**f.default"),
         ("f.name: f.default", "f.name: None"),
@@ -156,7 +155,7 @@ def test_copied_defaults_give_one_remedy(tmp_path: Path, body: str) -> None:
         (DEFAULTS, "defaults_for(Settings)"),
         (DEFAULTS, "profiles[command]"),
         (PROGRAM, "checked(values, Settings)"),
-    )),
+    ),
 )
 def test_independent_sources_and_metadata_keep_their_meaning(
     tmp_path: Path,
@@ -164,40 +163,40 @@ def test_independent_sources_and_metadata_keep_their_meaning(
     new: str,
 ) -> None:
     modified = BODY.replace(old, new)
-    assert not FrozenList(findings(tmp_path, modified))
+    assert not FrozenList.of(findings(tmp_path, modified))
 
 
 @pytest.mark.parametrize(
     "schema",
-    FrozenList((
+    FrozenList(
         SCHEMA.replace("FrozenList()", "field(default_factory=FrozenList)"),
         SCHEMA.replace("FrozenList()", "dynamic()"),
         SCHEMA.replace("@record", "@unresolved"),
         SCHEMA.replace("= 1", "").replace("= FrozenList()", ""),
         SCHEMA.replace("Settings:", "Settings(Parent):"),
-    )),
+    ),
 )
 def test_only_uses_records_with_fixed_defaults(
     tmp_path: Path,
     schema: str,
 ) -> None:
-    assert not FrozenList(findings(tmp_path, schema=schema))
+    assert not FrozenList.of(findings(tmp_path, schema=schema))
 
 
 def test_without_the_default_fix_only_validation_guidance_applies(
     tmp_path: Path,
 ) -> None:
     older = DECODE.replace("_declared_default", "other")
-    assert not FrozenList(findings(tmp_path, api=older))
+    assert not FrozenList.of(findings(tmp_path, api=older))
     runtime = BODY.replace(PROGRAM, "run(" + PIPE + ")")
-    assert FrozenList(findings(tmp_path, runtime, api=older)) == FrozenList((
-        SINGLE,
-    ))
+    assert FrozenList.of(findings(tmp_path, runtime, api=older)) == FrozenList(
+        SINGLE
+    )
 
 
 def test_omission_advice_can_be_scoped_to_one_parser(tmp_path: Path) -> None:
     note = entry(str(FILE), rule=RULE) + 'names = ["parse"]\n'
     another = BODY.replace("def parse", "def other")
-    assert FrozenList(
+    assert FrozenList.of(
         findings(tmp_path, BODY + another, exceptions=note)
-    ) == FrozenList((RULE,))
+    ) == FrozenList(RULE)

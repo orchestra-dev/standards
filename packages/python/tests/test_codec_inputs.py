@@ -4,13 +4,12 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
+from standards_python.languages.sourced import available, project_index
+from standards_python.rules import std_api, symbol_rules
 from standards_testkit.helpers import entry, load
 from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from standards_python.languages.sourced import available, project_index
-from standards_python.rules import std_api, symbol_rules
 
 FILE: Final = PurePosixPath("src/client.py")
 CODEC: Final = """\
@@ -87,12 +86,12 @@ def diagnostics(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "scip.Index.FromString(payload)",
         "Model.FromString(payload)",
         "item = Model()\nitem.ParseFromString(payload)",
         "def read(payload):\n    item: Model = scip.Index()\n    item.ParseFromString(payload)\n    return item",
-    )),
+    ),
 )
 def test_generated_message_decode_has_one_boundary(
     tmp_path: Path,
@@ -108,7 +107,7 @@ def test_generated_message_decode_has_one_boundary(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "scip.Similar.FromString(data)",
         "Other.FromString(data)",
         "def read(Model): return Model.FromString(data)",
@@ -126,13 +125,13 @@ def test_generated_message_decode_has_one_boundary(
         WIRE.replace("tag & 7", "unrelated & 7"),
         WIRE.replace("byte & 127", "byte"),
         WIRE.replace("match tag & 7", "match tag"),
-    )),
+    ),
 )
 def test_unproven_or_partial_input_does_not_trigger_a_codec_migration(
     tmp_path: Path,
     source: str,
 ) -> None:
-    assert not FrozenList(diagnostics(tmp_path, source))
+    assert not FrozenList.of(diagnostics(tmp_path, source))
 
 
 def test_wire_reader_requires_tag_dispatch_and_varint_decoding(
@@ -153,17 +152,17 @@ def test_no_migration_for_generated_modules_or_unavailable_apis(
     generated = diagnostics(
         tmp_path, source, path=PurePosixPath("src/data_pb2.py")
     )
-    assert not FrozenList(generated)
-    assert not FrozenList(
+    assert not FrozenList.of(generated)
+    assert not FrozenList.of(
         diagnostics(tmp_path, source, codec="Protobuf: object\n")
     )
-    assert not FrozenList(
+    assert not FrozenList.of(
         diagnostics(tmp_path, source, codec="class Yaml: ...\n")
     )
     tested = diagnostics(
         tmp_path, source, path=PurePosixPath("tests/test_reader.py")
     )
-    assert not FrozenList(tested)
+    assert not FrozenList.of(tested)
 
 
 def test_decoder_exports_respect_the_project_and_runtime_role(
@@ -173,12 +172,12 @@ def test_decoder_exports_respect_the_project_and_runtime_role(
     given = context(tmp_path)
     assert available(
         given, role=None, requested=std_api.DECODERS
-    ) == FrozenOrderedSet(("std.codec.Protobuf", "std.codec.Yaml"))
+    ) == FrozenOrderedSet("std.codec.Protobuf", "std.codec.Yaml")
     assert not available(given, role="runtime", requested=std_api.DECODERS)
     assert not available(
         given,
         role=None,
-        requested=FrozenOrderedSet(("std.collections.duplicates",)),
+        requested=FrozenOrderedSet("std.collections.duplicates"),
     )
 
 
@@ -188,7 +187,7 @@ def test_protobuf_exception_names_the_input_site(tmp_path: Path) -> None:
     lines = diagnostics(
         tmp_path, source, exceptions=exception + 'names = ["permitted"]\n'
     )
-    assert FrozenList(lines) == (6,)
+    assert FrozenList.of(lines) == (6,)
 
 
 def test_namespace_stub_and_generated_module_must_share_an_installation(
@@ -219,7 +218,7 @@ def test_namespace_stub_and_generated_module_must_share_an_installation(
         index=project_index(tmp_path),
         policy=symbol_rules.Policy(provided=std_api.DECODERS),
     )
-    assert FrozenList(f.rule for f in result.findings) == ("protobuf-input",)
+    assert FrozenList.of(f.rule for f in result.findings) == ("protobuf-input",)
     write(
         tmp_path,
         files=FrozenOrderedDict.of({

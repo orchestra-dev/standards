@@ -92,11 +92,11 @@ def tree_entry(path: Path) -> Input | None:
 
 def tree_hash(directory: Path) -> str | None:
     names = sorted(path.name for path in directory.iterdir())
-    entries = FrozenList(tree_entry(directory / name) for name in names)
+    entries = FrozenList.of(tree_entry(directory / name) for name in names)
     if None in entries:
         return None
     return input_digest(
-        FrozenList(entry for entry in entries if entry is not None)
+        FrozenList.of(entry for entry in entries if entry is not None)
     )
 
 
@@ -148,7 +148,7 @@ def test_inputs_of(run: Run) -> std.result.Steps[str | None, str]:
     inputs = collected(
         input_of(run, name=name, kind=kind)
         for kind, names in declarations
-        for name in FrozenOrderedSet(sorted(names))
+        for name in FrozenOrderedSet.of(sorted(names))
     )
     given = yield from inputs
     return digest_if_present(given)
@@ -192,7 +192,7 @@ def case_manifests(
             pass
         case _:
             return FrozenOrderedDict()
-    wanted = FrozenOrderedSet(
+    wanted = FrozenOrderedSet.of(
         fields.cases
         for fields in data.checks
         if fields is not None and isinstance(fields.cases, PurePosixPath)
@@ -201,11 +201,11 @@ def case_manifests(
         return FrozenOrderedDict()
     match found := repository(snapshot.root):
         case Err(error):
-            return FrozenOrderedDict(
+            return FrozenOrderedDict.of_pairs(
                 (name, Err(Malformed(message=error.message))) for name in wanted
             )
         case Ok(repo):
-            return FrozenOrderedDict(
+            return FrozenOrderedDict.of_pairs(
                 (entry.path, case_manifest(repo, blob=entry.blob))
                 for entry in project(tracked(snapshot))
                 if entry.path in wanted and entry.mode in {"100644", "100755"}
@@ -216,7 +216,7 @@ def case_manifests(
 
 def project_of(run: Run, *, context: Context) -> Project:
     language = run.package.language
-    members = FrozenList(run.package.packages(context))
+    members = FrozenList.of(run.package.packages(context))
     root = run.project
     declared_checks = (
         None if untracked(root, name=CHECKS_TOML) else read(root / CHECKS_TOML)

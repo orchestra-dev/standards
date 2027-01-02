@@ -4,10 +4,10 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.policy import Policy
+from standards_python.rules.drift import PYTHON
 from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.rules.drift import PYTHON
 from tests.policies import policy_run
 
 PATH: Final = "src/settings.py"
@@ -47,7 +47,7 @@ class SchemaTyping(Enum):
 
 @pytest.mark.parametrize(
     ("schema", "expected"),
-    FrozenList((
+    FrozenList(
         ("int | None", SchemaTyping.TYPED),
         ("int | dict", SchemaTyping.UNTYPED),
         ("dict | int", SchemaTyping.UNTYPED),
@@ -60,7 +60,7 @@ class SchemaTyping(Enum):
         ("t.Mapping[str, int]", SchemaTyping.TYPED),
         ("list[int]", SchemaTyping.TYPED),
         ("factory()", SchemaTyping.TYPED),
-    )),
+    ),
 )
 def test_a_schema_is_untyped_when_any_part_is_a_bare_type(
     schema: str,
@@ -119,7 +119,7 @@ typed = Adapter(dict[str, list[int]])
         FrozenOrderedDict.of({path: source}),
     )
     assert outcome.status == 1
-    assert FrozenList(
+    assert FrozenList.of(
         line_number
         for _, line_number, _ in (
             line.split(":", maxsplit=2) for line in outcome.lines[:-1]
@@ -166,7 +166,7 @@ reader = Reader(Settings)
         ),
         FrozenOrderedDict.of({path: source}),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         location
         for location, _, _ in (
             line.partition(": [") for line in outcome.lines[:-1]

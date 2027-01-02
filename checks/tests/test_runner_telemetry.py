@@ -1,6 +1,11 @@
 from pathlib import Path
 lazy from collections.abc import Iterator
 
+from checks.base.values import Passed, Verdict
+from checks.plan.declaration import Check, Definition, PerDefinition
+from checks.plan.selection import Selection
+from checks.plan.units import Matching, PerMutant, Units
+from checks.runtime.runner import defer
 from standards_testkit.fakes import Spy, check
 from standards_testkit.helpers import decode_json
 from standards_testkit.runner import (
@@ -12,12 +17,8 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedSequence,
 )
+lazy from checks.plan.declaration import Context
 
-from checks.base.values import Passed, Verdict
-from checks.plan.declaration import Check, Definition, PerDefinition
-from checks.plan.selection import Selection
-from checks.plan.units import Matching, PerMutant, Units
-from checks.runtime.runner import defer
 from tests.runner_data import (
     FAIL,
     MUTATE,
@@ -27,7 +28,6 @@ from tests.runner_data import (
     write_tested,
 )
 from tests.telemetry_data import MetricRequest, TelemetryRequest, attributes
-lazy from checks.plan.declaration import Context
 lazy from tests.telemetry_data import TelemetryResource, TelemetrySpan
 
 
@@ -145,7 +145,9 @@ def test_recalled_and_declared_checks_emit_no_execution_span(
     first = run_fake(work, fake=checks, environment=environment)
     second = run_fake(work, fake=checks, environment=environment)
     assert (first.status, second.status) == (0, 0)
-    assert FrozenList(span.name for span in telemetry_lines(work / "home")) == (
+    assert FrozenList.of(
+        span.name for span in telemetry_lines(work / "home")
+    ) == (
         "check",
         "run",
         "run",
@@ -169,7 +171,7 @@ def test_telemetry_storage_failure_does_not_prevent_verifying_a_pass(
         environment=environment,
     )
     assert (completed.status, proof.status) == (0, 0)
-    assert FrozenList(proof.statuses()) == (("lint", ".", "recorded"),)
+    assert FrozenList.of(proof.statuses()) == (("lint", ".", "recorded"),)
     assert not blocked.exists()
 
 
@@ -198,7 +200,7 @@ def test_each_unaudited_execution_has_its_own_batch_span(
         attributes(child).get("scope")
         == '["tests/test_a.py::test_f","tests/test_b.py::test_g"]'
     )
-    expected = FrozenList(each.key for each in first.checks)
+    expected = FrozenList.of(each.key for each in first.checks)
     observed = decode_json(
         attributes(child).get("key", ""), schema=FrozenList[str | None]
     )
@@ -217,7 +219,7 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     ) -> Verdict:
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict(
+            duration_by_scope=FrozenOrderedDict.of_pairs(
                 (item.scope, 3)
                 for item in definitions
                 if item.scope == "lib.py::f"

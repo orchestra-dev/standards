@@ -56,7 +56,7 @@ def sources_of(
     *,
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, Source]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (file, standard.parse(file, text=text))
         for file, text in texts.items()
         if policy.is_source(standard.configuration, file=PurePosixPath(file))
@@ -94,8 +94,8 @@ def standard_run(
     judged = policy.Judged(
         drifted=drifted,
         parsed=parsed,
-        sourced=FrozenList(standard.findings(snapshot, parsed=parsed)),
-        suppressed=FrozenList(
+        sourced=FrozenList.of(standard.findings(snapshot, parsed=parsed)),
+        suppressed=FrozenList.of(
             standard.suppressions(
                 ExceptedSources(parsed=parsed, exceptions=exceptions),
             ),
@@ -132,7 +132,7 @@ def policy_outcome(
     outcome = yield from policy_judged(
         asked,
         standard=standard,
-        found=FrozenOrderedDict(
+        found=FrozenOrderedDict.of_pairs(
             (path.as_posix(), text) for path, text in found.items()
         ),
     )

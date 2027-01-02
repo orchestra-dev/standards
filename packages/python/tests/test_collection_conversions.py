@@ -3,12 +3,11 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from standards_python.languages.sourced import indexed
+from standards_python.rules.symbol_rules import run
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedSequence
-
-from standards_python.languages.sourced import indexed
-from standards_python.rules.symbol_rules import run
 
 CONVERSION: Final = "nested-frozen-collection-conversion"
 PREFIX: Final = (
@@ -19,7 +18,7 @@ PREFIX: Final = (
 
 @pytest.mark.parametrize(
     ("source", "locations"),
-    FrozenList((
+    FrozenList(
         ("FrozenList(Unique(xs))", ("app.py:3:1:",)),
         ("Unique(FrozenList(xs))", ("app.py:3:1:",)),
         ("FrozenList(FrozenList(xs))", ("app.py:3:1:",)),
@@ -40,7 +39,7 @@ PREFIX: Final = (
             "from std.consumers import duplicated\nif xs ^ duplicated(): reject()",
             (),
         ),
-    )),
+    ),
 )
 def test_diagnoses_the_outer_conversion(
     tmp_path: Path,
@@ -56,7 +55,7 @@ def test_diagnoses_the_outer_conversion(
         index=partial(indexed, root=tmp_path),
     )
     assert (
-        FrozenList(
+        FrozenList.of(
             start
             for line in outcome.lines
             if f" {CONVERSION} " in line
@@ -91,6 +90,6 @@ reason = "SequenceMatcher indexes the first-seen unique paths."
         exceptions=exceptions,
         index=partial(indexed, root=tmp_path),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.rule, finding.line) for finding in outcome.findings
     ) == (("nested-calls", 5), (CONVERSION, 7))

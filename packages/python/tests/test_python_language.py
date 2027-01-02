@@ -38,6 +38,23 @@ from librarian.core.hermetic import (
     process_limitation,
 )
 from librarian.core.verification import ScopeName
+from standards_python.languages.python import (
+    HOME,
+    LANGUAGE,
+    NO_FORK,
+    NO_LOCK,
+    NO_UV,
+    NOTHING_MATCHES,
+    RECORDER,
+    USAGE_ERROR,
+    checks,
+    formatted_text,
+    locked,
+    mutated,
+    rules_rewritten,
+)
+from standards_python.rules.drift import PYTHON_STANDARD
+from standards_python.rules.tool_config import RUFF_EXCLUDED
 from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
@@ -56,24 +73,6 @@ from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages.python import (
-    HOME,
-    LANGUAGE,
-    NO_FORK,
-    NO_LOCK,
-    NO_UV,
-    NOTHING_MATCHES,
-    RECORDER,
-    USAGE_ERROR,
-    checks,
-    formatted_text,
-    locked,
-    mutated,
-    rules_rewritten,
-)
-from standards_python.rules.drift import PYTHON_STANDARD
-from standards_python.rules.tool_config import RUFF_EXCLUDED
-
 MISSING_TREE_PYTHON: Final = Verdict(
     status=Failed(
         reason=Reason(text="could not start Python in librarian's test tree")
@@ -88,7 +87,7 @@ LOCKED: Final = (
     '[[package]]\nname = "lib"\n'
     'source = {{ git = "https://lib.invalid?rev={0}#{0}" }}\n'
 )
-MISSING: Final = FrozenList(("uv", "uvx"))
+MISSING: Final = FrozenList("uv", "uvx")
 JUNIT: Final = """\
 <?xml version="1.0" encoding="utf-8"?>
 <testsuites><testsuite name="pytest">
@@ -100,7 +99,7 @@ JUNIT: Final = """\
 """
 FAILED: Final = Verdict(
     status=Failed(),
-    findings=FrozenList((
+    findings=FrozenList(
         Finding(
             rule="pytest:failure",
             message="tests.test_a::test_fails: assert 1 == 2",
@@ -111,7 +110,7 @@ FAILED: Final = Verdict(
             rule="pytest:error",
             message="tests.test_b: collection failure",
         ),
-    )),
+    ),
 )
 STATIC: Final = (
     "exceptions",
@@ -258,13 +257,9 @@ def faked(project: Path, fake: Fake) -> Context:
 def with_tree(given: Context) -> Context:
     tree = TreeRun(
         root=PurePosixPath(given.project),
-        command=FrozenList((
-            "tree-python",
-            "-m",
-            "pytest",
-            "-p",
-            "no:cacheprovider",
-        )),
+        command=FrozenList(
+            "tree-python", "-m", "pytest", "-p", "no:cacheprovider"
+        ),
         environment=given.environment,
         requested=TRACKED_PROCESS,
         isolation=Isolation.TRACKED_TREE,
@@ -278,7 +273,7 @@ def with_tree(given: Context) -> Context:
 def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
     seen = shells.recorded(project, name=shells.CALLS)
     argvs = (decode_json(line, schema=tuple[str, ...]) for line in seen)
-    return FrozenList(
+    return FrozenList.of(
         " ".join(args) for name, *args in argvs if name == program
     )
 
@@ -314,7 +309,7 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
     )
     given = context(root)
     declared = completed(checks(given))
-    assert FrozenList(found.name for found in declared) == STATIC
+    assert FrozenList.of(found.name for found in declared) == STATIC
     sides = FrozenOrderedDict.of({
         found.name: found.side for found in declared if found.side
     })
@@ -373,7 +368,7 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": "", ".importlinter": ""}))
     given = context(root)
-    names = FrozenList(found.name for found in completed(checks(given)))
+    names = FrozenList.of(found.name for found in completed(checks(given)))
     assert "unused" in names
     assert "unused-tests" not in names
     assert named(given, "types").run == NO_LOCK
@@ -390,7 +385,7 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
         "lint-imports",
     )
     (root / ".importlinter").unlink()
-    assert "imports" not in FrozenList(
+    assert "imports" not in FrozenList.of(
         found.name for found in completed(checks(given))
     )
 
@@ -400,7 +395,7 @@ def test_a_project_with_only_tests_declares_only_unused_tests(
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"tests/test_a.py": ""}))
     given = context(root)
-    names = FrozenList(found.name for found in completed(checks(given)))
+    names = FrozenList.of(found.name for found in completed(checks(given)))
     assert "unused" not in names
     assert "unused-tests" in names
 
@@ -418,7 +413,7 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
     assert LANGUAGE.toolchain(faked(root, Fake(missing=MISSING))) == chain
     assert chain == (f"UV={PINS.UV} PYTHON={PINS.PYTHON}")
     given = context(root)
-    assert FrozenList(LANGUAGE.packages(given)) == ()
+    assert FrozenList.of(LANGUAGE.packages(given)) == ()
 
 
 def test_discovery_runs_once_when_the_declaration_is_requested(
@@ -493,8 +488,8 @@ def fixed(given: Context, check: str) -> Verdict:
     return verdicts.ran(replace(found, run=found.fix), given=given)
 
 
-@pytest.mark.parametrize("config", FrozenList(("ruff.toml", ".ruff.toml")))
-@pytest.mark.parametrize("check", FrozenList(("format", "lint")))
+@pytest.mark.parametrize("config", FrozenList("ruff.toml", ".ruff.toml"))
+@pytest.mark.parametrize("check", FrozenList("format", "lint"))
 def test_ruff_uses_a_standalone_project_config(
     root: Path,
     config: str,
@@ -517,10 +512,10 @@ def test_ruff_uses_a_standalone_project_config(
 
 @pytest.mark.parametrize(
     ("check", "checking", "fixing"),
-    FrozenList((
+    FrozenList(
         ("format", " --check", ""),
         ("lint", " --output-format=json", " --fix --output-format=json"),
-    )),
+    ),
 )
 def test_a_fix_runs_ruff_as_its_check_does_with_the_fix_flag(
     root: Path,
@@ -549,15 +544,15 @@ def test_a_fix_runs_ruff_as_its_check_does_with_the_fix_flag(
 
 def ruff(path: Path, code: str | None, row: int) -> str:
     return dumps(
-        FrozenList((
+        FrozenList(
             FrozenOrderedDict.of({
                 "code": code,
                 "name": "line-too-long",
                 "message": "Line too long",
                 "filename": str(path),
                 "location": FrozenOrderedDict.of({"row": row, "column": 1}),
-            }),
-        )),
+            })
+        ),
         default=dict,
     )
 
@@ -576,14 +571,14 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
     given = faked(root, fake)
     assert ran(given, "lint") == Verdict(
         status=Failed(),
-        findings=FrozenList((
+        findings=FrozenList(
             Finding(
                 rule="E501",
                 message="Line too long",
                 path=PurePosixPath("a.py"),
                 line=3,
-            ),
-        )),
+            )
+        ),
     )
     [call] = calls(root)
     assert (
@@ -610,7 +605,7 @@ def test_lint_and_fix_distinguish_allowed_boolean_findings_from_no_report(
         }),
     )
     report = dumps(
-        FrozenList(
+        FrozenList.of(
             FrozenOrderedDict.of({
                 "code": code,
                 "name": None,
@@ -636,7 +631,7 @@ def test_lint_and_fix_distinguish_allowed_boolean_findings_from_no_report(
 
 @pytest.mark.parametrize(
     ("importer", "statement", "target", "status"),
-    FrozenList((
+    FrozenList(
         (
             "tests/test_placement.py",
             "from std import _placement as place",
@@ -673,7 +668,7 @@ def test_lint_and_fix_distinguish_allowed_boolean_findings_from_no_report(
             "std._placement",
             Failed,
         ),
-    )),
+    ),
 )
 def test_lint_waives_only_private_modules_of_the_tests_own_package(
     root: Path,
@@ -699,15 +694,15 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     module, _, name = target.rpartition(".")
     message = f"Private name import `{name}` from external module `{module}`"
     report = dumps(
-        FrozenList((
+        FrozenList(
             FrozenOrderedDict.of({
                 "code": "PLC2701",
                 "name": "import-private-name",
                 "message": message,
                 "filename": str(root / importer),
                 "location": FrozenOrderedDict.of({"row": 1}),
-            }),
-        )),
+            })
+        ),
         default=dict,
     )
     given = faked(root, Fake(status=1, probed=report))
@@ -718,14 +713,14 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     else:
         assert actual == Verdict(
             status=Failed(),
-            findings=FrozenList((
+            findings=FrozenList(
                 Finding(
                     rule="PLC2701",
                     message=message,
                     path=PurePosixPath(importer),
                     line=1,
-                ),
-            )),
+                )
+            ),
         )
 
 
@@ -785,7 +780,7 @@ def test_lint_keeps_both_foreign_modules_imported_on_one_line(
     )
     verdict = ran(shells.real(root, tools=SUBPROCESSES), "lint")
     assert verdict.status == Failed()
-    assert FrozenList(finding.message for finding in verdict.findings) == (
+    assert FrozenList.of(finding.message for finding in verdict.findings) == (
         "Private name import `_inside` from external module `other`",
         "Private module `std._placement` belongs to another package",
     )
@@ -845,7 +840,7 @@ def test_lint_fails_when_ruff_cannot_run(root: Path) -> None:
 
 def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"src/a.py": "", "uv.lock": ""}))
-    diagnostics = FrozenList(
+    diagnostics = FrozenList.of(
         FrozenOrderedDict.of({
             "file": str(root / "src/a.py"),
             "severity": severity,
@@ -865,14 +860,14 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     given = faked(root, fake)
     assert ran(given, "types") == Verdict(
         status=Failed(),
-        findings=FrozenList((
+        findings=FrozenList(
             Finding(
                 rule="reportArgumentType",
                 message="wrong",
                 path=PurePosixPath("src/a.py"),
                 line=5,
-            ),
-        )),
+            )
+        ),
     )
     [call] = calls(root)
     assert call == (
@@ -927,7 +922,7 @@ def test_types_skips_without_uv_and_fails_when_its_environment_does(
     tools = shells.faked(shells.printed(status=1))
     failing = context(root, tools=tools)
     assert ran(failing, "types") == Verdict(status=Failed())
-    fake = Fake(missing=FrozenList(("uv",)))
+    fake = Fake(missing=FrozenList("uv"))
     assert ran(faked(root, fake), "types") == NO_UV
     assert not calls(root)
 
@@ -952,7 +947,7 @@ def test_the_python_rules_run_in_process_and_report_findings(
 
 @pytest.mark.parametrize(
     "path",
-    FrozenList((PurePosixPath("src/a.py"), PurePosixPath("exceptions.toml"))),
+    FrozenList(PurePosixPath("src/a.py"), PurePosixPath("exceptions.toml")),
 )
 def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
     root: Path,
@@ -973,7 +968,7 @@ def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
     assert "at byte 2" in log(given, check="symbol-rules")
 
 
-@pytest.mark.parametrize("folder", FrozenList((".", "component")))
+@pytest.mark.parametrize("folder", FrozenList(".", "component"))
 def test_only_a_root_runtime_role_can_skip_the_collection_rules(
     root: Path,
     folder: str,
@@ -1112,10 +1107,10 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
 
 @pytest.mark.parametrize(
     ("manifest", "expected"),
-    FrozenList((
-        ("", FrozenList((1, 2))),
-        ('[tool.standards]\ninterfaces = ["app.library"]\n', FrozenList((2,))),
-    )),
+    FrozenList(
+        ("", FrozenList(1, 2)),
+        ('[tool.standards]\ninterfaces = ["app.library"]\n', FrozenList(2)),
+    ),
 )
 def test_rules_allow_only_same_name_reexports_in_a_declared_interface(
     root: Path,
@@ -1130,7 +1125,7 @@ def test_rules_allow_only_same_name_reexports_in_a_declared_interface(
             path: "from app.core import Read as Read\nfrom app.core import Plan as Renamed\n",
         }),
     )
-    matches = FrozenList(
+    matches = FrozenList.of(
         dumps(
             FrozenOrderedDict.of({
                 "file": path,
@@ -1148,7 +1143,7 @@ def test_rules_allow_only_same_name_reexports_in_a_declared_interface(
     )
     fake = Fake(probed="".join(f"{match}\n" for match in matches))
     assert (
-        FrozenList(
+        FrozenList.of(
             finding.line for finding in ran(faked(root, fake), "rules").findings
         )
         == expected
@@ -1170,7 +1165,7 @@ def test_lint_keeps_only_top_level_reexports_in_the_declared_module(
         }),
     )
     sent = dumps(
-        FrozenList(
+        FrozenList.of(
             FrozenOrderedDict.of({
                 "filename": str(root / path),
                 "code": "PLC0414",
@@ -1190,7 +1185,7 @@ def test_lint_keeps_only_top_level_reexports_in_the_declared_module(
         default=dict,
     )
     verdict = ran(faked(root, Fake(status=1, probed=sent)), "lint")
-    assert FrozenList(
+    assert FrozenList.of(
         (str(finding.path), finding.line) for finding in verdict.findings
     ) == ((api, 3), (other, 1))
 
@@ -1232,30 +1227,30 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
 
 @pytest.mark.parametrize(
     ("manifest", "expected"),
-    FrozenList((
+    FrozenList(
         (
             "",
-            FrozenOrderedSet((
+            FrozenOrderedSet(
                 "import-the-name",
                 "no-collections-module",
                 "no-try-except",
                 "direct-io",
-            )),
+            ),
         ),
         (
             '[project]\nname = "std"\n',
-            FrozenOrderedSet((
+            FrozenOrderedSet(
                 "import-the-name",
                 "no-collections-module",
                 "no-try-except",
                 "direct-io",
-            )),
+            ),
         ),
         (
             '[tool.standards]\nrole = "runtime"\n',
-            FrozenOrderedSet(("import-the-name",)),
+            FrozenOrderedSet("import-the-name"),
         ),
-    )),
+    ),
 )
 def test_only_the_runtime_role_skips_runtime_mechanism_rules(
     root: Path,
@@ -1291,7 +1286,7 @@ def test_only_the_runtime_role_skips_runtime_mechanism_rules(
     configured = grain.rules()
     assert all(rule in configured for rule in expected)
     assert (
-        FrozenOrderedSet(finding.rule for finding in verdict.findings)
+        FrozenOrderedSet.of(finding.rule for finding in verdict.findings)
         == expected
     )
 
@@ -1343,7 +1338,7 @@ def test_the_rules_fix_rewrites_each_file_no_exception_covers(
     assert fixed(faked(root, Fake(missing=MISSING)), "rules") == NO_UVX
 
 
-@pytest.mark.parametrize("newline", FrozenList(("\n", "\r\n")))
+@pytest.mark.parametrize("newline", FrozenList("\n", "\r\n"))
 def test_rules_fix_keeps_vendor_displays_and_fixes_other_lists(
     root: Path,
     newline: str,
@@ -1355,10 +1350,9 @@ def test_rules_fix_keeps_vendor_displays_and_fixes_other_lists(
         "",
     ))
     write(root, files=FrozenOrderedDict.of({"a.py": source}))
-    candidates = FrozenList((
-        ("[]", 1, 12, "FrozenList(())"),
-        ("[1]", 2, 8, "FrozenList((1,))"),
-    ))
+    candidates = FrozenList(
+        ("[]", 1, 12, "FrozenList(())"), ("[1]", 2, 8, "FrozenList((1,))")
+    )
     report = "".join(
         dumps(
             FrozenOrderedDict.of({
@@ -1414,7 +1408,7 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     assert core.endswith("-- src/app/core.py")
 
 
-@pytest.mark.parametrize("package", FrozenList(("app", "standards-testkit")))
+@pytest.mark.parametrize("package", FrozenList("app", "standards-testkit"))
 def test_structured_fields_exempt_only_declared_shell_typed_dicts(
     root: Path,
     package: str,
@@ -1433,12 +1427,12 @@ def test_structured_fields_exempt_only_declared_shell_typed_dicts(
         }),
     )
     verdict = ran(shells.real(root, tools=SUBPROCESSES), "rules")
-    expected = FrozenList((
+    expected = FrozenList(
         "src/app/core.py:4",
         f"{shell}:10",
         "src/other/payload.py:4",
         *((f"{shell}:4",) if package == "standards-testkit" else ()),
-    ))
+    )
     assert sorted(
         f"{found.path}:{found.line}"
         for found in verdict.findings
@@ -1574,7 +1568,8 @@ def test_the_python_check_returns_individual_test_times(root: Path) -> None:
     report = JUNIT.replace('line="0"', 'line="0" time="301.2"')
     given = faked(root, Fake(report=report, test_status=0))
     assert ran(given, "test").duration_by_scope == FrozenOrderedDict((
-        (ScopeName("tests/test_a.py::test_passes"), 302),
+        ScopeName("tests/test_a.py::test_passes"),
+        302,
     ))
 
 
@@ -1615,7 +1610,7 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     assert "test: Invalid XML" in log(given, check="test")
     unreported = faked(root, replace(fake, report=None))
     assert ran(unreported, "test") == Verdict(status=Failed())
-    missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
+    missing = faked(root, Fake(missing=FrozenList("tree-python")))
     assert ran(missing, "test") == MISSING_TREE_PYTHON
 
 
@@ -1635,7 +1630,7 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
 
 @pytest.mark.parametrize(
     ("reason", "message"),
-    FrozenList((
+    FrozenList(
         (PreparationFailure.SYNC, "`uv sync --frozen` failed"),
         (
             PreparationFailure.FILES_CHANGED,
@@ -1649,7 +1644,7 @@ def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
             PreparationFailure.DEPENDENCIES_CHANGED,
             "the installed dependencies differ from the snapshot",
         ),
-    )),
+    ),
 )
 def test_test_reports_librarian_s_environment_failure(
     root: Path,
@@ -1660,7 +1655,7 @@ def test_test_reports_librarian_s_environment_failure(
         root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
     )
     failure = EnvironmentFailed(
-        command=FrozenList(("uv", "sync", "--frozen")), reason=reason
+        command=FrozenList("uv", "sync", "--frozen"), reason=reason
     )
     given = replace(faked(root, Fake()), test_tree=failure)
     assert ran(given, "test") == Verdict(
@@ -1718,7 +1713,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     lost = (unfound, "tests/test_b.py::test_h")
     assert ran(given, "test", selected=(*kept, *lost)) == Verdict(
         status=Passed(),
-        unrun=FrozenOrderedDict(
+        unrun=FrozenOrderedDict.of_pairs(
             (test, Reason(text=f"pytest collects no test {test}"))
             for test in lost
         ),
@@ -1744,7 +1739,7 @@ def definition(path: PurePosixPath, name: str, *, first: int = 1) -> Definition:
     return Definition(
         scope=ScopeName(f"{path}::{name}"),
         path=path,
-        name=FrozenList(name.split(".")),
+        name=FrozenList.of(name.split(".")),
         first=first,
         last=first + 1,
     )
@@ -1801,8 +1796,8 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     kept = definition(PurePosixPath("src/app/core.py"), "Box.put", first=9)
     assert mutation_ran(given, survived, kept) == Verdict(
         status=Passed(),
-        passed=FrozenOrderedSet((survived.scope, kept.scope)),
-        survivors=FrozenOrderedDict(((survived.scope, 1), (kept.scope, 0))),
+        passed=FrozenOrderedSet(survived.scope, kept.scope),
+        survivors=FrozenOrderedDict((survived.scope, 1), (kept.scope, 0)),
         owned=FrozenOrderedDict.of({
             survived.scope: FrozenList(),
             kept.scope: FrozenList(),
@@ -1855,7 +1850,7 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
     assert isinstance(grain, PerMutant)
     assert isinstance(grain.files, Matching)
     wanted = grain.files.wanted
-    assert FrozenList(
+    assert FrozenList.of(
         path
         for path in (
             "src/app/core/model.py",
@@ -1920,7 +1915,7 @@ def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     assert mutation_ran(unforked, given) == NO_FORK
     nothing = replace(failing, says=NOTHING_MATCHES.decode())
     assert mutation_ran(faked(root, nothing), given) == Verdict(status=Passed())
-    missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
+    missing = faked(root, Fake(missing=FrozenList("tree-python")))
     assert mutation_ran(missing, given) == MISSING_TREE_PYTHON
 
 
@@ -2016,7 +2011,7 @@ def swept(project: Path, check: str = "unused") -> Verdict:
 
 
 def found(verdict: Verdict) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         f"{finding.path}:{finding.line} {finding.message}"
         for finding in verdict.findings
     )
@@ -2283,7 +2278,7 @@ def test_rewrite_uses_the_manifest_at_execution(root: Path) -> None:
         }),
     )
     given = faked(root, Fake())
-    work = rules_rewritten(given, files=FrozenList((PurePosixPath("a.py"),)))
+    work = rules_rewritten(given, files=FrozenList(PurePosixPath("a.py")))
     assert not calls(root)
     _ = (root / "pyproject.toml").write_text("[invalid")
     verdict = completed(work)
@@ -2395,7 +2390,7 @@ BLOCKING_ADAPTER: Final = "blocking.call(partial(worktree, folder))"
 
 @pytest.mark.parametrize(
     ("path", "text"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("cli.py"), "from asyncio import to_thread as worker\n"),
         (
             PurePosixPath("shell/read.pyw"),
@@ -2413,7 +2408,7 @@ BLOCKING_ADAPTER: Final = "blocking.call(partial(worktree, folder))"
             PurePosixPath("shell/bridge.py"),
             "import asyncio\nasync def adapter(job):\n    return await asyncio.to_thread(job)\n",
         ),
-    )),
+    ),
 )
 def test_thread_advice_uses_the_adopters_blocking_effect(
     root: Path,
@@ -2439,7 +2434,7 @@ def test_thread_advice_uses_the_adopters_blocking_effect(
 
 @pytest.mark.parametrize(
     "api",
-    FrozenList((
+    FrozenList(
         "",
         "def call(work): ...",
         "def call(work, *, catching): ...",
@@ -2447,7 +2442,7 @@ def test_thread_advice_uses_the_adopters_blocking_effect(
         "def call(work, *, catching=(), mode): ...",
         "async def call(work, *, catching=()): ...",
         "class call: ...",
-    )),
+    ),
 )
 def test_thread_rule_preserves_the_boundary_without_a_usable_adapter(
     root: Path,

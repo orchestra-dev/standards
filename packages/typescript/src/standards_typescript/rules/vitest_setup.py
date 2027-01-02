@@ -14,19 +14,10 @@ from standards_typescript.rules.policy import (
     typescript_syntax,
 )
 
-CONFIG_MODULES: Final = FrozenOrderedSet(("vitest/config", "vite"))
-PATH_MARKERS: Final = FrozenOrderedSet((
-    "\\",
-    ":",
-    "?",
-    "#",
-    "%",
-    "*",
-    "[",
-    "]",
-    "{",
-    "}",
-))
+CONFIG_MODULES: Final = FrozenOrderedSet("vitest/config", "vite")
+PATH_MARKERS: Final = FrozenOrderedSet(
+    "\\", ":", "?", "#", "%", "*", "[", "]", "{", "}"
+)
 
 
 def bare(node: SyntaxNode) -> SyntaxNode:
@@ -102,12 +93,12 @@ def returned(node: SyntaxNode) -> SyntaxNode:
         return node
     if body.type != "statement_block":
         return bare(body)
-    returns = FrozenList(
+    returns = FrozenList.of(
         current
         for current in named_children(body)
         if current.type == "return_statement"
     )
-    statements = FrozenList(
+    statements = FrozenList.of(
         child for child in body.named_children if child.type != "comment"
     )
     match returns, statements:
@@ -183,7 +174,7 @@ def sole_parameter(arrow: SyntaxNode) -> SyntaxNode | None:
     group = arrow.child_by_field_name("parameters")
     if group is None:
         return None
-    match FrozenList(
+    match FrozenList.of(
         node for node in group.named_children if node.type != "comment"
     ):
         case [item] if item.type == "required_parameter":
@@ -324,12 +315,12 @@ def declared(config: PurePosixPath, *, text: str) -> OrderedSet[PurePosixPath]:
     syntax = typescript_syntax(config.as_posix(), text=text)
     if syntax.has_error:
         return FrozenOrderedSet()
-    names = FrozenOrderedSet(
+    names = FrozenOrderedSet.of(
         name
         for statement in syntax.named_children
         for name in config_imports(statement)
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         path
         for statement in syntax.named_children
         if default_export(statement)

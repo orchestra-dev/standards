@@ -6,10 +6,10 @@ lazy from collections.abc import Iterable
 import pytest
 from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.runtime.markup import decode_xml
+from standards_rust.rules.attribution import Evidence, analysis_findings, passed
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.rules.attribution import Evidence, analysis_findings, passed
 from tests.texts import cargo_known, read_metadata
 
 ROOT: Final = "/work"
@@ -23,15 +23,15 @@ def member(
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}/crates/{name}/Cargo.toml",
-        "targets": FrozenList((
+        "targets": FrozenList(
             FrozenOrderedDict.of({
                 "src_path": f"{ROOT}/{source}",
-                "kind": FrozenList(("bin",)),
-            }),
-        ))
+                "kind": FrozenList("bin"),
+            })
+        )
         if source
         else FrozenList(),
-        "dependencies": FrozenList((
+        "dependencies": FrozenList(
             FrozenOrderedDict.of({"name": "serde", "path": None}),
             *(
                 FrozenOrderedDict.of({
@@ -40,19 +40,19 @@ def member(
                 })
                 for dependency in dependencies
             ),
-        )),
+        ),
     })
 
 
 METADATA: Final = dumps(
     FrozenOrderedDict.of({
         "workspace_root": ROOT,
-        "packages": FrozenList((
+        "packages": FrozenList(
             member("proto"),
             member("client", "proto"),
             member("home"),
             member("app", "client", source="web/rust-target.inc"),
-        )),
+        ),
     }),
     default=dict,
 )
@@ -70,7 +70,7 @@ def artifact(name: str) -> str:
             "reason": "compiler-artifact",
             "manifest_path": f"{ROOT}/crates/{name}/Cargo.toml",
             "target": FrozenOrderedDict.of({
-                "kind": FrozenList(("lib",)),
+                "kind": FrozenList("lib"),
                 "name": name,
             }),
             "fresh": True,
@@ -120,9 +120,9 @@ def evidence(
     return Evidence(
         built=records,
         records=cargo_known(records),
-        findings=FrozenList(findings) if findings is not None else None,
+        findings=FrozenList.of(findings) if findings is not None else None,
         tests=ok(decode_xml(tests)) if tests is not None else None,
-        undocumented=FrozenList(undocumented),
+        undocumented=FrozenList.of(undocumented),
     )
 
 
@@ -137,10 +137,10 @@ def attributed(
         check,
         status=status,
         evidence=given,
-        selected=FrozenList(selected),
+        selected=FrozenList.of(selected),
         metadata=read_metadata(metadata),
     )
-    return FrozenList(
+    return FrozenList.of(
         ok(
             result,
         )
@@ -319,7 +319,7 @@ def test_a_dependency_s_artifact_reaches_no_root_package() -> None:
     metadata = dumps(
         FrozenOrderedDict.of({
             "workspace_root": ROOT,
-            "packages": FrozenList((
+            "packages": FrozenList(
                 FrozenOrderedDict.of({
                     "name": "tool",
                     "manifest_path": f"{ROOT}/Cargo.toml",
@@ -328,7 +328,7 @@ def test_a_dependency_s_artifact_reaches_no_root_package() -> None:
                     "name": "lib",
                     "manifest_path": f"{ROOT}/lib/Cargo.toml",
                 }),
-            )),
+            ),
         }),
         default=dict,
     )
@@ -355,7 +355,7 @@ def test_the_root_package_s_artifact_reaches_it() -> None:
     metadata = dumps(
         FrozenOrderedDict.of({
             "workspace_root": ROOT,
-            "packages": FrozenList((
+            "packages": FrozenList(
                 FrozenOrderedDict.of({
                     "name": "tool",
                     "manifest_path": f"{ROOT}/Cargo.toml",
@@ -364,7 +364,7 @@ def test_the_root_package_s_artifact_reaches_it() -> None:
                     "name": "lib",
                     "manifest_path": f"{ROOT}/lib/Cargo.toml",
                 }),
-            )),
+            ),
         }),
         default=dict,
     )
@@ -393,7 +393,7 @@ def test_a_failure_outside_the_selected_packages_records_nothing() -> None:
 ROOTED: Final = dumps(
     FrozenOrderedDict.of({
         "workspace_root": ROOT,
-        "packages": FrozenList((
+        "packages": FrozenList(
             FrozenOrderedDict.of({
                 "name": "tool",
                 "manifest_path": f"{ROOT}/Cargo.toml",
@@ -402,7 +402,7 @@ ROOTED: Final = dumps(
                 "name": "lib",
                 "manifest_path": f"{ROOT}/lib/Cargo.toml",
             }),
-        )),
+        ),
     }),
     default=dict,
 )
@@ -410,11 +410,11 @@ ROOTED: Final = dumps(
 
 @pytest.mark.parametrize(
     "path",
-    FrozenList((
+    FrozenList(
         PurePosixPath("/elsewhere/src/lib.rs"),
         PurePosixPath("../elsewhere/src/lib.rs"),
         PurePosixPath("C:/src/lib.rs"),
-    )),
+    ),
 )
 def test_a_finding_outside_the_workspace_records_nothing(
     path: PurePosixPath,
@@ -444,14 +444,14 @@ def test_a_failed_test_outside_the_workspace_hides_the_others() -> None:
 
 
 def test_only_a_finished_analysis_has_findings() -> None:
-    found = FrozenList((
+    found = FrozenList(
         Finding(
             rule="box",
             message="x",
             path=PurePosixPath("crates/home/src/lib.rs"),
             line=1,
-        ),
-    ))
+        )
+    )
     assert analysis_findings(None) is None
     assert analysis_findings(Verdict(status=Failed())) is None
     assert analysis_findings(Verdict(status=Passed())) == ()

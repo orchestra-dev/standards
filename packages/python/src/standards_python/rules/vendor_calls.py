@@ -69,7 +69,7 @@ def top_of(module: str) -> str:
 def own_packages(pyproject: Pyproject) -> OrderedSet[str]:
     linter = pyproject.tools.import_linter
     roots = (linter.root_package,) if linter.root_package is not None else ()
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         top
         for top in (
             *(
@@ -118,7 +118,7 @@ def vendor_names(
     *,
     known: OrderedSet[str],
 ) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         bound
         for node in walk(tree)
         for bound in bound_modules(node, known=known)
@@ -235,7 +235,7 @@ def file_findings(
     tree = parse(text, filename=path.as_posix())
     names = vendor_names(tree, known=known)
     exempt = (
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             call
             for call, bindings in calls(tree)
             if fixed_mcp_server(call, bindings=bindings)
@@ -257,8 +257,8 @@ def check(
     *,
     known: OrderedSet[str],
 ) -> OrderedMapping[PurePosixPath, FrozenList[Finding]]:
-    return FrozenOrderedDict(
-        (path, FrozenList(file_findings(text, path=path, known=known)))
+    return FrozenOrderedDict.of_pairs(
+        (path, FrozenList.of(file_findings(text, path=path, known=known)))
         for path, text in sources.items()
     )
 
@@ -270,13 +270,13 @@ def run(
     exceptions: Exceptions,
     standard: OrderedSequence[str],
 ) -> Outcome:
-    paths = FrozenList(sources)
-    shell = FrozenOrderedSet(shell_paths(pyproject, paths=paths))
+    paths = FrozenList.of(sources)
+    shell = FrozenOrderedSet.of(shell_paths(pyproject, paths=paths))
     found = check(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (path, text) for path, text in sources.items() if path in shell
         ),
-        known=FrozenOrderedSet((*standard, *own_packages(pyproject))),
+        known=FrozenOrderedSet(*standard, *own_packages(pyproject)),
     )
     return completed(
         GUARDED_VENDOR_CALLS,

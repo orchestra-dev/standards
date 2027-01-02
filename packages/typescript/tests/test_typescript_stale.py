@@ -9,6 +9,14 @@ from checks.base.values import Outcome
 from checks.plan.declaration import Definition
 from librarian.core.verification import ScopeName
 from standards_testkit.helpers import entry, excepted, load, ok
+from standards_typescript.languages.typescript import lint_audit
+from standards_typescript.rules import layering, mutation, staleness
+from standards_typescript.rules.reports import (
+    Line,
+    StrykerFile,
+    StrykerLocation,
+    StrykerMutant,
+)
 from std.codec import JsonValue
 from std.collections import (
     FrozenList,
@@ -18,17 +26,9 @@ from std.collections import (
 from std.result import Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
-
-from standards_typescript.languages.typescript import lint_audit
-from standards_typescript.rules import layering, mutation, staleness
-from standards_typescript.rules.reports import (
-    Line,
-    StrykerFile,
-    StrykerLocation,
-    StrykerMutant,
-)
-from tests.texts import audit, refusal, stale_knip
 lazy from standards_typescript.rules.staleness import LintAudit
+
+from tests.texts import audit, refusal, stale_knip
 
 PATH: Final = "src/a.ts"
 GLOB: Final = "src/*.ts"
@@ -59,7 +59,7 @@ def lint_result(
     reports: Literal["main", "main-and-imports"] = "main",
 ) -> Result[Outcome, Malformed]:
     audit = audited(texts, reports=reports)
-    paths = FrozenList(map(PurePosixPath, files))
+    paths = FrozenList.of(map(PurePosixPath, files))
     return staleness.lint(
         audit,
         files=paths,
@@ -166,14 +166,14 @@ def test_knip_uses_findings_from_both_modes_for_a_broad_exception() -> None:
         MAIN: '{"issues":[]}',
         IMPORTS: dumps(
             FrozenOrderedDict.of({
-                "issues": FrozenList((
+                "issues": FrozenList(
                     FrozenOrderedDict.of({
                         "file": PATH,
-                        "exports": FrozenList((
-                            FrozenOrderedDict.of({"name": "f"}),
-                        )),
-                    }),
-                )),
+                        "exports": FrozenList(
+                            FrozenOrderedDict.of({"name": "f"})
+                        ),
+                    })
+                ),
             }),
             default=dict,
         ),
@@ -272,16 +272,16 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
 
 def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
     texts = FrozenOrderedDict.of({EXCEPTIONS: entry(PATH, rule="unused")})
-    issues = FrozenList[OrderedMapping[str, JsonValue]]((
+    issues = FrozenList[OrderedMapping[str, JsonValue]](
         FrozenOrderedDict.of({
             "file": PATH,
-            "owners": FrozenList((FrozenOrderedDict.of({"name": "team"}),)),
+            "owners": FrozenList(FrozenOrderedDict.of({"name": "team"})),
         }),
         FrozenOrderedDict.of({"file": PATH, "exports": FrozenList()}),
-    ))
+    )
     for issue in issues:
         report = dumps(
-            FrozenOrderedDict.of({"issues": FrozenList((issue,))}),
+            FrozenOrderedDict.of({"issues": FrozenList(issue)}),
             default=dict,
         )
         assert stale_unused((report,), excepted(texts)).lines == (
@@ -290,13 +290,13 @@ def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
         )
     live = dumps(
         FrozenOrderedDict.of({
-            "issues": FrozenList((
+            "issues": FrozenList(
                 FrozenOrderedDict.of({
                     "file": f"./{PATH}",
                     "owners": FrozenList(),
-                    "types": FrozenList((FrozenOrderedDict.of({"name": "T"}),)),
-                }),
-            )),
+                    "types": FrozenList(FrozenOrderedDict.of({"name": "T"})),
+                })
+            ),
         }),
         default=dict,
     )
@@ -406,7 +406,7 @@ def definition(name: str, *, lines: tuple[int, int]) -> Definition:
     return Definition(
         scope=ScopeName(f"src/x.ts::{name}"),
         path=PurePosixPath("src/x.ts"),
-        name=FrozenList((name,)),
+        name=FrozenList(name),
         first=first,
         last=last,
     )
@@ -414,7 +414,7 @@ def definition(name: str, *, lines: tuple[int, int]) -> Definition:
 
 def stryker_file(*statuses: tuple[str, int]) -> StrykerFile:
     return StrykerFile(
-        mutants=FrozenList(
+        mutants=FrozenList.of(
             StrykerMutant(
                 mutator_name="EqualityOperator",
                 status=status,
@@ -441,9 +441,9 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
     mutants = mutation.function_mutants(
         files,
         root=PurePosixPath("/w"),
-        definitions=FrozenList((outer, inner)),
+        definitions=FrozenList(outer, inner),
     )
-    assert FrozenList(each.tally for each in mutants) == (
+    assert FrozenList.of(each.tally for each in mutants) == (
         Tally(killed=3),
         Tally(survived=1),
     )
@@ -460,17 +460,17 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
 
 @pytest.mark.parametrize(
     ("path", "expected"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("src/a.ts"), "mutated"),
         (PurePosixPath("lib/b/c.ts"), "mutated"),
         (PurePosixPath("src/a.test.ts"), "skipped"),
         (PurePosixPath("main.ts"), "skipped"),
-    )),
+    ),
 )
 def test_a_script_is_mutated_when_a_glob_and_no_negation_match_it(
     path: PurePosixPath,
     *,
     expected: Literal["mutated", "skipped"],
 ) -> None:
-    globs = FrozenList(("{src,lib}/**/*.ts", "!**/*.test.ts"))
+    globs = FrozenList("{src,lib}/**/*.ts", "!**/*.test.ts")
     assert mutation.mutated_by(path, globs=globs) is (expected == "mutated")

@@ -5,9 +5,6 @@ lazy from collections.abc import Iterator
 import pytest
 from checks.base.comments import Attribute, Comment
 from checks.rules.repository.policy import is_source
-from std.collections import FrozenList, FrozenOrderedDict
-from tree_sitter import Node, Parser, Point
-
 from standards_rust.rules import drift
 from standards_rust.rules.sources import (
     RUST,
@@ -23,6 +20,8 @@ from standards_rust.rules.sources import (
     rust_trees,
 )
 from standards_rust.rules.use_paths import rust_imports
+from std.collections import FrozenList, FrozenOrderedDict
+from tree_sitter import Node, Parser, Point
 
 
 def found(file: str, text: str) -> FrozenList[Comment]:
@@ -36,10 +35,10 @@ class SourceKind(Enum):
 
 @pytest.mark.parametrize(
     ("file", "expected"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("a.rs"), SourceKind.RUST),
         (PurePosixPath("a.py"), SourceKind.OTHER),
-    )),
+    ),
 )
 def test_is_source(file: PurePosixPath, *, expected: SourceKind) -> None:
     assert is_source(drift.RUST, file=file) is (expected is SourceKind.RUST)
@@ -82,7 +81,7 @@ def test_a_rust_comment_names_what_it_precedes() -> None:
         "    g();\n"
         "}\n"
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (comment.line, comment.precedes) for comment in found("a.rs", text)
     ) == (
         (2, "unsafe_block"),
@@ -97,18 +96,18 @@ def inline_modules(text: str) -> FrozenList[int]:
     [(_, syntax)] = rust_trees(
         FrozenOrderedDict.of({"a.rs": rust_source(text)})
     )
-    return FrozenList(inline_test_modules(syntax))
+    return FrozenList.of(inline_test_modules(syntax))
 
 
 @pytest.mark.parametrize(
     ("text", "line"),
-    FrozenList((
+    FrozenList(
         ("#[cfg(test)]\n// c\n#[expect(x)]\nmod t {}\n", 4),
         ('#[cfg(all(test, feature = "y"))]\nmod t {}\n', 2),
         ("#[cfg(all(unix, all(test)))]\nmod t {}\n", 2),
         ("mod t {\n    #![cfg(test)]\n}\n", 1),
         ("mod outer {\n    #[cfg(test)]\n    mod t {}\n}\n", 3),
-    )),
+    ),
 )
 def test_a_test_only_module_with_a_body_is_inline(text: str, line: int) -> None:
     assert inline_modules(text) == (line,)
@@ -116,7 +115,7 @@ def test_a_test_only_module_with_a_body_is_inline(text: str, line: int) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         "#[cfg(not(test))]\nmod t {}\n",
         "#[expect(test)]\nmod t {}\n",
         '#[cfg(any(test, feature = "y"))]\nmod t {}\n',
@@ -124,7 +123,7 @@ def test_a_test_only_module_with_a_body_is_inline(text: str, line: int) -> None:
         "#[cfg(test)]\nmod t;\n",
         "#[cfg(test)]\nfn f() {}\nmod t {}\n",
         "mod t {\n    #[cfg(test)]\n    fn f() {}\n}\n",
-    )),
+    ),
 )
 def test_a_module_cfg_test_does_not_require_is_not_inline(text: str) -> None:
     assert inline_modules(text) == ()
@@ -132,7 +131,7 @@ def test_a_module_cfg_test_does_not_require_is_not_inline(text: str) -> None:
 
 def test_a_rust_doc_comment_is_known_by_its_marker() -> None:
     text = "/// outer\n//! inner\n/** block */\n// plain\n/* plain */\n"
-    assert FrozenList(
+    assert FrozenList.of(
         (comment.kind, comment.text) for comment in found("a.rs", text)
     ) == (
         ("doc", "/// outer"),
@@ -173,14 +172,14 @@ def attribute_items(text: str) -> Iterator[Node]:
 
 def test_an_attribute_that_is_not_cfg_test_is_not_test_only() -> None:
     items = attribute_items("#[expect(test)]\n#[cfg(test)]\n")
-    assert FrozenList(map(is_test_only, items)) == (False, True)
+    assert FrozenList.of(map(is_test_only, items)) == (False, True)
 
 
 def test_each_cfg_predicate_says_whether_it_requires_test() -> None:
     [item] = attribute_items("#[cfg(test, unix, all(test), all(unix))]\n")
     _, tree = attribute_of(item).named_children
     conditions = predicates(tree)
-    assert FrozenList(map(requires_test, conditions)) == (
+    assert FrozenList.of(map(requires_test, conditions)) == (
         True,
         False,
         True,
@@ -200,8 +199,8 @@ use ::{c, d::i};
     ).syntax
     assert syntax is not None
     assert isinstance(syntax, Node)
-    assert FrozenList(
-        FrozenList(rust_imports(node))
+    assert FrozenList.of(
+        FrozenList.of(rust_imports(node))
         for node in named_children(syntax)
         if node.type == "use_declaration"
     ) == (
@@ -217,8 +216,8 @@ def test_imports_drop_the_raw_prefix_of_each_segment() -> None:
     syntax = rust_source("use ::r#a::r#b;\nuse r#c;\n").syntax
     assert syntax is not None
     assert isinstance(syntax, Node)
-    assert FrozenList(
-        FrozenList(rust_imports(node))
+    assert FrozenList.of(
+        FrozenList.of(rust_imports(node))
         for node in named_children(syntax)
         if node.type == "use_declaration"
     ) == ((("b", "a::b"),), (("c", "c"),))

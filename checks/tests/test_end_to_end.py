@@ -2,9 +2,6 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
-from standards_testkit.fixes import assert_lines_name_the_fix
-from std.collections import FrozenList, FrozenOrderedSet
-
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from checks.plan.end_to_end import (
@@ -17,9 +14,11 @@ from checks.plan.end_to_end import (
     within,
 )
 from checks.runtime.schemas import decode_checks
+from standards_testkit.fixes import assert_lines_name_the_fix
+from std.collections import FrozenList, FrozenOrderedSet
 
 SUITE: Final = PurePosixPath("tests/test_cli.py")
-FILES: Final = FrozenOrderedSet[str]((SUITE.as_posix(), "tests/test_rules.py"))
+FILES: Final = FrozenOrderedSet[str](SUITE.as_posix(), "tests/test_rules.py")
 
 
 def loaded(text: str) -> EndToEnd:
@@ -48,7 +47,7 @@ def runs(count: int) -> Iterator[Match]:
     return (run(SUITE, line=line) for line in range(1, count + 1))
 
 
-SUITES: Final = FrozenList((EndToEndSuite(path=SUITE),))
+SUITES: Final = FrozenList(EndToEndSuite(path=SUITE))
 
 
 def test_a_suite_names_one_test_file_of_the_project() -> None:
@@ -80,22 +79,22 @@ def test_a_project_without_checks_toml_declares_no_suite() -> None:
 
 def test_a_part_sees_the_suites_in_its_folder_from_its_own_root() -> None:
     found = EndToEnd(
-        suites=FrozenList((
+        suites=FrozenList(
             EndToEndSuite(path=PurePosixPath("packages/web/tests/test_cli.py")),
             EndToEndSuite(path=PurePosixPath("tests/test_root.py")),
-        )),
+        ),
         problems=FrozenList(),
     )
-    assert FrozenList(within(found, prefix="packages/web/")) == SUITES
+    assert FrozenList.of(within(found, prefix="packages/web/")) == SUITES
 
 
 def test_a_suite_starts_the_program_up_to_the_cap() -> None:
-    allowed = FrozenList(runs(E2E_RUNS))
+    allowed = FrozenList.of(runs(E2E_RUNS))
     assert started(allowed, suites=SUITES) == ()
 
 
 def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
-    over = FrozenList(runs(E2E_RUNS + 1))
+    over = FrozenList.of(runs(E2E_RUNS + 1))
     [found] = started(over, suites=SUITES)
     assert found.line == E2E_RUNS + 1
     assert f"{E2E_RUNS + 1} times" in found.message
@@ -105,7 +104,7 @@ def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
 def test_runs_outside_a_suite_and_other_rules_are_kept() -> None:
     other = run(SUITE, line=3, rule="assert-meaningful")
     outside = run(PurePosixPath("tests/test_rules.py"), line=1)
-    assert started(FrozenList((outside, other)), suites=SUITES) == (
+    assert started(FrozenList(outside, other), suites=SUITES) == (
         outside,
         other,
     )

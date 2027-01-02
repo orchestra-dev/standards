@@ -3,11 +3,10 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
-from std.collections import FrozenList
-lazy from std.collections import OrderedSequence
-
 from standards_python.languages.sourced import indexed
 from standards_python.rules.utf8_json import findings
+from std.collections import FrozenList
+lazy from std.collections import OrderedSequence
 
 ADAPTER: Final = """from std.codec import Json as Document
 from std.result import Ok as Success, Err as Error, catching as capture
@@ -31,10 +30,10 @@ OLDER: Final = "from std.decode import decoded_json as parsed\n"
 def messages(source: str) -> OrderedSequence[str]:
     tree = parse(source)
     kinds = indexed(tree, PurePosixPath("listing.py"), root=Path.cwd())
-    return FrozenList(item.message for item in findings(tree, kinds=kinds))
+    return FrozenList.of(item.message for item in findings(tree, kinds=kinds))
 
 
-@pytest.mark.parametrize("encoding", FrozenList(("", '"utf-8"', "'UTF8'")))
+@pytest.mark.parametrize("encoding", FrozenList("", '"utf-8"', "'UTF8'"))
 def test_guides_a_strict_decoder_and_keeps_the_status_check_first(
     encoding: str,
 ) -> None:
@@ -56,7 +55,7 @@ def test_the_older_typed_json_reader_can_be_aliased_but_not_shadowed() -> None:
 
 @pytest.mark.parametrize(
     ("old", "new"),
-    FrozenList((
+    FrozenList(
         ("data: bytes", "data"),
         ("data: bytes", "data: Message"),
         ("data: bytes", "data: bytes | str"),
@@ -82,7 +81,7 @@ def test_the_older_typed_json_reader_can_be_aliased_but_not_shadowed() -> None:
         (PARSE, "Document.parse(text)"),
         (PARSE, "json.loads(text)"),
         (PARSE, "Success(text)"),
-    )),
+    ),
 )
 def test_different_decoding_and_error_contracts_stay_with_the_caller(
     old: str,

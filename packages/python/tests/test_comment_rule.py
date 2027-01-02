@@ -2,10 +2,10 @@ from typing import Final
 
 import pytest
 from checks.rules.repository.policy import Policy
+from standards_python.rules.drift import PYTHON
 from standards_testkit.helpers import entry, lines, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
-from standards_python.rules.drift import PYTHON
 from tests.policies import policy_run
 
 STD: Final = "C:/standards"
@@ -17,7 +17,7 @@ RESHAPE: Final = (
 
 
 def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
-    files = FrozenList(path for path in texts if path != "exceptions.toml")
+    files = FrozenList.of(path for path in texts if path != "exceptions.toml")
     outcome = policy_run(
         Policy(configuration=PYTHON, standards=STD, files=posix_paths(files)),
         texts,
@@ -28,10 +28,10 @@ def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
 
 
 def failed(*places: str, why: str = "comment") -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *(f"{place}: {why}; {RESHAPE}" for place in places),
         f"Found {len(places)} issues",
-    ))
+    )
 
 
 def test_a_comment_exception_passes_every_comment_of_its_path() -> None:
@@ -88,10 +88,10 @@ def test_a_knip_tag_outside_typescript_passes() -> None:
 
 @pytest.mark.parametrize(
     ("file", "text", "why"),
-    FrozenList((
+    FrozenList(
         ("a.py", "x = 1\n# note\n", "comment"),
         ("a.py", 'def f():\n    """Note."""\n', "docstring"),
-    )),
+    ),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
     file: str,

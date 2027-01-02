@@ -39,7 +39,7 @@ ALLOW_RANK: Final = 0
 DENY_RANK: Final = 2
 PROPTEST_CASES: Final = 16
 
-RUST_FILES: Final = FrozenList((
+RUST_FILES: Final = FrozenList(
     "Cargo.toml",
     "clippy.toml",
     ".clippy.toml",
@@ -47,7 +47,7 @@ RUST_FILES: Final = FrozenList((
     ".cargo/config.toml",
     ".cargo/config",
     ".config/nextest.toml",
-))
+)
 
 
 def rank(level: LintLevel) -> int:
@@ -158,8 +158,8 @@ def clippy_drift(
         yield from missing(
             PurePosixPath("clippy.toml"),
             key=key,
-            standard=FrozenList(str(entry.path) for entry in wanted),
-            project=FrozenList(str(entry.path) for entry in actual),
+            standard=FrozenList.of(str(entry.path) for entry in wanted),
+            project=FrozenList.of(str(entry.path) for entry in actual),
         )
 
 
@@ -227,7 +227,7 @@ def lint_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
         source=snapshot.project.get("Cargo.toml") or "",
     )
     lints = cargo_lints(manifest)
-    return FrozenList(
+    return FrozenList.of(
         rust_lint_drift(cargo_lints(fragment), project=lints)
         if lints.declares()
         else (),
@@ -245,7 +245,7 @@ def clippy_drifts(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     if clippy is None:
         return FrozenList()
     project = yield from decoded(snapshot.records, schema=CLIPPY, source=clippy)
-    return FrozenList(clippy_drift(standard, project=project))
+    return FrozenList.of(clippy_drift(standard, project=project))
 
 
 @do
@@ -258,14 +258,14 @@ def mutants_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     hidden = hidden_settings(
         PurePosixPath(MUTANTS),
         prefix="mutants",
-        settings=FrozenList((
+        settings=FrozenList(
             ("exclude_globs", mutants.exclude_globs),
             ("exclude_re", mutants.exclude_re),
             ("examine_globs", mutants.examine_globs),
             ("examine_re", mutants.examine_re),
-        )),
+        ),
     )
-    return FrozenList(
+    return FrozenList.of(
         hidden,
     )
 
@@ -279,7 +279,7 @@ def nextest_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     )
     if not nextest_retries(nextest):
         return FrozenList()
-    return FrozenList((
+    return FrozenList(
         Issue(
             location=NEXTEST,
             message=(
@@ -288,8 +288,8 @@ def nextest_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
                 " exception naming it with its reason"
             ),
             rule="drift:nextest.retries",
-        ),
-    ))
+        )
+    )
 
 
 @do
@@ -301,7 +301,7 @@ def proptest_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
         source=snapshot.project.get(file.as_posix()) or "",
     )
     if settings.forced_proptest_settings:
-        return FrozenList(
+        return FrozenList.of(
             drift(
                 file,
                 key=f"env.{key}.force",
@@ -312,22 +312,22 @@ def proptest_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
         )
     match proptest_cases(settings):
         case Ok(int() as cases) if cases < PROPTEST_CASES:
-            return FrozenList((
+            return FrozenList(
                 drift(
                     file,
                     key="env.PROPTEST_CASES",
                     problem=f"PROPTEST_CASES is below {PROPTEST_CASES}",
                     fix=f"set it to at least {PROPTEST_CASES}",
-                ),
-            ))
+                )
+            )
         case Err(uncounted):
-            return FrozenList((
+            return FrozenList(
                 refusal(
                     file,
                     problem=uncounted.message,
                     fix=f"set it to a whole number of at least {PROPTEST_CASES}",
-                ),
-            ))
+                )
+            )
         case _:
             return FrozenList()
 
@@ -344,7 +344,7 @@ RUST_DRIFTS: Final = (
 @do
 def rust_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     found = yield from collected(part(snapshot) for part in RUST_DRIFTS)
-    return FrozenList(issue for issues in found for issue in issues)
+    return FrozenList.of(issue for issues in found for issue in issues)
 
 
 def rust_sources(
@@ -372,12 +372,11 @@ def rust_sources(
 
 
 RUST: Final = Configuration(
-    extensions=FrozenList((".rs",)),
+    extensions=FrozenList(".rs"),
     project=RUST_FILES,
-    standards=FrozenList((CARGO_FRAGMENT, CLIPPY_STANDARD)),
+    standards=FrozenList(CARGO_FRAGMENT, CLIPPY_STANDARD),
     rules=RUST_RULES,
-    rule_folders=FrozenList((
-        f"{CONFIG}/rules/rules",
-        f"{CONFIG}/rules-core/rules",
-    )),
+    rule_folders=FrozenList(
+        f"{CONFIG}/rules/rules", f"{CONFIG}/rules-core/rules"
+    ),
 )

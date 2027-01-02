@@ -3,11 +3,10 @@ from typing import Final
 import pytest
 from checks.base.catalog import validate
 from checks.base.exceptions import Issue
+from standards_rust.rules.catalog import RUST_RULES
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from standards_rust.rules.catalog import RUST_RULES
 
 CATALOGS: Final = FrozenOrderedDict.of({"rust": RUST_RULES})
 
@@ -24,8 +23,8 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
     issues = validate(
         RUST_RULES,
         exceptions=exceptions,
-        files=FrozenList(("src/lib.rs",)),
-        attributes=FrozenOrderedSet((("src/lib.rs", "clippy::a"),)),
+        files=FrozenList("src/lib.rs"),
+        attributes=FrozenOrderedSet(("src/lib.rs", "clippy::a")),
     )
     assert issues == (
         Issue(
@@ -52,7 +51,7 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
 
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
-    FrozenList((
+    FrozenList(
         ("rust", "std", "attribute"),
         ("rust", "api", "api"),
         ("rust", "flaky", "flaky"),
@@ -63,7 +62,7 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
         ("rust", "Dead-Code", ""),
         ("rust", "workflows/expression", "workflows"),
         ("rust", "workflows/shellcheck/2086", ""),
-    )),
+    ),
 )
 def test_kind(language: str, rule: str, expected: str) -> None:
     found = CATALOGS.get(language)

@@ -105,7 +105,7 @@ def posix_path(path: RepoPath) -> PurePosixPath:
 
 
 def listed(texts: Iterable[str]) -> FrozenList[str]:
-    return FrozenList(texts)
+    return FrozenList.of(texts)
 
 
 def optional_list(
@@ -265,7 +265,7 @@ def failed_verdict(
     *,
     findings: OrderedSequence[Finding],
 ) -> Verdict:
-    collected = FrozenList(findings)
+    collected = FrozenList.of(findings)
     return Verdict(
         status=Failed(),
         findings=collected,

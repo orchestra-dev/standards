@@ -2,6 +2,9 @@ from pathlib import Path, PurePosixPath
 lazy from collections.abc import Iterable
 
 from checks.base.values import matches
+from standards_python.languages.payloads import RuffTable, ruff
+from standards_python.rules import tool_config
+from standards_python.rules.tool_config import ruff_config
 from standards_testkit.helpers import (
     decode_json,
     entry,
@@ -19,15 +22,12 @@ from std.result import Err, Ok
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages.payloads import RuffTable, ruff
-from standards_python.rules import tool_config
-from standards_python.rules.tool_config import ruff_config
 from tests.texts import basedpyright_config
 
 
 def test_basedpyright_preserves_settings_and_resolves_local_imports() -> None:
     path = PurePosixPath("standards.toml")
-    extra_paths = FrozenList((Path("/project/src"), Path("/project")))
+    extra_paths = FrozenList(Path("/project/src"), Path("/project"))
     pyproject = """[tool.basedpyright]
 typeCheckingMode = "recommended"
 extraPaths = ["obsolete"]
@@ -85,7 +85,7 @@ def test_ruff_config_lets_the_shell_take_effects() -> None:
 def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
     line = ruff_config(
         (),
-        skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
+        skipped=FrozenOrderedSet("FURB180", "IMM004", "no-dataclass"),
     )
     table = ok(Toml(RuffTable).parse(line))
     ignores = ruff(table).lint
@@ -96,7 +96,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
 
 
 def ignored_in(path: PurePosixPath) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         rule
         for glob, rules in ruff_ignores().items()
         if matches(path, glob=glob)

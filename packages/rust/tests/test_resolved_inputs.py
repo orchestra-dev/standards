@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved_inputs import digest
 from standards_testkit.fakes import installed
 from standards_testkit.shells import real
 from standards_testkit.worktrees import repository
@@ -11,7 +12,6 @@ from std.collections import FrozenList
 from std.effect import Effect, settled
 from std.result import Ok, value
 
-from standards_rust.languages.resolved_inputs import digest
 from tests.crates import MANIFEST, crate
 
 
@@ -41,7 +41,7 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
 
 @pytest.mark.parametrize(
     ("flag", "unavailable"),
-    FrozenList((
+    FrozenList(
         ("--no-deps", Finished(status=1)),
         (
             "--no-deps",
@@ -55,7 +55,7 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
         ("--all-features", Finished(status=1)),
         ("-vV", Finished(status=1)),
         ("--installed", Finished(status=0, stdout=b"")),
-    )),
+    ),
 )
 def test_an_incomplete_cargo_description_cannot_key_a_pass(
     tmp_path: Path,

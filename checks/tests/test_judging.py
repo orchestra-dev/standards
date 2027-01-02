@@ -1,5 +1,10 @@
 from pathlib import Path, PurePosixPath
 
+from checks.base.values import Failed, Outcome, Reason, Verdict
+from checks.languages.judging import accepted, readable_texts
+from checks.plan.declaration import (
+    Context,
+)
 from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, ok
 from standards_testkit.shells import log
 from std.collections import (
@@ -8,12 +13,6 @@ from std.collections import (
 )
 from std.result import Err, Ok
 from std.schema import Malformed
-
-from checks.base.values import Failed, Outcome, Reason, Verdict
-from checks.languages.judging import accepted, readable_texts
-from checks.plan.declaration import (
-    Context,
-)
 
 
 def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
@@ -37,7 +36,7 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
         logs=tmp_path,
     )
     clean = Outcome(
-        lines=FrozenList(("ok",)),
+        lines=FrozenList("ok"),
         writes=FrozenOrderedDict.of({"o.txt": "x"}),
     )
 
@@ -45,7 +44,7 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
         return Ok(clean)
 
     def failed_outcome() -> Ok[Outcome]:
-        return Ok(Outcome(lines=FrozenList(("bad",)), status=1))
+        return Ok(Outcome(lines=FrozenList("bad"), status=1))
 
     assert accepted(given, check="lint", judge=clean_outcome) == clean
     assert (tmp_path / "o.txt").read_text(encoding="utf-8") == "x"

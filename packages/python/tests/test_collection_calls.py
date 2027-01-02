@@ -3,14 +3,13 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from standards_python.languages.sourced import indexed
+from standards_python.rules.symbol_rules import run
 from standards_testkit.helpers import load
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedSequence
-
-from standards_python.languages.sourced import indexed
-from standards_python.rules.symbol_rules import run
 
 PREFIX: Final = (
     "import std.collections as frozen\n"
@@ -23,7 +22,7 @@ FALLBACK: Final = "eager-next-default"
 
 @pytest.mark.parametrize(
     ("rule", "source", "locations"),
-    FrozenList((
+    FrozenList(
         (DISCARDED, "[print(x) for x in xs]", (4,)),
         (DISCARDED, "{print(x) for x in xs}", (4,)),
         (DISCARDED, "{x: print(x) for x in xs}", (4,)),
@@ -83,7 +82,7 @@ FALLBACK: Final = "eager-next-default"
             (),
         ),
         (FALLBACK, "def f(advance): return next(first, advance(second))", ()),
-    )),
+    ),
 )
 def test_resolved_collection_calls(
     tmp_path: Path,
@@ -100,7 +99,7 @@ def test_resolved_collection_calls(
         index=partial(indexed, root=tmp_path),
     )
     assert (
-        FrozenList(
+        FrozenList.of(
             finding.line for finding in outcome.findings if finding.rule == rule
         )
         == locations
@@ -131,7 +130,7 @@ reason = "The fixture intentionally demonstrates both forms."
         exceptions=exceptions,
         index=partial(indexed, root=tmp_path),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.rule, finding.line) for finding in outcome.findings
     ) == ((DISCARDED, 8),)
 
@@ -168,7 +167,7 @@ def duplicate_uses(
         exceptions=load(exceptions),
         index=partial(indexed, root=folder),
     )
-    return FrozenList(
+    return FrozenList.of(
         finding
         for finding in outcome.findings
         if finding.rule in {LIMIT, "nested-calls"}
@@ -177,7 +176,7 @@ def duplicate_uses(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "bad = next(iter(ids ^ repeated()), None)",
         "bad = first(values(ids ^ group.duplicated()))",
         "bad = (ids ^ repeated())[0]",
@@ -191,7 +190,7 @@ def duplicate_uses(
         "flag = 1 if ids ^ repeated() else 0",
         "if (None, None) ^ repeated(): refuse()",
         "if (key(row) for row in rows) ^ repeated(): refuse()",
-    )),
+    ),
 )
 def test_first_duplicate_uses_the_bound_in_the_resolved_api(
     tmp_path: Path,
@@ -206,7 +205,7 @@ def test_first_duplicate_uses_the_bound_in_the_resolved_api(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "if ids ^ repeated(at_most=None): go()",
         "if ids ^ repeated(at_most=2): go()",
         "if ids ^ repeated(*args): go()",
@@ -222,7 +221,7 @@ def test_first_duplicate_uses_the_bound_in_the_resolved_api(
         "bad = (ids ^ repeated())[1:]",
         "for name in ids ^ repeated(): report(name)",
         "match ids ^ repeated():\n    case [one]: only(one)",
-    )),
+    ),
 )
 def test_duplicate_limits_preserve_all_results_and_unresolved_calls(
     tmp_path: Path,
@@ -269,4 +268,7 @@ def test_a_longer_chain_keeps_its_own_pipeline_guidance(tmp_path: Path) -> None:
     found = duplicate_uses(
         tmp_path, source="show(next(iter(ids ^ repeated()), None))"
     )
-    assert FrozenList(issue.rule for issue in found) == ("nested-calls", LIMIT)
+    assert FrozenList.of(issue.rule for issue in found) == (
+        "nested-calls",
+        LIMIT,
+    )

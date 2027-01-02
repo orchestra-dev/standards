@@ -4,9 +4,8 @@ from string import Template
 from typing import Final
 
 import pytest
-from std.collections import FrozenList
-
 from standards_python.rules.web_literals import findings
+from std.collections import FrozenList
 
 FIXTURES: Final = Path(__file__).with_name("fixtures") / "web_literals"
 SCRIPTS: Final = (
@@ -47,10 +46,10 @@ def assembled_examples() -> str:
 
 def test_assembled_literals_report_once_at_the_expression() -> None:
     text = assembled_examples()
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.line, finding.column, finding.message)
         for finding in findings(parse(text))
-    ) == FrozenList((
+    ) == FrozenList(
         (1, 11, "Move this HTML source into an .html file"),
         (2, 8, "Move this CSS source into a .css file"),
         (3, 9, "Move this JavaScript or TypeScript source into a .ts file"),
@@ -58,12 +57,12 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
         (5, 12, "Move this HTML source into an .html file"),
         (6, 11, "Move this JSX source into a .tsx file"),
         (7, 8, "Move this HTML source into an .html file"),
-    ))
+    )
 
 
 @pytest.mark.parametrize(
     ("asset", "target"),
-    FrozenList((
+    FrozenList(
         ("opening-tag.html", ".html"),
         ("closing-tag.html", ".html"),
         ("text-and-markup.html", ".html"),
@@ -84,7 +83,7 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
         ("side-effect-import.ts", ".ts"),
         ("named-import.ts", ".ts"),
         ("viewer.tsx", ".tsx"),
-    )),
+    ),
 )
 def test_web_source_is_reported(asset: str, *, target: str) -> None:
     source = fixture(asset)
@@ -96,4 +95,4 @@ def test_web_source_is_reported(asset: str, *, target: str) -> None:
 def test_ordinary_data_is_valid() -> None:
     text = fixture("data.py.txt")
     tree = parse(text)
-    assert not FrozenList(findings(tree))
+    assert not FrozenList.of(findings(tree))

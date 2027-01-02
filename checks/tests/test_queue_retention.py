@@ -6,6 +6,9 @@ lazy from collections.abc import Iterator
 
 import pygit2
 import pytest
+from checks.plan import receipts
+from checks.plan.queue import ResolutionError
+from checks.runtime.reconcile_outcomes import queue
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
@@ -29,14 +32,10 @@ from std.runtime import TestClock, run
 lazy from std.collections import OrderedSequence
 lazy from std.effect import Effect
 
-from checks.plan import receipts
-from checks.plan.queue import ResolutionError
-from checks.runtime.reconcile_outcomes import queue
-
 
 def answer(status: int, *, problem: bytes = b"") -> Exited:
     return Exited(
-        argv=FrozenList(("gh", "api", "workflows")),
+        argv=FrozenList("gh", "api", "workflows"),
         status=status,
         stdout=b"complete" if not status else b"partial response",
         stderr=problem,
@@ -47,7 +46,7 @@ def fetched(replies: Iterator[Exited]) -> Effect[Exited]:
     return settled(Ok(replies)) >> next
 
 
-@pytest.mark.parametrize("status", FrozenList((408, 429, 503)))
+@pytest.mark.parametrize("status", FrozenList(408, 429, 503))
 def test_an_interrupted_read_retries_only_the_request(status: int) -> None:
     replies = iter((
         answer(1, problem=f"gh: Unavailable (HTTP {status})".encode()),
@@ -63,11 +62,11 @@ def test_an_interrupted_read_retries_only_the_request(status: int) -> None:
 
 @pytest.mark.parametrize(
     ("status", "problem", "reason"),
-    FrozenList((
+    FrozenList(
         (1, b"gh: Forbidden (HTTP 403)", "HTTP 403"),
         (1, b"gh: Unknown artifact (HTTP 404)", "HTTP 404"),
         (4, b"authentication required", "exit 4"),
-    )),
+    ),
 )
 def test_permanent_failure_cannot_expose_partial_evidence_or_diagnostics(
     status: int,
@@ -132,7 +131,7 @@ RUN: Final = queue.Run(
 KEY: Final = Key("c" * 64)
 
 
-PLAN: Final = OutcomePlan(commit=HEAD.id, keys=FrozenList((KEY,)))
+PLAN: Final = OutcomePlan(commit=HEAD.id, keys=FrozenList(KEY))
 
 
 def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
@@ -168,7 +167,7 @@ def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
 
 @pytest.mark.parametrize(
     "candidate",
-    FrozenList((
+    FrozenList(
         replace(RUN, head_repository=queue.Project(full_name="fork/project")),
         replace(RUN, repository=queue.Project(full_name="other/project")),
         replace(RUN, run_attempt=0),
@@ -180,20 +179,20 @@ def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
         replace(RUN, head_commit=replace(HEAD, tree_id=TreeId("2" * 40))),
         replace(RUN, head_commit=replace(HEAD, id=Commit("3" * 40))),
         replace(RUN, head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}"),
-    )),
+    ),
 )
 def test_only_this_repositorys_successful_queue_run_can_supply_keys(
     candidate: queue.Run,
 ) -> None:
-    runs = queue.Runs(total_count=1, workflow_runs=FrozenList((candidate,)))
+    runs = queue.Runs(total_count=1, workflow_runs=FrozenList(candidate))
     with pytest.raises(ResolutionError):
         _ = queue.verified_run(runs, repository=PROJECT, head=HEAD)
 
 
-@pytest.mark.parametrize("count", FrozenList((0, 2)))
+@pytest.mark.parametrize("count", FrozenList(0, 2))
 def test_queue_run_must_be_unique(count: int) -> None:
     runs = queue.Runs(
-        total_count=count, workflow_runs=FrozenList((RUN,) * count)
+        total_count=count, workflow_runs=FrozenList.of((RUN,) * count)
     )
     with pytest.raises(ResolutionError):
         _ = queue.verified_run(runs, repository=PROJECT, head=HEAD)
@@ -201,13 +200,13 @@ def test_queue_run_must_be_unique(count: int) -> None:
 
 @pytest.mark.parametrize(
     ("field", "replacement"),
-    FrozenList((
+    FrozenList(
         ("-2.json", "-1.json"),
         ('"total_count":1,"artifacts"', '"total_count":2,"artifacts"'),
         ('"size_in_bytes":', '"size_in_bytes":99'),
         ("sha256:", "sha256:ff"),
         (KEY, "a" * 64),
-    )),
+    ),
 )
 def test_receipt_must_match_the_attempt_size_and_digest(
     field: str,
@@ -228,7 +227,7 @@ PROOF: Final = Receipt(
     run="github-91-2",
     checkout=Checkout(commit=HEAD.id, tree=HEAD.tree_id, index=HEAD.tree_id),
     coverage=Coverage(
-        executions=FrozenList(("d" * 64,)), bindings=FrozenList(("a" * 64,))
+        executions=FrozenList("d" * 64), bindings=FrozenList("a" * 64)
     ),
 )
 
@@ -244,9 +243,9 @@ VALID: Final = receipts.Evidence(
 def changed_receipts() -> FrozenList[Receipt]:
     wrong_commit = replace(PROOF.checkout, commit="f" * 40)
     wrong_tree = replace(PROOF.checkout, tree="a" * 40)
-    other_checks = replace(PROOF.coverage, executions=FrozenList(("e" * 64,)))
+    other_checks = replace(PROOF.coverage, executions=FrozenList("e" * 64))
     missing_binding = replace(PROOF.coverage, bindings=FrozenList())
-    return FrozenList((
+    return FrozenList(
         replace(PROOF, checkout=wrong_commit),
         replace(PROOF, checkout=wrong_tree),
         replace(PROOF, run="github-90-2"),
@@ -254,7 +253,7 @@ def changed_receipts() -> FrozenList[Receipt]:
         replace(PROOF, coverage=Coverage()),
         replace(PROOF, coverage=other_checks),
         replace(PROOF, coverage=missing_binding),
-    ))
+    )
 
 
 def rejected_evidence() -> Iterator[receipts.Evidence]:
@@ -270,13 +269,13 @@ def rejected_evidence() -> Iterator[receipts.Evidence]:
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         *(canonical(evidence) for evidence in rejected_evidence()),
         canonical(VALID).strip(),
         canonical(VALID).replace(f'"{KEY}":', f'"{KEY}":"unaudited","{KEY}":'),
         plan_json(PLAN),
         "{}",
-    )),
+    ),
 )
 def test_only_canonical_verified_keys_at_the_landed_revision_are_accepted(
     text: str,
@@ -312,14 +311,14 @@ def write_plan(
     _ = plan.write_text(plan_json(main), encoding="utf-8")
     _ = verified.write_text(plan_json(main), encoding="utf-8")
     projection = receipts.Expected(
-        coverage=expected.coverage, audited=FrozenList(audited)
+        coverage=expected.coverage, audited=FrozenList.of(audited)
     )
     executions = raised(Json(receipts.Expected).render(projection))
     _ = receipts.expected(verified).write_text(executions, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
-    "proof", FrozenList((Evidence.UNAUDITED, Evidence.PYTEST_READS, None))
+    "proof", FrozenList(Evidence.UNAUDITED, Evidence.PYTEST_READS, None)
 )
 def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
     tmp_path: Path,

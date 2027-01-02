@@ -65,9 +65,9 @@ def frozen_json(value: JsonValue) -> FrozenJsonValue:
             return value
         case {**document}:
             ordered = FrozenOrderedDict.of(document)
-            return FrozenOrderedDict(frozen_document(ordered))
+            return FrozenOrderedDict.of_pairs(frozen_document(ordered))
         case _:
-            return FrozenList(map(frozen_json, value))
+            return FrozenList.of(map(frozen_json, value))
 
 
 def frozen_document(
@@ -80,28 +80,28 @@ def merged_of(config: MergedConfig) -> Merged:
     document = FrozenOrderedDict.of(config)
     return Merged(
         extends=config.get("extends"),
-        document=FrozenOrderedDict(frozen_document(document)),
+        document=FrozenOrderedDict.of_pairs(frozen_document(document)),
     )
 
 
 def file_rules(rules: RulesPayload) -> FileRules:
     document = FrozenOrderedDict.of(rules)
     return FileRules(
-        files=FrozenList(
+        files=FrozenList.of(
             PurePosixPath(path) for path in rules.get("file_paths")
         ),
-        document=FrozenOrderedDict(frozen_document(document)),
+        document=FrozenOrderedDict.of_pairs(frozen_document(document)),
     )
 
 
 def headless_of(payload: HeadlessPayload) -> Headless:
     document = FrozenOrderedDict.of(payload)
     return Headless(
-        configs=FrozenList(
+        configs=FrozenList.of(
             file_rules(config) for config in payload.get("configs")
         ),
         source_overrides=payload.get("source_overrides") or FrozenOrderedDict(),
-        document=FrozenOrderedDict(frozen_document(document)),
+        document=FrozenOrderedDict.of_pairs(frozen_document(document)),
     )
 
 
@@ -116,7 +116,9 @@ def resolved_files(
     found: Result[ResolvedConfig, Malformed],
 ) -> std.result.Steps[FrozenList[PurePosixPath], Malformed]:
     config = yield from found
-    return FrozenList(PurePosixPath(path) for path in config.get("files", ()))
+    return FrozenList.of(
+        PurePosixPath(path) for path in config.get("files", ())
+    )
 
 
 @effect
@@ -223,6 +225,6 @@ def requested(
     if settings is None:
         return None
     status = yield from tsgolint(
-        settings, flags=FrozenList(flags), stdin=stdin, cwd=cwd
+        settings, flags=FrozenList.of(flags), stdin=stdin, cwd=cwd
     )
     return status

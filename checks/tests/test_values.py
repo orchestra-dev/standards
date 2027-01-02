@@ -4,14 +4,6 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
-from hypothesis import example, given, strategies
-from librarian.core.tree import RepoPath
-from standards_testkit.strategies import IDENTIFIER
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-)
-
 from checks.base.values import (
     Outcome,
     absolute,
@@ -22,6 +14,13 @@ from checks.base.values import (
     relative,
     summarized,
     text,
+)
+from hypothesis import example, given, strategies
+from librarian.core.tree import RepoPath
+from standards_testkit.strategies import IDENTIFIER
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
 )
 
 segments: Final = strategies.lists(
@@ -56,7 +55,7 @@ def test_posix_and_absolute() -> None:
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    FrozenList((
+    FrozenList(
         ("a/./b", "a/b"),
         ("a/b/../c", "a/c"),
         ("/a/../../b", "/b"),
@@ -66,7 +65,7 @@ def test_posix_and_absolute() -> None:
         ("C:\\x\\..\\y", "C:/y"),
         ("./a", "a"),
         ("", ""),
-    )),
+    ),
 )
 def test_normalized(raw: str, expected: str) -> None:
     assert normalized(raw) == expected
@@ -82,7 +81,7 @@ def test_normalized_is_idempotent_and_drops_dots(
     assert "." not in once.split("/")
 
 
-DRIVE: Final = strategies.sampled_from(FrozenList(ascii_letters))
+DRIVE: Final = strategies.sampled_from(FrozenList.of(ascii_letters))
 
 
 @given(DRIVE, IDENTIFIER)
@@ -96,11 +95,11 @@ def test_normalized_keeps_the_drive_when_a_parent_reaches_its_root(
 
 def test_summarized() -> None:
     assert summarized(FrozenList()) == Outcome(
-        lines=FrozenList(("All checks passed",)),
+        lines=FrozenList("All checks passed"),
         status=0,
     )
-    assert summarized(FrozenList(("a", "b"))) == Outcome(
-        lines=FrozenList(("a", "b", "Found 2 issues")),
+    assert summarized(FrozenList("a", "b")) == Outcome(
+        lines=FrozenList("a", "b", "Found 2 issues"),
         status=1,
     )
 
@@ -117,12 +116,12 @@ def test_normalized_keeps_leading_parents() -> None:
 
 @pytest.mark.parametrize(
     ("raw", "found"),
-    FrozenList((
+    FrozenList(
         ("/work/app/a.py", "app/a.py"),
         ("app/./b/../a.py", "app/a.py"),
         ("C:\\work\\a.py", "C:/work/a.py"),
         ("/elsewhere/a.py", "/elsewhere/a.py"),
-    )),
+    ),
 )
 def test_a_path_is_made_relative_to_its_directory(
     raw: str,
@@ -132,4 +131,4 @@ def test_a_path_is_made_relative_to_its_directory(
 
 
 def test_a_listing_keeps_the_lines_that_hold_text() -> None:
-    assert listing(("a", "", "b")) == Outcome(lines=FrozenList(("a", "b")))
+    assert listing(("a", "", "b")) == Outcome(lines=FrozenList("a", "b"))

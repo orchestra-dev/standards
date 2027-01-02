@@ -168,7 +168,7 @@ def fields(data: bytes) -> Parsed[FrozenList[Field]]:
 
 def positions(found: Field) -> Parsed[FrozenList[int]]:
     if found.wire == VARINT:
-        return Ok(FrozenList((found.value,)))
+        return Ok(FrozenList(found.value))
     return collected(steps(found.data, read=varint))
 
 
@@ -250,7 +250,7 @@ def descriptor(match: Match[str]) -> Descriptor:
 
 def descriptors(text: str) -> FrozenList[Descriptor]:
     matches = DESCRIPTOR.finditer(text)
-    return FrozenList(map(descriptor, matches))
+    return FrozenList.of(map(descriptor, matches))
 
 
 @final
@@ -272,7 +272,7 @@ class Symbol:
         def before_impl(part: Descriptor) -> bool:
             return part.name != "impl"
 
-        after = FrozenList(dropwhile(before_impl, self.path))
+        after = FrozenList.of(dropwhile(before_impl, self.path))
         if not after:
             return None
         target, trait, *_ = (

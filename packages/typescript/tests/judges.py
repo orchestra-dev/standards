@@ -12,6 +12,9 @@ from checks.languages.policies import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths
+from standards_typescript.languages import typescript
+from standards_typescript.rules import knip, staleness, tool_output
+from standards_typescript.rules.staleness import Audit
 from std.codec import Json
 from std.collections import (
     FrozenList,
@@ -23,9 +26,6 @@ from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import typescript
-from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.staleness import Audit
 from tests import texts
 from tests.cases import SCANS
 
@@ -42,7 +42,7 @@ RESOLVED: Final = FrozenOrderedDict.of({
 
 def scripts(project: Project) -> FrozenList[PurePosixPath]:
     paths = posix_paths(project)
-    return FrozenList(matching(paths, globs=typescript.SCRIPTS))
+    return FrozenList.of(matching(paths, globs=typescript.SCRIPTS))
 
 
 def output(case: Case, name: str) -> Recorded:
@@ -60,7 +60,7 @@ def audit(case: Case, report: str, scope: str) -> Audit:
     listed = typescript.listed_paths(text(case, scope))
     return Audit(
         report=typescript.read_lint_report(text(case, report)),
-        scope=FrozenOrderedSet(listed),
+        scope=FrozenOrderedSet.of(listed),
     )
 
 
@@ -88,12 +88,12 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def joined(
     outcomes: Iterable[Result[Outcome, Malformed]],
 ) -> std.result.Steps[Outcome, Malformed]:
-    loaded = yield from collected(FrozenList(outcomes))
+    loaded = yield from collected(FrozenList.of(outcomes))
     return tool_output.joined(loaded)
 
 
 def linted(case: Case, project: Project) -> Result[Outcome, Malformed]:
-    reports = FrozenList(
+    reports = FrozenList.of(
         texts.oxlint(found.text, found.status)
         for name in ("oxlint.json", "oxlint-imports.json")
         if (found := case.recorded.get(name)) is not None
@@ -111,7 +111,7 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     if next(staleness.globs(UNUSED, exceptions=exceptions), None) is None:
         return Ok(Outcome())
     return staleness.knip(
-        FrozenList(
+        FrozenList.of(
             typescript.decoded_knip(text(case, name))
             for name in ("knip-audit.json", "knip-tests-audit.json")
         ),
@@ -145,8 +145,8 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "oxfmt.txt")
-    lines = FrozenList(found.text.splitlines())
-    findings = FrozenList(
+    lines = FrozenList.of(found.text.splitlines())
+    findings = FrozenList.of(
         tool_output.unformatted(
             PurePosixPath(normalized(line)) for line in lines if line
         )
@@ -156,8 +156,8 @@ def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
 
 def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "effect-tsgo.txt")
-    lines = FrozenList(found.text.splitlines())
-    findings = FrozenList(tool_output.compiled(lines))
+    lines = FrozenList.of(found.text.splitlines())
+    findings = FrozenList.of(tool_output.compiled(lines))
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
@@ -180,7 +180,7 @@ def validated(case: Case, project: Project) -> Outcome:
     ):
         case Err(error):
             return Outcome(
-                lines=FrozenList((f"exceptions: {error.message}",)),
+                lines=FrozenList(f"exceptions: {error.message}"),
                 status=1,
             )
         case _:
@@ -188,7 +188,7 @@ def validated(case: Case, project: Project) -> Outcome:
 
 
 def rejected(case: Case, project: Project) -> Outcome | None:
-    printed = FrozenList(
+    printed = FrozenList.of(
         case.recorded.get(name)
         for name in RESOLVED.values()
         if name != INSPECTION
@@ -200,7 +200,7 @@ def rejected(case: Case, project: Project) -> Outcome | None:
     if failed is None and all(printed):
         return None
     found = validated(case, project)
-    shown = FrozenList(failed.text.splitlines()) if failed else FrozenList()
+    shown = FrozenList.of(failed.text.splitlines()) if failed else FrozenList()
     return Outcome(lines=shown + found.lines, status=1, findings=found.findings)
 
 
@@ -226,7 +226,9 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
         entry(path)
         for path in policy.paths(asked, exceptions=excepted(project))
     )
-    found = FrozenOrderedDict(item for item in contents if item is not None)
+    found = FrozenOrderedDict.of_pairs(
+        item for item in contents if item is not None
+    )
     outcome = yield from policy_judged(
         asked,
         standard=typescript.STANDARD_POLICY,
@@ -235,7 +237,7 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
     return outcome
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]((
+JUDGES: Final = FrozenOrderedDict[str, Judge](
     ("exceptions", policed),
     ("format", formatted),
     ("lint", linted),
@@ -243,7 +245,7 @@ JUDGES: Final = FrozenOrderedDict[str, Judge]((
     ("types", typed),
     ("unused", unused),
     ("unused-tests", unused_tests),
-))
+)
 
 
 def judged(case: Case, project: Project) -> Outcome:

@@ -4,8 +4,6 @@ from typing import Final
 
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-
 from standards_typescript.languages.typescript import (
     oxlint_templates,
     stryker_templates,
@@ -23,6 +21,8 @@ from standards_typescript.rules.tool_config import (
     oxlint_inspected,
     stryker_config,
 )
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+
 from tests.texts import (
     layer_maps,
     mutation_exclusions,
@@ -154,7 +154,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         vitest="v.ts",
         cwd="/w",
         layer_maps=FrozenOrderedDict.of(layers),
-        mutate=FrozenList(("packages/b/x.ts:2-5",)),
+        mutate=FrozenList("packages/b/x.ts:2-5"),
     )
     result = stryker_config(
         setup, report="logs/stryker.json", templates=stryker_templates()
@@ -216,7 +216,7 @@ STRYKER_PREAMBLE: Final = web_fixture("test_tool_config/stryker-preamble.ts")
 
 
 LAYER_MAP: Final = dumps(
-    FrozenList((
+    FrozenList(
         FrozenOrderedDict.of({
             "layer": "shell",
             "folder": "packages/shell",
@@ -237,7 +237,7 @@ LAYER_MAP: Final = dumps(
             "folder": "packages/ui",
             "path": "packages/ui/src/my view.tsx",
         }),
-    )),
+    ),
     default=dict,
 )
 OUTER: Final = (
@@ -311,7 +311,7 @@ UI_TEXTS: Final = FrozenOrderedDict.of({
 UI_SETUP: Final = OxlintSetup(
     config="/std/oxlint.config.ts",
     cwd="/work",
-    files=FrozenList((PurePosixPath("src/main.tsx"),)),
+    files=FrozenList(PurePosixPath("src/main.tsx")),
 )
 LAYER_HEAD: Final = """import config from "file:///std/oxlint.config.ts";
 import standard from "file:///std/oxlint.config.ts";
@@ -360,14 +360,14 @@ def layer_overrides(*, purpose: ConfigPurpose) -> FrozenList[str]:
     assert head == LAYER_HEAD
     *found, end, close = overrides.splitlines()
     assert (end, close) == ("\t],", "};")
-    return FrozenList(found)
+    return FrozenList.of(found)
 
 
 def test_a_ui_mount_may_reach_the_document_and_layer_exceptions_hold() -> None:
     _, _, mount, *excepted_rules = layer_overrides(purpose=ConfigPurpose.CHECK)
     assert '{"files": ["src/main.tsx"]' in mount
     assert '"name": "document"' not in mount
-    assert FrozenList(excepted_rules) == LAYER_RULES_OFF
+    assert FrozenList.of(excepted_rules) == LAYER_RULES_OFF
 
 
 def test_an_oxlint_audit_writes_its_own_configs_without_exceptions() -> None:

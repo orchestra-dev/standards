@@ -2,10 +2,9 @@ from pathlib import PurePosixPath
 from typing import Final
 
 from checks.base.values import Finding
-from std.collections import FrozenOrderedSet
-
 from standards_python.languages.mutation_fates import source_filtered
 from standards_python.rules.mutant_filters import Filtered
+from std.collections import FrozenOrderedSet
 
 PATH: Final = PurePosixPath("mutants/src/app.py")
 CALLS: Final = """def g(x: int, name: str) -> str:
@@ -73,7 +72,7 @@ NONE_ARGUMENT: Final = finding(
 
 def test_passing_none_where_the_type_forbids_is_killed_by_types() -> None:
     assert source_filtered(CALLS, findings=(NONE_ARGUMENT,)) == Filtered(
-        killed=FrozenOrderedSet(("x_f__mutmut_1",)),
+        killed=FrozenOrderedSet("x_f__mutmut_1"),
         same=FrozenOrderedSet[str](),
     )
 
@@ -85,7 +84,7 @@ def test_assert_never_of_none_is_killed_by_types() -> None:
     )
     assert source_filtered(
         MATCHES, findings=(rejected,)
-    ).killed == FrozenOrderedSet(("x_h__mutmut_1",))
+    ).killed == FrozenOrderedSet("x_h__mutmut_1")
 
 
 def test_an_error_the_original_also_reports_kills_no_mutant() -> None:
@@ -116,6 +115,6 @@ def test_a_mutant_the_types_accept_is_kept() -> None:
 
 
 def test_a_mutant_identical_in_bytecode_is_dropped() -> None:
-    assert source_filtered(EQUIVALENT, findings=()).same == FrozenOrderedSet((
-        "xǁBoxǁhas__mutmut_1",
-    ))
+    assert source_filtered(EQUIVALENT, findings=()).same == FrozenOrderedSet(
+        "xǁBoxǁhas__mutmut_1"
+    )

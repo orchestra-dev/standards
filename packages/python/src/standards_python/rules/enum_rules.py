@@ -88,11 +88,11 @@ MEMBER_SET_GUIDANCE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
-SET_FACTORIES: Final = FrozenOrderedSet((
+SET_FACTORIES: Final = FrozenOrderedSet(
     ("builtins", "set"),
     ("builtins", "frozenset"),
     ("std.collections", "FrozenOrderedSet"),
-))
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     ENUM_MEMBER_SET: MEMBER_SET_GUIDANCE,
     DISPATCH_ON_A_KIND_FIELD: DISPATCH_GUIDANCE,
@@ -100,14 +100,14 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 MIN_LITERAL_VALUES: Final = 2
 MIN_STR_NULLABLE_FIELDS: Final = 2
-TAG_NAMES: Final = FrozenOrderedSet(("kind", "type", "tag"))
-RECORD_DECORATORS: Final = FrozenOrderedSet((
+TAG_NAMES: Final = FrozenOrderedSet("kind", "type", "tag")
+RECORD_DECORATORS: Final = FrozenOrderedSet(
     "record",
     "record.record",
     "std.record.record",
     "dataclass",
     "dataclasses.dataclass",
-))
+)
 
 type Assignments = OrderedMapping[tuple[int, int], expr]
 
@@ -348,7 +348,7 @@ def discriminator(
         or not record_shape(node)
     ):
         return None
-    fields = FrozenOrderedDict(
+    fields = FrozenOrderedDict.of_pairs(
         (field.target.id, field.annotation)
         for field in node.body
         if isinstance(field, AnnAssign) and isinstance(field.target, Name)
@@ -373,7 +373,7 @@ def named_assignments(tree: Module) -> Iterator[tuple[Name, expr]]:
 
 
 def module_assignments(tree: Module) -> Assignments:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         ((target.lineno, target.col_offset), value)
         for target, value in named_assignments(tree)
     )

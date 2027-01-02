@@ -24,51 +24,48 @@ CLIPPY_CONFIGS: Final = ("clippy.toml", ".clippy.toml")
 RUSTFMT_CONFIGS: Final = ("rustfmt.toml", ".rustfmt.toml")
 TOOLCHAIN: Final = nearest("rust-toolchain.toml")
 LOCK: Final = at_root("Cargo.lock")
-EDITION: Final = FrozenList((
+EDITION: Final = FrozenList(
     nearest(CARGO, "package", "edition"),
     at_root(CARGO, "workspace", "package", "edition"),
     TOOLCHAIN,
-))
-COMPILED: Final = FrozenList((nearest(CARGO, "features"), LOCK, *EDITION))
-LINTS: Final = FrozenList((at_root(CARGO, "workspace", "lints"),))
-CLIPPY_INPUTS: Final = FrozenList((
+)
+COMPILED: Final = FrozenList(nearest(CARGO, "features"), LOCK, *EDITION)
+LINTS: Final = FrozenList(at_root(CARGO, "workspace", "lints"))
+CLIPPY_INPUTS: Final = FrozenList(
     nearest(CARGO, "lints"),
     Config(
         file=AncestorConfig(
             marker=Segment(CARGO),
-            names=FrozenList(map(Segment, CLIPPY_CONFIGS)),
+            names=FrozenList.of(map(Segment, CLIPPY_CONFIGS)),
         )
     ),
-))
+)
 LAYER: Final = nearest(CARGO, "package", "metadata", "standards")
 
 FORMAT: Final = Units(
     grain=PerFile(),
-    config=FrozenList((
-        *(nearest(name) for name in RUSTFMT_CONFIGS),
-        *EDITION,
-    )),
+    config=FrozenList(*(nearest(name) for name in RUSTFMT_CONFIGS), *EDITION),
     tool="rustfmt",
     configs=CARGO_CONFIGS | config_names(*RUSTFMT_CONFIGS),
 )
 LINT: Final = Units(
     grain=PerFile(reach=Interface()),
-    config=FrozenList((*COMPILED, *LINTS)),
+    config=FrozenList(*COMPILED, *LINTS),
     file_config=CLIPPY_INPUTS,
     tool="clippy",
     configs=CARGO_CONFIGS,
 )
 CORE: Final = Units(
     grain=PerFile(reach=Interface()),
-    config=FrozenList((*COMPILED, *LINTS, LAYER, EXCEPTED)),
+    config=FrozenList(*COMPILED, *LINTS, LAYER, EXCEPTED),
     file_config=CLIPPY_INPUTS,
 )
 API: Final = Units(
     grain=PerFile(reach=Interface()),
-    config=FrozenList((*COMPILED, LAYER, EXCEPTED)),
+    config=FrozenList(*COMPILED, LAYER, EXCEPTED),
 )
 CRATES: Final = Units(
     grain=PerPart(scope=PartScope.WHOLE),
-    config=FrozenList((TOOLCHAIN, LOCK)),
+    config=FrozenList(TOOLCHAIN, LOCK),
     configs=CARGO_CONFIGS,
 )

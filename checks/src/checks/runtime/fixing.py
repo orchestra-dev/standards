@@ -25,7 +25,7 @@ class Fixed:
 
 
 def blobs(project: Path) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (entry.path.as_posix(), entry.blob)
         for entry in project_entries(worktree(project))
     )
@@ -40,7 +40,7 @@ def fixed(*, context: Context, check: Check) -> Fixed:
         chosen=Chosen(selected=FrozenOrderedSet()),
     )
     after = blobs(project)
-    changed = FrozenOrderedSet(
+    changed = FrozenOrderedSet.of(
         path for path, blob in after.items() if before.get(path) != blob
     )
     return Fixed(
@@ -69,7 +69,7 @@ def settled(
     context: Context,
     checks: Iterable[Check],
 ) -> Iterator[Fixed]:
-    first = FrozenList(
+    first = FrozenList.of(
         (check, fixed(context=context, check=check)) for check in checks
     )
     if not any(found.changed for _, found in first[1:]):
@@ -86,7 +86,7 @@ def fixes(found: Prepared) -> OrderedSequence[Fixed]:
         session.run.selection,
         checks=session.declared.checks,
     )
-    return FrozenList(
+    return FrozenList.of(
         settled(
             context=found.project.context,
             checks=(check for check in declared if check.fix),

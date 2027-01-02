@@ -497,7 +497,7 @@ def without_profile() -> str:
 
 
 RECORDED: Final = Path(__file__).parent / "recorded"
-SCANS: Final = FrozenList(("ast-grep-0.jsonl", "ast-grep-1.jsonl"))
+SCANS: Final = FrozenList("ast-grep-0.jsonl", "ast-grep-1.jsonl")
 
 
 def case(
@@ -510,15 +510,15 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict(fixture_files(files)),
-        findings=FrozenList(findings),
+        files=FrozenOrderedDict.of_pairs(fixture_files(files)),
+        findings=FrozenList.of(findings),
         recorded=recorded(RECORDED, name=record),
         record=record,
     )
 
 
 BASELINE: Final = entry("thresholds.toml", rule="baseline")
-CASES: Final = FrozenList((
+CASES: Final = FrozenList(
     case(
         "baseline",
         "exceptions",
@@ -1004,4 +1004,4 @@ CASES: Final = FrozenList((
         Found(rule=ADDOPTS, path=PurePosixPath(PYPROJECT)),
     ),
     case(ADDOPTS, "exceptions", FrozenOrderedDict()),
-))
+)

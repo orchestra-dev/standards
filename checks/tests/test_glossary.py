@@ -3,17 +3,17 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
+from checks.rules.docs.doc_links import scope_of
+from checks.rules.docs.glossary import documents, markdown_parts, run
 from markdown_it import MarkdownIt
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
 )
-
-from checks.rules.docs.doc_links import scope_of
-from checks.rules.docs.glossary import documents, markdown_parts, run
-from tests.web_fixtures import web_fixture
 lazy from checks.base.values import Outcome
+
+from tests.web_fixtures import web_fixture
 
 GLOSSARY: Final = (
     "# Terms\n\n"
@@ -40,7 +40,7 @@ COMMAND: Final = PurePosixPath("docs")
 def keyed(
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
 
@@ -72,7 +72,7 @@ def inputs(
 def test_project_glossary_and_scoped_docs_are_inputs() -> None:
     assert not documents(scope_of((), prefix=COMMAND))
     paths = documents(scope_of(FILES, prefix=COMMAND))
-    assert FrozenList(map(str, paths)) == (
+    assert FrozenList.of(map(str, paths)) == (
         "GLOSSARY.md",
         "docs/guide.md",
         "docs/figure.svg",
@@ -176,7 +176,7 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
     })
     root = scope_of(files, prefix=ROOT, parts=(PurePosixPath(),))
     paths = documents(root)
-    assert FrozenList(map(str, paths)) == (
+    assert FrozenList.of(map(str, paths)) == (
         "GLOSSARY.md",
         "docs/GLOSSARY.md",
         "docs/a.md",
@@ -201,7 +201,7 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
         "two/b.md": "x",
     })
     parts = (PurePosixPath("one"), PurePosixPath("two"))
-    assert FrozenList(
+    assert FrozenList.of(
         line
         for prefix in (ROOT, PurePosixPath("one"), PurePosixPath("two"))
         for line in run(
@@ -251,7 +251,7 @@ def flagged(
 
 @pytest.mark.parametrize(
     ("markdown", "line"),
-    FrozenList((
+    FrozenList(
         ("a\nUse `one\ntwo` and factory.", 3),
         ('[a\nb](x.md\n"t") factory', 3),
         ('[a  \nb](x.md\n"t") factory', 3),
@@ -259,7 +259,7 @@ def flagged(
         ("`a\nb` c\nfactory", 3),
         ("a  \nfactory", 2),
         ("a\n<b\nc>factory", 3),
-    )),
+    ),
 )
 def test_lines_follow_breaks_and_code_links_and_html_that_span_lines(
     markdown: str,
@@ -273,7 +273,7 @@ def test_lines_follow_breaks_and_code_links_and_html_that_span_lines(
 
 @pytest.mark.parametrize(
     "markdown",
-    FrozenList(("the`x`factory", "the![i](p.png)factory")),
+    FrozenList("the`x`factory", "the![i](p.png)factory"),
 )
 def test_code_and_images_hide_their_text_but_still_end_a_word(
     markdown: str,
@@ -286,7 +286,7 @@ def test_code_and_images_hide_their_text_but_still_end_a_word(
 
 @pytest.mark.parametrize(
     "markdown",
-    FrozenList(("<https://example.com/factory>", "<factory@example.com>")),
+    FrozenList("<https://example.com/factory>", "<factory@example.com>"),
 )
 def test_an_autolink_shows_only_its_destination_and_is_skipped(
     markdown: str,
@@ -346,7 +346,7 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
 
 @pytest.mark.parametrize(
     ("svg", "found"),
-    FrozenList((
+    FrozenList(
         (
             (
                 '<s:svg xmlns:s="http://www.w3.org/2000/svg">'
@@ -384,20 +384,20 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
                 "Found 1 issues",
             ),
         ),
-    )),
+    ),
 )
 def test_svg_labels_are_whole_text_elements(
     svg: str,
     found: Iterable[str],
 ) -> None:
-    assert checked(COMMAND, inputs(svg=svg)).lines == FrozenList(found)
+    assert checked(COMMAND, inputs(svg=svg)).lines == FrozenList.of(found)
 
 
 def test_only_the_text_an_autolink_opens_is_hidden() -> None:
     [inline] = MarkdownIt().parseInline(
         "see <https://example.com> or [factory](factory)",
     )
-    assert FrozenList(markdown_parts(inline, start=3)) == (
+    assert FrozenList.of(markdown_parts(inline, start=3)) == (
         (3, "see "),
         (3, "\x00"),
         (3, " or "),
@@ -410,7 +410,7 @@ SVG_NAME: Final = "figure.svg"
 
 @pytest.mark.parametrize(
     ("svg", "found"),
-    FrozenList((
+    FrozenList(
         (
             (
                 web_fixture(
@@ -427,13 +427,13 @@ SVG_NAME: Final = "figure.svg"
             ),
             ('figure.svg:2: "factory"; fix: use "Core"', "Found 1 issues"),
         ),
-    )),
+    ),
 )
 def test_separately_positioned_tspans_end_a_word(
     svg: str,
     found: Iterable[str],
 ) -> None:
-    assert flagged(svg, name=SVG_NAME) == FrozenList(found)
+    assert flagged(svg, name=SVG_NAME) == FrozenList.of(found)
 
 
 def test_svg_foreign_object_text_is_read() -> None:

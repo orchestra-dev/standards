@@ -48,7 +48,7 @@ def mutant_prefix(definition: Definition) -> str | None:
 
 
 def mutant_patterns(definitions: Iterable[Definition]) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         f"{prefix}*"
         for definition in definitions
         if (prefix := mutant_prefix(definition)) is not None
@@ -138,7 +138,7 @@ FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     "survived": "survived",
     "no tests": "uncovered",
 })
-INCOMPLETE: Final = FrozenOrderedSet((
+INCOMPLETE: Final = FrozenOrderedSet(
     "pytest error",
     "not checked",
     "check was interrupted by user",
@@ -146,7 +146,7 @@ INCOMPLETE: Final = FrozenOrderedSet((
     "timeout",
     "segfault",
     "suspicious",
-))
+)
 
 
 def status_of(code: int | None) -> str:
@@ -221,13 +221,15 @@ def function_score(
     *,
     definition: Definition,
 ) -> FunctionScore:
-    measured = FrozenList(results)
+    measured = FrozenList.of(results)
     return FunctionScore(
         definition=definition,
         tally=fate_tally(
-            FrozenList(fate for result in measured if (fate := result.fate())),
+            FrozenList.of(
+                fate for result in measured if (fate := result.fate())
+            ),
         ),
-        missed=FrozenList(result for result in measured if result.missed()),
+        missed=FrozenList.of(result for result in measured if result.missed()),
         killed_by_types=sum(
             result.status == TYPES_STATUS for result in measured
         ),
@@ -240,19 +242,19 @@ def judge_mutmut(
     *,
     definitions: Iterable[Definition],
 ) -> Steps[FrozenList[FunctionScore], Malformed]:
-    ordered = FrozenList(definitions)
-    paths = FrozenOrderedSet(definition.path for definition in ordered)
+    ordered = FrozenList.of(definitions)
+    paths = FrozenOrderedSet.of(definition.path for definition in ordered)
     found = yield from collected(
         Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
         if (data := ran.metadata.get(mutant_metadata(path))) is not None
     )
-    codes = FrozenOrderedDict(
+    codes = FrozenOrderedDict.of_pairs(
         (key, code)
         for data in found
         for key, code in data.exit_code_by_key.items()
     )
-    return FrozenList(
+    return FrozenList.of(
         function_score(
             function_results(codes, definition=definition),
             definition=definition,
@@ -283,17 +285,17 @@ def failing_findings(score: FunctionScore) -> Iterator[values.Finding]:
 
 def mutmut_outcome(scores: OrderedSequence[FunctionScore]) -> Outcome:
     return Outcome(
-        survivors=FrozenOrderedDict(
+        survivors=FrozenOrderedDict.of_pairs(
             (score.definition.scope, score.tally.survived)
             for score in scores
             if score.passes()
         ),
-        lines=FrozenList((
+        lines=FrozenList(
             *(score.line() for score in scores),
             *(result.text() for score in scores for result in score.missed),
-        )),
+        ),
         status=int(not all(score.passes() for score in scores)),
-        findings=FrozenList(
+        findings=FrozenList.of(
             finding for score in scores for finding in failing_findings(score)
         ),
     )
@@ -303,7 +305,7 @@ def function_findings(
     scores: Iterable[FunctionScore],
 ) -> Iterator[tuple[str, FrozenList[values.Finding]]]:
     return (
-        (score.definition.scope, FrozenList(failing_findings(score)))
+        (score.definition.scope, FrozenList.of(failing_findings(score)))
         for score in scores
     )
 

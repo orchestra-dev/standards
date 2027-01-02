@@ -10,7 +10,7 @@ from tests.judges import judged
 @pytest.mark.parametrize(
     "case",
     TOOL_CASES,
-    ids=FrozenList(case.name for case in TOOL_CASES),
+    ids=FrozenList.of(case.name for case in TOOL_CASES),
 )
 def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
     found = ran(case, project=case.sources(), judge=judged)

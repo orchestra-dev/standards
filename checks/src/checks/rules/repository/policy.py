@@ -42,7 +42,7 @@ DEBUG_TAG: Final = re.compile(r"\[DEBUG-[^\s\[\]]{4}\]")
 
 
 def is_source(configuration: Configuration, *, file: PurePosixPath) -> bool:
-    extensions = FrozenList(configuration.extensions)
+    extensions = FrozenList.of(configuration.extensions)
     return file.as_posix().endswith(extensions) and not is_data(file)
 
 
@@ -51,11 +51,11 @@ def project_paths(
     *,
     files: Iterable[PurePosixPath],
 ) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet((
+    return FrozenOrderedSet(
         EXCEPTIONS,
         *map(PurePosixPath, configuration.project),
         *(file for file in files if is_source(configuration, file=file)),
-    ))
+    )
 
 
 @final
@@ -70,13 +70,13 @@ class Policy:
     ignored: FrozenList[str] = field(default_factory=FrozenList)
 
     def _values(self) -> FrozenList[object]:
-        return FrozenList((
+        return FrozenList(
             self.configuration,
             self.standards,
             self.files,
             self.resolved,
             self.ignored,
-        ))
+        )
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -100,11 +100,11 @@ def asked(
     return Policy(
         configuration=configuration,
         standards=standards,
-        files=FrozenList(files),
-        resolved=FrozenOrderedDict(
+        files=FrozenList.of(files),
+        resolved=FrozenOrderedDict.of_pairs(
             resolved.items() if resolved is not None else ()
         ),
-        ignored=FrozenList(project_ignored(taken.value))
+        ignored=FrozenList.of(project_ignored(taken.value))
         if isinstance(taken, Ok)
         else FrozenList(),
     )
@@ -120,12 +120,12 @@ def snapshot_of(
     texts: OrderedMapping[str, str],
     records: Records,
 ) -> Snapshot:
-    project = FrozenOrderedDict(
+    project = FrozenOrderedDict.of_pairs(
         (path.as_posix(), text)
         for path in project_paths(policy.configuration, files=policy.files)
         if (text := texts.get(path.as_posix())) is not None
     )
-    shared = FrozenOrderedDict(
+    shared = FrozenOrderedDict.of_pairs(
         (path, text)
         for path in policy.configuration.standards
         for text in (
@@ -133,7 +133,7 @@ def snapshot_of(
         )
         if text is not None
     )
-    resolved = FrozenOrderedDict(
+    resolved = FrozenOrderedDict.of_pairs(
         (config, text)
         for config, file in policy.resolved.items()
         for text in (texts.get(file),)
@@ -153,22 +153,22 @@ def definition_files(
     *,
     exceptions: Exceptions,
 ) -> OrderedMapping[str, RuleKey]:
-    banned = FrozenList(
+    banned = FrozenList.of(
         entry.rule
         for entry in exceptions.entries
         if policy.configuration.rules.kind(entry.rule) == RULES
     )
     return rule_files(
-        FrozenList((
+        FrozenList(
             *(
                 shared_path(policy, path=PurePosixPath(folder)).as_posix()
                 for folder in policy.configuration.rule_folders
             ),
-            *FrozenOrderedSet(
+            *FrozenOrderedSet.of(
                 rule.parent.as_posix()
                 for rule in ast_grep.rules(policy.files).configs
             ),
-        )),
+        ),
         banned=banned,
     )
 
@@ -182,12 +182,12 @@ def paths(
         shared_path(policy, path=PurePosixPath(path))
         for path in policy.configuration.standards
     )
-    return FrozenList((
+    return FrozenList(
         *project_paths(policy.configuration, files=policy.files),
         *shared,
         *map(PurePosixPath, policy.resolved.values()),
         *map(PurePosixPath, definition_files(policy, exceptions=exceptions)),
-    ))
+    )
 
 
 def ignored(policy: Policy) -> Iterator[Issue]:
@@ -208,7 +208,7 @@ def stale_drift(
     *,
     found: Iterable[Issue],
 ) -> Iterator[Issue]:
-    findings = FrozenList(found)
+    findings = FrozenList.of(found)
     return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
@@ -293,13 +293,13 @@ def wanted(
     configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
     source = texts.get(EXCEPTIONS_PATH)
-    document = FrozenList(sought(EXCEPTION_DOCUMENT, source))
-    asked = document + FrozenList(configured)
+    document = FrozenList.of(sought(EXCEPTION_DOCUMENT, source))
+    asked = document + FrozenList.of(configured)
     if not all(item in records for item in document):
         return asked
     exceptions = exceptions_of(texts, records=records)
     definitions = definition_files(policy, exceptions=exceptions)
-    return asked + FrozenList(rule_wanted(definitions, texts=texts))
+    return asked + FrozenList.of(rule_wanted(definitions, texts=texts))
 
 
 @final
@@ -321,7 +321,7 @@ def run(
     found, sources = judged.drifted, judged.parsed
     exceptions = exceptions_of(texts, records=records)
     attributes = used_attributes(sources)
-    drifted = FrozenList(
+    drifted = FrozenList.of(
         issue
         for issue in found
         if not exceptions.covers(
@@ -333,15 +333,15 @@ def run(
         texts=texts,
         records=records,
     )
-    source_issues = FrozenList((*judged.sourced, *debug_tag_issues(sources)))
-    files = FrozenList(map(str, policy.files))
-    unchecked = FrozenList(
+    source_issues = FrozenList(*judged.sourced, *debug_tag_issues(sources))
+    files = FrozenList.of(map(str, policy.files))
+    unchecked = FrozenList.of(
         path
         for path in policy.files
         if is_source(policy.configuration, file=path)
         and not parsed_whole(sources, path=path)
     )
-    raw = FrozenList(
+    raw = FrozenList.of(
         Finding(
             path=source_path(issue),
             rule=issue.rule,
@@ -371,7 +371,7 @@ def run(
             )
         ),
         *stale_exceptions(
-            FrozenList(
+            FrozenList.of(
                 entry
                 for entry in exceptions.entries
                 if entry.rule in {COMMENT, RECORD_FORMAT}
@@ -385,8 +385,10 @@ def run(
         *drifted,
         *ignored(policy),
     )
-    lines = FrozenList(map(issue_line, issues))
+    lines = FrozenList.of(map(issue_line, issues))
     return replace(
         summarized(lines),
-        findings=FrozenList(found_in(issue) for issue in issues if issue.rule),
+        findings=FrozenList.of(
+            found_in(issue) for issue in issues if issue.rule
+        ),
     )

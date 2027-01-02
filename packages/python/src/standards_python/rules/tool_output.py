@@ -17,7 +17,7 @@ from std.consumers import grouped
 from std.record import record
 lazy from checks.base.markup import XmlElement
 
-FAILURES: Final = FrozenOrderedSet(("failure", "error"))
+FAILURES: Final = FrozenOrderedSet("failure", "error")
 
 
 @final
@@ -46,9 +46,9 @@ def finding_line(finding: Finding) -> str:
 
 def reported(found: OrderedSequence[Finding], *, status: int) -> Outcome:
     return Outcome(
-        lines=FrozenList(map(finding_line, found)),
+        lines=FrozenList.of(map(finding_line, found)),
         status=status,
-        findings=FrozenList(found),
+        findings=FrozenList.of(found),
     )
 
 
@@ -59,17 +59,17 @@ def lint_outcome(
     stale: Outcome,
 ) -> Outcome:
     return Outcome(
-        lines=FrozenList((*map(finding_line, found), *stale.lines)),
+        lines=FrozenList(*map(finding_line, found), *stale.lines),
         status=max(status, stale.status),
-        findings=FrozenList((*found, *stale.findings)),
+        findings=FrozenList(*found, *stale.findings),
     )
 
 
 def junit_cases(element: XmlElement) -> FrozenList[XmlElement]:
-    return FrozenList((
+    return FrozenList(
         *((element,) if element.tag == "testcase" else ()),
         *(case for child in element.children for case in junit_cases(child)),
-    ))
+    )
 
 
 def reported_path(file: str, *, root: PurePath) -> PurePosixPath:
@@ -100,7 +100,7 @@ def case_seconds(case: XmlElement) -> Decimal | None:
 
 
 def group_seconds(cases: OrderedSequence[XmlElement]) -> int | None:
-    seconds = FrozenList(
+    seconds = FrozenList.of(
         elapsed for case in cases if (elapsed := case_seconds(case)) is not None
     )
     return ceil(sum(seconds)) if len(seconds) == len(cases) else None
@@ -160,7 +160,7 @@ def node_prefixes(node: str) -> Iterator[str]:
 
 
 def collected_ids(listed: str) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         prefix
         for line in listed.splitlines()
         if "::" in line

@@ -6,13 +6,12 @@ from checks.base.values import Passed
 from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
+from standards_python.languages import python
 from standards_testkit import shells
 from standards_testkit.helpers import entry
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import held, tracked_project
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from standards_python.languages import python
 
 FROZEN: Final = "from std.collections import FrozenList\n"
 TYPING: Final = "from typing import Final\n"
@@ -74,10 +73,10 @@ def test_fixes_bind_names_and_leave_collisions_for_review(
     [rules] = (check for check in checks if check.name == RULES)
     first = fixed(context=given, check=rules)
     assert first.verdict.status == Passed(), first.log
-    assert first.changed == FrozenOrderedSet(CHANGED)
+    assert first.changed == FrozenOrderedSet.of(CHANGED)
     assert_sources(project)
     [lint] = (check for check in checks if check.name == "lint")
-    assert not FrozenList(
+    assert not FrozenList.of(
         issue
         for issue in ran(lint, given=given).findings
         if issue.rule in {"F811", "F821"}

@@ -4,10 +4,9 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
-from std.collections import FrozenList
-
 from standards_python.languages.sourced import indexed
 from standards_python.rules.step_composition import findings
+from std.collections import FrozenList
 
 HEADER: Final = """from std.stream import step as stage
 from std.effect import do as flow, Steps
@@ -50,7 +49,7 @@ def test_resolved_linear_steps_name_the_composed_expression() -> None:
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         BODY.replace("price >> apply", "units >> apply"),
         BODY + "    return 0\n",
         BODY.replace("price =", "units =").replace("price >>", "units >>"),
@@ -64,15 +63,15 @@ def test_resolved_linear_steps_name_the_composed_expression() -> None:
         "    with held():\n        charge()\n" + BODY,
         "    price = yield from (units >> price_items)\n    return price\n",
         "    price = yield from (units >> price_items)\n    return (yield from (price >> consume))\n",
-    )),
+    ),
 )
 def test_a_step_that_does_other_work_keeps_its_body(body: str) -> None:
-    assert not FrozenList(messages(HEADER + body))
+    assert not FrozenList.of(messages(HEADER + body))
 
 
 @pytest.mark.parametrize(
     "header",
-    FrozenList((
+    FrozenList(
         HEADER.replace("@stage\n@flow", "@flow"),
         HEADER.replace("std.stream", "elsewhere"),
         HEADER.replace("std.effect", "elsewhere"),
@@ -83,12 +82,12 @@ def test_a_step_that_does_other_work_keeps_its_body(body: str) -> None:
         HEADER.replace("def total(units: int)", "def total(*, units: int)"),
         HEADER.replace("@stage\ndef price_items", "def price_items"),
         HEADER.replace("@stage\n@flow", "price_items = 4\n@stage\n@flow"),
-    )),
+    ),
 )
 def test_only_a_std_step_over_do_with_existing_pipelines_is_composed(
     header: str,
 ) -> None:
-    assert not FrozenList(messages(header + BODY))
+    assert not FrozenList.of(messages(header + BODY))
 
 
 def test_pipeline_construction_timing_and_shadowing_are_preserved() -> None:
@@ -96,13 +95,13 @@ def test_pipeline_construction_timing_and_shadowing_are_preserved() -> None:
         "@stage\ndef price_items(units: int) -> int:\n    return units * 10\n",
         "",
     )
-    assert not FrozenList(
+    assert not FrozenList.of(
         messages(
             late + BODY + "\n@stage\ndef price_items(value): return value\n"
         )
     )
-    assert not FrozenList(messages(HEADER + BODY + "\nprice_items = 2\n"))
-    assert not FrozenList(
+    assert not FrozenList.of(messages(HEADER + BODY + "\nprice_items = 2\n"))
+    assert not FrozenList.of(
         messages(
             HEADER
             + BODY.replace("price =", "apply_discounts =").replace(

@@ -53,7 +53,7 @@ def supported(
                 run=Verdict(status=Failed(reason=Reason(text=error.message))),
             )
         case _:
-            support = FrozenOrderedSet((PurePosixPath(config), *setup.value))
+            support = FrozenOrderedSet(PurePosixPath(config), *setup.value)
     return replace(check, units=replace(check.units, support=support))
 
 
@@ -66,7 +66,7 @@ def keyed(
     return (
         replace(
             check,
-            shipped=FrozenList((*check.shipped, (project / config).as_posix())),
+            shipped=FrozenList(*check.shipped, (project / config).as_posix()),
         )
         if check.name == RULES and config
         else check

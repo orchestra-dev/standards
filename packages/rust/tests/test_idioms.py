@@ -34,13 +34,13 @@ fn use_pointer(p: Local<u32>) {
 }
 """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line
         for rule, line in sites(compiler_verdict(tmp_path))
         if rule == "shared-owner"
     ) == (3, 4, 6, 7, 9)
     check_review(
-        tmp_path, rule="model-shared-owner", lines=FrozenList((10, 14, 15, 16))
+        tmp_path, rule="model-shared-owner", lines=FrozenList(10, 14, 15, 16)
     )
 
 
@@ -71,7 +71,7 @@ fn read() {
 """,
     )
     check_review(
-        tmp_path, rule="model-collected-iterator", lines=FrozenList((2, 8))
+        tmp_path, rule="model-collected-iterator", lines=FrozenList(2, 8)
     )
 
 
@@ -88,7 +88,7 @@ impl Count { fn reset(&mut self) { self.0 = 0; } }
 struct Snapshot(String);
 """,
     )
-    check_review(tmp_path, rule="model-state-clone", lines=FrozenList((2,)))
+    check_review(tmp_path, rule="model-state-clone", lines=FrozenList(2))
 
 
 def test_workspace_item_macros_and_trait_contracts(tmp_path: Path) -> None:
@@ -130,7 +130,7 @@ macro_rules! label { ($field:ident) => { concat!("field.", stringify!($field)) }
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(result)
         if rule
@@ -178,7 +178,7 @@ struct Table<T: Model>(T);
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(result)
         if rule
@@ -227,7 +227,7 @@ fn draw(room: &Room) {
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(result)
         if rule
@@ -288,7 +288,7 @@ pub struct Turn<W: World>(W);
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(result)
         if rule
@@ -336,7 +336,7 @@ fn log(value: u8) {}
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(result)
         if rule in {"assign-field", "zip-pairs-by-position"}
@@ -377,7 +377,7 @@ impl Iterator for Data {
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(result)
         if rule in {"bool-literal", "choose-default", "tuple-ours"}
@@ -420,7 +420,7 @@ fn read<T: Read>(value: T) {}
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         sorted(
             (line, rule)
             for rule, line in sites(result)
@@ -478,7 +478,7 @@ fn changed(mut a: Vec<u8>, b: &[u8]) {
 }
 """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line
         for rule, line in sites(compiler_verdict(tmp_path))
         if rule == "zip-pairs-by-position"
@@ -532,7 +532,7 @@ fn stop() { panic!("unexpected") }
     result = checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         sorted(
             (str(row.path), row.line, row.rule)
             for row in result.findings
@@ -589,7 +589,7 @@ def test_zip_accepts_bounded_reads_and_predicates_using_both_sides(
 }
 """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         line
         for rule, line in sites(compiler_verdict(tmp_path))
         if rule == "zip-pairs-by-position"

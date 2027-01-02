@@ -6,12 +6,11 @@ from librarian.core.hermetic import (
     TreeRun,
     process_limitation,
 )
+from standards_python.languages.hermetic import with_hypothesis_storage
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Scope, Steps, do
 from std.result import Ok
 from std.runtime import run
-
-from standards_python.languages.hermetic import with_hypothesis_storage
 
 
 @do
@@ -35,7 +34,7 @@ def test_storage_is_private_to_the_tree_and_released_after_the_run(
     })
     tree = TreeRun(
         root=PurePosixPath(tmp_path),
-        command=FrozenList(("python", "-m", "pytest")),
+        command=FrozenList("python", "-m", "pytest"),
         environment=environment,
         requested=TRACKED_PROCESS,
         isolation=Isolation.TRACKED_TREE,

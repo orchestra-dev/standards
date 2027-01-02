@@ -53,7 +53,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     NO_REPORT_TABLES: GUIDE,
     LOGGED_MEASUREMENTS: LOGGED,
 })
-LEVELS: Final = FrozenOrderedSet((
+LEVELS: Final = FrozenOrderedSet(
     "log",
     "debug",
     "info",
@@ -63,14 +63,14 @@ LEVELS: Final = FrozenOrderedSet((
     "exception",
     "critical",
     "fatal",
-))
-LOGGERS: Final = FrozenOrderedSet(("logging.Logger", "logging.LoggerAdapter"))
-ROOT_LOGS: Final = FrozenOrderedSet(f"logging.{method}" for method in LEVELS)
+)
+LOGGERS: Final = FrozenOrderedSet("logging.Logger", "logging.LoggerAdapter")
+ROOT_LOGS: Final = FrozenOrderedSet.of(f"logging.{method}" for method in LEVELS)
 
-CONSOLE: Final = FrozenOrderedSet(("sys.stdout", "sys.stderr"))
+CONSOLE: Final = FrozenOrderedSet("sys.stdout", "sys.stderr")
 MIN_COLUMNS: Final = 2
 NO_VALUES: Final = FrozenOrderedSet[expr]()
-CLOCKS: Final = FrozenOrderedSet((
+CLOCKS: Final = FrozenOrderedSet(
     "time.monotonic",
     "time.monotonic_ns",
     "time.perf_counter",
@@ -80,15 +80,15 @@ CLOCKS: Final = FrozenOrderedSet((
     "time.time",
     "time.time_ns",
     "datetime.datetime.now",
-))
-FORMATTING: Final = FrozenOrderedSet((
+)
+FORMATTING: Final = FrozenOrderedSet(
     "builtins.str",
     "builtins.format",
     "builtins.round",
     "builtins.tuple",
     "builtins.list",
     "std.collections.FrozenList",
-))
+)
 
 
 def console(call: Call, *, kinds: SymbolKinds) -> bool:
@@ -176,7 +176,7 @@ def pieces(node: expr) -> Iterator[expr]:
             | ListComp(elt=item, generators=loops)
         ):
             yield item
-            names = FrozenOrderedSet(
+            names = FrozenOrderedSet.of(
                 child.id for child in walk(item) if isinstance(child, Name)
             )
             yield from (
@@ -263,7 +263,7 @@ class Rendering:
         *,
         seen: OrderedSet[expr] = NO_VALUES,
     ) -> Iterator[expr]:
-        if not (current := FrozenOrderedSet(nodes) - seen):
+        if not (current := FrozenOrderedSet.of(nodes) - seen):
             return
         yield from current
         yield from self.values(

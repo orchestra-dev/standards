@@ -4,10 +4,9 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
-from std.collections import FrozenList
-
 from standards_python.languages.sourced import indexed
 from standards_python.rules.retry_loops import findings
+from std.collections import FrozenList
 
 POLL: Final = """from asyncio import sleep as pause
 async def wait(scan):
@@ -43,7 +42,7 @@ def messages(source: str) -> Iterator[str]:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         POLL,
         POLL.replace("asyncio", "anyio"),
         POLL.replace("await scan", "await scan()"),
@@ -56,7 +55,7 @@ def messages(source: str) -> Iterator[str]:
         .replace("sleep(backoff", "await sleep(backoff"),
         "import time\nwhile True:\n    if ready(): break\n    time.sleep(1)",
         "import time\nwhile True:\n    status = scan()\n    if not status:\n        time.sleep(1)\n        continue\n    break",
-    )),
+    ),
 )
 def test_retries_name_the_failure_and_count_the_initial_attempt(
     source: str,
@@ -69,7 +68,7 @@ def test_retries_name_the_failure_and_count_the_initial_attempt(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         BOUNDED.replace("range(4)", "items"),
         BOUNDED.replace("lock()", "send(attempt)"),
         BOUNDED.replace("import time", "import foreign"),
@@ -89,21 +88,21 @@ def test_retries_name_the_failure_and_count_the_initial_attempt(
         "import time\nfor item in jobs:\n    send(item)\n    time.sleep(1)",
         "def run(work): return work.repeated(4)",
         "from elsewhere import Effect\ndef run(work: Effect): return work.repeated(4)",
-    )),
+    ),
 )
 def test_distinct_work_and_unresolved_delays_are_left_alone(
     source: str,
 ) -> None:
-    assert not FrozenList(messages(source))
+    assert not FrozenList.of(messages(source))
 
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "from std.effect import Effect as Work\ndef run(work: Work[int]): return work.repeated(4)",
         "from std.effect import settled\njob = settled(value)\njob.repeated(2)",
         "from std.effect import effect\n@effect\nasync def job(): return value\njob().repeated(2)",
-    )),
+    ),
 )
 def test_obsolete_repetition_requires_a_known_effect(source: str) -> None:
     [line] = messages(source)

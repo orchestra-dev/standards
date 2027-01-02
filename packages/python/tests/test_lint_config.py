@@ -2,13 +2,12 @@ from typing import Final
 lazy from pathlib import Path
 
 import pytest
+from standards_python.languages.python import lint_configs
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import repository, write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
-
-from standards_python.languages.python import lint_configs
 
 RUNTIME: Final = '[tool.standards]\nrole = "runtime"\n'
 
@@ -32,10 +31,10 @@ def test_role_is_read_from_the_project_root_for_part_lint(
 
 @pytest.mark.parametrize(
     ("file", "document"),
-    FrozenList((
+    FrozenList(
         ("pyproject.toml", '[tool.standards]\nrole = "other"\n'),
         ("component/pyproject.toml", RUNTIME),
-    )),
+    ),
 )
 def test_lint_rejects_invalid_runtime_role(
     file: str,

@@ -24,20 +24,20 @@ from standards_testkit.helpers import decode_json, git_environment
 from standards_testkit.worktrees import commit_index, held, track
 
 MANIFEST_WIDTH: Final = 100
-OUTER_CHECKOUT: Final = FrozenOrderedSet((
+OUTER_CHECKOUT: Final = FrozenOrderedSet(
     OUTCOME_SCOPE,
     OUTCOME_REVISION,
     "GITHUB_ACTIONS",
     "GITHUB_EVENT_NAME",
     "GITHUB_EVENT_PATH",
     "GITHUB_SHA",
-))
+)
 
 
 def fixture_environment(
     inherited: OrderedMapping[str, str],
 ) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, value)
         for name, value in inherited.items()
         if name not in OUTER_CHECKOUT
@@ -63,7 +63,7 @@ class PartRun:
 
 
 def part_declaration(language: str, *, checks: Iterable[str]) -> str:
-    names = FrozenList(f'"{check}"' for check in checks)
+    names = FrozenList.of(f'"{check}"' for check in checks)
     inline = f"checks = [{', '.join(names)}]"
     if len(inline) > MANIFEST_WIDTH:
         entries = "".join(f"  {name},\n" for name in names)
@@ -90,7 +90,7 @@ def run_part(
     work = logged(
         SUBPROCESSES,
         command=Command(
-            argv=FrozenList((executable, "-m", "checks", mode)),
+            argv=FrozenList(executable, "-m", "checks", mode),
             env=FrozenOrderedDict.of({
                 **fixture_environment(FrozenOrderedDict.of(os.environ)),
                 **git_environment(os.environ.get("PATH", defpath)),
@@ -104,7 +104,7 @@ def run_part(
     text = output.read_text(encoding="utf-8")
     return PartRun(
         status=status,
-        checks=FrozenList(
+        checks=FrozenList.of(
             decode_json(line, schema=CheckLine)
             for line in text.splitlines()
             if line.endswith('"record":"check"}')

@@ -179,7 +179,7 @@ def function_candidates(
         start=position,
         items=module_items(path, tree=tree),
     )
-    types = FrozenOrderedSet(
+    types = FrozenOrderedSet.of(
         unparse(member)
         for member in members(annotation, owner=owner, kinds=kinds)
     )
@@ -213,11 +213,11 @@ def file_candidates(
             pass
         case _:
             return
-    if not (functions := FrozenList(decorated(tree))):
+    if not (functions := FrozenList.of(decorated(tree))):
         return
     kinds = index(tree, path)
     source_lines = text.splitlines()
-    lines = FrozenOrderedDict(enumerate(source_lines, start=1))
+    lines = FrozenOrderedDict.of_pairs(enumerate(source_lines, start=1))
     for function in functions:
         yield from function_candidates(
             function, path=path, tree=tree, kinds=kinds, lines=lines
@@ -264,10 +264,10 @@ def outcome(
     groups = candidates ^ grouped(by=candidate_path)
     return completed(
         FAILURE_OVERLAP,
-        found=FrozenOrderedDict(
+        found=FrozenOrderedDict.of_pairs(
             (
                 path,
-                FrozenList(
+                FrozenList.of(
                     finding(candidate) for candidate in groups.get(path, ())
                 ),
             )

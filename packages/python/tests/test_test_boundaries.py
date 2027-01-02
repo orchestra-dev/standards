@@ -6,6 +6,12 @@ import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, EndToEndSuite, started
+from standards_python.languages.boundaries import evaluated
+from standards_python.rules.catalog import SHELL_BOUNDARY
+from standards_python.rules.suite_boundaries import (
+    evaluate,
+    process_matches,
+)
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import tracked_project, write
 from std.collections import (
@@ -15,19 +21,11 @@ from std.collections import (
     OrderedSequence,
 )
 
-from standards_python.languages.boundaries import evaluated
-from standards_python.rules.catalog import SHELL_BOUNDARY
-from standards_python.rules.suite_boundaries import (
-    evaluate,
-    process_matches,
-)
-
 TEST: Final = PurePosixPath("tests/test_store.py")
-SHELL: Final = FrozenOrderedSet((
-    PurePosixPath("src/app/db.py"),
-    PurePosixPath("src/app/fs.py"),
-))
-PRODUCT: Final = FrozenOrderedDict(
+SHELL: Final = FrozenOrderedSet(
+    PurePosixPath("src/app/db.py"), PurePosixPath("src/app/fs.py")
+)
+PRODUCT: Final = FrozenOrderedDict.of_pairs(
     (path, "") for path in (*SHELL, PurePosixPath("src/app/core.py"))
 )
 
@@ -53,7 +51,9 @@ def test_process_calls_resolve_import_aliases_and_pytester() -> None:
 
     findings = evaluate(sources, shell=SHELL)
 
-    assert FrozenList((path, finding.line) for path, finding in findings) == (
+    assert FrozenList.of(
+        (path, finding.line) for path, finding in findings
+    ) == (
         (TEST, 5),
         (TEST, 6),
         (TEST, 7),
@@ -67,9 +67,11 @@ def test_declared_suite_keeps_its_eight_start_budget() -> None:
         PurePosixPath("tests/helper.py"): "import os\nos.system('db')\n",
     })
 
-    findings = evaluate(sources, shell=SHELL, suites=FrozenOrderedSet((TEST,)))
+    findings = evaluate(sources, shell=SHELL, suites=FrozenOrderedSet(TEST))
 
-    assert FrozenList((path, finding.line) for path, finding in findings) == (
+    assert FrozenList.of(
+        (path, finding.line) for path, finding in findings
+    ) == (
         (PurePosixPath("tests/helper.py"), 2),
         (TEST, 10),
     )
@@ -91,14 +93,12 @@ def test_existing_and_resolved_starts_share_one_budget() -> None:
 
     assert len(findings) == 8
     assert next(iter(findings)) == existing
-    assert (
-        started(findings, suites=FrozenList((EndToEndSuite(path=TEST),))) == ()
-    )
+    assert started(findings, suites=FrozenList(EndToEndSuite(path=TEST))) == ()
 
 
 @pytest.mark.parametrize(
     ("test_source", "extra_files", "extra"),
-    FrozenList((
+    FrozenList(
         ("from app import db\nfrom app import core\n", (), 0),
         ("lazy from app import db, fs\n", (), 1),
         ("from app import db, fs\n", (), 1),
@@ -116,7 +116,7 @@ def test_existing_and_resolved_starts_share_one_budget() -> None:
             (("tests/helper.py", "from app import core\nimport fake\n"),),
             0,
         ),
-    )),
+    ),
 )
 def test_shell_modules_are_counted_through_test_support(
     test_source: str,
@@ -124,10 +124,10 @@ def test_shell_modules_are_counted_through_test_support(
     *,
     extra: int,
 ) -> None:
-    sources = PRODUCT | FrozenOrderedDict((
+    sources = PRODUCT | FrozenOrderedDict(
         (TEST, test_source),
         *((PurePosixPath(path), text) for path, text in extra_files),
-    ))
+    )
 
     findings = evaluate(sources, shell=SHELL)
 
@@ -154,7 +154,7 @@ CONFTEST: Final = (
 
 @pytest.mark.parametrize(
     ("test_source", "conftest", "extra"),
-    FrozenList((
+    FrozenList(
         ("def test_store(clock): pass\n", CONFTEST, 0),
         ("def test_store(store): pass\n", CONFTEST, 1),
         (
@@ -170,7 +170,7 @@ CONFTEST: Final = (
             ),
             1,
         ),
-    )),
+    ),
 )
 def test_only_used_conftest_fixtures_contribute_shell_modules(
     test_source: str,
@@ -247,7 +247,7 @@ def test_a_fixture_reaches_shell_modules_through_another_fixture_and_helper() ->
 
 
 @pytest.mark.parametrize(
-    "approval", FrozenList(("", '[[e2e]]\npath = "tests/test_store.py"\n'))
+    "approval", FrozenList("", '[[e2e]]\npath = "tests/test_store.py"\n')
 )
 def test_shell_evaluation_uses_tracked_imports_and_approved_suites(
     tmp_path: Path,
@@ -292,7 +292,7 @@ def test_a_colocated_suite_counts_imported_modules_once_and_omits_itself() -> (
     None
 ):
     local = PurePosixPath("src/app/device_test.py")
-    paths = FrozenOrderedSet((*SHELL, local))
+    paths = FrozenOrderedSet(*SHELL, local)
     sources = PRODUCT | FrozenOrderedDict.of({
         local: "from app import db\ndef test_store(): return db.open()\n",
     })

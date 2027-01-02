@@ -89,7 +89,7 @@ def pairs(node: Dict) -> Iterator[tuple[str, str]]:
 
 
 def mapped(node: Dict) -> Rename | None:
-    names = FrozenOrderedDict(pairs(node))
+    names = FrozenOrderedDict.of_pairs(pairs(node))
     if len(names) != len(node.keys):
         return None
 
@@ -150,7 +150,7 @@ def settings(
     owner: SymbolFact,
     kinds: SymbolKinds,
 ) -> tuple[Unknown, Rename] | None:
-    match FrozenList(decorators(node, owner=owner, kinds=kinds)):
+    match FrozenList.of(decorators(node, owner=owner, kinds=kinds)):
         case [("std.record.record", shape)]:
             rename: Rename | None = str
         case [
@@ -216,7 +216,7 @@ def variant(owner: SymbolFact, *, kinds: SymbolKinds) -> Variant | None:
     if options is None:
         return None
     unknown, rename = options
-    fields = FrozenOrderedDict(
+    fields = FrozenOrderedDict.of_pairs(
         required_fields(node, owner=owner, rename=rename, kinds=kinds)
     )
     if TAG in fields or len(fields) != len(node.body):
@@ -246,7 +246,7 @@ def expanded(
         return expanded(
             TypeRef(expression=value, owner=fact),
             kinds=kinds,
-            seen=seen | FrozenOrderedSet((fact,)),
+            seen=seen | FrozenOrderedSet(fact),
         )
     return None
 
@@ -264,7 +264,7 @@ def variants(
     fact = resolved.symbol(kinds=kinds)
     match resolved.expression:
         case BinOp(left=left, op=BitOr(), right=right):
-            choices = FrozenList((left, right))
+            choices = FrozenList(left, right)
         case Subscript() as union if typing_form(fact) == "Union":
             choices = arguments_of(union)
         case Name() | Attribute() if fact:
@@ -274,7 +274,7 @@ def variants(
             yield None
             return
     aliases = (
-        seen | FrozenOrderedSet((resolved.owner,)) if resolved.owner else seen
+        seen | FrozenOrderedSet(resolved.owner) if resolved.owner else seen
     )
     for item in choices:
         yield from variants(resolved.child(item), kinds=kinds, seen=aliases)
@@ -340,7 +340,7 @@ def schema(node: Call | BinOp, *, values: LocalValues) -> expr | None:
 
 
 def shadowed(model: expr, *, kinds: SymbolKinds) -> Iterator[str]:
-    choices = FrozenList(variants(TypeRef(expression=model), kinds=kinds))
+    choices = FrozenList.of(variants(TypeRef(expression=model), kinds=kinds))
     if None in choices:
         return
     records = (item for item in choices if item is not None)

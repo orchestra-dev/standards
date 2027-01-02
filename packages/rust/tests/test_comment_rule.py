@@ -2,10 +2,10 @@ from typing import Final
 
 import pytest
 from checks.rules.repository.policy import Policy
+from standards_rust.rules.drift import RUST
 from standards_testkit.helpers import entry, lines, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
-from standards_rust.rules.drift import RUST
 from tests.policies import policy_run
 
 STD: Final = "C:/standards"
@@ -17,7 +17,7 @@ RESHAPE: Final = (
 
 
 def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
-    files = FrozenList(path for path in texts if path != "exceptions.toml")
+    files = FrozenList.of(path for path in texts if path != "exceptions.toml")
     outcome = policy_run(
         Policy(configuration=RUST, standards=STD, files=posix_paths(files)),
         texts,
@@ -28,10 +28,10 @@ def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
 
 
 def failed(*places: str, why: str = "comment") -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *(f"{place}: {why}; {RESHAPE}" for place in places),
         f"Found {len(places)} issues",
-    ))
+    )
 
 
 def test_a_rust_doc_comment_fails() -> None:
@@ -108,10 +108,10 @@ def test_an_attribute_inside_a_rust_string_is_not_reported() -> None:
 
 @pytest.mark.parametrize(
     ("file", "text", "why"),
-    FrozenList((
+    FrozenList(
         ("a.rs", "fn f() {}\n// note\n", "comment"),
         ("a.rs", "fn f() {}\n/* note */\n", "comment"),
-    )),
+    ),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
     file: str,
@@ -126,10 +126,10 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         'const A: &str = "// not a comment";\n',
         'const A: &str = r#"// not a comment"#;\n',
-    )),
+    ),
 )
 def test_a_comment_marker_inside_a_literal_passes(text: str) -> None:
     assert checked(FrozenOrderedDict.of({"a.rs": text})) == (

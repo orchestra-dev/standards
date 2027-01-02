@@ -40,7 +40,7 @@ class LocalValues:
     def sequence(self, node: expr) -> FrozenList[expr]:
         match self.origin(node):
             case Tuple(elts=items) | List(elts=items):
-                return FrozenList(items)
+                return FrozenList.of(items)
             case Call(func=callee, args=[source], keywords=[]) if (
                 self.target(callee) == "std.collections.FrozenList"
             ):

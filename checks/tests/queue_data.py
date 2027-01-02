@@ -6,6 +6,9 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pygit2
+from checks.base.pins import PYTHON_TOOLS
+from checks.base.values import Reason, Skipped, Verdict
+from checks.plan.declaration import Check, Command, Finished, Invocation
 from pygit2.enums import ResetMode
 from standards_testkit.helpers import GIT, PINS, entry, pin_files
 from standards_testkit.runner import FakeLanguage, controlled, loadable
@@ -13,10 +16,6 @@ from standards_testkit.shells import PINNED, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import replace
-
-from checks.base.pins import PYTHON_TOOLS
-from checks.base.values import Reason, Skipped, Verdict
-from checks.plan.declaration import Check, Command, Finished, Invocation
 lazy from checks.plan.host import Shell
 
 MAIN: Final = "refs/notes/librarian-outcomes-main"
@@ -39,13 +38,13 @@ SKIPPED: Final = Check(
 
 
 KNOWN: Final = FrozenOrderedDict.of({
-    "python": partial(loadable, FakeLanguage(declared=FrozenList((SKIPPED,)))),
+    "python": partial(loadable, FakeLanguage(declared=FrozenList(SKIPPED))),
 })
 
 
 def verify_at(project: Path, *, scope: str, fixture: str = "initial") -> Shell:
     if not (project / ".venv").exists():
-        metadata = FrozenOrderedDict(tool_metadata())
+        metadata = FrozenOrderedDict.of_pairs(tool_metadata())
         write(project, files=metadata)
     environment = GIT | cache_at(project.parent / f"{project.name}-cache")
     return replace(
@@ -143,10 +142,10 @@ def delta_fixture(
             case _:
                 return PINNED(invocation)
 
-    checks = FrozenList(
+    checks = FrozenList.of(
         Check(
             name=name,
-            run=Command(argv=FrozenList((name,))),
+            run=Command(argv=FrozenList(name)),
             checkers=FrozenList(),
         )
         for name in ("quick", "test")
@@ -171,7 +170,7 @@ def origin_for(project: Path) -> pygit2.Repository:
 
 def remote_refs(project: Path) -> OrderedMapping[str, str]:
     repo = origin_for(project)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (ref, str(repo.lookup_reference(ref).target))
         for ref in sorted(repo.references)
     )

@@ -40,7 +40,7 @@ def exact_in(
     subject: Mutant,
     ordered: OrderedSequence[Candidate],
 ) -> Iterator[tuple[str, Unit]]:
-    names = FrozenOrderedDict(
+    names = FrozenOrderedDict.of_pairs(
         (index, each.key) for index, each in enumerate(ordered)
     )
     changes = mutations(
@@ -74,12 +74,12 @@ def exact_units(
     *,
     scopes: Iterable[Planned],
 ) -> OrderedMapping[str, Unit]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         entry
         for scope in scopes
         for entry in exact_scope(
             scope,
-            ordered=FrozenList(
+            ordered=FrozenList.of(
                 each for each in candidates if each.scope == scope.scope
             ),
         )
@@ -94,18 +94,18 @@ class TestIndex:
 
 
 def indexed_tests(units: Iterable[Unit], *, part: Part) -> TestIndex:
-    named = FrozenList(
+    named = FrozenList.of(
         (name, unit)
         for unit in units
         if (name := test_id(unit.subject, part=part)) is not None
     )
     return TestIndex(
-        cases=FrozenOrderedDict(
+        cases=FrozenOrderedDict.of_pairs(
             (name, unit)
             for name, unit in reversed(named)
             if not isinstance(unit.subject, NamedTest)
         ),
-        files=FrozenOrderedDict(
+        files=FrozenOrderedDict.of_pairs(
             (PurePosixPath(name), unit)
             for name, unit in reversed(named)
             if isinstance(unit.subject, NamedTest)
@@ -147,12 +147,12 @@ def invocation(
         case _:
             return unit
     members = (
-        ("membership", *sorted(FrozenOrderedSet(selectors)))
+        ("membership", *sorted(FrozenOrderedSet.of(selectors)))
         if selectors is not None
         else ()
     )
     call = Invocation(
-        arguments=FrozenList((*original, "execution", execution, *members))
+        arguments=FrozenList(*original, "execution", execution, *members)
     )
     return replace(unit, check=replace(unit.check, invocation=call))
 
@@ -166,18 +166,18 @@ def covered_keys(
 ) -> CoveredKeys:
     indexed = indexed_tests(known.kills, part=part)
     selected = (
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             selected_test(node, indexed=indexed) for node in selectors
         )
         if selectors is not None
         else FrozenOrderedSet[Unit | None]()
     )
-    tests = FrozenOrderedDict(
+    tests = FrozenOrderedDict.of_pairs(
         (unit, key)
         for unit, key in known.tests.items()
         if unit in selected and key in audited
     )
-    kills = FrozenOrderedDict(
+    kills = FrozenOrderedDict.of_pairs(
         (unit, key) for unit, key in known.kills.items() if unit in tests
     )
     complete = (
@@ -217,7 +217,7 @@ def mutation_observed(
     part: Part,
     keyed: OrderedMapping[str, CoveredKeys],
 ) -> OrderedMapping[MutantKeys, Fate]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (known.keyed, fate)
         for name, result in report.items()
         if (known := keyed.get(name)) is not None
@@ -245,13 +245,13 @@ def kept_mutations(
     units: OrderedMapping[str, Unit],
     keys: Keys,
 ) -> Iterator[tuple[str, Literal["killed", "survived"]]]:
-    available = FrozenOrderedDict(
+    available = FrozenOrderedDict.of_pairs(
         (unit, found)
         for name, unit in units.items()
         if (found := known.get(name)) is not None
     )
     kept = keys.kept(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (unit, found.keyed) for unit, found in available.items()
         )
     )
@@ -292,7 +292,7 @@ def bound_mutations(
     *,
     selection: MutationSelection,
 ) -> OrderedMapping[str, Unit]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, invocation(unit, execution=selection.execution))
         for name, unit in units.items()
     )
@@ -306,7 +306,7 @@ def authorized(
     approved = library.keys.mutant_keys(
         units.values(), enforced=library.enforced
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, found)
         for name, unit in units.items()
         if isinstance(found := approved.get(unit), MutantKeys)
@@ -324,7 +324,7 @@ def keyed_mutations(
     witnesses = authorized(
         bound_mutations(units, selection=selection), library=library
     )
-    grouped = FrozenOrderedDict(
+    grouped = FrozenOrderedDict.of_pairs(
         (
             name,
             invocation(
@@ -336,15 +336,15 @@ def keyed_mutations(
         is not None
     )
     survivors = authorized(grouped, library=library)
-    tests = FrozenOrderedSet(
+    tests = FrozenOrderedSet.of(
         key for known in witnesses.values() for key in known.tests.values()
     )
-    audited = FrozenOrderedSet(
+    audited = FrozenOrderedSet.of(
         key
         for key, entry in library.keys.pytest.audited_outcomes(tests).items()
         if entry is not None
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             name,
             covered_keys(
@@ -379,7 +379,9 @@ def plan_mutations(
             pass
     known = keyed_mutations(units, library=library, selection=selection)
     return MutationPlan(
-        kept=FrozenOrderedDict(kept_mutations(known, units=units, keys=keys))
+        kept=FrozenOrderedDict.of_pairs(
+            kept_mutations(known, units=units, keys=keys)
+        )
         if selection.effective is not None
         else FrozenOrderedDict(),
         coverage=candidate_coverage(

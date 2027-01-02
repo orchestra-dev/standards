@@ -29,18 +29,17 @@ from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, known
 lazy from checks.plan.declaration import Context
 
-WORKFLOWS: Final = FrozenList((
-    ".github/workflows/*.yml",
-    ".github/workflows/*.yaml",
-))
+WORKFLOWS: Final = FrozenList(
+    ".github/workflows/*.yml", ".github/workflows/*.yaml"
+)
 
 
-ACTIONS: Final = FrozenList((
+ACTIONS: Final = FrozenList(
     "action.yml",
     "action.yaml",
     ".github/actions/*/action.yml",
     ".github/actions/*/action.yaml",
-))
+)
 
 
 STEP_FILES: Final = WORKFLOWS + ACTIONS
@@ -168,7 +167,7 @@ def workflow(context: Context) -> Check:
         name="workflows",
         run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
         checkers=checkers_of(actionlint),
-        tools=FrozenList(FETCHED.values()),
+        tools=FrozenList.of(FETCHED.values()),
         units=replace(
             WHOLE,
             configs=config_names(".shellcheckrc", "shellcheckrc"),

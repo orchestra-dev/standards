@@ -2,20 +2,19 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 
 from checks.base.values import Outcome
-from standards_testkit.helpers import entry, excepted, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
-
 from standards_python.languages.tool_reports import (
     ruff_scanned,
     ruff_violations,
 )
 from standards_python.rules.tool_config import RuffRun, ruff_stale
+from standards_testkit.helpers import entry, excepted, load, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
 
 
 def ruff_run(files: str, report: str, cwd: Path) -> RuffRun:
     return RuffRun(
-        scanned=FrozenList(ruff_scanned(files, root=cwd)),
+        scanned=FrozenList.of(ruff_scanned(files, root=cwd)),
         report=ruff_violations(report, root=cwd),
     )
 
@@ -30,15 +29,15 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
         ),
     })
     found = dumps(
-        FrozenList((
+        FrozenList(
             FrozenOrderedDict.of({
                 "code": "F401",
                 "name": "unused-import",
                 "message": "unused",
                 "filename": "/work/src/a.py",
                 "location": None,
-            }),
-        )),
+            })
+        ),
         default=dict,
     )
     tracked = (PurePosixPath("src/a.py"), PurePosixPath("src/skipped.py"))
@@ -67,7 +66,7 @@ def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
         + entry("src/a.py", rule="ALL"),
     })
     found = dumps(
-        FrozenList((
+        FrozenList(
             FrozenOrderedDict.of({
                 "code": "F401",
                 "name": "unused-import",
@@ -82,7 +81,7 @@ def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
                 "filename": "/work/src/b.py",
                 "location": None,
             }),
-        )),
+        ),
         default=dict,
     )
     ran = ruff_run("/work/src/a.py\n/work/src/b.py\n", found, Path("/work"))

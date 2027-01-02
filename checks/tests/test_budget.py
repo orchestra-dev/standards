@@ -2,13 +2,12 @@ from signal import ITIMER_REAL, SIGALRM, getitimer, getsignal, raise_signal
 from typing import final
 
 import pytest
+from checks.plan.budget import CheckTimeoutError
+from checks.runtime.budget import bounded
 from psutil import AccessDenied, NoSuchProcess
 from standards_testkit.fakes import Spy
 from std.collections import FrozenList
 from std.record import stateful
-
-from checks.plan.budget import CheckTimeoutError
-from checks.runtime.budget import bounded
 
 
 @final
@@ -26,12 +25,12 @@ class Descendant:
 
 def test_explicit_exploration_limit_stops_its_processes() -> None:
     stopped = Spy[int]()
-    children = FrozenList((
+    children = FrozenList(
         Descendant(pid=1, stopped=stopped),
         Descendant(pid=2, stopped=stopped, failure=NoSuchProcess(2)),
         Descendant(pid=3, stopped=stopped, failure=AccessDenied(3)),
         Descendant(pid=4, stopped=stopped),
-    ))
+    )
 
     def find() -> FrozenList[Descendant]:
         return children

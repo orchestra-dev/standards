@@ -73,7 +73,7 @@ class Config:
 
 def setting_path(*names: str) -> KeyPath:
     return KeyPath(
-        parts=FrozenList(
+        parts=FrozenList.of(
             settings.Named(name=ConfigKey(name)) for name in names
         ),
     )
@@ -81,10 +81,10 @@ def setting_path(*names: str) -> KeyPath:
 
 def item_path(table: str, *, item: str) -> KeyPath:
     return KeyPath(
-        parts=FrozenList((
+        parts=FrozenList(
             settings.Named(name=ConfigKey(table)),
             settings.Item(name=ConfigKey(item)),
-        )),
+        ),
     )
 
 
@@ -97,7 +97,7 @@ def at_root(name: str, *names: str) -> Config:
 
 
 def config_names(*names: str) -> FrozenOrderedSet[Segment]:
-    return FrozenOrderedSet(map(Segment, names))
+    return FrozenOrderedSet.of(map(Segment, names))
 
 
 type Wanted = Callable[[PurePosixPath], bool]
@@ -116,12 +116,10 @@ class Matching:
 
 type SubjectFiles = LanguageFiles | Matching
 
-FUNCTIONS: Final = FrozenOrderedSet[SymbolKind]((SymbolKind.FUNCTION,))
-DEFINITIONS: Final = FrozenOrderedSet[SymbolKind]((
-    SymbolKind.FUNCTION,
-    SymbolKind.CLASS,
-    SymbolKind.CONSTANT,
-))
+FUNCTIONS: Final = FrozenOrderedSet[SymbolKind](SymbolKind.FUNCTION)
+DEFINITIONS: Final = FrozenOrderedSet[SymbolKind](
+    SymbolKind.FUNCTION, SymbolKind.CLASS, SymbolKind.CONSTANT
+)
 
 
 @final
@@ -217,14 +215,14 @@ class Units:
     scans: FrozenList[Scan] = NO_SCANS
 
     def _bindings(self) -> FrozenList[object]:
-        return FrozenList((
+        return FrozenList(
             self.grain,
             self.config,
             self.file_config,
             self.support,
             self.tool,
             self.found,
-        ))
+        )
 
     @override
     def __eq__(self, other: object) -> bool:

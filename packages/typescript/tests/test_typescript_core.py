@@ -4,9 +4,6 @@ from typing import Final
 from checks.base.git_index import Entry, Snapshot, project_entries
 from checks.base.values import Finding
 from standards_testkit.helpers import NO_REPOSITORY, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
-
 from standards_typescript.rules.format_scopes import (
     config_flags,
     selected_paths,
@@ -16,10 +13,13 @@ from standards_typescript.rules.node_commands import (
     stryker_argv,
     vitest_argv,
 )
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
+
 from tests.texts import refusal, vitest_report
 
 ROOT: Final = PurePosixPath("/root")
-PATHS: Final = FrozenList(
+PATHS: Final = FrozenList.of(
     map(PurePosixPath, ("a.ts", "web/b.ts", "api/c.ts", "README.md"))
 )
 OWNERS: Final = FrozenOrderedDict.of({
@@ -53,9 +53,7 @@ def test_the_standard_oxfmt_config_applies_only_without_a_project_one() -> None:
         "--config=/s/.oxfmtrc.json",
     )
     assert (
-        config_flags(
-            FrozenList((".oxfmtrc.json",)), standard="/s/.oxfmtrc.json"
-        )
+        config_flags(FrozenList(".oxfmtrc.json"), standard="/s/.oxfmtrc.json")
         == ()
     )
 
@@ -151,7 +149,7 @@ def test_project_entries_are_empty_without_a_snapshot() -> None:
         prefix="sub/",
         tree="tree",
         index=FrozenList(),
-        worktree=FrozenList((inner, outer)),
+        worktree=FrozenList(inner, outer),
         ignored=FrozenList(),
     )
     assert project_entries(NO_REPOSITORY) == ()

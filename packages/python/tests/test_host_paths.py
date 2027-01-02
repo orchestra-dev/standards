@@ -4,12 +4,11 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.languages.sourced import indexed
 from standards_python.rules.host_paths import findings
 from standards_python.rules.symbol_rules import run
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict
 
 HEADER: Final = """\
 import io
@@ -40,7 +39,7 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "name >> files.read(Json(Config))",
         "rule.config >> files.link_stat",
         "files.renamed(root, to=name)",
@@ -84,7 +83,7 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
         "Path(name).read_text()",
         "Path(rule.config).parent.glob('*.yml')",
         "name.is_file()",
-    )),
+    ),
 )
 def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
     tree = parse(f"{HEADER}    return {expression}\n")
@@ -98,7 +97,7 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "root / rule.config >> load(bytes)",
         "root / name >> file_stat",
         "root / name >> kind",
@@ -132,12 +131,12 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
         "root >> load(bytes) >> write(bytes) >> root / name",
         "name >> shift(bytes)",
         "count >> name",
-    )),
+    ),
 )
 def test_repository_names_are_portable_until_located(expression: str) -> None:
     tree = parse(f"{HEADER}    return {expression}\n")
     kinds = indexed(tree, PurePosixPath("consumer.py"), root=Path.cwd())
-    assert not FrozenList(findings(tree, kinds=kinds))
+    assert not FrozenList.of(findings(tree, kinds=kinds))
 
 
 def test_local_lookalikes_and_shadowed_bindings_are_not_files() -> None:
@@ -162,7 +161,7 @@ def local(path: PureWindowsPath):
     return path.is_file()
 """)
     kinds = indexed(tree, PurePosixPath("consumer.py"), root=Path.cwd())
-    assert not FrozenList(findings(tree, kinds=kinds))
+    assert not FrozenList.of(findings(tree, kinds=kinds))
 
 
 def test_only_the_named_host_path_exception_is_used(tmp_path: Path) -> None:
@@ -186,7 +185,7 @@ def missing(name: PurePosixPath):
         exceptions=load(exception + 'names = ["supplied"]\n'),
         index=partial(indexed, root=tmp_path),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (found.path, found.line, found.rule) for found in outcome.findings
     ) == ((file, 10, "host-filesystem-path"),)
 
@@ -203,7 +202,7 @@ def test_named_file_steps_keep_the_source_and_destination_roles() -> None:
     )
     tree = parse(source)
     kinds = indexed(tree, PurePosixPath("consumer.py"), root=Path.cwd())
-    assert FrozenList(item.line for item in findings(tree, kinds=kinds)) == (
+    assert FrozenList.of(item.line for item in findings(tree, kinds=kinds)) == (
         len(HEADER.splitlines()) + 3,
         len(HEADER.splitlines()) + 4,
     )

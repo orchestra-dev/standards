@@ -10,11 +10,10 @@ from checks.runtime.package import languages
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.worktrees import write
+from standards_typescript.languages import typescript
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.base.sides import Language
-
-from standards_typescript.languages import typescript
 
 FIXTURE: Final = (
     STANDARDS
@@ -59,7 +58,7 @@ def probed(project: Path, pin: str) -> str:
     declared_tools = typescript.tools(
         STANDARDS.as_posix(), project=str(project)
     )
-    probes = FrozenList(
+    probes = FrozenList.of(
         tool
         for tool in ok(
             declared_tools,
@@ -76,7 +75,7 @@ STRYKER: Final = (
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert FrozenList(pins_checked("typescript")) == (
+    assert FrozenList.of(pins_checked("typescript")) == (
         "UV",
         "PYTHON",
         "NODE",
@@ -89,7 +88,7 @@ def test_the_run_checks_the_pins_of_every_tool() -> None:
 
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         tool.template(PINS)
         for tool in ok(typescript.tools("/s", project=FIXTURE))
     ) == (
@@ -109,7 +108,7 @@ def test_the_language_probes_each_tool_for_its_version() -> None:
         / typescript.SHELL
         / "package-version.ts"
     ).as_posix()
-    assert FrozenList(
+    assert FrozenList.of(
         tool.version for tool in ok(typescript.tools("/s", project=FIXTURE))
     ) == (
         ("node", "--version"),
@@ -123,7 +122,7 @@ def test_the_language_probes_each_tool_for_its_version() -> None:
 
 @pytest.mark.parametrize(
     "dependency",
-    FrozenList(("with-effect-vitest", "without-effect-vitest")),
+    FrozenList("with-effect-vitest", "without-effect-vitest"),
 )
 def test_effect_is_held_to_its_pin_only_beside_effect_vitest(
     tmp_path: Path,

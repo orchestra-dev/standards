@@ -3,12 +3,12 @@ from typing import Final
 
 import pytest
 from checks.rules.repository.policy import Policy, paths
+from standards_rust.rules.drift import RUST
+from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.rules.drift import RUST
-from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
 from tests.policies import policy_run
 
 STD: Final = "C:/standards"
@@ -182,7 +182,7 @@ def test_flaky_tests_are_named_not_tracked_paths() -> None:
     )
 
 
-@pytest.mark.parametrize("rule", FrozenList(("comment", "record-format")))
+@pytest.mark.parametrize("rule", FrozenList("comment", "record-format"))
 def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
     outcome = policy_run(
         Policy(configuration=RUST, standards=STD, files=posix_paths(("a.rs",))),

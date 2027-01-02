@@ -19,12 +19,12 @@ def command(
     *,
     pins: Pins,
 ) -> Result[OrderedSequence[str], Malformed]:
-    argv = FrozenList(installation(pin, pins=pins).split())
+    argv = FrozenList.of(installation(pin, pins=pins).split())
     match pin, argv:
         case "SCC", ["go", "install", module] if fullmatch(
             r"github\.com/boyter/scc/v\d+@v\d+\.\d+\.\d+", module
         ) and module.endswith(f"@v{pins.SCC}"):
-            return Ok(FrozenList(argv))
+            return Ok(FrozenList.of(argv))
         case "RUST", [
             "rustup",
             "toolchain",
@@ -40,7 +40,7 @@ def command(
             and fullmatch(r"[a-z][a-z0-9,-]*", components)
             and fullmatch(r"[a-z][a-z0-9-]*", target)
         ):
-            return Ok(FrozenList(argv))
+            return Ok(FrozenList.of(argv))
         case _:
             return Err(
                 Malformed(

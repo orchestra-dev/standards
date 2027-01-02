@@ -1,17 +1,16 @@
 import pytest
-from std.collections import FrozenList
-
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES, oxlint_rule
+from std.collections import FrozenList
 
 
 @pytest.mark.parametrize(
     ("rule", "expected"),
-    FrozenList((
+    FrozenList(
         ("lint/eslint/no-bitwise", "eslint/no-bitwise"),
         ("lint/@scope/plugin/a-rule", "@scope/plugin/a-rule"),
         ("lint/no-bitwise", ""),
         ("purity:lodash", ""),
-    )),
+    ),
 )
 def test_an_oxlint_exception_names_its_plugin_and_rule(
     rule: str,

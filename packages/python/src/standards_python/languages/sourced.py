@@ -167,7 +167,9 @@ def available(
             root = context.project.absolute()
     project = context.project.absolute()
     read = cache(source_reader(project))
-    return FrozenOrderedSet(std_api.provided(requested, root=root, read=read))
+    return FrozenOrderedSet.of(
+        std_api.provided(requested, root=root, read=read)
+    )
 
 
 def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
@@ -243,9 +245,9 @@ def checked(
         case MissingTypeStubsError() as error:
             unavailable = Outcome(
                 status=1,
-                lines=FrozenList((
-                    f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment",
-                )),
+                lines=FrozenList(
+                    f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment"
+                ),
             )
             result = yield from blocking.call(
                 partial(told, context, check=check, outcome=unavailable)

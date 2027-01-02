@@ -17,12 +17,12 @@ IMPORTS: Final = (
     "del argv[1]\n"
     "lint_imports_command()"
 )
-UV_RUN: Final = FrozenList(("uv", "run", "--frozen", "-q"))
+UV_RUN: Final = FrozenList("uv", "run", "--frozen", "-q")
 MUTMUT_RUNNER: Final = (
     PurePath(__file__).parent.parent / "languages" / "mutmut_runner.py"
 )
 
-RELEASE: Final = FrozenList(("-m", "", "--standards-hypothesis-profile=full"))
+RELEASE: Final = FrozenList("-m", "", "--standards-hypothesis-profile=full")
 
 
 class ImportEnvironment(Enum):
@@ -36,20 +36,14 @@ def import_linter(
     environment: ImportEnvironment,
 ) -> FrozenList[str]:
     if environment is ImportEnvironment.LOCKED:
-        return FrozenList((
-            *UV_RUN,
-            "python",
-            "-c",
-            IMPORTS,
-            pins.IMPORT_LINTER,
-        ))
-    return FrozenList((
+        return FrozenList(*UV_RUN, "python", "-c", IMPORTS, pins.IMPORT_LINTER)
+    return FrozenList(
         "uvx",
         "-q",
         "--from",
         f"import-linter=={pins.IMPORT_LINTER}",
         "lint-imports",
-    ))
+    )
 
 
 def mutmut_run(
@@ -61,10 +55,10 @@ def mutmut_run(
     coverage: str | None = None,
 ) -> FrozenList[str]:
     names = ("--max-children", str(jobs), *patterns)
-    return FrozenList((
+    return FrozenList(
         *(("--plugin", plugin) if plugin is not None else ()),
         *(("--coverage", coverage) if coverage is not None else ()),
         *unmutated,
         "--",
         *names,
-    ))
+    )

@@ -1,6 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final
 
+from checks.base.values import Outcome
+from checks.rules.repository.generated import rewrite
+from checks.rules.repository.markdown import FIX, Specs, budgeted
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -9,9 +12,6 @@ from std.collections import (
 )
 from std.result import Err, Ok
 
-from checks.base.values import Outcome
-from checks.rules.repository.generated import rewrite
-from checks.rules.repository.markdown import FIX, Specs, budgeted
 from tests.web_fixtures import web_fixture
 
 OTHER: Final = (
@@ -28,7 +28,7 @@ def judged(
     specs: Specs | None = None,
 ) -> Outcome:
     return budgeted(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text) for path, text in texts.items()
         ),
         prefix=ROOT,
@@ -43,7 +43,7 @@ def lines(count: int) -> str:
 def found(
     texts: OrderedMapping[str, str],
 ) -> OrderedSequence[tuple[str | None, str]]:
-    return FrozenList(
+    return FrozenList.of(
         (str(finding.path) if finding.path else None, finding.message)
         for finding in judged(texts).findings
     )

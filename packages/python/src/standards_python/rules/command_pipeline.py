@@ -90,7 +90,7 @@ def passes_failure(node: stmt, *, name: str, kinds: SymbolKinds) -> bool:
 def uses_success(function: FunctionDef) -> bool:
     match function.body, (*function.args.posonlyargs, *function.args.args):
         case [Return() as result], (argument,):
-            nodes = FrozenList(lexical_nodes(result))
+            nodes = FrozenList.of(lexical_nodes(result))
             return not any(
                 isinstance(node, (Yield, YieldFrom, NamedExpr))
                 for node in nodes

@@ -11,10 +11,10 @@ from tree_sitter import Language
 lazy from std.collections import OrderedSequence, OrderedSet
 
 RULES: Final = STANDARDS / "packages/rust/src/standards_rust/config/rules/rules"
-BARE: Final = FrozenOrderedSet(("kind",))
-UNION: Final = FrozenOrderedSet(("any",))
+BARE: Final = FrozenOrderedSet("kind")
+UNION: Final = FrozenOrderedSet("any")
 
-ALLOWED: Final = FrozenOrderedSet((
+ALLOWED: Final = FrozenOrderedSet(
     "abstract_type",
     "array_expression",
     "array_type",
@@ -103,9 +103,9 @@ ALLOWED: Final = FrozenOrderedSet((
     "unit_type",
     "use_declaration",
     "visibility_modifier",
-))
+)
 
-PARTS: Final = FrozenOrderedSet((
+PARTS: Final = FrozenOrderedSet(
     "arguments",
     "associated_type",
     "closure_parameters",
@@ -148,15 +148,15 @@ PARTS: Final = FrozenOrderedSet((
     "use_bounds",
     "use_list",
     "where_predicate",
-))
+)
 
-COMMENTS: Final = FrozenOrderedSet((
+COMMENTS: Final = FrozenOrderedSet(
     "block_comment",
     "doc_comment",
     "inner_doc_comment_marker",
     "line_comment",
     "outer_doc_comment_marker",
-))
+)
 
 
 def grammar_kinds() -> FrozenOrderedSet[str]:
@@ -166,7 +166,9 @@ def grammar_kinds() -> FrozenOrderedSet[str]:
         for kind in range(rust.node_kind_count)
         if rust.node_kind_is_named(kind) and rust.node_kind_is_visible(kind)
     )
-    return FrozenOrderedSet(sorted(kind for kind in named if kind is not None))
+    return FrozenOrderedSet.of(
+        sorted(kind for kind in named if kind is not None)
+    )
 
 
 def matcher_of(path: Path) -> RuleMatcher:
@@ -177,7 +179,9 @@ def matcher_of(path: Path) -> RuleMatcher:
 
 
 def matchers() -> OrderedSequence[RuleMatcher]:
-    return FrozenList(matcher_of(path) for path in sorted(RULES.glob("*.yml")))
+    return FrozenList.of(
+        matcher_of(path) for path in sorted(RULES.glob("*.yml"))
+    )
 
 
 def named_kinds(matcher: RuleMatcher) -> Iterator[str]:
@@ -187,16 +191,16 @@ def named_kinds(matcher: RuleMatcher) -> Iterator[str]:
 
 
 def kinds_banned_outright(matcher: RuleMatcher) -> Iterator[str]:
-    if FrozenOrderedSet(matcher) == BARE:
+    if FrozenOrderedSet.of(matcher) == BARE:
         yield from named_kinds(matcher)
-    if FrozenOrderedSet(matcher) == UNION:
+    if FrozenOrderedSet.of(matcher) == UNION:
         for nested in matcher.get("any", ()):
             yield from kinds_banned_outright(nested)
 
 
 def denied() -> OrderedSet[str]:
-    classified = FrozenOrderedSet((*ALLOWED, *PARTS, *COMMENTS))
-    return FrozenOrderedSet(
+    classified = FrozenOrderedSet(*ALLOWED, *PARTS, *COMMENTS)
+    return FrozenOrderedSet.of(
         kind
         for matcher in matchers()
         for kind in named_kinds(matcher)
@@ -216,8 +220,8 @@ def test_every_classified_kind_is_in_the_grammar() -> None:
 
 
 def test_a_kind_has_one_class() -> None:
-    classified = FrozenList((*ALLOWED, *PARTS, *COMMENTS))
-    assert len(FrozenOrderedSet(classified)) == len(classified)
+    classified = FrozenList(*ALLOWED, *PARTS, *COMMENTS)
+    assert len(FrozenOrderedSet.of(classified)) == len(classified)
 
 
 def test_no_rule_denies_an_allowed_kind() -> None:

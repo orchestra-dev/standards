@@ -3,10 +3,9 @@ from typing import Final
 import pytest
 from checks.base.catalog import validate
 from checks.base.exceptions import Issue, RuleId, RuleKey
+from standards_python.rules.catalog import PYTHON_RULES
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
-
-from standards_python.rules.catalog import PYTHON_RULES
 
 CATALOGS: Final = FrozenOrderedDict.of({"python": PYTHON_RULES})
 
@@ -25,7 +24,7 @@ def test_python_rules_validate_against_their_definitions() -> None:
     issues = validate(
         PYTHON_RULES,
         exceptions=exceptions,
-        files=FrozenList(("src/a.py",)),
+        files=FrozenList("src/a.py"),
         attributes=(),
         defined=defined,
     )
@@ -57,7 +56,7 @@ def test_names_on_a_rule_whose_findings_carry_no_item_are_refused() -> None:
     issues = validate(
         PYTHON_RULES,
         exceptions=exceptions,
-        files=FrozenList(("src/a.py",)),
+        files=FrozenList("src/a.py"),
         attributes=(),
         defined=(RuleKey(rule_id=RuleId("for-range-len")),),
     )
@@ -74,7 +73,7 @@ def test_names_on_a_rule_whose_findings_carry_no_item_are_refused() -> None:
 
 def test_an_entry_without_names_may_cover_several_manifests() -> None:
     exceptions = load(entry("*/package.json", rule="unused"))
-    files = FrozenList(("a/package.json", "b/package.json"))
+    files = FrozenList("a/package.json", "b/package.json")
     assert not validate(
         PYTHON_RULES,
         exceptions=exceptions,
@@ -85,7 +84,7 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
 
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
-    FrozenList((
+    FrozenList(
         ("python", "flaky", ""),
         ("python", "std", "rules"),
         ("python", "drift:tool.ruff", "drift"),
@@ -110,7 +109,7 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
         ("python", "purity:lodash", ""),
         ("python", "workflows/shellcheck/SC2086", "workflows"),
         ("python", "workflows/Expression", ""),
-    )),
+    ),
 )
 def test_kind(language: str, rule: str, expected: str) -> None:
     found = CATALOGS.get(language)

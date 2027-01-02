@@ -41,42 +41,37 @@ type Hooks = OrderedMapping[str, OrderedSet[str]]
 OWN_HOOK_BASE: Final = "own-hook-base"
 STRUCTURAL_INHERITANCE: Final = "structural-inheritance"
 TOO_FEW_PUBLIC_METHODS: Final = "too-few-public-methods"
-FRAMEWORK_RULES: Final = FrozenOrderedSet((
-    STRUCTURAL_INHERITANCE,
-    TOO_FEW_PUBLIC_METHODS,
-))
+FRAMEWORK_RULES: Final = FrozenOrderedSet(
+    STRUCTURAL_INHERITANCE, TOO_FEW_PUBLIC_METHODS
+)
 WIDGET_HOOKS: Final = FrozenOrderedDict.of({
-    "PySide6.QtWidgets.QWidget": FrozenOrderedSet[str]((
+    "PySide6.QtWidgets.QWidget": FrozenOrderedSet[str](
         "closeEvent",
         "mouseMoveEvent",
         "mousePressEvent",
         "mouseReleaseEvent",
         "paintEvent",
-    )),
-    "PySide6.QtWidgets.QStyledItemDelegate": FrozenOrderedSet[str]((
-        "paint",
-        "sizeHint",
-    )),
+    ),
+    "PySide6.QtWidgets.QStyledItemDelegate": FrozenOrderedSet[str](
+        "paint", "sizeHint"
+    ),
 })
 RUNTIME_HOOKS: Final = WIDGET_HOOKS | FrozenOrderedDict.of({
-    "selectors.DefaultSelector": FrozenOrderedSet[str](("select",)),
-    "asyncio.SelectorEventLoop": FrozenOrderedSet[str]((
-        "time",
-        "shutdown_default_executor",
-    )),
-    "concurrent.futures.ThreadPoolExecutor": FrozenOrderedSet[str](("submit",)),
+    "selectors.DefaultSelector": FrozenOrderedSet[str]("select"),
+    "asyncio.SelectorEventLoop": FrozenOrderedSet[str](
+        "time", "shutdown_default_executor"
+    ),
+    "concurrent.futures.ThreadPoolExecutor": FrozenOrderedSet[str]("submit"),
 })
 
 
-HOOK_PACKAGES: Final = FrozenOrderedSet((
-    "typing",
-    "typing_extensions",
-    *map(top_of, RUNTIME_HOOKS),
-))
+HOOK_PACKAGES: Final = FrozenOrderedSet(
+    "typing", "typing_extensions", *map(top_of, RUNTIME_HOOKS)
+)
 
 
 def shadowed(files: Iterable[PurePosixPath]) -> Iterator[str]:
-    owned = FrozenOrderedSet(map(package_of, files))
+    owned = FrozenOrderedSet.of(map(package_of, files))
     return (name for name in HOOK_PACKAGES if name in owned)
 
 
@@ -85,11 +80,11 @@ def approved(
     *,
     role: ProjectRole | None,
 ) -> Hooks:
-    local = FrozenOrderedSet(shadowed(files))
+    local = FrozenOrderedSet.of(shadowed(files))
     if "typing" in local or "typing_extensions" in local:
         return FrozenOrderedDict()
     known = RUNTIME_HOOKS if role == "runtime" else WIDGET_HOOKS
-    return FrozenOrderedDict[str, OrderedSet[str]](
+    return FrozenOrderedDict[str, OrderedSet[str]].of_pairs(
         (name, methods)
         for name, methods in known.items()
         if top_of(name) not in local
@@ -117,10 +112,10 @@ def own_names(node: AST, *, package: str) -> Iterator[str]:
 def own_bases(path: PurePosixPath, *, text: str) -> OrderedSet[tuple[int, int]]:
     tree = parse(text, filename=path.as_posix())
     package = package_of(path)
-    owned = FrozenOrderedSet(
+    owned = FrozenOrderedSet.of(
         name for node in walk(tree) for name in own_names(node, package=package)
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (base.lineno, base.col_offset)
         for node in walk(tree)
         if isinstance(node, ClassDef)
@@ -134,10 +129,10 @@ def from_own_package(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[ast_grep.Match]:
-    hooked = FrozenOrderedSet(
+    hooked = FrozenOrderedSet.of(
         match.path for match in matched if match.rule == OWN_HOOK_BASE
     )
-    owned = FrozenOrderedDict(
+    owned = FrozenOrderedDict.of_pairs(
         (
             path,
             own_bases(path, text=sources.get(path, "")),
@@ -176,7 +171,7 @@ def fills_hooks(node: ClassDef, *, bindings: Bindings, bases: Hooks) -> bool:
             return False
     origin = reference(base, bindings=bindings)
     hooks = bases.get(origin, ())
-    methods = FrozenList(
+    methods = FrozenList.of(
         member
         for member in node.body
         if isinstance(member, FunctionDef | AsyncFunctionDef)
@@ -209,7 +204,7 @@ def framework_headers(
     bases: Hooks,
 ) -> Iterator[tuple[tuple[int, int], tuple[int, int]]]:
     tree = parse(text, filename=path.as_posix())
-    lines = FrozenList(text.encode().splitlines())
+    lines = FrozenList.of(text.encode().splitlines())
     for node, bindings in resolved_nodes(tree, bindings=FrozenOrderedDict()):
         match node:
             case ClassDef(bases=[base]) if fills_hooks(
@@ -229,11 +224,11 @@ def reported(
     sources: OrderedMapping[PurePosixPath, str],
     bases: Hooks,
 ) -> Iterator[ast_grep.Match]:
-    paths = FrozenOrderedSet(
+    paths = FrozenOrderedSet.of(
         match.path for match in matched if match.rule in FRAMEWORK_RULES
     )
-    headers = FrozenOrderedDict(
-        (path, FrozenList(framework_headers(path, text=text, bases=bases)))
+    headers = FrozenOrderedDict.of_pairs(
+        (path, FrozenList.of(framework_headers(path, text=text, bases=bases)))
         for path, text in sources.items()
         if path in paths
     )

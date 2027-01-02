@@ -64,10 +64,10 @@ def test_visibility_uses_resolved_reach_for_each_written_modifier(
         "rust",
         root=tmp_path / "project",
         files=VISIBILITIES,
-        rules=FrozenOrderedSet(("vis-crate",)),
+        rules=FrozenOrderedSet("vis-crate"),
         tools=SUBPROCESSES,
     )
-    assert FrozenList(sorted(retained)) == FrozenList((
+    assert FrozenList.of(sorted(retained)) == FrozenList(
         "src/lib.rs:12: vis-crate",
         "src/lib.rs:14: vis-crate",
         "src/lib.rs:18: vis-crate",
@@ -78,7 +78,7 @@ def test_visibility_uses_resolved_reach_for_each_written_modifier(
         "src/restricted.rs:13: vis-crate",
         "src/restricted.rs:8: vis-crate",
         "src/shared.rs:1: vis-crate",
-    ))
+    )
 
 
 def test_visibility_keeps_syntax_candidates_without_a_manifest(
@@ -90,7 +90,7 @@ def test_visibility_keeps_syntax_candidates_without_a_manifest(
         files=FrozenOrderedDict.of({
             "src/lib.rs": "mod owner { mod child { pub(super) fn narrow() {} pub(in crate) fn wide() {} } }",
         }),
-        rules=FrozenOrderedSet(("vis-crate",)),
+        rules=FrozenOrderedSet("vis-crate"),
         tools=SUBPROCESSES,
     )
-    assert FrozenList(retained) == FrozenList(("src/lib.rs:1: vis-crate",))
+    assert FrozenList.of(retained) == FrozenList("src/lib.rs:1: vis-crate")

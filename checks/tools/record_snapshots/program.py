@@ -15,7 +15,6 @@ from std.result import Err, raised
 from std.runtime import run
 from std.schema import Malformed
 from std.stream import streamed
-
 from tests.snapshot_data import (
     DATA,
     FOLDERS,
@@ -126,7 +125,7 @@ def examples(scratch: Path) -> Iterator[tuple[str, Path]]:
 
 def prepared(scratch: Path) -> FrozenOrderedDict[str, Path]:
     unborn(dirty(scratch / "missing"))
-    return FrozenOrderedDict(examples(scratch))
+    return FrozenOrderedDict.of_pairs(examples(scratch))
 
 
 @do
@@ -157,7 +156,7 @@ def captured(scratch: Path) -> Steps[GitEvidence, OSError]:
     comparisons = yield from (
         streamed(paths.items()) >> compare_one ^ collect()
     )
-    cases = FrozenOrderedDict(comparisons)
+    cases = FrozenOrderedDict.of_pairs(comparisons)
     return GitEvidence(
         version=version.decode().strip(),
         cases=cases,

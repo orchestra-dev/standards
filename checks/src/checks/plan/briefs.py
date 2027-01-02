@@ -9,7 +9,7 @@ IssueId = NewType("IssueId", str)
 type Role = Literal["integrator", "worker"]
 
 TEMPLATE: Final = "2"
-REQUIRED: Final = FrozenList(("Deletion target", "Acceptance"))
+REQUIRED: Final = FrozenList("Deletion target", "Acceptance")
 STANDING: Final = """Run narrow checks for the units you change and their affected callers. Keep the checkout and its Librarian evidence together.
 
 Report regressions with the affected unit, inputs and elapsed time.
@@ -76,7 +76,7 @@ class Brief:
 
 
 def required(ticket: Ticket, *, name: str) -> bool:
-    match FrozenList(
+    match FrozenList.of(
         section.text
         for section in ticket.sections
         if section.heading.strip().casefold() == name.casefold()
@@ -107,7 +107,7 @@ def rendered(
                 message="Home must supply the requested issue and its revision"
             )
         )
-    if missing := FrozenList(
+    if missing := FrozenList.of(
         name for name in REQUIRED if not required(ticket, name=name)
     ):
         return Err(

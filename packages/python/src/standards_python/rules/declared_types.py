@@ -96,7 +96,7 @@ def annotation(
             return annotation(
                 TypeRef(expression=value, owner=fact),
                 kinds=kinds,
-                seen=seen | FrozenOrderedSet((fact,)),
+                seen=seen | FrozenOrderedSet(fact),
             )
         case _:
             return None

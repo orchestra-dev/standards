@@ -26,16 +26,14 @@ STRYKER_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     "NoCoverage": "uncovered",
 })
 
-STRYKER_FINISHED: Final = FrozenOrderedSet((
-    *STRYKER_FATES,
-    "Ignored",
-    "CompileError",
-))
+STRYKER_FINISHED: Final = FrozenOrderedSet(
+    *STRYKER_FATES, "Ignored", "CompileError"
+)
 
 
 def stryker_tally(statuses: Iterable[str]) -> Tally:
     return fate_tally(
-        FrozenList(
+        FrozenList.of(
             fate for status in statuses if (fate := STRYKER_FATES.get(status))
         ),
     )
@@ -119,7 +117,7 @@ def failed_test(path: PurePosixPath, *, case: VitestCase) -> Finding:
 
 def test_file(root: PurePath, *, file: VitestFile) -> FrozenList[Finding]:
     path = relative(root, name=file.name)
-    cases = FrozenList(
+    cases = FrozenList.of(
         failed_test(path, case=case)
         for case in file.assertion_results
         if case.status == "failed"
@@ -127,7 +125,7 @@ def test_file(root: PurePath, *, file: VitestFile) -> FrozenList[Finding]:
     if cases or file.status != "failed":
         return cases
     message = first_line(file.message) or "the test file failed"
-    return FrozenList((Finding(rule="vitest", message=message, path=path),))
+    return FrozenList(Finding(rule="vitest", message=message, path=path))
 
 
 def vitest(files: Iterable[VitestFile], *, root: PurePath) -> Iterator[Finding]:

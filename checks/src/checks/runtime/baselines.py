@@ -172,17 +172,17 @@ def declarations(text: str | None) -> FrozenOrderedSet[Declaration]:
     decoded = parsed(
         Toml(BaselineDocument).parse(text), source=str(CHECKS_TOML)
     )
-    entries = FrozenList(
+    entries = FrozenList.of(
         declaration(row) for row in decoded.get("baseline", ())
     )
-    selectors = FrozenOrderedSet(
+    selectors = FrozenOrderedSet.of(
         (entry.path, entry.select) for entry in entries
     )
     if len(selectors) != len(entries):
         raise BaselineError(
             message=f"{CHECKS_TOML}: repeated baseline selector; fix: declare each file and selector once"
         )
-    return FrozenOrderedSet(entries)
+    return FrozenOrderedSet.of(entries)
 
 
 def first_parent(repo: Repository, *, head: Commit) -> str | None:
@@ -365,15 +365,15 @@ def compared(trees: Trees, *, root: Path) -> Iterator[str]:
     old = exceptions(trees.base, prefix=trees.prefix)
     candidate = exceptions(trees.head, prefix=trees.prefix)
     yield from map(issue_line, candidate.problems)
-    earlier = FrozenOrderedSet(
+    earlier = FrozenOrderedSet.of(
         (entry.path, entry.allowance) for entry in baseline_entries(old)
     )
-    entries = FrozenList(
-        (entry, FrozenList(exception_problems(entry, trees=trees)))
+    entries = FrozenList.of(
+        (entry, FrozenList.of(exception_problems(entry, trees=trees)))
         for entry in baseline_entries(candidate)
     )
     yield from (line for _, problems in entries for line in problems)
-    fresh = FrozenList(
+    fresh = FrozenList.of(
         entry
         for entry, problems in entries
         if not problems and (entry.path, entry.allowance) not in earlier
@@ -410,11 +410,9 @@ def candidate_inputs(
     root: Path,
     declarations: Iterable[Declaration],
 ) -> Iterator[str]:
-    paths = FrozenOrderedSet((
-        CHECKS_TOML,
-        EXCEPTIONS,
-        *(entry.path for entry in declarations),
-    ))
+    paths = FrozenOrderedSet(
+        CHECKS_TOML, EXCEPTIONS, *(entry.path for entry in declarations)
+    )
     return (
         f"{path}: worktree differs from the Git candidate; fix: commit the baseline input before verifying"
         for path in paths
@@ -440,9 +438,9 @@ def uncommitted_declarations(folder: Path) -> FrozenList[str]:
 
 def uncommitted_problem(text: str) -> FrozenList[str]:
     if declarations(text):
-        return FrozenList((
-            "checks.toml: baseline comparison needs a committed candidate; fix: commit the baseline declarations and values",
-        ))
+        return FrozenList(
+            "checks.toml: baseline comparison needs a committed candidate; fix: commit the baseline declarations and values"
+        )
     return FrozenList()
 
 
@@ -460,7 +458,7 @@ def checked(shell: Shell) -> FrozenList[str]:
     prefix = PurePosixPath(prefix_of(root, directory=shell.folder))
     base = base_tree(repo, sha=accepted_sha(shell, head=head, repo=repo))
     trees = Trees(head.tree, base=base, prefix=prefix)
-    return FrozenList(compared(trees, root=root))
+    return FrozenList.of(compared(trees, root=root))
 
 
 def problems(shell: Shell) -> FrozenList[str]:
@@ -468,8 +466,8 @@ def problems(shell: Shell) -> FrozenList[str]:
         case Ok(found):
             return found
         case Err(BaselineError(message=message)):
-            return FrozenList((message,))
+            return FrozenList(message)
         case _:
-            return FrozenList((
-                f"unable to read the Git baseline inputs ({result.error}); fix: check out the candidate and fetch its accepted base",
-            ))
+            return FrozenList(
+                f"unable to read the Git baseline inputs ({result.error}); fix: check out the candidate and fetch its accepted base"
+            )

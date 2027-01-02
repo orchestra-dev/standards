@@ -1,14 +1,13 @@
 from pathlib import Path, PurePosixPath
 
+from checks.base.git_index import listed, project_ignored
+from checks.runtime.git import worktree
 from standards_testkit.helpers import NO_REPOSITORY, ok
 from standards_testkit.worktrees import repository, tracked, write
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
 )
-
-from checks.base.git_index import listed, project_ignored
-from checks.runtime.git import worktree
 
 
 def test_the_glob_filter_lists_project_paths_as_a_case_pattern_does(
@@ -51,9 +50,9 @@ def test_the_ignored_files_of_a_project_are_named_from_its_folder(
     write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
     whole = ok(worktree(root))
     part = ok(worktree(root / "part"))
-    assert FrozenList(project_ignored(whole)) == (
+    assert FrozenList.of(project_ignored(whole)) == (
         "other/kept.log",
         "part/kept.log",
         "top.log",
     )
-    assert FrozenList(project_ignored(part)) == ("kept.log",)
+    assert FrozenList.of(project_ignored(part)) == ("kept.log",)

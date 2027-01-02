@@ -63,7 +63,7 @@ def reports(
 
 @pytest.mark.parametrize(
     "call",
-    FrozenList((
+    FrozenList(
         DIRECT,
         PIPE,
         "text >> read(Event)",
@@ -71,7 +71,7 @@ def reports(
         "Document(Event).parse(text)",
         "check(text, Summary | Ready)",
         "check(text, Union[Summary, Ready])",
-    )),
+    ),
 )
 def test_earlier_record_accepts_every_untagged_later_value(
     tmp_path: Path,
@@ -120,7 +120,7 @@ def test_shared_keys_and_lost_fields_use_their_wire_names(
 
 @pytest.mark.parametrize(
     "schema",
-    FrozenList((
+    FrozenList(
         EVENT.replace("Summary | Ready", "Ready | Summary"),
         EVENT.replace('(unknown="ignore")', ""),
         EVENT.replace('unknown="ignore"', 'unknown="forbid"'),
@@ -145,15 +145,15 @@ def test_shared_keys_and_lost_fields_use_their_wire_names(
         EVENT.replace("Summary | Ready", "Summary | Ready | Unknown"),
         EVENT.replace("Summary | Ready", "Summary | Ready | None"),
         EVENT.replace("Summary | Ready", "Event | Ready"),
-    )),
+    ),
 )
 def test_only_proven_coverage_is_reported(tmp_path: Path, schema: str) -> None:
-    assert not FrozenList(reports(tmp_path, PIPE, schema=schema))
+    assert not FrozenList.of(reports(tmp_path, PIPE, schema=schema))
 
 
 @pytest.mark.parametrize(
     "call",
-    FrozenList((
+    FrozenList(
         'check({"$type": "Ready", "id": 1, "kind": "ready"}, Event)',
         """'{"$type":"Ready","id":1,"kind":"ready"}' >> read(Document(Event))""",
         """Document(Event).parse('{"$type":"Ready","id":1,"kind":"ready"}')""",
@@ -165,26 +165,26 @@ def test_only_proven_coverage_is_reported(tmp_path: Path, schema: str) -> None:
         "check(text, json.External[Event])",
         "Document(Event)",
         "check(text, Ready)",
-    )),
+    ),
 )
 def test_tagged_data_and_other_operations_are_untouched(
     tmp_path: Path,
     call: str,
 ) -> None:
-    assert not FrozenList(reports(tmp_path, call))
+    assert not FrozenList.of(reports(tmp_path, call))
 
 
 def test_older_codec_and_shadowed_bindings_are_untouched(
     tmp_path: Path,
 ) -> None:
-    assert not FrozenList(
+    assert not FrozenList.of(
         reports(tmp_path, model="def _matched(value, candidates): ...\n")
     )
-    assert not FrozenList(
+    assert not FrozenList.of(
         reports(tmp_path, schema=EVENT + "def check(value, schema): ...\n")
     )
 
 
 def test_named_exception_uses_the_same_diagnostic(tmp_path: Path) -> None:
     exception = entry(FILE.as_posix(), rule=RULE)
-    assert not FrozenList(reports(tmp_path, exceptions=exception))
+    assert not FrozenList.of(reports(tmp_path, exceptions=exception))

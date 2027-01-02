@@ -169,7 +169,7 @@ def boundary_findings(
     scope: RuleScope,
     standard: Iterable[str],
 ) -> Iterator[tuple[PurePosixPath, Finding]]:
-    boundaries = FrozenList((
+    boundaries = FrozenList(
         *io_findings(sources, scope=scope),
         *(
             (path, finding)
@@ -177,8 +177,8 @@ def boundary_findings(
             if PYTHON_CODE.side(path) == "tests"
             for finding in testing_findings(text, path=path, policy=scope)
         ),
-    ))
-    dispatches = FrozenOrderedSet(
+    )
+    dispatches = FrozenOrderedSet.of(
         (path, judged.line, judged.column)
         for path, judged in boundaries
         if judged.scope == THREAD_DISPATCH
@@ -200,31 +200,31 @@ def run(
     standard: Iterable[str],
     scope: RuleScope = FULL_PROJECT,
 ) -> Outcome:
-    files = FrozenList(sources)
+    files = FrozenList.of(sources)
     reported = (
         runtime_mechanisms.reported(matched, sources=sources)
         if scope.role == "runtime"
         else matched
     )
     hooks = hook_bases.reported(
-        FrozenList(reported),
+        FrozenList.of(reported),
         sources=sources,
         bases=hook_bases.approved((*files, *scope.unchecked), role=scope.role),
     )
-    local = hook_bases.from_own_package(FrozenList(hooks), sources=sources)
-    found = FrozenList((
+    local = hook_bases.from_own_package(FrozenList.of(hooks), sources=sources)
+    found = FrozenList(
         *(
             (match.path, finding(match))
             for match in vendor_literals.reported(local, sources=sources)
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
         *boundary_findings(sources, scope=scope, standard=standard),
-    ))
-    evidence = FrozenList(
+    )
+    evidence = FrozenList.of(
         stale.Finding(path=path, rule=judged.key(), item=judged.item)
         for path, judged in found
     )
-    entries = FrozenList(
+    entries = FrozenList.of(
         entry
         for entry in exceptions.entries
         if entry.rule not in SYMBOL_RULE_IDS
@@ -242,7 +242,7 @@ def run(
     owned = replace(exceptions, entries=entries)
     return concluded(
         RULES,
-        found=FrozenList(
+        found=FrozenList.of(
             (path, judged)
             for path, judged in found
             if not excepted(path, finding=judged, exceptions=exceptions)

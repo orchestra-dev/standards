@@ -1,9 +1,8 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.keyed import KeyedField, keyed
+from std.collections import FrozenList, FrozenOrderedDict
 
 RECORD: Final = """\
 import typing
@@ -37,7 +36,7 @@ def test_a_typed_dict_field_named_by_a_string_is_keyed() -> None:
         PurePosixPath("a.py"): RECORD,
         PurePosixPath("b.py"): 'value = record.get("read")\n',
     })
-    assert FrozenList(keyed(sources)) == (
+    assert FrozenList.of(keyed(sources)) == (
         KeyedField(path=PurePosixPath("a.py"), line=6, name="read"),
     )
 
@@ -46,7 +45,7 @@ def test_a_field_of_a_qualified_typed_dict_is_keyed() -> None:
     sources = FrozenOrderedDict.of({
         PurePosixPath("a.py"): RECORD + 'key = "named"\n'
     })
-    assert FrozenList(keyed(sources)) == (
+    assert FrozenList.of(keyed(sources)) == (
         KeyedField(path=PurePosixPath("a.py"), line=11, name="named"),
     )
 

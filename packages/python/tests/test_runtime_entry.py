@@ -3,14 +3,13 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from standards_python.languages.sourced import indexed
+from standards_python.rules.symbol_rules import run
 from standards_testkit.helpers import entry, load
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedSequence
-
-from standards_python.languages.sourced import indexed
-from standards_python.rules.symbol_rules import run
 
 PROGRAM: Final = PurePosixPath("app.py")
 RULE: Final = "mcp-runtime-entry"
@@ -33,17 +32,19 @@ def reported(
         exceptions=load(exceptions),
         index=partial(indexed, root=root),
     )
-    return FrozenList(item for item in judgment.findings if item.rule == RULE)
+    return FrozenList.of(
+        item for item in judgment.findings if item.rule == RULE
+    )
 
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         "Server('tools').run()",
         "def serve(server: Server):\n    server.run('stdio')",
         "server = Server('tools')\nserver.run(transport='stdio')",
         "import mcp.server as sdk\nsdk.MCPServer('tools').run()",
-    )),
+    ),
 )
 def test_stdio_startup_uses_the_async_sdk_entry(body: str) -> None:
     text = HEADER + body
@@ -80,7 +81,7 @@ def test_a_factory_returning_the_sdk_server_identifies_its_launcher(
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         "def start(server):\n    server.run()",
         "def start(Server):\n    Server('tools').run()",
         "server = Server('tools')\nserver = other\nserver.run()",
@@ -90,7 +91,7 @@ def test_a_factory_returning_the_sdk_server_identifies_its_launcher(
         "Server('tools').run_stdio_async()",
         "from another import MCPServer\nMCPServer('tools').run()",
         "def launch():\n    return factory().run()",
-    )),
+    ),
 )
 def test_only_a_proven_stdio_launcher_gets_guidance(body: str) -> None:
     assert not reported(HEADER + body, root=Path.cwd())

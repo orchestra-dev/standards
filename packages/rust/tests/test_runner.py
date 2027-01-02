@@ -6,6 +6,7 @@ from checks.base.values import Failed, Finding, Reason, Verdict
 from checks.plan.selection import Selection
 from checks.runtime.markup import decode_xml
 from checks.runtime.runner import defer
+from standards_rust.rules.attribution import Evidence, passed
 from standards_testkit.helpers import ok
 from standards_testkit.runner import (
     FakeLanguage,
@@ -17,7 +18,6 @@ from standards_testkit.runner import (
 from std.collections import FrozenList, OrderedSequence
 lazy from checks.plan.declaration import Context
 
-from standards_rust.rules.attribution import Evidence, passed
 from tests.test_attribution import METADATA
 from tests.texts import read_metadata
 
@@ -53,7 +53,7 @@ def nextest(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
     finding = Finding(rule="test", message="client::wire tests::encodes failed")
     return Verdict(
         status=Failed(reason=Reason(text="2 tests failed", fix="fix them")),
-        findings=FrozenList((finding,)),
+        findings=FrozenList(finding),
         passed=credited,
     )
 
@@ -67,18 +67,18 @@ def test_a_failed_batch_over_the_corpus_fails_its_one_unit_and_records_nothing(
     work: Path,
 ) -> None:
     fake = FakeLanguage(
-        declared=FrozenList((batch("test", step=nextest),)),
+        declared=FrozenList(batch("test", step=nextest)),
         language="rust",
-        folders=FrozenList(SELECTED),
+        folders=FrozenList.of(SELECTED),
     )
     found = run_fake(work, fake=fake)
-    assert FrozenList(found.statuses()) == (("test", ".", "failed"),)
+    assert FrozenList.of(found.statuses()) == (("test", ".", "failed"),)
     [whole] = found.checks
     assert whole.reason == Reason(text="2 tests failed", fix="fix them")
-    assert FrozenList(whole.findings) == (
+    assert FrozenList.of(whole.findings) == (
         Finding(rule="test", message="client::wire tests::encodes failed"),
     )
     assert not recorded(work)
     assert (found.status, found.run.status) == (1, "failed")
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
-    assert FrozenList(again.missing()) == ("rust test",)
+    assert FrozenList.of(again.missing()) == ("rust test",)

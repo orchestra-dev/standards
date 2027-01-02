@@ -26,7 +26,7 @@ def example_files(example: Path) -> OrderedMapping[str, str]:
                 if "node_modules" not in file.relative_to(example).parts
                 and file.is_file(follow_symlinks=False)
             )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path.as_posix(), (example / path).read_bytes().decode())
         for path in paths
     )

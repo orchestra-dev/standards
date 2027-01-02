@@ -50,9 +50,9 @@ def configured(
     prefix: str,
 ) -> None:
     parser.set_defaults(**FrozenOrderedDict.of({prefix: command}))
-    groups = FrozenOrderedDict(
+    groups = FrozenOrderedDict.of_pairs(
         (name, parser.add_mutually_exclusive_group())
-        for name in FrozenOrderedSet(map(exclusive, command.arguments))
+        for name in FrozenOrderedSet.of(map(exclusive, command.arguments))
         if name is not None
     )
     for argument in command.arguments:
@@ -170,7 +170,7 @@ def fields_of(
         return
     child = command.child
     children = fields_of(namespace, prefix=child.prefix(prefix))
-    yield child.name, FrozenOrderedDict(children)
+    yield child.name, FrozenOrderedDict.of_pairs(children)
 
 
 @final
@@ -180,9 +180,9 @@ class Parser[T]:
     schema: TypeForm[T]
 
     def parse(self, given: Iterable[str]) -> T:
-        namespace = self.program.parse_args(FrozenList(given))
+        namespace = self.program.parse_args(FrozenList.of(given))
         supplied = fields_of(namespace, prefix=ROOT)
-        values = FrozenOrderedDict(supplied)
+        values = FrozenOrderedDict.of_pairs(supplied)
         match validated(values, self.schema):
             case Ok(result):
                 return result

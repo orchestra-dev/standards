@@ -30,7 +30,7 @@ def stopped(
 def verdict_of(status: int, *, findings: Iterable[Finding] = ()) -> Verdict:
     return Verdict(
         status=Passed() if status == 0 else Failed(),
-        findings=FrozenList(findings),
+        findings=FrozenList.of(findings),
     )
 
 

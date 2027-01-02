@@ -4,18 +4,17 @@ lazy from pathlib import Path
 
 import pytest
 from checks.base.catalog import supported_kind
+from standards_python.languages.python import symbol_rules_judged
+from standards_python.rules.catalog import (
+    POSITIONAL_SINGLE_ARGUMENT,
+    PYTHON_RULES,
+)
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedSequence
-
-from standards_python.languages.python import symbol_rules_judged
-from standards_python.rules.catalog import (
-    POSITIONAL_SINGLE_ARGUMENT,
-    PYTHON_RULES,
-)
 
 DEFINITION: Final = (
     "def normalize(text: str) -> str:\n    return text.strip()\n"
@@ -41,7 +40,7 @@ def reported(
         files=(PurePosixPath("words.py"), PurePosixPath("use.py")),
     )
     outcome = ok(judged)
-    return FrozenList(
+    return FrozenList.of(
         finding
         for finding in outcome.findings
         if finding.rule == POSITIONAL_SINGLE_ARGUMENT
@@ -50,7 +49,7 @@ def reported(
 
 @pytest.mark.parametrize(
     ("definitions", "consumer"),
-    FrozenList((
+    FrozenList(
         (
             DEFINITION,
             "from words import normalize as trim\nresult = trim(text=value)\n",
@@ -73,7 +72,7 @@ def reported(
             "class Word:\n    text: str\n    def __init__(self, /, text): self.text = text\n",
             "from words import Word\nresult = Word(text=value)\n",
         ),
-    )),
+    ),
 )
 def test_the_same_single_parameter_prefers_a_positional_argument(
     tmp_path: Path,
@@ -93,7 +92,7 @@ def test_the_same_single_parameter_prefers_a_positional_argument(
 
 @pytest.mark.parametrize(
     ("definitions", "consumer"),
-    FrozenList((
+    FrozenList(
         (DEFINITION, "result = normalize(value)"),
         (
             "def normalize(*, text): return text",
@@ -152,7 +151,7 @@ def test_the_same_single_parameter_prefers_a_positional_argument(
             "result = normalize(text=value)",
         ),
         ("", "result = external(text=value)"),
-    )),
+    ),
 )
 def test_required_or_unproven_spellings_are_left_alone(
     tmp_path: Path,

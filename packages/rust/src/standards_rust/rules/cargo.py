@@ -19,7 +19,7 @@ from std.record import field, record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 
-LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))
+LIBRARY_KINDS: Final = FrozenOrderedSet("lib", "rlib")
 
 
 @final
@@ -173,15 +173,15 @@ def package_of(payload: PackagePayload) -> CargoPackage:
     return CargoPackage(
         name=payload.name,
         manifest=payload.manifest_path,
-        targets=FrozenList(
+        targets=FrozenList.of(
             Target(
                 name=target.name,
                 source=target.src_path,
-                kinds=FrozenList(target.kind),
+                kinds=FrozenList.of(target.kind),
             )
             for target in payload.targets
         ),
-        dependency_paths=FrozenList(
+        dependency_paths=FrozenList.of(
             dependency.path
             for dependency in payload.dependencies
             if dependency.path is not None
@@ -211,7 +211,7 @@ def metadata_from(payload: MetadataPayload) -> CargoMetadata:
         target_directory=normalized_path(payload.target_directory)
         if payload.target_directory is not None
         else None,
-        packages=FrozenList(map(package_of, payload.packages)),
+        packages=FrozenList.of(map(package_of, payload.packages)),
     )
 
 
@@ -244,13 +244,13 @@ def library_of(
 
 
 def target_kinds(package: CargoPackage) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         kind for target in package.targets for kind in target.kinds
     )
 
 
 def unpublished_libraries(metadata: CargoMetadata) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         package.name
         for package in metadata.packages
         if any(map(is_library, package.targets))
@@ -259,7 +259,7 @@ def unpublished_libraries(metadata: CargoMetadata) -> OrderedSequence[str]:
 
 
 def package_roots(metadata: CargoMetadata) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (package.name, package_root(package, root=metadata.root))
         for package in metadata.packages
     )
@@ -290,7 +290,9 @@ def members_of(
     *,
     root: PurePosixPath,
 ) -> Iterator[Package]:
-    names = FrozenOrderedDict((found, member.name) for member, found in folders)
+    names = FrozenOrderedDict.of_pairs(
+        (found, member.name) for member, found in folders
+    )
 
     def dependencies(member: CargoPackage) -> Iterator[str]:
         for source in member.dependency_paths:
@@ -302,15 +304,15 @@ def members_of(
         Package(
             name=member.name,
             path=relative(found, root=root),
-            dependencies=FrozenList(dependencies(member)),
+            dependencies=FrozenList.of(dependencies(member)),
         )
         for member, found in folders
     )
 
 
 def workspace(metadata: CargoMetadata) -> FrozenList[Package]:
-    folders = FrozenList(folders_of(metadata.packages))
-    return FrozenList(members_of(folders, root=metadata.root))
+    folders = FrozenList.of(folders_of(metadata.packages))
+    return FrozenList.of(members_of(folders, root=metadata.root))
 
 
 @final
@@ -383,12 +385,12 @@ DETAILED: Final[FrozenOrderedDict[str, Schema[object]]] = FrozenOrderedDict.of({
 
 
 def cargo_wanted(text: str, *, records: Records) -> FrozenList[Wanted]:
-    reasons = FrozenList(
+    reasons = FrozenList.of(
         Wanted(schema=CARGO_RECORD, text=line)
         for line in text.splitlines()
         if line.lstrip().startswith("{")
     )
-    return reasons + FrozenList(
+    return reasons + FrozenList.of(
         Wanted(schema=schema, text=wanted.text)
         for wanted in reasons
         if isinstance(
@@ -434,7 +436,7 @@ def owner(
     def depth(package: Package) -> int:
         return len(package.path.parts)
 
-    owners = FrozenList(
+    owners = FrozenList.of(
         package
         for package in packages
         if not package.path.parts or package.path in file.parents

@@ -12,12 +12,9 @@ from standards_python.rules.catalog import NO_COLLECTIONS_MODULE
 from standards_python.rules.source import Finding
 
 ABC: Final = "collections.abc"
-PROTOCOLS: Final = FrozenOrderedSet((
-    "Callable",
-    "Generator",
-    "Iterable",
-    "Iterator",
-))
+PROTOCOLS: Final = FrozenOrderedSet(
+    "Callable", "Generator", "Iterable", "Iterator"
+)
 IMPORT_PROTOCOLS: Final = (
     "import `Callable`, `Generator`, `Iterable`, and `Iterator` individually"
     " from `collections.abc`; use `std.collections` for containers"

@@ -43,7 +43,9 @@ def run(
         arguments,
         stdin=stdin,
         cwd=Path(cwd) if cwd is not None else None,
-        env=FrozenOrderedDict(env.items()) if env is not None else None,
+        env=FrozenOrderedDict.of_pairs(env.items())
+        if env is not None
+        else None,
     )
     done = raised(process > runtime.run(core_limit=1))
     return CompletedProcess(
@@ -212,10 +214,12 @@ def invoked(
 ) -> Effect[Finished]:
     return context.tools.run(
         Invocation(
-            argv=FrozenList(argv),
+            argv=FrozenList.of(argv),
             cwd=cwd if cwd is not None else context.project.as_posix(),
             env=context.environment
-            | FrozenOrderedDict(env.items() if env is not None else ()),
+            | FrozenOrderedDict.of_pairs(
+                env.items() if env is not None else ()
+            ),
             streams=streams,
         ),
     )
@@ -274,10 +278,12 @@ def captured(
 ) -> Steps[int, Never]:
     done = yield from context.tools.run(
         Invocation(
-            argv=FrozenList(argv),
+            argv=FrozenList.of(argv),
             cwd=context.project.as_posix(),
             env=context.environment
-            | FrozenOrderedDict(env.items() if env is not None else ()),
+            | FrozenOrderedDict.of_pairs(
+                env.items() if env is not None else ()
+            ),
             output=str(output),
         ),
     )

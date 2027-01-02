@@ -4,16 +4,15 @@ lazy from pathlib import Path
 
 import pytest
 from checks.base.catalog import supported_kind
-from standards_testkit.helpers import ok
-from standards_testkit.shells import context
-from std.collections import FrozenList
-lazy from checks.base.values import Finding
-
 from standards_python.languages.python import symbol_rules_judged
 from standards_python.rules.catalog import (
     IDENTICAL_RECORD_BRANCHES,
     PYTHON_RULES,
 )
+from standards_testkit.helpers import ok
+from standards_testkit.shells import context
+from std.collections import FrozenList
+lazy from checks.base.values import Finding
 
 RECORDS: Final = """\
 from typing import final
@@ -81,7 +80,7 @@ def reported(root: Path, *, records: str, consumer: str) -> FrozenList[Finding]:
         files=(PurePosixPath("records.py"), PurePosixPath("selection.py")),
     )
     result = ok(judged)
-    return FrozenList(result.findings)
+    return FrozenList.of(result.findings)
 
 
 def test_the_only_difference_is_the_label_of_the_result(tmp_path: Path) -> None:
@@ -115,11 +114,11 @@ def settled(kind, name, scoped, decision):
 
 @pytest.mark.parametrize(
     "branch",
-    FrozenList((
+    FrozenList(
         'if kind == "check":\n        return Language(name=name, scope=scope)\n    else:\n        return Command(scope=scope, name=name)',
         'return Language(name=name, scope=scope) if kind == "check" else Command(name=name, scope=scope)',
         'match kind:\n        case "check": return Language(name=name, scope=scope)\n        case _: return Command(name=name, scope=scope)',
-    )),
+    ),
 )
 def test_branch_syntax_and_keyword_order_do_not_hide_the_same_payload(
     tmp_path: Path,
@@ -135,13 +134,13 @@ def test_branch_syntax_and_keyword_order_do_not_hide_the_same_payload(
 
 @pytest.mark.parametrize(
     "changed",
-    FrozenList((
+    FrozenList(
         "    scope: bytes\n    count: int = 0",
         "    path: str\n    count: int = 0",
         "    scope: str\n    count: int = 1",
         "    scope: str\n    count: int = 0\n    code: int = 1",
         "    scope: str\n    count: int = 0\n    def shown(self): return self.name",
-    )),
+    ),
 )
 def test_the_same_call_can_build_variants_with_distinct_contracts(
     tmp_path: Path,
@@ -153,7 +152,7 @@ def test_the_same_call_can_build_variants_with_distinct_contracts(
 
 @pytest.mark.parametrize(
     ("original", "replacement"),
-    FrozenList((
+    FrozenList(
         ("model.Command(name=name", "model.Command(name=other"),
         ("model.Command(name=name", "model.Command(name=converted(name)"),
         ("model.Command(name=name", "model.Command(**values"),
@@ -165,7 +164,7 @@ def test_the_same_call_can_build_variants_with_distinct_contracts(
         ('case "command":', 'case ("command", name):'),
         ('case "command":', 'case "command":\n            observe()'),
         ("unreachable(kind)", "return unknown()"),
-    )),
+    ),
 )
 def test_only_resolved_choices_with_the_same_bindings_are_reported(
     tmp_path: Path,

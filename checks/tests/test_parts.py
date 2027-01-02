@@ -2,12 +2,12 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from checks.plan.parts import Part, Parts, failures, load
+from checks.runtime.schemas import decode_parts
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import STANDARDS, load_command_checks
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
-from checks.plan.parts import Part, Parts, failures, load
-from checks.runtime.schemas import decode_parts
 from tests.part_data import DECLARED
 
 LANGUAGES: Final = ("python", "rust", "typescript")
@@ -21,7 +21,7 @@ command = ["pytest"]
 def parts(text: str | None) -> Parts:
     loaded = load(
         decode_parts(text) if text is not None else None,
-        languages=FrozenList(LANGUAGES),
+        languages=FrozenList.of(LANGUAGES),
     )
     assert_lines_name_the_fix(loaded.problems)
     return loaded
@@ -29,14 +29,14 @@ def parts(text: str | None) -> Parts:
 
 def test_load_reads_parts_in_order() -> None:
     assert parts(DECLARED) == Parts(
-        entries=FrozenList((
+        entries=FrozenList(
             Part(language="python", path=PurePosixPath("checks")),
             Part(
                 language="python",
                 path=PurePosixPath(),
-                checks=FrozenList(("workflows", "doc-links")),
+                checks=FrozenList("workflows", "doc-links"),
             ),
-        )),
+        ),
         problems=FrozenList(),
     )
 
@@ -51,7 +51,7 @@ def test_load_without_a_file_or_parts_declares_none() -> None:
 
 @pytest.mark.parametrize(
     ("text", "problem"),
-    FrozenList((
+    FrozenList(
         ('[[part]]\nlanguage = "go"\npath = "a"', "no known language"),
         ('[[part]]\nlanguage = "rust"', "no relative folder"),
         ('[[part]]\nlanguage = "rust"\npath = "/a"', "no relative folder"),
@@ -67,7 +67,7 @@ def test_load_without_a_file_or_parts_declares_none() -> None:
             "repeats the path `a`",
         ),
         ("[[part]", "correct the TOML"),
-    )),
+    ),
 )
 def test_load_names_each_problem(text: str, problem: str) -> None:
     [found] = parts(text).problems
@@ -132,40 +132,40 @@ UNKNOWN: Final = (
 
 @pytest.mark.parametrize(
     ("text", "problems"),
-    FrozenList((
+    FrozenList(
         (
             "[[part]]\npath = 'a\\b'\nlanguage = \"rust\"",
-            FrozenList((f"checks.toml: part 1 {FOLDER}",)),
+            FrozenList(f"checks.toml: part 1 {FOLDER}"),
         ),
         (
             '[[part]]\nlanguage = "go"\npath = "a"',
-            FrozenList((f"checks.toml: part 1 {LANGUAGE}",)),
+            FrozenList(f"checks.toml: part 1 {LANGUAGE}"),
         ),
         (
             BAD_LISTS,
-            FrozenList((
-                f'checks.toml: part 1 checks {LIST} `checks = ["doc-links"]`',
-            )),
+            FrozenList(
+                f'checks.toml: part 1 checks {LIST} `checks = ["doc-links"]`'
+            ),
         ),
         (
             '[[part]]\nlanguage = "rust"\npath = "a"\nname = "x"',
-            FrozenList((UNKNOWN,)),
+            FrozenList(UNKNOWN),
         ),
-        (REPEATED, FrozenList((f"checks.toml: part 3 {LANGUAGE}", REPEATS))),
+        (REPEATED, FrozenList(f"checks.toml: part 3 {LANGUAGE}", REPEATS)),
         (
             TWO_BAD,
-            FrozenList((
+            FrozenList(
                 f"checks.toml: part 1 {LANGUAGE}",
                 f"checks.toml: part 2 {FOLDER}",
-            )),
+            ),
         ),
-    )),
+    ),
 )
 def test_load_words_each_problem_in_full(
     text: str,
     problems: OrderedSequence[str],
 ) -> None:
-    assert FrozenList(parts(text).problems) == FrozenList(problems)
+    assert FrozenList.of(parts(text).problems) == FrozenList.of(problems)
 
 
 def test_load_declares_no_parts_from_malformed_toml() -> None:
@@ -182,7 +182,7 @@ test-env = ["MODE"]
 test-files = ["ROM"]
 test-trees = ["CACHE"]
 """),
-        languages=FrozenList(("rust",)),
+        languages=FrozenList("rust"),
     )
     assert not result.problems
     [part] = result.entries
@@ -192,22 +192,22 @@ test-trees = ["CACHE"]
 
 
 @pytest.mark.parametrize(
-    "key", FrozenList(("test-env", "test-files", "test-trees"))
+    "key", FrozenList("test-env", "test-files", "test-trees")
 )
-@pytest.mark.parametrize("value", FrozenList(('"MODE"', '["BAD-NAME"]', "[0]")))
+@pytest.mark.parametrize("value", FrozenList('"MODE"', '["BAD-NAME"]', "[0]"))
 def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
     result = load(
         decode_parts(
             f'[[part]]\nlanguage = "rust"\npath = "."\n{key} = {value}'
         ),
-        languages=FrozenList(("rust",)),
+        languages=FrozenList("rust"),
     )
     assert not result.entries
     [problem] = result.problems
     assert f"`{key}`" in problem
 
 
-@pytest.mark.parametrize("status", FrozenList((1, 2)))
+@pytest.mark.parametrize("status", FrozenList(1, 2))
 def test_verification_summarizes_only_the_parts_that_failed(
     status: int,
 ) -> None:

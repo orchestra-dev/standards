@@ -5,14 +5,13 @@ lazy from collections.abc import Iterator
 import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
-from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import OrderedSequence
-
 from standards_python.rules.banned import RuleScope, run
 from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
 from standards_python.rules.pyproject import ProjectRole
 from standards_python.rules.source import NO_PATHS
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedSequence
 
 PATH: Final = PurePosixPath("src/app/shell/exporters.py")
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"
@@ -30,7 +29,7 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
         item=UNNAMED,
     )
     matches = from_own_package(
-        FrozenList((match,)),
+        FrozenList(match),
         sources=FrozenOrderedDict.of({PATH: text}),
     )
     return (
@@ -44,13 +43,13 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
 
 @pytest.mark.parametrize(
     ("imports", "base"),
-    FrozenList((
+    FrozenList(
         ("from app.core import Exporter", "Exporter"),
         ("from app.core import Exporter as Base", "Base"),
         ("from .core import Exporter", "Exporter"),
         ("from app import core", "core.Exporter"),
         ("import app.core", "app.core.Exporter"),
-    )),
+    ),
 )
 def test_a_hook_base_from_the_file_s_own_package_is_kept(
     imports: str,
@@ -61,11 +60,11 @@ def test_a_hook_base_from_the_file_s_own_package_is_kept(
 
 @pytest.mark.parametrize(
     ("imports", "base"),
-    FrozenList((
+    FrozenList(
         ("import ast", "ast.NodeVisitor"),
         ("from yaml import SafeLoader", "SafeLoader"),
         ("from application import Exporter", "Exporter"),
-    )),
+    ),
 )
 def test_a_hook_base_from_another_package_is_dropped(
     imports: str,
@@ -80,7 +79,7 @@ def test_another_rule_s_match_is_kept_whatever_its_base() -> None:
 
 @pytest.mark.parametrize(
     ("imports", "method", "runtime", "findings"),
-    FrozenList((
+    FrozenList(
         (
             "from selectors import DefaultSelector as Base",
             "select",
@@ -117,7 +116,7 @@ def test_another_rule_s_match_is_kept_whatever_its_base() -> None:
             "runtime",
             ("structural-inheritance", "too-few-public-methods"),
         ),
-    )),
+    ),
 )
 def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
     imports: str,
@@ -138,7 +137,7 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
         f"    def {method}(self):\n"
         "        return self._state.advance()\n"
     )
-    candidates = FrozenList((
+    candidates = FrozenList(
         Match(
             path=PATH,
             line=4,
@@ -155,7 +154,7 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
             message="too few methods",
             item=UNNAMED,
         ),
-    ))
+    )
     outcome = run(
         candidates,
         sources=FrozenOrderedDict.of({PATH: source}),
@@ -163,12 +162,14 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
         standard=(),
         scope=RuleScope(role=runtime),
     )
-    assert FrozenList(finding.rule for finding in outcome.findings) == findings
+    assert (
+        FrozenList.of(finding.rule for finding in outcome.findings) == findings
+    )
 
 
 @pytest.mark.parametrize(
     ("imports", "base", "method"),
-    FrozenList((
+    FrozenList(
         (
             "lazy from PySide6 import QtWidgets",
             "QtWidgets.QWidget",
@@ -189,7 +190,7 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
             "QStyledItemDelegate",
             "paint",
         ),
-    )),
+    ),
 )
 def test_a_stateful_widget_fills_a_documented_hook(
     imports: str,
@@ -201,7 +202,7 @@ def test_a_stateful_widget_fills_a_documented_hook(
 
 @pytest.mark.parametrize(
     ("imports", "method", "extra"),
-    FrozenList((
+    FrozenList(
         ("from app import QWidget", "paintEvent", ""),
         ("from other_package import QWidget", "paintEvent", ""),
         ("class QWidget: pass", "paintEvent", ""),
@@ -227,14 +228,16 @@ def test_a_stateful_widget_fills_a_documented_hook(
             "paintEvent",
             "    def paintEvent(self): pass\n",
         ),
-    )),
+    ),
 )
 def test_a_local_or_unverified_hook_keeps_both_rules(
     imports: str,
     method: str,
     extra: str,
 ) -> None:
-    assert FrozenList(widget_findings(imports, method=method, extra=extra)) == (
+    assert FrozenList.of(
+        widget_findings(imports, method=method, extra=extra)
+    ) == (
         "structural-inheritance",
         "too-few-public-methods",
     )
@@ -243,9 +246,9 @@ def test_a_local_or_unverified_hook_keeps_both_rules(
 def test_a_cached_file_can_shadow_a_framework_package() -> None:
     found = widget_findings(
         "from PySide6.QtWidgets import QWidget",
-        unchecked=FrozenList((PurePosixPath("src/PySide6/QtWidgets.py"),)),
+        unchecked=FrozenList(PurePosixPath("src/PySide6/QtWidgets.py")),
     )
-    assert FrozenList(found) == (
+    assert FrozenList.of(found) == (
         "structural-inheritance",
         "too-few-public-methods",
     )
@@ -272,7 +275,7 @@ def widget_findings(
         "        self.model.draw(event)\n"
         f"{extra}"
     )
-    candidates = FrozenList(
+    candidates = FrozenList.of(
         Match(
             path=PATH,
             line=imports.count("\n") + 4,
@@ -291,7 +294,7 @@ def widget_findings(
         sources=FrozenOrderedDict.of({PATH: source}),
         exceptions=load(None),
         standard=(),
-        scope=RuleScope(unchecked=FrozenList(unchecked)),
+        scope=RuleScope(unchecked=FrozenList.of(unchecked)),
     )
     return (
         item.rule

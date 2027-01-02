@@ -1,10 +1,10 @@
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_rust.rules.catalog import RUST_RULES
 from standards_rust.rules.sources import rust_source
 from standards_rust.rules.syntax import assertion_issues, type_issues
+from std.collections import FrozenList, FrozenOrderedDict
+
 from tests.texts import clippy_config
 
 BANS: Final = clippy_config(
@@ -25,10 +25,10 @@ fn packet() {
 """,
     )
     files = FrozenOrderedDict.of({"src/lib.rs": source})
-    issues = FrozenList(
+    issues = FrozenList.of(
         type_issues(files, bans=BANS),
     )
-    assert FrozenList(issue.location for issue in issues) == (
+    assert FrozenList.of(issue.location for issue in issues) == (
         "src/lib.rs:1",
         "src/lib.rs:4",
     )
@@ -53,12 +53,12 @@ fn f() {
 """,
     )
     files = FrozenOrderedDict.of({"src/lib.rs": source})
-    issues = FrozenList(
+    issues = FrozenList.of(
         type_issues(files, bans=bans),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (issue.location, issue.message) for issue in issues
-    ) == FrozenList(
+    ) == FrozenList.of(
         (
             f"src/lib.rs:{line}",
             f"[record-format] uses a disallowed type `{path}`; fix: choose an allowed type",
@@ -74,16 +74,18 @@ fn f() {
 def test_importing_a_member_of_a_disallowed_type_is_caught() -> None:
     source = rust_source("use serde_json::{Value::Null};\n")
     files = FrozenOrderedDict.of({"src/lib.rs": source})
-    issues = FrozenList(
+    issues = FrozenList.of(
         type_issues(files, bans=BANS),
     )
-    assert FrozenList(issue.location for issue in issues) == ("src/lib.rs:1",)
+    assert FrozenList.of(issue.location for issue in issues) == (
+        "src/lib.rs:1",
+    )
 
 
 def test_only_rust_files_are_checked() -> None:
     source = rust_source("use serde_json::Value;\n")
     files = FrozenOrderedDict.of({"src/lib.txt": source})
-    assert not FrozenList(
+    assert not FrozenList.of(
         type_issues(files, bans=BANS),
     )
 
@@ -100,10 +102,10 @@ fn f() {
 """,
     )
     files = FrozenOrderedDict.of({"src/lib.rs": source})
-    issues = FrozenList(
+    issues = FrozenList.of(
         assertion_issues(files),
     )
-    assert FrozenList((issue.location, issue.rule) for issue in issues) == (
+    assert FrozenList.of((issue.location, issue.rule) for issue in issues) == (
         ("src/lib.rs:2", "assert-comparison"),
         ("src/lib.rs:3", "assert-comparison"),
         ("src/lib.rs:4", "assert-comparison"),
@@ -138,7 +140,7 @@ fn f() {
 """,
     )
     files = FrozenOrderedDict.of({"src/lib.rs": source})
-    assert not FrozenList(
+    assert not FrozenList.of(
         assertion_issues(files),
     )
 
@@ -146,7 +148,7 @@ fn f() {
 def test_assertions_are_checked_only_in_rust_files() -> None:
     source = rust_source("fn f() { assert!(left != right); }")
     files = FrozenOrderedDict.of({"README.md": source})
-    assert not FrozenList(
+    assert not FrozenList.of(
         assertion_issues(files),
     )
 

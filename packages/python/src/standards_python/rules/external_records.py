@@ -120,12 +120,12 @@ def fallback(case: match_case, *, kinds: SymbolKinds) -> bool:
 def labels(node: Match, *, subject: str, kinds: SymbolKinds) -> Iterator[str]:
     match node.cases:
         case [*branches, last] if fallback(last, kinds=kinds):
-            cases = FrozenList(branches)
+            cases = FrozenList.of(branches)
         case _:
-            cases = FrozenList(node.cases)
+            cases = FrozenList.of(node.cases)
     if len(cases) < MIN_VARIANTS:
         return
-    names = FrozenOrderedSet(
+    names = FrozenOrderedSet.of(
         selected(case, subject=subject, kinds=kinds) for case in cases
     )
     if None in names or len(names) != len(cases):

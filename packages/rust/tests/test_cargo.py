@@ -3,14 +3,6 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Final
 
 import pytest
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-)
-from std.result import Err
-
 from standards_rust.rules import cargo
 from standards_rust.rules.cargo import (
     Artifact,
@@ -26,6 +18,14 @@ from standards_rust.rules.cargo import (
     relative,
     workspace,
 )
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
+from std.result import Err
+
 from tests.texts import cargo_known, cargo_records, metadata, read_metadata
 
 ROOT: Final = "C:\\work"
@@ -44,7 +44,7 @@ def member(
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": str(PureWindowsPath(ROOT) / folder / "Cargo.toml"),
-        "dependencies": FrozenList((
+        "dependencies": FrozenList(
             FrozenOrderedDict.of({"name": "serde", "path": None}),
             *(
                 FrozenOrderedDict.of({
@@ -53,21 +53,21 @@ def member(
                 })
                 for dependency in dependencies
             ),
-        )),
+        ),
     })
 
 
 METADATA: Final = dumps(
     FrozenOrderedDict.of({
         "workspace_root": ROOT,
-        "packages": FrozenList((
+        "packages": FrozenList(
             member("proto"),
             member("client", "proto"),
             member("home", "proto"),
             member("daemon", "home", "client"),
             member("conductord", "daemon"),
             member("app", "client"),
-        )),
+        ),
     }),
     default=dict,
 )
@@ -83,7 +83,7 @@ def test_workspace_reads_members_and_their_path_dependencies() -> None:
         Package(
             name="client",
             path=PurePosixPath("crates/client"),
-            dependencies=FrozenList(("proto",)),
+            dependencies=FrozenList("proto"),
         ),
     )
     daemon = next(package for package in members() if package.name == "daemon")
@@ -93,7 +93,7 @@ def test_workspace_reads_members_and_their_path_dependencies() -> None:
 def test_a_root_package_and_an_outside_member() -> None:
     metadata = FrozenOrderedDict.of({
         "workspace_root": "/work",
-        "packages": FrozenList((
+        "packages": FrozenList(
             FrozenOrderedDict.of({
                 "name": "root",
                 "manifest_path": "/work/Cargo.toml",
@@ -102,7 +102,7 @@ def test_a_root_package_and_an_outside_member() -> None:
                 "name": "far",
                 "manifest_path": "/elsewhere/far/Cargo.toml",
             }),
-        )),
+        ),
     })
     decoded = read_metadata(dumps(metadata, default=dict))
     packages = workspace(decoded)
@@ -120,22 +120,22 @@ def test_a_root_package_and_an_outside_member() -> None:
 
 
 def test_dependents_close_over_reverse_dependencies_in_order() -> None:
-    assert dependents(FrozenOrderedSet(("home",)), packages=members()) == (
-        FrozenOrderedSet(("home", "daemon", "conductord"))
+    assert dependents(FrozenOrderedSet("home"), packages=members()) == (
+        FrozenOrderedSet("home", "daemon", "conductord")
     )
     assert dependents(
-        FrozenOrderedSet(("conductord",)),
+        FrozenOrderedSet("conductord"),
         packages=members(),
-    ) == (FrozenOrderedSet(("conductord",)))
+    ) == (FrozenOrderedSet("conductord"))
 
 
 def test_dependencies_close_over_dependencies_in_order() -> None:
     assert dependencies(
-        FrozenOrderedSet(("conductord",)),
+        FrozenOrderedSet("conductord"),
         packages=members(),
-    ) == (FrozenOrderedSet(("conductord", "daemon", "home", "client", "proto")))
-    assert dependencies(FrozenOrderedSet(("proto",)), packages=members()) == (
-        FrozenOrderedSet(("proto",))
+    ) == (FrozenOrderedSet("conductord", "daemon", "home", "client", "proto"))
+    assert dependencies(FrozenOrderedSet("proto"), packages=members()) == (
+        FrozenOrderedSet("proto")
     )
 
 
@@ -184,7 +184,7 @@ def test_cargo_records_accept_artifacts_amid_mixed_output() -> None:
         '{"reason":"build-finished","success":true}',
         '  {"reason":"compiler-artifact","manifest_path":"/work/Cargo.toml","target":{"kind":["lib"]}}',
     )
-    assert FrozenList(cargo_records(lines)) == (
+    assert FrozenList.of(cargo_records(lines)) == (
         Artifact(manifest_path=PurePosixPath("/work/Cargo.toml")),
     )
 
@@ -197,10 +197,10 @@ def test_cargo_metadata_rejects_a_package_with_a_non_string_name() -> None:
 
 @pytest.mark.parametrize(
     "line",
-    FrozenList((
+    FrozenList(
         '{"reason":"compiler-artifact","manifest_path":42}',
         '{"reason":"compiler-artifact","package_id":"lib"}',
-    )),
+    ),
 )
 def test_a_cargo_artifact_requires_a_manifest_path(line: str) -> None:
     found = cargo.cargo_records(line, records=cargo_known(line))
@@ -210,7 +210,7 @@ def test_a_cargo_artifact_requires_a_manifest_path(line: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList(('{"packages":[{"name":"lost"}]}', SOURCELESS)),
+    FrozenList('{"packages":[{"name":"lost"}]}', SOURCELESS),
 )
 def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
     found = metadata(text)
@@ -220,11 +220,11 @@ def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
 
 @pytest.mark.parametrize(
     ("publish", "publication"),
-    FrozenList((
+    FrozenList(
         (None, Publication.PUBLISHABLE),
         ((), Publication.PRIVATE),
         (("crates-io",), Publication.PUBLISHABLE),
-    )),
+    ),
 )
 def test_a_package_is_publication_unless_its_registries_are_empty(
     publish: OrderedSequence[str] | None,
@@ -235,7 +235,7 @@ def test_a_package_is_publication_unless_its_registries_are_empty(
         PackagePayload(
             name="p",
             manifest_path=PurePosixPath("/p/Cargo.toml"),
-            publish=FrozenList(publish) if publish is not None else None,
+            publish=FrozenList.of(publish) if publish is not None else None,
         ),
     )
     assert package.publication is publication

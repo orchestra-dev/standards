@@ -4,10 +4,9 @@ from pathlib import PurePosixPath
 import pytest
 from checks.base.comments import Comment
 from checks.rules.repository.policy import is_source
-from std.collections import FrozenList
-
 from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse
+from std.collections import FrozenList
 
 
 def found(file: PurePosixPath, text: str) -> FrozenList[Comment]:
@@ -21,11 +20,11 @@ class FileKind(Enum):
 
 @pytest.mark.parametrize(
     ("file", "kind"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("a.py"), FileKind.SOURCE),
         (PurePosixPath("a.pyw"), FileKind.SOURCE),
         (PurePosixPath("a.pyi"), FileKind.OTHER),
-    )),
+    ),
 )
 def test_is_source(file: PurePosixPath, *, kind: FileKind) -> None:
     assert is_source(PYTHON, file=file) is (kind is FileKind.SOURCE)

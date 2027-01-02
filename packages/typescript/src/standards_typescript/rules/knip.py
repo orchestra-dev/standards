@@ -57,10 +57,9 @@ from standards_typescript.rules.config import ConfigPurpose
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.jsonc import json_source
 
-CONFIGS: Final = FrozenList((
-    PurePosixPath("knip.json"),
-    PurePosixPath("knip.jsonc"),
-))
+CONFIGS: Final = FrozenList(
+    PurePosixPath("knip.json"), PurePosixPath("knip.jsonc")
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
         note=(
@@ -70,21 +69,20 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.MODULES,
     ),
 })
-FILES: Final = FrozenList((*CONFIGS, MANIFEST_PATH))
+FILES: Final = FrozenList(*CONFIGS, MANIFEST_PATH)
 ROOT: Final = "."
 CACHE: Final = "node_modules/.cache/standards"
 type KnipMode = Literal["production", "tests"]
 ENTRY: Final = "entry"
 WORKSPACES: Final = "workspaces"
-DECLARED: Final = FrozenOrderedSet[str](("$schema", ENTRY, WORKSPACES))
+DECLARED: Final = FrozenOrderedSet[str]("$schema", ENTRY, WORKSPACES)
 WILDCARDS: Final = "*?[{("
 PRODUCTION: Final = "!"
 REMOVE: Final = "remove it"
 IGNORE_BINARIES: Final = "ignoreBinaries"
-IGNORED: Final = FrozenOrderedDict[str, str]((
-    (IGNORE_BINARIES, BINARIES),
-    ("ignoreDependencies", DEPENDENCIES),
-))
+IGNORED: Final = FrozenOrderedDict[str, str](
+    (IGNORE_BINARIES, BINARIES), ("ignoreDependencies", DEPENDENCIES)
+)
 
 
 @final
@@ -142,12 +140,11 @@ def config_wanted(
 def table_wanted(table: Wanted, *, records: Records) -> FrozenList[Wanted]:
     match decoded(records, schema=table.schema, source=table.text):
         case Ok(raw):
-            return FrozenList((
-                table,
-                Wanted(schema=KNIP_FIELDS, text=dumps(raw, default=dict)),
-            ))
+            return FrozenList(
+                table, Wanted(schema=KNIP_FIELDS, text=dumps(raw, default=dict))
+            )
         case _:
-            return FrozenList((table,))
+            return FrozenList(table)
 
 
 def wanted(
@@ -159,7 +156,7 @@ def wanted(
         PACKAGE_MANIFEST,
         texts.get(MANIFEST_PATH),
     )
-    return config_wanted(texts, records=records) + FrozenList(manifest)
+    return config_wanted(texts, records=records) + FrozenList.of(manifest)
 
 
 def configured_text(
@@ -227,7 +224,7 @@ def config_at(
 
 
 def patterns(value: str | Iterable[str]) -> FrozenList[str]:
-    return FrozenList((value,) if isinstance(value, str) else value)
+    return FrozenList.of((value,) if isinstance(value, str) else value)
 
 
 def shown(value: JsonValue) -> Iterator[str]:
@@ -274,7 +271,7 @@ def workspace_refusals(
         yield from scope_refusals(
             f"{where}.{name}.",
             scope=json_table(workspace),
-            declared=FrozenOrderedSet((ENTRY,)),
+            declared=FrozenOrderedSet(ENTRY),
             named=name,
             files=files,
         )
@@ -321,7 +318,7 @@ def refusals[V: JsonValue](
     *,
     files: OrderedSequence[str],
 ) -> FrozenList[Refusal]:
-    return FrozenList(
+    return FrozenList.of(
         scope_refusals(
             "",
             scope=config,
@@ -343,7 +340,7 @@ def excepted(exceptions: Exceptions) -> Iterator[str]:
 def manifests(
     exceptions: Exceptions,
 ) -> OrderedMapping[PurePosixPath, PurePosixPath]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path.parent, path)
         for entry in unused_by_name(exceptions.entries)
         if (path := PurePosixPath(str(entry.path))).name == MANIFEST
@@ -359,13 +356,13 @@ def named_items(
 ) -> OrderedMapping[
     PurePosixPath, FrozenOrderedDict[str, FrozenOrderedSet[str]]
 ]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             workspace,
-            FrozenOrderedDict(
+            FrozenOrderedDict.of_pairs(
                 (
                     key,
-                    FrozenOrderedSet(
+                    FrozenOrderedSet.of(
                         name
                         for entry in unused_by_name(exceptions.entries)
                         if PurePosixPath(str(entry.path)).parent == workspace
@@ -413,7 +410,7 @@ def with_names(
         **{
             workspace.as_posix(): FrozenOrderedDict.of({
                 **covering(workspaces, workspace=workspace),
-                **{key: FrozenList(names) for key, names in ignores.items()},
+                **{key: FrozenList.of(names) for key, names in ignores.items()},
             })
             for workspace, ignores in items.items()
         },
@@ -427,7 +424,7 @@ def ignored(
 ) -> FrozenOrderedDict[str, JsonValue]:
     return FrozenOrderedDict.of({
         **config.table,
-        "ignore": FrozenList((*config.fields.ignore, *excepted(exceptions))),
+        "ignore": FrozenList(*config.fields.ignore, *excepted(exceptions)),
     })
 
 
@@ -461,7 +458,7 @@ def tests_config(
         if ENTRY in config
         else EMPTY_MAPPING
     )
-    rest = FrozenOrderedDict(
+    rest = FrozenOrderedDict.of_pairs(
         (key, value) for key, value in config.items() if key != ENTRY
     )
     return Ok(
@@ -539,14 +536,14 @@ def production_config(
                 items=named_items(exceptions),
             ),
             "includeEntryExports": True,
-            "ignoreFiles": FrozenList((
+            "ignoreFiles": FrozenList(
                 *(
                     str(glob)
                     for glob in config.fields.ignore_files
                     if isinstance(glob, Glob)
                 ),
                 *tests_of(TYPESCRIPT_CODE),
-            )),
+            ),
         }),
     )
 
@@ -591,7 +588,7 @@ def with_fallback_stryker(
     if not paths:
         return config
     plugin: JsonValue = FrozenOrderedDict.of({
-        "config": FrozenList(path.as_posix() for path in paths)
+        "config": FrozenList.of(path.as_posix() for path in paths)
     })
     if WORKSPACES not in config:
         return FrozenOrderedDict.of({**config, "stryker": plugin})
@@ -640,7 +637,7 @@ def run(
             )
     return Ok(
         Outcome(
-            lines=FrozenList((written,)),
+            lines=FrozenList(written),
             writes=FrozenOrderedDict.of({written: dumps(config, default=dict)}),
         ),
     )
@@ -697,6 +694,6 @@ def stale(
             entry=located.as_posix(),
         )
 
-    ignored = FrozenOrderedSet(ignored_hints(hints.value))
-    issues = FrozenList(map(issue, ignored))
+    ignored = FrozenOrderedSet.of(ignored_hints(hints.value))
+    issues = FrozenList.of(map(issue, ignored))
     return Ok(reported((), stale=issues) if issues else Outcome())

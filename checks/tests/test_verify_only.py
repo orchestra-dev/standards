@@ -2,13 +2,13 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from checks.base.values import Finding
+from checks.rules.repository.run_steps import WorkflowJob
+from checks.rules.repository.verify_only import is_placeholder
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
-from checks.base.values import Finding
-from checks.rules.repository.run_steps import WorkflowJob
-from checks.rules.repository.verify_only import is_placeholder
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"
@@ -60,7 +60,7 @@ SKIPPED_VERDICT: Final = f"""\
 
 @pytest.mark.parametrize(
     "files",
-    FrozenList((
+    FrozenList(
         FrozenOrderedDict.of({STANDARDS: VERIFIED}),
         FrozenOrderedDict.of({STANDARDS: QUEUE}),
         FrozenOrderedDict.of({
@@ -68,7 +68,7 @@ SKIPPED_VERDICT: Final = f"""\
             PULL_REQUEST: PULL_REQUEST_VERDICT,
         }),
         FrozenOrderedDict.of({STANDARDS: VERIFIED + VERDICT}),
-    )),
+    ),
 )
 def test_ci_that_only_verifies_passes(files: OrderedMapping[str, str]) -> None:
     assert workflows_run("", load(None), files).lines == ("All checks passed",)

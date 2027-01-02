@@ -30,12 +30,10 @@ from standards_python.rules.pyproject import (
 from standards_python.rules.source import concluded, stale_found
 from standards_python.rules.tool_output import RuffViolation
 
-TEST_IGNORES: Final = FrozenList((
-    "assert",
-    "implicit-namespace-package",
-    "magic-value-comparison",
-))
-EFFECTS: Final = FrozenList(("S404", "S603"))
+TEST_IGNORES: Final = FrozenList(
+    "assert", "implicit-namespace-package", "magic-value-comparison"
+)
+EFFECTS: Final = FrozenList("S404", "S603")
 ALL_FILES: Final = "**"
 EVERY_RULE_APPLIES: Final = FrozenOrderedSet[str]()
 RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
@@ -44,7 +42,7 @@ RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
 def with_ignore(rules: Ignores, entry: ExceptionEntry) -> Ignores:
     known = rules.get(str(entry.path), FrozenList())
     return rules | FrozenOrderedDict.of({
-        str(entry.path): FrozenList((*known, entry.rule)),
+        str(entry.path): FrozenList(*known, entry.rule),
     })
 
 
@@ -54,21 +52,21 @@ def ruff_config(
     shell: Iterable[PurePosixPath] = (),
     skipped: OrderedSet[str] = EVERY_RULE_APPLIES,
 ) -> str:
-    companion = FrozenList(
+    companion = FrozenList.of(
         rule for rule in skipped if PYTHON_RULES.kind(rule) == "ruff"
     )
-    ignored: Ignores = FrozenOrderedDict((
+    ignored: Ignores = FrozenOrderedDict(
         *((glob, TEST_IGNORES) for glob in tests_of(PYTHON_CODE)),
         *((path.as_posix(), EFFECTS) for path in shell),
         *(((ALL_FILES, companion),) if companion else ()),
-    ))
+    )
     rules = reduce(
         with_ignore,
         (entry for entry in entries if PYTHON_RULES.kind(entry.rule) == "ruff"),
         ignored,
     )
     pairs = ", ".join(
-        f"{dumps(path)} = {dumps(FrozenList(names))}"
+        f"{dumps(path)} = {dumps(FrozenList.of(names))}"
         for path, names in rules.items()
     )
     return f"lint.extend-per-file-ignores = {{{pairs}}}"
@@ -93,20 +91,20 @@ def ruff_stale(
     exceptions: Exceptions,
 ) -> Steps[Outcome, Malformed]:
     found = yield from ran.report
-    scanned = FrozenOrderedSet(ran.scanned)
-    invalid = FrozenOrderedSet(
+    scanned = FrozenOrderedSet.of(ran.scanned)
+    invalid = FrozenOrderedSet.of(
         item.path for item in found if item.code in {None, "invalid-syntax"}
     )
-    checked = FrozenList(path for path in scanned if path not in invalid)
-    unchecked = FrozenList(
+    checked = FrozenList.of(path for path in scanned if path not in invalid)
+    unchecked = FrozenList.of(
         path for path in (*tracked, *invalid) if path not in checked
     )
-    selectors = FrozenOrderedSet(
+    selectors = FrozenOrderedSet.of(
         entry.rule
         for entry in exceptions.entries
         if PYTHON_RULES.kind(entry.rule) == "ruff"
     )
-    evidence = FrozenList(
+    evidence = FrozenList.of(
         Finding(path=item.path, rule=rule, item=UNNAMED)
         for item in found
         if (code := item.code)
@@ -144,7 +142,7 @@ def basedpyright_config(
                 dumps(
                     settings
                     | FrozenOrderedDict.of({
-                        "extraPaths": FrozenList(
+                        "extraPaths": FrozenList.of(
                             path.as_posix() for path in extra_paths
                         ),
                     }),

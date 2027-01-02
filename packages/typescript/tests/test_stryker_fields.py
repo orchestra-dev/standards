@@ -3,13 +3,12 @@ from pathlib import PurePosixPath
 from re import search
 
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Result
-from std.schema import Malformed
-
 from standards_typescript.languages import payloads
 from standards_typescript.rules import tool_config
 from standards_typescript.rules.tool_config import StrykerConfig, StrykerFields
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Result
+from std.schema import Malformed
 
 
 def stryker_config_of(
@@ -25,7 +24,7 @@ def stryker_config_of(
 
 def test_a_stryker_config_rejects_non_string_globs() -> None:
     payload = dumps(
-        FrozenOrderedDict.of({"mutate": FrozenList(("src/**", 3))}),
+        FrozenOrderedDict.of({"mutate": FrozenList("src/**", 3)}),
         default=dict,
     )
     result = stryker_config_of(
@@ -47,7 +46,7 @@ def test_a_missing_stryker_config_reads_as_empty() -> None:
 def test_a_stryker_config_reads_its_globs_and_vitest() -> None:
     text = dumps(
         FrozenOrderedDict.of({
-            "mutate": FrozenList(("src/**",)),
+            "mutate": FrozenList("src/**"),
             "vitest": FrozenOrderedDict.of({"configFile": "v.ts"}),
         }),
         default=dict,
@@ -55,7 +54,7 @@ def test_a_stryker_config_reads_its_globs_and_vitest() -> None:
     config = ok(stryker_config_of(text))
     assert config == StrykerConfig(
         fields=ok(payloads.decode_stryker(text)),
-        mutate=FrozenList(("src/**",)),
+        mutate=FrozenList("src/**"),
         vitest=FrozenOrderedDict.of({"configFile": "v.ts"}),
     )
 

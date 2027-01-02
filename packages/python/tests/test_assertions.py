@@ -4,11 +4,10 @@ from typing import Final
 lazy from pathlib import Path
 
 from checks.runtime.process import run
-from standards_testkit.helpers import decode_json
-from std.collections import FrozenList, OrderedSequence
-
 from standards_python.languages.tool_reports import RuffFinding
 from standards_python.rules.drift import PYTHON_STANDARD
+from standards_testkit.helpers import decode_json
+from std.collections import FrozenList, OrderedSequence
 
 UNITTEST: Final = """\
 import unittest
@@ -42,7 +41,7 @@ def ruff_codes(folder: Path, text: str) -> OrderedSequence[str | None]:
         str(path),
     )
     found = decode_json(done.stdout, schema=list[RuffFinding])
-    return FrozenList(finding.get("code") for finding in found)
+    return FrozenList.of(finding.get("code") for finding in found)
 
 
 def test_the_standard_ruff_config_rejects_a_unittest_boolean_assertion(

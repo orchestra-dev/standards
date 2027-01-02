@@ -3,10 +3,10 @@ from typing import Final
 
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import checked
 from standards_testkit.shells import real
 from std.collections import FrozenList
 
-from standards_rust.languages.resolved import checked
 from tests.crates import crate
 
 SOURCE: Final = """\
@@ -79,10 +79,10 @@ def test_fieldless_enum_ordinals_reach_only_labeled_stored_arguments(
     _ = (tmp_path / "src/codes.rs").write_text(CODES)
     context = real(tmp_path, tools=SUBPROCESSES)
     verdict = completed(checked(context))
-    numbers = FrozenList(
+    numbers = FrozenList.of(
         item for item in verdict.findings if item.rule == "numeric-choice"
     )
-    assert FrozenList(item.line for item in numbers) == (18, 19)
+    assert FrozenList.of(item.line for item in numbers) == (18, 19)
     gate, step = numbers
     assert "`gate.phase`" in gate.message
     assert "`bytes`" in gate.message

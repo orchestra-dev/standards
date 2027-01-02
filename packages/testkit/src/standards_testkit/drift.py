@@ -21,7 +21,7 @@ class Drift(NamedTuple):
 
 
 def issues(*entries: Drift) -> FrozenList[Issue]:
-    found = FrozenList(
+    found = FrozenList.of(
         Issue(
             location=path.as_posix(),
             message=(
@@ -37,7 +37,7 @@ def issues(*entries: Drift) -> FrozenList[Issue]:
 
 
 def refused(*entries: tuple[str, str]) -> FrozenList[Issue]:
-    found = FrozenList(
+    found = FrozenList.of(
         Issue(location=path, message=message) for path, message in entries
     )
     assert_each_names_the_fix(found)
@@ -52,8 +52,12 @@ def bare(
     resolved: OrderedMapping[str, str] | None = None,
 ) -> Snapshot:
     return Snapshot(
-        files=FrozenList(map(PurePosixPath, files or FrozenList(project))),
-        project=FrozenOrderedDict(project.items()),
-        standards=FrozenOrderedDict(standards.items()),
-        resolved=FrozenOrderedDict((resolved or EMPTY_MAPPING).items()),
+        files=FrozenList.of(
+            map(PurePosixPath, files or FrozenList.of(project))
+        ),
+        project=FrozenOrderedDict.of_pairs(project.items()),
+        standards=FrozenOrderedDict.of_pairs(standards.items()),
+        resolved=FrozenOrderedDict.of_pairs(
+            (resolved or EMPTY_MAPPING).items()
+        ),
     )

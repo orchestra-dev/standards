@@ -141,5 +141,5 @@ fn unrelated() -> u8 { Custom.fold(1, |_, item| item) }
     check_review(
         tmp_path,
         rule="model-iterator-state",
-        lines=FrozenList((12, 13, 14, 15, 28)),
+        lines=FrozenList(12, 13, 14, 15, 28),
     )

@@ -5,12 +5,11 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.languages.sourced import indexed
 from standards_python.rules.report_tables import findings
 from standards_python.rules.symbol_rules import run
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict
 
 FILE: Final = PurePosixPath("tool.py")
 PRELUDE: Final = """\
@@ -42,7 +41,7 @@ def reports(text: str) -> Iterator[str]:
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         'print(f"{label} | {tick() - started:.2f}")',
         "emit(row)",
         "out.write(row)",
@@ -58,15 +57,15 @@ def reports(text: str) -> Iterator[str]:
         'begin = datetime.now()\nprint(f"work | {(datetime.now() - begin).total_seconds()}")',
         'ended = tick()\nprint(f"{label} | {(ended - started)*1000}")',
         "def render():\n    return row\nprint(render())",
-    )),
+    ),
 )
 def test_measured_columns_are_reported_once(text: str) -> None:
-    assert FrozenList(reports(text)) == ("no-report-tables",)
+    assert FrozenList.of(reports(text)) == ("no-report-tables",)
 
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         'print("name | time")',
         'print(f"{label} | {time.time()}")',
         'print(f"{label} | {started + 60}")',
@@ -98,10 +97,10 @@ def test_measured_columns_are_reported_once(text: str) -> None:
         'print(f"{label} | {sum(len(item) for item in rows)}", file=report)',
         'print(f"{label} | {time.time() - started}")',
         'deadline = tick() + 60\nprint(f"{label} | {deadline - tick()}")',
-    )),
+    ),
 )
 def test_ordinary_output_and_unresolved_values_are_allowed(text: str) -> None:
-    assert not FrozenList(reports(text))
+    assert not FrozenList.of(reports(text))
 
 
 def test_nested_count_totals_reach_the_console_through_a_renderer() -> None:
@@ -116,11 +115,11 @@ def summary(groups):
 
 out.write(summary(runs))
 """
-    assert FrozenList(reports(source)) == ("no-report-tables",)
+    assert FrozenList.of(reports(source)) == ("no-report-tables",)
     prices = source.replace("len(item.errors)", "item.price")
-    assert not FrozenList(reports(prices))
+    assert not FrozenList.of(reports(prices))
     fixed = source.replace("for n in line", "for n in fixed")
-    assert not FrozenList(reports(fixed))
+    assert not FrozenList.of(reports(fixed))
 
 
 def test_exception_only_applies_to_the_named_output(tmp_path: Path) -> None:
@@ -157,7 +156,7 @@ LOGGING: Final = (
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         "logging.info('elapsed %s', seconds)",
         "event('elapsed %s', seconds)",
         "channel.info('time %s', seconds)",
@@ -170,17 +169,17 @@ LOGGING: Final = (
         "logger('build').warning(f'elapsed {seconds}')",
         "logging.getLogger(__name__).log(20, 'count %s', sum(len(part) for part in parts))",
         "channel.info('counts', extra={'items': sum(len(row) for row in table)})",
-    )),
+    ),
 )
 def test_report_measurements_through_telemetry_instead_of_logging(
     text: str,
 ) -> None:
-    assert FrozenList(reports(LOGGING + text)) == ("telemetry-over-logging",)
+    assert FrozenList.of(reports(LOGGING + text)) == ("telemetry-over-logging",)
 
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         "channel.info('starting build')",
         "event('now %s', tick())",
         "channel.warning('deadline %s', started + 60)",
@@ -195,10 +194,10 @@ def test_report_measurements_through_telemetry_instead_of_logging(
         "logger('build').info('ok', stacklevel=seconds)",
         "def record(log: logging.Logger): log.info('count %s', len(rows))",
         "logger('app').info('start', extra={'deadline': started + timeout})",
-    )),
+    ),
 )
 def test_logging_keeps_messages_and_unproven_receivers(text: str) -> None:
-    assert not FrozenList(reports(LOGGING + text))
+    assert not FrozenList.of(reports(LOGGING + text))
 
 
 def test_exception_for_one_logger_preserves_other_measurements(

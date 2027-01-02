@@ -5,6 +5,10 @@ from typing import Final
 
 import pygit2
 import pytest
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.stream import CheckLine
+from checks.plan.units import PerPart, Units
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed
 from librarian.shell.outcome_plan import OutcomePlan
@@ -21,13 +25,8 @@ from standards_testkit.shells import (
 from standards_testkit.worktrees import commit_index
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import replace
-lazy from std.collections import OrderedMapping, OrderedSequence
-
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.plan.stream import CheckLine
-from checks.plan.units import PerPart, Units
 lazy from checks.plan.host import Shell
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 SCOPE: Final = "LIBRARIAN_OUTCOME_SCOPE"
 MAIN: Final = "refs/notes/librarian-outcomes-main"
@@ -38,10 +37,10 @@ PARTS: Final = (
 PART_COUNT: Final = 2
 REFUSED: Final = 2
 REJECTED: Final = b"fixture-credential"
-CHECKS: Final = FrozenList(
+CHECKS: Final = FrozenList.of(
     Check(
         name=name,
-        run=Command(argv=FrozenList((program,))),
+        run=Command(argv=FrozenList(program)),
         checkers=FrozenList(),
     )
     for name, program in (("quick", "passing"), ("slow", "failing"))
@@ -129,10 +128,9 @@ def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
 
 @pytest.mark.parametrize(
     ("starting", "scope", "destination", "status"),
-    FrozenList((
-        ("clean", "pr/27", "--pr 27", 1),
-        ("passing checks", "main", "", 0),
-    )),
+    FrozenList(
+        ("clean", "pr/27", "--pr 27", 1), ("passing checks", "main", "", 0)
+    ),
 )
 def test_a_scoped_run_publishes_its_complete_revision_plan(
     tmp_path: Path,
@@ -153,7 +151,7 @@ def test_a_scoped_run_publishes_its_complete_revision_plan(
 
 
 def staged_here(project: Path) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         name
         for name in pygit2.Repository(project).references
         if name.startswith("refs/worktree/librarian/outcomes/")
@@ -162,13 +160,13 @@ def staged_here(project: Path) -> OrderedSequence[str]:
 
 def references(origin: Path) -> OrderedMapping[str, str]:
     repo = pygit2.Repository(origin)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, str(repo.lookup_reference(name).target))
         for name in sorted(repo.references)
     )
 
 
-@pytest.mark.parametrize("starting", FrozenList(("head changed", "offline")))
+@pytest.mark.parametrize("starting", FrozenList("head changed", "offline"))
 def test_ineligible_runs_keep_observations_in_their_original_revision(
     tmp_path: Path,
     starting: str,
@@ -177,13 +175,15 @@ def test_ineligible_runs_keep_observations_in_their_original_revision(
     given = checks_at(project, starting=starting, scope="pr/27")
     _ = commanded(given, given=("run", "."))
     assert not (tmp_path / "published.json").exists()
-    local = FrozenList(ref for ref in staged_here(project) if "/local/" in ref)
-    assert local == FrozenList((
-        f"refs/worktree/librarian/outcomes/pr/27/local/{commit}",
-    ))
+    local = FrozenList.of(
+        ref for ref in staged_here(project) if "/local/" in ref
+    )
+    assert local == FrozenList(
+        f"refs/worktree/librarian/outcomes/pr/27/local/{commit}"
+    )
 
 
-@pytest.mark.parametrize("starting", FrozenList(("dirty", "dirtied")))
+@pytest.mark.parametrize("starting", FrozenList("dirty", "dirtied"))
 def test_changes_to_both_checks_leave_no_observations(
     tmp_path: Path,
     starting: str,
@@ -197,16 +197,16 @@ def test_changes_to_both_checks_leave_no_observations(
 
 def independently_scoped(given: Shell) -> Shell:
     quick, slow = CHECKS
-    inputs = PerPart(reads=FrozenList((PurePosixPath("app.py"),)))
+    inputs = PerPart(reads=FrozenList(PurePosixPath("app.py")))
     isolated = replace(quick, units=Units(grain=inputs))
-    fake = FakeLanguage(declared=FrozenList((isolated, slow)))
+    fake = FakeLanguage(declared=FrozenList(isolated, slow))
     return replace(
         given,
         languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
     )
 
 
-@pytest.mark.parametrize("starting", FrozenList(("dirty", "dirtied")))
+@pytest.mark.parametrize("starting", FrozenList("dirty", "dirtied"))
 def test_only_the_unaffected_observation_stays_local_after_an_edit(
     tmp_path: Path,
     starting: str,
@@ -246,7 +246,7 @@ def test_verify_does_not_stage_or_publish_scoped_outcomes(
     assert all("/local/" not in name for name in staged_here(project))
 
 
-@pytest.mark.parametrize("origin_state", FrozenList(("main", "unmatched")))
+@pytest.mark.parametrize("origin_state", FrozenList("main", "unmatched"))
 def test_unscoped_verify_reads_bounded_main_without_the_legacy_ref(
     tmp_path: Path,
     origin_state: str,
@@ -256,15 +256,15 @@ def test_unscoped_verify_reads_bounded_main_without_the_legacy_ref(
     before = references(origin)
     given = checks_at(project, starting="passing checks", scope="")
     _ = commanded(given, given=("verify",))
-    assert staged_here(project) == FrozenList((
-        "refs/worktree/librarian/outcomes/main/source/0",
-    ))
+    assert staged_here(project) == FrozenList(
+        "refs/worktree/librarian/outcomes/main/source/0"
+    )
     assert not (tmp_path / "published.json").exists()
     assert before == references(origin)
 
 
 @pytest.mark.parametrize(
-    "origin_state", FrozenList(("main", "unmatched", "offline"))
+    "origin_state", FrozenList("main", "unmatched", "offline")
 )
 def test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin(
     tmp_path: Path,

@@ -2,14 +2,11 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from standards_python.rules import banned, std_api
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from standards_python.rules import banned, std_api
-
-SUPPORTED: Final = banned.RuleScope(
-    provided=FrozenOrderedSet((std_api.BLOCKING,))
-)
+SUPPORTED: Final = banned.RuleScope(provided=FrozenOrderedSet(std_api.BLOCKING))
 SOURCE: Final = PurePosixPath("src/app/shell/files.py")
 HEADER: Final = """\
 from pathlib import Path as Local
@@ -41,7 +38,7 @@ def message(
 
 
 @pytest.mark.parametrize(
-    "argument", FrozenList(("", "False", "missing_ok=False"))
+    "argument", FrozenList("", "False", "missing_ok=False")
 )
 def test_mandatory_removal_propagates_absence(argument: str) -> None:
     note = message(f"path.unlink({argument})")
@@ -52,11 +49,11 @@ def test_mandatory_removal_propagates_absence(argument: str) -> None:
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "path.unlink(True)",
         "path.unlink(missing_ok=True)",
         "Local('report').unlink(missing_ok=True)",
-    )),
+    ),
 )
 def test_only_optional_removal_recovers_from_a_missing_file(
     expression: str,
@@ -69,7 +66,7 @@ def test_only_optional_removal_recovers_from_a_missing_file(
 
 
 @pytest.mark.parametrize(
-    "argument", FrozenList(("choice", "missing_ok=choice", "*args", "**opts"))
+    "argument", FrozenList("choice", "missing_ok=choice", "*args", "**opts")
 )
 def test_optional_removal_can_be_chosen_by_the_caller(argument: str) -> None:
     note = message(f"path.unlink({argument})")
@@ -77,7 +74,7 @@ def test_optional_removal_can_be_chosen_by_the_caller(argument: str) -> None:
     assert "FileNotFoundError" in note
 
 
-@pytest.mark.parametrize("argument", FrozenList(("", "False", "strict=False")))
+@pytest.mark.parametrize("argument", FrozenList("", "False", "strict=False"))
 def test_best_effort_and_future_outputs_differ(argument: str) -> None:
     expression = f"path.resolve({argument})"
     before = message(expression)
@@ -89,7 +86,7 @@ def test_best_effort_and_future_outputs_differ(argument: str) -> None:
     assert "loops" in after
 
 
-@pytest.mark.parametrize("argument", FrozenList(("True", "strict=True")))
+@pytest.mark.parametrize("argument", FrozenList("True", "strict=True"))
 def test_required_inputs_keep_the_missing_path_failure(argument: str) -> None:
     expression = f"path.resolve({argument})"
     before = message(expression)
@@ -105,7 +102,7 @@ def test_required_inputs_keep_the_missing_path_failure(argument: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "argument", FrozenList(("missing", "strict=operating.path.ALLOW_MISSING"))
+    "argument", FrozenList("missing", "strict=operating.path.ALLOW_MISSING")
 )
 def test_missing_components_are_the_only_tolerated_lookup_failure(
     argument: str,
@@ -117,7 +114,7 @@ def test_missing_components_are_the_only_tolerated_lookup_failure(
 
 
 @pytest.mark.parametrize(
-    "argument", FrozenList(("choice", "strict=choice", "*args", "**opts"))
+    "argument", FrozenList("choice", "strict=choice", "*args", "**opts")
 )
 def test_resolution_with_a_dynamic_choice_keeps_the_argument(
     argument: str,
@@ -129,13 +126,13 @@ def test_resolution_with_a_dynamic_choice_keeps_the_argument(
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "path >> resolved_path",
         "(path >> unlinked).on(FileNotFoundError) | Ok(None)",
         "other.resolve(strict=True)",
         "other.unlink(missing_ok=True)",
         "blocking.call(partial(path.resolve, strict=True), catching=OSError)",
-    )),
+    ),
 )
 def test_lookalikes_and_composed_operations_pass(expression: str) -> None:
     assert not message(expression)
@@ -146,7 +143,7 @@ def test_lookalikes_and_composed_operations_pass(expression: str) -> None:
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "path.mkdir(parents=True, exist_ok=True)",
         "path.mkdir(exist_ok=True, parents=True)",
         "path.mkdir(mode=0o777, parents=True, exist_ok=True)",
@@ -155,7 +152,7 @@ def test_lookalikes_and_composed_operations_pass(expression: str) -> None:
         "path.mkdir(0o777, True, True)",
         "Local('cache').parent.mkdir(exist_ok=True, parents=True)",
         "Local.mkdir(path, 0o777, True, True)",
-    )),
+    ),
 )
 def test_recursive_default_creation_can_prepare_a_parent(
     expression: str,
@@ -169,7 +166,7 @@ def test_recursive_default_creation_can_prepare_a_parent(
 
 @pytest.mark.parametrize(
     "arguments",
-    FrozenList((
+    FrozenList(
         "",
         "parents=True",
         "exist_ok=True",
@@ -184,7 +181,7 @@ def test_recursive_default_creation_can_prepare_a_parent(
         "0o777, True, True, **options",
         "parents=True, exist_ok=True, **options",
         "parents=True, exist_ok=True, policy=choice",
-    )),
+    ),
 )
 def test_directory_ownership_and_creation_policy_are_preserved(
     arguments: str,

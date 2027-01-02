@@ -1,11 +1,11 @@
 from typing import Final
 
 import pytest
+from checks.base.markup import XmlElement
+from checks.runtime.markup import decode_xml
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
-from checks.base.markup import XmlElement
-from checks.runtime.markup import decode_xml
 from tests.web_fixtures import web_fixture
 
 
@@ -18,7 +18,7 @@ def test_xml_decodes_into_nested_elements_with_their_attributes() -> None:
     nested = XmlElement(
         tag="c",
         attributes=FrozenOrderedDict(),
-        children=FrozenList((leaf,)),
+        children=FrozenList(leaf),
     )
     assert decode_xml(
         web_fixture(
@@ -28,7 +28,7 @@ def test_xml_decodes_into_nested_elements_with_their_attributes() -> None:
         XmlElement(
             tag="a",
             attributes=FrozenOrderedDict(),
-            children=FrozenList((leaf, nested)),
+            children=FrozenList(leaf, nested),
         ),
     )
 
@@ -45,7 +45,7 @@ EXPANDING_ENTITIES: Final = "".join((
 
 @pytest.mark.parametrize(
     ("text", "error"),
-    FrozenList((
+    FrozenList(
         ("", "Invalid XML at line 1, column 1"),
         (
             web_fixture(
@@ -58,7 +58,7 @@ EXPANDING_ENTITIES: Final = "".join((
             "Refused XML: EntitiesForbidden",
         ),
         (EXPANDING_ENTITIES, "Refused XML: EntitiesForbidden"),
-    )),
+    ),
 )
 def test_xml_refuses_malformed_text_and_entities_it_would_resolve(
     text: str,

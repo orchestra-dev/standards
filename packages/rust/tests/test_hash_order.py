@@ -107,13 +107,13 @@ def test_sequence_consumers_require_order_but_membership_does_not(
             "src/lib.rs": TRAVERSALS + "mod sorting;\n",
             "src/sorting.rs": SORTING,
         }),
-        rules=FrozenOrderedSet(("hash-order",)),
+        rules=FrozenOrderedSet("hash-order"),
         tools=SUBPROCESSES,
     )
     visits = (4, 7, 10, 11, 13, 15, 16, 17, 18, 19, 20, 37, 38, 39, 42)
     sorting = (13, 18, 24, 29, 37)
-    expected = FrozenList((
+    expected = FrozenList(
         *(f"src/lib.rs:{line}: hash-order" for line in visits),
         *(f"src/sorting.rs:{line}: hash-order" for line in sorting),
-    ))
-    assert FrozenList(sorted(found)) == FrozenList(sorted(expected))
+    )
+    assert FrozenList.of(sorted(found)) == FrozenList.of(sorted(expected))

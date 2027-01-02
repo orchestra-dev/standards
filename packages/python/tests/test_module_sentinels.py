@@ -4,10 +4,9 @@ from pathlib import Path
 import pytest
 from checks.base.catalog import supported_kind
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList, OrderedSequence
-
 from standards_python.rules.catalog import MODULE_OBJECT_SENTINEL, PYTHON_RULES
 from standards_python.rules.module_sentinels import findings
+from std.collections import FrozenList, OrderedSequence
 
 
 def test_module_object_sentinel_rule_accepts_exceptions() -> None:
@@ -19,7 +18,7 @@ def test_module_object_sentinel_rule_accepts_exceptions() -> None:
 
 @pytest.mark.parametrize(
     ("text", "locations"),
-    FrozenList((
+    FrozenList(
         ("MISSING = object()\nOTHER: Final = object()", ((1, 0), (2, 0))),
         ("MISSING = OTHER = object()", ((1, 0),)),
         (
@@ -42,7 +41,7 @@ def test_module_object_sentinel_rule_accepts_exceptions() -> None:
         ('MISSING: Final = sentinel("MISSING")', ()),
         ("MISSING = Missing.TOKEN\nEMPTY = Empty()\nMISSING: Final", ()),
         ("MISSING = list()\nOTHER = (lambda: None)()", ()),
-    )),
+    ),
 )
 def test_module_object_sentinels(
     tmp_path: Path,
@@ -53,9 +52,11 @@ def test_module_object_sentinels(
     tree = parse(text)
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
-    found = FrozenList(findings(tree, kinds=kinds))
+    found = FrozenList.of(findings(tree, kinds=kinds))
 
-    assert FrozenList((item.line, item.column) for item in found) == locations
+    assert (
+        FrozenList.of((item.line, item.column) for item in found) == locations
+    )
     for item in found:
         assert item.scope == MODULE_OBJECT_SENTINEL
         assert 'MISSING: Final = sentinel("MISSING")' in item.message

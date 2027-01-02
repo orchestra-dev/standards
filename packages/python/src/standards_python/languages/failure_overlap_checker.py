@@ -27,14 +27,8 @@ from standards_python.languages.files import symlinked
 from standards_python.languages.tool_reports import Diagnostic, TypeReport
 from standards_python.rules.failure_probes import ProbeDiagnostic
 
-TYPE_INPUTS: Final = FrozenOrderedSet((
-    ".py",
-    ".pyi",
-    ".toml",
-    ".json",
-    ".jsonc",
-))
-DIAGNOSTICS: Final = FrozenOrderedSet((
+TYPE_INPUTS: Final = FrozenOrderedSet(".py", ".pyi", ".toml", ".json", ".jsonc")
+DIAGNOSTICS: Final = FrozenOrderedSet(
     "reportArgumentType",
     "reportUnreachable",
     "reportUnknownVariableType",
@@ -45,7 +39,7 @@ DIAGNOSTICS: Final = FrozenOrderedSet((
     "reportInvalidTypeForm",
     "reportUnboundVariable",
     "reportPossiblyUnboundVariable",
-))
+)
 
 
 def mapped(path: Path, *, repo: Path, scratch: Path) -> Path:
@@ -70,14 +64,14 @@ def input_paths(overlay: Overlay) -> FrozenOrderedSet[Path]:
             pass
         case _:
             return FrozenOrderedSet()
-    tracked = FrozenOrderedSet(
+    tracked = FrozenOrderedSet.of(
         overlay.repo / entry.path
         for entry in snapshot.index
         if entry.path.suffix in TYPE_INPUTS or entry.path.name == "py.typed"
     )
     config = overlay.config
     return (
-        tracked | FrozenOrderedSet((config,))
+        tracked | FrozenOrderedSet(config)
         if config is not None and config.is_relative_to(overlay.repo)
         else tracked
     )
@@ -89,8 +83,8 @@ def staged(
     *,
     overlay: Overlay,
 ) -> Steps[None, OSError | Malformed]:
-    links = input_paths(overlay) - FrozenOrderedSet(overlay.sources)
-    for parent in FrozenOrderedSet(
+    links = input_paths(overlay) - FrozenOrderedSet.of(overlay.sources)
+    for parent in FrozenOrderedSet.of(
         (scratch / path.relative_to(overlay.repo)).parent
         for path in (*links, *overlay.sources)
     ):
@@ -110,20 +104,22 @@ def settings(
 ) -> FrozenOrderedDict[str, JsonValue]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = overlay.config
-    base = FrozenOrderedDict[str, JsonValue]((
+    base = FrozenOrderedDict[str, JsonValue](
         ("ignore", FrozenList[str]()),
         ("baselineFile", str(scratch / "unused-baseline.json")),
         *((rule, "error") for rule in DIAGNOSTICS),
-    ))
+    )
     if config is None:
         return base
     merged = base | FrozenOrderedDict((
-        ("extends", str(mapped(config, repo=overlay.repo, scratch=scratch))),
+        "extends",
+        str(mapped(config, repo=overlay.repo, scratch=scratch)),
     ))
     return (
         merged
         | FrozenOrderedDict((
-            ("extraPaths", (str(project / "src"), str(project))),
+            "extraPaths",
+            (str(project / "src"), str(project)),
         ))
         if config.parent == overlay.context.logs.absolute()
         else merged
@@ -174,10 +170,12 @@ def reported(
     def probes(decoded: TypeReport) -> ProbeResults:
         diagnostics = positioned(decoded.get("generalDiagnostics"), paths=paths)
         indexed = diagnostics ^ grouped(by=location)
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (
                 path,
-                FrozenList(item.diagnostic for item in indexed.get(path, ())),
+                FrozenList.of(
+                    item.diagnostic for item in indexed.get(path, ())
+                ),
             )
             for path in paths.values()
         )
@@ -199,7 +197,7 @@ def analyzed(
     rendered = yield from Json.render(document)
     yield from staged(scratch, overlay=overlay)
     yield from rendered >> write(str, mode="exclusive") >> config
-    paths = FrozenOrderedDict(
+    paths = FrozenOrderedDict.of_pairs(
         (mapped(path, repo=overlay.repo, scratch=scratch), path)
         for path in overlay.sources
     )

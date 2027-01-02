@@ -130,9 +130,11 @@ def oxlint(
             diagnostics = report.value
             return Ok(
                 Outcome(
-                    lines=FrozenList(oxlint_line(item) for item in diagnostics),
+                    lines=FrozenList.of(
+                        oxlint_line(item) for item in diagnostics
+                    ),
                     status=status,
-                    findings=FrozenList(
+                    findings=FrozenList.of(
                         oxlint_finding(item) for item in diagnostics
                     ),
                 ),
@@ -164,7 +166,7 @@ def knip(
             return Ok(
                 Outcome(
                     status=status,
-                    findings=FrozenList(
+                    findings=FrozenList.of(
                         finding
                         for row in report.value
                         for finding in knip_findings(row)
@@ -175,9 +177,9 @@ def knip(
 
 def joined(outcomes: OrderedSequence[Outcome]) -> Outcome:
     return Outcome(
-        lines=FrozenList(line for part in outcomes for line in part.lines),
+        lines=FrozenList.of(line for part in outcomes for line in part.lines),
         status=max((0, *(part.status for part in outcomes))),
-        findings=FrozenList(
+        findings=FrozenList.of(
             finding for part in outcomes for finding in part.findings
         ),
     )

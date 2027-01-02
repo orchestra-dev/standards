@@ -7,17 +7,6 @@ import pytest
 from checks.base import values
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Outcome
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import dotted, entry, lines, load
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import replace
-lazy from checks.base.sides import Side
-
 from standards_python.languages import unused
 from standards_python.rules.vulture import (
     Finding,
@@ -31,6 +20,16 @@ from standards_python.rules.vulture import (
     swept_outcome,
     vulture_texts,
 )
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import dotted, entry, lines, load
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import replace
+lazy from checks.base.sides import Side
 
 
 def swept(
@@ -41,7 +40,7 @@ def swept(
 ) -> Outcome:
     ran = Swept(
         side=side,
-        paths=FrozenList(paths),
+        paths=FrozenList.of(paths),
         report=report,
     )
     exceptions = load(texts.get(EXCEPTIONS))
@@ -117,7 +116,7 @@ def test_filter_vulture_keeps_test_names_in_a_module_pytest_never_collects() -> 
     None
 ):
     path = PurePosixPath("tests/helpers.py")
-    assert filtered_tests(path) == FrozenList(
+    assert filtered_tests(path) == FrozenList.of(
         f"{path}:{finding} (60% confidence)"
         for finding in (*RUN_BY_PYTEST, HELPER)
     )
@@ -145,7 +144,7 @@ def test_filter_vulture_keeps_test_names_pytest_never_collects_in_a_test_module(
     None
 ):
     path = PurePosixPath("tests/test_mod.py")
-    found = FrozenList(
+    found = FrozenList.of(
         f"{path}:{finding} (60% confidence)" for finding in UNCOLLECTED_FINDINGS
     )
     stdin = "".join(f"{finding}\n" for finding in found)
@@ -216,10 +215,9 @@ def helper():
 
 @pytest.mark.parametrize(
     "path",
-    FrozenList((
-        PurePosixPath("tools/plugin.py"),
-        PurePosixPath("src/app/plugin.py"),
-    )),
+    FrozenList(
+        PurePosixPath("tools/plugin.py"), PurePosixPath("src/app/plugin.py")
+    ),
 )
 def test_filter_vulture_drops_a_pytest_hook_in_a_plugin_pytest_never_collects(
     path: PurePosixPath,
@@ -251,10 +249,9 @@ class Recorder:
 
 @pytest.mark.parametrize(
     "path",
-    FrozenList((
-        PurePosixPath("tools/plugin.py"),
-        PurePosixPath("src/app/plugin.py"),
-    )),
+    FrozenList(
+        PurePosixPath("tools/plugin.py"), PurePosixPath("src/app/plugin.py")
+    ),
 )
 def test_filter_vulture_drops_a_pytest_hook_method_on_a_plugin_class(
     path: PurePosixPath,
@@ -279,7 +276,7 @@ def test_unused_sweep_includes_plugin_source_when_classifying_hooks() -> None:
     path = PurePosixPath("src/app/plugin.py")
     outcome = unused.swept(
         "sources",
-        paths=FrozenList((path,)),
+        paths=FrozenList(path),
         reach=unused.Reach(
             callers=FrozenList(), tests=None, loaded=FrozenList()
         ),
@@ -338,7 +335,7 @@ NEVER_CALLED: Final = (
 def named_entry(pattern: str, names: Iterable[str]) -> str:
     return (
         entry(pattern, rule="unused")
-        + f"names = {dumps(FrozenList(names), default=dict)}\n"
+        + f"names = {dumps(FrozenList.of(names), default=dict)}\n"
     )
 
 
@@ -390,7 +387,7 @@ def test_an_excepted_name_matching_no_finding_is_reported() -> None:
             " matches no finding; fix: remove it from `names`"
         ),
     )
-    assert outcome.findings == FrozenList(
+    assert outcome.findings == FrozenList.of(
         values.Finding(
             rule="unused",
             message=line,
@@ -399,7 +396,7 @@ def test_an_excepted_name_matching_no_finding_is_reported() -> None:
         for line in lines(outcome)
     )
     assert_lines_name_the_fix(
-        FrozenList(
+        FrozenList.of(
             finding
             for _, _, finding in (
                 line.partition(": ") for line in lines(outcome)
@@ -509,11 +506,11 @@ UNUSED_F: Final = "app/core.py:5: unused function 'f' (60% confidence)\n"
 
 @pytest.mark.parametrize(
     ("side", "glob", "pairing"),
-    FrozenList((
+    FrozenList(
         ("sources", "**", SweepPairing.REQUIRED),
         ("tests", "**", SweepPairing.INDEPENDENT),
         ("sources", "app/**", SweepPairing.INDEPENDENT),
-    )),
+    ),
 )
 def test_sources_pair_with_tests_only_under_an_unused_glob_over_both(
     side: Side,
@@ -529,13 +526,13 @@ def test_sources_pair_with_tests_only_under_an_unused_glob_over_both(
 
 @pytest.mark.parametrize(
     ("report", "other", "pairing", "status"),
-    FrozenList((
+    FrozenList(
         ("", None, SweepPairing.INDEPENDENT, 0),
         ("", None, SweepPairing.REQUIRED, 1),
         ("", FrozenList[str](), SweepPairing.REQUIRED, 0),
         (UNUSED_F, FrozenList[str](), SweepPairing.REQUIRED, 1),
         (UNUSED_F, None, SweepPairing.INDEPENDENT, 1),
-    )),
+    ),
 )
 def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
     report: str,
@@ -546,9 +543,9 @@ def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
 ) -> None:
     ran = Swept(
         side="sources",
-        paths=FrozenList(MIXED),
+        paths=FrozenList.of(MIXED),
         report=report,
-        other=FrozenList(other) if other is not None else None,
+        other=FrozenList.of(other) if other is not None else None,
     )
     outcome = swept_outcome(
         ran,
@@ -570,7 +567,7 @@ def test_items_name_every_binding_by_its_enclosing_scopes() -> None:
         "        self.y = z\n"
         "        print(z)\n"
     )
-    assert FrozenList(
+    assert FrozenList.of(
         item.dotted() for item in items(PurePosixPath("a.py"), text=source)
     ) == (
         "A",
@@ -582,7 +579,7 @@ def test_items_name_every_binding_by_its_enclosing_scopes() -> None:
         "A.m.z",
         "A.m.y",
     )
-    assert FrozenList(
+    assert FrozenList.of(
         item.dotted()
         for item in items(PurePosixPath("a.py"), text="class A: x = 1\n")
     ) == ("A", "A.x")
@@ -594,7 +591,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
 
 @pytest.mark.parametrize(
     ("line", "texts", "found"),
-    FrozenList((
+    FrozenList(
         (
             f"a\\b.py:2: {UNUSED_METHOD}",
             FrozenOrderedDict.of({PurePosixPath("a/b.py"): SOURCE}),
@@ -655,7 +652,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
                 message="unused function 'f' (see 'g': 1)",
             ),
         ),
-    )),
+    ),
 )
 def test_a_vulture_line_parses_into_a_finding(
     line: str,
@@ -693,16 +690,15 @@ def test_a_finding_on_the_other_side_keeps_a_broad_exception_live() -> None:
         EXCEPTIONS: entry("**/*.py", rule="unused"),
         PurePosixPath("tests/test_a.py"): "def helper():\n    pass\n",
     })
-    paths = FrozenList((
-        PurePosixPath("src/a.py"),
-        PurePosixPath("tests/test_a.py"),
-    ))
+    paths = FrozenList(
+        PurePosixPath("src/a.py"), PurePosixPath("tests/test_a.py")
+    )
     found = "tests/test_a.py:1: unused function 'helper' (60% confidence)"
     ran = Swept(
         side="sources",
         paths=paths,
         report="",
-        other=FrozenList((found,)),
+        other=FrozenList(found),
     )
     exceptions = load(texts.get(EXCEPTIONS))
     assert filter_vulture(ran, texts=texts, exceptions=exceptions).lines == ()

@@ -2,6 +2,11 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
+from checks.base.values import Failed, Finding, Passed, Verdict
+from checks.plan.declaration import Check, CheckWork, Command
+from checks.plan.package import Run
+from checks.plan.selection import Selection
+from checks.plan.units import Matching, PerCase, Units
 from standards_testkit.fakes import Spy, Told
 from standards_testkit.runner import (
     Trace,
@@ -15,15 +20,9 @@ from standards_testkit.worktrees import commit_index, tracked
 from std.collections import FrozenList, OrderedSequence
 from std.effect import settled
 from std.result import Ok
-
-from checks.base.values import Failed, Finding, Passed, Verdict
-from checks.plan.declaration import Check, CheckWork, Command
-from checks.plan.package import Run
-from checks.plan.selection import Selection
-from checks.plan.units import Matching, PerCase, Units
 lazy from checks.plan.declaration import Context
 
-FAIL: Final = Command(argv=FrozenList(("fail",)))
+FAIL: Final = Command(argv=FrozenList("fail"))
 
 
 def file_of(test_id: str) -> str:
@@ -60,8 +59,8 @@ def collected_module(path: PurePosixPath) -> bool:
 
 def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
     def tested(_: Context, *, selected: OrderedSequence[str]) -> CheckWork:
-        given.record(FrozenList(selected))
-        found = FrozenList(
+        given.record(FrozenList.of(selected))
+        found = FrozenList.of(
             Finding(
                 rule="pytest:failure",
                 message="f",

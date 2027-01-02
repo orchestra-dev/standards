@@ -1,10 +1,9 @@
 import pytest
 from standards_testkit.helpers import decode_json
+from standards_typescript.rules.jsonc import json_source
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
-
-from standards_typescript.rules.jsonc import json_source
 
 
 def test_jsonc_preserves_comment_markers_and_commas_in_strings() -> None:
@@ -29,7 +28,7 @@ def test_jsonc_keeps_non_json_number_literals_inside_strings() -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "[,]",
         "[1,,]",
         "[1/* unfinished]",
@@ -37,7 +36,7 @@ def test_jsonc_keeps_non_json_number_literals_inside_strings() -> None:
         "[false,]",
         "[/* limit */ NaN,]",
         "[-Infinity,]",
-    )),
+    ),
 )
 def test_invalid_jsonc_or_wrong_value_type_fails(source: str) -> None:
     found = Json(list[int]).parse(json_source(source))

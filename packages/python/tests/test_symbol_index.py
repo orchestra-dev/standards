@@ -2,15 +2,14 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from pathlib import Path
 
-from standards_testkit.helpers import entry, ok
-from standards_testkit.shells import context
-from standards_testkit.worktrees import tracked_project, write
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.languages.python import (
     bool_rules_judged,
     symbol_rules_judged,
 )
+from standards_testkit.helpers import entry, ok
+from standards_testkit.shells import context
+from standards_testkit.worktrees import tracked_project, write
+from std.collections import FrozenList, FrozenOrderedDict
 
 API: Final = "shared.py"
 LOOSE: Final = (
@@ -26,7 +25,7 @@ USE: Final = (
     "def name(debug: Flag) -> str:\n"
     "    return normalize(text='item')\n"
 )
-FILES: Final = FrozenList(map(PurePosixPath, (API, "first.py", "second.py")))
+FILES: Final = FrozenList.of(map(PurePosixPath, (API, "first.py", "second.py")))
 
 
 def callers(directory: Path, *, exceptions: str = "") -> Path:
@@ -49,13 +48,13 @@ def test_two_callers_see_changes_to_an_import_on_the_next_check(
     given = context(root)
     symbols = ok(symbol_rules_judged(given, files=FILES))
     booleans = ok(bool_rules_judged(given, files=FILES))
-    assert FrozenList(
+    assert FrozenList.of(
         (str(item.path), item.line, item.rule) for item in symbols.findings
     ) == (
         ("first.py", 3, "positional-single-argument"),
         ("second.py", 3, "positional-single-argument"),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (str(item.path), item.line, item.rule) for item in booleans.findings
     ) == (
         ("first.py", 2, "bool-parameter"),

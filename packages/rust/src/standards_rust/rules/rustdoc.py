@@ -15,7 +15,7 @@ from std.schema import Malformed
 
 from standards_rust.rules.rust_paths import RustPath
 
-FORMATS: Final = FrozenOrderedSet((61,))
+FORMATS: Final = FrozenOrderedSet(61)
 
 
 @final
@@ -125,10 +125,10 @@ def foreign(
 def foreign_methods(
     index: OrderedMapping[ItemId, DocumentedItem],
 ) -> OrderedSet[ItemId]:
-    local = FrozenOrderedSet(
+    local = FrozenOrderedSet.of(
         identifier for identifier, item in index.items() if item.crate_id == 0
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         member
         for identifier, item in index.items()
         if identifier in local and foreign(item.implementation, local=local)
@@ -166,12 +166,11 @@ def crate_wanted(source: str | None, *, records: Records) -> FrozenList[Wanted]:
     envelope = Wanted(schema=RUSTDOC_ENVELOPE, text=source)
     match decoded(records, schema=RUSTDOC_ENVELOPE, source=source):
         case Ok(found) if found.format_version in FORMATS:
-            return FrozenList((
-                envelope,
-                Wanted(schema=RUSTDOC_DOCUMENT, text=source),
-            ))
+            return FrozenList(
+                envelope, Wanted(schema=RUSTDOC_DOCUMENT, text=source)
+            )
         case _:
-            return FrozenList((envelope,))
+            return FrozenList(envelope)
 
 
 def own_item(item: DocumentedItem) -> bool:
@@ -199,7 +198,7 @@ def read_crate(
     )
     excluded = foreign_methods(document.index)
     return Crate(
-        items=FrozenList(
+        items=FrozenList.of(
             entry.item
             for identifier, entry in document.index.items()
             if identifier not in excluded and own_item(entry)

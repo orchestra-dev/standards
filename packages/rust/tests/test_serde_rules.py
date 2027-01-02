@@ -3,6 +3,7 @@ lazy from pathlib import Path
 
 from checks.rules.repository.policy import Policy
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.rules.drift import RUST
 from standards_testkit.helpers import posix_paths
 from standards_testkit.shells import reported_findings
 from std.collections import (
@@ -12,7 +13,6 @@ from std.collections import (
     OrderedSequence,
 )
 
-from standards_rust.rules.drift import RUST
 from tests.policies import policy_run
 from tests.serde_samples import CODEC, FIXTURE, OTHER
 
@@ -44,13 +44,13 @@ mod unrelated {
     fn read<D: Deserializer<'static>>(input: D) { RawPower::deserialize(input); }
 }
 """
-FOCUSED_RULES: Final = FrozenOrderedSet[str]((
+FOCUSED_RULES: Final = FrozenOrderedSet[str](
     "tuple-ours",
     "bool-position",
     "bool-literal",
     "serde-bool-wire",
     "serde-keys",
-))
+)
 
 
 def diagnosed(source: str) -> OrderedSequence[tuple[str, int]]:
@@ -65,7 +65,7 @@ def diagnosed(source: str) -> OrderedSequence[tuple[str, int]]:
             "/std/packages/rust/config/clippy.toml": "",
         }),
     )
-    return FrozenList(
+    return FrozenList.of(
         (str(finding.rule), finding.line)
         for finding in found.findings
         if str(finding.rule).startswith("serde-") and finding.line is not None
@@ -99,7 +99,7 @@ def test_each_product_and_boolean_wire_conversion_has_one_finding(
     tmp_path: Path,
 ) -> None:
     files = FrozenOrderedDict.of({FIXTURE: DECLARATIONS})
-    assert FrozenList(
+    assert FrozenList.of(
         reported_findings(
             "rust",
             root=tmp_path / "project",

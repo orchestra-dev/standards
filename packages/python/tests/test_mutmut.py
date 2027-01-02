@@ -8,11 +8,6 @@ from checks.base import values
 from checks.base.mutation import Tally
 from checks.plan.declaration import Definition
 from librarian.core.verification import ScopeName
-from standards_testkit.helpers import lines, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
-lazy from std.collections import OrderedMapping
-
 from standards_python.languages.mutation_fates import decoded_metadata
 from standards_python.rules.mutmut import (
     FunctionScore,
@@ -29,6 +24,10 @@ from standards_python.rules.mutmut import (
     passing_functions,
     status_of,
 )
+from standards_testkit.helpers import lines, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err
+lazy from std.collections import OrderedMapping
 
 KEY: Final = "app.core.x_f__mutmut_1"
 RECORDED: Final = Path(__file__).parent / "mutmut"
@@ -39,7 +38,7 @@ def definition(path: PurePosixPath, name: str) -> Definition:
     return Definition(
         scope=ScopeName(f"{path}::{name}"),
         path=path,
-        name=FrozenList(name.split(".")),
+        name=FrozenList.of(name.split(".")),
         first=3,
         last=9,
     )
@@ -65,7 +64,7 @@ def recorded_run(name: str, path: PurePosixPath) -> MutmutRun:
 
 def mutmut_run(texts: OrderedMapping[PurePosixPath, str]) -> MutmutRun:
     return MutmutRun(
-        metadata=FrozenOrderedDict(
+        metadata=FrozenOrderedDict.of_pairs(
             (path, decoded_metadata(text)) for path, text in texts.items()
         ),
     )
@@ -97,7 +96,7 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
         recorded_run("recorded", TESTKIT),
         definitions=(encoded, untouched),
     )
-    assert FrozenList(score.tally for score in judged) == (
+    assert FrozenList.of(score.tally for score in judged) == (
         Tally(killed=12, survived=6),
         Tally(killed=3, survived=1),
     )
@@ -109,12 +108,14 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
         f"{TESTKIT}::untouched: 3 killed, 1 survived, 0 untested",
     )
     assert len(survivors) == 7
-    assert FrozenList(passing_functions(judged)) == (
+    assert FrozenList.of(passing_functions(judged)) == (
         encoded.scope,
         untouched.scope,
     )
     assert outcome.findings == ()
-    assert FrozenOrderedDict(function_findings(judged)) == FrozenOrderedDict.of({
+    assert FrozenOrderedDict.of_pairs(
+        function_findings(judged)
+    ) == FrozenOrderedDict.of({
         encoded.scope: FrozenList(),
         untouched.scope: FrozenList(),
     })
@@ -140,19 +141,19 @@ def test_an_untested_mutant_leaves_its_function_passing() -> None:
     [score] = judged
     assert score.tally == Tally(killed=1, survived=1, uncovered=1)
     assert mutmut_outcome(judged).status == 0
-    assert FrozenList(passing_functions(judged)) == (found.scope,)
+    assert FrozenList.of(passing_functions(judged)) == (found.scope,)
 
 
 @pytest.mark.parametrize(
     "status",
-    FrozenList((
+    FrozenList(
         "not checked",
         "check was interrupted by user",
         "skipped",
         "timeout",
         "segfault",
         "suspicious",
-    )),
+    ),
 )
 def test_an_unfinished_mutant_is_incomplete(status: str) -> None:
     assert MutmutResult(key=KEY, status=status).incomplete()
@@ -160,7 +161,7 @@ def test_an_unfinished_mutant_is_incomplete(status: str) -> None:
 
 @pytest.mark.parametrize(
     "status",
-    FrozenList(("survived", "no tests", "killed")),
+    FrozenList("survived", "no tests", "killed"),
 )
 def test_a_finished_mutant_is_complete(status: str) -> None:
     assert not MutmutResult(key=KEY, status=status).incomplete()
@@ -168,7 +169,7 @@ def test_a_finished_mutant_is_complete(status: str) -> None:
 
 @pytest.mark.parametrize(
     ("status", "fate"),
-    FrozenList((
+    FrozenList(
         ("killed", "killed"),
         ("timeout", None),
         ("killed by types", "killed"),
@@ -176,7 +177,7 @@ def test_a_finished_mutant_is_complete(status: str) -> None:
         ("suspicious", None),
         ("no tests", "uncovered"),
         ("not checked", None),
-    )),
+    ),
 )
 def test_a_mutant_counts_by_its_status(status: str, fate: str | None) -> None:
     assert MutmutResult(key=KEY, status=status).fate() == fate
@@ -188,7 +189,7 @@ def test_a_mutant_reads_as_its_key_and_status() -> None:
 
 @pytest.mark.parametrize(
     ("code", "status"),
-    FrozenList((
+    FrozenList(
         (0, "survived"),
         (1, "killed"),
         (3, "pytest error"),
@@ -197,7 +198,7 @@ def test_a_mutant_reads_as_its_key_and_status() -> None:
         (37, "killed by types"),
         (-9, "segfault"),
         (99, "suspicious"),
-    )),
+    ),
 )
 def test_an_exit_code_names_its_status(code: int | None, status: str) -> None:
     assert status_of(code) == status
@@ -210,7 +211,7 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
         "app.core.x_f_more__mutmut_1": 1,
     })
     defined = definition(PurePosixPath("src/app/core.py"), "f")
-    assert FrozenList(
+    assert FrozenList.of(
         function_results(
             codes,
             definition=defined,
@@ -220,7 +221,7 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
 
 @pytest.mark.parametrize(
     ("path", "name", "prefix"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("src/app/core.py"), "f", "app.core.x_f__mutmut_"),
         (
             PurePosixPath("app/core.py"),
@@ -231,7 +232,7 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
         (PurePosixPath("src/app.v2/core.py"), "f", "app.v2.core.x_f__mutmut_"),
         (PurePosixPath("tool.pyw"), "f", "tool.x_f__mutmut_"),
         (PurePosixPath("src/app/core.py"), "Outer.Inner.put", None),
-    )),
+    ),
 )
 def test_a_functions_mutants_are_named_by_its_module_and_qualname(
     path: PurePosixPath,
@@ -265,7 +266,7 @@ def test_an_unchecked_mutant_fails_only_its_function() -> None:
             line=unfinished.first,
         ),
     )
-    assert FrozenList(passing_functions(judged)) == (kept.scope,)
+    assert FrozenList.of(passing_functions(judged)) == (kept.scope,)
 
 
 def test_a_function_without_mutants_passes() -> None:
@@ -277,7 +278,7 @@ def test_a_function_without_mutants_passes() -> None:
     })
     found = definition(path, "f")
     judged = judged_mutmut(mutmut_run(metadata), definitions=(found,))
-    assert FrozenList(passing_functions(judged)) == (found.scope,)
+    assert FrozenList.of(passing_functions(judged)) == (found.scope,)
 
 
 def test_match_arm_deletions_use_actual_replacement_and_source_order() -> None:
@@ -287,12 +288,12 @@ def test_match_arm_deletions_use_actual_replacement_and_source_order() -> None:
     left = "match value:\n    case 0: return 0\n"
     right = "match value:\n    case _: return 1\n"
     both = "match value:\n    case 0: return 0\n    case _: return 1\n"
-    changes = FrozenOrderedDict[str, MutationChange]((
+    changes = FrozenOrderedDict[str, MutationChange](
         (last, MutationChange(before=both, after=left, line=12, column=4)),
         (first, MutationChange(before=both, after=right, line=4, column=4)),
-    ))
+    )
     found = mutation_candidates(definition(path, "f"), changes=changes)
-    assert FrozenList(
+    assert FrozenList.of(
         (each.key, each.replaced, each.replacement) for each in found
     ) == (
         (first, both, right),

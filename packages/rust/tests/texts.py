@@ -3,19 +3,6 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 from checks.runtime.markup import decode_xml
-from standards_testkit.helpers import ok
-from std.codec import Json
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-)
-from std.result import Ok, Result
-from std.schema import Malformed
-lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.schema import Records
-lazy from checks.base.values import Outcome
-
 from standards_rust.languages import payloads
 from standards_rust.rules import (
     api,
@@ -34,6 +21,18 @@ from standards_rust.rules.cargo import (
 from standards_rust.rules.core_crates import CoreRun
 from standards_rust.rules.evidence import MutantsRun
 from standards_rust.rules.verdicts import RunCompletion
+from standards_testkit.helpers import ok
+from std.codec import Json
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+)
+from std.result import Ok, Result
+from std.schema import Malformed
+lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.schema import Records
+lazy from checks.base.values import Outcome
 lazy from standards_rust.rules.cargo import CompilerMessage
 lazy from standards_rust.rules.clippy import ClippyConfig
 lazy from standards_rust.rules.layering import Layers
@@ -79,7 +78,7 @@ def layered(text: str | None) -> Layers:
 def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
     known = cargo_known(text)
     records = ok(cargo.cargo_records(text, records=known))
-    return FrozenList(tool_output.compiler_messages(records))
+    return FrozenList.of(tool_output.compiler_messages(records))
 
 
 def api_run(
@@ -88,7 +87,7 @@ def api_run(
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
-    documents = FrozenList(documented)
+    documents = FrozenList.of(documented)
     records = payloads.staged(partial(api.wanted, documents))
     return ok(
         api.run(
@@ -118,7 +117,7 @@ def flaky_run(
     listings: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
-    decoded = FrozenOrderedDict(
+    decoded = FrozenOrderedDict.of_pairs(
         (glob, payloads.decode_nextest_list(text))
         for glob, text in listings.items()
     )

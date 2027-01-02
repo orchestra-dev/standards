@@ -103,7 +103,7 @@ class Rewrite:
         return self.source.replace(self.before, self.after)
 
 
-REWRITES: Final = FrozenList((
+REWRITES: Final = FrozenList(
     Rewrite(
         rule=RuleId("declarations-are-final"),
         source="from typing import Final\n\nLIMIT = 3\n",
@@ -161,7 +161,7 @@ def selected(rows: OrderedSequence[int]) -> OrderedSequence[int]:
         before="tuple(",
         after="FrozenList(",
     ),
-))
+)
 
 
 COMPOSED_WORK: Final = """\

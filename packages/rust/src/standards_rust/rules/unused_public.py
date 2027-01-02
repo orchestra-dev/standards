@@ -50,7 +50,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.MODULES,
     ),
 })
-TEST_FOLDERS: Final = FrozenOrderedSet(("tests", "benches"))
+TEST_FOLDERS: Final = FrozenOrderedSet("tests", "benches")
 NOT_STARTED: Final = 127
 UNKNOWN_BINARY: Final = "Unknown binary 'rust-analyzer'"
 NO_CARGO: Final = Verdict(
@@ -127,7 +127,7 @@ def compact(text: str) -> str:
 
 def in_tests(path: PurePosixPath, *, root: str) -> bool:
     inner = path.relative_to(root)
-    folders = FrozenOrderedSet(inner.parent.parts)
+    folders = FrozenOrderedSet.of(inner.parent.parts)
     return bool(TEST_FOLDERS & folders)
 
 
@@ -149,16 +149,17 @@ def package_of(
 def keyed_groups[K, V](
     pairs: OrderedSequence[tuple[K, V]],
 ) -> Iterator[tuple[K, FrozenList[V]]]:
-    keys = FrozenOrderedSet(key for key, _ in pairs)
+    keys = FrozenOrderedSet.of(key for key, _ in pairs)
     return (
-        (key, FrozenList(value for found, value in pairs if found == key))
+        (key, FrozenList.of(value for found, value in pairs if found == key))
         for key in keys
     )
 
 
 def grouped[K, V](pairs: OrderedSequence[tuple[K, V]]) -> Grouped[K, V]:
-    return FrozenOrderedDict(
-        (key, FrozenOrderedSet(values)) for key, values in keyed_groups(pairs)
+    return FrozenOrderedDict.of_pairs(
+        (key, FrozenOrderedSet.of(values))
+        for key, values in keyed_groups(pairs)
     )
 
 
@@ -235,12 +236,12 @@ def listed_references(
     *,
     roots: OrderedMapping[str, str],
 ) -> FrozenOrderedDict[str, FrozenList[Reference]]:
-    references = FrozenList(
+    references = FrozenList.of(
         pair
         for document in documents
         for pair in document_references(document, roots=roots)
     )
-    return FrozenOrderedDict(keyed_groups(references))
+    return FrozenOrderedDict.of_pairs(keyed_groups(references))
 
 
 def implementing_packages[R: OrderedSequence[Reference]](
@@ -254,7 +255,7 @@ def implementing_packages[R: OrderedSequence[Reference]](
         if (implementation := found.implementation) is not None
     )
     return grouped(
-        FrozenList(
+        FrozenList.of(
             (base(trait), reference.package)
             for name, trait in traits
             if trait
@@ -270,7 +271,7 @@ def workspace(
     roots: OrderedMapping[str, str],
     texts: OrderedMapping[PurePosixPath, str],
 ) -> Workspace:
-    symbols = FrozenOrderedDict(
+    symbols = FrozenOrderedDict.of_pairs(
         (occurrence.symbol, found)
         for document in documents
         for occurrence in document.occurrences
@@ -278,7 +279,7 @@ def workspace(
     )
     references = listed_references(documents, roots=roots)
     definitions = grouped(
-        FrozenList(
+        FrozenList.of(
             ((document.path, occurrence.line), (occurrence.symbol, symbol))
             for document in documents
             for occurrence in document.occurrences
@@ -287,12 +288,12 @@ def workspace(
         ),
     )
     return Workspace(
-        texts=FrozenOrderedDict(texts.items()),
+        texts=FrozenOrderedDict.of_pairs(texts.items()),
         symbols=symbols,
         references=references,
         definitions=definitions,
         named=grouped(
-            FrozenList(
+            FrozenList.of(
                 (found.name, (name, found)) for name, found in symbols.items()
             ),
         ),
@@ -317,13 +318,13 @@ def owner_matches(item: PublicItem, *, found: Symbol) -> bool:
 
 
 def defined(space: Workspace, *, item: PublicItem) -> FrozenList[str]:
-    found = FrozenOrderedSet(
+    found = FrozenOrderedSet.of(
         name
         for line in range(item.begin - 1, item.end)
         for name, found in space.definitions.get((item.path, line), ())
         if found.name == item.name and owner_matches(item, found=found)
     )
-    return FrozenList(found)[:1]
+    return FrozenList.of(found)[:1]
 
 
 def expanded(
@@ -332,7 +333,7 @@ def expanded(
     item: PublicItem,
     package: str,
 ) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         name
         for name, found in space.in_package(item.name, package=package)
         if found.last.suffix not in {"/", "["}
@@ -538,12 +539,12 @@ def findings(
     def sort_key(found: Finding) -> FindingOrder:
         return FindingOrder(path=found.path, line=found.line, rule=found.rule)
 
-    reported = FrozenOrderedSet(
+    reported = FrozenOrderedSet.of(
         finding
         for library in libraries
         for finding in library_findings(space, library=library)
     )
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             reported,
             key=sort_key,
@@ -561,12 +562,12 @@ def run(
     found = findings(space, libraries=libraries)
     stale = (
         stale_exceptions(
-            FrozenList(
+            FrozenList.of(
                 entry
                 for entry in exceptions.entries
                 if entry.rule.startswith(f"{UNUSED_PUBLIC}:")
             ),
-            found=FrozenList(
+            found=FrozenList.of(
                 checks.base.stale.Finding(
                     path=finding.path,
                     rule=finding.rule,
@@ -579,7 +580,7 @@ def run(
         else FrozenList()
     )
     return reported(
-        FrozenList(
+        FrozenList.of(
             finding.reported()
             for finding in found
             if not exceptions.covers(
@@ -599,14 +600,16 @@ def rooted_libraries(
     *,
     roots: OrderedMapping[str, str],
 ) -> Result[FrozenList[Library], Malformed]:
-    if unrooted := FrozenList(name for name, _ in found if name not in roots):
+    if unrooted := FrozenList.of(
+        name for name, _ in found if name not in roots
+    ):
         return Err(
             Malformed(
                 message=f"cargo metadata gives no source root for {', '.join(unrooted)}",
             ),
         )
     return Ok(
-        FrozenList(
+        FrozenList.of(
             Library(package=name, root=root, items=items)
             for name, items in found
             if (root := roots.get(name)) is not None

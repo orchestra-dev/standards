@@ -3,9 +3,9 @@ from typing import Final
 import pytest
 from checks.rules.repository.policy import Policy
 from standards_testkit.helpers import entry, lines, posix_paths
+from standards_typescript.rules.drift import TYPESCRIPT
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
-from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
 from tests.web_fixtures import web_fixture
 
@@ -18,7 +18,7 @@ RESHAPE: Final = (
 
 
 def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
-    files = FrozenList(path for path in texts if path != "exceptions.toml")
+    files = FrozenList.of(path for path in texts if path != "exceptions.toml")
     outcome = policy_run(
         Policy(
             configuration=TYPESCRIPT,
@@ -33,10 +33,10 @@ def checked(texts: OrderedMapping[str, str]) -> FrozenList[str]:
 
 
 def failed(*places: str, why: str = "comment") -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *(f"{place}: {why}; {RESHAPE}" for place in places),
         f"Found {len(places)} issues",
-    ))
+    )
 
 
 def test_a_biome_ignore_suppresses_nothing_so_it_is_reported_as_a_comment() -> (
@@ -66,7 +66,7 @@ def hidden(place: str, tag: str) -> str:
 
 @pytest.mark.parametrize(
     "tag",
-    FrozenList(("@public", "@beta", "@alias", "@internal")),
+    FrozenList("@public", "@beta", "@alias", "@internal"),
 )
 def test_a_knip_tag_fails_even_under_a_comment_exception(tag: str) -> None:
     texts = FrozenOrderedDict.of({
@@ -99,7 +99,7 @@ def test_a_knip_tag_fails_beside_the_comment_it_sits_in() -> None:
 
 @pytest.mark.parametrize(
     ("text", "exceptions"),
-    FrozenList((
+    FrozenList(
         (
             web_fixture("test_comment_rule/text-that-is-no-knip-tag-passes.ts"),
             entry("a.ts", rule="comment"),
@@ -110,8 +110,8 @@ def test_a_knip_tag_fails_beside_the_comment_it_sits_in() -> None:
             ),
             "",
         ),
-    )),
-    ids=FrozenList(("other-tag", "string")),
+    ),
+    ids=FrozenList("other-tag", "string"),
 )
 def test_text_that_is_no_knip_tag_passes(text: str, exceptions: str) -> None:
     texts = FrozenOrderedDict.of({"exceptions.toml": exceptions, "a.ts": text})
@@ -120,7 +120,7 @@ def test_text_that_is_no_knip_tag_passes(text: str, exceptions: str) -> None:
 
 @pytest.mark.parametrize(
     ("file", "text", "why"),
-    FrozenList((
+    FrozenList(
         (
             "a.ts",
             web_fixture(
@@ -135,7 +135,7 @@ def test_text_that_is_no_knip_tag_passes(text: str, exceptions: str) -> None:
             ),
             "JSDoc comment",
         ),
-    )),
+    ),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
     file: str,
@@ -150,7 +150,7 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         web_fixture(
             "test_comment_rule/a-comment-marker-inside-a-literal-passes.ts"
         ),
@@ -160,7 +160,7 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
         web_fixture(
             "test_comment_rule/a-comment-marker-inside-a-literal-passes-3.ts"
         ),
-    )),
+    ),
 )
 def test_a_comment_marker_inside_a_literal_passes(text: str) -> None:
     assert checked(FrozenOrderedDict.of({"a.ts": text})) == (
@@ -184,7 +184,7 @@ def test_a_comment_exception_is_a_known_rule() -> None:
     assert checked(texts) == ("All checks passed",)
 
 
-@pytest.mark.parametrize("linter", FrozenList(("eslint", "oxlint")))
+@pytest.mark.parametrize("linter", FrozenList("eslint", "oxlint"))
 def test_a_suppression_is_reported_once_as_a_suppression(linter: str) -> None:
     marker = f"// {linter}-disable"
     assert checked(FrozenOrderedDict.of({"a.ts": f"{marker}\n"})) == (

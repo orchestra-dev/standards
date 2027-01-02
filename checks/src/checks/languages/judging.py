@@ -73,9 +73,9 @@ def readable_texts[P: PurePath](
         return path, text
 
     entries = yield from collected(
-        entry(path) for path in FrozenOrderedSet(paths)
+        entry(path) for path in FrozenOrderedSet.of(paths)
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, text) for path, text in entries if text is not None
     )
 
@@ -123,12 +123,12 @@ def end_to_end_at(context: Context) -> Steps[EndToEnd, Malformed]:
     )
     loaded = end_to_end.load(
         decode_checks(text) if text is not None else None,
-        files=FrozenOrderedSet(
+        files=FrozenOrderedSet.of(
             entry.path.as_posix() for entry in taken.worktree
         ),
     )
     return EndToEnd(
-        suites=FrozenList(end_to_end.within(loaded, prefix=taken.prefix)),
+        suites=FrozenList.of(end_to_end.within(loaded, prefix=taken.prefix)),
         problems=loaded.problems,
     )
 
@@ -148,7 +148,7 @@ def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
         context,
         check=check,
         outcome=Outcome(
-            lines=FrozenList((f"{check}: {error.message}",)),
+            lines=FrozenList(f"{check}: {error.message}"),
             status=1,
         ),
     )
@@ -199,13 +199,13 @@ def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:
 
 def checkers_of[**P, R](function: Callable[P, R]) -> OrderedSequence[Checker]:
     if not bound(function):
-        return FrozenList((
+        return FrozenList(
             Checker(
                 module=module_name(function.__module__),
                 qualname=function.__qualname__,
-            ),
-        ))
-    return FrozenList(
+            )
+        )
+    return FrozenList.of(
         checker
         for each in (function.func, *function.args, *function.keywords.values())
         if callable(each)

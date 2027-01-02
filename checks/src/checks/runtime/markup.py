@@ -24,7 +24,7 @@ def xml_element(element: Element) -> XmlElement:
     return XmlElement(
         tag=element.tag,
         attributes=FrozenOrderedDict.of(element.attrib),
-        children=FrozenList(xml_element(child) for child in element),
+        children=FrozenList.of(xml_element(child) for child in element),
     )
 
 

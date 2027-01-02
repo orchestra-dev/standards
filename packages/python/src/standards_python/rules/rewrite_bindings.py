@@ -107,7 +107,7 @@ def header_row(row: bytes) -> bool:
 
 
 def offset(tree: Module, *, text: bytes) -> int | None:
-    match leading := FrozenList(takewhile(future_or_string, tree.body)):
+    match leading := FrozenList.of(takewhile(future_or_string, tree.body)):
         case [*_, last]:
             line = last.end_lineno
             if line is None or any(
@@ -144,7 +144,7 @@ def binding(
     name: str,
     module: str,
 ) -> Binding:
-    match FrozenList(node for node in nodes if name in bindings(node)):
+    match FrozenList.of(node for node in nodes if name in bindings(node)):
         case [ImportFrom(module=owner, level=0) as one] if (
             owner == module
             and one in direct
@@ -174,7 +174,7 @@ def reserved(node: AST, *, name: str, module: str) -> bool:
             return False
 
 
-SEQUENCES: Final = FrozenOrderedSet(
+SEQUENCES: Final = FrozenOrderedSet.of(
     f"{module}.{name}" for module, name in SEQUENCES_AND_SETS
 )
 
@@ -214,21 +214,23 @@ def plan(text: bytes) -> Plan | None:
             pass
         case _:
             return None
-    nodes = FrozenList(walk(tree))
-    bound = FrozenOrderedSet(name for node in nodes for name in bindings(node))
+    nodes = FrozenList.of(walk(tree))
+    bound = FrozenOrderedSet.of(
+        name for node in nodes for name in bindings(node)
+    )
     prefix = offset(tree, text=text)
     if "*" in bound or prefix is None:
         return None
-    direct = FrozenOrderedSet(takewhile(top_import, tree.body))
-    lines = FrozenList(text.splitlines())
+    direct = FrozenOrderedSet.of(takewhile(top_import, tree.body))
+    lines = FrozenList.of(text.splitlines())
     return Plan(
-        nested=FrozenOrderedSet(
+        nested=FrozenOrderedSet.of(
             source_position(node.lineno, node.col_offset, lines=lines)
             for node in conversions(tree)
         ),
         prefix=prefix,
         bound=bound,
-        names=FrozenOrderedDict(
+        names=FrozenOrderedDict.of_pairs(
             (name, binding(nodes, direct=direct, name=name, module=module))
             for name, module in TARGETS.items()
         ),

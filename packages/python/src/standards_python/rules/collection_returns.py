@@ -64,7 +64,7 @@ GUIDE: Final = Guided(
     topic=Topic.FUNCTIONS,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({RETURN_THE_STREAM: GUIDE})
-MATERIALIZERS: Final = FrozenOrderedSet((
+MATERIALIZERS: Final = FrozenOrderedSet(
     ("builtins", "dict"),
     ("builtins", "frozenset"),
     ("builtins", "list"),
@@ -73,11 +73,10 @@ MATERIALIZERS: Final = FrozenOrderedSet((
     ("std.collections", "FrozenList"),
     ("std.collections", "FrozenOrderedDict"),
     ("std.collections", "FrozenOrderedSet"),
-))
-LOOP_RULES: Final = FrozenOrderedSet((
-    "yield-the-stream",
-    "comprehension-past-a-guard",
-))
+)
+LOOP_RULES: Final = FrozenOrderedSet(
+    "yield-the-stream", "comprehension-past-a-guard"
+)
 
 
 @final
@@ -87,7 +86,7 @@ class Accumulated:
     result: Return
 
 
-STREAM_TYPES: Final = FrozenOrderedSet(("Iterable", "Iterator", "Generator"))
+STREAM_TYPES: Final = FrozenOrderedSet("Iterable", "Iterator", "Generator")
 
 
 def materializer(node: expr, *, kinds: SymbolKinds) -> bool:
@@ -299,13 +298,15 @@ def without_duplicate_loop_findings(
     sources: OrderedMapping[PurePosixPath, str],
     index: IndexSymbols,
 ) -> Iterator[Match]:
-    candidates = FrozenOrderedSet(
+    candidates = FrozenOrderedSet.of(
         item.path for item in matched if item.rule in LOOP_RULES
     )
-    claimed = FrozenOrderedDict(
+    claimed = FrozenOrderedDict.of_pairs(
         (
             path,
-            FrozenOrderedSet(accumulated_loops(path, text=text, index=index)),
+            FrozenOrderedSet.of(
+                accumulated_loops(path, text=text, index=index)
+            ),
         )
         for path in candidates
         if (text := sources.get(path)) is not None

@@ -29,11 +29,11 @@ type Point = tuple[int, int]
 type Site = tuple[str, Point]
 SLOTTED_BASE: Final = "FURB180"
 CLASS_CONFIG: Final = "B010"
-LINT: Final = FrozenOrderedSet((SLOTTED_BASE, CLASS_CONFIG))
+LINT: Final = FrozenOrderedSet(SLOTTED_BASE, CLASS_CONFIG)
 CALLBACK: Final = "keyword-only-tail"
 NAMESPACE: Final = "namespaces-are-declared"
 REFLECTION: Final = "no-reflection"
-SCOPED: Final = FrozenOrderedSet((CALLBACK, NAMESPACE, REFLECTION))
+SCOPED: Final = FrozenOrderedSet(CALLBACK, NAMESPACE, REFLECTION)
 SCHEDULING: Final = "structured-tasks"
 
 
@@ -80,7 +80,7 @@ def schema_hooks(tree: Module) -> Iterator[str]:
 
 
 def callback_sites(tree: Module) -> Iterator[Site]:
-    hooks = FrozenOrderedSet(schema_hooks(tree))
+    hooks = FrozenOrderedSet.of(schema_hooks(tree))
     for node in tree.body:
         match node:
             case FunctionDef(name=name, args=args) if name in hooks:
@@ -111,7 +111,7 @@ def locations(text: str) -> Iterator[Site]:
             pass
         case _:
             return iter(())
-    lines = FrozenList(text.encode().splitlines())
+    lines = FrozenList.of(text.encode().splitlines())
     return (
         (rule, source_position(line, offset, lines=lines))
         for rule, (line, offset) in protocol_sites(tree)
@@ -123,10 +123,10 @@ def reported(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Match]:
-    paths = FrozenOrderedSet(
+    paths = FrozenOrderedSet.of(
         match.path for match in matched if match.rule in SCOPED
     )
-    allowed = FrozenOrderedSet(
+    allowed = FrozenOrderedSet.of(
         (path, rule, point)
         for path, text in sources.items()
         if path in paths

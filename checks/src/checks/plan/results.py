@@ -22,15 +22,12 @@ type Status = Literal[
 ]
 type RunStatus = Literal["passed", "failed", "error"]
 
-FAILING: Final[FrozenOrderedSet[Status]] = FrozenOrderedSet((
-    "failed",
-    "unproven",
-))
-EXIT_CODES: Final[FrozenList[RunStatus]] = FrozenList((
-    "passed",
-    "failed",
-    "error",
-))
+FAILING: Final[FrozenOrderedSet[Status]] = FrozenOrderedSet(
+    "failed", "unproven"
+)
+EXIT_CODES: Final[FrozenList[RunStatus]] = FrozenList(
+    "passed", "failed", "error"
+)
 
 
 @final

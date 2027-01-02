@@ -2,9 +2,8 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from std.collections import FrozenList
-
 from standards_python.rules.direct_io import file_findings
+from std.collections import FrozenList
 lazy from standards_python.rules.source import Finding
 
 FILE: Final = PurePosixPath("src/app/shell/store.py")
@@ -24,18 +23,18 @@ STAGED: Final = """\
 
 
 def detected(body: str) -> FrozenList[Finding]:
-    return FrozenList(file_findings(IMPORTS + body, path=FILE))
+    return FrozenList.of(file_findings(IMPORTS + body, path=FILE))
 
 
 @pytest.mark.parametrize(
     ("manager", "expected"),
-    FrozenList((
+    FrozenList(
         ('path.open("a", encoding="utf-8")', 'write(str, mode="append")'),
         ('path.open(mode="xb")', 'write(bytes, mode="exclusive")'),
         ('opened(path, "ab")', 'write(bytes, mode="append")'),
         ('open(path, mode="xt")', 'write(str, mode="exclusive")'),
         ('Local("marker").open("x")', 'write(str, mode="exclusive")'),
-    )),
+    ),
 )
 def test_a_single_write_keeps_its_publication_mode(
     manager: str,
@@ -56,7 +55,7 @@ def test_a_single_write_keeps_its_publication_mode(
 
 @pytest.mark.parametrize(
     ("mode", "kind", "publication"),
-    FrozenList((
+    FrozenList(
         ("", "bytes", "Local(pending.name).replace(path)"),
         (
             'mode="w", encoding="utf-8", ',
@@ -64,7 +63,7 @@ def test_a_single_write_keeps_its_publication_mode(
             "_ = Local(pending.name).replace(path)",
         ),
         ('"wb", ', "bytes", "publish(pending.name, path)"),
-    )),
+    ),
 )
 def test_staging_next_to_the_destination_reports_one_replacement(
     mode: str,
@@ -87,7 +86,7 @@ def test_staging_next_to_the_destination_reports_one_replacement(
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         '    with path.open("wb") as out:\n        out.write(data)\n',
         "    with path.open(mode) as out:\n        out.write(data)\n",
         '    with path.open("a+") as out:\n        out.write(data)\n',
@@ -110,7 +109,7 @@ def test_staging_next_to_the_destination_reports_one_replacement(
         ),
         STAGED.replace("    Local", "    another_step()\n    Local"),
         STAGED.replace("delete=False", "mode=mode, delete=False"),
-    )),
+    ),
 )
 def test_general_io_does_not_imply_a_publication_mode(body: str) -> None:
     found = detected(body)

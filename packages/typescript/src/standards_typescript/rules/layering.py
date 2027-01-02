@@ -89,7 +89,7 @@ UNDECLARED: Final = Layer.CORE
 LAYER: Final = "standards.layer"
 USE: Final = f'use "{Layer.CORE}", "{Layer.SHELL}" or "{Layer.UI}"'
 
-PURE: Final = FrozenList((
+PURE: Final = FrozenList(
     "Array",
     "Cause",
     "Clock",
@@ -118,11 +118,11 @@ PURE: Final = FrozenList((
     "Stream",
     "String",
     "Struct",
-))
-FUNCTIONS: Final = FrozenList(("flow", "pipe"))
-HASHED: Final = FrozenList(("HashMap", "HashSet"))
+)
+FUNCTIONS: Final = FrozenList("flow", "pipe")
+HASHED: Final = FrozenList("HashMap", "HashSet")
 RUNNERS: Final = FrozenOrderedDict.of({
-    "Effect": FrozenList((
+    "Effect": FrozenList(
         "runCallback",
         "runCallbackWith",
         "runFork",
@@ -135,13 +135,13 @@ RUNNERS: Final = FrozenOrderedDict.of({
         "runSyncExit",
         "runSyncExitWith",
         "runSyncWith",
-    )),
-    "Layer": FrozenList(("forkMemoMapUnsafe", "launch", "makeMemoMapUnsafe")),
-    "Ref": FrozenList(("getUnsafe", "makeUnsafe")),
-    "Scope": FrozenList(("closeUnsafe", "forkUnsafe", "makeUnsafe")),
+    ),
+    "Layer": FrozenList("forkMemoMapUnsafe", "launch", "makeMemoMapUnsafe"),
+    "Ref": FrozenList("getUnsafe", "makeUnsafe"),
+    "Scope": FrozenList("closeUnsafe", "forkUnsafe", "makeUnsafe"),
 })
 CONTRACTS: Final = FrozenOrderedDict.of({
-    "effect/http-api": FrozenList((
+    "effect/http-api": FrozenList(
         "HttpApi",
         "HttpApiEndpoint",
         "HttpApiError",
@@ -149,29 +149,27 @@ CONTRACTS: Final = FrozenOrderedDict.of({
         "HttpApiMiddleware",
         "HttpApiSchema",
         "HttpApiSecurity",
-    )),
-    "effect/rpc": FrozenList(("Rpc", "RpcGroup", "RpcMiddleware", "RpcSchema")),
+    ),
+    "effect/rpc": FrozenList("Rpc", "RpcGroup", "RpcMiddleware", "RpcSchema"),
 })
-TOOLING: Final = FrozenList((
+TOOLING: Final = FrozenList(
     "**/*.config.{ts,tsx,mts,js,mjs}",
     "**/vitest.fast-check.projects.ts",
     "**/vitest.fast-check.setup.ts",
     "**/vitest.setup.ts",
-))
+)
 CODE_EXCLUSIONS: Final = tests_of(TYPESCRIPT_CODE) + TOOLING
-LINT_EXCLUSIONS: Final = FrozenList((
-    "**/*.test.{ts,tsx}",
-    "**/test/**",
-    *TOOLING,
-))
+LINT_EXCLUSIONS: Final = FrozenList(
+    "**/*.test.{ts,tsx}", "**/test/**", *TOOLING
+)
 RUNS: Final = "runs an effect: return the effect and run it in the shell"
 UNORDERED: Final = "iterates in hash order: use a ReadonlyMap or a ReadonlySet"
-EFFECT_HOOKS: Final = FrozenList(("useEffect", "useLayoutEffect"))
+EFFECT_HOOKS: Final = FrozenList("useEffect", "useLayoutEffect")
 IN_ATOMS: Final = (
     "an effect in a component: run it in an atom of effect/reactivity"
 )
 EMPTY_PATHS: Final[FrozenList[str]] = FrozenList()
-BROWSER: Final = FrozenList(("window", "document", "localStorage"))
+BROWSER: Final = FrozenList("window", "document", "localStorage")
 MOUNT: Final = "src/main.tsx"
 IN_BROWSER: Final = "a browser global in a component: reach it in an atom over @effect/platform-browser"
 
@@ -226,7 +224,7 @@ def manifest(folder: PurePosixPath) -> PurePosixPath:
 
 
 def manifests(files: Iterable[PurePosixPath]) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         manifest(folder) for file in files for folder in file.parents
     )
 
@@ -267,7 +265,7 @@ def placed(
     *,
     manifests: Manifests,
 ) -> std.result.Steps[Placed, Malformed]:
-    paths = FrozenOrderedSet(manifests)
+    paths = FrozenOrderedSet.of(manifests)
 
     @std.result.do
     def locate(
@@ -280,20 +278,20 @@ def placed(
 
     located = yield from collected(map(locate, files))
     return Placed(
-        placements=FrozenList(
+        placements=FrozenList.of(
             Placement(file=file, package=at)
             for file, at in located
             if isinstance(at, Package)
         ),
-        unknown=FrozenOrderedSet(
+        unknown=FrozenOrderedSet.of(
             at for _, at in located if not isinstance(at, Package)
         ),
     )
 
 
 def packages_of(placed: Iterable[Placement]) -> FrozenList[Package]:
-    return FrozenList(
-        FrozenOrderedDict(
+    return FrozenList.of(
+        FrozenOrderedDict.of_pairs(
             (placement.package.folder, placement.package)
             for placement in placed
         ).values(),
@@ -332,7 +330,7 @@ def tooling(file: PurePosixPath) -> bool:
 
 
 def code(files: Iterable[PurePosixPath]) -> OrderedSequence[PurePosixPath]:
-    return FrozenList(file for file in files if not tooling(file))
+    return FrozenList.of(file for file in files if not tooling(file))
 
 
 class LayerListing(StrEnum):
@@ -353,17 +351,17 @@ def run(
 
 
 def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:
-    if issues := FrozenList(layer_issues(found.unknown)):
+    if issues := FrozenList.of(layer_issues(found.unknown)):
         return Outcome(lines=issues, status=1)
     if listing_kind is LayerListing.UI:
         return listing(
-            FrozenList(
+            FrozenList.of(
                 placement.file.as_posix()
                 for placement in found.placements
                 if placement.package.layer == Layer.UI
             ),
         )
-    items = FrozenList(
+    items = FrozenList.of(
         Mapped(
             layer=placement.package.layer,
             folder=placement.package.folder or ".",
@@ -371,7 +369,7 @@ def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:
         )
         for placement in found.placements
     )
-    records = FrozenList(map(asdict, items))
+    records = FrozenList.of(map(asdict, items))
     return listing((dumps(records, default=str),))
 
 
@@ -386,7 +384,7 @@ def outer_files(
             return Err(failure)
         case _:
             return Ok(
-                FrozenList(
+                FrozenList.of(
                     item.path.as_posix()
                     for item in layer_map.value
                     if item.layer.value.boundary is Boundary.OUTER
@@ -399,11 +397,11 @@ def within(module: str, *, root: str) -> bool:
 
 
 def anchored(name: str) -> FrozenList[str]:
-    return FrozenList(() if "/" in name else (f"**/*/{name}",))
+    return FrozenList.of(() if "/" in name else (f"**/*/{name}",))
 
 
 def exactly(name: str) -> FrozenList[str]:
-    return FrozenList((f"!{name}", *anchored(name)))
+    return FrozenList(f"!{name}", *anchored(name))
 
 
 def modules(names: Iterable[str]) -> Iterator[str]:
@@ -420,28 +418,28 @@ def core_paths(allowed: OrderedSequence[str]) -> FrozenList[object]:
         "effect/Function": FUNCTIONS,
         **CONTRACTS,
     })
-    kept = FrozenOrderedDict(
+    kept = FrozenOrderedDict.of_pairs(
         (name, names)
         for name, names in named.items()
         if not any(within(name, root=module) for module in allowed)
     )
-    barrel = FrozenList(
+    barrel = FrozenList.of(
         ()
         if "effect" in kept
         else (
             FrozenOrderedDict.of({
                 "name": "effect",
-                "importNames": FrozenList(HASHED),
+                "importNames": FrozenList.of(HASHED),
                 "message": UNORDERED,
             }),
         ),
     )
-    return FrozenList((
+    return FrozenList(
         *barrel,
         *(
             FrozenOrderedDict.of({
                 "name": name,
-                "allowImportNames": FrozenList(names),
+                "allowImportNames": FrozenList.of(names),
                 "message": CORE,
             })
             for name, names in kept.items()
@@ -456,12 +454,12 @@ def core_paths(allowed: OrderedSequence[str]) -> FrozenList[object]:
         *(
             FrozenOrderedDict.of({
                 "name": f"effect/{module}",
-                "importNames": FrozenList(names),
+                "importNames": FrozenList.of(names),
                 "message": RUNS,
             })
             for module, names in RUNNERS.items()
         ),
-    ))
+    )
 
 
 def import_pattern(
@@ -470,7 +468,7 @@ def import_pattern(
     message: str,
 ) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
-        "group": FrozenList(group),
+        "group": FrozenList.of(group),
         "caseSensitive": True,
         "message": message,
     })
@@ -502,23 +500,22 @@ def core_rule(
         *modules(allowed),
     )
     return FrozenOrderedDict.of({
-        "paths": FrozenList((
-            *core_paths(allowed),
-            *local_paths(relative, message=CORE),
-        )),
-        "patterns": FrozenList((
+        "paths": FrozenList(
+            *core_paths(allowed), *local_paths(relative, message=CORE)
+        ),
+        "patterns": FrozenList(
             FrozenOrderedDict.of({
                 **import_pattern(group, message=CORE),
                 "allowTypeImports": True,
-            }),
-        )),
+            })
+        ),
     })
 
 
 def scoped(files: Iterable[str], *, excluded: Iterable[str], rules: str) -> str:
-    excluded_files = dumps(FrozenList((*excluded, *LINT_EXCLUSIONS)))
+    excluded_files = dumps(FrozenList(*excluded, *LINT_EXCLUSIONS))
     return (
-        f'\t\t{{"files": {dumps(FrozenList(files))}, "excludeFiles": {excluded_files},'
+        f'\t\t{{"files": {dumps(FrozenList.of(files))}, "excludeFiles": {excluded_files},'
         f' "rules": {rules}}},\n'
     )
 
@@ -527,7 +524,7 @@ IMPORT_RULE: Final = "no-restricted-imports"
 GLOBAL_RULE: Final = "no-restricted-globals"
 PROPERTY_RULE: Final = "no-restricted-properties"
 NODE_MODULES_RULE: Final = "import/no-nodejs-modules"
-LAYER_LINT_RULES: Final = FrozenOrderedSet(
+LAYER_LINT_RULES: Final = FrozenOrderedSet.of(
     f"eslint/{rule}" for rule in (IMPORT_RULE, GLOBAL_RULE, PROPERTY_RULE)
 )
 GUIDANCE: Final = FrozenOrderedDict.of({
@@ -576,7 +573,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 
 def imports(rule: object) -> str:
     return dumps(
-        FrozenOrderedDict.of({IMPORT_RULE: FrozenList(("error", rule))}),
+        FrozenOrderedDict.of({IMPORT_RULE: FrozenList("error", rule)}),
         default=dict,
     )
 
@@ -584,8 +581,8 @@ def imports(rule: object) -> str:
 def core_bans(rule: object) -> str:
     return dumps(
         FrozenOrderedDict.of({
-            IMPORT_RULE: FrozenList(("error", rule)),
-            PROPERTY_RULE: FrozenList((
+            IMPORT_RULE: FrozenList("error", rule),
+            PROPERTY_RULE: FrozenList(
                 "error",
                 *(
                     FrozenOrderedDict.of({
@@ -596,7 +593,7 @@ def core_bans(rule: object) -> str:
                     for module, names in RUNNERS.items()
                     for name in names
                 ),
-            )),
+            ),
         }),
         default=dict,
     )
@@ -608,21 +605,21 @@ class UiEntry(StrEnum):
 
 
 def ui_bans(*, entry: UiEntry = UiEntry.COMPONENT) -> str:
-    browser = FrozenList(
+    browser = FrozenList.of(
         name
         for name in BROWSER
         if entry is UiEntry.COMPONENT or name != "document"
     )
     return dumps(
         FrozenOrderedDict.of({
-            GLOBAL_RULE: FrozenList((
+            GLOBAL_RULE: FrozenList(
                 "error",
                 *(
                     FrozenOrderedDict.of({"message": IN_BROWSER, "name": name})
                     for name in browser
                 ),
-            )),
-            PROPERTY_RULE: FrozenList((
+            ),
+            PROPERTY_RULE: FrozenList(
                 "error",
                 *(
                     FrozenOrderedDict.of({
@@ -632,7 +629,7 @@ def ui_bans(*, entry: UiEntry = UiEntry.COMPONENT) -> str:
                     })
                     for name in browser
                 ),
-            )),
+            ),
         }),
         default=dict,
     )
@@ -679,25 +676,25 @@ def layer_rule(
             relative=relative,
         )
     message = package.layer.value.message
-    group = FrozenList(
+    group = FrozenList.of(
         glob
         for other in packages
         if other.name and package.layer.rejects(other.layer)
         for glob in (other.name, f"{other.name}/**")
     )
     paths = (
-        FrozenList((
+        FrozenList(
             FrozenOrderedDict.of({
                 "name": "react",
-                "importNames": FrozenList(EFFECT_HOOKS),
+                "importNames": FrozenList.of(EFFECT_HOOKS),
                 "message": IN_ATOMS,
-            }),
-        ))
+            })
+        )
         if package.layer == Layer.UI
         else FrozenList()
     )
     patterns = (
-        FrozenList((import_pattern(group, message=message),))
+        FrozenList(import_pattern(group, message=message))
         if group
         else FrozenList()
     )
@@ -706,7 +703,7 @@ def layer_rule(
         for key, value in (
             (
                 "paths",
-                FrozenList((*paths, *local_paths(relative, message=message))),
+                FrozenList(*paths, *local_paths(relative, message=message)),
             ),
             ("patterns", patterns),
         )
@@ -819,24 +816,24 @@ def adjusted(
         source = texts.get(placement.file)
         return FileRules(
             package=placement.package,
-            allowed=FrozenList(
+            allowed=FrozenList.of(
                 allowed_imports(placement, exceptions=exceptions)
             ),
-            relative=FrozenOrderedSet(
+            relative=FrozenOrderedSet.of(
                 relative_imports(placement, packages=packages, source=source)
             ),
         )
 
-    policies = FrozenList(
+    policies = FrozenList.of(
         (file_rules(placement), placement.file.as_posix())
         for placement in placements
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             policy,
-            FrozenList(file for other, file in policies if other == policy),
+            FrozenList.of(file for other, file in policies if other == policy),
         )
-        for policy in FrozenOrderedSet(
+        for policy in FrozenOrderedSet.of(
             policy
             for policy, _ in policies
             if policy.allowed or policy.relative
@@ -901,12 +898,12 @@ def shell_overrides(placed: Iterable[Placement]) -> str:
     packages = packages_of(placed)
 
     def exclusions(package: Package) -> str:
-        children = FrozenList(nested_in(package, packages=packages))
+        children = FrozenList.of(nested_in(package, packages=packages))
         return dumps(children)
 
     return "".join(
         (
-            f'\t\t{{"files": {dumps(FrozenList((folder_glob(package.folder),)))},'
+            f'\t\t{{"files": {dumps(FrozenList(folder_glob(package.folder)))},'
             f' "excludeFiles": {exclusions(package)},'
             f' "rules": {{"{NODE_MODULES_RULE}": "off"}}}},\n'
         )
@@ -920,7 +917,7 @@ def mount_of(folder: str) -> str:
 
 
 def ui_overrides(placed: OrderedSequence[Placement]) -> str:
-    mounts = FrozenList(
+    mounts = FrozenList.of(
         mount_of(package.folder)
         for package in packages_of(placed)
         if package.layer == Layer.UI
