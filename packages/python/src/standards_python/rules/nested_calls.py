@@ -38,13 +38,15 @@ from standards_python.rules.source import (
 )
 
 LIMIT: Final = 3
+RECORD_CHANGE: Final = ("std.record", "to")
 GUIDE: Final = Guided(
     note=(
         "compose a pipeline in execution order, such as `read_input(path) >> parse >> validate`"
         " for an effect. For a stream use `rows >> step ^ collect()`."
         " Run it once at the boundary. In synchronous code, pass a generator"
         " to its consumer or name the intermediate values."
-        " Plain record construction can stay together"
+        " Plain record construction can stay together, and so can the fields"
+        " of a record change, `amend(old, to(Record, field=value))`"
     ),
     topic=Topic.FUNCTIONS,
 )
@@ -81,6 +83,8 @@ def construction(call: Call, *, definitions: RecordDefinitions) -> bool:
     target = unsubscripted(call.func)
     if (fact := kinds.resolve(target)) is None:
         return False
+    if (fact.module, fact.name) == RECORD_CHANGE:
+        return True
     match kinds.definition(fact):
         case Defined(node=ClassDef() as record):
             if any(
