@@ -138,6 +138,21 @@ def test_a_record_adds_no_operation_and_cannot_hide_an_inner_pipeline() -> None:
     assert "normalize" in found.message
 
 
+def test_the_fields_of_a_record_change_add_no_operation() -> None:
+    change = "from std.record import amend, to\n"
+    assert not violations(
+        RECORDS
+        + change
+        + "v = amend(old, to(Reason, text=normalize(message)))\n"
+    )
+    [found] = violations(
+        RECORDS
+        + change
+        + "v = amend(old, to(Reason, text=normalize(load(source))))\n"
+    )
+    assert "load → normalize → amend" in found.message
+
+
 def test_a_shadowed_record_and_a_custom_initializer_are_operations() -> None:
     code = (
         RECORDS
