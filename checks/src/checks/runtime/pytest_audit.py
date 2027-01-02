@@ -31,7 +31,7 @@ class Pending:
 
     def prepared(self, root: Path, /) -> Launch:
         request = self.keys.pytest.prepare_audit(
-            self.units, root=root, directory=self.directory
+            self.units, root=root, directory=self.directory, repository=root
         )
         return partial(self.launch, request=request)
 
@@ -42,7 +42,7 @@ class Pending:
         *,
         request: PytestAudit,
     ) -> Steps[Finished, Never]:
-        if Path(invocation.cwd).absolute() != request.root:
+        if not Path(invocation.cwd).absolute().is_relative_to(request.root):
             message = (
                 "pytest cannot audit a different project from the one prepared"
             )

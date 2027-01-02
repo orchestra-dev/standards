@@ -1,6 +1,6 @@
 from contextlib import ExitStack, nullcontext
 from enum import Enum, auto
-from functools import partial, reduce, wraps
+from functools import partial, reduce
 from itertools import chain
 from os import pathsep
 from pathlib import Path, PurePosixPath
@@ -27,6 +27,7 @@ from librarian.core.hermetic import (
     FixedInput,
     InputEffect,
     RunnerProfile,
+    VersionedInput,
 )
 from librarian.core.holds import Commit
 from librarian.core.keys import (
@@ -43,7 +44,6 @@ from librarian.core.tree import InvalidPath
 from librarian.core.verification import ScopeName
 from librarian.shell.interfaces.verification import Checks, Driver, Reply
 from librarian.shell.results import private_outcomes
-from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -433,6 +433,35 @@ def derived_recipe(session: Session, *, root: Path) -> RepoPath | None:
             return None
 
 
+ENVIRONMENT_FILES: Final = FrozenOrderedSet("uv.lock", ".python-version")
+
+
+def environment_inputs(
+    check: Check,
+    *,
+    session: Session,
+    root: Path,
+) -> FixedInput | VersionedInput:
+    settings = session.run.project.relative_to(root) / "pyproject.toml"
+    wanted = FrozenOrderedSet.of(
+        PurePosixPath(name) for name in (*ENVIRONMENT_FILES, settings)
+    )
+    match check.options.workspace, session.repo:
+        case Workspace.TRACKED_TREE, Ok(value=repo):
+            tracked = wanted & listed(repo)
+        case _:
+            tracked = FrozenOrderedSet[PurePosixPath]()
+    if not tracked:
+        return FixedInput()
+    return VersionedInput(
+        files=FrozenOrderedSet.of(
+            found
+            for path in tracked
+            if (found := repo_path(root / path, root=root)) is not None
+        )
+    )
+
+
 def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
     project: Path = session.run.project
     match check.recipe, check.launches, repository_root(session):
@@ -442,15 +471,18 @@ def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
             found = derived_recipe(session, root=root)
         case _:
             found = None
-    return (
-        RunnerProfile(
-            recipe=found,
-            inputs=FrozenOrderedDict.of_pairs(
-                (effect, FixedInput()) for effect in InputEffect
-            ),
-        )
-        if found is not None
-        else None
+    match found, repository_root(session):
+        case RepoPath() as recipe, Path() as root:
+            installed = environment_inputs(check, session=session, root=root)
+        case _:
+            return None
+    fixed = FrozenOrderedDict.of_pairs(
+        (effect, FixedInput()) for effect in InputEffect
+    )
+    return RunnerProfile(
+        recipe=recipe,
+        inputs=fixed
+        | FrozenOrderedDict((InputEffect.NATIVE_INPUTS, installed)),
     )
 
 
@@ -645,19 +677,6 @@ def commanded(
         verdict=command_verdict(check, status=status, log=logged(log)),
         logged=Logged(log=str(log)),
     )
-
-
-def defer[**P, T: (Verdict, FrozenList[Check], Command | None)](
-    step: Callable[P, T],
-) -> Callable[P, Effect[T]]:
-    @wraps(step)
-    def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[T]:
-        def run_step() -> T:
-            return step(*args, **kwargs)
-
-        return blocking.call(run_step)
-
-    return pending
 
 
 type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]

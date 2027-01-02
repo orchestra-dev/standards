@@ -6,6 +6,7 @@ import pytest
 from librarian.core.verification import ScopeName
 from standards_testkit.fakes import Spy
 from standards_testkit.runner import read, recorded, run_fake, write
+from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.effect import settled
 from std.result import Ok
@@ -25,7 +26,6 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.plan.units import Matching, PerCase, PerMutant, Units
-from checks.runtime.runner import defer
 from tests.runner_data import (
     LIB,
     MUTATE,
@@ -50,7 +50,7 @@ def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
     profile = work / "home" / "runtime.toml"
     unstaged(profile, text="threshold = 7\n")
 
-    @defer
+    @blocking.step
     def tested(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert selected
         unstaged(profile, text="threshold = 8\n")
@@ -110,7 +110,7 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     lost = Spy[str]()
     told = Reason(text="pytest collects no test tests/test_a.py::test_f")
 
-    @defer
+    @blocking.step
     def tested(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         given.record(FrozenList.of(selected))
         return Verdict(
@@ -212,7 +212,7 @@ def test_reported_durations_leave_unaudited_results_unrecorded(
     write(project / "tests/test_a.py", text=TESTED.format(function="f"))
     recorded_tests(project)
 
-    @defer
+    @blocking.step
     def measure(
         _: Context,
         *,
@@ -257,7 +257,7 @@ def test_partial_timings_do_not_split_future_mutation_runs(
     recorded_tests(project)
     seen = Spy[FrozenList[str]]()
 
-    @defer
+    @blocking.step
     def measure(
         _: Context,
         *,
@@ -307,7 +307,7 @@ def test_a_covered_check_without_an_enforced_test_runner_executes_every_definiti
     given = Spy[FrozenList[str]]()
     failing = Spy[str]()
 
-    @defer
+    @blocking.step
     def mutated(
         _: Context,
         *,

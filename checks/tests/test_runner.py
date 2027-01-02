@@ -39,7 +39,7 @@ from standards_testkit.runner import (
     write,
 )
 from standards_testkit.worktrees import commit_index
-from std import runtime
+from std import blocking, runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -67,6 +67,7 @@ from checks.base.values import (
 from checks.plan.declaration import (
     Check,
     Checker,
+    CheckOptions,
     Command,
     Definition,
     Finished,
@@ -76,6 +77,7 @@ from checks.plan.declaration import (
     ProgramLookup,
     Tools,
     Whole,
+    Workspace,
 )
 from checks.plan.package import Package, Run
 from checks.plan.results import Logged
@@ -86,7 +88,6 @@ from checks.runtime import runner
 from checks.runtime.runner import (
     Host,
     Session,
-    defer,
     run,
     unkept,
     unverifiable,
@@ -253,7 +254,7 @@ def test_a_tree_acquisition_error_fails_before_running_the_check(
     assert not (work / "logs/observed").exists()
 
 
-def test_a_deferred_check_keeps_its_checker_and_waits_for_the_runner(
+def test_a_check_step_waits_for_the_runner(
     tmp_path: Path,
 ) -> None:
     observed = tmp_path / "selected"
@@ -266,9 +267,7 @@ def test_a_deferred_check_keeps_its_checker_and_waits_for_the_runner(
         _ = (given.logs / "selected").write_text(",".join(selected) + "\n")
         return Verdict(status=Passed(), passed=FrozenOrderedSet.of(selected))
 
-    step = defer(record_selection)
-    assert step.__module__ == record_selection.__module__
-    assert step.__qualname__ == record_selection.__qualname__
+    step = blocking.step(record_selection)
     inputs = FrozenList("app.py", "helper.py")
     pending = step(shells.context(tmp_path, logs=tmp_path), selected=inputs)
     assert not observed.exists()
@@ -485,7 +484,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
     assert calls(work) == ("edit", "pass")
 
 
-@defer
+@blocking.step
 def editing(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     assert FrozenList.of(selected) == ("a", "b")
     appended("# edited\n", path=context.project / "a/lib.py")
@@ -506,7 +505,7 @@ def test_a_step_is_handed_the_members_and_an_edit_leaves_it_unrecorded(
     assert any("plan changed" in error for error in found.run.errors)
 
 
-@defer
+@blocking.step
 def flaky(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     assert not selected
     assert context.snapshot is not None
@@ -540,7 +539,7 @@ def test_a_missing_tool_fails_the_check(work: Path) -> None:
     assert not calls(work)
 
 
-@defer
+@blocking.step
 def unable(_: Context) -> Verdict:
     return Verdict(
         status=Skipped(
@@ -549,7 +548,7 @@ def unable(_: Context) -> Verdict:
     )
 
 
-@defer
+@blocking.step
 def nothing(_: Context) -> Verdict:
     return Verdict(status=Skipped(reason=Reason(text="no sources")))
 
@@ -582,7 +581,7 @@ def asking(context: Context) -> Steps[Verdict, Never, Scope]:
     return Verdict(status=Passed())
 
 
-@defer
+@blocking.step
 def quiet(_: Context) -> Verdict:
     return Verdict(status=Passed())
 
@@ -789,6 +788,38 @@ def test_an_untracked_checks_toml_leaves_the_keys(work: Path) -> None:
     assert FrozenList.of(keys_at(work, home=home)) == keys
 
 
+def test_a_changed_environment_file_reruns_only_checks_that_run_in_it(
+    work: Path,
+) -> None:
+    write(work / "project/checks.toml", text="")
+    write(work / "project/pyproject.toml", text="[tool.pytest]\n")
+    locked, loose = (
+        Check(
+            name=name,
+            run=PASS,
+            checkers=FrozenList(),
+            launches=Launches.PINNED,
+            units=Units(grain=PerFile()),
+            options=CheckOptions(workspace=workspace),
+        )
+        for name, workspace in (
+            ("locked", Workspace.TRACKED_TREE),
+            ("loose", Workspace.CHECKOUT),
+        )
+    )
+    fake = FakeLanguage(declared=FrozenList(locked, loose))
+    kept = amend(host(work), to(Host, profile=None))
+    first = synced_run(started(work, fake=fake), kept=kept)
+    assert told(work, status=first).status == 0
+    write(
+        work / "project/pyproject.toml", text="[tool.pytest]\nstrict = true\n"
+    )
+    status = synced_run(started(work, fake=fake), kept=kept)
+    assert FrozenOrderedSet.of(
+        (name, found) for name, _, found in told(work, status=status).statuses()
+    ) == FrozenOrderedSet(("locked", "passed"), ("loose", "recorded"))
+
+
 def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_first(
     work: Path,
 ) -> None:
@@ -934,7 +965,7 @@ def test_a_command_check_runs_on_the_plain_path_without_a_pinned_python(
     ]
 
 
-@defer
+@blocking.step
 def handed(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(
         status=Passed() if FrozenList.of(selected) == ("a", "b") else Failed()
@@ -1112,7 +1143,7 @@ class FixtureLanguage:
         return FrozenList(batch("lint", step=linted))
 
 
-@defer
+@blocking.step
 def linted(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(
         status=Passed()
@@ -1132,7 +1163,7 @@ def fixture_run(work: Path, selection: Selection) -> int:
         language="fixture",
         files=Files(files=FrozenList(), tests=FrozenList()),
         tools=language.tools,
-        checks=defer(language.checks),
+        checks=blocking.step(language.checks),
         toolchain=language.toolchain,
         packages=language.packages,
     )
@@ -1180,7 +1211,7 @@ def charged_file(path: PurePosixPath) -> bool:
 
 
 def per_file(finding: Finding, *, status: Passed | Failed) -> Check:
-    @defer
+    @blocking.step
     def lint(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert not selected
         return Verdict(status=status, findings=FrozenList(finding))
@@ -1290,7 +1321,7 @@ def test_a_checker_lost_after_running_fails_without_recording(
     checker = work / "project/app.py"
     write(checker, text=LIB)
 
-    @defer
+    @blocking.step
     def rename(_: Context) -> Verdict:
         write(checker, text=LIB.replace("def f(", "def renamed("))
         return Verdict(status=Passed())
@@ -1312,7 +1343,7 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     write(work / "project/lib.py", text=LIB)
     given = Spy[FrozenList[str]]()
 
-    @defer
+    @blocking.step
     def measure(
         _: Context,
         *,
@@ -1386,7 +1417,7 @@ def test_a_keyed_rule_scan_reads_every_file_when_one_file_is_stale(
         definition = PurePosixPath(work) / "project/app.py"
         return FrozenOrderedDict(("first", definition), ("second", definition))
 
-    @defer
+    @blocking.step
     def scan(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert FrozenList.of(selected) == ("a/lib.py", "app.py", "b/lib.py")
         return Verdict(status=Passed())
@@ -1435,7 +1466,7 @@ def test_a_fresh_rule_scan_reports_once_and_keeps_every_diagnostic(
         definition = PurePosixPath(work) / "project/app.py"
         return FrozenOrderedDict(("first", definition), ("second", definition))
 
-    @defer
+    @blocking.step
     def scan(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert FrozenList.of(selected) == ("a/lib.py", "app.py", "b/lib.py")
         return Verdict(

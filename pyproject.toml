@@ -22,6 +22,14 @@ data = [
 ]
 
 [tool.librarian.reads]
+"packages/testkit/src/standards_testkit/helpers.py::PINS" = [
+    ".python-version",
+    "checks.toml",
+    "packages/typescript/src/standards_typescript/config/tools/package-lock.json",
+    "packages/typescript/src/standards_typescript/config/tools/package.json",
+    "pyproject.toml",
+    "uv.lock",
+]
 "checks/tests/test_imports.py::test_standards_uses_librarian_without_importing_its_stores" = [
     "checks/build_backend",
     "checks/src",

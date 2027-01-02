@@ -41,7 +41,7 @@ lazy from librarian.core.python_bindings import ModuleLookup
 from checks.base.imports import parsed_module
 from checks.base.values import Outcome, Verdict, summarized
 from checks.languages import architecture
-from checks.languages.checkout import scope_read, unworked, worktree_step
+from checks.languages.checkout import scoped, unworked, worktree_step
 from checks.languages.judging import (
     checkers_of,
     judged,
@@ -57,7 +57,7 @@ from checks.rules.docs import doc_links, glossary, symbols
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.repository import generated, markdown
 from checks.rules.repository.markdown import Specs
-from checks.runtime.git import snapshot_taken
+from checks.runtime.git import worktree
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.git_index import GitFailure, Snapshot
 lazy from checks.plan.declaration import Context
@@ -267,7 +267,7 @@ def generate(
     *,
     name: str,
 ) -> std.effect.Steps[FrozenList[str], Malformed]:
-    taken = yield from (folder >> snapshot_taken).failing_as(
+    taken = yield from (folder >> blocking.step(worktree)).failing_as(
         unreadable_repository
     )
     scope = scope_of(
@@ -339,7 +339,7 @@ def scope_judged[T](
     context: Context,
     taken: Snapshot,
 ) -> std.effect.Steps[T, Malformed]:
-    scope = yield from (context >> scope_read(taken=taken))
+    scope = yield from (context >> blocking.step(scoped)(taken=taken))
     result = yield from judge(taken.root, scope=scope)
     return result
 
