@@ -1,6 +1,6 @@
 from enum import StrEnum, auto
 from itertools import islice
-from typing import TypeIs, final
+from typing import TypeIs
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
@@ -19,7 +19,6 @@ class Direction(StrEnum):
     INCREASE = auto()
 
 
-@final
 @record
 class Declaration:
     path: PurePosixPath
@@ -28,7 +27,6 @@ class Declaration:
     identity: str = ""
 
 
-@final
 @record
 class Change:
     path: PurePosixPath

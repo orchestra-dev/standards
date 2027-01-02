@@ -45,7 +45,6 @@ class Guard(NamedTuple):
     check: expr
 
 
-@final
 @stateful
 class Dependency:
     choice: str

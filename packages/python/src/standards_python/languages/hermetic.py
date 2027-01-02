@@ -2,7 +2,7 @@ from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.files
@@ -61,7 +61,6 @@ PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]](
 )
 
 
-@final
 @stateful
 class PythonTree:
     context: Context

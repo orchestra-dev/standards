@@ -1,12 +1,9 @@
 id: class-method-count
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Header:
         title: str

@@ -1,12 +1,9 @@
 id: namespaces-are-declared
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Item:
         title: str

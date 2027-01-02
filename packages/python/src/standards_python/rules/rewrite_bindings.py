@@ -16,7 +16,7 @@ from ast import (
 )
 from enum import Enum, auto
 from itertools import takewhile
-from typing import Final, final
+from typing import Final
 lazy from ast import AST, Module, expr, stmt
 lazy from collections.abc import Iterator
 
@@ -61,7 +61,6 @@ class Binding(Enum):
     OCCUPIED = auto()
 
 
-@final
 @record
 class Plan:
     prefix: int

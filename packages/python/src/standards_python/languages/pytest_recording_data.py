@@ -1,4 +1,4 @@
-from typing import Final, final
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -9,7 +9,6 @@ RECORDING_TREE: Final = "STANDARDS_PYTEST_TREE"
 RECORDING_VERSION: Final = 1
 
 
-@final
 @record
 class TestRecording:
     version: int

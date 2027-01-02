@@ -4,7 +4,7 @@ from pathlib import Path
 from re import fullmatch
 from sys import executable, stderr
 from tempfile import TemporaryDirectory
-from typing import Final, TypedDict, final
+from typing import Final, TypedDict
 
 from librarian.shell.results import Results
 from std.codec import JsonValue
@@ -40,13 +40,11 @@ class PullRequestFields(TypedDict, extra_items=JsonValue):
     merge_commit_sha: str | None
 
 
-@final
 @record
 class UnmergedPull:
     pass
 
 
-@final
 @record
 class MergedPull:
     merge_commit_sha: str | None

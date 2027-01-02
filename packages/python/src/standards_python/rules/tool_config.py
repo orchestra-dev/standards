@@ -1,7 +1,7 @@
 from functools import reduce
 from json import dumps
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 from checks.base.items import UNNAMED
@@ -64,7 +64,6 @@ def ruff_config(
     return f"lint.extend-per-file-ignores = {{{pairs}}}"
 
 
-@final
 @record
 class RuffRun:
     scanned: FrozenList[PurePosixPath]

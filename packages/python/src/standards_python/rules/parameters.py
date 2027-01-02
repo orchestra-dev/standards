@@ -1,5 +1,5 @@
 from itertools import pairwise
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePosixPath
 
@@ -12,7 +12,6 @@ lazy from tree_sitter import Node
 RULE: Final = "multiline-parameter-comma"
 
 
-@final
 @record
 class Comma:
     line: int

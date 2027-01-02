@@ -2,7 +2,7 @@ from decimal import Decimal
 from functools import partial
 from math import ceil
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, relative
@@ -20,7 +20,6 @@ lazy from checks.base.markup import XmlElement
 FAILURES: Final = FrozenOrderedSet("failure", "error")
 
 
-@final
 @record
 class RuffViolation:
     path: PurePosixPath

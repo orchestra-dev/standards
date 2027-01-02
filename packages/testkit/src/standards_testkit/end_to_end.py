@@ -2,7 +2,7 @@ import os
 from os import defpath
 from pathlib import Path
 from sys import executable
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import EMPTY_MAPPING
@@ -44,7 +44,6 @@ def fixture_environment(
     )
 
 
-@final
 @record
 class PartRun:
     status: int

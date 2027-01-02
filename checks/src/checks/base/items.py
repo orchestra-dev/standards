@@ -1,11 +1,10 @@
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 from std.record import record
 
 
-@final
 @record
 class ItemName:
     segments: FrozenList[str]
@@ -14,7 +13,6 @@ class ItemName:
         return ".".join(self.segments)
 
 
-@final
 @record
 class Unnamed:
     pass

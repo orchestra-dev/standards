@@ -123,7 +123,6 @@ def read_enum_keys(
     return FrozenOrderedDict()
 
 
-@final
 @record
 class Declarations:
     provided: FrozenOrderedSet[str]
@@ -257,7 +256,6 @@ def file_findings(
         )
 
 
-@final
 @record
 class Policy:
     provided: FrozenOrderedSet[str] = std_api.MISSING

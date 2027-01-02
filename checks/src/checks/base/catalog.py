@@ -2,7 +2,7 @@ import re
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from re import DOTALL, Pattern
-from typing import Final, Protocol, final, override
+from typing import Final, Protocol, override
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -44,7 +44,6 @@ class ExceptionPolicy(Enum):
     FORBID = auto()
 
 
-@final
 @record
 class Rule:
     kind: str
@@ -55,7 +54,6 @@ class Rule:
         return rule == self.kind
 
 
-@final
 @stateful
 class Family:
     kind: str
@@ -144,7 +142,6 @@ CORE: Final[FrozenList[Entry]] = FrozenList(
 )
 
 
-@final
 @stateful
 class Catalog:
     language: str

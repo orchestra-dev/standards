@@ -1,7 +1,7 @@
 from fnmatch import fnmatchcase
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, Literal, Protocol, assert_never, final
+from typing import Final, Literal, Protocol, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import (
@@ -85,7 +85,6 @@ IGNORED: Final = FrozenOrderedDict[str, str](
 )
 
 
-@final
 @record
 class Refusal:
     where: str
@@ -94,13 +93,11 @@ class Refusal:
     fix: str
 
 
-@final
 @record
 class WorkspaceFields:
     entry: FrozenList[str] = FrozenList()
 
 
-@final
 @record
 class KnipFields:
     entry: FrozenList[str] = FrozenList()
@@ -111,7 +108,6 @@ class KnipFields:
     ignore_files: FrozenList[Glob | InvalidGlob] = FrozenList()
 
 
-@final
 @record
 class Config:
     path: PurePosixPath
@@ -603,7 +599,6 @@ def with_fallback_stryker(
     })
 
 
-@final
 @record
 class KnipSetup:
     mode: KnipMode
@@ -643,7 +638,6 @@ def run(
     )
 
 
-@final
 @record
 class KnipHint:
     type: str
@@ -651,7 +645,6 @@ class KnipHint:
     workspace: str | None = None
 
 
-@final
 @record
 class IgnoredHint:
     name: str

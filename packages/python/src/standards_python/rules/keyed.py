@@ -8,7 +8,6 @@ from ast import (
     parse,
     walk,
 )
-from typing import final
 lazy from pathlib import PurePosixPath
 
 from std.collections import (
@@ -20,7 +19,6 @@ from std.collections import (
 from std.record import record
 
 
-@final
 @record
 class KeyedField:
     path: PurePosixPath

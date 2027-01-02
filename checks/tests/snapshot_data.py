@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from os import fsdecode, fsencode
 from pathlib import Path
-from typing import Annotated, Final, final
+from typing import Annotated, Final
 
 import pygit2
 from pygit2.enums import FileMode
@@ -15,7 +15,6 @@ SCRIPT: Final = "#!/bin/sh\necho ran\n"
 ODD: Final = b"latin-\xff.txt"
 
 
-@final
 @record
 class Comparison:
     project: str
@@ -27,7 +26,6 @@ class Comparison:
     staged_scripts: str
 
 
-@final
 @record
 class GitEvidence:
     version: Annotated[str, Pattern(regex=r"^git version [0-9][^\n]*$")]

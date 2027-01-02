@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
@@ -20,7 +20,6 @@ lazy from checks.base.items import FindingItem
 STALE: Final = "stale-exception"
 
 
-@final
 @record
 class Finding:
     path: PurePosixPath

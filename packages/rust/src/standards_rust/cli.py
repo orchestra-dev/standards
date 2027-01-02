@@ -1,7 +1,7 @@
 import sys
 from functools import partial
 from pathlib import Path
-from typing import Annotated, Final, assert_never, final
+from typing import Annotated, Final, assert_never
 
 from checks.base.pins import Pins
 from checks.base.values import Failed, Reason, Verdict
@@ -33,7 +33,6 @@ USAGE: Final = (
 )
 
 
-@final
 @record
 class Options:
     project: Annotated[Path, Positional()]
@@ -60,7 +59,6 @@ def module_report(arguments: OrderedSequence[str]) -> int:
             assert_never(outcome)
 
 
-@final
 @record
 class Inventory:
     project: Annotated[Path, Positional(text="Cargo workspace")]

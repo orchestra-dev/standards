@@ -1,6 +1,5 @@
 from functools import partial
 from pathlib import Path
-from typing import final
 lazy from collections.abc import Iterable
 
 import std.files
@@ -28,27 +27,23 @@ lazy from checks.plan.host import Shell
 lazy from checks.runtime import options
 
 
-@final
 @record(unknown="ignore")
 class Accepted:
     issue: Ticket
 
 
-@final
 @keyed(pascal)
 @record
 class State:
     valid: Accepted
 
 
-@final
 @record(unknown="ignore")
 class IssueRecord:
     revision: str
     state: State
 
 
-@final
 @record(unknown="ignore")
 class Response:
     record: IssueRecord

@@ -2,7 +2,6 @@ from ast import Expr, Module
 from functools import partial
 from keyword import iskeyword
 from pathlib import PurePosixPath
-from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from librarian.core.python_bindings import ModuleName, ModuleSource
@@ -32,7 +31,6 @@ from checks.rules.docs.doc_links import (
 lazy from checks.rules.docs.doc_links import Scope
 
 
-@final
 @record
 class Reference:
     document: PurePosixPath

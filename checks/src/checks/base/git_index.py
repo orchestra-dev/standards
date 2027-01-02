@@ -1,6 +1,5 @@
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
-from typing import final
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import Path
 
@@ -9,7 +8,6 @@ from std.record import amend, record, to
 from std.result import Ok, Result
 
 
-@final
 @record
 class File:
     path: PurePosixPath
@@ -21,7 +19,6 @@ class File:
         return mode
 
 
-@final
 @record
 class Entry:
     path: PurePosixPath
@@ -30,7 +27,6 @@ class Entry:
     stage: int = 0
 
 
-@final
 @record
 class Snapshot:
     root: Path
@@ -41,7 +37,6 @@ class Snapshot:
     ignored: FrozenList[str]
 
 
-@final
 @record
 class GitFailure:
     message: str

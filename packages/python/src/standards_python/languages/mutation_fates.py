@@ -6,7 +6,7 @@ from math import ceil
 from operator import add
 from os import getpid
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, NotRequired, TypedDict, final
+from typing import Final, Never, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
 import std.files
@@ -138,7 +138,6 @@ def execution_stamp(
     )
 
 
-@final
 @record
 class ModuleChanges:
     path: PurePosixPath
@@ -157,7 +156,6 @@ def decoded_changes(
     return ModuleChanges(path=path, by_key=changes)
 
 
-@final
 @record
 class MutationDecodeFailure:
     error: Malformed
@@ -232,7 +230,6 @@ class MembershipStatus(Enum):
     VERIFIED = auto()
 
 
-@final
 @stateful
 class MutationWork:
     candidates: FrozenList[Candidate]
@@ -289,7 +286,6 @@ def verified_membership(
     return None
 
 
-@final
 @record
 class CoverageMembership:
     native: EffectiveCoverage | None = None
@@ -516,7 +512,6 @@ class MutantMeta(TypedDict, extra_items=JsonValue):
     exit_code_by_key: FrozenOrderedDict[str, int | None]
 
 
-@final
 @record
 class MutantFilterCounts:
     killed_by_types: int = 0

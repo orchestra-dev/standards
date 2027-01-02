@@ -12,7 +12,7 @@ from ast import (
 )
 from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
@@ -87,7 +87,6 @@ def qualified(
     )
 
 
-@final
 @record
 class Finding:
     line: str
@@ -224,7 +223,6 @@ def items(path: PurePosixPath, *, text: str) -> Iterator[ItemName]:
     )
 
 
-@final
 @record
 class Swept:
     side: Side

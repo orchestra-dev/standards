@@ -1,4 +1,4 @@
-from typing import Final, final, override
+from typing import Final, override
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
@@ -7,7 +7,6 @@ from std.record import record
 DOT: Final = "."
 
 
-@final
 @record
 class ModuleName:
     parts: FrozenList[str]

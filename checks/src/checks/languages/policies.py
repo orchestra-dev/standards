@@ -1,6 +1,6 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Protocol, final
+from typing import Protocol
 lazy from collections.abc import Callable, Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
@@ -39,7 +39,6 @@ class Findings(Protocol):
     ) -> Iterable[Issue]: ...
 
 
-@final
 @stateful
 class Standard:
     configuration: Configuration

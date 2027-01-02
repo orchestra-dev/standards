@@ -1,5 +1,5 @@
 from enum import Enum, auto
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 
 from librarian.core import verification
 from librarian.core.declarations import AlwaysRuns
@@ -36,7 +36,6 @@ LABELS: Final = FrozenOrderedDict.of({
 })
 
 
-@final
 @record
 class Eligibility:
     part: str

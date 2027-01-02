@@ -1,7 +1,7 @@
 import re
 from itertools import batched
 from re import IGNORECASE
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
@@ -19,7 +19,6 @@ MERMAID: Final = re.compile(r"^mermaid(?:\s|$)")
 IMAGE: Final = re.compile(r"<img(?:\s|/|>)", IGNORECASE)
 
 
-@final
 @record
 class Marker:
     line: int
@@ -33,7 +32,6 @@ class Marker:
         return not self.tail
 
 
-@final
 @record
 class Section:
     name: str

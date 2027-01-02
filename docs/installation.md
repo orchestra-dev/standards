@@ -82,14 +82,13 @@ The `standards-cli` wheel depends on std. A project can use the parser without i
 
 ```python
 from pathlib import Path
-from typing import Annotated, Literal, final
+from typing import Annotated, Literal
 
 from standards_cli.arguments import build
 from standards_cli.schema import Help, Positional
 from std.record import record
 
 
-@final
 @record
 class Show:
     command: Literal["show"]
@@ -109,7 +108,6 @@ Use strings, integers, paths or string literals as values. Give a field a fixed 
 Put global options on an untagged record. Give it one required field whose type is a tagged command or a union of tagged commands. The same pattern inside a tagged command creates another level. Each level owns its options and defaults.
 
 ```python
-@final
 @record
 class Publish:
     command: Literal["publish"]
@@ -118,14 +116,12 @@ class Publish:
     promote: Annotated[int | None, Help(exclusive="target")] = None
 
 
-@final
 @record
 class Notes:
     command: Literal["notes"]
     action: Publish
 
 
-@final
 @record
 class Request:
     repo: Path = Path(".")

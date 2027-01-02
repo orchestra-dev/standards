@@ -1,6 +1,6 @@
 import re
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
@@ -260,7 +260,6 @@ def sources_of(
     return FrozenOrderedSet(*roots, *core_files(found, files=files))
 
 
-@final
 @stateful
 class CoreRun:
     metadata: CargoMetadata

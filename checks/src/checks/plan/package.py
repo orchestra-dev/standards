@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Protocol, final, override
+from typing import Protocol, override
 lazy from collections.abc import Callable, Iterable
 lazy from pathlib import Path
 
@@ -77,7 +77,6 @@ type PackageFolders = Callable[[Context], Iterable[str]]
 type Teach = Callable[[str], Teaching]
 
 
-@final
 @stateful
 class Package:
     language: str
@@ -123,7 +122,6 @@ class Package:
 type Loader = Callable[[], Result[Package, Malformed]]
 
 
-@final
 @stateful
 class Run:
     package: Package

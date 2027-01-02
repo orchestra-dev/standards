@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import field, record
@@ -13,7 +13,6 @@ MANIFEST: Final = "package.json"
 MANIFEST_PATH: Final = PurePosixPath(MANIFEST)
 
 
-@final
 @record
 class PackageManifest:
     name: str | None = None

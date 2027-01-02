@@ -3,7 +3,7 @@ from pathlib import Path
 from re import fullmatch
 from sys import executable
 from tempfile import TemporaryDirectory
-from typing import Protocol, final
+from typing import Protocol
 
 from librarian.shell.outcome_plan import plan_json
 from librarian.shell.outcome_scope import (
@@ -36,7 +36,6 @@ class StartingCheckout(Enum):
     DIRTY = auto()
 
 
-@final
 @stateful
 class Publication:
     repository: Repository

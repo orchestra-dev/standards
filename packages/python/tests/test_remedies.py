@@ -1,7 +1,7 @@
 from ast import dump, parse
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base import imports
@@ -14,22 +14,6 @@ from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.schemas import decode_definition
-from standards_testkit import shells
-from standards_testkit.helpers import STANDARDS, ok
-from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import held, tracked, tracked_project, write
-from std import runtime
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-)
-from std.consumers import duplicated
-from std.record import record
-lazy from checks.base.values import Finding
-lazy from checks.plan.declaration import Check, Context
-lazy from std.collections import OrderedMapping, OrderedSet
-
 from standards_python.languages import python
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
@@ -46,6 +30,22 @@ from standards_python.rules.catalog import (
     SPECIALISE_THE_CALL,
     UTF8_JSON,
 )
+from standards_testkit import shells
+from standards_testkit.helpers import STANDARDS, ok
+from standards_testkit.verdicts import ran
+from standards_testkit.worktrees import held, tracked, tracked_project, write
+from std import runtime
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+)
+from std.consumers import duplicated
+from std.record import record
+lazy from checks.base.values import Finding
+lazy from checks.plan.declaration import Check, Context
+lazy from std.collections import OrderedMapping, OrderedSet
+
 from tests.cases import CASES
 from tests.remedies import (
     ABSENCE_PIPELINE,
@@ -106,7 +106,6 @@ def test_every_shipped_python_rewrite_has_a_project_example() -> None:
     )
 
 
-@final
 @record
 class Example:
     rule: str

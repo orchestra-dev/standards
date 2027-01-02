@@ -1,6 +1,6 @@
 from argparse import SUPPRESS, ArgumentParser
 from operator import attrgetter
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from argparse import Namespace
 lazy from collections.abc import Callable, Iterable, Iterator
 lazy from typing import TypeForm
@@ -173,7 +173,6 @@ def fields_of(
     yield child.name, FrozenOrderedDict.of_pairs(children)
 
 
-@final
 @stateful
 class Parser[T]:
     program: ArgumentParser

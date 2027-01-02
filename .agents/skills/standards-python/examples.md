@@ -300,6 +300,32 @@ def with_tag(tags: OrderedSequence[str]) -> OrderedSequence[str]:
     return FrozenList(*tags, "reviewed")
 ```
 
+## `records-are-already-final`
+
+Fails:
+
+```python
+from typing import final
+from std.record import record
+
+
+@final
+@record
+class Order:
+    amount: int
+```
+
+Passes:
+
+```python
+from std.record import record
+
+
+@record
+class Order:
+    amount: int
+```
+
 ## `repeated-dict-key-assignment`
 
 Fails:

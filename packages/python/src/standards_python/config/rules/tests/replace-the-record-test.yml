@@ -1,12 +1,9 @@
 id: replace-the-record
 valid:
   - |
-    from typing import final
-
     from std.record import amend, record, to
 
 
-    @final
     @record
     class Order:
         total: int
@@ -89,9 +86,6 @@ invalid:
     def cleared(order: Order | None, *, fallback: Order = Order(total=0)) -> None:
         del fallback.total
   - |
-    from typing import final
-
-    @final
     @record
     class Order:
         total: int

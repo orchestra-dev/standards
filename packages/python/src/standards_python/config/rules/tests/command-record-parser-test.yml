@@ -1,7 +1,7 @@
 id: command-record-parser
 valid:
   - |
-    from typing import Annotated, Literal, final
+    from typing import Annotated, Literal
     lazy from collections.abc import Iterable
 
     from standards_cli.arguments import build
@@ -10,7 +10,6 @@ valid:
     from std.result import catching
 
 
-    @final
     @record
     class Show:
         command: Literal["show"]

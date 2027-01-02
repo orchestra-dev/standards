@@ -12,7 +12,7 @@ from ast import (
     stmt,
 )
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
@@ -42,14 +42,12 @@ from standards_python.rules.catalog import PYTHON_RULES
 NO_PATHS: Final = FrozenList[PurePosixPath]()
 
 
-@final
 @record
 class Rule:
     code: str
     advice: str
 
 
-@final
 @record
 class Finding:
     line: int

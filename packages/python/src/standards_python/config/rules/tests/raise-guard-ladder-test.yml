@@ -1,12 +1,9 @@
 id: raise-guard-ladder
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Rectangle:
         width: int

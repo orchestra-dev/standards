@@ -1,4 +1,4 @@
-from typing import Literal, assert_never, final
+from typing import Literal, assert_never
 lazy from collections.abc import Iterator
 lazy from enum import Enum
 
@@ -7,7 +7,6 @@ from std.record import record
 from std.schema import kebab
 
 
-@final
 @record
 class Help:
     text: str = ""
@@ -16,14 +15,12 @@ class Help:
     metavar: str | None = None
 
 
-@final
 @record
 class Positional:
     text: str = ""
     metavar: str | None = None
 
 
-@final
 @record
 class Flag:
     spelling: str
@@ -31,7 +28,6 @@ class Flag:
     text: str = ""
 
 
-@final
 @record
 class Flags:
     entries: FrozenList[Flag]
@@ -41,14 +37,12 @@ type Style = Help | Positional | Flags
 type Arity = Literal["one", "optional", "many", "some"]
 
 
-@final
 @record
 class Tag:
     name: str
     help: str
 
 
-@final
 @record
 class Parameter:
     name: str

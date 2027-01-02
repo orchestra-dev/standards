@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from ast import AST
 lazy from collections.abc import Iterable, Iterator
 
@@ -55,7 +55,6 @@ lazy from standards_python.rules.direct_io import Judge
 lazy from standards_python.rules.pyproject import ProjectRole
 
 
-@final
 @record
 class RuleScope:
     role: ProjectRole | None = None

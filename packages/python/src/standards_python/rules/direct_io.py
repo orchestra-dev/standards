@@ -44,7 +44,7 @@ from enum import Flag, auto
 from functools import partial
 from itertools import pairwise
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from ast import expr, stmt
 lazy from collections.abc import Callable, Iterator
 
@@ -492,7 +492,6 @@ def execution(
             return Execution.SYNC
 
 
-@final
 @stateful
 class Scope:
     bindings: Bindings

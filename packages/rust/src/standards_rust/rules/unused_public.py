@@ -1,6 +1,6 @@
 from enum import Enum
 from pathlib import PurePosixPath
-from typing import Final, NamedTuple, final
+from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
@@ -86,7 +86,6 @@ class Use(Enum):
     UNKNOWN = "unknown"
 
 
-@final
 @record
 class Library:
     package: str
@@ -99,7 +98,6 @@ class ReferenceOrigin(Enum):
     PRODUCT = "product"
 
 
-@final
 @record
 class Reference:
     package: str
@@ -163,7 +161,6 @@ def grouped[K, V](pairs: OrderedSequence[tuple[K, V]]) -> Grouped[K, V]:
     )
 
 
-@final
 @record
 class Workspace:
     texts: FrozenOrderedDict[PurePosixPath, str]
@@ -479,7 +476,6 @@ class FindingOrder(NamedTuple):
     rule: str
 
 
-@final
 @record
 class Finding:
     path: PurePosixPath

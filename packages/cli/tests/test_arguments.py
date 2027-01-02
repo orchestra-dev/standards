@@ -1,13 +1,12 @@
 from enum import Enum, auto
 from pathlib import Path
-from typing import Annotated, Literal, final
+from typing import Annotated, Literal
 
 import pytest
-from std.collections import FrozenList
-from std.record import field, record
-
 from standards_cli.arguments import build
 from standards_cli.schema import Flag, Help, Positional
+from std.collections import FrozenList
+from std.record import field, record
 
 
 class Output(Enum):
@@ -15,7 +14,6 @@ class Output(Enum):
     DETAIL = auto()
 
 
-@final
 @record
 class Impact:
     command: Annotated[Literal["impact"], Help(text="find affected symbols")]
@@ -33,7 +31,6 @@ class Impact:
     ] = None
 
 
-@final
 @record
 class Show:
     command: Literal["show"]
@@ -81,7 +78,6 @@ def test_typed_subcommands_distinguish_omission_and_repetition() -> None:
     )
 
 
-@final
 @record
 class Files:
     encoding: Annotated[Literal["ascii", "utf8"], Positional()]
@@ -140,19 +136,16 @@ def test_help_belongs_to_the_declaration(
     assert phrase in capsys.readouterr().out
 
 
-@final
 @record
 class Duplicate:
     command: Literal["show"]
 
 
-@final
 @record
 class MissingTag:
     command: str
 
 
-@final
 @record
 class BadSwitch:
     mode: Annotated[
@@ -160,14 +153,12 @@ class BadSwitch:
     ] = "one"
 
 
-@final
 @record
 class Unclear:
     first: Annotated[FrozenList[str], Positional()]
     second: Annotated[FrozenList[str], Positional()]
 
 
-@final
 @record
 class Unsupported:
     tags: FrozenList[float]
@@ -190,14 +181,12 @@ def test_refuse_invalid_grammars_before_parsing() -> None:
         _ = build(int, program="demo")
 
 
-@final
 @record
 class Sync:
     command: Literal["sync"]
     remote: Annotated[str, Positional()] = "origin"
 
 
-@final
 @record
 class Publish:
     command: Annotated[Literal["publish"], Help(text="publish a plan")]
@@ -210,21 +199,18 @@ class Publish:
 type Action = Sync | Publish
 
 
-@final
 @record
 class Notes:
     command: Annotated[Literal["notes"], Help(text="share metadata")]
     action: Action
 
 
-@final
 @record
 class Inspect:
     command: Literal["inspect"]
     repo: str = "local"
 
 
-@final
 @record
 class Request:
     task: Notes | Inspect
@@ -339,46 +325,39 @@ def test_missing_commands_name_the_public_selection(
     assert f"required: {tag}" in capsys.readouterr().err
 
 
-@final
 @record
 class Nested:
     action: Notes
 
 
-@final
 @record
 class TwoChildren:
     primary: Action
     task: Notes
 
 
-@final
 @record
 class Untagged:
     action: Files
 
 
-@final
 @record
 class Recursive:
     command: Literal["loop"]
     task: Recursive
 
 
-@final
 @record
 class InvalidGroup:
     first: Annotated[int, Help(exclusive="scope")]
     second: Annotated[int | None, Help(exclusive="scope")] = None
 
 
-@final
 @record
 class OneOption:
     pr: Annotated[int | None, Help(exclusive="scope")] = None
 
 
-@final
 @record
 class Ambiguous:
     inputs: Annotated[FrozenList[str], Positional()]
@@ -407,13 +386,11 @@ def test_refuse_ambiguous_or_recursive_grammars_during_construction() -> None:
         _ = build(Ambiguous, program="demo")
 
 
-@final
 @record
 class HiddenTag:
     command: Literal["hidden"] = field(default="hidden", init=False)
 
 
-@final
 @record
 class Dispatch:
     command: Literal["dispatch"]
@@ -421,7 +398,6 @@ class Dispatch:
     action: Action
 
 
-@final
 @record
 class Aliased:
     command: Literal["copy"]

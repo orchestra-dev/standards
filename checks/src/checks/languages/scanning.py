@@ -2,7 +2,7 @@ from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
 from re import escape
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import std.effect
@@ -48,7 +48,6 @@ lazy from checks.plan.end_to_end import EndToEndSuite
 lazy from checks.plan.units import Config
 
 
-@final
 @record
 class ProjectRule:
     path: PurePosixPath
@@ -130,7 +129,6 @@ class ItemMatching(Enum):
     UNNAMED = auto()
 
 
-@final
 @record
 class Scan:
     config: Path
@@ -482,7 +480,6 @@ type MatchAdjustment = Callable[
 ]
 
 
-@final
 @stateful
 class ScanPolicy:
     allowed: Callable[[ast_grep.Match], bool] | None = None

@@ -31,7 +31,7 @@ from ast import (
 )
 from itertools import pairwise
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from ast import AST, Module, expr, stmt
 lazy from collections.abc import Iterable, Iterator
 
@@ -81,7 +81,6 @@ LOOP_RULES: Final = FrozenOrderedSet(
 )
 
 
-@final
 @stateful
 class Accumulated:
     loop: For

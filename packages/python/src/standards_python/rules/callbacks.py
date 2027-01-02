@@ -11,7 +11,7 @@ from ast import (
     arguments,
 )
 from functools import partial
-from typing import Final, final
+from typing import Final
 lazy from ast import AST, Module, expr
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePosixPath
@@ -61,7 +61,6 @@ LAZY_IO: Final = FrozenOrderedSet(
 )
 
 
-@final
 @record
 class Callback:
     name: str

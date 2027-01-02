@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated, Literal, final
+from typing import Annotated, Literal
 
 from standards_cli.arguments import build
 from standards_cli.schema import Flag, Help, Positional
@@ -13,7 +13,6 @@ from checks.plan.selection import RunScope
 from checks.runtime.queue_proof import ProofMode
 
 
-@final
 @record
 class Run:
     command: Annotated[
@@ -34,7 +33,6 @@ class Run:
     ] = FrozenList[str]()
 
 
-@final
 @record
 class Verify:
     command: Annotated[
@@ -55,7 +53,6 @@ class Verify:
     ] = None
 
 
-@final
 @record
 class Plan:
     command: Annotated[
@@ -74,7 +71,6 @@ class Plan:
     ] = None
 
 
-@final
 @record
 class Mutate:
     command: Annotated[
@@ -86,7 +82,6 @@ class Mutate:
     ] = FrozenList[str]()
 
 
-@final
 @record
 class Generate:
     command: Annotated[
@@ -96,7 +91,6 @@ class Generate:
     name: Annotated[Literal["architecture"], Positional()]
 
 
-@final
 @record
 class Explore:
     command: Annotated[
@@ -116,7 +110,6 @@ class Explore:
     ]
 
 
-@final
 @record
 class Fix:
     command: Annotated[
@@ -131,7 +124,6 @@ class Fix:
     ] = FrozenList[str]()
 
 
-@final
 @record
 class Skills:
     command: Annotated[
@@ -142,7 +134,6 @@ class Skills:
     ]
 
 
-@final
 @record
 class Brief:
     command: Annotated[

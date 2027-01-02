@@ -1,6 +1,6 @@
 from ast import AST, Import, ImportFrom, Module, parse, stmt, walk
 from pathlib import PurePosixPath
-from typing import final, override
+from typing import override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
@@ -10,13 +10,11 @@ from std.result import catching
 from checks.base.modules import ModuleName, module_name
 
 
-@final
 @record
 class ModuleSource:
     module: ModuleName
 
 
-@final
 @record
 class PackageSource:
     module: ModuleName
@@ -51,7 +49,6 @@ def resolve(node: ImportFrom, *, origin: Source) -> ModuleName:
     ).child(named)
 
 
-@final
 @stateful
 class ImportStatement:
     statement: stmt

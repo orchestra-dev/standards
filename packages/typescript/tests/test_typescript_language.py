@@ -5,7 +5,7 @@ from itertools import pairwise
 from json import dumps
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
-from typing import Final, Literal, final
+from typing import Final, Literal
 lazy from collections.abc import Iterable, Iterator
 
 import pytest
@@ -62,19 +62,6 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
-from std import runtime
-from std.codec import JsonValue
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import amend, field, record, to
-from std.result import Err, Ok, raised
-from std.schema import Malformed
-lazy from checks.plan.declaration import Check
-
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -92,6 +79,19 @@ from standards_typescript.languages.typescript import (
     tools_folder,
     vitest_verdict,
 )
+from std import runtime
+from std.codec import JsonValue
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, field, record, to
+from std.result import Err, Ok, raised
+from std.schema import Malformed
+lazy from checks.plan.declaration import Check
+
 from tests.web_fixtures import web_fixture
 
 ORDER: Final = (
@@ -297,7 +297,6 @@ def after(argv: OrderedSequence[str], flag: str) -> Iterator[str]:
     return (value for given, value in pairwise(argv) if given == flag)
 
 
-@final
 @record
 class Node:
     texts: FrozenOrderedDict[str, str] = field(

@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
@@ -55,7 +55,6 @@ def mutant_patterns(definitions: Iterable[Definition]) -> OrderedSequence[str]:
     )
 
 
-@final
 @record
 class MutmutMetadata:
     exit_code_by_key: FrozenOrderedDict[str, int | None]
@@ -64,7 +63,6 @@ class MutmutMetadata:
     )
 
 
-@final
 @record
 class MutationChange:
     before: str
@@ -153,7 +151,6 @@ def status_of(code: int | None) -> str:
     return STATUS_BY_EXIT_CODE.get(code, "suspicious")
 
 
-@final
 @record
 class MutmutResult:
     key: str
@@ -172,7 +169,6 @@ class MutmutResult:
         return self.incomplete() or self.fate() in {"survived", "uncovered"}
 
 
-@final
 @record
 class MutmutRun:
     metadata: FrozenOrderedDict[
@@ -193,7 +189,6 @@ def function_results[Code: int | None](
     )
 
 
-@final
 @record
 class FunctionScore:
     definition: Definition

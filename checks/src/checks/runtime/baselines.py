@@ -50,7 +50,6 @@ class BaselineError(Exception):
     message: str
 
 
-@final
 @record
 class Fields:
     path: PathText
@@ -63,20 +62,17 @@ class BaselineDocument(TypedDict, total=False, extra_items=TomlValue):
     baseline: FrozenList[Fields]
 
 
-@final
 @record(unknown="ignore")
 class MergeGroup:
     base_sha: str
     head_sha: str
 
 
-@final
 @record(unknown="ignore")
 class QueueEvent:
     merge_group: MergeGroup
 
 
-@final
 @record(unknown="ignore")
 class PushEvent:
     before: str

@@ -1,4 +1,4 @@
-from typing import Literal, final
+from typing import Literal
 lazy from collections.abc import Callable, Iterable
 
 from librarian.core.verification import ScopeName
@@ -16,7 +16,6 @@ lazy from checks.base.values import Finding
 type Fate = Literal["killed", "survived", "uncovered"]
 
 
-@final
 @record
 class Tally:
     killed: int = 0
@@ -39,7 +38,6 @@ def fate_tally(fates: Iterable[Fate]) -> Tally:
     )
 
 
-@final
 @record
 class Candidate:
     key: str
@@ -48,7 +46,6 @@ class Candidate:
     replacement: str
 
 
-@final
 @record
 class KilledBy:
     test: str
@@ -58,7 +55,6 @@ type Observation = KilledBy | Finding
 type ObserveMutations = Callable[[OrderedMapping[str, Observation]], None]
 
 
-@final
 @record
 class RecordedCoverage:
     tests: FrozenOrderedDict[str, FrozenList[str]]
@@ -66,7 +62,6 @@ class RecordedCoverage:
     profile: str | None = None
 
 
-@final
 @stateful
 class MutationPlan:
     kept: FrozenOrderedDict[str, Literal["killed", "survived"]]
@@ -78,12 +73,10 @@ class MutationPlan:
 type EffectiveCoverage = FrozenOrderedDict[str, FrozenList[str]]
 
 
-@final
 @record
 class ImmediateKeying: ...
 
 
-@final
 @record
 class DeferredKeying: ...
 
@@ -91,7 +84,6 @@ class DeferredKeying: ...
 type MutationKeying = ImmediateKeying | DeferredKeying
 
 
-@final
 @record
 class MutationSelection:
     candidates: FrozenList[Candidate]

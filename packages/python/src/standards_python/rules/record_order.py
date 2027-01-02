@@ -14,7 +14,7 @@ from ast import (
     walk,
 )
 from itertools import combinations
-from typing import Final, Literal, final
+from typing import Final, Literal
 lazy from ast import Module, expr
 lazy from collections.abc import Callable, Iterator
 
@@ -71,7 +71,6 @@ type Rename = Callable[[str], str]
 type Unknown = Literal["ignore", "forbid"]
 
 
-@final
 @record
 class Variant:
     name: str

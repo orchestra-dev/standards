@@ -1,4 +1,4 @@
-from typing import Final, Literal, TypeIs, final
+from typing import Final, Literal, TypeIs
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import field, fields, record
@@ -61,7 +61,6 @@ NPM_TOOLS: Final = FrozenOrderedDict[PinName, str](
 )
 
 
-@final
 @record
 class Pins:
     UV: str

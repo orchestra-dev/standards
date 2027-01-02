@@ -1,6 +1,6 @@
 import re
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -22,7 +22,6 @@ lazy from checks.base.exceptions import Exceptions, Issue
 SHELLCHECK_CODE: Final = re.compile(r"\bSC\d+\b")
 
 
-@final
 @record(unknown="ignore")
 class ActionlintError:
     message: str
