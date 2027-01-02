@@ -12,7 +12,6 @@ from std.codec import JsonValue, Toml
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    FrozenOrderedSet,
     OrderedSequence,
 )
 from std.result import Err, Ok
@@ -80,19 +79,6 @@ def test_ruff_config_groups_rules_by_path() -> None:
 def test_ruff_config_lets_the_shell_take_effects() -> None:
     ignores = ruff_ignores(shell_paths=(PurePosixPath("src/app/shell.py"),))
     assert ignores.get("src/app/shell.py") == ("S404", "S603")
-
-
-def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
-    line = ruff_config(
-        (),
-        skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
-    )
-    table = ok(Toml(RuffTable).parse(line))
-    ignores = ruff(table).lint
-    assert ignores.extend_per_file_ignores == FrozenOrderedDict.of({
-        **ruff_ignores(),
-        "**": ("FURB180",),
-    })
 
 
 def ignored_in(path: PurePosixPath) -> OrderedSequence[str]:

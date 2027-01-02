@@ -35,6 +35,7 @@ from checks.languages.judging import (
     checkers_of,
     end_to_end_at,
     exceptions_at,
+    exceptions_read,
     readable,
     readable_texts,
     ruled,
@@ -159,8 +160,6 @@ from standards_python.languages.sourced import (
     available,
     checked,
     cli_main_judged,
-    declared_exceptions,
-    exceptions_declared,
     indexed,
     judge_sources,
     project_index,
@@ -418,9 +417,9 @@ def config_line(
         entries = (
             declared.entries if exceptions is RuffExceptions.PROJECT else ()
         )
-        return ruff_config(entries, shell=shell, skipped=declared.skipped)
+        return ruff_config(entries, shell=shell)
 
-    declared = yield from declared_exceptions(context)
+    declared = yield from exceptions_at(context.project)
     return configured_line(declared)
 
 
@@ -1974,7 +1973,7 @@ def guarded_calls(
 ) -> std.effect.Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from (context >> exceptions_declared)
+    exceptions = yield from (context.project >> exceptions_read)
     sources = yield from (root >> texts_read(paths=files))
     return vendor_calls.run(
         manifest,
@@ -2071,7 +2070,7 @@ def rewrite_sources(
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Verdict, Verdict | Malformed]:
     project = yield from (context.project >> pyproject_read)
-    exceptions = yield from (context >> exceptions_declared)
+    exceptions = yield from (context.project >> exceptions_read)
     verdict = yield from vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
@@ -2153,7 +2152,7 @@ def banned_judged(
     owned: Iterable[str],
     policy: banned.RuleScope,
 ) -> Steps[Outcome, Malformed]:
-    rule_exceptions = yield from declared_exceptions(context)
+    rule_exceptions = yield from exceptions_at(context.project)
     sources = yield from readable_texts(context.project, paths=files)
     named = FrozenOrderedSet(
         ast_grep.named_files(files, exceptions=rule_exceptions)
@@ -2213,7 +2212,7 @@ def symbol_rules_judged(
 ) -> Steps[Outcome, Malformed]:
     manifest = yield from pyproject_loaded(context.project)
     root = context.project
-    exceptions = yield from declared_exceptions(context)
+    exceptions = yield from exceptions_at(context.project)
     sources = yield from readable_texts(context.project, paths=files)
     suites = yield from end_to_end_at(context)
     if suites.problems:
@@ -2293,7 +2292,7 @@ def failure_overlap_judged(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError, Scope]:
-    excepted = yield from (context >> exceptions_declared)
+    excepted = yield from (context.project >> exceptions_read)
     root = context.project.absolute()
     sources = yield from (root >> texts_read(paths=files))
 
@@ -2327,7 +2326,7 @@ def bool_rules_judged(
 ) -> Steps[Outcome, Malformed]:
     root = context.project.absolute()
     manifest = yield from pyproject_loaded(context.project)
-    exceptions = yield from declared_exceptions(context)
+    exceptions = yield from exceptions_at(context.project)
     sources = yield from readable_texts(context.project, paths=files)
     shell = FrozenOrderedSet(purity.shell_paths(manifest, paths=files))
     return bool_rules.run(

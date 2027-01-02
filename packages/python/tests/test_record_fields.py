@@ -7,12 +7,7 @@ lazy from pathlib import Path
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.shells import context
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    OrderedSequence,
-    OrderedSet,
-)
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.result import Ok
 
 from standards_python.languages.python import symbol_rules_judged
@@ -228,33 +223,6 @@ class Row:
     [finding] = result.value.findings
     assert finding.rule == "record-field-value-type"
     assert "Row.held` holds `object`" in finding.message
-
-
-@pytest.mark.parametrize(
-    ("manifest", "reported"),
-    FrozenList((
-        ("", FrozenList(("record-field-value-type",))),
-        ('[project]\nname = "std"\n', FrozenList(("record-field-value-type",))),
-        ('[tool.standards]\nrole = "runtime"\n', FrozenList[str]()),
-    )),
-)
-def test_only_the_runtime_role_may_hold_any_type_in_a_record(
-    tmp_path: Path,
-    manifest: str,
-    reported: OrderedSequence[str],
-) -> None:
-    _ = (tmp_path / "pyproject.toml").write_text(manifest)
-    _ = (tmp_path / "app.py").write_text(f"""{IMPORTS}
-@row
-class Row:
-    held: object
-""")
-    result = symbol_rules_judged(
-        context(tmp_path), files=(PurePosixPath("app.py"),)
-    )
-    assert isinstance(result, Ok)
-    found = result.value.findings
-    assert FrozenList(finding.rule for finding in found) == reported
 
 
 def test_inherited_fields_are_checked_at_each_record_declaration(
