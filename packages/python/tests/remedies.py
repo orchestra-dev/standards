@@ -393,7 +393,6 @@ def publish_total(
     return published[ready >> encode(TOTAL) >> File(to)](decode(TOTAL))
 """
 FILE_STEPS: Final = """\
-from functools import partial
 from pathlib import Path
 from typing import Final, final
 
@@ -462,7 +461,7 @@ def labels(path: Path) -> Stream[str, OSError | Malformed]:
 
 
 def required_input(path: Path) -> Effect[Path, OSError]:
-    return blocking.call(partial(path.resolve, strict=True), catching=OSError)
+    return path >> blocking.step(catching=OSError)(Path.resolve)(strict=True)
 
 
 def best_effort(path: Path) -> Effect[Path, OSError]:

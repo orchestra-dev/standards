@@ -281,8 +281,8 @@ def test_sdk_guidance_keeps_the_work_inside_the_callable(
 ) -> None:
     general = generated(tmp_path)
     assert "(`asyncio-to-thread`)" in general
-    assert "blocking.call(partial(worktree, folder))" in general
-    assert "zero-argument synchronous" in general
+    assert "folder >> worktree" in general
+    assert "@blocking.step" in general
     assert "catching=OSError" in general
     assert "Ok and Err" in general
     assert "cleanup" in general
@@ -308,7 +308,7 @@ def test_file_operations_keep_absence_local_to_the_chosen_step(
     assert "missing executable" in text
     assert "dependencies >> resolved_path ^ FrozenList" in text
     assert (
-        "blocking.call(partial(path.resolve, strict=True), catching=OSError)"
+        "path >> blocking.step(catching=OSError)(Path.resolve)(strict=True)"
         in text
     )
     assert "blocking.call(path.resolve, catching=OSError)" in text

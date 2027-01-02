@@ -2353,7 +2353,7 @@ def test_the_shell_boundary_owns_its_exception_until_the_helper_is_fixed(
     assert "test-shell-boundary" in log(given, check="symbol-rules")
 
 
-BLOCKING_ADAPTER: Final = "blocking.call(partial(worktree, folder))"
+BLOCKING_ADAPTER: Final = "folder >> worktree"
 
 
 @pytest.mark.parametrize(

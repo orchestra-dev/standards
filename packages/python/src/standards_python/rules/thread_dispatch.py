@@ -27,12 +27,11 @@ SUPPORTED: Final = amend(
     to(
         Guided,
         note=(
-            f"{ADAPTER.note}. When std provides `blocking.call`, return"
-            " `blocking.call(partial(worktree, folder))` from that adapter."
-            " Import `blocking` from `std` and `partial` from `functools`."
-            " Put the SDK operation inside the zero-argument synchronous callable."
-            " Ok and Err pass through. Set `catching=OSError` or a tuple for expected"
-            " exceptions. Other exceptions propagate. Attach cleanup to the acquisition."
+            f"{ADAPTER.note}. When std provides `blocking.step`, declare that"
+            " synchronous adapter with `@blocking.step` and pipe its input in, as in"
+            " `folder >> worktree`. Import `blocking` from `std`."
+            " Ok and Err pass through. Use `@blocking.step(catching=OSError)` or a tuple"
+            " for expected exceptions. Other exceptions propagate. Attach cleanup to the acquisition."
             " Interruption waits for the active call before cleanup"
         ),
     ),

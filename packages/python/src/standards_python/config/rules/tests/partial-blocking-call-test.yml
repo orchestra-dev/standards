@@ -1,0 +1,42 @@
+id: partial-blocking-call
+valid:
+  - |
+    from pathlib import Path
+    from typing import Final
+    from zlib import compress
+
+    from std import blocking
+    from std.effect import Effect
+
+    resolved: Final = blocking.step(catching=OSError)(Path.resolve)
+
+
+    @blocking.step
+    def compacted(contents: bytes, *, level: int) -> bytes:
+        return compress(contents, level=level)
+
+
+    def smallest(contents: bytes) -> Effect[bytes]:
+        return contents >> compacted(level=9)
+
+
+    def required(path: Path) -> Effect[Path, OSError]:
+        return path >> resolved(strict=True)
+  - |
+    def best_effort(path):
+        return blocking.call(path.resolve, catching=OSError)
+  - |
+    def listed(paths, root):
+        return paths >> partial(shown, root=root)
+invalid:
+  - |
+    def counted(path):
+        return blocking.call(partial(line_count, path, blank=False))
+  - |
+    def required(path):
+        return blocking.call(partial(path.resolve, strict=True), catching=OSError)
+  - |
+    def counted(path):
+        return blocking.call(
+            functools.partial(line_count, path, blank=False),
+        )
