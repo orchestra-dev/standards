@@ -17,6 +17,7 @@ lazy from collections.abc import Callable, Iterator
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSequence, OrderedSet
 
@@ -83,8 +84,17 @@ def construction(call: Call, *, definitions: RecordDefinitions) -> bool:
     target = unsubscripted(call.func)
     if (fact := kinds.resolve(target)) is None:
         return False
-    if (fact.module, fact.name) == RECORD_CHANGE:
-        return True
+    return (fact.module, fact.name) == RECORD_CHANGE or builds_a_record(
+        fact, definitions=definitions
+    )
+
+
+def builds_a_record(
+    fact: SymbolFact,
+    *,
+    definitions: RecordDefinitions,
+) -> bool:
+    kinds = definitions.kinds
     match kinds.definition(fact):
         case Defined(node=ClassDef() as record):
             if any(
