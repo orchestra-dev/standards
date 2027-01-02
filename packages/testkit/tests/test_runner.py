@@ -287,20 +287,23 @@ def test_recorded_functions_use_their_declared_positions(work: Path) -> None:
     opening = application.Librarian.at(project, environment=GIT)
     library = raised(opening > runtime.run(core_limit=1))
     assert library is not None
-    code = entered(library, path=path, name="second")
+    entering = entered(library, path=path, name="second")
+    code = raised(entering > runtime.run(core_limit=1))
     assert (code.co_filename, code.co_name, code.co_firstlineno) == (
         str(path),
         "second",
         3,
     )
+    missing = entered(library, path=path, name="missing")
     with pytest.raises(ValueError, match=r"app\.py::missing"):
-        _ = entered(library, path=path, name="missing")
+        _ = raised(missing > runtime.run(core_limit=1))
 
 
 def test_recordings_require_a_checkout_and_at_least_one_case(
     work: Path,
 ) -> None:
     with pytest.raises(ValueError, match="no checkout"):
-        record_calls(work, traces=())
+        raised(record_calls(work, traces=()) > runtime.run(core_limit=1))
     with pytest.raises(ValueError, match="at least one case"):
-        record_calls(work / "project", traces=())
+        recording = record_calls(work / "project", traces=())
+        raised(recording > runtime.run(core_limit=1))

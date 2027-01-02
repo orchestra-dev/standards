@@ -148,13 +148,14 @@ def trace(root: Path, *, file: str, test: str, function: str) -> Trace:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     assert committed(tmp_path, files=SOURCES)
-    record_calls(
+    recording = record_calls(
         tmp_path,
         traces=(
             trace(tmp_path, file="test_a.py", test="test_f", function="f"),
             trace(tmp_path, file="test_b.py", test="test_g", function="g"),
         ),
     )
+    raised(recording > run(core_limit=1))
     return tmp_path
 
 
@@ -429,7 +430,7 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
     )
     assert committed(tmp_path, files=files)
     one = trace(tmp_path, file="test_c.py", test="test_one", function="f")
-    record_calls(tmp_path, traces=(one,))
+    raised(record_calls(tmp_path, traces=(one,)) > run(core_limit=1))
     library = raised(
         opened(tmp_path / "project", root=tmp_path) > run(core_limit=1)
     )

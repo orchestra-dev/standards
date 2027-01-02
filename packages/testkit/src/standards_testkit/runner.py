@@ -38,7 +38,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.effect import Effect, Steps, do
+from std.effect import Effect, Steps, collected, do
 from std.record import field, record, stateful
 from std.result import Err, Ok, Result, raised
 lazy from checks.base.sides import Language
@@ -176,7 +176,7 @@ def committed(folder: Path) -> None:
 def indexed(tmp_path: Path) -> Path:
     built = checkout(tmp_path)
     committed(built / "project")
-    warmed(built / "project")
+    raised(warmed(built / "project") > runtime.run(core_limit=1))
     return built
 
 
@@ -321,14 +321,15 @@ class Trace:
     function: str
 
 
+@do
 def entered(
     library: application.Librarian,
     *,
     path: Path,
     name: str,
-) -> Code:
+) -> Steps[Code, Never]:
     relative = path.relative_to(library.checkout.root).as_posix()
-    found = raised(library.symbols(relative) > runtime.run(core_limit=1))
+    found = yield from library.symbols(relative)
     for item in found:
         match item:
             case Function() if str(item.id.qualname) == name:
@@ -343,13 +344,14 @@ def entered(
     raise ValueError(message)
 
 
+@do
 def traced(
     library: application.Librarian,
     *,
     trace: Trace,
-) -> CaseRun:
-    test = entered(library, path=trace.path, name=trace.test)
-    source = entered(library, path=trace.source, name=trace.function)
+) -> Steps[CaseRun, Never]:
+    test = yield from entered(library, path=trace.path, name=trace.test)
+    source = yield from entered(library, path=trace.source, name=trace.function)
     return CaseRun(
         path=trace.path,
         test=trace.test,
@@ -366,13 +368,19 @@ def module_trace(path: Path) -> ModuleRun:
     )
 
 
-def record_calls(project: Path, *, traces: Iterable[Trace]) -> None:
-    opening = application.Librarian.at(project, environment=GIT)
-    library = raised(opening > runtime.run(core_limit=1))
+@do
+def record_calls(
+    project: Path,
+    *,
+    traces: Iterable[Trace],
+) -> Steps[None, OSError]:
+    library = yield from application.Librarian.at(project, environment=GIT)
     if library is None:
         message = f"no checkout at {project} to record"
         raise ValueError(message)
-    cases = FrozenList.of(traced(library, trace=trace) for trace in traces)
+    cases = yield from collected(
+        traced(library, trace=trace) for trace in traces
+    )
     if not cases:
         message = "a test recording needs at least one case"
         raise ValueError(message)
