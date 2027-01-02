@@ -6,7 +6,6 @@ from typing import Final, Never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import std.effect
-from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -28,6 +27,7 @@ from checks.languages.checkout import tracked_paths
 from checks.languages.judging import (
     end_to_end_at,
     exceptions_at,
+    exceptions_read,
     readable,
     ruled,
     text_of,
@@ -203,9 +203,7 @@ def item_report(
     *,
     scans: Iterable[Scan],
 ) -> std.effect.Steps[str, Verdict | Malformed]:
-    exceptions = yield from blocking.call(
-        partial(exceptions_at, context.project)
-    )
+    exceptions = yield from (context.project >> exceptions_read)
 
     def named_scan(scan: Scan) -> Scan:
         files = ast_grep.named_files(scan.files, exceptions=exceptions)

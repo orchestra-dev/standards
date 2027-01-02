@@ -22,7 +22,7 @@ import std.files
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
-    exceptions_at,
+    exceptions_read,
     judged,
     undecoded,
     utf8,
@@ -1009,9 +1009,7 @@ def report_outcome(
     rows = FrozenList.of(
         row for row in findings(reports, project=project) if row.rule in active
     )
-    exceptions = yield from blocking.call(
-        partial(exceptions_at, context.project)
-    )
+    exceptions = yield from (context.project >> exceptions_read)
     return outcome(exceptions, diagnostics=rows, project=project, rules=active)
 
 
