@@ -13,6 +13,7 @@ lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import PytestAudit
 lazy from std.collections import OrderedSequence
+lazy from std.schema import Malformed
 
 lazy from checks.plan.declaration import Finished, Invocation, Launch
 lazy from checks.runtime.units import Opened
@@ -29,8 +30,13 @@ class Pending:
     run: Launch
     execution: Future[PytestRun] = field(default_factory=Future)
 
-    def prepared(self, root: Path, /) -> Launch:
-        request = self.keys.pytest.prepare_audit(
+    @do
+    def prepared(
+        self,
+        root: Path,
+        /,
+    ) -> Steps[Launch, OSError | Malformed]:
+        request = yield from self.keys.pytest.prepare_audit(
             self.units, root=root, directory=self.directory, repository=root
         )
         return partial(self.launch, request=request)

@@ -10,6 +10,7 @@ from std.files import allocate_directory
 from std.result import Err, catching, raised
 from std.runtime import run
 lazy from std.collections import OrderedMapping
+lazy from std.effect import Effect, Environment
 
 from checks.plan.host import RunRoot
 from checks.runtime.process import removed
@@ -86,10 +87,12 @@ def owned(base: Path) -> Generator[RunRoot]:
         ended(root)
 
 
-def logs_in(root: RunRoot | None, *, name: str) -> Path:
+def logs_in(
+    root: RunRoot | None, *, name: str
+) -> Effect[Path, OSError, Environment]:
     if root is None:
-        return retained_logs(prefix="tmp", base=None)
-    return retained_logs(prefix=f"{name}.", base=root.folder)
+        return allocate_directory(prefix="tmp")
+    return allocate_directory(prefix=f"{name}.", inside=root.folder)
 
 
 @contextmanager

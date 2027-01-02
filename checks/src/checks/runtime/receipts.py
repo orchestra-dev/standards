@@ -20,7 +20,7 @@ from std.collections import FrozenList
 from std.effect import do
 from std.result import Ok, catching, raised, value
 lazy from std.collections import OrderedSequence
-lazy from std.effect import Steps
+lazy from std.effect import Effect, Steps
 lazy from std.schema import Malformed
 
 from checks.plan.receipts import CURRENT, IMPORTED, RECEIPT, Expected, expected
@@ -33,12 +33,12 @@ def rendered(proof: Receipt) -> str:
     return raised(Json(Receipt).render(proof))
 
 
+def reading(path: Path) -> Effect[str]:
+    return (path >> std.files.read >> std.files.text) | Ok("")
+
+
 def read(path: Path) -> str:
-    match path >> std.files.read >> std.files.text > runtime.run(core_limit=1):
-        case Ok(text):
-            return text
-        case _:
-            return ""
+    return value(reading(path) > runtime.run(core_limit=1))
 
 
 def steps(
@@ -95,13 +95,12 @@ def write_expected(
     *,
     coverage: Coverage,
     audited: Iterable[str],
-) -> None:
+) -> Effect[str, OSError | Malformed]:
     plan = Expected(
         coverage=coverage,
         audited=FrozenList.of(sorted(audited)),
     )
-    publish = plan >> encode(Json(Expected)) >> std.files.File(expected(path))
-    _ = raised(publish > runtime.run(core_limit=1))
+    return plan >> encode(Json(Expected)) >> std.files.File(expected(path))
 
 
 def projection(folder: Path, *, project: Path) -> Path:

@@ -1,25 +1,28 @@
+from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISREG
-from typing import NamedTuple, assert_never
+from typing import NamedTuple, Never, assert_never
 
+import std.files
 import std.result
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
 from pygit2 import Blob, GitError
-from std import runtime
+from std import blocking
 from std.codec import Toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import stateful
-from std.result import Err, Ok, Result, catching, collected, raised
+from std.effect import Effect, Steps, do, settled
+from std.record import record, stateful
+from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
+from std.stream import streamed
 lazy from std.collections import OrderedSequence
 
 from checks.base.git_index import project, tracked
 from checks.plan.command_checks import CHECKS_TOML, CaseManifest, load, nameable
 from checks.plan.declaration import Context
 from checks.plan.selection import Project
-from checks.runtime.adapters import completed
 from checks.runtime.git import Repository, repository, untracked, worktree
 from checks.runtime.schemas import decode_checks
 lazy from checks.base.git_index import GitFailure, Snapshot
@@ -59,11 +62,10 @@ def context_of(run: Run) -> Context:
     )
 
 
-def declared(run: Run, *, context: Context) -> Declared:
-    return Declared(
-        toolchain=run.package.toolchain(context),
-        checks=completed(run.package.checks(context)),
-    )
+@do
+def declared(run: Run, *, context: Context) -> Steps[Declared, Never]:
+    found = yield from run.package.checks(context)
+    return Declared(toolchain=run.package.toolchain(context), checks=found)
 
 
 class Input(NamedTuple):
@@ -72,26 +74,38 @@ class Input(NamedTuple):
     value: str
 
 
+@record
+class InputMissing:
+    message: str
+
+
 def input_digest(entries: OrderedSequence[Input]) -> str:
     return content_digest(dumps(entries, separators=(",", ":")).encode())
 
 
-def file_hash(path: Path) -> str:
-    return raised(file_content_digest(path) > runtime.run(core_limit=1))
-
-
-def tree_entry(path: Path) -> Input | None:
-    mode = path.stat(follow_symlinks=False).st_mode
-    if S_ISREG(mode):
-        return Input(kind="file", name=path.name, value=file_hash(path))
-    if S_ISDIR(mode) and (digest := tree_hash(path)):
-        return Input(kind="tree", name=path.name, value=digest)
+@do
+def tree_entry(path: Path) -> Steps[Input | None, OSError]:
+    found = yield from (path >> std.files.link_stat)
+    if S_ISREG(found.st_mode):
+        digest = yield from file_content_digest(path)
+        return Input(kind="file", name=path.name, value=digest)
+    if S_ISDIR(found.st_mode):
+        digest = yield from tree_hash(path)
+        return (
+            Input(kind="tree", name=path.name, value=digest) if digest else None
+        )
     return None
 
 
-def tree_hash(directory: Path) -> str | None:
-    names = sorted(path.name for path in directory.iterdir())
-    entries = FrozenList.of(tree_entry(directory / name) for name in names)
+@blocking.step(catching=OSError)
+def listing(directory: Path) -> FrozenList[Path]:
+    return FrozenList.of(sorted(directory.iterdir()))
+
+
+@do
+def tree_hash(directory: Path) -> Steps[str | None, OSError]:
+    paths = yield from (directory >> listing)
+    entries = yield from (streamed(paths) >> tree_entry ^ FrozenList)
     if None in entries:
         return None
     return input_digest(
@@ -99,57 +113,62 @@ def tree_hash(directory: Path) -> str | None:
     )
 
 
-@catching(OSError)
-def digest_at(path: Path, *, kind: str) -> str | None:
+def digest_at(path: Path, *, kind: str) -> Effect[str | None, OSError]:
     if kind == "file" and path.is_file():
-        return file_hash(path)
+        return file_content_digest(path)
     if kind == "tree" and path.is_dir():
         return tree_hash(path)
-    return None
+    return settled(Ok(None))
 
 
-def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
-    if not value:
-        return None
-    path = run.project / value
-    match digest_at(path, kind=kind):
-        case Ok(digest):
-            return digest
-        case _:
-            return None
-
-
-def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
+@do
+def input_of(
+    declaration: tuple[str, str],
+    *,
+    run: Run,
+) -> Steps[Input, InputMissing]:
+    kind, name = declaration
     match run.environment.get(name):
         case str() as value:
             pass
         case _:
-            return Err(
-                f"test requires environment variable `{name}`; fix: export it"
+            text = f"test requires environment variable `{name}`"
+            missing = yield from Err(
+                InputMissing(message=f"{text}; fix: export it")
             )
+            return missing
     if kind == "env":
-        return Ok(Input(kind=kind, name=name, value=value))
-    if digest := fixture_digest(run, value=value, kind=kind):
-        return Ok(Input(kind=kind, name=name, value=digest))
-    expected = "file" if kind == "file" else "folder of plain files and folders"
-    return Err(
-        f"test requires a readable {expected} named by `{name}`; fix: point it to the fixture"
+        return Input(kind=kind, name=name, value=value)
+    digest = (
+        (yield from (digest_at(run.project / value, kind=kind) | Ok(None)))
+        if value
+        else None
     )
+    if digest:
+        return Input(kind=kind, name=name, value=digest)
+    expected = "file" if kind == "file" else "folder of plain files and folders"
+    text = f"test requires a readable {expected} named by `{name}`"
+    unreadable = yield from Err(
+        InputMissing(message=f"{text}; fix: point it to the fixture")
+    )
+    return unreadable
 
 
-@std.result.do
-def test_inputs_of(run: Run) -> std.result.Steps[str | None, str]:
+@do
+def test_inputs_of(run: Run) -> Steps[str | None, InputMissing]:
     declarations = (
         ("env", run.test_env),
         ("file", run.test_file_variables),
         ("tree", run.test_trees),
     )
-    inputs = collected(
-        input_of(run, name=name, kind=kind)
+    wanted = FrozenList.of(
+        (kind, name)
         for kind, names in declarations
         for name in FrozenOrderedSet.of(sorted(names))
     )
-    given = yield from inputs
+    given = yield from (
+        streamed(wanted) >> partial(input_of, run=run) ^ FrozenList
+    )
     return digest_if_present(given)
 
 

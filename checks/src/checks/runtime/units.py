@@ -2,7 +2,7 @@ from enum import Enum, auto
 from json import dumps
 from os import environ
 from pathlib import Path, PurePosixPath
-from typing import Final, Literal, NamedTuple, assert_never, final
+from typing import Final, Literal, NamedTuple, Never, assert_never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 from librarian.core import verification
@@ -72,10 +72,10 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Steps, do
+from std.effect import Scope, Steps, collected, do
 from std.record import amend, record, stateful, to
 lazy from librarian.core.hermetic import ExecutionProfile
-lazy from librarian.core.keys import KeyingRefused
+lazy from librarian.core.keys import Key, KeyingRefused
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.resync import Synced
 lazy from librarian.core.selection import Selection
@@ -105,12 +105,12 @@ from checks.plan.units import (
     ProjectedPart,
     named,
 )
-from checks.runtime.adapters import completed
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Checker
 lazy from checks.plan.units import (
     Config,
     ConfigFile,
+    FoundConfig,
     Grain,
     SubjectFiles,
     Units,
@@ -554,14 +554,12 @@ def check_of(
     checking: Checking,
     *,
     reach: Reach,
-    keys: Keys,
-    part: Part,
+    growing: Growing,
 ) -> Check | Unknown:
+    keys, part = growing.keys, growing.part
     units = checking.units
-    config = FrozenList(
-        *units.config,
-        *(completed(units.found()) if units.found is not None else ()),
-    )
+    discovered = growing.discovered.get(checking.check, FrozenList[Config]())
+    config = units.config + discovered
     tool = Tool(
         name=ToolName(units.tool or checking.check),
         version=Version(shipped_version(checking, keys=keys)),
@@ -697,7 +695,7 @@ def mutated(
     growing: Growing,
     files: Iterable[File],
 ) -> Iterator[verification.Target] | Unknown:
-    keys, part = growing.keys, growing.part
+    keys = growing.keys
     match covering := growing.by(grain.by):
         case None:
             tested = Check(
@@ -707,12 +705,12 @@ def mutated(
                 reach=Recorded(),
             )
         case _:
-            match check_of(covering, reach=Recorded(), keys=keys, part=part):
+            match check_of(covering, reach=Recorded(), growing=growing):
                 case Unknown() as unknown:
                     return unknown
                 case tested:
                     pass
-    match check_of(checking, reach=Composed(by=tested), keys=keys, part=part):
+    match check_of(checking, reach=Composed(by=tested), growing=growing):
         case Unknown() as unknown:
             return unknown
         case check:
@@ -763,7 +761,7 @@ def ruled(
                 check=checking.check,
                 scope=ScopeName(f"{name} {declared.get(name)}"),
             )
-    match check_of(checking, reach=Local(), keys=keys, part=growing.part):
+    match check_of(checking, reach=Local(), growing=growing):
         case Unknown() as unknown:
             return unknown
         case check:
@@ -838,6 +836,63 @@ class Growing:
     otherwise: Callable[[Checking], Wanted]
     by: By
     enforced: FrozenOrderedSet[RunnerProfile] = FrozenOrderedSet()
+    projections: FrozenOrderedDict[str, Key | None] = FrozenOrderedDict()
+    discovered: FrozenOrderedDict[str, FrozenList[Config]] = FrozenOrderedDict()
+
+
+@do
+def projected(
+    checking: Checking,
+    *,
+    grain: ProjectedPart,
+) -> Steps[tuple[str, Key | None], Never, Scope]:
+    digest = yield from grain.digest()
+    return checking.check, digest
+
+
+@do
+def discovered_config(
+    checking: Checking,
+    *,
+    found: FoundConfig,
+) -> Steps[tuple[str, FrozenList[Config]], Never]:
+    config = yield from found()
+    return checking.check, FrozenList.of(config)
+
+
+def covering_of(checking: Checking, *, growing: Growing) -> Checking | None:
+    match checking.units.grain:
+        case PerMutant(by=by):
+            return growing.by(by)
+        case _:
+            return None
+
+
+@do
+def grown(
+    checkings: OrderedSequence[Checking],
+    *,
+    growing: Growing,
+) -> Steps[Growing, Never, Scope]:
+    projections = yield from collected(
+        projected(checking, grain=grain)
+        for checking in checkings
+        if isinstance(grain := checking.units.grain, ProjectedPart)
+    )
+    covering = (covering_of(each, growing=growing) for each in checkings)
+    discovered = yield from collected(
+        discovered_config(checking, found=found)
+        for checking in (*checkings, *covering)
+        if checking is not None and (found := checking.units.found) is not None
+    )
+    return amend(
+        growing,
+        to(
+            Growing,
+            projections=FrozenOrderedDict.of_pairs(projections),
+            discovered=FrozenOrderedDict.of_pairs(discovered),
+        ),
+    )
 
 
 def reach_of(
@@ -850,7 +905,7 @@ def reach_of(
         case PerFile(reach=reach):
             return reach
         case ProjectedPart():
-            digest = completed(grain.digest())
+            digest = growing.projections.get(checking.check)
             return (
                 Local(inputs=Projection(digest=digest))
                 if digest is not None
@@ -943,7 +998,7 @@ def requested(
             return reach
         case _:
             pass
-    match check_of(checking, reach=reach, keys=keys, part=growing.part):
+    match check_of(checking, reach=reach, growing=growing):
         case Unknown() as unknown:
             return unknown
         case check:
@@ -1031,8 +1086,22 @@ class Requests:
     unknown: FrozenList[str]
 
 
-def requests(checkings: Iterable[Checking], *, growing: Growing) -> Requests:
+@do
+def requests(
+    checkings: Iterable[Checking],
+    *,
+    growing: Growing,
+) -> Steps[Requests, Never, Scope]:
     declarations = FrozenList.of(checkings)
+    ready = yield from grown(declarations, growing=growing)
+    return requested_all(declarations, growing=ready)
+
+
+def requested_all(
+    declarations: OrderedSequence[Checking],
+    *,
+    growing: Growing,
+) -> Requests:
     found = FrozenOrderedDict.of_pairs(
         (checking.check, requested(checking, growing=growing))
         for checking in declarations
@@ -1062,8 +1131,13 @@ def requests(checkings: Iterable[Checking], *, growing: Growing) -> Requests:
     )
 
 
-def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
-    selected = requests(checkings, growing=growing)
+@do
+def keyed(
+    checkings: Iterable[Checking],
+    *,
+    growing: Growing,
+) -> Steps[Batch, Never, Scope]:
+    selected = yield from requests(checkings, growing=growing)
     plan = growing.keys.plan(
         selected.known, part=growing.part, enforced=growing.enforced
     )

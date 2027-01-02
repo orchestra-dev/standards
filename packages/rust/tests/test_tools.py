@@ -4,18 +4,19 @@ lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import Path
 
 import pytest
-from checks.cli import blocked, host, started_run
+from checks.cli import blocked, part_prepared
 from checks.plan.declaration import Finished
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.plan.tools import Tool
 from checks.runtime.installed_tools import RUNTIME
 from checks.runtime.package import languages
-from checks.runtime.runner import prepared
 from standards_testkit.helpers import PINS, STANDARDS, ok, pinned
 from standards_testkit.shells import PINNED, faked, shell
 from standards_testkit.worktrees import write
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import raised
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Invocation, Tools
 
@@ -158,14 +159,14 @@ def rust_blocked(
         checks=FrozenList.of(checks),
     )
     selection = Selection(mode=mode, checks=part.checks or None)
-    started = started_run(
+    preparing = part_prepared(
         rust.LANGUAGE,
         part=part,
         selection=selection,
         shell=given,
         pins=PINS,
     )
-    ready = prepared(started, host=host(given, pins=PINS))
+    ready = raised(preparing > runtime.run(core_limit=1))
     return blocked(ready, part=part, shell=given)
 
 

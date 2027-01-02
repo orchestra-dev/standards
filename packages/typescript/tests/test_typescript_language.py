@@ -6,7 +6,7 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
 from typing import Final, Literal
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Callable, Iterable, Iterator
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -41,6 +41,7 @@ from checks.runtime.runner import (
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
+    Growing,
     Opened,
     Shipped,
     Unknown,
@@ -1597,6 +1598,18 @@ def test_the_tests_run_on_a_vitest_config_the_project_keeps(
     assert not (npx / "node_modules/.cache/standards").exists()
 
 
+def every_file(_: Checking) -> Callable[[PurePosixPath], bool]:
+    return any_path
+
+
+def any_path(_: PurePosixPath) -> bool:
+    return True
+
+
+def no_projection(_: str) -> None:
+    return None
+
+
 def vitest_key(project: Path, *, test: str) -> str:
     declared = named(given(project), "test")
     library = raised(opened(project, root=project) > runtime.run(core_limit=1))
@@ -1619,8 +1632,13 @@ def vitest_key(project: Path, *, test: str) -> str:
             ),
         ),
         reach=Recorded(),
-        keys=library.keys,
-        part=library.part,
+        growing=Growing(
+            keys=library.keys,
+            part=library.part,
+            root=project,
+            otherwise=every_file,
+            by=no_projection,
+        ),
     )
     assert not isinstance(chosen, Unknown)
     unit = Unit(check=chosen, subject=NamedTest(file=file, name=""))
@@ -1651,15 +1669,17 @@ def check_keys(
         languages=FrozenOrderedDict((LANGUAGE.language, LANGUAGE.files)),
     )
     workspace = amend(host(project.parent), to(Host, profile=None))
-    found = prepared(started, host=workspace)
+    found = completed(prepared(started, host=workspace))
     session = amend(found.session, to(Session, installed_standards="fixture"))
-    current = initial(session, project=found.project, errors=FrozenList())
+    starting = initial(session, project=found.project, errors=FrozenList())
+    current = raised(starting > runtime.run(core_limit=1))
     assert not current.errors
     assert current.library is not None
     if selection.mode == "mutate":
-        planned = aggregate_mutations(
+        planning = aggregate_mutations(
             session, project=found.project, library=current.library
         )
+        planned = raised(planning > runtime.run(core_limit=1))
         assert not planned.unknown
         assert planned.plan == current.plan
     assert current.plan is not None

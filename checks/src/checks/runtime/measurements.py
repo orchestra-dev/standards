@@ -10,15 +10,25 @@ lazy from collections.abc import Callable
 
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
-from std.effect import Failed, Span, Succeeded, effect
+from std.effect import Failed, Span, Succeeded, do, effect
 from std.record import amend, field, record, stateful, to
 from std.result import Ok
 from std.runtime import NestedRunError, run
 from std.stream import streamed
 from std.telemetry import TELEMETRY, gauge, write_metrics, written
 lazy from std.collections import OrderedMapping, OrderedSequence
-lazy from std.effect import Attribute, TracerPort
+lazy from std.effect import (
+    Attribute,
+    Clock,
+    Effect,
+    Environment,
+    Scope,
+    Steps,
+    TracerPort,
+    Unset,
+)
 lazy from std.result import Result
+lazy from std.schema import Malformed
 lazy from std.telemetry import Metric
 
 from checks.base.values import status_name
@@ -33,6 +43,9 @@ lazy from checks.plan.package import Run
 lazy from checks.plan.results import Kind, RunStatus
 lazy from checks.plan.selection import Mode, Scoped
 lazy from checks.runtime.git import Repository
+
+type Unmeasured = OSError | Malformed | Unset
+type Services = Clock | Environment | Scope
 
 
 def location(
@@ -107,7 +120,7 @@ def write(
     *,
     repo: Result[Repository, GitFailure],
     survivors: OrderedMapping[str, int],
-) -> None:
+) -> Effect[object, Unmeasured, Services]:
     attributes = resource(started, repo=repo)
 
     def survivor(item: tuple[str, int]) -> Metric:
@@ -116,8 +129,7 @@ def write(
         return gauge("mutation.survivors", count, attributes=tags)
 
     readings = streamed(survivors.items()) >> survivor
-    output = write_metrics("standards", root=root_of(started))
-    _ = readings ^ output > run(core_limit=1)
+    return readings ^ write_metrics("standards", root=root_of(started))
 
 
 @record
@@ -305,42 +317,66 @@ async def exported(
     return Ok(None)
 
 
-def flush(root: Path, *, spans: OrderedSequence[Span]) -> None:
-    with suppress(OSError, NestedRunError):
-        _ = (
-            written("standards", root=root) >> partial(exported, spans=spans)
-        ) > run
+def flush(
+    root: Path,
+    *,
+    spans: OrderedSequence[Span],
+) -> Effect[None, Never, Scope | Environment]:
+    exporting = written("standards", root=root) >> partial(
+        exported, spans=spans
+    )
+    return exporting | Ok(None)
 
 
-def traced[T](
-    work: Callable[[], T],
+@do
+def traced[T, E, R](
+    work: Effect[T, E, R],
     *,
     run: Run,
     repo: Result[Repository, GitFailure],
     status_of: Callable[[T], RunStatus],
-) -> T:
+    started: int,
+) -> Steps[T, E, R | Scope | Environment]:
     trace = Trace(
         trace_id=token_hex(16),
         run_id=token_hex(8),
         tags=resource(run, repo=repo),
     )
-    started = time_ns()
     with _active.set(trace):
-        try:
-            result = work()
-            completed = _active.get() or trace
-            outcome = status_of(result)
-            _ = _active.set(amend(completed, to(Trace, outcome=outcome)))
-            return result
-        finally:
-            publish(
-                run,
-                trace=_active.get() or trace,
-                started=started,
-            )
+        publishing = published(run, trace=trace, started=started)
+        done = yield from noted(work, status_of=status_of).ensuring(publishing)
+        return done
 
 
-def publish(run: Run, *, trace: Trace, started: int) -> None:
+@do
+def noted[T, E, R](
+    work: Effect[T, E, R],
+    *,
+    status_of: Callable[[T], RunStatus],
+) -> Steps[T, E, R]:
+    result = yield from work
+    if trace := _active.get():
+        outcome = status_of(result)
+        _ = _active.set(amend(trace, to(Trace, outcome=outcome)))
+    return result
+
+
+@do
+def published(
+    run: Run,
+    *,
+    trace: Trace,
+    started: int,
+) -> Steps[None, Never, Scope | Environment]:
+    yield from publish(run, trace=_active.get() or trace, started=started)
+
+
+def publish(
+    run: Run,
+    *,
+    trace: Trace,
+    started: int,
+) -> Effect[None, Never, Scope | Environment]:
     parent = Span(
         trace_id=trace.trace_id,
         span_id=trace.run_id,
@@ -357,7 +393,7 @@ def publish(run: Run, *, trace: Trace, started: int) -> None:
             **trace.phases,
         }),
     )
-    flush(root_of(run), spans=trace.spans + FrozenList(parent))
+    return flush(root_of(run), spans=trace.spans + FrozenList(parent))
 
 
 def root_of(run: Run | Shell) -> Path:

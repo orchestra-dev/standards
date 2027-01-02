@@ -49,7 +49,7 @@ from std.collections import (
 from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
 from std.record import amend, record, to
-from std.result import Err, Ok, Result, value
+from std.result import Err, Ok, Result, raised, value
 from std.schema import Malformed
 
 from checks.base.exceptions import EXCEPTIONS
@@ -1373,9 +1373,14 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
         fake=FakeLanguage(declared=FrozenList(mutation)),
         selection=MUTATE,
     )
-    ready = runner.prepared(begun, host=host(work))
-    initial = runner.initial(
-        ready.session, project=ready.project, errors=FrozenList()
+    ready = raised(
+        runner.prepared(begun, host=host(work)) > runtime.run(core_limit=1)
+    )
+    initial = raised(
+        runner.initial(
+            ready.session, project=ready.project, errors=FrozenList()
+        )
+        > runtime.run(core_limit=1)
     )
     assert initial.plan is not None
     assert initial.plan.checks.get("python mutation")
@@ -1390,10 +1395,13 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     )
     declared = ready.session.declared
     changed = amend(declared, to(type(declared), checks=FrozenList(missing)))
-    replanned = runner.initial(
-        amend(ready.session, to(Session, declared=changed)),
-        project=ready.project,
-        errors=FrozenList(),
+    replanned = raised(
+        runner.initial(
+            amend(ready.session, to(Session, declared=changed)),
+            project=ready.project,
+            errors=FrozenList(),
+        )
+        > runtime.run(core_limit=1)
     )
     [error] = replanned.errors
     assert error.startswith("python mutation: lib.missing names no function")

@@ -46,7 +46,7 @@ from librarian.shell.execution import Output, Workers
 from librarian.shell.interfaces.verification import Checks, Driver, Reply
 from librarian.shell.results import private_outcomes
 from std import runtime
-from std.codec import Json, encode
+from std.codec import Json, decode, encode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -57,9 +57,16 @@ from std.collections import (
     OrderedSet,
 )
 from std.consumers import duplicated
-from std.effect import Effect, Scope, Steps, do, settled
+from std.effect import (
+    Effect,
+    Scope,
+    Steps,
+    do,
+    settled,
+)
 from std.record import amend, field, record, stateful, to
-from std.result import Err, Ok, Result, catching, raised
+from std.result import Err, Ok, Result, raised, value
+from std.stream import streamed
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.tree import RepoPath
@@ -155,6 +162,7 @@ from checks.runtime.git import (
 from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
     Input,
+    InputMissing,
     context_of,
     declared,
     input_digest,
@@ -208,6 +216,7 @@ lazy from checks.plan.selection import Mode, Project
 lazy from checks.plan.units import Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
+lazy from checks.runtime.measurements import Services, Unmeasured
 
 MUTATION_POLICY: Final = "mutation-outcomes-v2"
 UNSTORED: Final = "outcomes not shared"
@@ -698,7 +707,9 @@ def commanded(
     )
 
 
-type OnTree = Callable[[TreeRun | Unrunnable], Effect[Verdict, OSError, Scope]]
+type OnTree = Callable[
+    [TreeRun | Unrunnable], Effect[Verdict, OSError | Malformed, Scope]
+]
 
 
 class LendTree(Protocol):
@@ -719,7 +730,11 @@ class Attempt:
     lend_tree: LendTree | None = None
     audit: pytest_audit.Pending | None = None
 
-    def _context(self, tree: TreeRun | Unrunnable | None) -> Context:
+    @do
+    def _context(
+        self,
+        tree: TreeRun | Unrunnable | None,
+    ) -> Steps[Context, OSError | Malformed]:
         match tree:
             case EnvironmentFailed():
                 return amend(self.context, to(Context, test_tree=tree))
@@ -727,15 +742,14 @@ class Attempt:
                 root = self.context.project
             case _:
                 root = Path(tree.root)
+        launch = (
+            (yield from self.audit.prepared(root))
+            if self.audit is not None
+            else None
+        )
         return amend(
             self.context,
-            to(
-                Context,
-                test_tree=tree,
-                audit_pytest=self.audit.prepared(root)
-                if self.audit is not None
-                else None,
-            ),
+            to(Context, test_tree=tree, audit_pytest=launch),
         )
 
     @do
@@ -744,8 +758,8 @@ class Attempt:
         tree: TreeRun | Unrunnable | None,
         *,
         run: WholeStep,
-    ) -> Steps[Verdict, OSError, Scope]:
-        context = yield from catching(OSError)(self._context)(tree)
+    ) -> Steps[Verdict, OSError | Malformed, Scope]:
+        context = yield from self._context(tree)
         verdict = yield from run(context)
         return verdict
 
@@ -989,9 +1003,12 @@ def pinned_command(
     )
 
 
-def measured(work: Effect[FinishedRun, OSError, Scope]) -> FinishedRun:
+@do
+def measured(
+    work: Effect[FinishedRun, OSError, Scope],
+) -> Steps[FinishedRun, OSError, Scope]:
     opening = measurements.opening_check()
-    ran = raised(work > runtime.run(core_limit=1))
+    ran = yield from work
     if opening is not None and ran.logged is not None:
         measurements.ended_check(opening)
     return ran
@@ -1021,13 +1038,18 @@ def result(
     )
 
 
-def changed_inputs(run: Run, *, expected: str | None) -> str | None:
+@do
+def changed_inputs(
+    run: Run,
+    *,
+    expected: str | None,
+) -> Steps[str | None, Never]:
     if expected is None:
         return None
-    match test_inputs_of(run):
-        case Err(error):
+    match (yield from test_inputs_of(run).merged()):
+        case InputMissing(message=error):
             return error
-        case Ok(actual) if actual != expected:
+        case actual if actual != expected:
             return "declared test inputs changed during the run; fix: restore them and rerun"
         case _:
             return None
@@ -1068,13 +1090,14 @@ def changed_test_state(
             return None
 
 
+@do
 def rechecked(
     state: State,
     keys: Keys,
     /,
     *,
     session: Session,
-) -> execution.Rechecked[State]:
+) -> Steps[execution.Rechecked[State], Never, Scope]:
     commit = Commit(resolved(session.run.project, revision="HEAD") or "")
     match state.library, state.program:
         case Opened() as before, execution.Program() as program:
@@ -1085,7 +1108,10 @@ def rechecked(
             )
     fresh = amend(before, to(Opened, keys=keys))
     updated = amend(state, to(State, library=fresh))
-    if message := changed_inputs(session.run, expected=session.test_inputs):
+    message = yield from changed_inputs(
+        session.run, expected=session.test_inputs
+    )
+    if message:
         _ = session.host.tell(f"{message}\n")
         failed = amend(
             updated, to(State, errors=state.errors + FrozenList(message))
@@ -1098,7 +1124,7 @@ def rechecked(
             return execution.Rechecked(
                 state=changed, requests=None, commit=commit
             )
-    chosen = inputs_of(
+    chosen = yield from inputs_of(
         session,
         project=state.project,
         library=fresh,
@@ -1111,15 +1137,16 @@ def rechecked(
     )
 
 
+@do
 def timed_recheck(
     state: State,
     keys: Keys,
     /,
     *,
     session: Session,
-) -> execution.Rechecked[State]:
+) -> Steps[execution.Rechecked[State], Never, Scope]:
     started = session.host.clock()
-    found = rechecked(state, keys, session=session)
+    found = yield from rechecked(state, keys, session=session)
     seconds = session.host.clock() - started
     spent = amend(
         found.state.spent,
@@ -1152,13 +1179,14 @@ def reported(
     return amend(state, to(State, statuses=statuses))
 
 
+@do
 def concluded(
     session: Session,
     *,
     state: State,
     reached: Reached,
     ran: FinishedRun,
-) -> State:
+) -> Steps[State, Unmeasured, Services]:
     charged = charged_of(state, reached=reached, ran=ran)
     results = FrozenList.of(
         result(session, reached=reached, ran=charged, scoped=scoped)
@@ -1172,7 +1200,9 @@ def concluded(
     )
     told = reported(session, state=state, results=results)
     if counts := charged.verdict.survivors:
-        measurements.write(session.run, repo=session.repo, survivors=counts)
+        _ = yield from measurements.write(
+            session.run, repo=session.repo, survivors=counts
+        )
     if state.library is None:
         return told
     answers = observed(
@@ -1285,12 +1315,13 @@ def chosen_of(
             return Chosen(selected=FrozenOrderedSet.of(state.project.members))
 
 
+@do
 def checked(
     state: State,
-    planned: Planned[Check],
     *,
+    planned: Planned[Check],
     session: Session,
-) -> State:
+) -> Steps[State, Unmeasured, Services]:
     if session.run.selection.mode == "queue" and state.errors:
         return state
     check = planned.declared
@@ -1307,12 +1338,13 @@ def checked(
         else nullcontext(1)
     )
     with claim as jobs:
-        return batch_checked(
+        done = yield from batch_checked(
             told,
             scopes,
             session=session,
             batching=Batching(check=check, checking=checking, jobs=jobs),
         )
+    return done
 
 
 def test_shipment(checking: Checking, *, library: Opened | None) -> str | None:
@@ -1363,13 +1395,14 @@ def batch_context(
     )
 
 
+@do
 def batch_checked(
     state: State,
     scopes: OrderedSequence[Scoped],
     *,
     session: Session,
     batching: Batching,
-) -> State:
+) -> Steps[State, Unmeasured, Services]:
     check = batching.check
     attempt = batch_context(
         state, scopes=scopes, session=session, batching=batching
@@ -1379,7 +1412,7 @@ def batch_checked(
     name = declared_name(state.project.language, check=check)
     match state.early.get(name):
         case None:
-            ran = measured(
+            ran = yield from measured(
                 executed(attempt=attempt, check=check, chosen=chosen)
             )
         case early:
@@ -1395,7 +1428,8 @@ def batch_checked(
         shipped_version=shipment,
         audit=attempt.audit if not ran.verdict.unrun else None,
     )
-    return concluded(session, state=state, reached=reached, ran=ran)
+    done = yield from concluded(session, state=state, reached=reached, ran=ran)
+    return done
 
 
 SHARED_WORK: Final = 2
@@ -1459,16 +1493,19 @@ def timed(
     return Early(ran=ran, interval=interval)
 
 
-def early_at(path: Path) -> Early:
-    stored = receipts.read(path)
-    return raised(Json(Early).parse(stored))
+@do
+def early_at(
+    item: tuple[str, Path],
+) -> Steps[tuple[str, Early], OSError | Malformed]:
+    name, path = item
+    early = yield from (path >> std.files.read >> decode(Json(Early)))
+    return name, early
 
 
 def side_by_side(
     state: State,
-    pending: OrderedSequence[execution.Selection[Declaration]],
-    /,
     *,
+    pending: OrderedSequence[execution.Selection[Declaration]],
     session: Session,
 ) -> State:
     separate = FrozenList.of(each for each in pending if separable(each.check))
@@ -1504,17 +1541,20 @@ def side_by_side(
             stages=FrozenList(None),
             output=Output(write=session.host.write, tell=session.host.tell),
         )
-        early = FrozenOrderedDict.of_pairs(
-            (name, early_at(path))
-            for name, path in paths.items()
-            if statuses.get(name) == 0
+        finished_early = FrozenList.of(
+            item for item in paths.items() if statuses.get(item[0]) == 0
         )
+        reading = streamed(finished_early) >> early_at ^ FrozenList
+        early = raised(reading > runtime.run(core_limit=1))
     seconds = session.host.clock() - opened
     spent = amend(
         state.spent,
         to(Spent, checks_seconds=state.spent.checks_seconds + seconds),
     )
-    return amend(state, to(State, early=early, spent=spent))
+    return amend(
+        state,
+        to(State, early=FrozenOrderedDict.of_pairs(early), spent=spent),
+    )
 
 
 def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
@@ -1534,12 +1574,13 @@ def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
     )
 
 
+@do
 def command_checked(
     state: State,
-    planned: Planned[CommandCheck],
     *,
+    planned: Planned[CommandCheck],
     session: Session,
-) -> State:
+) -> Steps[State, Unmeasured, Services]:
     check = planned.declared
     if state.errors and (
         check.manifest is not None or session.run.selection.mode == "queue"
@@ -1556,7 +1597,7 @@ def command_checked(
     if not scopes:
         return told
     command = pinned_command(session.host, context=project.context, check=check)
-    ran = measured(
+    ran = yield from measured(
         commanded(context=project.context, check=check, command=command)
     )
     reached = Reached(
@@ -1566,37 +1607,47 @@ def command_checked(
         kind="command",
         manifest=check.manifest,
     )
-    return concluded(session, state=told, reached=reached, ran=ran)
-
-
-def through(session: Session, *, state: State) -> State:
-    return measurements.traced(
-        partial(executed_checks, session, state=state),
-        run=session.run,
-        repo=session.repo,
-        status_of=state_status,
-    )
+    done = yield from concluded(session, state=told, reached=reached, ran=ran)
+    return done
 
 
 def state_status(state: State) -> RunStatus:
     return run_status(state.statuses, errors=state.errors)
 
 
-def unrecorded(session: Session, *, state: State) -> State:
+def unrecorded(
+    session: Session,
+    *,
+    state: State,
+) -> Effect[State, Unmeasured, Services]:
     planned = plan(
         session.run.selection,
         project=state.project,
         checks=session.declared.checks,
         evidence=None,
     )
-    after_checks = reduce(
-        partial(checked, session=session), planned.checks, state
+    steps = FrozenList(
+        *(
+            partial(checked, planned=each, session=session)
+            for each in planned.checks
+        ),
+        *(
+            partial(command_checked, planned=each, session=session)
+            for each in planned.command_checks
+        ),
     )
-    return reduce(
-        partial(command_checked, session=session),
-        planned.command_checks,
-        after_checks,
-    )
+    begun: Effect[State, Unmeasured, Services] = settled(Ok(state))
+    return reduce(followed, steps, begun)
+
+
+type Advance = Callable[[State], Effect[State, Unmeasured, Services]]
+
+
+def followed(
+    done: Effect[State, Unmeasured, Services],
+    advance: Advance,
+) -> Effect[State, Unmeasured, Services]:
+    return done >> advance
 
 
 def presented(
@@ -1635,26 +1686,31 @@ def presented(
     return reported(session, state=counted, results=results)
 
 
+@do
 def executed_selection(
     state: State,
     selection: execution.Selection[Declaration],
     /,
     *,
     session: Session,
-) -> Reply[State]:
+) -> Steps[Reply[State], Unmeasured, Services]:
     scopes = FrozenList.of(Scoped(keyed=item) for item in selection.pending)
     started = session.host.clock()
     match check := selection.check:
         case Check():
-            done = checked(
+            done = yield from checked(
                 state,
-                Planned(declared=check, scopes=scopes, results=FrozenList()),
+                planned=Planned(
+                    declared=check, scopes=scopes, results=FrozenList()
+                ),
                 session=session,
             )
         case CommandCheck():
-            done = command_checked(
+            done = yield from command_checked(
                 state,
-                Planned(declared=check, scopes=scopes, results=FrozenList()),
+                planned=Planned(
+                    declared=check, scopes=scopes, results=FrozenList()
+                ),
                 session=session,
             )
         case _:
@@ -1678,12 +1734,35 @@ def executed_selection(
     )
 
 
-def executed_checks(session: Session, *, state: State) -> State:
+@stateful
+class Due:
+    library: Opened
+    program: execution.Program[Declaration]
+    selected: execution.Inspection[Declaration]
+
+    @property
+    def pending(self) -> FrozenList[execution.Selection[Declaration]]:
+        return FrozenList.of(
+            each for each in self.selected.selections if each.pending
+        )
+
+
+def due_of(state: State) -> Due | None:
     match state.library, state.program:
         case Opened() as library, execution.Program() as program:
-            pass
+            selected = Checks(keys=library.keys).select(program)
+            return Due(library=library, program=program, selected=selected)
         case _:
-            return unrecorded(session, state=state)
+            return None
+
+
+@do
+def executed_checks(
+    session: Session,
+    *,
+    state: State,
+    due: Due,
+) -> Steps[State, Unmeasured, Services]:
     store = (
         private_outcomes(session.repo.value, name=session.run.logs.parent.name)
         if session.run.selection.mode == "queue"
@@ -1691,14 +1770,15 @@ def executed_checks(session: Session, *, state: State) -> State:
         else None
     )
     started = session.host.clock()
-    run = Checks(keys=library.keys, clock=session.host.clock).execute(
-        program,
+    checks = Checks(keys=due.library.keys, clock=session.host.clock)
+    run = yield from checks.execute(
+        due.program,
+        selected=due.selected,
         initial=state,
-        driver=Driver[Declaration, State](
-            present=partial(presented, session=session, library=library),
+        driver=Driver(
+            present=partial(presented, session=session, library=due.library),
             execute=partial(executed_selection, session=session),
             recheck=partial(timed_recheck, session=session),
-            prepare=partial(side_by_side, session=session),
         ),
         store=store,
     )
@@ -1785,7 +1865,12 @@ def unread(unfetched: NoteFailure | None, *, run: Run) -> FrozenList[str]:
     return FrozenList(UNFETCHED)
 
 
-def finished(session: Session, *, state: State) -> int:
+@do
+def finished(
+    session: Session,
+    *,
+    state: State,
+) -> Steps[int, OSError | Malformed]:
     status = state_status(state)
     step = Step(
         project=session.run.project.as_posix(),
@@ -1798,19 +1883,18 @@ def finished(session: Session, *, state: State) -> int:
     ):
         journal = session.host.journal
         if state.coverage is not None:
-            recording = librarian.shell.execution.record(
+            _ = yield from librarian.shell.execution.record(
                 step,
                 run=journal.run,
                 folder=journal.temp,
                 coverage=state.coverage,
             )
-            _ = raised(recording > runtime.run(core_limit=1))
     if (
         status == "passed"
         and session.run.selection.mode == "queue"
         and session.run.environment.get(queue_evidence.DIRECTORY)
     ):
-        queue_evidence.write_keys(
+        _ = yield from queue_evidence.write_keys(
             queue_evidence.part_file(session.run.logs.parent, step=step),
             commit=session.run.environment.get("GITHUB_SHA", ""),
             keys=state.written,
@@ -1856,11 +1940,16 @@ def surveyed(session: Session, *, state: State) -> Plan:
     )
 
 
-def verified(session: Session, *, state: State) -> int:
+@do
+def verified(
+    session: Session,
+    *,
+    state: State,
+) -> Steps[int, OSError | Malformed]:
     planned = surveyed(session, state=state)
     journal = session.host.journal
     if session.host.accepted and journal is not None and state.plan is not None:
-        receipts.write_expected(
+        _ = yield from receipts.write_expected(
             receipts.projection(journal.temp, project=session.run.project),
             coverage=state.plan.coverage(),
             audited=state.plan.audited_keys(),
@@ -1880,20 +1969,55 @@ def verified(session: Session, *, state: State) -> int:
     ):
         _ = session.host.tell(f"{line}\n")
     checked = amend(state, to(State, errors=planned.errors))
-    return finished(
-        session,
-        state=reported(session, state=checked, results=results),
+    status = yield from finished(
+        session, state=reported(session, state=checked, results=results)
     )
+    return status
 
 
-def carried(session: Session, *, state: State) -> State:
+@do
+def carried(
+    session: Session,
+    *,
+    state: State,
+    due: Due | None,
+    started: int,
+) -> Steps[int, Unmeasured, Services]:
+    work = (
+        executed_checks(session, state=state, due=due)
+        if due is not None
+        else unrecorded(session, state=state)
+    )
+    done = yield from measurements.traced(
+        work,
+        run=session.run,
+        repo=session.repo,
+        status_of=state_status,
+        started=started,
+    )
+    status = yield from finished(session, state=done)
+    return status
+
+
+def ran_checks(session: Session, *, state: State) -> int:
     if errors := state.errors + selection_errors(
         session.run.selection,
         project=state.project,
         checks=session.declared.checks,
     ):
-        return amend(state, to(State, errors=errors))
-    return through(session, state=state)
+        refusing = finished(
+            session, state=amend(state, to(State, errors=errors))
+        )
+        return raised(refusing > runtime.run(core_limit=1))
+    started = time_ns()
+    due = due_of(state)
+    begun = (
+        side_by_side(state, pending=due.pending, session=session)
+        if due is not None
+        else state
+    )
+    carrying = carried(session, state=begun, due=due, started=started)
+    return raised(carrying > runtime.run(core_limit=1))
 
 
 @do
@@ -1920,16 +2044,17 @@ def library_of(
             return NoLibrarian(project=project)
 
 
+@do
 def inputs_of(
     session: Session,
     *,
     project: Project,
     library: Opened,
     declarations: OrderedMapping[str, Declaration],
-) -> Requests:
+) -> Steps[Requests, Never, Scope]:
     every = FrozenList.of(checkings_of(session, project=project))
     selected = chosen_checkings(session, project=project, every=every)
-    chosen = requests(
+    chosen = yield from requests(
         selected,
         growing=growing_of(session, library=library, checkings=every),
     )
@@ -1999,12 +2124,13 @@ def definitions(
     )
 
 
+@do
 def initial(
     session: Session,
     *,
     project: Project,
     errors: OrderedSequence[str],
-) -> State:
+) -> Steps[State, OSError | Malformed, Scope]:
     match defined := bindings(session, project=project):
         case Err(problems):
             return State(
@@ -2014,24 +2140,25 @@ def initial(
                 errors=FrozenList(*errors, *problems),
             )
         case Ok(named):
-            return bound_state(
+            bound = yield from bound_state(
                 session, project=project, errors=errors, named=named
             )
+            return bound
         case _:
             assert_never(defined)
 
 
+@do
 def bound_state(
     session: Session,
     *,
     project: Project,
     errors: OrderedSequence[str],
     named: OrderedMapping[str, Declaration],
-) -> State:
+) -> Steps[State, OSError | Malformed, Scope]:
     started = session.run
     mode = started.selection.mode
-    opening = library_of(started, repo=session.repo)
-    found = raised(opening > runtime.run(core_limit=1))
+    found = yield from library_of(started, repo=session.repo)
     indexing = Indexing(refreshes=1)
     match found:
         case Opened() as opened_library:
@@ -2047,7 +2174,7 @@ def bound_state(
                     ),
                 ),
             )
-            selected = inputs_of(
+            selected = yield from inputs_of(
                 session, project=project, library=library, declarations=named
             )
             program = Checks(keys=library.keys).prepare(
@@ -2094,7 +2221,8 @@ class Prepared:
     seconds: float = 0
 
 
-def prepared(started: Run, *, host: Host) -> Prepared:
+@do
+def prepared(started: Run, *, host: Host) -> Steps[Prepared, Never]:
     opened = host.clock()
     repo = repository(started.project)
     project = project_of(started, context=context_of(started))
@@ -2108,29 +2236,36 @@ def prepared(started: Run, *, host: Host) -> Prepared:
             commands=FrozenList.of(check.command for check in commands),
         ),
     )
-    offered = declared(started, context=context)
+    offered = yield from declared(started, context=context)
     selected = chosen_checks(started.selection, checks=offered.checks)
     inputs = (
-        test_inputs_of(started)
+        (yield from test_inputs_of(started).merged())
         if any(check.name == "test" for check in selected)
-        else Ok(None)
+        else None
+    )
+    identity = (
+        (
+            yield from installed_identity(
+                top(repo.value), language=started.package.language
+            )
+        )
+        if isinstance(repo, Ok) and started.home == packaged_pins()
+        else None
     )
     session = Session(
         run=started,
         host=host,
         declared=offered,
         repo=repo,
-        test_inputs=inputs.value if isinstance(inputs, Ok) else None,
-        installed_standards=installed_identity(
-            top(repo.value), language=started.package.language
-        )
-        if isinstance(repo, Ok) and started.home == packaged_pins()
-        else None,
+        test_inputs=None if isinstance(inputs, InputMissing) else inputs,
+        installed_standards=identity,
     )
     return Prepared(
         session=session,
         project=project,
-        input_error=inputs.error if isinstance(inputs, Err) else None,
+        input_error=inputs.message
+        if isinstance(inputs, InputMissing)
+        else None,
         seconds=host.clock() - opened,
     )
 
@@ -2140,7 +2275,7 @@ def aggregate_mutations(
     *,
     project: Project,
     library: Opened,
-) -> Batch:
+) -> Effect[Batch, Never, Scope]:
     selection = amend(session.run.selection, to(Selection, mode="mutate"))
     mutation = amend(
         session,
@@ -2166,12 +2301,13 @@ class PlanKeys:
     eligibility: Eligibility
 
 
+@do
 def plan_keys(
     started: Run,
     *,
     host: Host,
-) -> Result[PlanKeys, FrozenList[str]]:
-    found = prepared(started, host=host)
+) -> Steps[PlanKeys | FrozenList[str], OSError | Malformed, Scope]:
+    found = yield from prepared(started, host=host)
     session, project = found.session, found.project
     snapshot = project.context.snapshot
     git_error = snapshot.error.message if isinstance(snapshot, Err) else None
@@ -2182,26 +2318,27 @@ def plan_keys(
         error for error in (found.input_error, git_error) if error is not None
     )
     if errors:
-        return Err(errors)
-    state = initial(session, project=project, errors=errors)
+        return errors
+    state = yield from initial(session, project=project, errors=errors)
     if state.errors:
-        return Err(state.errors)
+        return state.errors
     match state.library, state.plan:
         case Opened() as library, verification.Plan() as work:
             pass
         case _:
-            return Err(FrozenList(unverifiable(started.project)))
-    mutations = aggregate_mutations(session, project=project, library=library)
+            return FrozenList(unverifiable(started.project))
+    mutations = yield from aggregate_mutations(
+        session, project=project, library=library
+    )
     if mutations.unknown:
-        return Err(mutations.unknown)
-    plan = PlanKeys(
+        return mutations.unknown
+    return PlanKeys(
         verification=FrozenOrderedSet.of(work.keys()),
         coverage=work.coverage(),
         audited=FrozenOrderedSet.of(work.audited_keys()),
         mutations=FrozenOrderedSet.of(mutations.plan.keys()),
         eligibility=eligibility(work),
     )
-    return Ok(plan)
 
 
 def run(
@@ -2210,7 +2347,8 @@ def run(
     host: Host,
     unfetched: NoteFailure | None = None,
 ) -> int:
-    return run_prepared(prepared(started, host=host), unfetched=unfetched)
+    ready = value(prepared(started, host=host) > runtime.run(core_limit=1))
+    return run_prepared(ready, unfetched=unfetched)
 
 
 def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
@@ -2225,7 +2363,7 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
     )
     if found.input_error is not None:
         _ = session.host.tell(f"{found.input_error}\n")
-        return finished(
+        refusing = finished(
             session,
             state=State(
                 project=project,
@@ -2234,8 +2372,10 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
                 errors=errors + FrozenList(found.input_error),
             ),
         )
+        return raised(refusing > runtime.run(core_limit=1))
     opened = session.host.clock()
-    planned = initial(session, project=project, errors=errors)
+    planning = initial(session, project=project, errors=errors)
+    planned = raised(planning > runtime.run(core_limit=1))
     state = amend(
         planned,
         to(
@@ -2247,5 +2387,5 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
         ),
     )
     if started.selection.mode != "verify":
-        return finished(session, state=carried(session, state=state))
-    return verified(session, state=state)
+        return ran_checks(session, state=state)
+    return raised(verified(session, state=state) > runtime.run(core_limit=1))

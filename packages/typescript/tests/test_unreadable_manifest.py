@@ -3,16 +3,16 @@ from typing import Final
 lazy from pathlib import Path
 
 from checks.base.values import Failed, Reason, Verdict
-from checks.cli import host, started_run, unready
+from checks.cli import part_prepared, unready
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.runtime.package import languages
-from checks.runtime.runner import prepared
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, ok
 from standards_testkit.worktrees import tracked_project
+from std import runtime
 from std.collections import FrozenOrderedDict
-from std.result import Err
+from std.result import Err, raised
 from std.schema import Malformed
 
 from standards_typescript.languages.typescript import (
@@ -48,14 +48,14 @@ def test_the_pin_check_names_a_package_json_not_in_utf8(tmp_path: Path) -> None:
     assert loaded is not None
     given = shells.shell(project)
     profile = ok(loaded())
-    started = started_run(
+    preparing = part_prepared(
         profile,
         part=Part(language="typescript", path=PurePosixPath()),
         selection=Selection(mode="run"),
         shell=given,
         pins=PINS,
     )
-    ready = prepared(started, host=host(given, pins=PINS))
+    ready = raised(preparing > runtime.run(core_limit=1))
     assert unready(ready, shell=given) == UNREADABLE
 
 
