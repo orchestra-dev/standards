@@ -679,12 +679,7 @@ def imports_validation(node: AST) -> bool:
             return False
 
 
-def judge_boundary(
-    node: AST,
-    scope: Scope,
-    *,
-    role: ProjectRole | None = None,
-) -> Iterator[Finding]:
+def judge_boundary(node: AST, scope: Scope) -> Iterator[Finding]:
     match node:
         case Call(func=runner) if (
             supplied_work(node)
@@ -696,8 +691,6 @@ def judge_boundary(
                 message="`std.runtime.run_async` accepts configuration options only",
                 guide=HOST_ENTRY,
             )
-        case _ if role == "runtime":
-            return
         case Import() | ImportFrom() if imports_validation(node):
             found = guided_finding(
                 node,
@@ -729,12 +722,7 @@ def judge_boundary(
     yield replace(found, item=item_at(scope.names))
 
 
-def judge_runtime(
-    node: AST,
-    scope: Scope,
-    *,
-    role: ProjectRole | None,
-) -> Iterator[Finding]:
+def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
     match node:
         case Call() | Compare() if message := nested_entry(node, scope=scope):
             found = guided_finding(
@@ -744,7 +732,7 @@ def judge_runtime(
                 guide=COMPOSE,
             )
         case _:
-            yield from judge_boundary(node, scope, role=role)
+            yield from judge_boundary(node, scope)
             return
     yield replace(found, item=item_at(scope.names))
 
