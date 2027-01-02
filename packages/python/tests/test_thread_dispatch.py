@@ -102,16 +102,12 @@ def test_import_guidance_only_changes_for_the_forbidden_operation() -> None:
         PurePosixPath("conftest.py"),
     )),
 )
-def test_only_the_runtime_role_owns_dispatch(path: PurePosixPath) -> None:
+def test_every_role_has_its_dispatch_judged(path: PurePosixPath) -> None:
     text = "import asyncio\ninvoke = asyncio.to_thread\n"
     [finding] = checked(text, path=path).findings
     assert finding.rule == RULE
     runtime = RuleScope(role="runtime")
-    [remaining] = checked(text, path=path, scope=runtime).findings
-    assert remaining.rule == "import-the-name"
-    assert not checked(
-        "from asyncio import to_thread", path=path, scope=runtime
-    ).findings
+    assert checked(text, path=path, scope=runtime).findings == (finding,)
 
 
 def test_a_temporary_adapter_exception_follows_one_name() -> None:

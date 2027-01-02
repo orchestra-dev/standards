@@ -94,13 +94,10 @@ def io_findings(
     for path, text in sources.items():
         if PYTHON_CODE.side(path) != "sources":
             continue
-        if scope.role != "runtime":
-            yield from (
-                (path, found)
-                for found in file_findings(
-                    text, path=path, provided=scope.provided
-                )
-            )
+        yield from (
+            (path, found)
+            for found in file_findings(text, path=path, provided=scope.provided)
+        )
         yield from (
             (path, found)
             for found in scanned_file(
@@ -136,10 +133,9 @@ def resource_judge(
 
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from judge_acquisition(node, scope, role=role)
-        if role != "runtime":
-            yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
+        yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
         if not implementation:
-            yield from judge_runtime(node, scope, role=role)
+            yield from judge_runtime(node, scope)
         if layer is ResourceLayer.SHELL:
             yield from judge_collaborator(node, scope)
 
@@ -153,8 +149,6 @@ def testing_findings(
     policy: RuleScope,
 ) -> Iterator[Finding]:
     yield from deterministic_tests.file_findings(text, path=path)
-    if policy.role == "runtime":
-        return
 
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from thread_dispatch.judge(node, scope, guide=policy.dispatch)
@@ -184,8 +178,6 @@ def boundary_findings(
         if judged.scope == THREAD_DISPATCH
     )
     for path, judged in import_findings(sources, standard=standard):
-        if scope.role == "runtime" and judged.scope == NO_COLLECTIONS_MODULE:
-            continue
         site = path, judged.line, judged.column
         if judged.scope != IMPORT_THE_NAME or site not in dispatches:
             yield path, judged
@@ -216,7 +208,6 @@ def run(
         *(
             (match.path, finding(match))
             for match in vendor_literals.reported(local, sources=sources)
-            if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
         *boundary_findings(sources, scope=scope, standard=standard),
     ))

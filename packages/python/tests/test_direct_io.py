@@ -1,8 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterator
 
 import pytest
-from checks.base.values import Outcome
+from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import entry, load
 from std.collections import (
     FrozenList,
@@ -30,6 +31,11 @@ def checked(
         standard=FrozenList(),
         scope=scope,
     )
+
+
+def unowned(text: str) -> Iterator[Finding]:
+    found = checked(text, scope=RuleScope(role="runtime")).findings
+    return (finding for finding in found if finding.rule == "acquire-in-with")
 
 
 DATABASE: Final = """\
@@ -210,10 +216,7 @@ def test_a_process_is_owned_only_by_its_with_item() -> None:
         "async def shadowed(spawn, argv):\n"
         "    spawn(argv)\n"
     )
-    assert FrozenList(
-        (finding.rule, finding.line)
-        for finding in checked(text, scope=RuleScope(role="runtime")).findings
-    ) == (("acquire-in-with", 4),)
+    assert FrozenList(finding.line for finding in unowned(text)) == (4,)
 
 
 @pytest.mark.parametrize(
@@ -482,9 +485,8 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
     )
 
 
-def test_runtime_and_test_code_can_run_their_own_io() -> None:
+def test_test_code_can_run_its_own_io() -> None:
     text = "def show():\n    print(path)\n"
-    assert not checked(text, scope=RuleScope(role="runtime")).findings
     assert not checked(text, path=PurePosixPath("tests/test_data.py")).findings
 
 
@@ -928,7 +930,8 @@ def test_commands_need_std_in_both_sync_and_async_functions(
         assert "command_status" in finding.message
         assert "@effect" not in finding.message
         assert "outside an async body" not in finding.message
-    assert not checked(text, scope=RuleScope(role="runtime")).findings
+    runtime = checked(text, scope=RuleScope(role="runtime")).findings
+    assert FrozenList(f.line for f in runtime) == (3, 4, 6)
 
 
 def test_command_guidance_respects_aliases_scheduling_and_named_waivers() -> (
@@ -1058,8 +1061,7 @@ from threading import Thread
 def acquire():
     return {acquisition}
 """
-    [finding] = checked(source, scope=RuleScope(role="runtime")).findings
-    assert finding.rule == "acquire-in-with"
+    [finding] = unowned(source)
     assert cleanup in finding.message
     assert "std." not in finding.message
     assert "key.managed" not in finding.message
@@ -1115,7 +1117,7 @@ def test_a_file_factory_owned_exclusively_by_entered(
         else ENTERED
     )
     text = body.replace("file = acquire(opened, catching=OSError)", use)
-    assert not checked(text, scope=RuleScope(role="runtime")).findings
+    assert not FrozenList(unowned(text))
     [read] = checked(text).findings
     assert read.rule == "direct-io"
 
@@ -1145,8 +1147,8 @@ def test_entered_does_not_cover_an_escaped_or_unresolved_factory(
     after: str,
 ) -> None:
     changed = ENTERED.replace(before, after)
-    [finding] = checked(changed, scope=RuleScope(role="runtime")).findings
-    assert finding.rule == "acquire-in-with"
+    [finding] = unowned(changed)
+    assert finding.path == SOURCE
 
 
 def test_entered_checks_the_returned_context_manager() -> None:
@@ -1155,21 +1157,17 @@ def test_entered_checks_the_returned_context_manager() -> None:
         + ENTERED
     )
     transaction = source.replace('source.open("rb")', "connect(source)")
-    runtime = RuleScope(role="runtime")
-    [finding] = checked(transaction, scope=runtime).findings
-    assert finding.rule == "acquire-in-with"
-    assert not checked(
-        transaction.replace("connect(source)", "closing(connect(source))"),
-        scope=runtime,
-    ).findings
+    [finding] = unowned(transaction)
+    assert finding.path == SOURCE
+    closed = transaction.replace("connect(source)", "closing(connect(source))")
+    assert not FrozenList(unowned(closed))
 
 
 def test_entered_owns_only_its_returned_resource() -> None:
     source = ENTERED.replace(
         'source.open("rb")', 'open(source.open("rb").read())'
     )
-    [unmanaged] = checked(source, scope=RuleScope(role="runtime")).findings
-    assert unmanaged.rule == "acquire-in-with"
+    [unmanaged] = unowned(source)
     assert "pathlib.Path.open" in unmanaged.message
 
 
@@ -1185,16 +1183,15 @@ def test_entered_owns_only_its_returned_resource() -> None:
         "import pydantic_core.core_schema",
     )),
 )
-def test_only_std_imports_validation_implementations(
+def test_validation_implementations_are_reached_through_std(
     path: PurePosixPath,
     statement: str,
 ) -> None:
+    runtime = RuleScope(role="runtime")
     [found] = checked(statement, path=path).findings
     assert found.rule == "std-codecs"
     assert "std.codec.Json" in found.message
-    assert not checked(
-        statement, path=path, scope=RuleScope(role="runtime")
-    ).findings
+    assert checked(statement, path=path, scope=runtime).findings == (found,)
 
 
 def test_std_validates_dynamic_input_and_relative_imports_are_local() -> None:

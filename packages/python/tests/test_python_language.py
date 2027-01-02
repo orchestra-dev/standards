@@ -38,6 +38,23 @@ from librarian.core.hermetic import (
     process_limitation,
 )
 from librarian.core.verification import ScopeName
+from standards_testkit import shells, verdicts
+from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
+from standards_testkit.shells import Faked, committed, context, log
+from standards_testkit.worktrees import repository, track, write
+from std import runtime
+from std.codec import JsonValue
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
+from std.record import amend, field, record, to
+from std.result import Ok
+lazy from checks.plan.declaration import Check
+lazy from std.collections import OrderedMapping
+
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -55,23 +72,6 @@ from standards_python.languages.python import (
 )
 from standards_python.rules.drift import PYTHON_STANDARD
 from standards_python.rules.tool_config import RUFF_EXCLUDED
-from standards_testkit import shells, verdicts
-from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
-from standards_testkit.shells import Faked, committed, context, log
-from standards_testkit.worktrees import repository, track, write
-from std import runtime
-from std.codec import JsonValue
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-    OrderedSet,
-)
-from std.record import amend, field, record, to
-from std.result import Ok
-lazy from checks.plan.declaration import Check
-lazy from std.collections import OrderedMapping
 
 MISSING_TREE_PYTHON: Final = Verdict(
     status=Failed(
@@ -1230,37 +1230,23 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("manifest", "expected"),
+    "manifest",
     FrozenList((
-        (
-            "",
-            FrozenOrderedSet((
-                "import-the-name",
-                "no-collections-module",
-                "no-try-except",
-                "direct-io",
-            )),
-        ),
-        (
-            '[project]\nname = "std"\n',
-            FrozenOrderedSet((
-                "import-the-name",
-                "no-collections-module",
-                "no-try-except",
-                "direct-io",
-            )),
-        ),
-        (
-            '[tool.standards]\nrole = "runtime"\n',
-            FrozenOrderedSet(("import-the-name",)),
-        ),
+        "",
+        '[project]\nname = "std"\n',
+        '[tool.standards]\nrole = "runtime"\n',
     )),
 )
-def test_only_the_runtime_role_skips_runtime_mechanism_rules(
+def test_no_role_skips_a_rule(
     root: Path,
     manifest: str,
-    expected: OrderedSet[str],
 ) -> None:
+    expected = FrozenOrderedSet((
+        "import-the-name",
+        "no-collections-module",
+        "no-try-except",
+        "direct-io",
+    ))
     write(
         root,
         files=FrozenOrderedDict.of({
