@@ -129,14 +129,12 @@ async def adapter(job):
 
 def test_dedicated_effects_and_bound_sdk_calls_keep_their_scheduler() -> None:
     text = """\
-from functools import partial
 from std import blocking
 from std.files import read
-from std.stream import step
 
-@step
+@blocking.step(catching=OSError)
 def snapshot(folder):
-    return blocking.call(partial(worktree, folder), catching=OSError)
+    return worktree(folder)
 
 def inputs(path):
     return path >> read

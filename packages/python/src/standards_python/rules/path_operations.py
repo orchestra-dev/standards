@@ -44,7 +44,7 @@ FUTURE: Final = (
 STRICT: Final = "preserve `strict=True` so a missing input still fails"
 BEST_EFFORT: Final = "keep best-effort lookup if the caller relies on it"
 INPUT_CALL: Final = (
-    "`blocking.call(partial(path.resolve, strict=True), catching=OSError)`"
+    "`path >> blocking.step(catching=OSError)(Path.resolve)(strict=True)`"
 )
 DEFAULT_CALL: Final = "`blocking.call(path.resolve, catching=OSError)`"
 GUIDANCE: Final = (
@@ -162,7 +162,7 @@ def resolution(
             operation = DEFAULT_CALL
         case _:
             note = "keep the caller's `strict` value, including any decision to tolerate absence"
-            operation = "`blocking.call(partial(path.resolve, strict=strict), catching=OSError)`"
+            operation = "`path >> blocking.step(catching=OSError)(Path.resolve)(strict=strict)`"
     if std_api.BLOCKING in provided:
         return f"{note}. Use {operation} with `blocking` from `std`"
     return f"{note}. Keep the original lookup in a named shell adapter on this std pin"

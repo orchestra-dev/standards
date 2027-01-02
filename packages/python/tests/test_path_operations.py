@@ -96,7 +96,7 @@ def test_required_inputs_keep_the_missing_path_failure(argument: str) -> None:
     assert ">> resolved_path" not in before
     after = message(expression, policy=SUPPORTED)
     assert (
-        "blocking.call(partial(path.resolve, strict=True), catching=OSError)"
+        "path >> blocking.step(catching=OSError)(Path.resolve)(strict=True)"
         in after
     )
     assert ">> resolved_path" not in after
@@ -132,7 +132,7 @@ def test_resolution_with_a_dynamic_choice_keeps_the_argument(
         "(path >> unlinked).on(FileNotFoundError) | Ok(None)",
         "other.resolve(strict=True)",
         "other.unlink(missing_ok=True)",
-        "blocking.call(partial(path.resolve, strict=True), catching=OSError)",
+        "path >> blocking.step(catching=OSError)(Path.resolve)(strict=True)",
     ),
 )
 def test_lookalikes_and_composed_operations_pass(expression: str) -> None:
