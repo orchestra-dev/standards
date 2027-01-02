@@ -28,6 +28,7 @@ from librarian.shell.python_symbols import (
     symbol_kinds,
 )
 from std import blocking
+from std.codec import Toml
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -46,6 +47,7 @@ lazy from std.collections import OrderedSet
 
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.rules import cli_main, std_api
+from standards_python.rules.outside_users import USED_BY, UsedBy
 from standards_python.rules.pyproject import (
     ProjectRole,
     Pyproject,
@@ -94,6 +96,24 @@ def pyproject_loaded(root: Path) -> Result[Pyproject, Malformed]:
 
 
 pyproject_read: Final = blocking.step(pyproject_loaded)
+
+
+def unread_users(error: Malformed) -> Malformed:
+    return error.at(USED_BY.as_posix())
+
+
+@do
+def used_by_at(root: Path) -> Steps[UsedBy | None, Malformed]:
+    match (yield from readable(root, path=USED_BY)):
+        case None:
+            return None
+        case contents:
+            return (
+                yield from Toml(UsedBy).parse(contents).failing_as(unread_users)
+            )
+
+
+used_by_read: Final = blocking.step(used_by_at)
 
 
 def project_role(

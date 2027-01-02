@@ -17,6 +17,9 @@ dependencies = [
 [project.entry-points."standards.languages"]
 python = "standards_python.languages.python:LANGUAGE"
 
+[project.scripts]
+checks-used-by = "standards_python.used_by:main"
+
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
@@ -43,7 +46,7 @@ root_packages = ["standards_python", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_python"]
-layers = ["(__main__) | pytest_recording", "languages", "rules"]
+layers = ["(__main__) | pytest_recording | used_by", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

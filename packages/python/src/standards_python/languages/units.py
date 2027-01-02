@@ -33,6 +33,7 @@ from standards_python.languages import workspace
 from standards_python.languages.sourced import pyproject_loaded
 from standards_python.rules.catalog import PYTEST_MODULES, PYTHON_CODE
 from standards_python.rules.commands import UV_RUN
+from standards_python.rules.outside_users import USED_BY
 
 PYPROJECT: Final = "pyproject.toml"
 LOCK: Final = at_root("uv.lock")
@@ -75,6 +76,9 @@ UNUSED: Final = Units(
         nearest(PYPROJECT, "tool", "vulture"),
         nearest(PYPROJECT, "project", "entry-points"),
         nearest(PYPROJECT, "tool", "standards", "interfaces"),
+        nearest(USED_BY.as_posix()),
+        ROLE,
+        PART_ROLE,
         nearest(EXCEPTIONS.as_posix(), NAMES),
         EXCEPTED,
     ),

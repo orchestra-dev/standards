@@ -29,6 +29,7 @@ from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.runner import log_of
 from librarian.core.hermetic import (
     TRACKED_PROCESS,
     EnvironmentFailed,
@@ -1509,6 +1510,57 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
         " or remove it and its tests."
     )
     assert ran(given, "unused-tests") == Verdict(status=Passed())
+
+
+def library(root: Path, *, role: str) -> Context:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": (
+                '[project]\nname = "app"\n'
+                f'[tool.standards]\ninterfaces = ["app.api"]\n{role}'
+            ),
+            "used-by.toml": (
+                '[[user]]\nrepository = "acme/shop"\ncommit = "1f"\n'
+                'names = ["served"]\n'
+            ),
+            "src/app/api.py": (
+                "def served() -> None: ...\n"
+                "def tested() -> None: ...\n"
+                "class Kept:\n    def __rshift__(self) -> None: ...\n"
+                "print(Kept())\n"
+            ),
+            "tests/test_api.py": "from app.api import tested\ntested()\n",
+        }),
+    )
+    return Context(
+        project=root,
+        standards=STANDARDS,
+        pins=PINS,
+        snapshot=worktree(root),
+        logs=root.parent / "logs",
+    )
+
+
+def test_a_public_name_needs_a_recorded_user(root: Path) -> None:
+    verdict = ran(library(root, role=""), "unused")
+    assert verdict.status == Failed()
+    assert [unused_name(found.message) for found in verdict.findings] == [
+        "tested"
+    ]
+
+
+def test_a_runtime_library_lists_unclaimed_names_and_passes(
+    root: Path,
+) -> None:
+    given = library(root, role='role = "runtime"\n')
+    assert ran(given, "unused") == Verdict(status=Passed())
+    text = log_of(given, name="unused").read_text(encoding="utf-8")
+    assert text == (
+        "No other repository uses these public names."
+        " They don't fail the check:\n"
+        "src/app/api.py:2: unused function 'tested' (60% confidence)\n"
+    )
 
 
 RELEASE_COMMAND: Final = (
