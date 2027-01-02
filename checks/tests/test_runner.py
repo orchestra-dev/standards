@@ -39,7 +39,15 @@ from checks.plan.selection import Selection
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
 from checks.runtime import runner
-from checks.runtime.runner import defer, run, unkept, unverifiable
+from checks.runtime.keying import Declared
+from checks.runtime.runner import (
+    Host,
+    Session,
+    defer,
+    run,
+    unkept,
+    unverifiable,
+)
 from librarian.core.hermetic import (
     EnvironmentFailed,
     Scratch,
@@ -80,7 +88,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, Steps, do
 from std.files import temp_directory
-from std.record import amend, record, replace, to
+from std.record import amend, record, to
 from std.result import Ok, Result, raised, value
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
@@ -918,7 +926,7 @@ def test_a_command_check_runs_on_the_plain_path_without_a_pinned_python(
 ) -> None:
     write(work / "project/checks.toml", text=COMMAND_CHECK)
     fake = FakeLanguage(declared=FrozenList())
-    without_interpreter = replace(host(work), interpreter=None)
+    without_interpreter = amend(host(work), to(Host, interpreter=None))
     status = run(
         started(work, fake=fake),
         host=without_interpreter,
@@ -1350,9 +1358,11 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
             )),
         ),
     )
-    changed = replace(ready.session.declared, checks=FrozenList((missing,)))
+    changed = amend(
+        ready.session.declared, to(Declared, checks=FrozenList((missing,)))
+    )
     replanned = runner.initial(
-        replace(ready.session, declared=changed),
+        amend(ready.session, to(Session, declared=changed)),
         project=ready.project,
         errors=FrozenList(),
     )
@@ -1418,7 +1428,7 @@ def test_a_fresh_rule_scan_reports_once_and_keeps_every_diagnostic(
         work, fake=FakeLanguage(declared=FrozenList((declaration,)))
     )
     for _ in range(2):
-        unconfined = replace(host(work), profile=None)
+        unconfined = amend(host(work), to(Host, profile=None))
         result = synced_run(begin, kept=unconfined)
         report = told(work, status=result)
         [row] = report.checks

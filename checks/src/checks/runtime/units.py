@@ -72,7 +72,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import amend, record, replace, stateful, to
+from std.record import amend, record, stateful, to
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
@@ -83,6 +83,7 @@ lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
 
 from checks.base import values
+from checks.base.values import Verdict
 from checks.plan import declaration
 from checks.plan.units import (
     AncestorConfig,
@@ -1205,24 +1206,29 @@ def charged(
     found: OrderedMapping[str, FrozenList[values.Finding]],
 ) -> values.Verdict:
     verdict = ran.verdict
-    return replace(
+    return amend(
         verdict,
-        owned=FrozenOrderedDict.of(found),
-        passed=FrozenOrderedSet((
-            *verdict.passed,
-            *(
-                place
-                for each in ran.ran
-                if (place := place_of(each)) not in found
-            ),
-        )),
+        to(
+            Verdict,
+            owned=FrozenOrderedDict.of(found),
+            passed=FrozenOrderedSet((
+                *verdict.passed,
+                *(
+                    place
+                    for each in ran.ran
+                    if (place := place_of(each)) not in found
+                ),
+            )),
+        ),
     )
 
 
 def spread(ran: Observing, *, failed: values.Failed) -> values.Verdict:
     match failed:
         case values.Failed(reason=None):
-            return replace(ran.verdict, status=values.Failed(reason=UNPLACED))
+            return amend(
+                ran.verdict, to(Verdict, status=values.Failed(reason=UNPLACED))
+            )
         case _:
             return ran.verdict
 

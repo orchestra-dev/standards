@@ -20,6 +20,7 @@ from standards_rust.languages.resolved import (
 )
 from standards_rust.rules.resolved import (
     Report,
+    SourceProof,
     proven_at_span,
     syntax_evidence,
 )
@@ -572,7 +573,7 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
     )
     conflict = replace(
         vote,
-        proof=replace(vote.proof, identity_sha256="0" * 64),
+        proof=amend(vote.proof, to(SourceProof, identity_sha256="0" * 64)),
     )
     assert not accepted(
         FrozenList((

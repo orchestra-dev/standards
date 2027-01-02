@@ -87,6 +87,7 @@ from checks.plan.units import (
     setting_path,
 )
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
+from checks.rules.repository.drift import Configuration
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.process import appended, captured, invoked, kept
@@ -105,7 +106,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
-from std.record import amend, asdict, record, replace, stateful, to
+from std.record import amend, asdict, record, stateful, to
 from std.result import Err, Ok, Result, catching, collected, failing, raised
 from std.schema import Malformed, camel, keyed
 lazy from checks.base.exceptions import Exceptions
@@ -235,7 +236,7 @@ PACKAGE: Final = resources.files("standards_typescript")
 HOME: Final = Path(str(PACKAGE))
 
 STANDARD_POLICY: Final = policies.Standard(
-    configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
+    configuration=amend(TYPESCRIPT, to(Configuration, home=HOME.as_posix())),
     drift=typescript_drift,
     wanted=typescript_wanted,
     parse=parse,

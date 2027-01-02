@@ -9,6 +9,7 @@ from checks.base.values import Failed, Reason, Verdict
 from checks.languages.judging import readable, undecoded
 from checks.languages.scanning import ScanPolicy, Scans, scanned
 from checks.plan.declaration import Check, Context
+from checks.plan.units import Units
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -16,7 +17,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.effect import Effect, settled
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Err, Ok, Result
 lazy from std.schema import Malformed
 
@@ -59,7 +60,9 @@ def supported(
             )
         case _:
             support = FrozenOrderedSet((PurePosixPath(config), *setup.value))
-    return amend(check, to(Check, units=replace(check.units, support=support)))
+    return amend(
+        check, to(Check, units=amend(check.units, to(Units, support=support)))
+    )
 
 
 def keyed(

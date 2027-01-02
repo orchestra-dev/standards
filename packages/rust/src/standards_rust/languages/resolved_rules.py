@@ -16,6 +16,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.plan.units import Units
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -26,7 +27,7 @@ from std.collections import (
 )
 from std.consumers import grouped
 from std.effect import Scope, Steps, do
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -339,11 +340,14 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
 
 
 def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
-    units = replace(
+    units = amend(
         CRATES,
-        grain=resolved_inputs.workspace(context),
-        config=FrozenList((*CRATES.config, *check.units.config)),
-        configs=CRATES.configs | check.units.configs,
+        to(
+            Units,
+            grain=resolved_inputs.workspace(context),
+            config=FrozenList((*CRATES.config, *check.units.config)),
+            configs=CRATES.configs | check.units.configs,
+        ),
     )
     return amend(
         check,

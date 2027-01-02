@@ -16,6 +16,7 @@ import std.files
 import std.result
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
+from checks.base.mutation import MutationPlan
 from checks.base.values import (
     Failed,
     Finding,
@@ -62,8 +63,9 @@ from checks.plan.declaration import (
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
 from checks.plan.package import Package
 from checks.plan.skills import Formatter, Teaching
-from checks.plan.units import PerRule, nearest
+from checks.plan.units import PerRule, Units, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
+from checks.rules.repository.drift import Configuration
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, kept, removed
@@ -80,7 +82,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, collected
 from std.files import allocate_directory
-from std.record import record, replace, stateful
+from std.record import amend, record, replace, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 from std.stream import each
@@ -242,6 +244,7 @@ from standards_python.rules import (
     vulture,
     web_literals,
 )
+from standards_python.rules.banned import RuleScope
 from standards_python.rules.catalog import (
     CLI_MAIN,
     DETERMINISTIC_TEST_RULE_IDS,
@@ -319,7 +322,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
 PACKAGE: Final = files("standards_python")
 HOME: Final = Path(str(PACKAGE))
 STANDARD_POLICY: Final = policies.Standard(
-    configuration=replace(PYTHON, home=HOME.as_posix()),
+    configuration=amend(PYTHON, to(Configuration, home=HOME.as_posix())),
     drift=python_drift,
     wanted=python_wanted,
     parse=policy.parse,
@@ -1144,7 +1147,10 @@ def pytested(
     log = log_of(context, name=check)
     if context.audit_pytest is not None:
         tools = replace(context.tools, run=context.audit_pytest)
-        auditing = replace(tree, context=replace(context, tools=tools))
+        auditing = amend(
+            tree,
+            to(PythonTree, context=amend(context, to(Context, tools=tools))),
+        )
         done = yield from auditing.pytest(flags, log=log)
         status = done.status
     elif (yield from recorder(tree)) == 0:
@@ -1194,15 +1200,18 @@ def pytest_verdict(
 
 
 def unrun_of(ran: Verdict, *, missing: OrderedSequence[str]) -> Verdict:
-    return replace(
+    return amend(
         ran,
-        unrun=FrozenOrderedDict((
-            *ran.unrun.items(),
-            *(
-                (test, Reason(text=f"pytest collects no test {test}"))
-                for test in missing
-            ),
-        )),
+        to(
+            Verdict,
+            unrun=FrozenOrderedDict((
+                *ran.unrun.items(),
+                *(
+                    (test, Reason(text=f"pytest collects no test {test}"))
+                    for test in missing
+                ),
+            )),
+        ),
     )
 
 
@@ -1340,10 +1349,13 @@ def mutation_verdict(
     )
     passed = FrozenOrderedSet(passing_functions(scores))
     owned = FrozenOrderedDict(function_findings(scores))
-    return replace(
+    return amend(
         verdict,
-        passed=passed,
-        owned=owned,
+        to(
+            Verdict,
+            passed=passed,
+            owned=owned,
+        ),
     )
 
 
@@ -1623,7 +1635,7 @@ def types_filtered(
     if not sources:
         return None
     check_types = type_checked(
-        replace(context, project=tree.project),
+        amend(context, to(Context, project=tree.project)),
         check="mutation",
         prefix="mutants-",
         files=FrozenList(
@@ -1687,7 +1699,13 @@ def ready_mutations(
             witness = yield from recorded_coverage(
                 tree.context, work.candidates
             )
-            return replace(work, plan=replace(work.plan, recorded=witness))
+            return amend(
+                work,
+                to(
+                    MutationWork,
+                    plan=amend(work.plan, to(MutationPlan, recorded=witness)),
+                ),
+            )
         case outcome:
             return outcome
 
@@ -1907,13 +1925,16 @@ def score_mutants(
                 partial(observed.plan.observe, observations)
             )
     verdict = yield from (context >> mutation_verdict(scores=scores))
-    return replace(
+    return amend(
         verdict,
-        duration_by_scope=durations,
-        unrun=FrozenOrderedDict(
-            (each.definition.scope, Reason(text=unfinished.text()))
-            for each in scores
-            if (unfinished := next(each.unjudged(), None)) is not None
+        to(
+            Verdict,
+            duration_by_scope=durations,
+            unrun=FrozenOrderedDict(
+                (each.definition.scope, Reason(text=unfinished.text()))
+                for each in scores
+                if (unfinished := next(each.unjudged(), None)) is not None
+            ),
         ),
     )
 
@@ -2125,22 +2146,31 @@ def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
         case _:
             return check
     shadowed = FrozenList(hook_bases.shadowed(files))
-    selected = replace(
+    selected = amend(
         rule_grain,
-        arguments=FrozenOrderedDict(
-            (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
+        to(
+            PerRule,
+            arguments=FrozenOrderedDict(
+                (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
+            ),
+            rules=partial(python_rule_paths, shipped=rule_grain.rules),
         ),
-        rules=partial(python_rule_paths, shipped=rule_grain.rules),
     )
-    adjusted = replace(
+    adjusted = amend(
         check.units,
-        grain=selected,
-        config=FrozenList((*check.units.config, units.LOCK)),
+        to(
+            Units,
+            grain=selected,
+            config=FrozenList((*check.units.config, units.LOCK)),
+        ),
     )
-    return replace(
+    return amend(
         check,
-        units=adjusted,
-        fix=Whole(run=partial(rules_rewritten, files=files)),
+        to(
+            Check,
+            units=adjusted,
+            fix=Whole(run=partial(rules_rewritten, files=files)),
+        ),
     )
 
 
@@ -2201,7 +2231,7 @@ def banned_judged(
         sources=sources,
         exceptions=rule_exceptions,
         standard=FrozenList((*STANDARD_MODULES, *owned)),
-        scope=replace(policy, provided=provided),
+        scope=amend(policy, to(RuleScope, provided=provided)),
     )
 
 

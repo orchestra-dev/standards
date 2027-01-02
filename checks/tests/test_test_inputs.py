@@ -4,14 +4,15 @@ from typing import Final, final
 lazy from typing import Literal
 
 import pytest
+from checks.plan.package import Run
+from checks.plan.selection import Selection
+from checks.plan.stream import CheckLine
+from checks.runtime.runner import run
 from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, replace
+from std.record import amend, record, to
 lazy from std.collections import OrderedMapping
-
-from checks.plan.selection import Selection
-from checks.runtime.runner import run
 
 NATIVE: Final = FakeLanguage(
     declared=FrozenList((check("lint"), check("test")))
@@ -27,11 +28,14 @@ def exercised(
     given = started(
         work, fake=NATIVE, selection=selection, environment=environment
     )
-    selected = replace(
+    selected = amend(
         given,
-        test_env=FrozenList(("MODE",)),
-        test_file_variables=FrozenList(("ROM",)),
-        test_trees=FrozenList(("CACHE",)),
+        to(
+            Run,
+            test_env=FrozenList(("MODE",)),
+            test_file_variables=FrozenList(("ROM",)),
+            test_trees=FrozenList(("CACHE",)),
+        ),
     )
     status = run(selected, host=host(work))
     return told(work, status=status)
@@ -95,7 +99,7 @@ def test_equivalent_mounts_reuse_test_pass(
     )
     assert same.status == 0
     assert FrozenList(same.of("test")) == (
-        replace(baseline, status="recorded", logged=None),
+        amend(baseline, to(CheckLine, status="recorded", logged=None)),
     )
 
 
@@ -130,7 +134,7 @@ def test_external_input_changes_only_the_test_key(
     assert new_test.status == "passed"
     assert new_test.key != baseline.key
     assert FrozenList(changed.of("lint")) == (
-        replace(lint, status="recorded", logged=None),
+        amend(lint, to(CheckLine, status="recorded", logged=None)),
     )
 
 

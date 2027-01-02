@@ -32,6 +32,8 @@ from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.runner import (
+    Host,
+    Session,
     aggregate_mutations,
     initial,
     prepared,
@@ -1639,9 +1641,9 @@ def check_keys(
         environment=FrozenOrderedDict(),
         languages=FrozenOrderedDict(((LANGUAGE.language, LANGUAGE.files),)),
     )
-    workspace = replace(host(project.parent), profile=None)
+    workspace = amend(host(project.parent), to(Host, profile=None))
     found = prepared(started, host=workspace)
-    session = replace(found.session, installed_standards="fixture")
+    session = amend(found.session, to(Session, installed_standards="fixture"))
     current = initial(session, project=found.project, errors=FrozenList())
     assert not current.errors
     assert current.library is not None

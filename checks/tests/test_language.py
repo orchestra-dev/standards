@@ -4,6 +4,18 @@ from typing import Final
 
 import pygit2
 import pytest
+from checks.base.values import Failed, Reason, Skipped, Verdict
+from checks.cli import every, phased, report_total
+from checks.plan.declaration import (
+    Check,
+    Command,
+    Finished,
+    Invocation,
+    Tools,
+)
+from checks.plan.host import Shell
+from checks.plan.stream import CheckLine, Indexing, RunResult
+from checks.plan.verdicts import NOT_STARTED
 from standards_testkit.fakes import Spy
 from standards_testkit.fixes import (
     assert_lines_name_the_fix,
@@ -26,24 +38,13 @@ from standards_testkit.shells import (
 )
 from standards_testkit.worktrees import tracked, with_origin
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace
+from std.record import amend, to
 from std.result import Err
 from std.schema import Malformed
-
-from checks.base.values import Failed, Reason, Skipped, Verdict
-from checks.cli import every, phased, report_total
-from checks.plan.declaration import (
-    Check,
-    Command,
-    Finished,
-    Invocation,
-    Tools,
-)
-from checks.plan.stream import CheckLine, Indexing, RunResult
-from checks.plan.verdicts import NOT_STARTED
-from tests.telemetry_data import MetricRequest, attributes
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import CommandMode
+
+from tests.telemetry_data import MetricRequest, attributes
 
 LANGUAGES: Final[FrozenList[Language]] = FrozenList((
     "python",
@@ -321,7 +322,7 @@ def test_python_version_without_python_stops_the_run(
         '[[part]]\nlanguage = "rust"\npath = "."\n',
         encoding="utf-8",
     )
-    given = replace(shell(tmp_path, known=KNOWN), home=home)
+    given = amend(shell(tmp_path, known=KNOWN), to(Shell, home=home))
     assert (
         every(
             given,

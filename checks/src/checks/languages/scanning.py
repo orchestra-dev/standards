@@ -14,11 +14,12 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import amend, record, replace, stateful, to
+from std.record import amend, record, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 
 from checks.base import ast_grep
+from checks.base.ast_grep import Scanned
 from checks.base.exceptions import RULES, RuleId
 from checks.base.items import UNNAMED
 from checks.base.values import Outcome, Passed, Verdict, summarized
@@ -568,6 +569,8 @@ def rules_outcome(
     adjusted = policy.adjusted(matched)
     return ast_grep.judged(
         started(adjusted, suites=suites),
-        scanned=replace(scanned, rules=scanned.rules | policy.additional_rules),
+        scanned=amend(
+            scanned, to(Scanned, rules=scanned.rules | policy.additional_rules)
+        ),
         exceptions=exceptions,
     )

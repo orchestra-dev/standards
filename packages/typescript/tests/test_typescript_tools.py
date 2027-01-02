@@ -7,6 +7,7 @@ import pytest
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import checked
 from checks.plan.declaration import Context, Finished, Invocation
+from checks.plan.host import Shell
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.plan.tools import CachePlatform, cache_parts
@@ -39,7 +40,7 @@ from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
 from std import runtime
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import amend, record, replace, to
+from std.record import amend, record, to
 from std.result import raised
 
 OXFMT: Final = PINS.OXFMT
@@ -287,7 +288,7 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
     found = checked(
         Part(language="typescript", path=PurePosixPath()),
         selection=Selection(),
-        shell=replace(shell, home=home),
+        shell=amend(shell, to(Shell, home=home)),
         pins=pins,
     )
     assert found == 2

@@ -7,6 +7,7 @@ from checks.base.modules import module_name
 from checks.base.values import Passed, Verdict
 from checks.languages.repository import repository_checks
 from checks.plan.declaration import Check, Checker, CheckWork
+from checks.plan.package import Run
 from checks.plan.selection import Selection
 from standards_testkit.fakes import Told
 from standards_testkit.helpers import entry
@@ -26,7 +27,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import settled
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Ok
 lazy from checks.plan.declaration import Context
 
@@ -40,9 +41,12 @@ def mode_run(
     selection: Selection | None = None,
 ) -> Told:
     fake = FakeLanguage(declared=FrozenList(), made=FrozenList((mode,)))
-    given = replace(
+    given = amend(
         started(work, fake=fake, selection=selection),
-        project=project,
+        to(
+            Run,
+            project=project,
+        ),
     )
     return reported_sync(work, begun=given)
 
@@ -70,7 +74,7 @@ def docs_run(work: Path, *, project: Path) -> Told:
             partial(documented_check, name="markdown"),
         )),
     )
-    begun = replace(started(work, fake=fake), project=project)
+    begun = amend(started(work, fake=fake), to(Run, project=project))
     return reported_sync(work, begun=begun)
 
 
@@ -398,10 +402,10 @@ def test_a_nested_parts_pass_cannot_cover_the_repository_root(
         made=FrozenList((partial(documented_check, name="parts"),)),
     )
     given = started(work, fake=fake)
-    nested = replace(given, project=root / "a")
+    nested = amend(given, to(Run, project=root / "a"))
     passed = reported_sync(work, begun=nested)
     assert passed.status == 0
-    verified = replace(given, selection=Selection(mode="verify"))
+    verified = amend(given, to(Run, selection=Selection(mode="verify")))
     missing = reported_sync(work, begun=verified)
     assert missing.status == 1
     failed = reported_sync(work, begun=given)

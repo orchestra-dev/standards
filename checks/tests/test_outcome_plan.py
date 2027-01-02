@@ -15,6 +15,7 @@ from checks.plan.declaration import (
     Launches,
     Whole,
 )
+from checks.plan.host import Shell
 from checks.plan.stream import CheckLine
 from checks.plan.units import PerFile, Units
 from librarian.shell.outcome_plan import (
@@ -29,7 +30,7 @@ from standards_testkit.shells import cache_at, committed, shell
 from standards_testkit.worktrees import track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import settled
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Ok
 lazy from checks.plan.package import Loader
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -400,9 +401,12 @@ tools = ["RUFF"]
         environment=GIT,
         profile=controlled("checks.toml"),
     )
-    given = replace(
+    given = amend(
         initial,
-        home=home,
+        to(
+            Shell,
+            home=home,
+        ),
     )
     assert commanded(given, given=("verify",)) == 1
     before = FrozenOrderedDict(

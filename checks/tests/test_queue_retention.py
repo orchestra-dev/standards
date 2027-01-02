@@ -8,6 +8,7 @@ import pygit2
 import pytest
 from checks.plan import receipts
 from checks.plan.queue import ResolutionError
+from checks.plan.receipts import Expected
 from checks.runtime.reconcile_outcomes import queue
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
@@ -168,7 +169,10 @@ def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
 @pytest.mark.parametrize(
     "candidate",
     FrozenList((
-        replace(RUN, head_repository=queue.Project(full_name="fork/project")),
+        replace(
+            RUN,
+            head_repository=queue.Project(full_name="fork/project"),
+        ),
         replace(RUN, repository=queue.Project(full_name="other/project")),
         replace(RUN, run_attempt=0),
         replace(RUN, status="in_progress"),
@@ -176,9 +180,18 @@ def responses(head: queue.HeadCommit, *, text: str) -> queue.Fetch:
         replace(RUN, event="pull_request"),
         replace(RUN, path=PurePosixPath(".github/workflows/other.yml")),
         replace(RUN, head_sha=Commit("1" * 40)),
-        replace(RUN, head_commit=replace(HEAD, tree_id=TreeId("2" * 40))),
-        replace(RUN, head_commit=replace(HEAD, id=Commit("3" * 40))),
-        replace(RUN, head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}"),
+        replace(
+            RUN,
+            head_commit=replace(HEAD, tree_id=TreeId("2" * 40)),
+        ),
+        replace(
+            RUN,
+            head_commit=replace(HEAD, id=Commit("3" * 40)),
+        ),
+        replace(
+            RUN,
+            head_branch=f"gh-readonly-queue/release/pr-17-{'1' * 40}",
+        ),
     )),
 )
 def test_only_this_repositorys_successful_queue_run_can_supply_keys(
@@ -299,7 +312,7 @@ def test_retention_rejects_a_different_plan_even_with_the_same_fresh_checks() ->
             canonical(VALID),
             verification=PLAN,
             receipt=PROOF,
-            planned=replace(PLANNED, coverage=coverage),
+            planned=amend(PLANNED, to(Expected, coverage=coverage)),
         )
     assert "different set of checks" in failure.value.message
 
@@ -381,7 +394,7 @@ def test_retention_stages_only_eligible_passes_and_returns_the_fresh_receipt(
 
 
 def test_queue_cannot_strip_a_required_audit() -> None:
-    audited = replace(PLANNED, audited=PLAN.keys)
+    audited = amend(PLANNED, to(Expected, audited=PLAN.keys))
     with pytest.raises(ResolutionError) as failure:
         _ = queue.accepted(
             canonical(VALID), verification=PLAN, receipt=PROOF, planned=audited

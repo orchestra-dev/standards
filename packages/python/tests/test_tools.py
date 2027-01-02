@@ -3,17 +3,17 @@ lazy from pathlib import Path
 
 from checks.cli import checked
 from checks.languages.metrics import SCC
+from checks.plan.host import Shell
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.runtime.installed_tools import read_pins
+from standards_python.languages import python
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, ok, pin_files
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 lazy import pytest
-
-from standards_python.languages import python
 
 
 def test_every_declared_tool_names_a_pin() -> None:
@@ -41,7 +41,7 @@ def test_the_python_language_reads_no_typescript_lock_pin(
     found = checked(
         Part(language="python", path=PurePosixPath()),
         selection=Selection(mode="verify"),
-        shell=replace(shell, home=home),
+        shell=amend(shell, to(Shell, home=home)),
         pins=pins,
     )
     assert found == 2

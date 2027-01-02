@@ -17,7 +17,7 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.consumers import grouped
-from std.record import record, replace, stateful
+from std.record import amend, record, stateful, to
 from std.result import Ok, catching
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
@@ -493,8 +493,12 @@ def policy_findings(
     )
     for item in found:
         if item in guided:
-            yield replace(
-                item, message=f"{item.message}. {codec_inputs.YAML_GUIDE}"
+            yield amend(
+                item,
+                to(
+                    RuffViolation,
+                    message=f"{item.message}. {codec_inputs.YAML_GUIDE}",
+                ),
             )
         elif retained_api(item, policy=policy) and item not in allowed:
             yield item

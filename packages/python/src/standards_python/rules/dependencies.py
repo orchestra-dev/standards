@@ -14,7 +14,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Ok, Result
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
@@ -24,6 +24,7 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import (
     GitPin,
     Pyproject,
+    PythonTools,
     UvOrigin,
     UvSource,
     load_pyproject,
@@ -68,7 +69,11 @@ def inherited(
     )
     merged = FrozenList((*own, *shared))
     return amend(
-        member, to(Pyproject, tools=replace(member.tools, uv_sources=merged))
+        member,
+        to(
+            Pyproject,
+            tools=amend(member.tools, to(PythonTools, uv_sources=merged)),
+        ),
     )
 
 

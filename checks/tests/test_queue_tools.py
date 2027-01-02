@@ -1,10 +1,9 @@
 import pytest
+from checks.runtime.queue_tools.program import command
 from standards_testkit.helpers import PINS, ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import replace
 from std.result import Err
-
-from checks.runtime.queue_tools.program import command
 lazy from checks.base.pins import PinName
 
 
@@ -53,6 +52,7 @@ def test_the_queue_rejects_unrecognised_install_commands(
     install: str,
 ) -> None:
     pins = replace(
-        PINS, installs=PINS.installs | FrozenOrderedDict.of({pin: install})
+        PINS,
+        installs=PINS.installs | FrozenOrderedDict.of({pin: install}),
     )
     assert isinstance(command(pin, pins=pins), Err)

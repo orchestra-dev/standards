@@ -54,6 +54,7 @@ from checks.plan.skills import Teaching
 from checks.plan.tools import Availability, Tool
 from checks.plan.units import nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
+from checks.rules.repository.drift import Configuration
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
@@ -70,7 +71,7 @@ from std.collections import (
 )
 from std.consumers import grouped
 from std.files import allocate_directory
-from std.record import amend, record, replace, to
+from std.record import amend, record, to
 from std.result import Err, Ok, Result, Steps, catching, collected, do, raised
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -204,7 +205,7 @@ CARGO_FRAGMENT: Final = (HOME / drift.CARGO_FRAGMENT).as_posix()
 CLIPPY_STANDARD: Final = (HOME / drift.CLIPPY_STANDARD).as_posix()
 
 STANDARD_POLICY: Final = policies.Standard(
-    configuration=replace(RUST, home=HOME.as_posix()),
+    configuration=amend(RUST, to(Configuration, home=HOME.as_posix())),
     drift=rust_drift,
     wanted=rust_wanted,
     parse=parse,

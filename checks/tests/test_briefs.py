@@ -1,13 +1,13 @@
 from pathlib import Path
 
 import pytest
-from checks.plan.briefs import IssueId, Section, rendered
+from checks.plan.briefs import Assignment, IssueId, Section, Ticket, rendered
 from checks.plan.declaration import Finished
 from checks.runtime.briefs import deliver, prepare
 from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, shell
 from std.collections import FrozenList
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Err
 from std.runtime import run
 lazy from checks.plan.declaration import Invocation
@@ -36,7 +36,7 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
     assert "checks verify" in brief.markdown
     assert "Librarian" in brief.markdown
     assert "Stop at push" in brief.markdown
-    assignment = replace(LANE, role="worker")
+    assignment = amend(LANE, to(Assignment, role="worker"))
     worker = ok(rendered(assignment, ticket=TICKET, revision="r1"))
     assert worker.markdown != brief.markdown
     assert worker.name != brief.name
@@ -56,7 +56,7 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
 def test_one_nonempty_target_and_acceptance_are_required(
     sections: OrderedSequence[Section],
 ) -> None:
-    ticket = replace(TICKET, sections=FrozenList(sections))
+    ticket = amend(TICKET, to(Ticket, sections=FrozenList(sections)))
     result = rendered(
         LANE,
         ticket=ticket,
@@ -66,7 +66,7 @@ def test_one_nonempty_target_and_acceptance_are_required(
 
 
 def test_a_different_issue_and_missing_revision_are_refused() -> None:
-    other = replace(LANE, issue=IssueId("1452"))
+    other = amend(LANE, to(Assignment, issue=IssueId("1452")))
     assert isinstance(
         rendered(other, ticket=TICKET, revision="r1"),
         Err,

@@ -5,6 +5,7 @@ lazy from pathlib import Path
 import checks.runtime.git
 import pytest
 from checks.base.values import Failed, Skipped
+from checks.plan.declaration import Context
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
@@ -14,7 +15,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 
 
 @final
@@ -403,7 +404,7 @@ def crate_findings(
     verdict = checked(
         "rust",
         check="lint",
-        given=replace(given, environment=environment),
+        given=amend(given, to(Context, environment=environment)),
     )
     reason = (
         verdict.status.reason

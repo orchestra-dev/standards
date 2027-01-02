@@ -40,7 +40,7 @@ from std.collections import (
     OrderedMapping,
 )
 from std.consumers import related
-from std.record import replace
+from std.record import amend, to
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -175,7 +175,7 @@ def member_sets(
             message=f"`{target.id}` lists members of `{owner.name}` separately from the enum",
             guide=MEMBER_SET_GUIDANCE,
         )
-        yield replace(finding, item=item_at((target.id,)))
+        yield amend(finding, to(Finding, item=item_at((target.id,))))
 
 
 def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:

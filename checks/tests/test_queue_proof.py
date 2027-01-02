@@ -4,12 +4,12 @@ from pathlib import Path
 import pygit2
 import pytest
 from checks.cli import commanded
-from checks.plan.declaration import Command
+from checks.plan.declaration import Check, Command
 from pygit2.enums import ResetMode
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.worktrees import track
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import amend, replace, to
+from std.record import amend, to
 lazy from checks.plan.host import Shell
 
 from tests.queue_data import (
@@ -146,7 +146,9 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
 ) -> None:
     fresh, head = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     pygit2.Repository(fresh).reset(head, ResetMode.HARD)
-    unproven = replace(SKIPPED, run=Command(argv=FrozenList(("test",))))
+    unproven = amend(
+        SKIPPED, to(Check, run=Command(argv=FrozenList(("test",))))
+    )
     supplied = amend(
         verify_at(fresh, scope="pr/17"),
         to(
