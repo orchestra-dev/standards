@@ -34,7 +34,7 @@ from checks.languages.judging import (
     undecoded,
 )
 from checks.languages.rule_files import beside, head_of, rule_files, writes_in
-from checks.languages.tools import NO_UVX, ast_grep_cli, logged_text
+from checks.languages.tools import NO_UVX, ast_grep_cli, report_text
 from checks.plan.end_to_end import SUITE_CONFIG, started
 from checks.plan.units import EXCEPTED, PerRule, Units, config_names
 from checks.plan.verdicts import FAILED, stopped
@@ -169,7 +169,7 @@ def scan_report(
     stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
         yield from Err(stop)
-    text = yield from blocking.call(partial(logged_text, output))
+    text = yield from report_text(output)
     return text
 
 

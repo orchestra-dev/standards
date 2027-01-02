@@ -1,6 +1,5 @@
-from functools import partial
 from pathlib import Path
-from typing import final
+from typing import Final, final
 lazy from collections.abc import Iterable
 
 import std.files
@@ -26,6 +25,8 @@ from checks.plan.briefs import (
 from checks.plan.declaration import Invocation, SeparateStreams
 lazy from checks.plan.host import Shell
 lazy from checks.runtime import options
+
+is_file: Final = blocking.step(Path.is_file)
 
 
 @final
@@ -112,8 +113,7 @@ async def placed(output: Path, *, content: bytes) -> Result[None, Malformed]:
         case Ok():
             return Ok(None)
         case Err(FileExistsError()):
-            regular = partial(output.is_file, follow_symlinks=False)
-            if not value(await blocking.call(regular)):
+            if not value(await (output >> is_file(follow_symlinks=False))):
                 return Err(
                     Malformed(message=f"{output} must be a regular file")
                 )
