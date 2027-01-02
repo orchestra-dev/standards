@@ -10,7 +10,9 @@ from standards_testkit import shells
 from standards_testkit.helpers import entry
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import held, tracked_project
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import raised
 
 from standards_python.languages import python
 
@@ -73,7 +75,7 @@ def test_fixes_bind_names_and_leave_collisions_for_review(
     given = shells.real(project, tools=SUBPROCESSES)
     checks = completed(python.checks(given))
     [rules] = (check for check in checks if check.name == RULES)
-    first = fixed(context=given, check=rules)
+    first = raised(fixed(rules, context=given) > runtime.run)
     assert first.verdict.status == Passed(), first.log
     assert first.changed == FrozenOrderedSet.of(CHANGED)
     assert_sources(project)
@@ -83,7 +85,7 @@ def test_fixes_bind_names_and_leave_collisions_for_review(
         for issue in ran(lint, given=given).findings
         if issue.rule in {"F811", "F821"}
     )
-    again = fixed(context=given, check=rules)
+    again = raised(fixed(rules, context=given) > runtime.run)
     assert again.verdict.status == Passed(), again.log
     assert not again.changed
 

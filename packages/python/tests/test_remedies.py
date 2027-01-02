@@ -26,6 +26,7 @@ from std.collections import (
 )
 from std.consumers import duplicated
 from std.record import record
+from std.result import raised
 lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Check, Context
 lazy from std.collections import OrderedMapping, OrderedSet
@@ -327,7 +328,7 @@ def apply_rewrites(given: Context, *, rules: Check) -> None:
         (example.path, example.rule) for example in REWRITES
     )
     assert expected <= observed(ran(rules, given=given))
-    done = fixed(context=given, check=rules)
+    done = raised(fixed(rules, context=given) > runtime.run)
     assert done.verdict.status == Passed(), done.log
     assert FrozenOrderedSet.of(done.changed) == FrozenOrderedSet.of(
         example.path for example in REWRITES
@@ -434,7 +435,7 @@ class Imported(Options):
             ("src/remedies/base.py", 4),
             ("src/remedies/base.py", 12),
         )
-        result = fixed(context=given, check=rules)
+        result = raised(fixed(rules, context=given) > runtime.run)
         assert not result.changed
         for name, source in sources.items():
             assert held(project / name) == source
