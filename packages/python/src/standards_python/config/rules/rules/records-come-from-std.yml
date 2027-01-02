@@ -2,7 +2,7 @@ id: records-come-from-std
 language: python
 severity: error
 message: "`dataclasses` ties the caller to what builds a record today, so a change behind `std.record` cannot reach it"
-note: "import `field`, `fields`, `replace`, `asdict` and `is_record` from `std.record`, beside `record`, `stateful` and `error`"
+note: "import `field`, `fields`, `amend`, `to`, `asdict` and `is_record` from `std.record`, beside `record`, `stateful` and `error`"
 metadata:
   category: banned
   topic: types

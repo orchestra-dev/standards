@@ -2,7 +2,7 @@ id: replace-the-record
 language: python
 severity: error
 message: a write to a field of a `@record` changes a record that others hold
-note: "build a new record with `replace(record, field=value)`"
+note: "build a new record with `amend(old, to(Record, field=value))`, importing `amend` and `to` from `std.record`"
 metadata:
   category: banned
   topic: immutability

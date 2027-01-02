@@ -62,10 +62,10 @@ def unused_pins(
 ) -> OrderedSet[PinName]:
     if selection.checks is None or selection.mode == "mutate":
         return FrozenOrderedSet()
-    offered = FrozenOrderedSet[PinName].of(
+    offered: FrozenOrderedSet[PinName] = FrozenOrderedSet.of(
         pin for check in checks for pin in check.tools
     )
-    wanted = FrozenOrderedSet[PinName].of(
+    wanted: FrozenOrderedSet[PinName] = FrozenOrderedSet.of(
         pin
         for check in (
             *chosen_checks(selection, checks=checks),

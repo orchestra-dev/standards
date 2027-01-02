@@ -617,7 +617,7 @@ def typescript_drift(
     sections = yield from collected(
         part(snapshot) for part in TYPESCRIPT_DRIFTS
     )
-    return FrozenList[Issue].of(issues(sections))
+    return FrozenList.of(issues(sections))
 
 
 TYPESCRIPT: Final = Configuration(

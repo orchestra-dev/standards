@@ -489,7 +489,7 @@ def staged(
         placed = amend(shell, to(Shell, write=output.write, tell=output.tell))
         return checked(part, selection=selection, shell=placed, pins=pins)
 
-    tasks = FrozenOrderedDict[str, Task[Stage]].of_pairs(
+    tasks: FrozenOrderedDict[str, Task[Stage]] = FrozenOrderedDict.of_pairs(
         (str(part.path), partial(part_checked, part=part)) for part in parts
     )
     return workers(shell.environment).run(

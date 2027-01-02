@@ -221,7 +221,7 @@ def scoped_payloads[V](
         normalized(file) for file in given.included.splitlines()
     )
     root, other = partition(payload, root_files=root_files, cwd=given.cwd)
-    others = FrozenList[FrozenOrderedDict[str, object]].of(
+    others: FrozenList[FrozenOrderedDict[str, object]] = FrozenList.of(
         (
             FrozenOrderedDict.of({
                 **payload.document,

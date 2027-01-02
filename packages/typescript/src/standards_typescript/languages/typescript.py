@@ -515,7 +515,7 @@ def decoded_oxlint(
     text: str,
 ) -> std.result.Steps[FrozenList[OxlintDiagnostic], Malformed]:
     report = yield from Json(OxlintReport).parse(text)
-    return FrozenList[OxlintDiagnostic].of(oxlint_diagnostics(report))
+    return FrozenList.of(oxlint_diagnostics(report))
 
 
 def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
@@ -613,7 +613,7 @@ def knip_rows(report: KnipJson) -> Iterator[KnipRow]:
 @std.result.do
 def decoded_knip(text: str) -> std.result.Steps[FrozenList[KnipRow], Malformed]:
     report = yield from Json(KnipJson).parse(text)
-    return FrozenList[KnipRow].of(knip_rows(report))
+    return FrozenList.of(knip_rows(report))
 
 
 def unlocked(_standards: str, *, pins: Pins) -> str | None:

@@ -108,11 +108,7 @@ def workspace_members(
             for place, declared in loaded.items()
         )
 
-    return (
-        member_manifests(context)
-        >> named
-        >> FrozenOrderedDict[str, PurePosixPath].of_pairs
-    )
+    return member_manifests(context) >> named >> FrozenOrderedDict.of_pairs
 
 
 @do

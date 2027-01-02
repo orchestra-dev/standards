@@ -397,7 +397,7 @@ def scripts(
     among: Iterable[Entry],
 ) -> std.result.Steps[FrozenOrderedSet[PurePosixPath], GitFailure]:
     found = yield from shebangs(root, among=among)
-    return FrozenOrderedSet[PurePosixPath].of(found)
+    return FrozenOrderedSet.of(found)
 
 
 def untracked(folder: Path, *, name: PurePath) -> bool:

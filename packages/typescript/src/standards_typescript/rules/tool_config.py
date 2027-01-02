@@ -325,7 +325,7 @@ def mutation_exclusions(
         return (f"!{file}" for files in groups for file in files)
 
     groups = yield from outer
-    return FrozenList[str].of(exclusions(groups))
+    return FrozenList.of(exclusions(groups))
 
 
 STRYKER_JS_CONFIG: Final = "node_modules/.cache/standards/stryker.config.mjs"

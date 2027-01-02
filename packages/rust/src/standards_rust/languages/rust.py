@@ -1727,7 +1727,7 @@ def public_of(
         root,
         paths=(document for document in documents.values() if document),
     )
-    sources = FrozenOrderedDict[str, str | None].of_pairs(
+    sources: FrozenOrderedDict[str, str | None] = FrozenOrderedDict.of_pairs(
         (name, found.get(document) if document else None)
         for name, document in documents.items()
     )

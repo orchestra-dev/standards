@@ -362,10 +362,7 @@ def wanted(
         )
         for path, text in skills.rendered(skill).items()
     )
-    return (
-        std.effect.collected(texts, at_once=1)
-        >> FrozenOrderedDict[PurePosixPath, str].of_pairs
-    )
+    return std.effect.collected(texts, at_once=1) >> FrozenOrderedDict.of_pairs
 
 
 def committed(

@@ -88,7 +88,7 @@ def python_versions(
     text: str,
 ) -> std.result.Steps[FrozenOrderedDict[str, str], Malformed]:
     lock = yield from Toml(PythonLock).parse(text)
-    return FrozenOrderedDict[str, str].of_pairs(python_lock_versions(lock))
+    return FrozenOrderedDict.of_pairs(python_lock_versions(lock))
 
 
 def python_lock_versions(
@@ -107,7 +107,7 @@ def npm_versions(
     text: str,
 ) -> std.result.Steps[FrozenOrderedDict[str, str], Malformed]:
     lock = yield from Json(NpmLock).parse(text)
-    return FrozenOrderedDict[str, str].of_pairs(npm_lock_versions(lock))
+    return FrozenOrderedDict.of_pairs(npm_lock_versions(lock))
 
 
 def npm_lock_versions(lock: NpmLock) -> Iterator[tuple[str, str]]:

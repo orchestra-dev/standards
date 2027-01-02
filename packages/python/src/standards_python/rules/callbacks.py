@@ -221,7 +221,7 @@ def parsed(path: PurePosixPath, *, text: str) -> ModuleSource | None:
 
 
 def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
-    modules = FrozenOrderedDict[str, ModuleSource].of_pairs(
+    modules: FrozenOrderedDict[str, ModuleSource] = FrozenOrderedDict.of_pairs(
         (module.module, module)
         for path, text in sorted(sources.items())
         if (module := parsed(path, text=text)) is not None

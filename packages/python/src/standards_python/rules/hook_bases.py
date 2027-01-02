@@ -84,7 +84,7 @@ def approved(
     if "typing" in local or "typing_extensions" in local:
         return FrozenOrderedDict()
     known = RUNTIME_HOOKS if role == "runtime" else WIDGET_HOOKS
-    return FrozenOrderedDict[str, OrderedSet[str]].of_pairs(
+    return FrozenOrderedDict.of_pairs(
         (name, methods)
         for name, methods in known.items()
         if top_of(name) not in local

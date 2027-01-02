@@ -227,9 +227,10 @@ def fixture_tools(project: Path) -> FrozenOrderedSet[FixtureTool]:
 
 
 def tool_pins(project: Path) -> FrozenList[PinName]:
-    return FrozenList(
-        "UV", *(tool for tool in fixture_tools(project) if tool != "UV")
+    others: FrozenList[PinName] = FrozenList.of(
+        tool for tool in fixture_tools(project) if tool != "UV"
     )
+    return FrozenList("UV", *others)
 
 
 @do

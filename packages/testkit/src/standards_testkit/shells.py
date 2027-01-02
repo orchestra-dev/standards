@@ -118,7 +118,7 @@ def shell[L: Loader](
         environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,
-        languages=FrozenOrderedDict[str, Loader].of_pairs(known.items())
+        languages=FrozenOrderedDict.of_pairs(known.items())
         if known is not None
         else FrozenOrderedDict.of(languages()),
         clock=clock,

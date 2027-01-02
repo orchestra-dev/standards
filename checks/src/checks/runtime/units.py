@@ -1033,10 +1033,12 @@ def requests(checkings: Iterable[Checking], *, growing: Growing) -> Requests:
         (checking.check, requested(checking, growing=growing))
         for checking in declarations
     )
-    known = FrozenOrderedDict[str, verification.Request].of_pairs(
-        (check, request)
-        for check, request in found.items()
-        if isinstance(request, FrozenList | verification.FileScan)
+    known: FrozenOrderedDict[str, verification.Request] = (
+        FrozenOrderedDict.of_pairs(
+            (check, request)
+            for check, request in found.items()
+            if isinstance(request, FrozenList | verification.FileScan)
+        )
     )
     return Requests(
         known=known,

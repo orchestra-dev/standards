@@ -3,7 +3,7 @@ valid:
   - |
     from typing import final
 
-    from std.record import record, replace
+    from std.record import amend, record, to
 
 
     @final
@@ -13,7 +13,7 @@ valid:
 
 
     def marked(ticket: Ticket, label: str) -> Ticket:
-        return replace(ticket, label=label)
+        return amend(ticket, to(Ticket, label=label))
   - |
     def applied(registry, field, value):
         registry.set_attr(field, value)

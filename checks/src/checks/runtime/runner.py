@@ -1091,9 +1091,10 @@ def reported(
 ) -> State:
     for told in results:
         emit(session.host.write, record=check_line(told))
-    statuses = FrozenList[Status](
-        *state.statuses, *(status_of(told.decision) for told in results)
+    found: FrozenList[Status] = FrozenList.of(
+        status_of(told.decision) for told in results
     )
+    statuses = FrozenList(*state.statuses, *found)
     return amend(state, to(State, statuses=statuses))
 
 

@@ -234,11 +234,12 @@ def scope_timings(
     *,
     verdict: Verdict,
 ) -> FrozenOrderedDict[str, str]:
-    if timings := FrozenOrderedDict[str, int].of_pairs(
+    timings: FrozenOrderedDict[str, int] = FrozenOrderedDict.of_pairs(
         (item.scope, seconds)
         for item in scopes
         if (seconds := verdict.duration_by_scope.get(item.scope)) is not None
-    ):
+    )
+    if timings:
         match Json.render(timings):
             case Ok(text):
                 return FrozenOrderedDict.of({"scope_seconds": text})

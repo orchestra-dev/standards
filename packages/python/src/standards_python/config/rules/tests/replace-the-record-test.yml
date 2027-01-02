@@ -3,7 +3,7 @@ valid:
   - |
     from typing import final
 
-    from std.record import record, replace
+    from std.record import amend, record, to
 
 
     @final
@@ -13,9 +13,9 @@ valid:
 
 
     def charged(order: Order, fee: int) -> Order:
-        return replace(order, total=order.total + fee)
+        return amend(order, to(Order, total=order.total + fee))
   - |
-    from std.record import record, replace
+    from std.record import amend, record, to
 
 
     @record
@@ -24,7 +24,7 @@ valid:
 
 
     def applied(order: Order, rate: int) -> Order:
-        return replace(order, total=order.total * rate)
+        return amend(order, to(Order, total=order.total * rate))
   - |
     import tarfile
     from tarfile import TarInfo

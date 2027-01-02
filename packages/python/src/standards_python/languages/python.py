@@ -1378,7 +1378,7 @@ def shell_only(
 
     manifest = yield from pyproject_loaded(context.project)
     cores = purity.core_modules(manifest)
-    return FrozenList[PurePosixPath].of(shell_sources(cores))
+    return FrozenList.of(shell_sources(cores))
 
 
 @std.effect.do

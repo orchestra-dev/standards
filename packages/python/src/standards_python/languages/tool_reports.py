@@ -70,7 +70,7 @@ def ruff_violations(
         return (ruff_violation(root, found=item) for item in items)
 
     found = yield from Json(FrozenList[RuffFinding]).parse(report)
-    return FrozenList[RuffViolation].of(violations(found))
+    return FrozenList.of(violations(found))
 
 
 def ruff_scanned(listing: str, *, root: Path) -> Iterator[PurePosixPath]:
@@ -107,4 +107,4 @@ def type_findings(
         )
 
     found = yield from Json(TypeReport).parse(report)
-    return FrozenList[Finding].of(findings(found))
+    return FrozenList.of(findings(found))
