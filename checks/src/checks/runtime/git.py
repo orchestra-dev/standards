@@ -12,6 +12,7 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.result import Err, Ok, Result, catching
+from std.stream import step
 lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
 lazy from std.collections import OrderedMapping, OrderedSet
@@ -368,16 +369,15 @@ def headed(
     )
 
 
-@std.result.do
 def shebangs(
     root: Path,
     *,
     among: Iterable[Entry],
-) -> std.result.Steps[OrderedMapping[PurePosixPath, str], GitFailure]:
-    repo = yield from repository(root)
-    return repository_shebangs(repo, among=among)
+) -> Result[OrderedMapping[PurePosixPath, str], GitFailure]:
+    return repository(root) >> repository_shebangs(among=among)
 
 
+@step
 def repository_shebangs(
     repo: Repository,
     *,
