@@ -31,9 +31,10 @@ from std.collections import (
 )
 from std.consumers import fold
 from std.effect import catching, effect, settled
+from std.files import files_under
 from std.record import amend, record, stateful, to
 from std.result import Ok, Result, Steps, collected, do, raised, value
-from std.stream import streamed
+from std.stream import kept, streamed
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,
@@ -50,7 +51,6 @@ lazy from std.schema import Malformed
 
 from standards_python.languages.files import (
     regular,
-    sorted_matches,
     source_text,
 )
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
@@ -587,11 +587,19 @@ async def generated_source(
     return Ok(None)
 
 
+def is_metadata(path: Path) -> bool:
+    return path.name.endswith(".py.meta")
+
+
 @catching(OSError)
 async def scanned_sources(project: Path) -> OrderedSequence[PurePosixPath]:
-    scan = (project / "mutants") >> sorted_matches(pattern="**/*.py.meta")
-    paths = value(await scan)
-    sources = FrozenList.of(meta.with_suffix("") for meta in paths)
+    metadata = (
+        files_under(project / "mutants") >> kept(is_metadata) ^ FrozenList
+    )
+    paths = raised(
+        await (metadata.on(FileNotFoundError) | Ok(FrozenList[Path]()))
+    )
+    sources = FrozenList.of(meta.with_suffix("") for meta in sorted(paths))
     found = streamed(sources) >> partial(generated_source, project=project)
     regular_sources = value(await (found ^ FrozenList))
     return FrozenList.of(

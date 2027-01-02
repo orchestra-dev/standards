@@ -235,8 +235,8 @@ def project_sources(
 
 def formatters_of(
     packages: OrderedMapping[Language, Enabled],
-) -> FrozenList[Formatter]:
-    return FrozenList.of(
+) -> Iterator[Formatter]:
+    return (
         each.package.formatter
         for each in packages.values()
         if each.package.formatter is not None
@@ -263,7 +263,7 @@ def taught(
         for language, each in packages.items()
     )
     settings = core_settings(folder, found=packages)
-    formatters = formatters_of(packages)
+    formatters = FrozenList.of(formatters_of(packages))
     off = disabled(exceptions)
     local = project_rules(folder, paths=paths, found=found)
     return Taught(

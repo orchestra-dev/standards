@@ -230,10 +230,9 @@ def fixture_tools(
 
 
 def tool_pins(project: Path) -> FrozenList[PinName]:
+    manifest = raised(pyproject_loaded(project).merged())
     others: FrozenList[PinName] = FrozenList.of(
-        tool
-        for tool in fixture_tools(raised(pyproject_loaded(project).merged()))
-        if tool != "UV"
+        tool for tool in fixture_tools(manifest) if tool != "UV"
     )
     return FrozenList("UV", *others)
 

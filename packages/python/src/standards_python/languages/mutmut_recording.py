@@ -56,7 +56,7 @@ def unchanged_stamp(context: Context) -> str | None:
 @blocking.step
 def recorded_witness(context: Context) -> Path | None:
     stamp = coverage_context_stamp(context)
-    return None if stamp is None else witness_of(context, stamp=stamp)
+    return witness_of(context, stamp=stamp) if stamp is not None else None
 
 
 @final

@@ -1,11 +1,12 @@
+from glob import glob
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.files
 from std import blocking
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.effect import Effect, collected, effect
+from std.effect import Effect, Steps, collected, do, effect
 from std.result import Err, Ok, Result, raised, value
 from std.schema import Malformed
 
@@ -35,9 +36,19 @@ async def canonical(path: Path) -> Ok[Path]:
 symlinked: Final = blocking.step(catching=OSError)(Path.symlink_to)
 
 
-@blocking.step
-def sorted_matches(folder: Path, *, pattern: str) -> FrozenList[Path]:
-    return FrozenList.of(sorted(folder.glob(pattern)))
+matches: Final = blocking.step(glob)
+
+
+@do
+def sorted_matches(
+    folder: Path,
+    *,
+    pattern: str,
+) -> Steps[FrozenList[Path], Never]:
+    names = yield from (
+        pattern >> matches(root_dir=folder, include_hidden=True)
+    )
+    return FrozenList.of(folder / name for name in sorted(names))
 
 
 def source_text(contents: bytes) -> str:

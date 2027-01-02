@@ -224,7 +224,7 @@ def trusted_cores(
     cache = (yield from uv_cache(context)) if pins else ""
     if cache:
         databases = yield from (
-            Path(cache) >> sorted_matches(pattern=GIT_DATABASES)
+            sorted_matches(Path(cache), pattern=GIT_DATABASES)
         )
     else:
         databases = FrozenList[Path]()
