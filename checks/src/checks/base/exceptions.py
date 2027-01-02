@@ -216,9 +216,6 @@ class Issue:
 class Exceptions:
     entries: FrozenList[ExceptionEntry]
     problems: FrozenList[Issue]
-    skipped: FrozenOrderedSet[str] = field(
-        default_factory=FrozenOrderedSet[str]
-    )
 
     def covers(
         self,
@@ -228,8 +225,6 @@ class Exceptions:
         item: FindingItem,
     ) -> bool:
         return any(
-            rule_covers(skipped, found=rule) for skipped in self.skipped
-        ) or any(
             entry.covers(rule, path=path, item=item) for entry in self.entries
         )
 

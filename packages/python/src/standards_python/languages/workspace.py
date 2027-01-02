@@ -3,7 +3,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
-from checks.languages.judging import text_read, texts_read
+from checks.languages.judging import exceptions_read, text_read, texts_read
 from checks.plan.units import At, Config, item_path, setting_path
 from checks.runtime.git import shown
 from checks.runtime.process import invoked
@@ -29,7 +29,6 @@ from standards_python.languages.files import (
 from standards_python.languages.payloads import decode_lock, decode_pyproject
 from standards_python.languages.sourced import (
     PYPROJECT,
-    exceptions_declared,
     pyproject_read,
 )
 from standards_python.rules import purity
@@ -257,7 +256,7 @@ def pure(
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     declared = yield from (root >> pyproject_read)
-    exceptions = yield from (context >> exceptions_declared)
+    exceptions = yield from (context.project >> exceptions_read)
     trusted = yield from trusted_cores(context)
     sources = yield from (root >> texts_read(paths=files))
     return purity.run(

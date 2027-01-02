@@ -11,7 +11,7 @@ standards-cli = { workspace = true }
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "167bd8a53aae53e111eacd5dd7b5d33e2db59e9b" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "29394d3f12b37754d46d7d88d32484a4ebb7895f" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "843ff87e0a2dff3125118262444bc8c4fd453cf5" }
 
 [tool.librarian]
 data = [

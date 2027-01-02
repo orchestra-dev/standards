@@ -95,6 +95,9 @@ def exceptions_at(root: Path) -> std.result.Steps[Exceptions, Malformed]:
     return loaded_exceptions(text)
 
 
+exceptions_read: Final = blocking.step(exceptions_at)
+
+
 @std.result.do
 def parent_exceptions_at(
     root: Path,

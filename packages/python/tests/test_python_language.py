@@ -975,7 +975,7 @@ def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
 
 
 @pytest.mark.parametrize("folder", FrozenList((".", "component")))
-def test_only_a_root_runtime_role_can_skip_the_collection_rules(
+def test_the_runtime_role_keeps_the_collection_rules(
     root: Path,
     folder: str,
 ) -> None:
@@ -995,8 +995,6 @@ def test_only_a_root_runtime_role_can_skip_the_collection_rules(
             "pyproject.toml": '[tool.standards]\nrole = "runtime"\n',
         }),
     )
-    assert ran(context(component), "immutability") == Verdict(status=Passed())
-    write(root, files=FrozenOrderedDict.of({"pyproject.toml": ""}))
     [again] = ran(context(component), "immutability").findings
     assert again.rule == "IMM004"
 
@@ -2341,19 +2339,6 @@ def test_symbol_rules_enforce_shell_routes_and_exact_suite_approval(
         files=FrozenOrderedDict.of({
             "tests/helper.py": "from app.shell import db\n"
         }),
-    )
-    assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
-
-
-def test_the_runtime_role_lets_a_test_reach_several_shell_modules(
-    root: Path,
-) -> None:
-    store_project(root)
-    manifest = CONTRACT.format("app")
-    role = '[tool.standards]\nrole = "runtime"\n'
-    write(
-        root,
-        files=FrozenOrderedDict.of({"pyproject.toml": f"{manifest}\n{role}"}),
     )
     assert ran(context(root), "symbol-rules") == Verdict(status=Passed())
 
