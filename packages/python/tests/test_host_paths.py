@@ -60,6 +60,7 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
         "name >> files.shared()",
         "name >> files.waiting(files.exclusive())",
         "name >> files.in_line",
+        "name >> files.ensured_child",
         "payload >> File(name)",
         "config >> encode(Json(Config)) >> files.Log(rule.config)",
         "New(native)",
