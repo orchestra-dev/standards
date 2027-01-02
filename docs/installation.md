@@ -71,7 +71,7 @@ Elapsed time never changes a check's verdict, splits a batch, triggers a retry o
 
 `checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match.
 
-Executed checks write run and check spans under `~/.local/share/telemetry/standards`. The checks.elapsed gauge records command duration. When a tool reports individual timings, the check span records them by scope. The `mutation.survivors` gauge includes zero counts. Import these measurements with `tuner collect`. Verification uses Librarian outcomes independently of telemetry.
+Executed checks write run and check spans under `~/.local/share/telemetry/standards`. The checks.elapsed gauge records command duration. The checks.phase gauge records the seconds spent on index warm-up, the checks stage, the publication plan and publishing. Each run span records the seconds its part and stage spent preparing, planning, running checks, refreshing the index, rechecking and settling outcomes, with the units it ran and reused. When a tool reports individual timings, the check span records them by scope. The `mutation.survivors` gauge includes zero counts. Import these measurements with `tuner collect`. Verification uses Librarian outcomes independently of telemetry.
 
 To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.
 

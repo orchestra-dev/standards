@@ -19,6 +19,7 @@ lazy from librarian.shell.outcome_plan import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
 from checks.plan.queue import CommandError, ResolutionError
+from checks.runtime import measurements
 from checks.runtime.adapters import completed
 from checks.runtime.git import has_remote, repository, resolved
 from checks.runtime.merge_group_outcomes.program import open_number
@@ -244,4 +245,12 @@ def publishing(
     plan = plan_at(commit=found.commit)
     if plan is None:
         return max(status, 2)
-    return max(status, publish(shell, plan=plan, number=found.number))
+    started = shell.clock()
+    published = publish(shell, plan=plan, number=found.number)
+    measurements.phase(
+        shell,
+        mode="run",
+        name="publish",
+        seconds=shell.clock() - started,
+    )
+    return max(status, published)

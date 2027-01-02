@@ -9,7 +9,7 @@ from std.schema import Pattern, camel, keyed
 @record
 class TelemetryAttribute:
     key: str
-    value: FrozenOrderedDict[str, str]
+    value: FrozenOrderedDict[str, str | float]
 
 
 @final
@@ -105,7 +105,7 @@ class MetricRequest:
 
 def attribute_value(item: TelemetryAttribute) -> str:
     [text] = item.value.values()
-    return text
+    return str(text)
 
 
 def attributes(span: TelemetrySpan | GaugePoint) -> OrderedMapping[str, str]:
