@@ -5,7 +5,6 @@ import pytest
 from checks.base.values import Failed, Finding, Reason, Verdict
 from checks.plan.selection import Selection
 from checks.runtime.markup import decode_xml
-from checks.runtime.runner import defer
 from standards_testkit.helpers import ok
 from standards_testkit.runner import (
     FakeLanguage,
@@ -14,6 +13,7 @@ from standards_testkit.runner import (
     recorded,
     run_fake,
 )
+from std import blocking
 from std.collections import FrozenList, OrderedSequence
 lazy from checks.plan.declaration import Context
 
@@ -37,7 +37,7 @@ NEXTEST: Final = (
 )
 
 
-@defer
+@blocking.step
 def nextest(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
     tests = ok(decode_xml(NEXTEST))
     metadata = read_metadata(METADATA)

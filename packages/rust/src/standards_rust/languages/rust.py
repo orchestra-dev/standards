@@ -59,7 +59,7 @@ from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
 from checks.runtime.process import appended, captured, invoked, kept
-from checks.runtime.runner import defer, log_of
+from checks.runtime.runner import log_of
 from librarian.core.digests import content_digest
 from std import blocking
 from std.codec import JsonValue
@@ -2203,7 +2203,7 @@ LANGUAGE: Final = Package(
     language="rust",
     files=RUST_CODE,
     tools=tools,
-    checks=defer(checks),
+    checks=blocking.step(checks),
     toolchain=toolchain,
     packages=workspace_packages,
     command_check_scope=NamedPackages(),

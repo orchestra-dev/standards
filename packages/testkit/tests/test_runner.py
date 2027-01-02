@@ -15,9 +15,8 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
-from checks.runtime.runner import defer
 from librarian.shell import application
-from std import runtime
+from std import blocking, runtime
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import value
 
@@ -259,7 +258,7 @@ def test_checks_run_over_the_project() -> None:
     assert check("lint") == Check(name="lint", run=PASS, checkers=FrozenList())
     assert check("bad", command=FAIL).run == FAIL
 
-    @defer
+    @blocking.step
     def step(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
         return Verdict(status=Passed() if selected else Failed())
 

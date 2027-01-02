@@ -5,7 +5,6 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import std.result
-from std import blocking
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -347,9 +346,6 @@ def snapshot_of(
 
 def worktree(directory: Path) -> Result[Snapshot, GitFailure]:
     return caught_snapshot(directory).failing_as(failure_of)
-
-
-snapshot_taken: Final = blocking.step(worktree)
 
 
 @catching(KeyError, pygit2.GitError)
