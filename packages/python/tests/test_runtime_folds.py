@@ -35,9 +35,11 @@ STREAM: Final = """\
 async def consume(self, items):
     held = self.initial()
     async for item in items:
-        if isinstance(item, Err):
-            return Err(item.error)
-        held = self.step(held, item.value)
+        match item:
+            case Err(error):
+                return Err(error)
+            case _:
+                held = self.step(held, item.value)
     return Ok(held)
 """
 STEPS: Final = """\
@@ -123,7 +125,7 @@ def test_only_the_runtime_can_drive_a_continuation_or_stream(
             "walked :=",
         ),
         (
-            STREAM.replace("isinstance(item, Err)", "(held := current())"),
+            STREAM.replace("match item:", "match (held := current()):"),
             "held = self.step",
         ),
         (
@@ -131,7 +133,7 @@ def test_only_the_runtime_can_drive_a_continuation_or_stream(
             "held = self.step",
         ),
         (
-            STREAM.replace("isinstance(item, Err)", "isinstance(other, Err)"),
+            STREAM.replace("match item:", "match other:"),
             "held = self.step",
         ),
         (PENDING.replace("await pending", "await other"), "pending :="),
@@ -166,7 +168,7 @@ def test_only_the_runtime_can_drive_a_continuation_or_stream(
         ),
         (STREAM.replace("async for", "for"), "held = self.step"),
         (
-            STREAM.replace("return Err(item.error)", "continue"),
+            STREAM.replace("return Err(error)", "continue"),
             "held = self.step",
         ),
         (

@@ -1,3 +1,4 @@
+import ast
 from ast import (
     AnnAssign,
     Assign,
@@ -11,14 +12,15 @@ from ast import (
     Expr,
     For,
     FunctionDef,
-    If,
     IsNot,
+    MatchAs,
     Name,
     NamedExpr,
     Not,
     Return,
     UnaryOp,
     While,
+    match_case,
     walk,
 )
 from itertools import pairwise
@@ -98,16 +100,17 @@ def advances(loop: For | AsyncFor, *, held: str) -> Assign | None:
         case [Assign() as step]:
             pass
         case [
-            If(
-                test=Call(
-                    func=Name(id="isinstance"),
-                    args=[Name(id=checked), Name()],
-                    keywords=[],
-                ),
-                body=[Return()],
-                orelse=[],
-            ),
-            Assign() as step,
+            ast.Match(
+                subject=Name(id=checked),
+                cases=[
+                    match_case(guard=None, body=[Return()]),
+                    match_case(
+                        pattern=MatchAs(pattern=None, name=None),
+                        guard=None,
+                        body=[Assign() as step],
+                    ),
+                ],
+            )
         ] if checked == item:
             pass
         case _:
