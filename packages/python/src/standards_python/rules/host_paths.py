@@ -169,6 +169,7 @@ FILE_STEPS: Final = FrozenOrderedSet(
 )
 PATH_STEPS: Final = std_api.METADATA | FrozenOrderedSet(
     "std.files.read",
+    "std.files.ensured_child",
     "std.files.ensured_directory",
     "std.files.in_line",
     "std.files.resolved_path",
