@@ -4,7 +4,13 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
+from checks.base import ast_grep
+from checks.base.items import UNNAMED
+from checks.base.schema import EMPTY_MAPPING
+from checks.base.values import Finding, Outcome
+from checks.runtime.schemas import DECODERS, known
 from standards_testkit.helpers import entry, load, ok, posix_paths
+from standards_testkit.scans import scan_judged
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -13,12 +19,6 @@ from std.collections import (
 )
 from std.result import Err, Result
 from std.schema import Malformed
-
-from checks.base import ast_grep
-from checks.base.items import UNNAMED
-from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Finding, Outcome
-from checks.runtime.schemas import DECODERS, known
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"
@@ -88,7 +88,7 @@ def judged_result(
     report = "".join(f"{line}\n" for line in lines)
     listed = "".join(f"{line}\n" for line in items)
     required = ast_grep.wanted(report, items=listed)
-    return ast_grep.run(
+    return scan_judged(
         ast_grep.Scanned(
             report=report,
             files=posix_paths(files),

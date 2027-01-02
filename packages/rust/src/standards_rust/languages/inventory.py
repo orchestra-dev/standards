@@ -11,7 +11,6 @@ from std.codec import Json, Tags
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
 )
@@ -26,14 +25,6 @@ from standards_rust.languages.resolved import (
     filesystem_error,
 )
 from standards_rust.rules.resolved import Diagnostic, Report, Site, findings
-
-
-@record
-class Request:
-    project: Path
-    output: Path
-    jobs: int | None
-    selected: FrozenOrderedSet[str]
 
 
 @record

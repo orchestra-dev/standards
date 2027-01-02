@@ -2,7 +2,6 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
-import std.result
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -339,19 +338,6 @@ def located(
         amend(match, to(Match, item=item_name(match, items=items)))
         for match in at_threshold(matches)
     )
-
-
-@std.result.do
-def run(
-    scanned: Scanned,
-    *,
-    exceptions: Exceptions,
-    records: Records,
-) -> std.result.Steps[Outcome, Malformed]:
-    found = yield from named(
-        scanned.report, items=scanned.items, records=records
-    )
-    return judged(found, scanned=scanned, exceptions=exceptions)
 
 
 def judged(

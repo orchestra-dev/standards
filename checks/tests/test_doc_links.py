@@ -3,6 +3,16 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
+from checks.base.values import summarized
+from checks.rules.docs.doc_links import (
+    SOURCE_BREAK,
+    SPAN_FIX,
+    findings,
+    inline_spans,
+    parse,
+    scope_of,
+    targets,
+)
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from std.collections import (
@@ -12,18 +22,9 @@ from std.collections import (
     OrderedMapping,
 )
 from std.record import amend, to
-
-from checks.rules.docs.doc_links import (
-    SOURCE_BREAK,
-    SPAN_FIX,
-    inline_spans,
-    parse,
-    run,
-    scope_of,
-    targets,
-)
-from tests.web_fixtures import web_fixture
 lazy from checks.base.values import Outcome
+
+from tests.web_fixtures import web_fixture
 
 ROOT: Final = PurePosixPath()
 FILES: Final = (
@@ -48,7 +49,9 @@ def checked(
     *,
     files: Iterable[PurePosixPath] = FILES,
 ) -> Outcome:
-    return run(scope_of(files, prefix=prefix), texts=keyed(texts))
+    return summarized(
+        findings(scope_of(files, prefix=prefix), texts=keyed(texts))
+    )
 
 
 def read(

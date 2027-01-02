@@ -6,14 +6,6 @@ lazy from collections.abc import Callable
 from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
 from checks.runtime import schemas
-from standards_testkit.helpers import excepted, ok, posix_paths
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-)
-lazy from standards_testkit.catalogued import Case
-
 from standards_rust.languages.payloads import staged
 from standards_rust.rules import core_crates, scip, unused_public
 from standards_rust.rules.cargo import package_roots
@@ -21,6 +13,15 @@ from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.sources import RUST_CODE
 from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import RunCompletion, nextest_verdict
+from standards_testkit.helpers import excepted, ok, posix_paths
+from standards_testkit.scans import scan_judged
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+)
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import (
     DIAGNOSTICS,
     INDEX,
@@ -132,7 +133,7 @@ def scanned(case: Case, project: Project) -> Outcome:
         schemas.DECODERS,
         wanted=ast_grep.wanted(report),
     )
-    result = ast_grep.run(
+    result = scan_judged(
         ast_grep.Scanned(
             report=report,
             files=files,
