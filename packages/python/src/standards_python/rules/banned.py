@@ -26,6 +26,7 @@ from standards_python.rules import (
     vendor_literals,
 )
 from standards_python.rules.catalog import (
+    BOOLEAN_RULE_IDS,
     DIRECT_IO,
     IMPORT_THE_NAME,
     NO_COLLECTIONS_MODULE,
@@ -218,7 +219,7 @@ def run(
     entries = FrozenList.of(
         entry
         for entry in exceptions.entries
-        if entry.rule not in SYMBOL_RULE_IDS
+        if entry.rule not in SYMBOL_RULE_IDS | BOOLEAN_RULE_IDS
         and (
             scope.role != "runtime"
             or entry.rule

@@ -16,6 +16,7 @@ lazy from std.collections import OrderedMapping
 
 from standards_python.languages.python import DECODERS, STANDARD_MODULES
 from standards_python.rules import banned
+from standards_python.rules.catalog import BOOL_FIELD
 from standards_python.rules.items import sources_items
 
 FIRST: Final = PurePosixPath("src/a.py")
@@ -302,3 +303,9 @@ def test_a_named_python_item_without_a_finding_is_stale() -> None:
         ),
         "Found 1 issues",
     )
+
+
+def test_an_exception_for_a_boolean_rule_is_left_to_the_boolean_check() -> None:
+    excepted = entry("src/a.py", rule=BOOL_FIELD)
+    outcome = banned_run("", (FIRST,), load(excepted), STORE)
+    assert outcome.status == 0
