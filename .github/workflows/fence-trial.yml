@@ -1,0 +1,23 @@
+name: Fence trial
+on:
+  push:
+    branches: [claude/project-thread-5rry4r-9-fence-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          uname -r; cat /sys/kernel/security/lsm; echo
+          cp .github/fence_trial.py /tmp/fence.py
+          F="python3 /tmp/fence.py ro:/usr ro:/lib ro:/lib64 ro:/bin ro:/etc ro:/proc rw:/dev rw:/tmp --"
+          $F cat /etc/hostname && echo "allowed file: read"
+          if $F cat "$PWD/README.md" > /dev/null; then echo "repository file: READ"; else echo "repository file: refused"; fi
+          if $F curl -sS -m 10 https://github.com -o /dev/null; then echo "network: OPEN"; else echo "network: refused"; fi
+          time (for i in $(seq 100); do $F true; done)
+          time (for i in $(seq 100); do python3 -c pass; done)
