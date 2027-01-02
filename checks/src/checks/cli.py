@@ -1116,7 +1116,8 @@ def planned_parts(
         )
         if unplanned:
             return Err(unplanned)
-        return Ok(FrozenList.of(map(part_keys, paths.values())))
+        planned = FrozenList.of(part_keys(path) for path in paths.values())
+        return Ok(planned)
 
 
 def planning_inputs(shell: Shell) -> tuple[OrderedSequence[Part], Pins] | None:
