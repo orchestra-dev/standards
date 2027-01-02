@@ -1,10 +1,9 @@
-from contextlib import contextmanager
 from enum import Enum, auto
 from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
-lazy from collections.abc import Generator, Iterator
+lazy from collections.abc import Iterator
 
 import pygit2
 import pytest
@@ -47,10 +46,10 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Effect, Scope, Steps, do
+from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
 from std.record import amend, record, to
-from std.result import Ok, Result, raised, value
+from std.result import Err, Ok, Result, value
 from std.schema import Malformed
 
 from checks.base.exceptions import EXCEPTIONS
@@ -86,6 +85,7 @@ from checks.plan.selection import Selection
 from checks.plan.stream import CheckLine, Indexing, RunResult
 from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
 from checks.runtime import runner
+from checks.runtime.adapters import completed
 from checks.runtime.runner import (
     Host,
     Session,
@@ -187,19 +187,18 @@ def test_a_check_runs_its_effect_once_and_releases_its_scope(
     assert read(work / "logs/observed") == f"{scratch}\n"
 
 
-@contextmanager
+@do
 def tracked_lease(
-    tree: TreeRun | EnvironmentFailed,
+    checking: runner.OnTree,
+    /,
     *,
+    tree: TreeRun | EnvironmentFailed,
     work: Path,
-) -> Generator[TreeRun | EnvironmentFailed]:
-    acquired = work / "acquired"
-    released = work / "released"
-    _ = raised(b"ready" >> std.files.File(acquired) > runtime.run)
-    try:
-        yield tree
-    finally:
-        _ = raised(b"closed" >> std.files.File(released) > runtime.run)
+) -> Steps[Verdict, OSError | Malformed, Scope]:
+    _ = yield from b"ready" >> std.files.File(work / "acquired")
+    verdict = yield from checking(tree)
+    _ = yield from b"closed" >> std.files.File(work / "released")
+    return verdict
 
 
 @pytest.mark.parametrize(
@@ -230,11 +229,11 @@ def test_a_tree_lease_surrounds_the_running_check(
 
     attempt = runner.Attempt(
         context=shells.context(work / "project"),
-        open_tree=partial(tracked_lease, tree, work=work),
+        lend_tree=partial(tracked_lease, tree=tree, work=work),
     )
     assert not acquired.exists()
     assert not released.exists()
-    result = attempt.perform(inspected)
+    result = completed(attempt.perform(inspected))
     expected = Failed if failure else Passed
     assert isinstance(result.status, expected)
     assert released.read_bytes() == b"closed"
@@ -243,14 +242,15 @@ def test_a_tree_lease_surrounds_the_running_check(
 def test_a_tree_acquisition_error_fails_before_running_the_check(
     work: Path,
 ) -> None:
-    def refused() -> Never:
-        message = "missing tree root"
-        raise OSError(message)
+    def refused(
+        _checking: runner.OnTree, /
+    ) -> Effect[Verdict, OSError | Malformed, Scope]:
+        return settled(Err(OSError("missing tree root")))
 
     attempt = runner.Attempt(
-        context=shells.context(work / "project"), open_tree=refused
+        context=shells.context(work / "project"), lend_tree=refused
     )
-    failed = attempt.perform(deferred)
+    failed = completed(attempt.perform(deferred))
     assert failed.status == Failed(reason=Reason(text="missing tree root"))
     assert not (work / "logs/observed").exists()
 

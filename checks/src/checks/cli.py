@@ -545,6 +545,10 @@ def phased[T](
     return done
 
 
+def indexed(folder: Path, *, prepare: Warmup) -> None:
+    raised(warmed(folder, prepare=prepare) > runtime.run(core_limit=1))
+
+
 def concluded(
     mode: Mode,
     *,
@@ -556,7 +560,7 @@ def concluded(
     placed = amend(shell, to(Shell, unfetched=unfetched))
     phased(
         partial(
-            warmed,
+            indexed,
             shell.folder,
             prepare=Warmup.REACHABILITY
             if mode == "verify"
@@ -933,7 +937,7 @@ def queue_concluded(
         return 2
     phased(
         partial(
-            warmed,
+            indexed,
             shell.folder,
             prepare=Warmup.REACHABILITY
             if sum(1 for part in parts if part.path.parts) > 1
@@ -1173,7 +1177,7 @@ def plan_for(
     placed = amend(
         shell, to(Shell, environment=shell.environment | selected(pins))
     )
-    warmed(
+    indexed(
         shell.folder,
         prepare=(
             Warmup.REACHABILITY

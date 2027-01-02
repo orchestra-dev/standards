@@ -34,6 +34,8 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import amend, to
+from std.result import raised
+from std.runtime import run
 
 from standards_python.languages import units
 
@@ -157,11 +159,11 @@ def root(tmp_path: Path) -> Path:
 
 
 def changed(root: Path, *, edits: OrderedMapping[str, str]) -> FrozenList[str]:
-    first = opened(root / "project", root=root)
+    first = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(first, Opened)
     before = keys_of(first, root=root)
     write(root, files=edits)
-    fresh = first.keys.refreshed()
+    fresh = raised(first.keys.refreshed() > run(core_limit=1))
     assert isinstance(fresh, Keys)
     after = keys_of(Opened(keys=fresh, part=first.part), root=root)
     assert after.keys() == before.keys()
@@ -184,7 +186,7 @@ def edited(
 
 
 def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
-    first = opened(root / "project", root=root)
+    first = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(first, Opened)
     before = FrozenOrderedDict.of_pairs(
         (name, key)
@@ -202,7 +204,7 @@ def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
     assert committed(
         root, files=FrozenOrderedDict.of({"LANE-NOTES.md": "# Lane notes\n"})
     )
-    fresh = opened(root / "project", root=root)
+    fresh = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(fresh, Opened)
     after = FrozenOrderedDict.of_pairs(
         (name, key)
@@ -239,7 +241,7 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
 
 
 def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
-    library = opened(root / "project", root=root)
+    library = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(library, Opened)
     found = keyed(
         (
@@ -346,7 +348,7 @@ def test_a_test_edit_reruns_lint_and_its_mutants(root: Path) -> None:
 
 
 def test_a_rule_finding_fails_only_its_file(root: Path) -> None:
-    library = opened(root / "project", root=root)
+    library = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(library, Opened)
     rules = checking(
         "rules",
@@ -428,7 +430,9 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
     assert committed(tmp_path, files=files)
     one = trace(tmp_path, file="test_c.py", test="test_one", function="f")
     record_calls(tmp_path, traces=(one,))
-    library = opened(tmp_path / "project", root=tmp_path)
+    library = raised(
+        opened(tmp_path / "project", root=tmp_path) > run(core_limit=1)
+    )
     assert isinstance(library, Opened)
     found = keyed(
         (checking("test", given=units.TESTS),),
@@ -447,14 +451,14 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
 
 
 def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
-    original = opened(root / "project", root=root)
+    original = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(original, Opened)
     before = keys_of(original, root=root)
 
     _ = (root / "project/lib.py").rename(root / "project/renamed.py")
     tracked(root)
 
-    renamed = opened(root / "project", root=root)
+    renamed = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(renamed, Opened)
     after = keys_of(renamed, root=root)
 
@@ -500,7 +504,9 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         ("checks/helper.py", "def shared():\n    return 1\n"),
     )
     assert committed(tmp_path, files=SOURCES | adapters)
-    first = opened(tmp_path / "project", root=tmp_path)
+    first = raised(
+        opened(tmp_path / "project", root=tmp_path) > run(core_limit=1)
+    )
     assert isinstance(first, Opened)
     lint = FrozenList(
         Checker(module=module_name("checks.ruff"), qualname="lint")
@@ -549,7 +555,7 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         tmp_path,
         files=FrozenOrderedDict((name, original.replace("1", "2"))),
     )
-    refreshed = first.keys.refreshed()
+    refreshed = raised(first.keys.refreshed() > run(core_limit=1))
     assert isinstance(refreshed, Keys)
     after = keyed(
         declarations,
@@ -573,7 +579,7 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
 
 def view_keys(root: Path) -> OrderedMapping[str, str]:
     project = root / "project"
-    library = opened(project, root=root)
+    library = raised(opened(project, root=root) > run(core_limit=1))
     assert isinstance(library, Opened)
     rules = declared("python", check="rules", given=context(project)).units
     found = keyed(
@@ -662,12 +668,12 @@ def test_shell_inputs_invalidate_a_warm_symbol_result(
     path: PurePosixPath,
     text: str,
 ) -> None:
-    library = opened(root / "project", root=root)
+    library = raised(opened(root / "project", root=root) > run(core_limit=1))
     assert isinstance(library, Opened)
     before = symbol_fingerprints(library, root=root)
     write(root, files=FrozenOrderedDict((path.as_posix(), text)))
     tracked(root)
-    fresh = library.keys.refreshed()
+    fresh = raised(library.keys.refreshed() > run(core_limit=1))
     assert isinstance(fresh, Keys)
     changed = symbol_fingerprints(
         Opened(keys=fresh, part=library.part), root=root
@@ -678,7 +684,7 @@ def test_shell_inputs_invalidate_a_warm_symbol_result(
     else:
         (root / path).unlink()
     tracked(root)
-    restored = fresh.refreshed()
+    restored = raised(fresh.refreshed() > run(core_limit=1))
     assert isinstance(restored, Keys)
     assert (
         symbol_fingerprints(Opened(keys=restored, part=library.part), root=root)

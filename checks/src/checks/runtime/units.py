@@ -72,6 +72,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
+from std.effect import Steps, do
 from std.record import amend, record, stateful, to
 lazy from librarian.core.hermetic import ExecutionProfile
 lazy from librarian.core.keys import KeyingRefused
@@ -81,6 +82,7 @@ lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
+lazy from std.schema import Malformed
 
 from checks.base import values
 from checks.base.exceptions import EXCEPTIONS
@@ -238,15 +240,18 @@ class Graphs:
     def __init__(self) -> None:
         self._latest: tuple[CommandGraph, Synced] | None = None
 
+    @do
     def _reused(
         self,
         project: Path,
         *,
         environment: OrderedMapping[str, str] | None,
-    ) -> Keys | None:
+    ) -> Steps[Keys | None, OSError | Malformed]:
         match self._latest:
             case graph, synced:
-                found = Keys.at(project, environment=environment, command=graph)
+                found = yield from Keys.at(
+                    project, environment=environment, command=graph
+                )
                 return (
                     found
                     if isinstance(found, Keys) and found.synced == synced
@@ -255,17 +260,20 @@ class Graphs:
             case _:
                 return None
 
+    @do
     def keys(
         self,
         project: Path,
         *,
         environment: OrderedMapping[str, str] | None = None,
-    ) -> Keys | KeyingRefused | None:
-        reused = self._reused(project, environment=environment)
+    ) -> Steps[Keys | KeyingRefused | None, OSError | Malformed]:
+        reused = yield from self._reused(project, environment=environment)
         if reused is not None:
             return reused
         graph = CommandGraph()
-        fresh = Keys.at(project, environment=environment, command=graph)
+        fresh = yield from Keys.at(
+            project, environment=environment, command=graph
+        )
         self._latest = (
             (graph, fresh.synced) if isinstance(fresh, Keys) else None
         )
@@ -275,16 +283,17 @@ class Graphs:
 GRAPHS: Final = Graphs()
 
 
+@do
 def opened(
     project: Path,
     *,
     root: Path,
     environment: OrderedMapping[str, str] | None = None,
-) -> Opened | NoLibrarian | KeyingRefused:
+) -> Steps[Opened | NoLibrarian | KeyingRefused, OSError | Malformed]:
     supplied = (
         outcome_environment(environment) if environment is not None else None
     )
-    match GRAPHS.keys(project, environment=supplied):
+    match (yield from GRAPHS.keys(project, environment=supplied)):
         case None:
             return NoLibrarian(project=project)
         case Keys() as found:
@@ -302,8 +311,13 @@ class Warmup(Enum):
     REACHABILITY = auto()
 
 
-def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
-    match GRAPHS.keys(folder):
+@do
+def warmed(
+    folder: Path,
+    *,
+    prepare: Warmup = Warmup.INDEX,
+) -> Steps[None, OSError | Malformed]:
+    match (yield from GRAPHS.keys(folder)):
         case Keys() as keys if prepare is Warmup.REACHABILITY:
             keys.analysis.warm_reachability()
         case _:

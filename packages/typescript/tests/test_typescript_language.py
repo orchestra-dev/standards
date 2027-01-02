@@ -1599,7 +1599,7 @@ def test_the_tests_run_on_a_vitest_config_the_project_keeps(
 
 def vitest_key(project: Path, *, test: str) -> str:
     declared = named(given(project), "test")
-    library = opened(project, root=project)
+    library = raised(opened(project, root=project) > runtime.run(core_limit=1))
     assert isinstance(library, Opened)
     at = parse_path(test)
     assert isinstance(at, RepoPath)
