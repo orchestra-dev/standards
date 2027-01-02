@@ -607,6 +607,7 @@ def formatted_text(
     )
 
 
+@blocking.step
 def tool_output(context: Context, *, name: str) -> Result[str, Malformed]:
     match readable(context.logs, path=PurePosixPath(name)):
         case Err(error):
@@ -651,22 +652,26 @@ def stale_ruff(
     )
     if status > 1:
         return FAILED
-    match stale_ruff_judged(context, sources=sources, policy=policy):
-        case Ok(outcome):
+    match (
+        yield from stale_ruff_judged(
+            context, sources=sources, policy=policy
+        ).merged()
+    ):
+        case Malformed() as error:
+            return undecoded(context, check="lint", error=error)
+        case outcome:
             return outcome
-        case failure:
-            return undecoded(context, check="lint", error=failure.error)
 
 
-@do
+@std.effect.do
 def stale_ruff_judged(
     context: Context,
     *,
     sources: OrderedSequence[PurePosixPath],
     policy: ApiPolicy,
-) -> Steps[Outcome, Malformed]:
+) -> std.effect.Steps[Outcome, Malformed]:
     report = yield from ruff_violations(
-        (yield from tool_output(context, name="ruff-findings.json")),
+        (yield from (context >> tool_output(name="ruff-findings.json"))),
         root=context.project,
     )
     scoped = FrozenList(
@@ -680,7 +685,7 @@ def stale_ruff_judged(
         context, found=map(ruff_finding, scoped)
     )
     remaining = FrozenOrderedSet(owned)
-    listing = yield from tool_output(context, name="ruff-files")
+    listing = yield from (context >> tool_output(name="ruff-files"))
     ran = RuffRun(
         scanned=FrozenList(ruff_scanned(listing, root=context.project)),
         report=Ok(
@@ -755,17 +760,18 @@ def ownership_findings(
     )
 
 
+@std.effect.do
 def lint_report(
     context: Context,
     *,
     status: int,
     policy: ApiPolicy,
-) -> Outcome | Verdict:
-    match tool_output(context, name="ruff.json"):
-        case Err(error):
+) -> std.effect.Steps[Outcome | Verdict, Never]:
+    match (yield from (context >> tool_output(name="ruff.json")).merged()):
+        case Malformed() as error:
             return undecoded(context, check="lint", error=error)
         case report:
-            violations = ruff_violations(report.value, root=context.project)
+            violations = ruff_violations(report, root=context.project)
     match violations:
         case Ok(found):
             pass
@@ -800,7 +806,9 @@ def lint_judged(
     sources: OrderedSequence[PurePosixPath],
     status: int,
 ) -> std.effect.Steps[Outcome | Verdict, Never]:
-    match lint_report(context, status=status, policy=configs.policy):
+    match (
+        yield from lint_report(context, status=status, policy=configs.policy)
+    ):
         case Verdict() as verdict:
             return verdict
         case found:
@@ -857,7 +865,9 @@ def relinted(
     )
     if status != 1:
         return exited(status, missing=NO_UVX)
-    match lint_report(context, status=status, policy=configs.policy):
+    match (
+        yield from lint_report(context, status=status, policy=configs.policy)
+    ):
         case Verdict() as verdict:
             return verdict
         case found:
@@ -924,12 +934,12 @@ def types_config(context: Context) -> std.effect.Steps[Path, Malformed]:
     return context.logs
 
 
-def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
-    match tool_output(context, name="basedpyright.json"):
-        case std.result.Ok(report):
-            return type_findings(report, root=context.project)
-        case failure:
-            return std.result.Err(failure.error)
+def type_report(context: Context) -> Effect[FrozenList[Finding], Malformed]:
+    return (
+        context
+        >> tool_output(name="basedpyright.json")
+        >> partial(type_findings, root=context.project)
+    )
 
 
 @std.effect.do
@@ -995,11 +1005,11 @@ def type_interpreter(
         return NO_UV
     if probe:
         return FAILED
-    match tool_output(context, name=environment):
-        case Ok(interpreter):
+    match (yield from (context >> tool_output(name=environment)).merged()):
+        case Malformed() as error:
+            return undecoded(context, check=check, error=error)
+        case interpreter:
             return interpreter.strip()
-        case failure:
-            return undecoded(context, check=check, error=failure.error)
 
 
 @std.effect.do
@@ -1015,15 +1025,15 @@ def typed(
             return verdict
         case status:
             pass
-    match type_report(context):
-        case Ok(found):
+    match (yield from type_report(context).merged()):
+        case Malformed() as error:
+            return undecoded(context, check="types", error=error)
+        case found:
             return told(
                 context,
                 check="types",
                 outcome=reported(found, status=status),
             )
-        case failure:
-            return undecoded(context, check="types", error=failure.error)
 
 
 def types(
@@ -1626,8 +1636,8 @@ def types_filtered(
             return verdict
         case _:
             pass
-    report = yield from blocking.call(
-        partial(tool_output, context, name="mutants-basedpyright.json")
+    report = yield from (
+        context >> tool_output(name="mutants-basedpyright.json")
     )
     findings = yield from type_findings(report, root=context.logs)
     count = yield from filtered_sources(context.logs, findings=findings)
@@ -2264,9 +2274,7 @@ def overlaps_checked(
             ),
         )
 
-    interpreter = yield from blocking.call(
-        partial(tool_output, context, name=name)
-    )
+    interpreter = yield from (context >> tool_output(name=name))
     reported = yield from analyze_overlays(
         context,
         pythonpath=interpreter.strip(),
