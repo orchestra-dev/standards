@@ -23,7 +23,7 @@ from librarian.shell.outcome_scope import OUTCOME_SCOPE
 from librarian.shell.results import outcomes_at
 from std.capabilities import retry
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.command import executed
+from std.command import Argv, executed
 from std.record import record
 from std.result import Err, Ok, Result, raised
 from std.runtime import run
@@ -340,7 +340,7 @@ def request[R](
 
 
 def api(endpoint: str) -> str:
-    fetch = executed(("gh", "api", endpoint))
+    fetch = Argv.of("gh", "api", endpoint) >> executed
     match request(fetch) > run:
         case Ok(text):
             return text

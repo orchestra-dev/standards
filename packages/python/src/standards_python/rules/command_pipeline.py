@@ -2,6 +2,7 @@ from ast import (
     AnnAssign,
     Assign,
     Attribute,
+    BinOp,
     Call,
     Compare,
     FunctionDef,
@@ -11,6 +12,7 @@ from ast import (
     Name,
     NamedExpr,
     Return,
+    RShift,
     Yield,
     YieldFrom,
     expr,
@@ -33,7 +35,7 @@ from standards_python.rules.source import Finding, dotted, guided_finding
 
 GUIDE: Final = Guided(
     note=(
-        "compose dependent commands with `command(resolve) >> arguments >> command > run`."
+        "compose dependent commands with `resolve >> command >> arguments >> command > run`."
         " The next command starts only on success. Keep independent checks,"
         " recovery and cleanup explicit. Review the builder's thread and service lifetime"
     ),
@@ -53,14 +55,14 @@ class Launch:
 def launch(node: expr, *, kinds: SymbolKinds) -> Launch | None:
     match node:
         case (
-            Compare(left=Call() as call, ops=[Gt()], comparators=[runner])
-            | Call(func=runner, args=[Call() as call], keywords=[])
+            Compare(left=BinOp() as work, ops=[Gt()], comparators=[runner])
+            | Call(func=runner, args=[BinOp() as work], keywords=[])
         ):
             pass
         case _:
             return None
-    match call:
-        case Call(func=command, args=[argument], keywords=[]) if (
+    match work:
+        case BinOp(left=argument, op=RShift(), right=command) if (
             (step := dotted(command))
             and (terminal := dotted(runner))
             and qualified(kinds.resolve(command)) == "std.command.command"
@@ -145,7 +147,7 @@ def composition(node: FunctionDef, *, kinds: SymbolKinds) -> str | None:
     build = arguments(second.argument, name=name, kinds=kinds)
     if not source or not build:
         return None
-    return f"{first.command}({source}) >> {build} >> {second.command} > {second.terminal}"
+    return f"{source} >> {first.command} >> {build} >> {second.command} > {second.terminal}"
 
 
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:

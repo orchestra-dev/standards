@@ -588,27 +588,24 @@ def totals(
     return FrozenList(counts.get(name, 0) for name in labels)
 """
 COMPOSED_COMMANDS: Final = """\
-from std.collections import FrozenList, OrderedSequence
-from std.command import CommandFailed, Finished, command
+from std.command import Argv, CommandFailed, Finished, command
 from std.result import Result
 from std.runtime import run
 
 
-def arguments(base: Finished) -> OrderedSequence[str]:
-    return FrozenList(("git", "log", f"{base.stdout.strip()}..HEAD"))
+def arguments(base: Finished) -> Argv:
+    return Argv.of("git", "log", f"{base.stdout.strip()}..HEAD")
 
 
-def history(
-    resolve: OrderedSequence[str],
-) -> Result[Finished, OSError | CommandFailed]:
-    return command(resolve) >> arguments >> command > run
+def history(resolve: Argv) -> Result[Finished, OSError | CommandFailed]:
+    return resolve >> command >> arguments >> command > run
 """
 CHECKED_JSON: Final = """\
 from typing import Final
 
 from std.codec import Json, Utf8, decode
-from std.collections import FrozenList, OrderedSequence
-from std.command import Exited, executed
+from std.collections import FrozenList
+from std.command import Argv, Exited, executed
 from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import Malformed
@@ -623,8 +620,6 @@ def checked_stdout(done: Exited) -> Result[bytes, Exited]:
 listing: Final = decode(Utf8) >> decode(Json(FrozenList[str]))
 
 
-def names(
-    argv: OrderedSequence[str],
-) -> Result[FrozenList[str], Exited | Malformed | OSError]:
-    return executed(argv) >> checked_stdout >> listing > run
+def names(argv: Argv) -> Result[FrozenList[str], Exited | Malformed | OSError]:
+    return argv >> executed >> checked_stdout >> listing > run
 """

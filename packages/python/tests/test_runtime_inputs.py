@@ -34,17 +34,12 @@ class Launch(TypedDict, total=False):
     env: object
     env_add: object
 """
-LAUNCHES: Final = FrozenList((
-    "executed",
-    "command",
-    "command_status",
-    "command_lines",
-))
+LAUNCHES: Final = FrozenList(("executed", "shown"))
 METHODS: Final = (
     TYPES
     + "".join(
         f"def {name}(argv, **options: Unpack[Launch]) -> Effect[int, OSError, Environment]: ...\n"
-        for name in LAUNCHES
+        for name in (*LAUNCHES, "command_lines")
     )
     + "def detached(argv, *, env=None, env_add=None) -> Effect[int, OSError, Environment]: ...\n"
 )
@@ -56,7 +51,7 @@ SCOPED: Final = """\
 def run_check():
     folder = yield from keep(prefix="check-")
     try:
-        return (yield from launch(argv, cwd=folder))
+        return (yield from (argv >> launch(cwd=folder)))
     finally:
         remove(folder)
 """
@@ -94,7 +89,16 @@ def reports(
     )
 
 
-@pytest.mark.parametrize("name", FrozenList((*LAUNCHES, "detached")))
+@pytest.mark.parametrize("name", LAUNCHES)
+def test_a_step_that_runs_a_command_accepts_runtime_overrides(
+    tmp_path: Path,
+    name: str,
+) -> None:
+    source = f"argv >> commands.{name}(env={{**os.environ, **extra}})"
+    assert reports(tmp_path, source) == (COMMAND,)
+
+
+@pytest.mark.parametrize("name", FrozenList(("command_lines", "detached")))
 def test_a_resolved_command_accepting_runtime_overrides(
     tmp_path: Path,
     name: str,
@@ -106,14 +110,14 @@ def test_a_resolved_command_accepting_runtime_overrides(
 @pytest.mark.parametrize(
     "source",
     FrozenList((
-        "launch(argv, env=host | extra)",
-        "launch(argv, env=host.copy())",
-        "launch(argv, env=dict(os.environ))",
-        "launch(argv, env={**host})",
-        "launch(argv, env={**host, 'X': value})",
-        "def run():\n    active = yield from Active.need()\n    return (yield from launch(argv, env=active | extra))",
-        "async def start():\n    env = await Active.need()\n    return await launch(argv, env={**env, **extra})",
-        "async def start():\n    return await launch(argv, env=(await Active.need()) | extra)",
+        "argv >> launch(env=host | extra)",
+        "argv >> launch(env=host.copy())",
+        "argv >> launch(env=dict(os.environ))",
+        "argv >> launch(env={**host})",
+        "argv >> launch(env={**host, 'X': value})",
+        "def run():\n    active = yield from Active.need()\n    return (yield from (argv >> launch(env=active | extra)))",
+        "async def start():\n    env = await Active.need()\n    return await (argv >> launch(env={**env, **extra}))",
+        "async def start():\n    return await (argv >> launch(env=(await Active.need()) | extra))",
     )),
 )
 def test_overlay_uses_the_supplied_environment(
@@ -146,18 +150,18 @@ def test_check_local_directories_report_once(
 @pytest.mark.parametrize(
     "source",
     FrozenList((
-        "launch(argv, env={})",
-        "launch(argv, env=toolchain)",
-        "launch(argv, env=env | extra)",
-        "launch(argv, env=dict(filtered))",
-        "launch(argv, env={k: host[k] for k in allowed})",
-        "launch(argv, env={**other, **host})",
-        "launch(argv, env_add=host)",
-        "launch(argv, env=host | extra, env_add=extra)",
-        "other.executed(argv, env=host | extra)",
+        "argv >> launch(env={})",
+        "argv >> launch(env=toolchain)",
+        "argv >> launch(env=env | extra)",
+        "argv >> launch(env=dict(filtered))",
+        "argv >> launch(env={k: host[k] for k in allowed})",
+        "argv >> launch(env={**other, **host})",
+        "argv >> launch(env_add=host)",
+        "argv >> launch(env=host | extra, env_add=extra)",
+        "argv >> other.executed(env=host | extra)",
         "data = os.environ | overrides",
-        "def start(host): return launch(argv, env=host | extra)",
-        "def start(launch): return launch(argv, env=host | extra)",
+        "def start(host): return argv >> launch(env=host | extra)",
+        "def start(launch): return argv >> launch(env=host | extra)",
         "scratch(inside=staging)",
         "keep(inside=Folder(host.get('CARGO_TARGET_DIR')))",
         "keep(inside=Folder(host.get('TMPDIR') or '/custom'))",
@@ -167,7 +171,7 @@ def test_check_local_directories_report_once(
         "keep(prefix='mutation.')",
         SCOPED.replace("remove(folder)", "remove(stale)"),
         SCOPED.replace("cwd=folder", "cwd=other"),
-        SCOPED.replace("launch(argv", "commands.detached(argv"),
+        SCOPED.replace("argv >> launch(", "commands.detached(argv, "),
         SCOPED.replace("return (yield", "save(folder)\n        return (yield"),
         SCOPED.replace("remove(folder)", "archive(folder)"),
     )),
@@ -180,9 +184,7 @@ def test_leave_explicit_bases_and_other_ownership_alone(
 
 
 def test_legacy_signatures_do_not_offer_new_services(tmp_path: Path) -> None:
-    source = (
-        "launch(argv, env=host | extra)\nscratch(inside=Folder(default_root()))"
-    )
+    source = "argv >> launch(env=host | extra)\nscratch(inside=Folder(default_root()))"
     previous = (
         TYPES + "def executed(argv, *, env=None) -> Effect[int, OSError]: ...\n"
     )
@@ -194,7 +196,7 @@ def test_legacy_signatures_do_not_offer_new_services(tmp_path: Path) -> None:
     ) == ("nested-calls",)
     assert not reports(
         tmp_path,
-        "launch(argv, env=host | extra)",
+        "argv >> launch(env=host | extra)",
         commands=METHODS.replace("env_add:", "unused:"),
     )
 
@@ -202,7 +204,7 @@ def test_legacy_signatures_do_not_offer_new_services(tmp_path: Path) -> None:
 def test_one_named_command_exception_keeps_other_calls(tmp_path: Path) -> None:
     assert reports(
         tmp_path,
-        "def exact(): return launch(argv, env=host | extra)\ndef other(): return launch(argv, env=host | extra)",
+        "def exact(): return argv >> launch(env=host | extra)\ndef other(): return argv >> launch(env=host | extra)",
         exceptions=entry("app.py", rule=COMMAND) + 'names = ["exact"]\n',
     ) == (COMMAND,)
 
@@ -222,7 +224,7 @@ def test_a_specific_parent_remedy_replaces_only_the_redundant_chain(
 def test_immutable_replacements_belong_to_the_resolved_overlay_only(
     tmp_path: Path,
 ) -> None:
-    line = "launch(argv, env={**host, **overrides})"
+    line = "argv >> launch(env={**host, **overrides})"
     unrelated = "save({**host, **overrides})"
     body = f"{line}\n{unrelated}\n"
     path = PurePosixPath("app.py")

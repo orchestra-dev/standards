@@ -83,7 +83,7 @@ def test_shadowed_stream_constants_do_not_prove_a_merge() -> None:
     )
     assert (
         reports(
-            "from std.command import executed, MERGED\ndef start(): return executed(argv, stderr=MERGED)"
+            "from std.command import executed, MERGED\ndef start(): return argv >> executed(stderr=MERGED)"
         )
         == ()
     )
@@ -130,7 +130,9 @@ def launch():
 
 def test_foreground_group_with_a_single_command_deadline() -> None:
     [note] = reports(CANCEL)
-    assert "executed(argv, stops=Stops.GROUP).limited(seconds=seconds)" in note
+    assert (
+        "(argv >> executed(stops=Stops.GROUP)).limited(seconds=seconds)" in note
+    )
     assert "TimedOut" in note
     assert "stderr=MERGED" in note
     assert ">> checked" in note

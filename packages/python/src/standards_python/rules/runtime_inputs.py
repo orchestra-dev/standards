@@ -15,6 +15,7 @@ from ast import (
     Name,
     Or,
     Return,
+    RShift,
     Subscript,
     Try,
     YieldFrom,
@@ -54,10 +55,9 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 ENVIRONMENT: Final = "std.effect.Environment"
 FOREGROUND: Final = FrozenOrderedSet((
-    "std.command.command",
     "std.command.executed",
+    "std.command.shown",
     "std.command.command_lines",
-    "std.command.command_status",
 ))
 COMMANDS: Final = FOREGROUND | FrozenOrderedSet(("std.command.detached",))
 ALLOCATE: Final = "std.files.allocate_directory"
@@ -66,7 +66,7 @@ OVERLAY: Final = Guided(
     note=(
         "provide the environment once at the runtime boundary. When the std pin"
         " supports inheritance, omit both keywords to inherit it or use"
-        " `executed(argv, env_add=overrides)` to overlay values at execution."
+        " `argv >> executed(env_add=overrides)` to overlay values at execution."
         " Keep `env=` for a full replacement, including `env={}`."
         " Supplying both is an error. Check the Environment requirement before changing a host copy"
     ),
@@ -251,6 +251,8 @@ def awaited(node: stmt) -> Call | None:
                 case (
                     Await(value=Call() as call)
                     | YieldFrom(value=Call() as call)
+                    | Await(value=BinOp(op=RShift(), right=Call() as call))
+                    | YieldFrom(value=BinOp(op=RShift(), right=Call() as call))
                 ):
                     return call
                 case _:

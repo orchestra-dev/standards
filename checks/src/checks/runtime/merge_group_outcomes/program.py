@@ -8,7 +8,7 @@ from typing import final
 
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedSet
-from std.command import executed
+from std.command import Argv, executed
 from std.record import record
 from std.result import Err, Ok, Result, catching
 from std.runtime import run
@@ -90,7 +90,7 @@ class Revision:
 
 
 def output(program: str, *arguments: str) -> str:
-    match executed((program, *arguments)) > run:
+    match Argv.of(program, *arguments) >> executed > run:
         case Err(error):
             raise error
         case Ok(done) if done.status == 0:

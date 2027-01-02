@@ -13,7 +13,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.command import command_status
+from std.command import Argv, shown, status_of
 from std.effect import Environment, Steps, collected, do, effect
 from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
@@ -203,7 +203,9 @@ def tsgolint(
     outcome = yield from overlay(found, headless=Ok(headless))
     for line in outcome.lines:
         if status := (
-            yield from command_status((launch.binary, *flags), stdin=line)
+            yield from Argv.of(launch.binary, *flags)
+            >> shown(stdin=line)
+            >> status_of
         ):
             return status
     return outcome.status

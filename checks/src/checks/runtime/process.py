@@ -9,13 +9,13 @@ import std.files
 from std import runtime
 from std.capabilities import capability
 from std.collections import FrozenList, FrozenOrderedDict
-from std.command import MERGED, ToFile, executed
+from std.command import MERGED, Argv, ToFile, executed
 from std.effect import Steps, do, effect
 from std.result import Ok, raised
 lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.command import Exited
-lazy from std.effect import Effect
+lazy from std.effect import Effect, Environment
 
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -39,8 +39,7 @@ def run(
     stdin: str | None = None,
     env: ProcessEnvironment | None = None,
 ) -> ProcessResult:
-    process = executed(
-        arguments,
+    process = Argv.of(*arguments) >> executed(
         stdin=stdin,
         cwd=Path(cwd) if cwd is not None else None,
         env=FrozenOrderedDict(env.items()) if env is not None else None,
@@ -93,6 +92,19 @@ class AppendLog(Protocol):
     ) -> Effect[Exited, OSError]: ...
 
 
+def piped(
+    argv: OrderedSequence[str],
+    /,
+    *,
+    cwd: Path,
+    env: OrderedMapping[str, str],
+    stdin: bytes | None,
+) -> Effect[Exited, OSError]:
+    return Environment.provides(env).provide(
+        Argv.of(*argv) >> executed(cwd=cwd, stdin=stdin)
+    )
+
+
 def to_log(
     argv: OrderedSequence[str],
     /,
@@ -101,12 +113,11 @@ def to_log(
     env: OrderedMapping[str, str],
     log: Path,
 ) -> Effect[Exited, OSError]:
-    return executed(
-        argv,
-        cwd=cwd,
-        env=env,
-        stdout=ToFile(path=log, mode="append"),
-        stderr=MERGED,
+    return Environment.provides(env).provide(
+        Argv.of(*argv)
+        >> executed(
+            cwd=cwd, stdout=ToFile(path=log, mode="append"), stderr=MERGED
+        )
     )
 
 
@@ -184,7 +195,7 @@ def output_file(folder: Path) -> Path:
 def started(
     invocation: Invocation,
     *,
-    capture: Capture = executed,
+    capture: Capture = piped,
     append: AppendLog = to_log,
 ) -> Effect[Finished]:
     work = spawned(invocation, capture=capture, append=append)

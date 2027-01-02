@@ -2,7 +2,7 @@ from re import fullmatch
 from sys import stderr
 
 from std.collections import FrozenList
-from std.command import executed
+from std.command import Argv, executed
 from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import Malformed
@@ -63,7 +63,7 @@ def main() -> int:
                 return 2
             case ready:
                 argv = ready.value
-        match executed(argv) > run(core_limit=1):
+        match Argv.of(*argv) >> executed > run(core_limit=1):
             case Err(error):
                 _ = stderr.write(f"{error}\n")
                 return 1

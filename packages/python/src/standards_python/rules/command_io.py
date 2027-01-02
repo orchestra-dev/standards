@@ -30,10 +30,12 @@ lazy from standards_python.rules.data_index import Bindings
 COMMAND: Final = (
     "use `std.command.command` for text on success and `CommandFailed` on nonzero exit,"
     " `std.command.executed` for bytes and exit status, or `std.command.command_status`"
-    " for inherited output and a status. Use `command_lines` to stream stdout"
+    " for inherited output and a status. Use `command_lines` to stream stdout."
+    " Build the words with `argv = Argv.of(program, *arguments)` and pipe them in,"
+    " as in `argv >> command`. To pass settings, use `argv >> executed(cwd=root) >> checked`"
 )
 ROUTES: Final = (
-    "When your std pin supports stream routes, use `executed(argv, stdin=payload,"
+    "When your std pin supports stream routes, use `argv >> executed(stdin=payload,"
     " stderr=MERGED) >> judge` for merged capture. Omitted stdin gives EOF."
     " Use `stdin=INHERIT` to read the parent's input. Both outputs default to capture."
     " Use `stdout=PARENT_STDERR, stderr=INHERIT` to keep parent stdout clean,"
@@ -51,12 +53,12 @@ STATUS: Final = (
 )
 LOGGED: Final = (
     'when std provides `checked`, set `output = ToFile(path=log, mode="append")`'
-    " and compose `executed(argv, stdout=output, stderr=MERGED, stops=Stops.GROUP) >> checked`"
+    " and compose `argv >> executed(stdout=output, stderr=MERGED, stops=Stops.GROUP) >> checked`"
     " for CommandFailed on nonzero exit. Apply `.limited(seconds=seconds)` to the composed effect."
 )
 GROUP: Final = (
     "When your std pin supports POSIX process groups, return"
-    " `executed(argv, stops=Stops.GROUP).limited(seconds=seconds)` for a foreground"
+    " `(argv >> executed(stops=Stops.GROUP)).limited(seconds=seconds)` for a foreground"
     " command. A deadline yields `TimedOut`. Cancellation sends SIGKILL to the"
     " owned group and reaps the direct child. Descendants that leave the group"
     f" may survive. For a shared log, {LOGGED}"
@@ -323,7 +325,7 @@ def merged(
             pass
     if reference(output, bindings=bindings) == "subprocess.PIPE":
         return (
-            "Use `executed(argv, stdin=payload, stderr=MERGED) >> judge` for the supplied input."
+            "Use `argv >> executed(stdin=payload, stderr=MERGED) >> judge` for the supplied input."
             if "input" in options
             else "Use `stderr=MERGED` to collect both streams in stdout."
         )

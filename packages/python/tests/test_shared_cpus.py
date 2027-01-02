@@ -29,7 +29,7 @@ def held_slots(*, at_most, wait):
     return lock(_slot_folder())
 """
 PREAMBLE: Final = """\
-from std.command import executed as launch, executed, ToFile, MERGED, checked
+from std.command import Argv as Words, executed as launch, executed, ToFile, MERGED, checked
 from std.files import exclusive
 from os import process_cpu_count as capacity
 import multiprocessing as mp
@@ -39,7 +39,7 @@ import os
 MUTANTS: Final = """\
 def check(log):
     count = os.process_cpu_count() or 1
-    return launch(("cargo", "mutants", "--jobs", str(count)), stdout=ToFile(path=log, mode="append"), stderr=MERGED) >> checked
+    return Words.of("cargo", "mutants", "--jobs", str(count)) >> launch(stdout=ToFile(path=log, mode="append"), stderr=MERGED) >> checked
 """
 SLOTS: Final = """\
 def hold(parent):
@@ -67,7 +67,7 @@ def diagnostics(
             "std/__init__.py": "",
             "std/runtime.py": runtime,
             "std/_cores.py": cores,
-            "std/command.py": "def executed(argv, **options): ...\nclass ToFile: ...\nMERGED = sentinel()\nchecked = step(check)\n",
+            "std/command.py": "class Argv:\n    @staticmethod\n    def of(*words): ...\ndef executed(argv, **options): ...\nclass ToFile: ...\nMERGED = sentinel()\nchecked = step(check)\n",
             "std/files.py": "def exclusive(*, wait=False): ...\n",
         }),
     )
@@ -92,11 +92,11 @@ def diagnostics(
     "source",
     FrozenList((
         MUTANTS,
-        "size = mp.cpu_count()\nargs = ('uv', 'run', 'mutmut', 'run', '--max-children', str(size))\nexecuted(args)",
-        "launch(['cargo-mutants', '--jobs', str(capacity() or 1)], stdout=ToFile(path=log), stderr=MERGED) >> checked",
-        "launch(('cargo', 'build', '-j', str(os.cpu_count())))",
-        "launch(('pytest', '-n', str(capacity())))",
-        """launch(("cargo", "mutants", f"--jobs={capacity()}"))""",
+        "size = mp.cpu_count()\nargs = ('uv', 'run', 'mutmut', 'run', '--max-children', str(size))\nWords.of(*args) >> executed",
+        "Words.of('cargo-mutants', '--jobs', str(capacity() or 1)) >> launch(stdout=ToFile(path=log), stderr=MERGED) >> checked",
+        "Words.of('cargo', 'build', '-j', str(os.cpu_count())) >> launch",
+        "Words.of('pytest', '-n', str(capacity())) >> launch",
+        """Words.of("cargo", "mutants", f"--jobs={capacity()}") >> launch""",
         SLOTS,
         SLOTS.replace("str(number)", "f'slot-{number}.lock'"),
         "for cpu in range(capacity() or 1):\n    yield from parent / str(cpu) >> exclusive(wait=False)",
@@ -118,14 +118,14 @@ def test_tool_or_lock_consumes_the_machine_count(
         MUTANTS.replace("os.process_cpu_count() or 1", "granted"),
         MUTANTS.replace("os.process_cpu_count() or 1", "1"),
         MUTANTS.replace("log):", "log, os):"),
-        MUTANTS.replace("log):", "log, launch):"),
+        MUTANTS.replace("log):", "log, Words):"),
         MUTANTS.replace('"--jobs"', '"--timeout"'),
         MUTANTS.replace('"cargo"', '"echo"'),
         MUTANTS.replace('"mutants"', '"custom"'),
         MUTANTS.replace('"--jobs"', '"--", "--jobs"'),
         MUTANTS.replace("str(count)", "str(min(owned, count))"),
-        "launch(('echo', 'mutmut', 'run', '--max-children', str(capacity())))",
-        "launch(('cargo', 'test', '--jobs', '1', '--', str(capacity())))",
+        "Words.of('echo', 'mutmut', 'run', '--max-children', str(capacity())) >> launch",
+        "Words.of('cargo', 'test', '--jobs', '1', '--', str(capacity())) >> launch",
         "for idx in range(capacity()):\n    touch(folder / str(idx))",
         SLOTS.replace("capacity() or 1", "file_count"),
         SLOTS.replace("str(number)", "'index'"),

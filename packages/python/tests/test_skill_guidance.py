@@ -101,7 +101,8 @@ def test_the_python_skill_explains_foreground_commands(tmp_path: Path) -> None:
     assert "ToFile" in general
     assert "stderr=MERGED" in general
     assert (
-        "executed(argv, stops=Stops.GROUP).limited(seconds=seconds)" in general
+        "(argv >> executed(stops=Stops.GROUP)).limited(seconds=seconds)"
+        in general
     )
     assert "TimedOut" in general
 
@@ -163,7 +164,7 @@ def test_the_python_skill_composes_commands_and_decodes_checked_output(
 ) -> None:
     text = generated(tmp_path)
     assert "(`dependent-commands`)" in text
-    assert "command(resolve) >> arguments >> command > run" in text
+    assert "resolve >> command >> arguments >> command > run" in text
     assert "(`utf8-json`)" in text
     assert "decode(Utf8) >> decode(Json(Schema))" in text
     assert "raw stderr" in text

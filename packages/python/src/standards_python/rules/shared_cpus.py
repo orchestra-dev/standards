@@ -13,6 +13,7 @@ from ast import (
     Name,
     Or,
     RShift,
+    Starred,
     With,
     walk,
 )
@@ -111,8 +112,23 @@ def inline(
             return False
 
 
-def budget(node: expr, *, values: LocalValues) -> expr | None:
-    args = values.sequence(node)
+def words(call: Call, *, values: LocalValues) -> OrderedSequence[expr]:
+    match values.target(call.func), call.args:
+        case "std.command.Argv.of", [Starred(value=argv)]:
+            return values.sequence(argv)
+        case "std.command.Argv.of", items:
+            return FrozenList(items)
+        case target, [argv, *_] if target in COMMANDS:
+            return values.sequence(argv)
+        case _:
+            return FrozenList()
+
+
+def budget(
+    args: OrderedSequence[expr],
+    *,
+    values: LocalValues,
+) -> expr | None:
     if not (options := flags(args)):
         return None
     for previous, current in pairwise(args):
@@ -255,9 +271,9 @@ def findings(tree: Module, *, values: LocalValues) -> Iterator[Finding]:
     inherited = FrozenOrderedSet(transferred(tree, values=values))
     for node in walk(tree):
         match node:
-            case Call(func=callee, args=[argv, *_]) if values.target(
-                callee
-            ) in COMMANDS and (count := budget(argv, values=values)):
+            case Call() if count := budget(
+                words(node, values=values), values=values
+            ):
                 yield guided_finding(
                     count,
                     rule=SHARED_CPU_RESERVATION,
