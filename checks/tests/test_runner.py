@@ -1466,7 +1466,7 @@ def test_an_unused_exception_fails_one_file_of_a_rule_scan(work: Path) -> None:
         rule="first", path=PurePosixPath("b/lib.py"), line=1, message="wrong"
     )
 
-    @defer
+    @blocking.step
     def scan(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert FrozenList.of(selected) == ("a/lib.py", "app.py", "b/lib.py")
         return Verdict(status=Failed(), findings=FrozenList(unused, wrong))
