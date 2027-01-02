@@ -5,8 +5,6 @@ tools = ["UV", "PYTHON", "ACTIONLINT", "SHELLCHECK"]
 reads = [
     "checks/pyproject.toml",
     "checks/src",
-    "packages/cli/pyproject.toml",
-    "packages/cli/src",
     "checks/tests/test_workflow_fixtures.py",
     "packages/python/pyproject.toml",
     "packages/python/src",

@@ -14,8 +14,6 @@ tools = [
 reads = [
     "checks/pyproject.toml",
     "checks/src",
-    "packages/cli/pyproject.toml",
-    "packages/cli/src",
     "packages/python/pyproject.toml",
     "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis_runner.py",
     "packages/rust/pyproject.toml",

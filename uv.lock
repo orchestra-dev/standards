@@ -5,16 +5,12 @@ requires-python = ">=3.15"
 [manifest]
 members = [
     "checks",
-    "standards-cli",
     "standards-python",
     "standards-rust",
     "standards-testkit",
     "standards-typescript",
 ]
-overrides = [
-    { name = "standards-cli", editable = "packages/cli" },
-    { name = "std", extras = ["protobuf", "shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b85e150a2dc1272817535d754a14ee0e53898c5a" },
-]
+overrides = [{ name = "std", extras = ["protobuf", "shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b85e150a2dc1272817535d754a14ee0e53898c5a" }]
 
 [[package]]
 name = "actionlint-py"
@@ -752,28 +748,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e8/c4/ba2f8066cceb6f23394729afe52f3bf7adec04bf9ed2c820b39e19299111/sortedcontainers-2.4.0.tar.gz", hash = "sha256:25caa5a06cc30b6b83d11423433f65d1f9d76c4c6a0c90e3379eaa43b9bfdb88", size = 30594, upload-time = "2021-05-16T22:03:42.897Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/32/46/9cb0e58b2deb7f82b84065f37f3bffeb12413f947f9388e4cac22c4621ce/sortedcontainers-2.4.0-py2.py3-none-any.whl", hash = "sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0", size = 29575, upload-time = "2021-05-16T22:03:41.177Z" },
-]
-
-[[package]]
-name = "standards-cli"
-version = "0.1.0"
-source = { editable = "packages/cli" }
-dependencies = [
-    { name = "std", extra = ["protobuf", "shell", "yaml"] },
-]
-
-[package.metadata]
-requires-dist = [{ name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=b85e150a2dc1272817535d754a14ee0e53898c5a" }]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "basedpyright" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "mutmut", marker = "sys_platform != 'win32'" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "vulture" },
 ]
 
 [[package]]

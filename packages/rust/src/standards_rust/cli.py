@@ -1,9 +1,9 @@
 from pathlib import Path
-from typing import assert_never, final
+from typing import Final, assert_never, final
 
 from checks.base.values import Failed, Reason, Verdict
 from checks.runtime.installed_tools import read_pins, standards
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import Scope, Steps, do
 from std.files import STDOUT
 from std.program import ARGV, Option, Positional, Usage, about, parsed, program
@@ -14,6 +14,7 @@ from std.schema import Malformed, Whole
 from std.stream import step
 from std.telemetry import printed
 lazy from checks.base.pins import Pins
+lazy from std.collections import OrderedSequence
 
 from standards_rust.languages import modules
 from standards_rust.languages.inventory import inspected, prepared
@@ -23,6 +24,10 @@ from standards_rust.languages.resolved import (
     filesystem_error,
 )
 from standards_rust.rules.resolved import RULES
+
+EXIT_CODES: Final = FrozenOrderedDict(
+    (Malformed, 2), (OSError, 2), (ValueError, 2)
+)
 
 
 @final
@@ -74,7 +79,9 @@ def reported(
 
 
 @step
-def known_rules(given: FrozenList[str]) -> Result[FrozenOrderedSet[str], Usage]:
+def known_rules(
+    given: OrderedSequence[str],
+) -> Result[FrozenOrderedSet[str], Usage]:
     selected = FrozenOrderedSet.of(given)
     if extra := selected - RULES:
         choices = ", ".join(sorted(RULES))
@@ -130,5 +137,5 @@ def performed(
 
 def main() -> int:
     return ARGV >> parsed(Inventory | Modules) >> performed > program(
-        codes={Malformed: 2, OSError: 2, ValueError: 2}, core_limit=1
+        codes=EXIT_CODES, core_limit=1
     )
