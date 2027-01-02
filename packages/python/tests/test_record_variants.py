@@ -4,15 +4,16 @@ lazy from pathlib import Path
 
 import pytest
 from checks.base.catalog import supported_kind
+from standards_testkit.helpers import ok
+from standards_testkit.shells import context
+from std.collections import FrozenList
+lazy from checks.base.values import Finding
+
 from standards_python.languages.python import symbol_rules_judged
 from standards_python.rules.catalog import (
     IDENTICAL_RECORD_BRANCHES,
     PYTHON_RULES,
 )
-from standards_testkit.helpers import ok
-from standards_testkit.shells import context
-from std.collections import FrozenList
-lazy from checks.base.values import Finding
 
 RECORDS: Final = """\
 from typing import final

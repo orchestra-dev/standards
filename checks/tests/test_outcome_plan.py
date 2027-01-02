@@ -4,20 +4,6 @@ from typing import Final
 
 import pygit2
 import pytest
-from checks.base.git_index import hidden_from_status
-from checks.base.values import Passed, Reason, Skipped, Verdict
-from checks.cli import commanded
-from checks.plan.declaration import (
-    Check,
-    CheckWork,
-    Command,
-    Context,
-    Launches,
-    Whole,
-)
-from checks.plan.host import Shell
-from checks.plan.stream import CheckLine
-from checks.plan.units import PerFile, Units
 from librarian.shell.outcome_plan import (
     OutcomePlan,
     Revision,
@@ -34,8 +20,23 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import settled
 from std.record import amend, to
 from std.result import Ok
-lazy from checks.plan.package import Loader
 lazy from std.collections import OrderedMapping, OrderedSequence
+
+from checks.base.git_index import hidden_from_status
+from checks.base.values import Passed, Reason, Skipped, Verdict
+from checks.cli import commanded
+from checks.plan.declaration import (
+    Check,
+    CheckWork,
+    Command,
+    Context,
+    Launches,
+    Whole,
+)
+from checks.plan.host import Shell
+from checks.plan.stream import CheckLine
+from checks.plan.units import PerFile, Units
+lazy from checks.plan.package import Loader
 
 TRIM: Final = Check(
     name="trim",

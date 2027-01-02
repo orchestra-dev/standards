@@ -14,22 +14,6 @@ from checks.runtime.adapters import completed
 from checks.runtime.fixing import fixed
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.schemas import decode_definition
-from standards_python.languages import python
-from standards_python.rules.catalog import (
-    ACQUIRE_IN_WITH,
-    COLLECTION_PIPELINE,
-    COMPOSE_FORWARDED_STEPS,
-    DEPENDENT_COMMANDS,
-    DIRECT_IO,
-    ENUM_MEMBER_SET,
-    HOST_FILESYSTEM_PATH,
-    IGNORED_COMPREHENSION,
-    NESTED_CALLS,
-    NESTED_EFFECT_RUN,
-    RETRY_WITH_SCHEDULE,
-    SPECIALISE_THE_CALL,
-    UTF8_JSON,
-)
 from standards_testkit import shells
 from standards_testkit.helpers import STANDARDS, ok
 from standards_testkit.verdicts import ran
@@ -46,6 +30,22 @@ lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Check, Context
 lazy from std.collections import OrderedMapping, OrderedSet
 
+from standards_python.languages import python
+from standards_python.rules.catalog import (
+    ACQUIRE_IN_WITH,
+    COLLECTION_PIPELINE,
+    COMPOSE_FORWARDED_STEPS,
+    DEPENDENT_COMMANDS,
+    DIRECT_IO,
+    ENUM_MEMBER_SET,
+    HOST_FILESYSTEM_PATH,
+    IGNORED_COMPREHENSION,
+    NESTED_CALLS,
+    NESTED_EFFECT_RUN,
+    RETRY_WITH_SCHEDULE,
+    SPECIALISE_THE_CALL,
+    UTF8_JSON,
+)
 from tests.cases import CASES
 from tests.remedies import (
     ABSENCE_PIPELINE,

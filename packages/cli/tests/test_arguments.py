@@ -3,10 +3,11 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import pytest
-from standards_cli.arguments import build
-from standards_cli.schema import Flag, Help, Positional
 from std.collections import FrozenList
 from std.record import field, record
+
+from standards_cli.arguments import build
+from standards_cli.schema import Flag, Help, Positional
 
 
 class Output(Enum):

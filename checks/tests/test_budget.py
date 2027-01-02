@@ -1,12 +1,13 @@
 from signal import ITIMER_REAL, SIGALRM, getitimer, getsignal, raise_signal
 
 import pytest
-from checks.plan.budget import CheckTimeoutError
-from checks.runtime.budget import bounded
 from psutil import AccessDenied, NoSuchProcess
 from standards_testkit.fakes import Spy
 from std.collections import FrozenList
 from std.record import stateful
+
+from checks.plan.budget import CheckTimeoutError
+from checks.runtime.budget import bounded
 
 
 @stateful

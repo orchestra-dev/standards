@@ -41,6 +41,23 @@ from checks.runtime.units import (
     shipped_version,
 )
 from librarian.shell.interfaces.library import Keys
+from standards_testkit import verdicts
+from standards_testkit.helpers import PINS, STANDARDS, entry, ok
+from standards_testkit.shells import CALLS, calls, context, faked, log
+from standards_testkit.worktrees import repository, track, tracked, write
+from std import runtime
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, field, record, stateful, to
+from std.result import Err, value
+lazy from checks.base.pins import PinName
+lazy from checks.plan.declaration import Check
+
 from standards_rust.languages.rust import (
     CORE_TARGET,
     LANGUAGE,
@@ -59,22 +76,6 @@ from standards_rust.rules.verdicts import (
     UNDESCRIBED,
     libraries_of,
 )
-from standards_testkit import verdicts
-from standards_testkit.helpers import PINS, STANDARDS, entry, ok
-from standards_testkit.shells import CALLS, calls, context, faked, log
-from standards_testkit.worktrees import repository, track, tracked, write
-from std import runtime
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import amend, field, record, stateful, to
-from std.result import Err, value
-lazy from checks.base.pins import PinName
-lazy from checks.plan.declaration import Check
 
 
 def uninstalled(program: str, install: str) -> Verdict:

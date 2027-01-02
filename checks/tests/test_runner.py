@@ -9,44 +9,6 @@ lazy from collections.abc import Generator, Iterator
 import pygit2
 import pytest
 import std.files
-from checks.base.modules import module_name
-from checks.base.sides import Files
-from checks.base.values import (
-    Failed,
-    Finding,
-    Flaky,
-    Passed,
-    Reason,
-    Skipped,
-    Verdict,
-)
-from checks.plan.declaration import (
-    Check,
-    Checker,
-    Command,
-    Definition,
-    Finished,
-    Invocation,
-    Launches,
-    PerDefinition,
-    ProgramLookup,
-    Tools,
-    Whole,
-)
-from checks.plan.package import Package, Run
-from checks.plan.results import Logged
-from checks.plan.selection import Selection
-from checks.plan.stream import CheckLine, Indexing, RunResult
-from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
-from checks.runtime import runner
-from checks.runtime.runner import (
-    Host,
-    Session,
-    defer,
-    run,
-    unkept,
-    unverifiable,
-)
 from librarian.core.hermetic import (
     EnvironmentFailed,
     Scratch,
@@ -90,10 +52,45 @@ from std.files import temp_directory
 from std.record import amend, record, to
 from std.result import Ok, Result, raised, value
 from std.schema import Malformed
-lazy from checks.plan.declaration import Context
-lazy from checks.plan.selection import Mode
-lazy from checks.plan.tools import Tool
 
+from checks.base.modules import module_name
+from checks.base.sides import Files
+from checks.base.values import (
+    Failed,
+    Finding,
+    Flaky,
+    Passed,
+    Reason,
+    Skipped,
+    Verdict,
+)
+from checks.plan.declaration import (
+    Check,
+    Checker,
+    Command,
+    Definition,
+    Finished,
+    Invocation,
+    Launches,
+    PerDefinition,
+    ProgramLookup,
+    Tools,
+    Whole,
+)
+from checks.plan.package import Package, Run
+from checks.plan.results import Logged
+from checks.plan.selection import Selection
+from checks.plan.stream import CheckLine, Indexing, RunResult
+from checks.plan.units import Matching, PerFile, PerMutant, PerRule, Units
+from checks.runtime import runner
+from checks.runtime.runner import (
+    Host,
+    Session,
+    defer,
+    run,
+    unkept,
+    unverifiable,
+)
 from tests.runner_data import (
     FAIL,
     LIB,
@@ -103,6 +100,9 @@ from tests.runner_data import (
     reported_sync,
     unstaged,
 )
+lazy from checks.plan.declaration import Context
+lazy from checks.plan.selection import Mode
+lazy from checks.plan.tools import Tool
 
 EDIT: Final = Command(argv=FrozenList("edit", "app.py"))
 

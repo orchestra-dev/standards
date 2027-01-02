@@ -23,7 +23,9 @@ def test_every_part_must_supply_a_pass_at_the_queue_commit(
     repo = pygit2.init_repository(tmp_path)
     commit = Commit("a" * 40)
     key = Key("c" * 64)
-    plan = OutcomePlan(commit=Revision(commit), keys=FrozenList(UnitAddress(key)))
+    plan = OutcomePlan(
+        commit=Revision(commit), keys=FrozenList(UnitAddress(key))
+    )
     missing = tmp_path / "part.json"
     with pytest.raises(FileNotFoundError):
         _ = queue_evidence.part_keys((missing,), commit=commit)

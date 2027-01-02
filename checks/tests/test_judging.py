@@ -1,10 +1,5 @@
 from pathlib import Path, PurePosixPath
 
-from checks.base.values import Failed, Outcome, Reason, Verdict
-from checks.languages.judging import accepted, readable_texts
-from checks.plan.declaration import (
-    Context,
-)
 from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, ok
 from standards_testkit.shells import log
 from std import runtime
@@ -14,6 +9,12 @@ from std.collections import (
 )
 from std.result import Err, Ok
 from std.schema import Malformed
+
+from checks.base.values import Failed, Outcome, Reason, Verdict
+from checks.languages.judging import accepted, readable_texts
+from checks.plan.declaration import (
+    Context,
+)
 
 
 def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:

@@ -1,9 +1,10 @@
 from pathlib import Path
 
-from checks.base.values import Failed, Reason, Verdict
-from checks.languages.tools import report_text
 from std import runtime
 from std.result import Err, Ok
+
+from checks.base.values import Failed, Reason, Verdict
+from checks.languages.tools import report_text
 
 
 def test_a_report_keeps_text_around_invalid_bytes(tmp_path: Path) -> None:

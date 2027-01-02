@@ -4,15 +4,16 @@ from typing import Final
 lazy from typing import Literal
 
 import pytest
-from checks.plan.package import Run
-from checks.plan.selection import Selection
-from checks.plan.stream import CheckLine
-from checks.runtime.runner import run
 from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, record, to
 lazy from std.collections import OrderedMapping
+
+from checks.plan.package import Run
+from checks.plan.selection import Selection
+from checks.plan.stream import CheckLine
+from checks.runtime.runner import run
 
 NATIVE: Final = FakeLanguage(declared=FrozenList(check("lint"), check("test")))
 
