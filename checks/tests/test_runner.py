@@ -600,28 +600,33 @@ def launching(context: Context) -> Steps[Verdict, Never, Scope]:
 def test_a_check_with_pinned_tools_launches_them_in_a_fixed_environment(
     work: Path,
 ) -> None:
-    checks = (
-        Check(
-            name="pinned",
+    def environment_of(
+        name: str,
+        *,
+        launches: Launches,
+    ) -> OrderedMapping[str, str]:
+        check = Check(
+            name=name,
             run=Whole(run=launching),
             checkers=FrozenList(),
-            launches=Launches.PINNED,
-        ),
-        Check(name="open", run=Whole(run=launching), checkers=FrozenList()),
-    )
-    fake = FakeLanguage(declared=FrozenList.of(checks))
-    begun = started(
-        work,
-        fake=fake,
-        environment=FrozenOrderedDict.of({"AMBIENT": "x"}),
-    )
-    tools, seen = watched(work)
-    assert run(amend(begun, to(Run, tools=tools)), host=host(work)) == 0
-    [pinned, opened] = seen.seen()
-    assert "AMBIENT" not in pinned.env
-    assert pinned.env.get("OWN") == "1"
-    assert pinned.env.get("PATH") == "/usr/bin"
-    assert opened.env.get("AMBIENT") == "x"
+            launches=launches,
+        )
+        begun = started(
+            work,
+            fake=FakeLanguage(declared=FrozenList(check)),
+            environment=FrozenOrderedDict.of({"AMBIENT": "x"}),
+        )
+        tools, seen = watched(work)
+        assert run(amend(begun, to(Run, tools=tools)), host=host(work)) == 0
+        [launched] = seen.seen()
+        return launched.env
+
+    pinned = environment_of("pinned", launches=Launches.PINNED)
+    assert "AMBIENT" not in pinned
+    assert pinned.get("OWN") == "1"
+    assert pinned.get("PATH") == "/usr/bin"
+    opened = environment_of("open", launches=Launches.ANY)
+    assert opened.get("AMBIENT") == "x"
 
 
 def test_a_check_declared_to_launch_nothing_fails_when_it_launches(

@@ -93,8 +93,7 @@ def logs_in(root: RunRoot | None, *, name: str) -> Path:
 
 
 @contextmanager
-def scratch(root: RunRoot | None, *, prefix: str) -> Generator[Path]:
-    base = root.temp if root is not None else None
+def scratch(base: Path | None, *, prefix: str) -> Generator[Path]:
     folder = retained_logs(base=base, prefix=prefix)
     try:
         yield folder

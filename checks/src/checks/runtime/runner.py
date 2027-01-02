@@ -4,6 +4,7 @@ from functools import partial, reduce
 from itertools import chain
 from os import pathsep
 from pathlib import Path, PurePosixPath
+from time import time_ns
 from typing import Final, Never, Protocol, assert_never
 lazy from collections.abc import (
     Callable,
@@ -42,8 +43,11 @@ from librarian.core.packages import DuplicatePackage
 from librarian.core.receipts import Coverage, Step
 from librarian.core.tree import InvalidPath
 from librarian.core.verification import ScopeName
+from librarian.shell.execution import Output, Workers
 from librarian.shell.interfaces.verification import Checks, Driver, Reply
 from librarian.shell.results import private_outcomes
+from std import runtime
+from std.codec import Json, encode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -56,10 +60,11 @@ from std.collections import (
 from std.consumers import duplicated
 from std.effect import Effect, Steps, do
 from std.record import amend, field, record, stateful, to
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result, catching, raised
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.tree import RepoPath
+lazy from librarian.shell.execution import Task
 lazy from librarian.shell.interfaces.library import Keys
 lazy from librarian.shell.pytest_audit import PytestRun
 
@@ -160,6 +165,7 @@ from checks.runtime.measurements import Spent
 from checks.runtime.mutation import plan_mutations
 from checks.runtime.standards_source import installed_identity
 from checks.runtime.stream import emit
+from checks.runtime.temp import scratch
 from checks.runtime.units import (
     Batch,
     Checking,
@@ -282,6 +288,18 @@ class Remote:
     tell: Write
 
 
+@record
+class FinishedRun:
+    verdict: Verdict
+    logged: Logged | None = None
+
+
+@record
+class Early:
+    ran: FinishedRun
+    interval: measurements.Interval
+
+
 @stateful
 class State:
     project: Project
@@ -296,16 +314,11 @@ class State:
     coverage: Coverage | None = None
     indexing: Indexing = field(default_factory=Indexing)
     spent: measurements.Spent = measurements.Spent()
+    early: FrozenOrderedDict[str, Early] = FrozenOrderedDict()
 
     @property
     def plan(self) -> verification.Plan | None:
         return self.program.plan if self.program is not None else None
-
-
-@record
-class FinishedRun:
-    verdict: Verdict
-    logged: Logged | None = None
 
 
 @stateful
@@ -1336,9 +1349,17 @@ def batch_checked(
     )
     chosen = chosen_of(check, state=state, scopes=scopes)
     shipment = test_shipment(batching.checking, library=state.library)
-    ran = measured(
-        partial(executed, attempt=attempt, check=check, chosen=chosen)
-    )
+    name = declared_name(state.project.language, check=check)
+    match state.early.get(name):
+        case None:
+            ran = measured(
+                partial(executed, attempt=attempt, check=check, chosen=chosen)
+            )
+        case early:
+            ran = early.ran
+            measurements.timed_check(
+                early.interval if ran.logged is not None else None
+            )
     reached = Reached(
         name=check.name,
         checking=batching.checking,
@@ -1348,6 +1369,118 @@ def batch_checked(
         audit=attempt.audit if not ran.verdict.unrun else None,
     )
     return concluded(session, state=state, reached=reached, ran=ran)
+
+
+SHARED_WORK: Final = 2
+
+
+def separable(check: Declaration) -> bool:
+    match check:
+        case Check(run=Verdict() | PerDefinition()):
+            return False
+        case Check():
+            return (
+                check.options.jobs is JobAllocation.SINGLE
+                and check.options.workspace is not Workspace.TRACKED_TREE
+                and not isinstance(
+                    check.units.grain, PerCase | PerTest | PerMutant
+                )
+            )
+        case _:
+            return False
+
+
+def started_early(
+    _: object,
+    _output: Output,
+    /,
+    *,
+    selection: execution.Selection[Declaration],
+    path: Path,
+    state: State,
+    session: Session,
+) -> int:
+    match selection.check:
+        case Check() as check:
+            pass
+        case _:
+            return 2
+    scopes = FrozenList.of(Scoped(keyed=item) for item in selection.pending)
+    checking = checking_of(
+        check, session=session, language=state.project.language
+    )
+    attempt = batch_context(
+        state,
+        scopes=scopes,
+        session=session,
+        batching=Batching(check=check, checking=checking, jobs=1),
+    )
+    chosen = chosen_of(check, state=state, scopes=scopes)
+    opened = time_ns()
+    ran = executed(attempt=attempt, check=check, chosen=chosen)
+    interval = measurements.Interval(started_ns=opened, ended_ns=time_ns())
+    early = Early(ran=ran, interval=interval)
+    stored = early >> encode(Json(Early)) >> std.files.File(path)
+    _ = raised(stored > runtime.run(core_limit=1))
+    return 0
+
+
+def early_at(path: Path) -> Early:
+    stored = receipts.read(path)
+    return raised(Json(Early).parse(stored))
+
+
+def side_by_side(
+    state: State,
+    pending: OrderedSequence[execution.Selection[Declaration]],
+    /,
+    *,
+    session: Session,
+) -> State:
+    separate = FrozenList.of(each for each in pending if separable(each.check))
+    if state.errors or len(separate) < SHARED_WORK:
+        return state
+    opened = session.host.clock()
+    with (
+        workers(session.run.environment).expand() as jobs,
+        scratch(session.run.logs, prefix="early-") as folder,
+    ):
+        if jobs == 1:
+            return state
+        paths = FrozenOrderedDict.of_pairs(
+            (each.name, folder / f"{number}.json")
+            for number, each in enumerate(separate)
+        )
+        tasks: FrozenOrderedDict[str, Task[None]] = FrozenOrderedDict.of_pairs(
+            (
+                each.name,
+                partial(
+                    started_early,
+                    selection=each,
+                    path=path,
+                    state=state,
+                    session=session,
+                ),
+            )
+            for each in separate
+            if (path := paths.get(each.name)) is not None
+        )
+        statuses = Workers(folder=folder / "slots", size=jobs).run(
+            tasks,
+            stages=FrozenList(None),
+            output=Output(write=session.host.write, tell=session.host.tell),
+        )
+        early = FrozenOrderedDict.of_pairs(
+            (name, early_at(path))
+            for name, path in paths.items()
+            if statuses.get(name) == 0
+        )
+    seconds = session.host.clock() - opened
+    spent = amend(
+        state.spent,
+        to(Spent, checks_seconds=state.spent.checks_seconds + seconds),
+    )
+    return amend(state, to(State, early=early, spent=spent))
 
 
 def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
@@ -1533,6 +1666,7 @@ def executed_checks(session: Session, *, state: State) -> State:
             present=partial(presented, session=session, library=library),
             execute=partial(executed_selection, session=session),
             recheck=partial(timed_recheck, session=session),
+            prepare=partial(side_by_side, session=session),
         ),
         store=store,
     )

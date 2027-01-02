@@ -166,6 +166,11 @@ def ended_check(started_ns: int) -> None:
     _ = _active.set(amend(trace, to(Trace, check=interval)))
 
 
+def timed_check(interval: Interval | None) -> None:
+    if trace := _active.get():
+        _ = _active.set(amend(trace, to(Trace, check=interval)))
+
+
 def spent(
     spending: Spent,
     *,
