@@ -86,6 +86,7 @@ FROZEN_GENERICS: Final = FrozenOrderedSet((
     "std.collections.FrozenList",
     "std.collections.FrozenOrderedSet",
     "std.collections.FrozenOrderedDict",
+    "std.collections.Relation",
     "std.result.Ok",
     "std.result.Err",
     "std.result.Result",

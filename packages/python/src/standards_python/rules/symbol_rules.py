@@ -8,14 +8,14 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from checks.base.imports import parsed_module
-from librarian.core.grouping import group
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import amend, record, to
+from std.consumers import related
+from std.record import record, replace
 from std.result import Ok
 lazy from checks.base.values import Outcome
 lazy from librarian.core.python_bindings import SymbolFact
@@ -246,14 +246,9 @@ def file_findings(
     items = FrozenList(python_items(path, text=source.text))
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
-        yield amend(
+        yield replace(
             judged,
-            to(
-                Finding,
-                item=ast_grep.item_at_position(
-                    path, start=position, items=items
-                ),
-            ),
+            item=ast_grep.item_at_position(path, start=position, items=items),
         )
 
 
@@ -292,10 +287,11 @@ def run(
     )
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
 
-    boundaries = group(
+    boundaries = (
         suite_boundaries.shell_violations(
             sources, shell=policy.shell, suites=policy.suites
         )
+        ^ related()
     )
 
     def findings_at(path: PurePosixPath) -> FrozenList[Finding]:

@@ -23,7 +23,7 @@ from queue import Queue
 from types import SimpleNamespace
 from typing import Annotated, Any, Callable, ClassVar, Literal, Optional
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, Relation
 from std.record import error, record as row
 from std.result import Ok, Err, Result
 
@@ -114,6 +114,7 @@ class Entry[T]:
     other: Annotated[tuple[int, ...], "units"]
     note: Literal["ready"]
     nested: "Values[Result[T, Failure]] | FrozenOrderedDict[str, Pair] | Err[str, Never]"
+    related: Relation[str, Pair]
     ignored: "Metadata[object]"
     legacy: Legacy
     count: Count

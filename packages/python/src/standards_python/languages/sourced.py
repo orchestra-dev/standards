@@ -10,10 +10,10 @@ from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
 from checks.languages.judging import (
     exceptions_at,
-    judged,
     readable,
     readable_texts,
     told,
+    verdict_logged,
 )
 from librarian.core.python_bindings import MissingModule
 from librarian.core.symbol_kinds import SymbolKinds
@@ -89,6 +89,9 @@ def pyproject_loaded(root: Path) -> Result[Pyproject, Malformed]:
             return std.result.Err(failure.error)
 
 
+pyproject_read: Final = blocking.step(pyproject_loaded)
+
+
 def project_role(
     context: Context,
     *,
@@ -118,6 +121,9 @@ def declared_exceptions(context: Context) -> Steps[Exceptions, Malformed]:
     role = yield from project_role(context, part=declared)
     exceptions = yield from exceptions_at(context.project)
     return amend(exceptions, to(Exceptions, skipped=skipped_rules(role)))
+
+
+exceptions_declared: Final = blocking.step(declared_exceptions)
 
 
 @do
@@ -249,7 +255,7 @@ def checked(
             outcome: Result[Outcome, Malformed] = Err(error)
         case found:
             outcome = Ok(found)
-    verdict = yield from blocking.call(
-        partial(judged, context, check=check, result=outcome)
+    verdict = yield from (
+        context >> verdict_logged(check=check, result=outcome)
     )
     return verdict

@@ -6,8 +6,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    tally,
 )
+from std.consumers import tallied
 from std.record import record, stateful
 lazy from std.collections import OrderedMapping
 
@@ -30,8 +30,8 @@ class Tally:
         )
 
 
-def tallied(fates: Iterable[Fate]) -> Tally:
-    counts = tally(fates)
+def fate_tally(fates: Iterable[Fate]) -> Tally:
+    counts = fates ^ tallied()
     return Tally(
         killed=counts.get("killed", 0),
         survived=counts.get("survived", 0),

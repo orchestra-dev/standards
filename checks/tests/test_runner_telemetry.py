@@ -242,3 +242,28 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     assert attributes(child).get("units") == "2"
     assert attributes(child).get("scope_seconds") == '{"lib.py::f":3}'
     assert attributes(child).get("outcome") == "passed"
+
+
+def test_the_run_span_records_phase_seconds_and_unit_counts(
+    work: Path,
+) -> None:
+    environment = FrozenOrderedDict.of({"HOME": str(work / "home")})
+    checks = (check("lint"),)
+    first = run_fake(work, fake=checks, environment=environment)
+    second = run_fake(work, fake=checks, environment=environment)
+    assert (first.status, second.status) == (0, 0)
+    (_, executed, recalled) = telemetry_lines(work / "home")
+    ran, reused = attributes(executed), attributes(recalled)
+    assert (ran.get("units_run"), ran.get("units_reused")) == ("1", "0")
+    assert (reused.get("units_run"), reused.get("units_reused")) == ("0", "1")
+    phases = (
+        "prepare_seconds",
+        "plan_seconds",
+        "checks_seconds",
+        "refresh_seconds",
+        "recheck_seconds",
+        "settle_seconds",
+    )
+    for found in (ran, reused):
+        assert all(float(found.get(name, "-1")) >= 0 for name in phases)
+    assert float(reused.get("checks_seconds", "-1")) <= 0

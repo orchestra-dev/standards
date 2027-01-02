@@ -89,6 +89,19 @@ def elapsed(
         _ = streamed((reading,)) ^ output > run(core_limit=1)
 
 
+def phase(shell: Shell, *, mode: Mode, name: str, seconds: float) -> None:
+    repo, _ = location(shell.folder, repo=repository(shell.folder))
+    attributes = FrozenOrderedDict.of({
+        "repo": repo,
+        "mode": mode,
+        "phase": name,
+    })
+    reading = gauge("checks.phase", seconds, attributes=attributes)
+    output = write_metrics("standards", root=root_of(shell))
+    with suppress(OSError, NestedRunError):
+        _ = streamed((reading,)) ^ output > run(core_limit=1)
+
+
 def write(
     started: Run,
     *,
@@ -115,6 +128,17 @@ class Interval:
 
 
 @final
+@record
+class Spent:
+    prepare_seconds: float = 0
+    plan_seconds: float = 0
+    checks_seconds: float = 0
+    recheck_seconds: float = 0
+    units_run: int = 0
+    units_reused: int = 0
+
+
+@final
 @stateful
 class Trace:
     trace_id: str
@@ -123,6 +147,7 @@ class Trace:
     spans: FrozenList[Span] = field(default_factory=FrozenList)
     check: Interval | None = None
     outcome: RunStatus = "error"
+    phases: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict()
 
 
 _active: Final[ContextVar[Trace | None]] = ContextVar(
@@ -142,6 +167,33 @@ def ended_check(started_ns: int) -> None:
         return
     interval = Interval(started_ns=started_ns, ended_ns=time_ns())
     _ = _active.set(amend(trace, to(Trace, check=interval)))
+
+
+def spent(
+    spending: Spent,
+    *,
+    execute_seconds: float,
+    refresh_seconds: float | None,
+) -> None:
+    if not (trace := _active.get()):
+        return
+    refresh = refresh_seconds or 0
+    known = spending.checks_seconds + spending.recheck_seconds + refresh
+    seconds = FrozenOrderedDict.of({
+        "prepare_seconds": spending.prepare_seconds,
+        "plan_seconds": spending.plan_seconds,
+        "checks_seconds": spending.checks_seconds,
+        "refresh_seconds": refresh,
+        "recheck_seconds": spending.recheck_seconds,
+        "settle_seconds": max(execute_seconds - known, 0),
+    })
+    phases: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict(
+        (name, round(value, 3)) for name, value in seconds.items()
+    ) | FrozenOrderedDict.of({
+        "units_run": spending.units_run,
+        "units_reused": spending.units_reused,
+    })
+    _ = _active.set(replace(trace, phases=phases))
 
 
 def attribute_value(values: OrderedSequence[str | None]) -> str:
@@ -297,6 +349,7 @@ def publish(run: Run, *, trace: Trace, started: int) -> None:
         attributes=FrozenOrderedDict.of({
             **trace.tags,
             "outcome": trace.outcome,
+            **trace.phases,
         }),
     )
     flush(root_of(run), spans=trace.spans + FrozenList((parent,)))

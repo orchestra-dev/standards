@@ -18,12 +18,13 @@ from standards_testkit import shells
 from standards_testkit.helpers import STANDARDS, ok
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import held, tracked, tracked_project, write
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    duplicates,
 )
+from std.consumers import duplicated
 from std.record import record
 lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Check, Context
@@ -206,8 +207,10 @@ def passing_examples() -> OrderedMapping[str, Example]:
             ),
         ),
     ))
-    assert not duplicates((path for path, _ in examples), at_most=1)
-    assert not duplicates((example.rule for _, example in examples), at_most=1)
+    assert not ((path for path, _ in examples) ^ duplicated(at_most=1))
+    assert not (
+        (example.rule for _, example in examples) ^ duplicated(at_most=1)
+    )
     return FrozenOrderedDict(examples)
 
 
@@ -245,7 +248,7 @@ def assert_typed(
     )
     status = completed(checking)
     assert isinstance(status, int), status
-    findings = ok(python.type_report(given))
+    findings = ok(python.type_report(given) > runtime.run)
     assert not findings, "\n".join(
         conflict(found, producers=producers) for found in findings
     )

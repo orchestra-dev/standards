@@ -5,7 +5,7 @@ lazy from collections.abc import Iterable
 
 import std.files
 from std import blocking
-from std.codec import Json, Utf8
+from std.codec import Json, Tags, Utf8
 from std.collections import FrozenList
 from std.effect import Steps, do, effect
 from std.record import record
@@ -142,7 +142,7 @@ def deliver(
         title=brief.title,
         blocks=FrozenList((Block(prose=Prose(text=brief.text)),)),
     )
-    encoded = yield from Json(Canvas, preserve_type=False).render(data)
+    encoded = yield from Json(Canvas, tags=Tags.OMITTED).render(data)
     yield from placed(output, content=brief.markdown.encode())
     _ = yield from home(
         shell,

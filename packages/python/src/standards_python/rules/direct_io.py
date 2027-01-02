@@ -378,9 +378,9 @@ def resolved(node: expr, *, bindings: Bindings) -> str:
 
 METADATA: Final = (
     "return a lazy std.files operation. With pipeline support, use"
-    " `path >> file_stat(follow_symlinks=True)` for stat or `path >> file_size`"
-    " for its size alone. For lstat, use `path >> file_stat(follow_symlinks=False)`."
-    " On earlier pins call `file_stat(path, follow_symlinks=...)`."
+    " `path >> file_stat` for stat or `path >> file_size` for its size alone."
+    " For lstat, use `path >> link_stat`. On earlier pins call"
+    " `file_stat(follow_symlinks=...)`."
     " Preserve the link policy, the original OSError and handling of missing"
     " files. Read multiple fields from one result. Keep descriptor and dir_fd"
     " operations in their own adapter"

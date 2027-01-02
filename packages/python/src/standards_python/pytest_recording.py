@@ -14,7 +14,7 @@ from librarian.shell.application import (
     recorded,
 )
 from librarian.shell.interfaces.recorder import start_recording
-from std.codec import Json
+from std.codec import Json, Tags
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import amend, replace, stateful, to
 from std.result import catching, raised
@@ -118,7 +118,7 @@ def recorded_cases(
 def write_recording(path: Path, *, document: TestRecording) -> None:
     raised(
         document
-        >> std.files.write(Json(TestRecording, preserve_type=False))
+        >> std.files.write(Json(TestRecording, tags=Tags.OMITTED))
         >> path
         > run(core_limit=1)
     )

@@ -7,10 +7,10 @@ import std.files
 from checks.base.mutation import RecordedCoverage
 from checks.runtime.cache import cache_root
 from checks.runtime.git import worktree
-from librarian.core.grouping import group
 from std import blocking
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import related
 from std.effect import Effect, Scope, Steps, do
 from std.record import amend, stateful, to
 from std.result import Ok
@@ -41,6 +41,7 @@ def witness_of(context: Context, *, stamp: str) -> Path:
     )
 
 
+@blocking.step
 def stamp_now(context: Context) -> str | None:
     snapshot = worktree(context.project)
     return coverage_context_stamp(
@@ -89,8 +90,7 @@ def run_recording(
     if (
         recorded == 0
         and (yield from regular(output))
-        and (yield from blocking.call(partial(stamp_now, request.tree.context)))
-        == stamp
+        and (yield from (request.tree.context >> stamp_now)) == stamp
     ):
         _ = yield from std.files.renamed(output, to=destination).merged()
     return recorded
@@ -110,10 +110,7 @@ def recording_run(
     )
     context = tree.context
     stamp = yield from blocking.call(partial(coverage_context_stamp, context))
-    if (
-        stamp is None
-        or (yield from blocking.call(partial(stamp_now, context))) != stamp
-    ):
+    if stamp is None or (yield from (context >> stamp_now)) != stamp:
         status = yield from request.called()
         return status
     destination = witness_of(context, stamp=stamp)
@@ -155,13 +152,14 @@ def recorded_coverage(
             return None
     selected = FrozenList(candidates)
     targets = FrozenOrderedSet(candidate.scope for candidate in selected)
-    hits = group(
+    hits = (
         FrozenList(
             (symbol, test)
             for test, symbols in cases.items()
             for symbol in symbols
             if symbol in targets
         )
+        ^ related()
     )
     return RecordedCoverage(
         profile=decoded.value.profile,

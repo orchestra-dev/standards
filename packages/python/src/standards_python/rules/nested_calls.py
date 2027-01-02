@@ -21,7 +21,6 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from standards_python.rules.catalog import NESTED_CALLS
-from standards_python.rules.collection_calls import first_duplicate
 from standards_python.rules.record_fields import (
     DATACLASS_DECORATORS,
     NO_DECORATORS,
@@ -188,8 +187,6 @@ def specific(
     kinds: SymbolKinds,
 ) -> bool:
     match paths:
-        case [[_, _, outer]] if first_duplicate(outer, kinds=kinds):
-            return True
         case [[*_, inner, outer]]:
             return handles_parent(outer, inner=inner, kinds=kinds)
         case _:

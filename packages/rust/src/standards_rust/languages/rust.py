@@ -43,6 +43,7 @@ from checks.plan.declaration import (
     CheckOptions,
     Command,
     JobAllocation,
+    Launches,
     ProgramLookup,
     Rule,
     Toolchain,
@@ -66,8 +67,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    grouped,
 )
+from std.consumers import grouped
 from std.files import allocate_directory
 from std.record import amend, record, replace, to
 from std.result import Err, Ok, Result, Steps, catching, collected, do, raised
@@ -817,9 +818,8 @@ def clippy_batches(
             invocation=invocation,
             packages=FrozenList(name for name, _ in members),
         )
-        for invocation, members in grouped(
-            invocations,
-            by=batch_invocation,
+        for invocation, members in (
+            invocations ^ grouped(by=batch_invocation)
         ).items()
     )
 
@@ -1595,6 +1595,7 @@ def mutants_run(
     )
 
 
+@blocking.step
 def selected_mutants(
     context: Context,
     *,
@@ -1616,11 +1617,7 @@ def mutated(
     *,
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Never]:
-    match (
-        yield from blocking.call(
-            partial(selected_mutants, context, selected=selected)
-        )
-    ):
+    match (yield from (context >> selected_mutants(selected=selected))):
         case Verdict() as verdict:
             return verdict
         case options:
@@ -2002,6 +1999,7 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             options=CheckOptions(toolchain=Toolchain.PINNED),
+            launches=Launches.PINNED,
             shipped=FrozenList(lint_standards(context)),
         ),
         *(

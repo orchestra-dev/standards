@@ -19,9 +19,9 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    tally,
 )
-from std.record import amend, record, to
+from std.consumers import tallied
+from std.record import record, replace
 
 from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
 
@@ -179,12 +179,10 @@ def killed_by_types(
         if found.line is not None
         if (name := enclosing(found.line, spans=spans)) is not None
     )
-    counts = tally(complaints)
+    counts = complaints ^ tallied()
 
     def surplus(complaint: Complaint, *, count: int) -> bool:
-        original = amend(
-            complaint, to(Complaint, function=original_of(complaint.function))
-        )
+        original = replace(complaint, function=original_of(complaint.function))
         return count > counts.get(original, 0)
 
     return FrozenOrderedSet(

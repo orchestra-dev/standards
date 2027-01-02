@@ -102,7 +102,9 @@ def test_the_python_skill_explains_foreground_commands(tmp_path: Path) -> None:
     assert "stdout=PARENT_STDERR, stderr=INHERIT" in general
     assert "ToFile" in general
     assert "stderr=MERGED" in general
-    assert "executed(argv, group=True).limited(seconds=seconds)" in general
+    assert (
+        "executed(argv, stops=Stops.GROUP).limited(seconds=seconds)" in general
+    )
     assert "TimedOut" in general
 
 
@@ -196,8 +198,8 @@ def test_the_python_skill_distinguishes_absence_from_repeated_none(
 ) -> None:
     text = generated(tmp_path)
     assert "(`limit-duplicates`)" in text
-    assert "match duplicates(ids, at_most=1)" in text
-    assert "if duplicates(ids, at_most=1)" in text
+    assert "match ids ^ duplicated(at_most=1)" in text
+    assert "if ids ^ duplicated(at_most=1)" in text
     assert "[None]" in text
     assert "unread" in text
 

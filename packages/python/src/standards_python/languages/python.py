@@ -39,6 +39,8 @@ from checks.languages.judging import (
     readable_texts,
     ruled,
     text_of,
+    text_read,
+    texts_read,
     told,
     undecoded,
 )
@@ -78,7 +80,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, collected
 from std.files import allocate_directory
-from std.record import amend, record, replace, stateful, to
+from std.record import record, replace, stateful
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 from std.stream import each
@@ -158,12 +160,14 @@ from standards_python.languages.sourced import (
     checked,
     cli_main_judged,
     declared_exceptions,
+    exceptions_declared,
     indexed,
     judge_sources,
     project_index,
     project_role,
     pyproject_at,
     pyproject_loaded,
+    pyproject_read,
     sourced,
 )
 from standards_python.languages.tool_reports import (
@@ -523,6 +527,7 @@ def parameter_edits(
     return Verdict(status=Passed())
 
 
+@blocking.step
 @do
 def format_arguments(
     context: Context,
@@ -544,9 +549,7 @@ def format_checked(
     *,
     mode: Formatting,
 ) -> std.effect.Steps[Verdict, Malformed]:
-    argv = yield from blocking.call(
-        partial(format_arguments, context, mode=mode)
-    )
+    argv = yield from (context >> format_arguments(mode=mode))
     match (yield from parameter_edits(context, mode=mode)):
         case None | Verdict(status=Passed()):
             pass
@@ -604,6 +607,7 @@ def formatted_text(
     )
 
 
+@blocking.step
 def tool_output(context: Context, *, name: str) -> Result[str, Malformed]:
     match readable(context.logs, path=PurePosixPath(name)):
         case Err(error):
@@ -648,22 +652,26 @@ def stale_ruff(
     )
     if status > 1:
         return FAILED
-    match stale_ruff_judged(context, sources=sources, policy=policy):
-        case Ok(outcome):
+    match (
+        yield from stale_ruff_judged(
+            context, sources=sources, policy=policy
+        ).merged()
+    ):
+        case Malformed() as error:
+            return undecoded(context, check="lint", error=error)
+        case outcome:
             return outcome
-        case failure:
-            return undecoded(context, check="lint", error=failure.error)
 
 
-@do
+@std.effect.do
 def stale_ruff_judged(
     context: Context,
     *,
     sources: OrderedSequence[PurePosixPath],
     policy: ApiPolicy,
-) -> Steps[Outcome, Malformed]:
+) -> std.effect.Steps[Outcome, Malformed]:
     report = yield from ruff_violations(
-        (yield from tool_output(context, name="ruff-findings.json")),
+        (yield from (context >> tool_output(name="ruff-findings.json"))),
         root=context.project,
     )
     scoped = FrozenList(
@@ -677,7 +685,7 @@ def stale_ruff_judged(
         context, found=map(ruff_finding, scoped)
     )
     remaining = FrozenOrderedSet(owned)
-    listing = yield from tool_output(context, name="ruff-files")
+    listing = yield from (context >> tool_output(name="ruff-files"))
     ran = RuffRun(
         scanned=FrozenList(ruff_scanned(listing, root=context.project)),
         report=Ok(
@@ -752,17 +760,18 @@ def ownership_findings(
     )
 
 
+@std.effect.do
 def lint_report(
     context: Context,
     *,
     status: int,
     policy: ApiPolicy,
-) -> Outcome | Verdict:
-    match tool_output(context, name="ruff.json"):
-        case Err(error):
+) -> std.effect.Steps[Outcome | Verdict, Never]:
+    match (yield from (context >> tool_output(name="ruff.json")).merged()):
+        case Malformed() as error:
             return undecoded(context, check="lint", error=error)
         case report:
-            violations = ruff_violations(report.value, root=context.project)
+            violations = ruff_violations(report, root=context.project)
     match violations:
         case Ok(found):
             pass
@@ -797,7 +806,9 @@ def lint_judged(
     sources: OrderedSequence[PurePosixPath],
     status: int,
 ) -> std.effect.Steps[Outcome | Verdict, Never]:
-    match lint_report(context, status=status, policy=configs.policy):
+    match (
+        yield from lint_report(context, status=status, policy=configs.policy)
+    ):
         case Verdict() as verdict:
             return verdict
         case found:
@@ -854,7 +865,9 @@ def relinted(
     )
     if status != 1:
         return exited(status, missing=NO_UVX)
-    match lint_report(context, status=status, policy=configs.policy):
+    match (
+        yield from lint_report(context, status=status, policy=configs.policy)
+    ):
         case Verdict() as verdict:
             return verdict
         case found:
@@ -921,12 +934,12 @@ def types_config(context: Context) -> std.effect.Steps[Path, Malformed]:
     return context.logs
 
 
-def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
-    match tool_output(context, name="basedpyright.json"):
-        case std.result.Ok(report):
-            return type_findings(report, root=context.project)
-        case failure:
-            return std.result.Err(failure.error)
+def type_report(context: Context) -> Effect[FrozenList[Finding], Malformed]:
+    return (
+        context
+        >> tool_output(name="basedpyright.json")
+        >> partial(type_findings, root=context.project)
+    )
 
 
 @std.effect.do
@@ -992,11 +1005,11 @@ def type_interpreter(
         return NO_UV
     if probe:
         return FAILED
-    match tool_output(context, name=environment):
-        case Ok(interpreter):
+    match (yield from (context >> tool_output(name=environment)).merged()):
+        case Malformed() as error:
+            return undecoded(context, check=check, error=error)
+        case interpreter:
             return interpreter.strip()
-        case failure:
-            return undecoded(context, check=check, error=failure.error)
 
 
 @std.effect.do
@@ -1012,15 +1025,15 @@ def typed(
             return verdict
         case status:
             pass
-    match type_report(context):
-        case Ok(found):
+    match (yield from type_report(context).merged()):
+        case Malformed() as error:
+            return undecoded(context, check="types", error=error)
+        case found:
             return told(
                 context,
                 check="types",
                 outcome=reported(found, status=status),
             )
-        case failure:
-            return undecoded(context, check="types", error=failure.error)
 
 
 def types(
@@ -1057,6 +1070,7 @@ def mapped_report(
     return mapped
 
 
+@blocking.step
 def pytest_report(
     context: Context,
     *,
@@ -1130,10 +1144,7 @@ def pytested(
     log = log_of(context, name=check)
     if context.audit_pytest is not None:
         tools = replace(context.tools, run=context.audit_pytest)
-        auditing = amend(
-            tree,
-            to(PythonTree, context=amend(context, to(Context, tools=tools))),
-        )
+        auditing = replace(tree, context=replace(context, tools=tools))
         done = yield from auditing.pytest(flags, log=log)
         status = done.status
     elif (yield from recorder(tree)) == 0:
@@ -1144,14 +1155,8 @@ def pytested(
     contents = yield from mapped_report(tree, report)
     if status == NOT_STARTED:
         return failed_start()
-    verdict = yield from blocking.call(
-        partial(
-            pytest_report,
-            context,
-            check=check,
-            contents=contents,
-            status=status,
-        )
+    verdict = yield from (
+        context >> pytest_report(check=check, contents=contents, status=status)
     )
     return Unfound(failed=verdict) if status == USAGE_ERROR else verdict
 
@@ -1189,18 +1194,15 @@ def pytest_verdict(
 
 
 def unrun_of(ran: Verdict, *, missing: OrderedSequence[str]) -> Verdict:
-    return amend(
+    return replace(
         ran,
-        to(
-            Verdict,
-            unrun=FrozenOrderedDict((
-                *ran.unrun.items(),
-                *(
-                    (test, Reason(text=f"pytest collects no test {test}"))
-                    for test in missing
-                ),
-            )),
-        ),
+        unrun=FrozenOrderedDict((
+            *ran.unrun.items(),
+            *(
+                (test, Reason(text=f"pytest collects no test {test}"))
+                for test in missing
+            ),
+        )),
     )
 
 
@@ -1325,6 +1327,7 @@ def tests(
     ))
 
 
+@blocking.step
 def mutation_verdict(
     context: Context,
     *,
@@ -1337,13 +1340,10 @@ def mutation_verdict(
     )
     passed = FrozenOrderedSet(passing_functions(scores))
     owned = FrozenOrderedDict(function_findings(scores))
-    return amend(
+    return replace(
         verdict,
-        to(
-            Verdict,
-            passed=passed,
-            owned=owned,
-        ),
+        passed=passed,
+        owned=owned,
     )
 
 
@@ -1623,7 +1623,7 @@ def types_filtered(
     if not sources:
         return None
     check_types = type_checked(
-        amend(context, to(Context, project=tree.project)),
+        replace(context, project=tree.project),
         check="mutation",
         prefix="mutants-",
         files=FrozenList(
@@ -1636,8 +1636,8 @@ def types_filtered(
             return verdict
         case _:
             pass
-    report = yield from blocking.call(
-        partial(tool_output, context, name="mutants-basedpyright.json")
+    report = yield from (
+        context >> tool_output(name="mutants-basedpyright.json")
     )
     findings = yield from type_findings(report, root=context.logs)
     count = yield from filtered_sources(context.logs, findings=findings)
@@ -1669,10 +1669,9 @@ def ready_mutations(
     unmutated: OrderedSequence[str],
 ) -> std.effect.Steps[MutationWork | Verdict, Malformed | OSError]:
     match (
-        yield from blocking.call(
-            partial(
-                planned_mutations,
-                tree,
+        yield from (
+            tree
+            >> planned_mutations(
                 definitions=definitions,
                 plan_mutations=plan_mutations,
                 unmutated=unmutated,
@@ -1688,14 +1687,12 @@ def ready_mutations(
             witness = yield from recorded_coverage(
                 tree.context, work.candidates
             )
-            return amend(
-                work,
-                to(MutationWork, plan=replace(work.plan, recorded=witness)),
-            )
+            return replace(work, plan=replace(work.plan, recorded=witness))
         case outcome:
             return outcome
 
 
+@blocking.step
 @do
 def planned_mutations(
     tree: PythonTree,
@@ -1763,6 +1760,7 @@ def mutant_inputs(context: Context) -> std.effect.Steps[str | None, OSError]:
     return digest.hexdigest()
 
 
+@blocking.step
 @do
 def reusable_generation(
     project: Path,
@@ -1809,18 +1807,14 @@ def run_mutants(
     context = tree.context
     project = context.logs
     inputs = yield from mutant_inputs(context)
-    previous = yield from blocking.call(
-        partial(readable, project, path=MUTANTS_RUN)
-    )
+    previous = yield from (project >> text_read(path=MUTANTS_RUN))
     run_stamp = inputs if inputs is not None else str(context.logs)
     if previous == run_stamp:
         return None
     marker = (
         run_stamp.encode() >> std.files.write(bytes) >> project / MUTANTS_RUN
     )
-    reusable = yield from blocking.call(
-        partial(reusable_generation, project, inputs=inputs)
-    )
+    reusable = yield from (project >> reusable_generation(inputs=inputs))
     if not reusable:
         yield from reset_mutants(project, inputs=inputs)
     yield from marker
@@ -1912,19 +1906,14 @@ def score_mutants(
             yield from blocking.call(
                 partial(observed.plan.observe, observations)
             )
-    verdict = yield from blocking.call(
-        partial(mutation_verdict, context, scores=scores)
-    )
-    return amend(
+    verdict = yield from (context >> mutation_verdict(scores=scores))
+    return replace(
         verdict,
-        to(
-            Verdict,
-            duration_by_scope=durations,
-            unrun=FrozenOrderedDict(
-                (each.definition.scope, Reason(text=unfinished.text()))
-                for each in scores
-                if (unfinished := next(each.unjudged(), None)) is not None
-            ),
+        duration_by_scope=durations,
+        unrun=FrozenOrderedDict(
+            (each.definition.scope, Reason(text=unfinished.text()))
+            for each in scores
+            if (unfinished := next(each.unjudged(), None)) is not None
         ),
     )
 
@@ -1985,10 +1974,8 @@ def guarded_calls(
 ) -> std.effect.Steps[Outcome, Malformed]:
     root = context.project
     manifest = yield from sourced_pyproject(context)
-    exceptions = yield from blocking.call(partial(declared_exceptions, context))
-    sources = yield from blocking.call(
-        partial(readable_texts, root, paths=files)
-    )
+    exceptions = yield from (context >> exceptions_declared)
+    sources = yield from (root >> texts_read(paths=files))
     return vendor_calls.run(
         manifest,
         sources=sources,
@@ -2083,10 +2070,8 @@ def rewrite_sources(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Verdict, Verdict | Malformed]:
-    project = yield from blocking.call(
-        partial(pyproject_loaded, context.project)
-    )
-    exceptions = yield from blocking.call(partial(declared_exceptions, context))
+    project = yield from (context.project >> pyproject_read)
+    exceptions = yield from (context >> exceptions_declared)
     verdict = yield from vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
@@ -2140,28 +2125,22 @@ def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
         case _:
             return check
     shadowed = FrozenList(hook_bases.shadowed(files))
-    selected = amend(
+    selected = replace(
         rule_grain,
-        to(
-            PerRule,
-            arguments=FrozenOrderedDict(
-                (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
-            ),
-            rules=partial(python_rule_paths, shipped=rule_grain.rules),
+        arguments=FrozenOrderedDict(
+            (rule, shadowed) for rule in hook_bases.FRAMEWORK_RULES
         ),
+        rules=partial(python_rule_paths, shipped=rule_grain.rules),
     )
     adjusted = replace(
         check.units,
         grain=selected,
         config=FrozenList((*check.units.config, units.LOCK)),
     )
-    return amend(
+    return replace(
         check,
-        to(
-            Check,
-            units=adjusted,
-            fix=Whole(run=partial(rules_rewritten, files=files)),
-        ),
+        units=adjusted,
+        fix=Whole(run=partial(rules_rewritten, files=files)),
     )
 
 
@@ -2295,9 +2274,7 @@ def overlaps_checked(
             ),
         )
 
-    interpreter = yield from blocking.call(
-        partial(tool_output, context, name=name)
-    )
+    interpreter = yield from (context >> tool_output(name=name))
     reported = yield from analyze_overlays(
         context,
         pythonpath=interpreter.strip(),
@@ -2316,11 +2293,9 @@ def failure_overlap_judged(
     *,
     files: OrderedSequence[PurePosixPath],
 ) -> std.effect.Steps[Outcome, Malformed | MissingTypeStubsError, Scope]:
-    excepted = yield from blocking.call(partial(declared_exceptions, context))
+    excepted = yield from (context >> exceptions_declared)
     root = context.project.absolute()
-    sources = yield from blocking.call(
-        partial(readable_texts, root, paths=files)
-    )
+    sources = yield from (root >> texts_read(paths=files))
 
     def overlays() -> OrderedMapping[PurePosixPath, failure_probes.Overlay]:
         index = partial(indexed, root=root)
@@ -2486,13 +2461,9 @@ def vultured(
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     caller_paths = yield from callers(context, side=side)
     test_paths = (yield from callers(context, side="tests")) if paired else None
-    manifest = yield from blocking.call(partial(pyproject_loaded, cwd))
-    sources = yield from blocking.call(
-        partial(
-            readable_texts,
-            cwd,
-            paths=(*files, *caller_paths, *(test_paths or ())),
-        )
+    manifest = yield from (cwd >> pyproject_read)
+    sources = yield from (
+        cwd >> texts_read(paths=(*files, *caller_paths, *(test_paths or ())))
     )
     reach = unused.Reach(
         callers=caller_paths,
@@ -2680,12 +2651,11 @@ def checks(context: Context) -> std.effect.Steps[FrozenList[Check], Never]:
         if (yield from locked(context))
         else ImportEnvironment.ISOLATED
     )
-    declared = yield from blocking.call(
-        partial(declared_checks, context, environment=environment)
-    )
+    declared = yield from (context >> declared_checks(environment=environment))
     return declared
 
 
+@blocking.step
 def declared_checks(
     context: Context,
     *,

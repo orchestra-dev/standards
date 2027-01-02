@@ -24,16 +24,16 @@ from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
     exceptions_at,
-    judged,
     undecoded,
     utf8,
+    verdict_logged,
 )
 from checks.plan.declaration import Context, Finished
 from checks.runtime.adapters import scratch_directory
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
 from std import blocking
-from std.codec import Json, JsonValue
+from std.codec import Json, JsonValue, Tags
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -41,9 +41,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    grouped,
-    tally,
 )
+from std.consumers import grouped, tallied
 from std.effect import Effect, Scope, Tracer, TracerPort
 from std.files import FileKind, file_kind
 from std.record import stateful
@@ -648,7 +647,7 @@ def implementations(rows: OrderedSequence[ReportFields]) -> OrderedSet[str]:
     sites = FrozenOrderedSet(
         site for report in rows for site in locations(report)
     )
-    counts = tally(site.subject for site in sites)
+    counts = (site.subject for site in sites) ^ tallied()
     aliases = (
         row
         for report in rows
@@ -738,7 +737,7 @@ def build_reports(
         >> each(Json(ReportFields).parse, at_once=1)
     )
     searches = (search for row in rows for search in row.get("lookups", ()))
-    tables = grouped(searches, by=definition)
+    tables = searches ^ grouped(by=definition)
     conflicts = FrozenOrderedSet(
         key for key, entries in tables.items() if disagreeing(entries)
     )
@@ -944,7 +943,7 @@ def inventory_written(
     )
     rows = FrozenList(row for build in builds for row in build)
     encoded = yield from Json(
-        FrozenList[ReportFields], preserve_type=False
+        FrozenList[ReportFields], tags=Tags.OMITTED
     ).render(rows)
     _ = yield from (
         encoded.encode()
@@ -1023,9 +1022,7 @@ async def reported(
     rules: Iterable[str],
 ) -> Result[Verdict, Never]:
     result = await report_outcome(context, reports=reports, rules=rules)
-    return await blocking.call(
-        partial(judged, context, check=CHECK, result=result)
-    )
+    return await (context >> verdict_logged(check=CHECK, result=result))
 
 
 def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:

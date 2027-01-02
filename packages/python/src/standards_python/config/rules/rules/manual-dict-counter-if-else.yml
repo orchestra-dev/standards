@@ -2,7 +2,7 @@ id: manual-dict-counter-if-else
 language: python
 severity: error
 message: "this branch manually counts each occurrence in a mapping"
-note: "count the occurrences with `tally(words)` from `std.collections`"
+note: "count the occurrences with `words ^ tallied()`, importing `tallied` from `std.consumers`"
 metadata:
   category: banned
   topic: collections

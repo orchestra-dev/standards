@@ -34,13 +34,13 @@ lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
-from librarian.core.grouping import group
 from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.record import amend, to
+from std.consumers import related
+from std.record import replace
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -175,7 +175,7 @@ def member_sets(
             message=f"`{target.id}` lists members of `{owner.name}` separately from the enum",
             guide=MEMBER_SET_GUIDANCE,
         )
-        yield amend(finding, to(Finding, item=item_at((target.id,))))
+        yield replace(finding, item=item_at((target.id,)))
 
 
 def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
@@ -396,7 +396,7 @@ def findings(
     path: PurePath,
 ) -> Iterator[Finding]:
     assignments = module_assignments(tree)
-    guards = group(record_dependencies.observed(tree, kinds=kinds))
+    guards = record_dependencies.observed(tree, kinds=kinds) ^ related()
     for node in walk(tree):
         match node:
             case ClassDef() if guard := discriminator(

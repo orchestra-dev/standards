@@ -130,7 +130,7 @@ def launch():
 
 def test_foreground_group_with_a_single_command_deadline() -> None:
     [note] = reports(CANCEL)
-    assert "executed(argv, group=True).limited(seconds=seconds)" in note
+    assert "executed(argv, stops=Stops.GROUP).limited(seconds=seconds)" in note
     assert "TimedOut" in note
     assert "stderr=MERGED" in note
     assert ">> checked" in note
@@ -159,7 +159,7 @@ def test_only_the_owned_group_earns_group_cancellation_advice(
     after: str,
 ) -> None:
     [note] = reports(CANCEL.replace(before, after))
-    assert "group=True" not in note
+    assert "stops=Stops.GROUP" not in note
 
 
 ALARM: Final = """from psutil import Process as current
@@ -176,7 +176,7 @@ def execute(argv):
 
 def test_a_single_command_alarm_does_not_cover_a_whole_part() -> None:
     [note] = reports(ALARM)
-    assert "group=True" in note
+    assert "stops=Stops.GROUP" in note
     assert "descendants" in note
     for text in (
         ALARM.replace("return invoke", "other_work()\n        return invoke"),
@@ -186,4 +186,4 @@ def test_a_single_command_alarm_does_not_cover_a_whole_part() -> None:
         ALARM.replace("signals.alarm(0)", "unrelated()"),
     ):
         [other] = reports(text)
-        assert "group=True" not in other
+        assert "stops=Stops.GROUP" not in other
