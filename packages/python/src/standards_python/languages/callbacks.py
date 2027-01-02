@@ -10,7 +10,7 @@ from std.result import Err, Ok, Steps, do
 from std.schema import Malformed
 lazy from checks.base.git_index import GitFailure
 
-from standards_python.languages import boundaries
+from standards_python.languages import boundaries, used_by
 from standards_python.rules import callbacks
 from standards_python.rules.catalog import PYTHON_CODE
 
@@ -57,8 +57,10 @@ def main() -> int:
         case ["callbacks", *_]:
             _ = sys.stderr.write(USAGE)
             return 2
+        case ["used-by", *_] as given:
+            return used_by.launched(FrozenList.of(given))
         case ["--help"]:
-            _ = sys.stdout.write(boundaries.USAGE + USAGE)
+            _ = sys.stdout.write(boundaries.USAGE + USAGE + used_by.USAGE)
             return 0
         case _:
             return boundaries.main()

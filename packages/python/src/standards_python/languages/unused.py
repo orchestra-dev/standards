@@ -27,7 +27,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import amend, record, to
 from std.result import Ok, catching
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
@@ -43,6 +43,7 @@ from standards_python.rules.vulture import (
     vulture_texts,
 )
 from vulture import Vulture
+lazy from standards_python.rules.outside_users import UsedBy
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60
@@ -51,6 +52,10 @@ NOQA: Final = re.compile(r"# noqa", IGNORECASE)
 TESTS_ONLY: Final = (
     ". Used only by tests. Fix: connect it to the production code that needs"
     " it or remove it and its tests."
+)
+
+ADVICE: Final = (
+    "No other repository uses these public names. They don't fail the check:"
 )
 
 
@@ -65,6 +70,10 @@ class Unused:
 
 def private(name: str) -> bool:
     return name.startswith("_") and not name.startswith("__") and name != "_"
+
+
+def special(name: str) -> bool:
+    return name.startswith("__") and name.endswith("__")
 
 
 def defined(node: stmt) -> Iterator[str]:
@@ -97,21 +106,42 @@ def exported(body: Iterable[stmt]) -> Iterator[str]:
                 pass
 
 
+def offered_names(
+    declared: Pyproject,
+    *,
+    paths: Iterable[PurePosixPath],
+    sources: OrderedMapping[PurePosixPath, str],
+) -> Iterator[tuple[PurePosixPath, str]]:
+    interfaces = declared.tools.interfaces
+    return (
+        (path, name)
+        for path in paths
+        if source(path).module in interfaces
+        and (text := sources.get(path)) is not None
+        for name in exported(parse(text).body)
+    )
+
+
 def loaded_names(
     declared: Pyproject,
     *,
     paths: OrderedSequence[PurePosixPath],
     sources: OrderedMapping[PurePosixPath, str],
+    used_by: UsedBy | None = None,
 ) -> FrozenList[tuple[PurePosixPath, str]]:
-    interfaces = declared.tools.interfaces
+    outside = used_by.names() if used_by is not None else None
+
+    def claimed(name: str) -> bool:
+        return outside is None or name in outside or special(name)
+
     return FrozenList(
         *entry_loaded(declared, paths=paths),
         *(
             (path, name)
-            for path in paths
-            if source(path).module in interfaces
-            and (text := sources.get(path)) is not None
-            for name in exported(parse(text).body)
+            for path, name in offered_names(
+                declared, paths=paths, sources=sources
+            )
+            if claimed(name)
         ),
     )
 
@@ -349,4 +379,18 @@ def swept(
         pairing=SweepPairing.REQUIRED
         if reach.tests is not None
         else SweepPairing.INDEPENDENT,
+    )
+
+
+def advised(outcome: Outcome, *, strict: Outcome) -> Outcome:
+    known = FrozenOrderedSet.of(outcome.lines)
+    advice = FrozenList.of(
+        line.removesuffix(TESTS_ONLY)
+        for line in strict.lines
+        if line not in known
+    )
+    if not advice:
+        return outcome
+    return amend(
+        outcome, to(Outcome, lines=FrozenList(*outcome.lines, ADVICE, *advice))
     )

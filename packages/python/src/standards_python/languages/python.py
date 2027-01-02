@@ -171,6 +171,7 @@ from standards_python.languages.sourced import (
     pyproject_loaded,
     pyproject_read,
     sourced,
+    used_by_read,
 )
 from standards_python.languages.tool_reports import (
     ruff_scanned,
@@ -314,6 +315,7 @@ from standards_python.rules.tool_output import (
 from standards_python.rules.vulture import pairs_tests
 lazy from standards_python.languages.failure_overlap_checker import ProbeResults
 lazy from standards_python.rules.dependencies import Use
+lazy from standards_python.rules.outside_users import UsedBy
 lazy from standards_python.rules.pyproject import ProjectRole
 
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict(
@@ -2569,25 +2571,31 @@ def vultured(
     caller_paths = yield from callers(context, side=side)
     test_paths = (yield from callers(context, side="tests")) if paired else None
     manifest = yield from (cwd >> pyproject_read)
+    used_by = yield from (cwd >> used_by_read)
+    role = yield from project_role(context, part=manifest)
     sources = yield from (
         cwd >> texts_read(paths=(*files, *caller_paths, *(test_paths or ())))
     )
-    reach = unused.Reach(
-        callers=caller_paths,
-        tests=test_paths,
-        loaded=unused.loaded_names(
-            manifest,
+
+    def judged(users: UsedBy | None) -> Outcome:
+        return unused.swept(
+            side,
             paths=files,
+            reach=unused.Reach(
+                callers=caller_paths,
+                tests=test_paths,
+                loaded=unused.loaded_names(
+                    manifest, paths=files, sources=sources, used_by=users
+                ),
+            ),
             sources=sources,
-        ),
-    )
-    return unused.swept(
-        side,
-        paths=files,
-        reach=reach,
-        sources=sources,
-        excepted=excepted,
-    )
+            excepted=excepted,
+        )
+
+    strict = judged(used_by)
+    if role != "runtime" or used_by is None:
+        return strict
+    return unused.advised(judged(None), strict=strict)
 
 
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
