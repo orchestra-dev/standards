@@ -1384,6 +1384,44 @@ def test_matching_files_with_no_rule_units_fail_the_plan(work: Path) -> None:
     assert not calls(work)
 
 
+def test_a_keyed_rule_scan_reads_every_file_when_one_file_is_stale(
+    work: Path,
+) -> None:
+    def rules() -> FrozenOrderedDict[str, PurePosixPath]:
+        definition = PurePosixPath(work) / "project/app.py"
+        return FrozenOrderedDict(("first", definition), ("second", definition))
+
+    @defer
+    def scan(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+        assert FrozenList.of(selected) == ("a/lib.py", "app.py", "b/lib.py")
+        return Verdict(status=Passed())
+
+    declaration = Check(
+        name="rules",
+        run=scan,
+        checkers=FrozenList(),
+        units=Units(grain=PerRule(rules=rules)),
+    )
+    begin = started(work, fake=FakeLanguage(declared=FrozenList(declaration)))
+    kept = host(work)
+    fresh = synced_run(begin, kept=kept)
+    first = told(work, status=fresh)
+    assert FrozenList.of((row.scope, row.status) for row in first.checks) == (
+        ("a/lib.py", "passed"),
+        ("app.py", "passed"),
+        ("b/lib.py", "passed"),
+    )
+    assert all(row.key is not None for row in first.checks)
+    _ = (work / "project/a/lib.py").write_text("changed = True\n")
+    again = synced_run(begin, kept=kept)
+    second = told(work, status=again)
+    assert FrozenList.of((row.scope, row.status) for row in second.checks) == (
+        ("app.py", "recorded"),
+        ("b/lib.py", "recorded"),
+        ("a/lib.py", "passed"),
+    )
+
+
 DIAGNOSTICS: Final = FrozenList(
     Finding(rule="first", path=PurePosixPath("a/lib.py"), line=1, message="a"),
     Finding(rule="second", path=PurePosixPath("b/lib.py"), line=2, message="b"),

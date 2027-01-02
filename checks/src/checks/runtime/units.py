@@ -762,6 +762,7 @@ def ruled(
             return unknown
         case check:
             return verification.FileScan(
+                units=verification.ScanUnits.FILE,
                 check=check,
                 files=FrozenOrderedSet.of(
                     files_of(grain, checking=checking, growing=growing)
@@ -1145,10 +1146,7 @@ def places(
             yield from (each.scope for each in ran.ran)
         case PerRule():
             if finding.path is not None:
-                yield verification.rule_scope(
-                    finding.rule,
-                    path=within(part, path=finding.path),
-                )
+                yield str(within(part, path=finding.path))
         case PerFile() | PerTest():
             if finding.path is not None:
                 yield str(within(part, path=finding.path))

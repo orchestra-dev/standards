@@ -1,6 +1,7 @@
 from contextlib import ExitStack, nullcontext
 from enum import Enum, auto
 from functools import partial, reduce, wraps
+from itertools import chain
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from typing import Final, Never, Protocol, assert_never, final
@@ -1181,6 +1182,19 @@ def stale_in(scopes: Iterable[Scoped]) -> Iterator[verification.Planned]:
     yield from (scoped.keyed for scoped in scopes if scoped.keyed is not None)
 
 
+def scanned_together(
+    plan: verification.Plan | None,
+    *,
+    pending: Iterable[verification.Planned],
+) -> Iterator[verification.Planned]:
+    stale = FrozenOrderedSet.of(pending)
+    planned = plan.checks.values() if plan is not None else ()
+    sharing = FrozenList.of(
+        work for work in planned if not stale.isdisjoint(work)
+    )
+    yield from chain.from_iterable(sharing) if sharing else stale
+
+
 def chosen_of(
     check: Check,
     *,
@@ -1195,7 +1209,8 @@ def chosen_of(
                 scopes=FrozenOrderedDict.of(named),
             )
         case PerRule(), Opened(part=part):
-            return Chosen(selected=file_ids(stale_in(scopes), part=part))
+            every = scanned_together(state.plan, pending=stale_in(scopes))
+            return Chosen(selected=file_ids(every, part=part))
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenOrderedSet())
         case PerMutant(), Opened(part=part) as library:

@@ -110,6 +110,7 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
         checkers=FrozenList(
             Checker(module=module_name(__name__), qualname="unscanned")
         ),
+        launches=Launches.PINNED,
     )
 
 

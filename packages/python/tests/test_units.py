@@ -61,7 +61,7 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     ("rules/one.yml", RULE.format(name="one")),
     ("rules/two.yml", RULE.format(name="two")),
 )
-APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
+APP_RULES: Final = ("rules project/app.py",)
 
 
 def rules_at(root: Path) -> OrderedMapping[str, PurePosixPath]:
@@ -212,7 +212,7 @@ def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
     assert after == before
 
 
-def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
+def test_a_rule_edit_reruns_the_rules_over_every_file_and_no_other_check(
     root: Path,
 ) -> None:
     edits = edited(
@@ -222,7 +222,7 @@ def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
         root,
         edits=edits,
     )
-    assert found == ("rules one project/app.py", "rules one project/lib.py")
+    assert found == ("rules project/app.py", "rules project/lib.py")
 
 
 def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
@@ -345,7 +345,7 @@ def test_a_test_edit_reruns_lint_and_its_mutants(root: Path) -> None:
     )
 
 
-def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
+def test_a_rule_finding_fails_only_its_file(root: Path) -> None:
     library = opened(root / "project", root=root)
     assert isinstance(library, Opened)
     rules = checking(
@@ -369,7 +369,7 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
     )
     (bad, *others) = decisions.items()
     scope, outcome = bad
-    assert scope == "one project/app.py"
+    assert scope == "project/app.py"
     assert isinstance(outcome, outcomes.Failed)
     [diagnostic] = outcome.findings
     assert diagnostic.rule == "one"
@@ -377,11 +377,7 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
     assert diagnostic.span is not None
     assert diagnostic.span.start.line == 2
     assert diagnostic.message == "wrong call"
-    assert FrozenList.of(others) == (
-        ("one project/lib.py", Passed()),
-        ("two project/app.py", Passed()),
-        ("two project/lib.py", Passed()),
-    )
+    assert FrozenList.of(others) == (("project/lib.py", Passed()),)
 
 
 @pytest.mark.parametrize(
@@ -462,16 +458,15 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
     assert isinstance(renamed, Opened)
     after = keys_of(renamed, root=root)
 
-    for rule in ("one", "two"):
-        moved = f"rules {rule} project/lib.py"
-        destination = f"rules {rule} project/renamed.py"
-        untouched = f"rules {rule} project/app.py"
-        assert moved in before
-        assert destination in after
-        assert before.get(moved) != after.get(destination)
-        assert moved not in after
-        assert untouched in before
-        assert before.get(untouched) == after.get(untouched)
+    moved = "rules project/lib.py"
+    destination = "rules project/renamed.py"
+    untouched = "rules project/app.py"
+    assert moved in before
+    assert destination in after
+    assert before.get(moved) != after.get(destination)
+    assert moved not in after
+    assert untouched in before
+    assert before.get(untouched) == after.get(untouched)
 
 
 @pytest.mark.parametrize(
@@ -590,7 +585,7 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
         (str(each.scope), str(each.fingerprint))
         for batch in found.plan.checks.values()
         for each in batch
-        if each.scope.endswith(" project/app.py")
+        if each.scope == "project/app.py"
     )
 
 
@@ -608,10 +603,7 @@ def test_a_local_framework_package_rekeys_the_hook_checks(
     assert before.keys() == after.keys()
     assert FrozenOrderedSet.of(
         name for name, key in before.items() if after.get(name) != key
-    ) == FrozenOrderedSet(
-        "structural-inheritance project/app.py",
-        "too-few-public-methods project/app.py",
-    )
+    ) == FrozenOrderedSet("project/app.py")
     (tmp_path / shadow).unlink()
     tracked(tmp_path)
     assert view_keys(tmp_path) == before
