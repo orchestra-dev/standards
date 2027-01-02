@@ -1147,7 +1147,8 @@ def test_entered_does_not_cover_an_escaped_or_unresolved_factory(
     after: str,
 ) -> None:
     changed = ENTERED.replace(before, after)
-    assert len(FrozenList(unowned(changed))) == 1
+    [finding] = unowned(changed)
+    assert finding.path == SOURCE
 
 
 def test_entered_checks_the_returned_context_manager() -> None:
@@ -1156,12 +1157,10 @@ def test_entered_checks_the_returned_context_manager() -> None:
         + ENTERED
     )
     transaction = source.replace('source.open("rb")', "connect(source)")
-    assert len(FrozenList(unowned(transaction))) == 1
-    assert not FrozenList(
-        unowned(
-            transaction.replace("connect(source)", "closing(connect(source))")
-        )
-    )
+    [finding] = unowned(transaction)
+    assert finding.path == SOURCE
+    closed = transaction.replace("connect(source)", "closing(connect(source))")
+    assert not FrozenList(unowned(closed))
 
 
 def test_entered_owns_only_its_returned_resource() -> None:
