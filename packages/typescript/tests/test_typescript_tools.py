@@ -1,7 +1,7 @@
 from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
-from typing import Final, TypedDict, final
+from typing import Final, TypedDict
 
 import pytest
 from checks.base.values import Failed, Reason, Skipped, Verdict
@@ -49,7 +49,6 @@ KNIP: Final = PINS.KNIP
 SOURCE: Final = HOME / TOOLS
 
 
-@final
 @record
 class Npm:
     status: int = 0

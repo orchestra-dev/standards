@@ -1,12 +1,9 @@
 id: defensive-fstring-raise-heavy
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Interval:
         start: int

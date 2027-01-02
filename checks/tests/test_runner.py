@@ -3,7 +3,7 @@ from enum import Enum, auto
 from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Generator, Iterator
 
 import pygit2
@@ -1084,7 +1084,6 @@ def test_a_failed_command_without_a_reason_names_its_last_line(
     assert failing.reason == Reason(text="/usr/bin", fix=None)
 
 
-@final
 @record
 class FixtureLanguage:
     edges: FrozenOrderedDict[str, FrozenList[str]]

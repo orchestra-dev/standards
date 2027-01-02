@@ -1,6 +1,6 @@
 from itertools import chain
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
@@ -25,13 +25,11 @@ STARTS_OWN_PROGRAM: Final = "starts-own-program"
 E2E_KEYS: Final = FrozenOrderedSet[str]("path")
 
 
-@final
 @record
 class EndToEndSuite:
     path: PurePosixPath
 
 
-@final
 @record
 class EndToEnd:
     suites: FrozenList[EndToEndSuite]

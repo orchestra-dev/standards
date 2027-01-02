@@ -1,5 +1,5 @@
 from functools import reduce
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import PinName
@@ -20,7 +20,6 @@ PROJECT: Final = "/project"
 LOGS: Final = "/logs"
 
 
-@final
 @record
 class Recording:
     tools: FrozenOrderedDict[PinName, str]

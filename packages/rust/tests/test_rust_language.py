@@ -4,7 +4,7 @@ from itertools import pairwise
 from json import dumps
 from os import fsencode, getenv
 from pathlib import Path, PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 import pytest
@@ -185,7 +185,6 @@ def ran(given: Context, check: str, selected: Iterable[str] = ()) -> Verdict:
     return verdicts.ran(named(given, check), given=given, selected=selected)
 
 
-@final
 @record
 class Call:
     program: str
@@ -218,7 +217,6 @@ class CargoAvailability(Enum):
     BROKEN = "broken"
 
 
-@final
 @stateful
 class Cargo:
     root: Path

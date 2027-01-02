@@ -9,7 +9,7 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
-from typing import Final, Never, assert_never, final
+from typing import Final, Never, assert_never
 
 import std.effect
 import std.files
@@ -357,7 +357,6 @@ MUTANTS_RUN: Final = PurePosixPath("mutants/checks-run")
 MUTANT_INPUTS: Final = PurePosixPath("mutants/checks-generation-inputs")
 
 
-@final
 @record
 class Sides:
     sources: FrozenList[PurePosixPath]
@@ -701,7 +700,6 @@ def stale_ruff_judged(
     return outcome
 
 
-@final
 @record
 class LintConfigs:
     excepted: str
@@ -1151,7 +1149,6 @@ def basetemp(
             return FrozenList(f"--basetemp={folder}")
 
 
-@final
 @record
 class Unfound:
     failed: Verdict
@@ -1513,7 +1510,6 @@ def mutated_in(
     return result
 
 
-@final
 @stateful
 class MutationTrial:
     status: int

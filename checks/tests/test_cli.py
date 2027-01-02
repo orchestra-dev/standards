@@ -62,7 +62,7 @@ KNOWN: Final = FrozenOrderedDict.of({
         ("immutability", "a.py"),
         ("verify-plan", "emit", "0"),
         ("notes",),
-        ("verify", "--reuse-proof", "--publish-proof"),
+        ("verify", "--proof", "reuse", "--proof", "publish"),
         ("run", "--stat"),
         ("generate", "unknown"),
         ("explore", "checks"),
@@ -74,12 +74,11 @@ def test_any_other_command_is_refused_with_the_usage(
     capsys: pytest.CaptureFixture[str],
     arguments: Iterable[str],
 ) -> None:
-    with pytest.raises(SystemExit) as exit_info:
-        _ = commanded(shell(tmp_path), given=arguments)
-    assert exit_info.value.code == 2
+    assert commanded(shell(tmp_path), given=arguments) == 2
     captured = capsys.readouterr()
     assert not captured.out
-    assert captured.err.startswith("usage: checks")
+    assert captured.err.startswith("checks")
+    assert "\nusage: checks" in captured.err
 
 
 def untidy(folder: Path) -> Iterator[Path]:

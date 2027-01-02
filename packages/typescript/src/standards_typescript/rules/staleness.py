@@ -1,6 +1,6 @@
 import re
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import UNUSED, ExceptionEntry, Exceptions, Issue
@@ -35,7 +35,6 @@ IMPORT: Final = re.compile(r"(?: from )?'([^']+)' (?:import is|is) restricted")
 RESTRICTED: Final = f"lint/eslint/{IMPORT_RULE}"
 
 
-@final
 @record
 class Diagnostic:
     filename: str
@@ -44,7 +43,6 @@ class Diagnostic:
     help: str | None = None
 
 
-@final
 @record
 class LintReport:
     diagnostics: FrozenList[Diagnostic]
@@ -95,7 +93,6 @@ def purity_rules(message: str, *, rules: Iterable[str]) -> Iterator[str]:
     )
 
 
-@final
 @record
 class Audit:
     report: Result[LintReport, Malformed]
@@ -124,7 +121,6 @@ def lint_report(
     return Ok((diagnostics, unchecked))
 
 
-@final
 @record
 class LintRule:
     plugin: str
@@ -132,7 +128,6 @@ class LintRule:
     analysis: OxlintAnalysis
 
 
-@final
 @record
 class LintAudit:
     main: Audit

@@ -1,6 +1,6 @@
 from pathlib import Path
 from re import search
-from typing import Final, Literal, final
+from typing import Final, Literal
 lazy from collections.abc import Iterator
 
 import pytest
@@ -36,7 +36,6 @@ def test_every_declared_tool_names_a_pin() -> None:
     assert all(tool.version and tool.template(PINS) for tool in declared)
 
 
-@final
 @record
 class Versioned:
     version: str

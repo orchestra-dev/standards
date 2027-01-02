@@ -15,7 +15,7 @@ from ast import (
 from pathlib import Path, PurePosixPath
 from pkgutil import get_data
 from re import IGNORECASE
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
@@ -54,7 +54,6 @@ TESTS_ONLY: Final = (
 )
 
 
-@final
 @record
 class Unused:
     path: PurePosixPath
@@ -301,7 +300,6 @@ def findings(
     )
 
 
-@final
 @record
 class Reach:
     callers: FrozenList[PurePosixPath]

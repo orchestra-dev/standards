@@ -1,7 +1,6 @@
 from enum import Enum, auto
 from itertools import chain
 from pathlib import PurePosixPath
-from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -14,7 +13,6 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 from standards_python.rules.failure_overlap import Candidate, candidate_path
 
 
-@final
 @record
 class ProbeDiagnostic:
     line: int
@@ -22,14 +20,12 @@ class ProbeDiagnostic:
     message: str
 
 
-@final
 @record
 class Probe:
     candidate: Candidate
     line: int
 
 
-@final
 @record
 class Overlay:
     text: str

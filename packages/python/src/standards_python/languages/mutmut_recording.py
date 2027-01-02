@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Iterable
 
 import std.files
@@ -59,7 +59,6 @@ def recorded_witness(context: Context) -> Path | None:
     return witness_of(context, stamp=stamp) if stamp is not None else None
 
 
-@final
 @stateful
 class RecordingRun:
     tree: PythonTree

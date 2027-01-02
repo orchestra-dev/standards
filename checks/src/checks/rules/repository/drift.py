@@ -1,4 +1,4 @@
-from typing import final, override
+from typing import override
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
@@ -13,7 +13,6 @@ from checks.base.schema import Records, Schema, decoded
 lazy from checks.base.catalog import Catalog
 
 
-@final
 @stateful
 class Snapshot:
     files: FrozenList[PurePosixPath]
@@ -42,7 +41,6 @@ class Snapshot:
         return hash(self._values())
 
 
-@final
 @stateful
 class Configuration:
     extensions: FrozenList[str]

@@ -4,7 +4,7 @@ from functools import partial, reduce, wraps
 from itertools import chain
 from os import pathsep
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, Protocol, assert_never, final
+from typing import Final, Never, Protocol, assert_never
 lazy from collections.abc import (
     Callable,
     Iterable,
@@ -252,7 +252,6 @@ def unopened(project: Path, *, failed: KeyingRefused) -> str:
     return f"librarian could not key {project}: {failed}; fix: {fix}"
 
 
-@final
 @stateful
 class Host:
     interpreter: str | None
@@ -264,7 +263,6 @@ class Host:
     journal: RunRoot | None = None
 
 
-@final
 @stateful
 class Session:
     run: Run
@@ -275,7 +273,6 @@ class Session:
     installed_standards: str | None = None
 
 
-@final
 @stateful
 class Remote:
     folder: Path
@@ -285,7 +282,6 @@ class Remote:
     tell: Write
 
 
-@final
 @stateful
 class State:
     project: Project
@@ -306,14 +302,12 @@ class State:
         return self.program.plan if self.program is not None else None
 
 
-@final
 @record
 class FinishedRun:
     verdict: Verdict
     logged: Logged | None = None
 
 
-@final
 @stateful
 class Reached:
     name: str
@@ -325,7 +319,6 @@ class Reached:
     audit: pytest_audit.Pending | None = None
 
 
-@final
 @stateful
 class Batching:
     check: Check
@@ -670,7 +663,6 @@ def defer[**P, T: (Verdict, FrozenList[Check], Command | None)](
 type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]
 
 
-@final
 @stateful
 class Attempt:
     context: Context
@@ -807,7 +799,6 @@ def stepped(*, attempt: Attempt, name: str, run: WholeStep) -> FinishedRun:
             assert_never(verdict.status)
 
 
-@final
 @stateful
 class Chosen:
     selected: OrderedSet[str]
@@ -1903,7 +1894,6 @@ def bound_state(
     )
 
 
-@final
 @stateful
 class Prepared:
     session: Session
@@ -1975,7 +1965,6 @@ def aggregate_mutations(
     )
 
 
-@final
 @record
 class PlanKeys:
     verification: FrozenOrderedSet[str]

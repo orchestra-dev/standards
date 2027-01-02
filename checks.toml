@@ -6,10 +6,6 @@ path = "checks"
 
 [[part]]
 language = "python"
-path = "packages/cli"
-
-[[part]]
-language = "python"
 path = "packages/python"
 
 [[part]]

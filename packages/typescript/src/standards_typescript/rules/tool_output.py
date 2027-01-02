@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 from re import Match
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, normalized
@@ -35,14 +35,12 @@ KNIP_KINDS: Final = FrozenOrderedDict.of({
 })
 
 
-@final
 @record
 class Span:
     line: int
     column: int
 
 
-@final
 @record
 class OxlintDiagnostic:
     message: str
@@ -52,7 +50,6 @@ class OxlintDiagnostic:
     span: Span | None = None
 
 
-@final
 @record
 class KnipSymbol:
     name: str
@@ -63,7 +60,6 @@ class KnipSymbol:
         return f"{self.namespace}.{self.name}" if self.namespace else self.name
 
 
-@final
 @record
 class KnipRow:
     file: PurePosixPath

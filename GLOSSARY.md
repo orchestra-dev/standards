@@ -37,4 +37,4 @@ _Avoid_: gate, tier
 
 **Fix**: `checks fix [PART...]` runs the fix of each check of the parts that declares one, such as `format`, with the tools and config the check runs, and records nothing.
 
-**Verify** reads eligible passes and the receipt for the last successful full run. It fails on missing evidence. In a GitHub merge group, `checks verify --reuse-proof` checks current eligibility and runs units missing evidence, including those requiring fresh execution. Trusted retention validates the queue artifact against the landed tree before main verification.
+**Verify** reads eligible passes and the receipt for the last successful full run. It fails on missing evidence. In a GitHub merge group, `checks verify --proof reuse` checks current eligibility and runs units missing evidence, including those requiring fresh execution. Trusted retention validates the queue artifact against the landed tree before main verification.

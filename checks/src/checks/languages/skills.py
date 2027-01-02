@@ -1,6 +1,6 @@
 from functools import partial, reduce
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, final
+from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
@@ -62,7 +62,6 @@ lazy from checks.plan.skills import Formatter, Profile, Teaching
 SKILLS_CHECK: Final = "skills"
 
 
-@final
 @stateful
 class Taught:
     sources: FrozenList[RuleSource]
@@ -74,7 +73,6 @@ class Taught:
     formatters: FrozenList[Formatter] = field(default_factory=FrozenList)
 
 
-@final
 @stateful
 class Enabled:
     package: Package

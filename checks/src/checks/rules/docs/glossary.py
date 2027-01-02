@@ -53,20 +53,17 @@ AUTOLINK: Final = "autolink"
 CLOSING: Final = "/"
 
 
-@final
 @stateful
 class Term:
     preferred: str
     avoided: FrozenList[Pattern[str]]
 
 
-@final
 @record
 class Avoided:
     aliases: str
 
 
-@final
 @record
 class Label:
     text: str
@@ -351,7 +348,6 @@ def whole_phrase(phrase: str) -> Pattern[str]:
     return re.compile(rf"(?<!\w){words}(?!\w)", IGNORECASE)
 
 
-@final
 @record
 class Occurrence:
     start: int

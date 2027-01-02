@@ -1,7 +1,7 @@
 from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import FrozenJsonValue, Records, Schema, Wanted, decoded
@@ -22,7 +22,6 @@ from std.schema import Malformed
 LIBRARY_KINDS: Final = FrozenOrderedSet("lib", "rlib")
 
 
-@final
 @record
 class Package:
     name: str
@@ -30,7 +29,6 @@ class Package:
     dependencies: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Library:
     name: str
@@ -55,7 +53,6 @@ def folder(path: PurePosixPath) -> PurePosixPath:
     return normalized_path(path.as_posix()).parent
 
 
-@final
 @record(unknown="ignore")
 class TargetPayload:
     name: str | None = None
@@ -63,25 +60,21 @@ class TargetPayload:
     kind: FrozenList[str] = FrozenList()
 
 
-@final
 @record(unknown="ignore")
 class CargoDependency:
     path: PurePosixPath | None = None
 
 
-@final
 @record(unknown="ignore")
 class StandardsMetadata:
     layer: FrozenJsonValue = None
 
 
-@final
 @record(unknown="ignore")
 class PackageMetadata:
     standards: StandardsMetadata = StandardsMetadata()
 
 
-@final
 @record(unknown="ignore")
 class PackagePayload:
     name: str
@@ -92,7 +85,6 @@ class PackagePayload:
     publish: FrozenList[str] | None = None
 
 
-@final
 @record(unknown="ignore")
 class MetadataPayload:
     workspace_root: str = ""
@@ -100,7 +92,6 @@ class MetadataPayload:
     packages: FrozenList[PackagePayload] = FrozenList()
 
 
-@final
 @record
 class Target:
     name: str | None
@@ -108,22 +99,18 @@ class Target:
     kinds: FrozenList[str]
 
 
-@final
 @record
 class CoreLayer: ...
 
 
-@final
 @record
 class ShellLayer: ...
 
 
-@final
 @record
 class UndeclaredLayer: ...
 
 
-@final
 @record
 class InvalidLayer:
     value: str
@@ -137,7 +124,6 @@ class Publication(Enum):
     PRIVATE = "private"
 
 
-@final
 @record
 class CargoPackage:
     name: str
@@ -148,7 +134,6 @@ class CargoPackage:
     publication: Publication = Publication.PUBLISHABLE
 
 
-@final
 @record
 class CargoMetadata:
     root: PurePosixPath
@@ -315,14 +300,12 @@ def workspace(metadata: CargoMetadata) -> FrozenList[Package]:
     return FrozenList.of(members_of(folders, root=metadata.root))
 
 
-@final
 @record
 class PrimarySpan:
     file_name: str
     line_start: int | None = None
 
 
-@final
 @record
 class SecondarySpan:
     file_name: str
@@ -332,13 +315,11 @@ class SecondarySpan:
 type DiagnosticSpan = PrimarySpan | SecondarySpan
 
 
-@final
 @record
 class DiagnosticCode:
     code: str
 
 
-@final
 @record
 class Diagnostic:
     message: str
@@ -348,25 +329,21 @@ class Diagnostic:
     rendered: str | None = None
 
 
-@final
 @record
 class DiagnosticTarget:
     src_path: PurePosixPath
 
 
-@final
 @record(unknown="ignore")
 class CargoRecord:
     reason: str
 
 
-@final
 @record(unknown="ignore")
 class Artifact:
     manifest_path: PurePosixPath
 
 
-@final
 @record
 class CompilerMessage:
     target: DiagnosticTarget

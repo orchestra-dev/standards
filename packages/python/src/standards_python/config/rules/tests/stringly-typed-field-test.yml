@@ -2,13 +2,11 @@ id: stringly-typed-field
 valid:
   - |
     from pathlib import Path
-    from typing import final
 
     from std.collections import FrozenList
     from std.record import record
 
 
-    @final
     @record
     class Reads:
         files: FrozenList[Path]
@@ -50,7 +48,6 @@ invalid:
     class Reads:
         files: FrozenList[str]
   - |
-    @final
     @std.record.record
     class Reads:
         modules: FrozenList[str]

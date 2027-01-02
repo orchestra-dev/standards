@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from pathlib import Path
 
 import checks.runtime.git
@@ -18,7 +18,6 @@ from std.collections import (
 from std.record import amend, record, to
 
 
-@final
 @record
 class Case:
     files: FrozenOrderedDict[PurePosixPath, str]

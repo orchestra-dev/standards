@@ -2,7 +2,7 @@ from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
 from shutil import copytree
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
@@ -143,7 +143,6 @@ STATIC: Final = (
 )
 
 
-@final
 @record
 class Fake:
     status: int = 0

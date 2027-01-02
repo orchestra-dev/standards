@@ -1,5 +1,5 @@
 from ast import AsyncFunctionDef, Call, Constant, FunctionDef, Module, walk
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
@@ -21,7 +21,6 @@ CONTEXTUAL: Final = FrozenOrderedSet(
 )
 
 
-@final
 @record
 class Site:
     code: str

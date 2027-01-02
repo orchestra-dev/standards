@@ -1,12 +1,9 @@
 id: setup-from-helpers
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Cart:
         items: int

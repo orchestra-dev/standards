@@ -1,22 +1,23 @@
-import sys
 from pathlib import Path
-from typing import Annotated, Final, assert_never, final
+from typing import Final, assert_never, final
 
-from checks.base.pins import Pins
 from checks.base.values import Failed, Reason, Verdict
 from checks.runtime.installed_tools import read_pins, standards
-from standards_cli.arguments import build
-from standards_cli.schema import Help, Positional
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
-from std.effect import Scope, Steps, TracerPort, do
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import Scope, Steps, do
+from std.files import STDOUT
+from std.program import ARGV, Option, Positional, Usage, about, parsed, program
 from std.record import record
-from std.result import Err, Ok
-from std.runtime import reserved_cores, run
-from std.schema import Malformed
+from std.result import Err, Ok, Result
+from std.runtime import reserved_cores
+from std.schema import Malformed, Whole
+from std.stream import step
 from std.telemetry import printed
+lazy from checks.base.pins import Pins
+lazy from std.collections import OrderedSequence
 
 from standards_rust.languages import modules
-from standards_rust.languages.inventory import Request, inspected, prepared
+from standards_rust.languages.inventory import inspected, prepared
 from standards_rust.languages.resolved import (
     canonical,
     create_directory,
@@ -24,133 +25,117 @@ from standards_rust.languages.resolved import (
 )
 from standards_rust.rules.resolved import RULES
 
-MIN_CHILDREN: Final = 2
-USAGE: Final = (
-    "python -m standards_rust inventory PROJECT OUTPUT [--jobs N] [--check RULE ...]\n"
-    "python -m standards_rust modules PROJECT [--min-children N]\n"
+EXIT_CODES: Final = FrozenOrderedDict(
+    (Malformed, 2), (OSError, 2), (ValueError, 2)
 )
 
 
 @final
-@record
-class Options:
-    project: Annotated[Path, Positional()]
-    min_children: int = MIN_CHILDREN
-
-
-def module_report(arguments: OrderedSequence[str]) -> int:
-    parser = build(Options, program="python -m standards_rust modules")
-    options = parser.parse(arguments)
-    if options.min_children < MIN_CHILDREN:
-        parser.program.error("--min-children must be at least 2")
-    match outcome := (
-        modules.project_report(options.project) > run(core_limit=1)
-    ):
-        case Err(error):
-            _ = sys.stderr.write(f"{error}\n")
-            return 2
-        case Ok(report):
-            _ = sys.stdout.write(
-                f"{modules.report_text(report, min_children=options.min_children)}\n"
-            )
-            return 0
-        case _:
-            assert_never(outcome)
+class Children(Whole, least=2): ...
 
 
 @final
+class Jobs(Whole, least=1): ...
+
+
+@about("report the module forwarding of a Cargo project")
+@record
+class Modules:
+    project: Positional[Path] = Positional(text="Cargo project")
+    min_children: Option[Children] = Option(
+        default=Children(2), text="smallest flattened module to report"
+    )
+
+
+@about("audit a Cargo workspace with the resolved rules")
 @record
 class Inventory:
-    project: Annotated[Path, Positional(text="Cargo workspace")]
-    output: Annotated[
-        Path, Positional(text="logs and full inventory directory")
-    ]
-    jobs: Annotated[
-        int | None, Help(text="limit shared Cargo jobs to this many")
-    ] = None
-    check: Annotated[
-        FrozenList[str],
-        Help(
-            text="repeat to check selected rules and print JSON instead of writing inventory.json",
-            metavar="RULE",
-        ),
-    ] = FrozenList[str]()
-
-
-def inventory_request(arguments: OrderedSequence[str]) -> Request:
-    parser = build(Inventory, program="python -m standards_rust inventory")
-    options = parser.parse(arguments)
-    if options.jobs is not None and options.jobs < 1:
-        parser.program.error("--jobs must be positive")
-    selected = FrozenOrderedSet.of(options.check)
-    if extra := selected - RULES:
-        choices = ", ".join(sorted(RULES))
-        parser.program.error(
-            f"unknown resolved rule {', '.join(extra)}. Choose from {choices}"
-        )
-    return Request(
-        project=options.project,
-        output=options.output,
-        jobs=options.jobs,
-        selected=selected,
+    project: Positional[Path] = Positional(text="Cargo workspace")
+    output: Positional[Path] = Positional(
+        text="logs and full inventory directory"
     )
+    jobs: Option[Jobs | None] = Option(
+        default=None, text="limit shared Cargo jobs to this many"
+    )
+    check: Option[FrozenList[str]] = Option(
+        default=FrozenList[str](),
+        metavar="RULE",
+        text="repeat to check selected rules and print JSON instead of writing inventory.json",
+    )
+
+
+@record
+class Refused:
+    message: str
 
 
 @do
-def inventory(
-    request: Request,
-    *,
-    home: Path,
-    pins: Pins,
-    tracer: TracerPort,
-) -> Steps[int | Verdict, Malformed, Scope]:
-    root = yield from canonical(request.project).failing_as(filesystem_error)
-    logs = yield from canonical(request.output).failing_as(filesystem_error)
+def reported(
+    options: Modules,
+) -> Steps[None, Malformed | OSError | ValueError]:
+    found = yield from modules.project_report(options.project)
+    text = modules.report_text(found, min_children=options.min_children)
+    _ = yield from f"{text}\n" >> STDOUT
+
+
+@step
+def known_rules(
+    given: OrderedSequence[str],
+) -> Result[FrozenOrderedSet[str], Usage]:
+    selected = FrozenOrderedSet.of(given)
+    if extra := selected - RULES:
+        choices = ", ".join(sorted(RULES))
+        return Err(
+            Usage(
+                message=f"unknown resolved rule {', '.join(extra)}. Choose from {choices}\n"
+            )
+        )
+    return Ok(selected)
+
+
+@step
+def passing(found: int | Verdict) -> Result[None, Refused]:
+    match found:
+        case 0:
+            return Ok(None)
+        case Verdict(status=Failed(reason=Reason(text=reason))):
+            return Err(Refused(message=reason))
+        case _:
+            return Err(Refused(message="the selected rules found problems"))
+
+
+@do
+def audited(
+    options: Inventory,
+) -> Steps[None, Malformed | Refused | Usage, Scope]:
+    selected = yield from known_rules(options.check)
+    home = standards()
+    pins: Pins = yield from read_pins(home)
+    root = yield from canonical(options.project).failing_as(filesystem_error)
+    logs = yield from canonical(options.output).failing_as(filesystem_error)
     _ = yield from create_directory(logs).failing_as(filesystem_error)
-    jobs = yield from reserved_cores(at_most=request.jobs, wait=True)
+    jobs = yield from reserved_cores(at_most=options.jobs, wait=True)
     context = yield from (
         root >> prepared(home=home, logs=logs, pins=pins, jobs=jobs)
     )
-    result = yield from inspected(
-        context, selected=request.selected, tracer=tracer
-    )
-    return result
+    found = yield from inspected(context, selected=selected, tracer=printed())
+    yield from passing(found)
 
 
-def run_inventory(arguments: OrderedSequence[str]) -> int:
-    request = inventory_request(arguments)
-    home = standards()
-    match pinned := read_pins(home):
-        case Err(error):
-            _ = sys.stderr.write(f"{error.message}\n")
-            return 2
+@do
+def performed(
+    command: Inventory | Modules,
+) -> Steps[None, Malformed | OSError | Refused | Usage | ValueError, Scope]:
+    match command:
+        case Inventory():
+            yield from audited(command)
+        case Modules():
+            yield from reported(command)
         case _:
-            pins = pinned.value
-    work = inventory(request, home=home, pins=pins, tracer=printed())
-    match work > run(core_limit=1):
-        case Err(error):
-            _ = sys.stderr.write(f"{error.message}\n")
-            return 2
-        case Ok(Verdict(status=Failed(reason=Reason(text=reason)))):
-            _ = sys.stderr.write(f"{reason}\n")
-            return 1
-        case Ok(Verdict()):
-            return 1
-        case Ok(int() as status):
-            return status
-        case _:
-            return 1
+            assert_never(command)
 
 
 def main() -> int:
-    match sys.argv:
-        case [_, "inventory", *arguments]:
-            return run_inventory(FrozenList.of(arguments))
-        case [_, "modules", *arguments]:
-            return module_report(FrozenList.of(arguments))
-        case [_, "--help"]:
-            _ = sys.stdout.write(USAGE)
-            return 0
-        case _:
-            _ = sys.stderr.write(USAGE)
-            return 2
+    return ARGV >> parsed(Inventory | Modules) >> performed > program(
+        codes=EXIT_CODES, core_limit=1
+    )

@@ -86,8 +86,7 @@ def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
                 "-I",
                 "-m",
                 "librarian",
-                "notes",
-                "publish",
+                "notes-publish",
                 path,
                 *destination,
             ) if program == executable:
@@ -309,5 +308,5 @@ def test_refused_publication_reports_failure_without_child_output(
     given = checks_at(project, starting="rejected", scope="pr/27")
     assert commanded(given, given=("run", ".")) == REFUSED
     diagnostic = capsys.readouterr().err
-    assert "librarian notes publish failed" in diagnostic
+    assert "librarian notes-publish failed" in diagnostic
     assert REJECTED.decode() not in diagnostic

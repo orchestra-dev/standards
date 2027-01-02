@@ -1,10 +1,7 @@
-from typing import final
-
 from std.record import record
 lazy from std.collections import FrozenList, FrozenOrderedDict
 
 
-@final
 @record
 class XmlElement:
     tag: str

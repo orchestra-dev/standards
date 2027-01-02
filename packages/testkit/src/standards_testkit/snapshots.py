@@ -1,4 +1,3 @@
-from typing import final
 lazy from collections.abc import Callable, Iterable
 
 from checks.languages.policies import policy_judged
@@ -18,7 +17,6 @@ from standards_testkit.helpers import ok
 type Want = Callable[[Snapshot], Iterable[Wanted]]
 
 
-@final
 @stateful
 class PolicyCases:
     standard: Standard
@@ -31,7 +29,6 @@ class PolicyCases:
         return ok(policy_judged(asked, standard=self.standard, found=texts))
 
 
-@final
 @stateful
 class Snapshots:
     decoders: Decoders

@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, Literal, final
+from typing import Final, Literal
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -24,7 +24,6 @@ TEST_FOLDERS: Final = declared_globs((
 DATA_FOLDERS: Final = FrozenList("**/tests/data/**")
 
 
-@final
 @record
 class Files:
     files: FrozenList[Glob]

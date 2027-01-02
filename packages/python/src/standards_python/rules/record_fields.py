@@ -74,7 +74,10 @@ VALUE_TYPES: Final = FrozenOrderedSet(
     "fractions.Fraction",
 )
 VALUE_BASES: Final = FrozenOrderedSet(
-    "pathlib.PurePath", "builtins.BaseException"
+    "pathlib.PurePath",
+    "builtins.BaseException",
+    "std.schema.Text",
+    "std.schema.Whole",
 )
 FROZEN_GENERICS: Final = FrozenOrderedSet(
     "builtins.tuple",
@@ -87,6 +90,13 @@ FROZEN_GENERICS: Final = FrozenOrderedSet(
     "std.result.Ok",
     "std.result.Err",
     "std.result.Result",
+    "std._fields.Flag",
+    "std._fields.Length",
+    "std._fields.OneOf",
+    "std._fields.Option",
+    "std._fields.Pattern",
+    "std._fields.Positional",
+    "std._fields.Range",
 )
 TYPING_MODULES: Final = FrozenOrderedSet("typing", "typing_extensions")
 TYPING_GENERICS: Final = FrozenOrderedSet(
@@ -106,7 +116,6 @@ class AnnotationSite(Enum):
     TYPE_ARGUMENT = auto()
 
 
-@final
 @record
 class Scope:
     owner: SymbolFact
@@ -215,7 +224,6 @@ class InvalidField(NamedTuple):
     annotation: str
 
 
-@final
 @stateful
 class RecordDefinitions:
     kinds: SymbolKinds
@@ -316,7 +324,6 @@ class RecordDefinitions:
                         pass
 
 
-@final
 @stateful
 class Records:
     definitions: RecordDefinitions

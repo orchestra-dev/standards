@@ -6,6 +6,8 @@ import pygit2
 import pytest
 from librarian.shell.outcome_plan import (
     OutcomePlan,
+    Revision,
+    UnitAddress,
     plan_is_attested,
     plan_json,
 )
@@ -116,7 +118,11 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     captured = capsys.readouterr()
     output = captured.out
     actual = decode_json(output, schema=OutcomePlan)
-    assert actual == OutcomePlan(commit=commit, keys=keys, version=1)
+    assert actual == OutcomePlan(
+        commit=Revision(commit),
+        keys=FrozenList.of(UnitAddress(key) for key in keys),
+        version=1,
+    )
     assert summaries(captured.err) == FrozenList(
         "checks outcome-plan: one: 1 of 1 units reusable",
         "checks outcome-plan: two: 1 of 1 units reusable",
@@ -208,7 +214,7 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
     assert "two: the part names the check missing" in actual.err
     repo = pygit2.Repository(project)
     assert not plan_is_attested(
-        repo, OutcomePlan(commit=commit, keys=FrozenList())
+        repo, OutcomePlan(commit=Revision(commit), keys=FrozenList())
     )
 
 
@@ -360,7 +366,7 @@ def test_plan_covers_current_aggregate_mutation_keys(
     actual = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     assert actual.keys == (done.key,)
     assert decode_json(checked.read_text(), schema=OutcomePlan) == OutcomePlan(
-        commit=commit, keys=FrozenList()
+        commit=Revision(commit), keys=FrozenList()
     )
 
 

@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 from re import Match
-from typing import Final, final, override
+from typing import Final, override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -58,7 +58,6 @@ def project_paths(
     )
 
 
-@final
 @stateful
 class Policy:
     configuration: Configuration
@@ -302,7 +301,6 @@ def wanted(
     return asked + FrozenList.of(rule_wanted(definitions, texts=texts))
 
 
-@final
 @stateful
 class Judged:
     drifted: FrozenList[Issue]

@@ -18,7 +18,7 @@ from ast import (
     expr,
     walk,
 )
-from typing import Final, final
+from typing import Final
 lazy from ast import Module, stmt
 lazy from collections.abc import Iterator
 
@@ -44,7 +44,6 @@ GUIDE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({DEPENDENT_COMMANDS: GUIDE})
 
 
-@final
 @stateful
 class Launch:
     command: str

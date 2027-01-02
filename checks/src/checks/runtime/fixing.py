@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -15,7 +14,6 @@ lazy from checks.plan.declaration import Check, Context
 lazy from checks.runtime.runner import Prepared
 
 
-@final
 @record
 class Fixed:
     check: str

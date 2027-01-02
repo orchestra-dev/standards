@@ -36,7 +36,7 @@ def checked_both_ways(
     _ = capsys.readouterr()
     ordinary = commanded(supplied, given=("verify",))
     assert '"check":"test"' in capsys.readouterr().out
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == ordinary
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == ordinary
     return capsys.readouterr().out
 
 
@@ -92,7 +92,7 @@ def test_queue_rechecks_exception_counts_against_its_first_parent(
     supplied = verify_at(fresh, scope="merge/17")
     assert commanded(supplied, given=("verify",)) == 1
     ordinary = capsys.readouterr()
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == 1
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == 1
     reused = capsys.readouterr()
     assert "reused complete pass" in reused.out
     assert "raises `count` from 1 to 2" in reused.err
@@ -105,7 +105,7 @@ def test_queue_rejects_higher_counts_before_running_unproven_checks(
 ) -> None:
     fresh, _ = queued(tmp_path, scenario=QueueCase.RAISED_COUNTS)
     supplied = queue_event(delta_fixture(fresh, status=0))
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == 1
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == 1
     assert "raises `count` from 1 to 2" in capsys.readouterr().err
     assert not (tmp_path / "calls").exists()
 
@@ -158,7 +158,7 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
             }),
         ),
     )
-    assert commanded(supplied, given=("verify", "--publish-proof")) == 1
+    assert commanded(supplied, given=("verify", "--proof", "publish")) == 1
     assert '"status":"unproven"' in capsys.readouterr().out
     assert not any(
         ref.startswith("refs/notes/standards-queue-proof/")
@@ -194,14 +194,14 @@ def test_queue_runs_only_the_units_with_changed_keys(
             }),
         ),
     )
-    assert commanded(changed, given=("verify", "--reuse-proof")) == 1
+    assert commanded(changed, given=("verify", "--proof", "reuse")) == 1
     assert commanded(queue_event(changed), given=("verify",)) == 1
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
     assert (
         commanded(
             queue_event(changed),
-            given=("verify", "--reuse-proof"),
+            given=("verify", "--proof", "reuse"),
         )
         == status
     )
@@ -225,7 +225,7 @@ def test_queue_does_not_run_checks_when_outcome_fetch_fails(
         "origin", str(tmp_path / "missing.git")
     )
     supplied = queue_event(delta_fixture(fresh, status=0))
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == 2
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == 2
     assert not (tmp_path / "calls").exists()
 
 
@@ -237,7 +237,7 @@ def test_queue_does_not_run_checks_when_proof_lookup_fails(
         "origin", str(tmp_path / "missing.git")
     )
     supplied = queue_event(verify_at(fresh, scope="merge/17"))
-    assert commanded(supplied, given=("verify", "--reuse-proof")) == 2
+    assert commanded(supplied, given=("verify", "--proof", "reuse")) == 2
 
 
 def test_an_existing_tree_proof_cannot_skip_newly_uncontrolled_checks(
@@ -253,9 +253,10 @@ def test_an_existing_tree_proof_cannot_skip_newly_uncontrolled_checks(
             | FrozenOrderedDict.of({"LIBRARIAN_OUTCOME_SCOPE": "merge/17"}),
         ),
     )
-    assert commanded(scoped, given=("verify", "--reuse-proof")) == 1
+    assert commanded(scoped, given=("verify", "--proof", "reuse")) == 1
     assert not (tmp_path / "calls").exists()
     assert (
-        commanded(queue_event(scoped), given=("verify", "--reuse-proof")) == 0
+        commanded(queue_event(scoped), given=("verify", "--proof", "reuse"))
+        == 0
     )
     assert (tmp_path / "calls").read_text() == "quick\ntest\n"

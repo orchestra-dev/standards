@@ -48,21 +48,18 @@ def settled(kind, name, scoped):
             unreachable(kind)
 """
 LABEL: Final = """\
-from typing import Literal, final
+from typing import Literal
 from std.record import record
 
 type Origin = Literal["check", "command"]
 
-@final
 @record
 class Judged:
     status: str
 
-@final
 @record
 class Recorded: ...
 
-@final
 @record
 class CheckResult:
     kind: Origin

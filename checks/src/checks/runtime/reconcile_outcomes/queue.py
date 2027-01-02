@@ -2,7 +2,7 @@ from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
 from sys import stderr
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Callable
 
 import pygit2
@@ -51,20 +51,17 @@ WORKFLOW: Final = PurePosixPath(".github/workflows/standards.yml")
 type Fetch = Callable[[str], str]
 
 
-@final
 @record(unknown="ignore")
 class Project:
     full_name: str
 
 
-@final
 @record(unknown="ignore")
 class HeadCommit:
     id: Commit
     tree_id: TreeId
 
 
-@final
 @record(unknown="ignore")
 class Run:
     id: int
@@ -80,14 +77,12 @@ class Run:
     conclusion: str
 
 
-@final
 @record(unknown="ignore")
 class Runs:
     total_count: int
     workflow_runs: FrozenList[Run]
 
 
-@final
 @record(unknown="ignore")
 class Artifact:
     id: int
@@ -96,7 +91,6 @@ class Artifact:
     digest: str
 
 
-@final
 @record(unknown="ignore")
 class Artifacts:
     total_count: int
@@ -161,7 +155,6 @@ def artifact(
             )
 
 
-@final
 @record
 class Download:
     run: str
@@ -305,7 +298,6 @@ def stage(
     return receipt
 
 
-@final
 @record
 class ReadFailure:
     code: str

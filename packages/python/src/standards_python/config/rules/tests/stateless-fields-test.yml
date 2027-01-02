@@ -2,13 +2,11 @@ id: stateless-fields
 valid:
   - |
     from collections.abc import Iterator
-    from typing import final
 
     from std.collections import FrozenList
     from std.record import record
 
 
-    @final
     @record
     class Rows:
         values: FrozenList[int]

@@ -12,7 +12,7 @@ from ast import (
     Subscript,
     walk,
 )
-from typing import Final, final
+from typing import Final
 lazy from ast import AST, arg, expr
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
@@ -132,7 +132,6 @@ def chain_declarations(
                 pass
 
 
-@final
 @stateful
 class Receivers:
     file: PurePath

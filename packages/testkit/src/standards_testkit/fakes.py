@@ -36,7 +36,6 @@ class Status(NamedTuple):
     status: str
 
 
-@final
 @record
 class Told:
     checks: FrozenList[CheckLine]

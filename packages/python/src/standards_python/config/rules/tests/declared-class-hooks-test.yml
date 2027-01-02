@@ -1,12 +1,9 @@
 id: declared-class-hooks
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Token:
         text: str

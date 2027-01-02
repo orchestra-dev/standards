@@ -1,7 +1,7 @@
 from ast import dump, parse
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterator
 
 from checks.base import imports
@@ -106,7 +106,6 @@ def test_every_shipped_python_rewrite_has_a_project_example() -> None:
     )
 
 
-@final
 @record
 class Example:
     rule: str

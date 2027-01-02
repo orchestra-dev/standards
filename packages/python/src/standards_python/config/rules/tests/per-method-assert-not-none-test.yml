@@ -1,12 +1,9 @@
 id: per-method-assert-not-none
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Account:
         owner: str

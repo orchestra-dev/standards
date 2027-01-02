@@ -1,6 +1,6 @@
 import re
 from pathlib import PurePosixPath
-from typing import Final, NewType, final
+from typing import Final, NewType
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -63,7 +63,6 @@ def qualified_key(code: str, *, qualifier: str) -> str:
     return f"{code}:{qualifier}" if qualifier else code
 
 
-@final
 @record
 class StructureKey:
     code: str
@@ -85,7 +84,6 @@ RuleId = NewType("RuleId", str)
 Count = NewType("Count", int)
 
 
-@final
 @record
 class RuleKey:
     rule_id: RuleId
@@ -157,14 +155,12 @@ def rule_covers(excepted: str, *, found: ExceptionKey) -> bool:
             return excepted == found
 
 
-@final
 @record
 class BaselineRationale:
     document: str
     row: str
 
 
-@final
 @record
 class BaselineAllowance:
     key: FrozenList[str]
@@ -173,7 +169,6 @@ class BaselineAllowance:
     rationale: BaselineRationale | None = None
 
 
-@final
 @record
 class ExceptionEntry:
     path: Glob
@@ -202,7 +197,6 @@ class ExceptionEntry:
         )
 
 
-@final
 @record
 class Issue:
     location: str
@@ -211,7 +205,6 @@ class Issue:
     entry: str = ""
 
 
-@final
 @record
 class Exceptions:
     entries: FrozenList[ExceptionEntry]
@@ -236,7 +229,6 @@ class Exceptions:
         )
 
 
-@final
 @stateful
 class ExceptedSources:
     parsed: OrderedMapping[str, Source]
@@ -302,7 +294,6 @@ def unlisted() -> Result[FrozenList[str], Issue]:
     return Ok(FrozenList())
 
 
-@final
 @record
 class UnreadCount: ...
 
@@ -334,7 +325,6 @@ def parse_count(
             )
 
 
-@final
 @record
 class ExceptionTable:
     path: Glob | InvalidGlob | None = None
@@ -348,7 +338,6 @@ class ExceptionTable:
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class ExceptionsFile:
     tables: FrozenList[ExceptionTable | None] = field(
@@ -370,7 +359,6 @@ def known_field(key: str) -> bool:
     return key in FIELDS or key in LISTS
 
 
-@final
 @record
 class UnreadAllowance: ...
 
@@ -596,7 +584,6 @@ def rule_files(
     )
 
 
-@final
 @record
 class AstGrepRule:
     id: RuleId

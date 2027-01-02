@@ -1,4 +1,4 @@
-from typing import Final, Literal, NewType, final
+from typing import Final, Literal, NewType
 
 from std.collections import FrozenList
 from std.record import record
@@ -17,7 +17,6 @@ Report regressions with the affected unit, inputs and elapsed time.
 Stop at push. Report the branch, commit, checks and any unresolved failures. The coordinator handles the merge queue and CI."""
 
 
-@final
 @record
 class Assignment:
     project: str
@@ -25,14 +24,12 @@ class Assignment:
     role: Role
 
 
-@final
 @record
 class Section:
     heading: str
     text: str
 
 
-@final
 @record(unknown="ignore")
 class Ticket:
     id: IssueId
@@ -40,26 +37,22 @@ class Ticket:
     sections: FrozenList[Section]
 
 
-@final
 @record
 class Prose:
     text: str
 
 
-@final
 @record
 class Block:
     prose: Prose
 
 
-@final
 @record
 class Canvas:
     title: str
     blocks: FrozenList[Block]
 
 
-@final
 @record
 class Brief:
     assignment: Assignment

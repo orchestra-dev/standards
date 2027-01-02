@@ -81,7 +81,6 @@ class SymbolIndexError(Exception):
     message: str
 
 
-@final
 @record
 class Links:
     texts: FrozenOrderedDict[PurePosixPath, str]
@@ -195,7 +194,6 @@ def generated_bodies(
     return FrozenOrderedDict.of({generated.ARCHITECTURE: body})
 
 
-@final
 @record
 class Documents:
     specs: Specs | None

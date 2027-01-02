@@ -13,7 +13,6 @@ from typing import (
     NotRequired,
     TypedDict,
     assert_never,
-    final,
 )
 lazy from collections.abc import Iterable, Iterator
 
@@ -377,7 +376,6 @@ def configured_features(
         yield FrozenList("--all-features")
 
 
-@final
 @stateful
 class Inspection:
     mode: AnalysisMode
@@ -390,7 +388,6 @@ class Inspection:
         return Tracer.provides(self.tracer).provide(work.traced(phase))
 
 
-@final
 @stateful
 class Build:
     binary: Path

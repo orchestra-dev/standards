@@ -4,7 +4,7 @@ from itertools import chain
 from pathlib import PurePosixPath
 from re import Match, search
 from shlex import join
-from typing import Final, NewType, final
+from typing import Final, NewType
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
@@ -50,7 +50,6 @@ STRINGS: Final = (
 )
 
 
-@final
 @record
 class CommandCheck:
     name: str
@@ -62,14 +61,12 @@ class CommandCheck:
     manifest: PurePosixPath | None = None
 
 
-@final
 @record
 class CommandChecks:
     entries: FrozenList[CommandCheck]
     problems: FrozenList[str]
 
 
-@final
 @record
 class InvalidPlace:
     text: str
@@ -78,7 +75,6 @@ class InvalidPlace:
 type Place = PurePosixPath | InvalidPlace
 
 
-@final
 @record
 class CommandCheckTable:
     name: str | None = None
@@ -94,7 +90,6 @@ class CommandCheckTable:
 InputName = NewType("InputName", str)
 
 
-@final
 @record
 class RunnerCase:
     name: str
@@ -103,7 +98,6 @@ class RunnerCase:
     reads: FrozenList[InputName] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class CaseManifest:
     case: FrozenList[RunnerCase]
@@ -115,14 +109,12 @@ NO_MANIFESTS: Final = FrozenOrderedDict[
 ]()
 
 
-@final
 @record
 class EndToEndTable:
     path: PurePosixPath | None = None
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class ChecksFile:
     checks: FrozenList[CommandCheckTable | None] = field(
@@ -605,12 +597,10 @@ def units_of(check: CommandCheck) -> Units:
     )
 
 
-@final
 @record
 class WholeProject: ...
 
 
-@final
 @record
 class NamedPackages: ...
 

@@ -1,7 +1,7 @@
 import re
 from itertools import chain
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
@@ -46,7 +46,6 @@ UNFIT_SPECS: Final = (
 PART_KEY_NAMES: Final = ", ".join(f"`{key}`" for key in PART_KEYS)
 
 
-@final
 @record
 class Part:
     language: str
@@ -57,14 +56,12 @@ class Part:
     test_trees: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Parts:
     entries: FrozenList[Part]
     problems: FrozenList[str]
 
 
-@final
 @record
 class PartTable:
     language: str | None = None
@@ -78,12 +75,10 @@ class PartTable:
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class UnfitSpecs: ...
 
 
-@final
 @record
 class PartsFile:
     parts: FrozenList[PartTable | None] = field(default_factory=FrozenList)

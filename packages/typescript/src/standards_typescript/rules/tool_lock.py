@@ -1,4 +1,4 @@
-from typing import Final, final
+from typing import Final
 
 from checks.base.pins import NPM_TOOLS, PinName, Pins
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
@@ -9,7 +9,6 @@ LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of_pairs(
 )
 
 
-@final
 @record
 class Lock:
     declared: FrozenOrderedDict[str, str]

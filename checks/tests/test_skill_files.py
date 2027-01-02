@@ -101,7 +101,7 @@ def test_every_project_gets_the_queue_policy_once_in_its_repository_skill(
     path = project / ".agents/skills/standards-repository/SKILL.md"
     written = path.read_text(encoding="utf-8")
     assert written.count("## Verification") == 1
-    assert "checks verify --reuse-proof" in written
+    assert "checks verify --proof reuse" in written
     assert "leave the full run to the merge queue" in written
     assert "start independent work in the same turn" in written
     assert "Defer any watch that ends the turn" in written

@@ -1,173 +1,133 @@
+from enum import Enum
 from pathlib import Path
-from typing import Annotated, Literal, final
+from typing import Literal, final
 
-from standards_cli.arguments import build
-from standards_cli.schema import Flag, Help, Positional
 from std.collections import FrozenList
+from std.program import Flag, Option, Positional, about
 from std.record import record
-lazy from standards_cli.arguments import Parser
+from std.schema import Whole
 
 from checks.plan.briefs import Role
-from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.selection import RunScope
-from checks.runtime.queue_proof import ProofMode
 
 
 @final
+class Seconds(Whole, least=1): ...
+
+
+@final
+class ProofUse(Enum):
+    PUBLISH = "publish"
+    REUSE = "reuse"
+
+
+@about("run checks without a pass, record the passes and push them")
 @record
 class Run:
-    command: Annotated[
-        Literal["run"],
-        Help(text="run checks without a pass, record the passes and push them"),
-    ]
-    run_scope: Annotated[
-        RunScope,
-        Flag(
-            spelling="--static",
-            value="static",
-            text="run the fast checks only, skipping tests and project commands",
-        ),
-    ] = "full"
-    parts: Annotated[
-        FrozenList[str],
-        Positional(metavar="PART", text="the parts to run, all if none"),
-    ] = FrozenList[str]()
+    run_scope: Flag[RunScope] = Flag(
+        on="static",
+        default="full",
+        spelling="--static",
+        text="run the fast checks only, skipping tests and project commands",
+    )
+    parts: Positional[FrozenList[str]] = Positional(
+        default=FrozenList[str](),
+        metavar="PART",
+        text="the parts to run, all if none",
+    )
 
 
-@final
+@about("verify the evidence for each check")
 @record
 class Verify:
-    command: Annotated[
-        Literal["verify"], Help(text="verify the evidence for each check")
-    ]
-    proof_mode: Annotated[
-        ProofMode | None,
-        Flag(
-            spelling="--publish-proof",
-            value=ProofMode.PUBLISH,
-            text="publish a complete ordinary verification for the open pull request",
+    proof: Option[ProofUse | None] = Option(
+        default=None,
+        metavar="publish|reuse",
+        text=(
+            "publish a complete ordinary verification for the open pull"
+            " request, or reuse a complete pass for an identical merge-group"
+            " tree and run the missing units in the queue"
         ),
-        Flag(
-            spelling="--reuse-proof",
-            value=ProofMode.REUSE,
-            text="reuse a complete pass for an identical merge-group tree or run the missing units in the queue",
-        ),
-    ] = None
+    )
 
 
-@final
+@about("emit the complete verification keys at a clean checkout's commit")
 @record
-class Plan:
-    command: Annotated[
-        Literal["outcome-plan"],
-        Help(
-            text="emit the complete verification keys at a clean checkout's commit"
-        ),
-    ]
-    commit: Annotated[str, Positional(text="the full object ID of HEAD")]
-    verification_keys: Annotated[
-        Path | None,
-        Help(
-            metavar="FILE",
-            text="also write the keys checked by verify without aggregate mutation keys",
-        ),
-    ] = None
+class OutcomePlan:
+    commit: Positional[str] = Positional(text="the full object ID of HEAD")
+    verification_keys: Option[Path | None] = Option(
+        default=None,
+        metavar="FILE",
+        text="also write the keys checked by verify without aggregate mutation keys",
+    )
 
 
-@final
+@about("measure mutation survivors")
 @record
 class Mutate:
-    command: Annotated[
-        Literal["mutate"], Help(text="measure mutation survivors")
-    ]
-    parts: Annotated[
-        FrozenList[str],
-        Positional(metavar="PART", text="the parts to measure, all if none"),
-    ] = FrozenList[str]()
+    parts: Positional[FrozenList[str]] = Positional(
+        default=FrozenList[str](),
+        metavar="PART",
+        text="the parts to measure, all if none",
+    )
 
 
-@final
+@about("refresh generated sections in project documentation")
 @record
 class Generate:
-    command: Annotated[
-        Literal["generate"],
-        Help(text="refresh generated sections in project documentation"),
-    ]
-    name: Annotated[Literal["architecture"], Positional()]
+    name: Positional[Literal["architecture"]] = Positional()
 
 
-@final
+@about("draw fresh property examples for selected core tests")
 @record
 class Explore:
-    command: Annotated[
-        Literal["explore"],
-        Help(text="draw fresh property examples for selected core tests"),
-    ]
-    seconds: Annotated[
-        int | None, Help(text="stop exploration after this many seconds")
-    ] = None
-    part: Annotated[str, Positional(metavar="PART")]
-    targets: Annotated[
-        FrozenList[str],
-        Positional(
-            metavar="TEST",
-            text="pytest node IDs, Cargo test name filters, or Vitest file filters",
-        ),
-    ]
+    part: Positional[str] = Positional(metavar="PART")
+    targets: Positional[FrozenList[str]] = Positional(
+        metavar="TEST",
+        text="pytest node IDs, Cargo test name filters, or Vitest file filters",
+    )
+    seconds: Option[Seconds | None] = Option(
+        default=None, text="stop exploration after this many seconds"
+    )
 
 
-@final
+@about("write the fixes the checks declare and name each file changed")
 @record
 class Fix:
-    command: Annotated[
-        Literal["fix"],
-        Help(
-            text="write the fixes the checks declare and name each file changed"
-        ),
-    ]
-    parts: Annotated[
-        FrozenList[str],
-        Positional(metavar="PART", text="the parts to fix, all if none"),
-    ] = FrozenList[str]()
+    parts: Positional[FrozenList[str]] = Positional(
+        default=FrozenList[str](),
+        metavar="PART",
+        text="the parts to fix, all if none",
+    )
 
 
-@final
+@about(
+    "write agent skills into .agents/skills and name each rule without a note or topic"
+)
 @record
 class Skills:
-    command: Annotated[
-        Literal["skills"],
-        Help(
-            text="write agent skills into .agents/skills and name each rule without a note or topic"
-        ),
-    ]
+    pass
 
 
-@final
+@about("write a lane brief and record it on the issue")
 @record
 class Brief:
-    command: Annotated[
-        Literal["brief"],
-        Help(text="write a lane brief and record it on the issue"),
-    ]
-    project: Annotated[str, Positional(metavar="PROJECT")]
-    issue: Annotated[str, Positional(metavar="ISSUE")]
-    role: Annotated[Role, Positional()]
-    output: Annotated[
-        Path,
-        Positional(
-            metavar="FILE", text="write a new brief or retry an identical one"
-        ),
-    ]
+    project: Positional[str] = Positional()
+    issue: Positional[str] = Positional()
+    role: Positional[Role] = Positional(text="integrator or worker")
+    output: Positional[Path] = Positional(
+        metavar="FILE", text="write a new brief or retry an identical one"
+    )
 
 
 type Command = (
-    Run | Verify | Plan | Mutate | Generate | Explore | Fix | Skills | Brief
+    Run
+    | Verify
+    | OutcomePlan
+    | Mutate
+    | Generate
+    | Explore
+    | Fix
+    | Skills
+    | Brief
 )
-
-
-def parser() -> Parser[Command]:
-    return build(
-        Command,
-        program="checks",
-        description=f"Run, verify or fix the checks of the parts in {CHECKS_TOML}.",
-    )

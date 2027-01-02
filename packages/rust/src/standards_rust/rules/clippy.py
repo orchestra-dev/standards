@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable
 
 import tomli_w
@@ -30,7 +30,6 @@ BAN_KEYS: Final = FrozenList(
 )
 
 
-@final
 @record
 class ClippyBan:
     path: RustPath
@@ -44,7 +43,6 @@ class ClippyBan:
         )
 
 
-@final
 @record
 class ClippyConfig:
     disallowed_types: FrozenList[ClippyBan]

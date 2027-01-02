@@ -19,8 +19,10 @@ from types import SimpleNamespace
 from typing import Annotated, Any, Callable, ClassVar, Literal, Optional
 
 from std.collections import FrozenList, FrozenOrderedDict, Relation
+from std.program import Flag, OneOf, Option, Positional
 from std.record import error, record as row
 from std.result import Ok, Err, Result
+from std.schema import Length, Pattern, Range, Text, Whole
 
 class Plain:
     pass
@@ -55,6 +57,8 @@ def diagnoses(
         ("Optional[int | list[int]]", "list[int]"),
         ('Annotated[list[int], "units"]', "list[int]"),
         ("Ok[list[int], str]", "list[int]"),
+        ("Option[list[int]]", "list[int]"),
+        ("OneOf[Plain | None]", "Plain"),
         ('"Later"', "Later"),
         ("Later", "Later"),
     ),
@@ -113,6 +117,39 @@ class Entry[T]:
     ignored: "Metadata[object]"
     legacy: Legacy
     count: Count
+"""
+    assert FrozenList.of(diagnoses(tmp_path, text)) == ()
+
+
+def test_field_kinds_hold_what_their_values_hold(tmp_path: Path) -> None:
+    text = f"""{IMPORTS}
+@row
+class Chosen:
+    number: Option[int]
+
+@row
+class Command:
+    folder: Positional[str]
+    names: Option[FrozenList[str]]
+    quiet: Flag[Literal["quiet", "loud"]]
+    chosen: OneOf[Chosen | None]
+    title: Length[str]
+    share: Range[float]
+    revision: Pattern
+"""
+    assert FrozenList.of(diagnoses(tmp_path, text)) == ()
+
+
+def test_named_value_types_are_record_values(tmp_path: Path) -> None:
+    text = f"""{IMPORTS}
+class Digest(Text, pattern="[0-9a-f]{{40}}"): ...
+
+class Port(Whole, least=1): ...
+
+@row
+class Deployment:
+    commit: Digest
+    ports: FrozenList[Port]
 """
     assert FrozenList.of(diagnoses(tmp_path, text)) == ()
 

@@ -58,6 +58,8 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
         "name >> (file_size >> render)",
         "name >> files.unlinked",
         "name >> files.shared()",
+        "name >> files.waiting(files.exclusive())",
+        "name >> files.in_turn",
         "payload >> File(name)",
         "config >> encode(Json(Config)) >> files.Log(rule.config)",
         "New(native)",

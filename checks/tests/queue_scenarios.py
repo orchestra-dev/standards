@@ -16,7 +16,7 @@ def queued(
         assert (
             commanded(
                 verify_at(project, scope="pr/17", fixture=fixture),
-                given=("verify", "--publish-proof"),
+                given=("verify", "--proof", "publish"),
             )
             == 0
         )

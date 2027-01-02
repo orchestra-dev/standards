@@ -12,7 +12,7 @@ from ast import (
     arg,
     expr,
 )
-from typing import Final, final
+from typing import Final
 lazy from typing import TypeGuard
 
 from librarian.core.python_bindings import Defined, SymbolFact
@@ -32,7 +32,6 @@ from standards_python.rules.record_fields import (
 from standards_python.rules.source import unquoted
 
 
-@final
 @stateful
 class TypeRef:
     expression: expr

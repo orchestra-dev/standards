@@ -1,5 +1,4 @@
 from signal import ITIMER_REAL, SIGALRM, getitimer, getsignal, raise_signal
-from typing import final
 
 import pytest
 from psutil import AccessDenied, NoSuchProcess
@@ -11,7 +10,6 @@ from checks.plan.budget import CheckTimeoutError
 from checks.runtime.budget import bounded
 
 
-@final
 @stateful
 class Descendant:
     pid: int

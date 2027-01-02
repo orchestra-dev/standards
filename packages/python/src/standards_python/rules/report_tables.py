@@ -18,7 +18,7 @@ from ast import (
     expr,
     walk,
 )
-from typing import Final, final
+from typing import Final
 lazy from ast import Module
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePath
@@ -199,7 +199,6 @@ def pieces(node: expr) -> Iterator[expr]:
             pass
 
 
-@final
 @stateful
 class Rendering:
     kinds: SymbolKinds

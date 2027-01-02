@@ -1,6 +1,6 @@
 from functools import cache
 from pathlib import PurePosixPath
-from typing import Final, assert_never, final, override
+from typing import Final, assert_never, override
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -12,12 +12,10 @@ SEPARATOR: Final = "/"
 RELATIVE: Final = FrozenOrderedSet("", ".", "..")
 
 
-@final
 @record
 class AnyDepth: ...
 
 
-@final
 @record
 class Segment:
     pattern: str
@@ -36,7 +34,6 @@ def written(part: GlobPart) -> str:
             assert_never(part)
 
 
-@final
 @record
 class Glob:
     parts: FrozenList[GlobPart]
@@ -65,7 +62,6 @@ def matched(path: PurePosixPath, *, glob: Glob) -> bool:
     return path.full_match(str(glob))
 
 
-@final
 @record
 class InvalidGlob:
     text: str

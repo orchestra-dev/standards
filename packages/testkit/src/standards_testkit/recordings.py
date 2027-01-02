@@ -65,14 +65,12 @@ def unprepared(_: Path) -> None:
     return None
 
 
-@final
 @std.record.stateful
 class RuleReports:
     names: FrozenList[str]
     select: Callable[[Iterable[Recorded], str], Recorded]
 
 
-@final
 @std.record.stateful
 class Recorder:
     laid: Callable[[Case], OrderedMapping[str, str]]

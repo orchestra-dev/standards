@@ -2,7 +2,7 @@ import re
 from enum import Enum, auto
 from itertools import takewhile
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -50,7 +50,6 @@ FIX: Final = (
 )
 
 
-@final
 @record
 class WorkflowStep:
     run: str | None = None
@@ -62,7 +61,6 @@ class LiteralCondition(Enum):
     DISABLED = auto()
 
 
-@final
 @record
 class WorkflowJob:
     name: str | None = None
@@ -71,7 +69,6 @@ class WorkflowJob:
     steps: FrozenList[WorkflowStep] = field(default_factory=FrozenList)
 
 
-@final
 @record
 class Workflow:
     events: FrozenList[str] = field(default_factory=FrozenList)
@@ -86,7 +83,6 @@ class Workflow:
 STEP_FILE: Final[Schema[Workflow]] = Schema(name="StepFile")
 
 
-@final
 @record
 class Located:
     place: str

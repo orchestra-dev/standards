@@ -4,7 +4,6 @@ from os import environ
 from pathlib import Path
 from re import fullmatch
 from sys import stdout
-from typing import final
 
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedSet
@@ -18,14 +17,12 @@ lazy from std.collections import OrderedSequence, OrderedSet
 from checks.plan.queue import MAIN, SHA, CommandError, ResolutionError
 
 
-@final
 @record
 class Revisions:
     base: str
     head: str
 
 
-@final
 @record(unknown="ignore")
 class MergeGroup:
     base_ref: str
@@ -33,13 +30,11 @@ class MergeGroup:
     head_sha: str
 
 
-@final
 @record(unknown="ignore")
 class QueueEvent:
     merge_group: MergeGroup
 
 
-@final
 @record(unknown="ignore")
 class PushEvent:
     ref: str
@@ -47,25 +42,21 @@ class PushEvent:
     after: str
 
 
-@final
 @record(unknown="ignore")
 class Head:
     sha: str
 
 
-@final
 @record(unknown="ignore")
 class Base:
     ref: str
 
 
-@final
 @record(unknown="ignore")
 class Stack:
     base: Base
 
 
-@final
 @record(unknown="ignore")
 class PullRequest:
     number: int
@@ -81,7 +72,6 @@ class PullRequest:
         return target.ref == branch
 
 
-@final
 @record
 class Revision:
     sha: str

@@ -1,7 +1,7 @@
 from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import PurePosixPath
-from typing import Final, NewType, Protocol, assert_never, final, override
+from typing import Final, NewType, Protocol, assert_never, override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
@@ -51,7 +51,7 @@ VERIFICATION: Final = (
     "",
     (
         "- Test changed behavior and affected callers locally. If the merge"
-        " group runs `checks verify --reuse-proof`, leave the full run to the"
+        " group runs `checks verify --proof reuse`, leave the full run to the"
         " merge queue. Librarian decides which results still apply."
     ),
     (
@@ -108,7 +108,6 @@ ORDER: Final = FrozenOrderedDict.of_pairs(
 )
 
 
-@final
 @record
 class Snippet:
     code: str
@@ -128,7 +127,6 @@ class Missing(StrEnum):
     TOPIC = auto()
 
 
-@final
 @record
 class Unguided:
     missing: FrozenOrderedSet[Missing]
@@ -138,7 +136,6 @@ class Unguided:
 type Guide = Guided | Unguided
 
 
-@final
 @record
 class RuleSource:
     rule: RuleId
@@ -149,7 +146,6 @@ class RuleSource:
     passing: Snippet | None = None
 
 
-@final
 @record
 class Guidance:
     rule: RuleId
@@ -159,14 +155,12 @@ class Guidance:
     passing: Snippet | None
 
 
-@final
 @record
 class Profile:
     tool: Linter
     summary: FrozenList[str]
 
 
-@final
 @record
 class CoreSettings:
     part: PurePosixPath
@@ -175,7 +169,6 @@ class CoreSettings:
     pure: FrozenList[ModuleName]
 
 
-@final
 @record
 class Teaching:
     configs: FrozenList[str] = field(default_factory=FrozenList)
@@ -198,7 +191,6 @@ class Formats(Protocol):
     ) -> Effect[str, Malformed]: ...
 
 
-@final
 @stateful
 class Formatter:
     pin: PinName
@@ -222,7 +214,6 @@ class Formatter:
 type Grouped = FrozenOrderedDict[Topic, FrozenList[Guidance]]
 
 
-@final
 @record
 class Skill:
     name: SkillName

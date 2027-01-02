@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import Final, Never, Protocol, assert_never, final, override
+from typing import Final, Never, Protocol, assert_never, override
 lazy from collections.abc import Callable, Iterable
 
 from librarian.core import settings
@@ -31,32 +31,27 @@ lazy from std.effect import Effect, Scope
 from checks.base.exceptions import EXCEPTIONS
 
 
-@final
 @record
 class Nearest:
     name: Segment
 
 
-@final
 @record
 class AncestorConfig:
     marker: Segment
     names: FrozenList[Segment]
 
 
-@final
 @record
 class AtRoot:
     name: Segment
 
 
-@final
 @record
 class At:
     path: RepoPath
 
 
-@final
 @record
 class Everywhere: ...
 
@@ -64,7 +59,6 @@ class Everywhere: ...
 type ConfigFile = Nearest | AncestorConfig | AtRoot | At | Everywhere
 
 
-@final
 @record
 class Config:
     file: ConfigFile
@@ -103,12 +97,10 @@ def config_names(*names: str) -> FrozenOrderedSet[Segment]:
 type Wanted = Callable[[PurePosixPath], bool]
 
 
-@final
 @record
 class LanguageFiles: ...
 
 
-@final
 @stateful
 class Matching:
     wanted: Wanted
@@ -122,7 +114,6 @@ DEFINITIONS: Final = FrozenOrderedSet[SymbolKind](
 )
 
 
-@final
 @stateful
 class PerFile:
     reach: Local | Interface = field(default_factory=Local)
@@ -138,14 +129,12 @@ class ProjectDigest(Protocol):
     def __call__(self) -> Effect[Key | None, Never, Scope]: ...
 
 
-@final
 @stateful
 class ProjectedPart:
     scope: PartScope
     digest: ProjectDigest
 
 
-@final
 @record
 class PerPart:
     scope: PartScope = PartScope.PART
@@ -161,7 +150,6 @@ class FoundConfig(Protocol):
     def __call__(self) -> Effect[Iterable[Config]]: ...
 
 
-@final
 @stateful
 class PerRule:
     rules: RuleFiles
@@ -171,13 +159,11 @@ class PerRule:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
-@final
 @stateful
 class PerCase:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
-@final
 @stateful
 class PerTest:
     files: SubjectFiles = field(default_factory=LanguageFiles)
@@ -187,7 +173,6 @@ def function_kinds() -> FrozenOrderedSet[SymbolKind]:
     return FUNCTIONS
 
 
-@final
 @stateful
 class PerMutant:
     by: str
@@ -202,7 +187,6 @@ type Grain = (
 )
 
 
-@final
 @stateful
 class Units:
     grain: Grain = field(default_factory=PerPart)

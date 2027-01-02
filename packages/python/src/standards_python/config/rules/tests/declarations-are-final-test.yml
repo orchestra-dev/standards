@@ -80,6 +80,20 @@ valid:
 
     class OrderedKeysView[K](KeysView[K]):
         pass
+  - |
+    from std.record import record, stateful
+
+    @record
+    class Order:
+        amount: int
+
+    @record(unknown="ignore")
+    class Report:
+        total: int
+
+    @stateful
+    class Inbox:
+        owner: str
 invalid:
   - |
     LIMIT = 3

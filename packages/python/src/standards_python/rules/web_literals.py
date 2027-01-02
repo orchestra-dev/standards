@@ -491,7 +491,6 @@ class ExpressionForm(Enum):
     FRAGMENT = auto()
 
 
-@final
 @stateful
 class ScriptContext:
     python: Module | None

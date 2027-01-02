@@ -7,7 +7,7 @@ from shutil import copyfile, copytree, ignore_patterns
 from signal import SIGKILL
 from tempfile import mkdtemp
 from time import monotonic, sleep
-from typing import Final, assert_never, final
+from typing import Final, assert_never
 
 import checks.runtime.git
 import pytest
@@ -40,7 +40,6 @@ NO_FILES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict()
 ANSI: Final = re.compile(r"\x1b\[[0-9;]*m")
 
 
-@final
 @record
 class Verdict:
     outcome: str
@@ -49,7 +48,6 @@ class Verdict:
     count: int = 0
 
 
-@final
 @record
 class Checked:
     status: int
@@ -63,7 +61,6 @@ class Checked:
         )
 
 
-@final
 @record
 class Fixtures:
     root: Path

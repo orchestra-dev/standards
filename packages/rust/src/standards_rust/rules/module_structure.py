@@ -1,7 +1,7 @@
 from enum import StrEnum, auto
 from itertools import pairwise
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.comments import ParseStatus, Source
@@ -58,7 +58,6 @@ class Coverage(StrEnum):
     GENERATED = auto()
 
 
-@final
 @stateful
 class Module:
     root: PurePosixPath
@@ -70,7 +69,6 @@ class Module:
     coverage: Coverage = Coverage.COMPLETE
 
 
-@final
 @record
 class Import:
     name: str

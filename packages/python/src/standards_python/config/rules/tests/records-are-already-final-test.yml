@@ -1,0 +1,57 @@
+id: records-are-already-final
+valid:
+  - |
+    from typing import final
+
+    from std.record import error, record
+
+
+    @record
+    class Order:
+        amount: int
+
+
+    @final
+    @error
+    class MissingOrderError(Exception):
+        order: int
+  - |
+    from std.record import record
+
+    @record
+    class Order:
+        amount: int
+  - |
+    from typing import final
+
+    @final
+    class Invoice:
+        def total(self) -> int:
+            return 0
+invalid:
+  - |
+    from typing import final
+    from std.record import record
+
+    @final
+    @record
+    class Order:
+        amount: int
+  - |
+    import typing
+    from std.record import record
+
+    @record(unknown="ignore")
+    @typing.final
+    class Report:
+        total: int
+  - |
+    from typing import final
+    from std.record import stateful
+    from std.schema import camel, keyed
+
+    @keyed(camel)
+    @final
+    @stateful
+    class Inbox:
+        owner: str

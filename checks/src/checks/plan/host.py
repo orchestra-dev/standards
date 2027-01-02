@@ -1,4 +1,3 @@
-from typing import final
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
@@ -15,14 +14,12 @@ type Clock = Callable[[], float]
 type Write = Callable[[str], object]
 
 
-@final
 @record
 class NoteFailure:
     operation: str
     diagnostic: str
 
 
-@final
 @record
 class RunRoot:
     run: str
@@ -30,7 +27,6 @@ class RunRoot:
     temp: Path
 
 
-@final
 @stateful
 class Shell:
     folder: Path

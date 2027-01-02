@@ -1,4 +1,4 @@
-from typing import Final, final
+from typing import Final
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Reach
@@ -36,20 +36,16 @@ pytest_add_cli_args = ["--hypothesis-profile=mutation"]
 """
 CHECKS: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
 CHECKED_POSITION: Final = """\
-from typing import final
-
 from std.collections import FrozenList
 from std.record import record
 from std.result import Err, Ok, Result
 
 
-@final
 @record
 class Capture:
     samples: FrozenList[int]
 
 
-@final
 @record
 class InvalidPosition:
     position: int
@@ -86,7 +82,6 @@ def rule_path(rule: str, *, reach: Reach = Reach.EVERYWHERE) -> str:
     return f"src/remedies/{layer}/{rule.replace('-', '_')}.py"
 
 
-@final
 @record
 class Rewrite:
     rule: RuleId
@@ -161,6 +156,28 @@ def selected(rows: OrderedSequence[int]) -> OrderedSequence[int]:
         before="tuple(",
         after="FrozenList.of(",
     ),
+    Rewrite(
+        rule=RuleId("records-are-already-final"),
+        source="""\
+from typing import final
+
+from std.record import error, record
+
+
+@final
+@record
+class Order:
+    amount: int
+
+
+@final
+@error
+class MissingOrderError(Exception):
+    order: int
+""",
+        before="@final\n@record",
+        after="@record",
+    ),
 )
 
 
@@ -184,7 +201,7 @@ async def delivered(work: Effect[int, OSError]) -> Result[int, OSError]:
 LANGUAGE_TRAITS: Final = """\
 from collections.abc import Iterable
 from enum import Enum, auto, unique
-from typing import Final, final
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -195,7 +212,6 @@ class Family(Enum):
     DOCUMENT = auto()
 
 
-@final
 @record
 class LanguageInfo:
     family: Family
@@ -347,7 +363,7 @@ async def ready(scan):
         await sleep(1)
 """
 SCHEDULED: Final = """\
-from typing import Final, final
+from typing import Final
 lazy from pathlib import Path
 
 from std.capabilities import retry
@@ -365,7 +381,6 @@ lazy from std.stream import Pipeline
 TARGET: Final = 3
 
 
-@final
 @record
 class BelowTarget:
     total: int
@@ -382,7 +397,7 @@ def at_least_three(total: int) -> Steps[int, BelowTarget]:
 TOTAL: Final = Json(int)
 read_total: Final = read >> decode(TOTAL)
 ready: Final = retry(on=BelowTarget)[Spaced(seconds=1) >> take(2)](
-    locked[shared(wait=False)](read_total) >> at_least_three
+    locked[shared()](read_total) >> at_least_three
 )
 
 
@@ -394,7 +409,7 @@ def publish_total(
 """
 FILE_STEPS: Final = """\
 from pathlib import Path
-from typing import Final, final
+from typing import Final
 
 from std import blocking
 from std.codec import Json, decode, encode
@@ -419,7 +434,6 @@ lazy from std.schema import Malformed
 lazy from std.stream import Pipeline
 
 
-@final
 @record
 class Config:
     name: str
@@ -445,7 +459,7 @@ def replace(target: Path) -> Effect[bytes, OSError]:
     return b"new" >> File(target)
 
 
-guard: Final = with_suffix(".lock") >> exclusive(wait=False)
+guard: Final = with_suffix(".lock") >> exclusive()
 publish: Final = prepare_parent >> locked[guard](replace)
 
 
@@ -547,7 +561,7 @@ def rows(path: Path, *, ids: OrderedCollection[int]) -> Stream[bool, Error]:
     return during(streamed(ids) >> exists)
 """
 MANAGED: Final = """\
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Callable
 
 from std.capabilities import Capability, capability
@@ -555,7 +569,6 @@ from std.effect import Effect, Steps, do
 from std.record import record
 
 
-@final
 @record
 class Connection:
     port: int

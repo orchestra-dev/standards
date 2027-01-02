@@ -85,8 +85,8 @@ def test_passes_that_cannot_be_pushed_fail_the_run_and_are_named(
     _ = repo.remotes.create("origin", str(work / "missing.git"))
     found = run_fake(work, fake=(check("lint"),))
     assert found.status == 2
-    assert found.stderr.startswith("librarian notes sync failed: ")
-    assert f"\n{UNSTORED}: librarian notes sync failed: " in found.stderr
+    assert found.stderr.startswith("librarian notes-sync failed: ")
+    assert f"\n{UNSTORED}: librarian notes-sync failed: " in found.stderr
     assert recorded(work) == ("passed",)
 
 
@@ -109,7 +109,7 @@ def test_verify_needs_recorded_passes_it_can_fetch_and_read(work: Path) -> None:
     _ = repo.remotes.create("origin", str(work / "missing.git"))
     unfetched = run_fake(work, fake=(), selection=PLAN)
     assert unfetched.status == 2
-    assert unfetched.stderr.startswith("librarian notes sync failed: ")
+    assert unfetched.stderr.startswith("librarian notes-sync failed: ")
     assert unfetched.stderr.endswith(f"\n{UNFETCHED}\n")
     _ = pygit2.init_repository(str(work / "missing.git"), bare=True)
     fetched = run_fake(work, fake=(), selection=PLAN)

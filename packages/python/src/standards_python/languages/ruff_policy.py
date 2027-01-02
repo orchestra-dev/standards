@@ -2,7 +2,7 @@ from ast import Attribute, Call, Import, ImportFrom, Name, walk
 from enum import Enum
 from itertools import islice
 from pathlib import Path, PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator
 
@@ -54,7 +54,6 @@ class Probe(Enum):
     UNEXCEPTED = "unexcepted"
 
 
-@final
 @record
 class ApiPolicy:
     role: ProjectRole | None
@@ -63,7 +62,6 @@ class ApiPolicy:
     provided: FrozenOrderedSet[str] = std_api.MISSING
 
 
-@final
 @record
 class PickleImport:
     module: ModuleName
@@ -71,7 +69,6 @@ class PickleImport:
     end: Point
 
 
-@final
 @stateful
 class RuffSource:
     root: Path

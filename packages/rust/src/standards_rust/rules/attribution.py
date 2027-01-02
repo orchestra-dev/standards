@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.stale import STALE
@@ -38,7 +38,6 @@ TEST_FAILURES: Final = FrozenOrderedSet("failure", "error")
 ERROR: Final = "error"
 
 
-@final
 @stateful
 class Evidence:
     built: str = ""

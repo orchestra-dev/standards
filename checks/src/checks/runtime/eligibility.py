@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import assert_never, final
+from typing import assert_never
 
 from librarian.core import verification
 from librarian.core.declarations import AlwaysRuns
@@ -24,7 +24,6 @@ class Fresh(Enum):
     FRESH_SCAN = "fresh scan"
 
 
-@final
 @record
 class Eligibility:
     part: str

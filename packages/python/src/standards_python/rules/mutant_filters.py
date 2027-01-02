@@ -8,7 +8,7 @@ from ast import (
     unparse,
 )
 from types import CodeType
-from typing import Final, final
+from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding
@@ -31,7 +31,6 @@ COMPILED_NAME: Final = "mutant"
 type Function = FunctionDef | AsyncFunctionDef
 
 
-@final
 @record
 class CompiledCode:
     co_code: bytes
@@ -43,7 +42,6 @@ class CompiledCode:
 type Compiled = CompiledCode | str
 
 
-@final
 @record
 class Span:
     first: int
@@ -51,7 +49,6 @@ class Span:
     name: str
 
 
-@final
 @record
 class Complaint:
     function: str
@@ -59,7 +56,6 @@ class Complaint:
     message: str
 
 
-@final
 @record
 class Filtered:
     killed: FrozenOrderedSet[str]

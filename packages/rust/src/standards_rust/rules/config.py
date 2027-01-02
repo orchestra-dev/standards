@@ -1,7 +1,7 @@
 from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, Literal, final
+from typing import Final, Literal
 lazy from collections.abc import Iterator
 
 from checks.base.exceptions import FLAKY
@@ -18,7 +18,6 @@ from standards_rust.rules.cargo import StandardsMetadata
 type LintLevel = Literal["allow", "warn", "expect", "deny", "forbid"]
 
 
-@final
 @record
 class LintSetting:
     level: LintLevel
@@ -53,7 +52,6 @@ class RetryDeclaration(Enum):
     PRESENT = "present"
 
 
-@final
 @record
 class CargoLints:
     rust: Lints = FrozenOrderedDict()
@@ -67,13 +65,11 @@ class CargoLints:
 NO_LINTS: Final = CargoLints()
 
 
-@final
 @record
 class LocalDependency:
     path: PurePosixPath | None = None
 
 
-@final
 @record
 class WorkspaceDependency:
     path: PurePosixPath | None = None
@@ -85,7 +81,6 @@ type Dependency = LocalDependency | WorkspaceDependency
 type Dependencies = FrozenOrderedDict[str, Dependency]
 
 
-@final
 @record
 class FromWorkspace: ...
 
@@ -93,7 +88,6 @@ class FromWorkspace: ...
 type Publish = PublishPolicy | FrozenList[str]
 
 
-@final
 @record
 class OrdinaryTarget:
     name: str | None = None
@@ -101,7 +95,6 @@ class OrdinaryTarget:
     crate_types: FrozenList[str] = FrozenList()
 
 
-@final
 @record
 class ProcMacroTarget:
     name: str | None = None
@@ -112,7 +105,6 @@ class ProcMacroTarget:
 type CargoTarget = OrdinaryTarget | ProcMacroTarget
 
 
-@final
 @record
 class CargoPackageTable:
     name: str | None = None
@@ -122,7 +114,6 @@ class CargoPackageTable:
     standards: StandardsMetadata | None = None
 
 
-@final
 @record
 class CargoWorkspace:
     lints: CargoLints | None = None
@@ -131,7 +122,6 @@ class CargoWorkspace:
     publish: Publish = PublishPolicy.UNRESTRICTED
 
 
-@final
 @record
 class CargoManifest:
     lints: CargoLints | None = None
@@ -144,14 +134,12 @@ class CargoManifest:
     dependencies: FrozenList[Dependencies] = FrozenList()
 
 
-@final
 @record
 class CargoConfig:
     proptest_cases: str | int | None = None
     forced_proptest_settings: FrozenList[str] = FrozenList()
 
 
-@final
 @record
 class MutantsConfig:
     exclude_globs: FrozenList[Glob | InvalidGlob] = FrozenList()
@@ -160,14 +148,12 @@ class MutantsConfig:
     examine_re: FrozenList[str] = FrozenList()
 
 
-@final
 @record
 class NextestProfile:
     retries: RetryDeclaration = RetryDeclaration.ABSENT
     overrides: FrozenList[RetryDeclaration] = FrozenList()
 
 
-@final
 @record
 class NextestConfig:
     retries: RetryDeclaration = RetryDeclaration.ABSENT

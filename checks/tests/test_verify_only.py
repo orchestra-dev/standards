@@ -30,7 +30,7 @@ QUEUE: Final = (
     VERIFIED
     + """\
         if: github.event_name == 'push'
-      - run: uv run python -I -m checks verify --reuse-proof
+      - run: uv run python -I -m checks verify --proof reuse
         if: github.event_name == 'merge_group'
 """
 )
@@ -83,7 +83,7 @@ def test_ci_that_runs_the_checks_fails() -> None:
             rule="workflows/verify-only",
             message=(
                 "job `checks` runs `checks run`, so CI runs the checks"
-                " [workflows/verify-only]; fix: use `checks verify --reuse-proof`"
+                " [workflows/verify-only]; fix: use `checks verify --proof reuse`"
                 " in the merge group and `checks verify` for published or"
                 " imported evidence, or,"
                 " if it can't apply, a `workflows/verify-only` exception with"

@@ -1,5 +1,5 @@
 from enum import Enum, auto
-from typing import Literal, final, override
+from typing import Literal, override
 
 from std.collections import FrozenList
 from std.record import field, record, stateful
@@ -7,7 +7,6 @@ from std.record import field, record, stateful
 type Kind = Literal["line", "block", "doc", "docstring"]
 
 
-@final
 @record
 class Comment:
     line: int
@@ -16,7 +15,6 @@ class Comment:
     precedes: str = ""
 
 
-@final
 @record
 class Attribute:
     line: int
@@ -29,7 +27,6 @@ class ParseStatus(Enum):
     COMPLETE = auto()
 
 
-@final
 @stateful
 class Source:
     text: str

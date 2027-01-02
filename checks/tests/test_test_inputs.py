@@ -1,6 +1,6 @@
 from pathlib import Path
 from shutil import copytree
-from typing import Final, final
+from typing import Final
 lazy from typing import Literal
 
 import pytest
@@ -40,7 +40,6 @@ def exercised(
     return told(work, status=status)
 
 
-@final
 @record
 class Fixtures:
     mode: str

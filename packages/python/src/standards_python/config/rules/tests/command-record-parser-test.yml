@@ -1,26 +1,25 @@
 id: command-record-parser
 valid:
   - |
-    from typing import Annotated, Literal, final
-    lazy from collections.abc import Iterable
-
-    from standards_cli.arguments import build
-    from standards_cli.schema import Help, Positional
+    from std.files import STDOUT
+    from std.program import ARGV, Option, Positional, parsed, program
     from std.record import record
-    from std.result import catching
+    from std.stream import step
 
 
-    @final
     @record
     class Show:
-        command: Literal["show"]
-        name: Annotated[str, Positional(text="symbol to show")]
-        depth: Annotated[int, Help(text="maximum hops")] = 1
+        name: Positional[str] = Positional(text="symbol to show")
+        depth: Option[int] = Option(default=1, text="maximum hops")
 
 
-    @catching(TypeError)
-    def parse(words: Iterable[str]) -> Show:
-        return build(Show, program="symbols").parse(words)
+    @step
+    def shown(given: Show) -> str:
+        return f"{given.name} to depth {given.depth}\n"
+
+
+    def main() -> int:
+        return ARGV >> parsed(Show) >> shown >> STDOUT > program
   - 'parser.parse_args(arguments)'
   - 'help_text = parser.add_argument'
   - 'actions.add_parser_alias("show")'

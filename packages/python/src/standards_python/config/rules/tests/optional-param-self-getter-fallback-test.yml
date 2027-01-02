@@ -1,12 +1,9 @@
 id: optional-param-self-getter-fallback
 valid:
   - |
-    from typing import final
-
     from std.record import record
 
 
-    @final
     @record
     class Page:
         size: int
