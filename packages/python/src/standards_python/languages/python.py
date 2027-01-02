@@ -57,6 +57,7 @@ from checks.plan.declaration import (
     PerDefinition,
     Rule,
     Toolchain,
+    Tools,
     Whole,
     Workspace,
 )
@@ -82,7 +83,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, collected
 from std.files import allocate_directory
-from std.record import amend, record, replace, stateful, to
+from std.record import amend, record, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 from std.stream import each
@@ -1146,7 +1147,7 @@ def pytested(
     )
     log = log_of(context, name=check)
     if context.audit_pytest is not None:
-        tools = replace(context.tools, run=context.audit_pytest)
+        tools = amend(context.tools, to(Tools, run=context.audit_pytest))
         auditing = amend(
             tree,
             to(PythonTree, context=amend(context, to(Context, tools=tools))),
