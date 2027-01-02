@@ -53,6 +53,7 @@ from checks.plan.units import WHOLE
 from checks.rules.repository.guidance import GUIDED
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
+lazy from checks.base.git_index import Snapshot
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.package import Loader, Package
@@ -232,6 +233,16 @@ def project_sources(
             yield source
 
 
+def formatters_of(
+    packages: OrderedMapping[Language, Enabled],
+) -> FrozenList[Formatter]:
+    return FrozenList.of(
+        each.package.formatter
+        for each in packages.values()
+        if each.package.formatter is not None
+    )
+
+
 def taught(
     folder: Path,
     *,
@@ -252,11 +263,7 @@ def taught(
         for language, each in packages.items()
     )
     settings = core_settings(folder, found=packages)
-    formatters = FrozenList.of(
-        each.package.formatter
-        for each in packages.values()
-        if each.package.formatter is not None
-    )
+    formatters = formatters_of(packages)
     off = disabled(exceptions)
     local = project_rules(folder, paths=paths, found=found)
     return Taught(
@@ -429,6 +436,7 @@ def shown(origin: str, *, folder: Path) -> str:
     )
 
 
+@blocking.step
 @do
 def skills_taught(
     context: Context,
@@ -444,6 +452,15 @@ def skills_taught(
     )
 
 
+@blocking.step
+def taken_skills(
+    folder: Path,
+    *,
+    taken: Snapshot,
+) -> OrderedMapping[PurePosixPath, str]:
+    return committed(folder, paths=(entry.path for entry in project(taken)))
+
+
 @std.effect.effect
 async def skills_drifted(
     context: Context,
@@ -455,12 +472,7 @@ async def skills_drifted(
             return Ok(unworked(error))
         case returned:
             taken = returned.value
-    reads = partial(
-        committed,
-        context.project,
-        paths=(entry.path for entry in project(taken)),
-    )
-    contents = value(await blocking.call(reads))
+    contents = value(await (context.project >> taken_skills(taken=taken)))
     result = await skills_judged(
         context=context, loaders=loaders, committed=contents
     )
@@ -474,9 +486,7 @@ def skills_judged(
     loaders: OrderedMapping[str, Loader],
     committed: OrderedMapping[PurePosixPath, str],
 ) -> std.effect.Steps[Outcome, Malformed]:
-    found = yield from blocking.call(
-        partial(skills_taught, context, loaders=loaders)
-    )
+    found = yield from (context >> skills_taught(loaders=loaders))
     expected = yield from wanted(found, context=context)
     return drifted(expected, committed=committed)
 
@@ -486,14 +496,12 @@ def skills_check(
     *,
     loaders: OrderedMapping[str, Loader],
 ) -> Check:
-    tools: FrozenList[PinName]
-    match skills_taught(context, loaders=loaders):
-        case Err():
-            tools = FrozenList()
-        case loaded:
-            tools = FrozenList.of(
-                formatter.pin for formatter in loaded.value.formatters
-            )
+    tools: FrozenList[PinName] = FrozenList.of(
+        formatter.pin
+        for formatter in formatters_of(
+            enabled(context.project, loaders=loaders)
+        )
+    )
     return Check(
         name=SKILLS_CHECK,
         run=worktree_step(

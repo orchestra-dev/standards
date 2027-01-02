@@ -1,4 +1,3 @@
-from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
@@ -29,15 +28,17 @@ from std.collections import (
 from std.effect import Scope, Steps, do
 from std.files import Log, temp_directory
 from std.record import amend, stateful, to
-from std.result import Ok
+from std.result import Ok, raised
+from std.schema import Malformed
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context, OutputStreams
 lazy from librarian.core.hermetic import TreeRun
 
 from standards_python.languages.coverage_context import HYPOTHESIS_PLUGIN
 from standards_python.languages.files import symlinked
-from standards_python.languages.sourced import pyproject_loaded
+from standards_python.languages.sourced import pyproject_loaded, pyproject_read
 from standards_python.rules.pyproject import TEST_SUPPORT, FixtureTool
+lazy from standards_python.rules.pyproject import Pyproject
 
 HYPOTHESIS: Final = FrozenList("-q", "-p", "standards_hypothesis_runner")
 NO_ENVIRONMENT: Final = FrozenOrderedDict[str, str]()
@@ -218,17 +219,21 @@ def uses_testkit(project: Path) -> bool:
             return False
 
 
-def fixture_tools(project: Path) -> FrozenOrderedSet[FixtureTool]:
-    match pyproject_loaded(project):
-        case Ok(manifest):
-            return manifest.tools.test_tools
-        case _:
+def fixture_tools(
+    manifest: Pyproject | Malformed,
+) -> FrozenOrderedSet[FixtureTool]:
+    match manifest:
+        case Malformed():
             return FrozenOrderedSet()
+        case _:
+            return manifest.tools.test_tools
 
 
 def tool_pins(project: Path) -> FrozenList[PinName]:
     others: FrozenList[PinName] = FrozenList.of(
-        tool for tool in fixture_tools(project) if tool != "UV"
+        tool
+        for tool in fixture_tools(raised(pyproject_loaded(project).merged()))
+        if tool != "UV"
     )
     return FrozenList("UV", *others)
 
@@ -241,12 +246,11 @@ def link_programs(
     programs: Iterable[str],
 ) -> Steps[Verdict | None, OSError]:
     context = tree.context
+    locate = blocking.step(context.tools.locate)
     for name in programs:
-        target = yield from blocking.call(
-            partial(
-                context.tools.locate,
-                ProgramLookup(program=name, environment=context.environment),
-            )
+        target = yield from (
+            ProgramLookup(program=name, environment=context.environment)
+            >> locate
         )
         if target is None:
             return Verdict(
@@ -321,7 +325,8 @@ def link_compiler(
 def with_fixture_tools(
     tree: PythonTree,
 ) -> Steps[PythonTree | Verdict, OSError, Scope]:
-    tools = yield from blocking.call(partial(fixture_tools, tree.project))
+    manifest = yield from (tree.project >> pyproject_read).merged()
+    tools = fixture_tools(manifest)
     if not tools:
         return tree
     environment = tree.run.environment

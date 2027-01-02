@@ -1,4 +1,3 @@
-from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, Never
 lazy from collections.abc import Iterable, Iterator
@@ -24,7 +23,7 @@ lazy from checks.plan.declaration import Context
 from standards_python.languages.files import (
     canonical,
     regular,
-    sorted_paths,
+    sorted_matches,
 )
 from standards_python.languages.payloads import decode_lock, decode_pyproject
 from standards_python.languages.sourced import (
@@ -224,9 +223,8 @@ def trusted_cores(
     pins = yield from git_pins(context, own=own)
     cache = (yield from uv_cache(context)) if pins else ""
     if cache:
-        directory = Path(cache)
-        databases = yield from sorted_paths(
-            partial(directory.glob, GIT_DATABASES)
+        databases = yield from (
+            Path(cache) >> sorted_matches(pattern=GIT_DATABASES)
         )
     else:
         databases = FrozenList[Path]()

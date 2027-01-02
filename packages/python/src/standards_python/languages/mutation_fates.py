@@ -20,6 +20,7 @@ from checks.base.mutation import (
 from checks.languages.judging import readable, readable_texts
 from librarian.core.digests import content_digest
 from librarian.core.verification import ScopeName
+from std import blocking
 from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
@@ -47,7 +48,11 @@ lazy from std.collections import OrderedMapping
 lazy from std.effect import Effect
 lazy from std.schema import Malformed
 
-from standards_python.languages.files import regular, sorted_paths, source_text
+from standards_python.languages.files import (
+    regular,
+    sorted_matches,
+    source_text,
+)
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutant_filters import (
@@ -220,6 +225,20 @@ def module_metadata(
     return FrozenOrderedDict.of_pairs(
         (path, decoded_metadata(text)) for path, text in sources.items()
     )
+
+
+@blocking.step
+@do
+def reusable_metadata(
+    project: Path,
+    *,
+    modules: Iterable[PurePosixPath],
+    work: MutationWork | None,
+) -> Steps[
+    OrderedMapping[PurePosixPath, Result[MutmutMetadata, Malformed]], Malformed
+]:
+    found = yield from module_metadata(project, modules=modules)
+    return reused(found, work=work)
 
 
 class CoverageProvider(Enum):
@@ -444,6 +463,25 @@ def mutation_observations(
     )
 
 
+@blocking.step
+def observed(
+    run: MutmutRun,
+    *,
+    definitions: Iterable[Definition],
+    selected: OrderedSet[str],
+    killers: Path,
+    plan: MutationPlan,
+) -> None:
+    plan.observe(
+        mutation_observations(
+            run,
+            definitions=definitions,
+            selected=selected,
+            killers=killers,
+        )
+    )
+
+
 def mutation_observation(
     key: str,
     *,
@@ -551,8 +589,7 @@ async def generated_source(
 
 @catching(OSError)
 async def scanned_sources(project: Path) -> OrderedSequence[PurePosixPath]:
-    root = project / "mutants"
-    scan = sorted_paths(partial(root.rglob, "*.py.meta"))
+    scan = (project / "mutants") >> sorted_matches(pattern="**/*.py.meta")
     paths = value(await scan)
     sources = FrozenList.of(meta.with_suffix("") for meta in paths)
     found = streamed(sources) >> partial(generated_source, project=project)

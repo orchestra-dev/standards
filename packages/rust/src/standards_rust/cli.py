@@ -1,5 +1,4 @@
 import sys
-from functools import partial
 from pathlib import Path
 from typing import Annotated, Final, assert_never, final
 
@@ -8,7 +7,6 @@ from checks.base.values import Failed, Reason, Verdict
 from checks.runtime.installed_tools import read_pins, standards
 from standards_cli.arguments import build
 from standards_cli.schema import Help, Positional
-from std import blocking
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.effect import Scope, Steps, TracerPort, do
 from std.record import record
@@ -110,8 +108,8 @@ def inventory(
     logs = yield from canonical(request.output).failing_as(filesystem_error)
     _ = yield from create_directory(logs).failing_as(filesystem_error)
     jobs = yield from reserved_cores(at_most=request.jobs, wait=True)
-    context = yield from blocking.call(
-        partial(prepared, root, home=home, logs=logs, pins=pins, jobs=jobs)
+    context = yield from (
+        root >> prepared(home=home, logs=logs, pins=pins, jobs=jobs)
     )
     result = yield from inspected(
         context, selected=request.selected, tracer=tracer

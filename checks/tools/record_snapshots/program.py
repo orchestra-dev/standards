@@ -131,6 +131,7 @@ def examples(scratch: Path) -> Iterator[tuple[str, Path]]:
     yield "intent", unstaged(scratch / "intent")
 
 
+@blocking.step
 def prepared(scratch: Path) -> FrozenOrderedDict[str, Path]:
     unborn(dirty(scratch / "missing"))
     return FrozenOrderedDict.of_pairs(examples(scratch))
@@ -150,7 +151,7 @@ def named_comparison(
 @do
 def captured(scratch: Path) -> Steps[GitEvidence, OSError, Environment]:
     version = yield from output(scratch, "--version")
-    paths = yield from blocking.call(partial(prepared, scratch))
+    paths = yield from (scratch >> prepared)
     root = scratch / "intent"
     _ = yield from output(root, "add", "-N", "new.txt")
     index = yield from ((root / ".git/index") >> read)
