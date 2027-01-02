@@ -227,20 +227,6 @@ def module_metadata(
     )
 
 
-@blocking.step
-@do
-def reusable_metadata(
-    project: Path,
-    *,
-    modules: Iterable[PurePosixPath],
-    work: MutationWork | None,
-) -> Steps[
-    OrderedMapping[PurePosixPath, Result[MutmutMetadata, Malformed]], Malformed
-]:
-    found = yield from module_metadata(project, modules=modules)
-    return reused(found, work=work)
-
-
 class CoverageProvider(Enum):
     MUTMUT = auto()
     EXTERNAL = auto()
@@ -419,6 +405,20 @@ def reused(
     return FrozenOrderedDict.of_pairs(
         (path, reuse(result)) for path, result in metadata.items()
     )
+
+
+@blocking.step
+@do
+def reusable_metadata(
+    project: Path,
+    *,
+    modules: Iterable[PurePosixPath],
+    work: MutationWork | None,
+) -> Steps[
+    OrderedMapping[PurePosixPath, Result[MutmutMetadata, Malformed]], Malformed
+]:
+    found = yield from module_metadata(project, modules=modules)
+    return reused(found, work=work)
 
 
 def observations_of(
