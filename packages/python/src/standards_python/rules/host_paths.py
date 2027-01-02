@@ -164,11 +164,13 @@ def file_arguments(
 FILE_STEPS: Final = FrozenOrderedSet(
     "std.files.exclusive",
     "std.files.shared",
+    "std.files.waiting",
     "std.files.with_suffix",
 )
 PATH_STEPS: Final = std_api.METADATA | FrozenOrderedSet(
     "std.files.read",
     "std.files.ensured_directory",
+    "std.files.in_turn",
     "std.files.resolved_path",
     "std.files.unlinked",
 )

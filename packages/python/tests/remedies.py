@@ -382,7 +382,7 @@ def at_least_three(total: int) -> Steps[int, BelowTarget]:
 TOTAL: Final = Json(int)
 read_total: Final = read >> decode(TOTAL)
 ready: Final = retry(on=BelowTarget)[Spaced(seconds=1) >> take(2)](
-    locked[shared(wait=False)](read_total) >> at_least_three
+    locked[shared()](read_total) >> at_least_three
 )
 
 
@@ -446,7 +446,7 @@ def replace(target: Path) -> Effect[bytes, OSError]:
     return b"new" >> File(target)
 
 
-guard: Final = with_suffix(".lock") >> exclusive(wait=False)
+guard: Final = with_suffix(".lock") >> exclusive()
 publish: Final = prepare_parent >> locked[guard](replace)
 
 
