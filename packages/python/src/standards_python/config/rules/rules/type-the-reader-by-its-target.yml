@@ -2,7 +2,7 @@ id: type-the-reader-by-its-target
 language: python
 severity: error
 message: "the type checker ignores a type argument written before `.of(...)` or `.of_pairs(...)`"
-note: "drop the type argument and give the type where the value lands: `names: FrozenList[str] = FrozenList.of(found)`, or a declared return or parameter type"
+note: "drop the type argument and give the type where the value lands: `names: FrozenList[str] = FrozenList.of(found)` or `sizes: FrozenOrderedDict[str, int] = FrozenOrderedDict.of_pairs(pairs)`, or a declared return or parameter type"
 metadata:
   category: banned
   topic: types
@@ -10,4 +10,4 @@ rule:
   kind: call
   has:
     field: function
-    regex: "^(\\w+[.])*Frozen(List|OrderedSet|OrderedDict)\\[[\\s\\S]*\\][.](of|of_pairs)$"
+    regex: "^(\\w+[.])*(Frozen(List|OrderedSet|OrderedDict)|Relation)\\[[\\s\\S]*\\][.](of|of_pairs)$"

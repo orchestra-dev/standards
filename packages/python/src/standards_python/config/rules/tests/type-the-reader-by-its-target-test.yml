@@ -16,6 +16,8 @@ valid:
     table = FrozenOrderedDict.of_pairs((name, len(name)) for name in names)
   - |
     first = FrozenList[int](1, 2)
+  - |
+    owners: Relation[str, str] = Relation.of(pairs)
 invalid:
   - |
     names = FrozenList[str].of(found)
@@ -25,3 +27,5 @@ invalid:
     unique = collections.FrozenOrderedSet[object].of(name for name in names)
   - |
     table = FrozenOrderedDict[str, FrozenList[int]].of(given)
+  - |
+    owners = Relation[str, str].of(pairs)
