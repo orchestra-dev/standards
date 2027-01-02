@@ -193,7 +193,7 @@ def spent(
         "units_run": spending.units_run,
         "units_reused": spending.units_reused,
     })
-    _ = _active.set(replace(trace, phases=phases))
+    _ = _active.set(amend(trace, to(Trace, phases=phases)))
 
 
 def attribute_value(values: OrderedSequence[str | None]) -> str:

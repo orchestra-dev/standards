@@ -68,7 +68,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import amend, field, record, replace, to
+from std.record import amend, field, record, to
 from std.result import Ok
 lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
@@ -489,7 +489,9 @@ def test_format_checks_with_the_standard_config_and_the_exceptions(
 
 def fixed(given: Context, check: str) -> Verdict:
     found = named(given, check)
-    return verdicts.ran(replace(found, run=found.fix), given=given)
+    return verdicts.ran(
+        amend(found, to(Check, run=found.fix or found.run)), given=given
+    )
 
 
 @pytest.mark.parametrize("config", FrozenList(("ruff.toml", ".ruff.toml")))

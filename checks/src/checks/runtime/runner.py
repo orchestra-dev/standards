@@ -54,7 +54,7 @@ from std.collections import (
 )
 from std.consumers import duplicated
 from std.effect import Effect, Steps, do
-from std.record import amend, field, record, replace, stateful, to
+from std.record import amend, field, record, stateful, to
 from std.result import Err, Ok, Result, catching
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
@@ -1085,7 +1085,13 @@ def timed_recheck(
             recheck_seconds=found.state.spent.recheck_seconds + seconds,
         ),
     )
-    return replace(found, state=amend(found.state, to(State, spent=spent)))
+    return amend(
+        found,
+        to(
+            execution.Rechecked[State],
+            state=amend(found.state, to(State, spent=spent)),
+        ),
+    )
 
 
 def reported(
@@ -1096,11 +1102,11 @@ def reported(
 ) -> State:
     for told in results:
         emit(session.host.write, record=check_line(told))
-    return replace(
-        state,
-        statuses=state.statuses
-        + FrozenList(status_of(told.decision) for told in results),
-    )
+    statuses = FrozenList[Status]((
+        *state.statuses,
+        *(status_of(told.decision) for told in results),
+    ))
+    return amend(state, to(State, statuses=statuses))
 
 
 def concluded(

@@ -25,7 +25,7 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedMapping,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import Manifests
@@ -108,7 +108,7 @@ NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
 def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
-    return replace(base, **changed)
+    return amend(base, to(Pins, **changed))
 
 
 def decode_json[T](text: str, *, schema: type[T]) -> T:

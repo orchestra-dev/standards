@@ -3,7 +3,7 @@ from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import amend, record, replace, to
+from std.record import amend, record, to
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.git_index import project_entries
@@ -36,7 +36,7 @@ def fixed(*, context: Context, check: Check) -> Fixed:
     before = blobs(project)
     ran = executed(
         attempt=Attempt(context=context),
-        check=replace(check, run=check.fix),
+        check=amend(check, to(Check, run=check.fix or check.run)),
         chosen=Chosen(selected=FrozenOrderedSet()),
     )
     after = blobs(project)

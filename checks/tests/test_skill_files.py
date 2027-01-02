@@ -4,6 +4,7 @@ import pytest
 from checks.base.values import Failed, Passed
 from checks.languages import skills
 from checks.languages.skills import skills_drifted
+from checks.plan.declaration import Context
 from checks.plan.skills import (
     Formatter,
 )
@@ -12,7 +13,7 @@ from standards_testkit.shells import context, log
 from standards_testkit.worktrees import repository, tracked, write
 from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 from std.result import value
 
 from tests.skill_data import (
@@ -134,7 +135,7 @@ def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
 ) -> None:
     _ = generate(project, tmp_path=tmp_path)
     tracked(project)
-    given = replace(context(project), standards=str(tmp_path / "home"))
+    given = amend(context(project), to(Context, standards=tmp_path / "home"))
     known = loaders(tmp_path)
     assert (
         value(skills_drifted(given, loaders=known) > runtime.run).status
@@ -208,7 +209,7 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
     assert "```python\nshort = (1)\n```" in examples
     assert project / "pyproject.toml" in found.reads
     tracked(project)
-    given = replace(context(project), standards=str(tmp_path / "home"))
+    given = amend(context(project), to(Context, standards=tmp_path / "home"))
     known = loaders(tmp_path, formatter=BRACKETED)
     assert (
         value(skills_drifted(given, loaders=known) > runtime.run).status

@@ -15,7 +15,12 @@ from checks.languages.judging import (
     told,
     verdict_logged,
 )
-from librarian.core.python_bindings import MissingModule
+from librarian.core.python_bindings import (
+    FoundModule,
+    MissingModule,
+    ModuleSource,
+    UnknownModule,
+)
 from librarian.core.symbol_kinds import SymbolKinds
 from librarian.shell.python_symbols import (
     MissingTypeStubsError,
@@ -30,7 +35,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, Scope
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
@@ -192,8 +197,12 @@ def source_with_stubs(name: str, *, read: ReadModule) -> ModuleLookup:
         case MissingModule():
             return lookup
         case stub if stub.source is not None and stub.source.file == expected:
-            aliased = replace(stub.source, module=source.module)
-            return replace(stub, source=aliased)
+            aliased = amend(stub.source, to(ModuleSource, module=source.module))
+            match stub:
+                case FoundModule():
+                    return amend(stub, to(FoundModule, source=aliased))
+                case UnknownModule():
+                    return amend(stub, to(UnknownModule, source=aliased))
         case _:
             return lookup
 

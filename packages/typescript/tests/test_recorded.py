@@ -2,17 +2,18 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from checks.base.pins import PinName
 from checks.plan.declaration import Finished, Invocation, Tools
 from standards_testkit.catalogued import Case, Recorded
 from standards_testkit.helpers import PINS, decode_json, ok
-from standards_testkit.recorded import encoded
+from standards_testkit.recorded import Recording, encoded
 from standards_testkit.recordings import Recorder, decoded, record, stale
 from standards_testkit.shells import faked
 from standards_typescript.languages.typescript import OxlintItem, OxlintReport
 from std import runtime
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import value
 
 from tests.cases import CASES, RECORDED
@@ -110,9 +111,15 @@ def test_removing_another_rule_keeps_the_cases_bytes(
     assert "KNIP" not in recording.tools
     assert FrozenList(recording.outputs) == ("oxlint.json",)
     assert recording.tools.get("OXLINT") == PINS.OXLINT
-    updated = replace(
+    updated = amend(
         recording,
-        tools=recording.tools | FrozenOrderedDict.of({"OXLINT": "1.0"}),
+        to(
+            Recording,
+            tools=FrozenOrderedDict[PinName, str]((
+                *recording.tools.items(),
+                ("OXLINT", "1.0"),
+            )),
+        ),
     )
     assert ok(encoded(updated)) != ok(encoded(recording))
     report = recording.outputs.get("oxlint.json")

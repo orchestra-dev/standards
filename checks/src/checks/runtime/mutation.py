@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 from librarian.core.holds import Commit
 from librarian.core.keys import Invocation, Key
 from librarian.core.mutants import Fate, Killed, MutantKeys, Survived
-from librarian.core.units import Change, Mutant, NamedTest, Unit
+from librarian.core.units import Change, Check, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
 from std.collections import (
     FrozenList,
@@ -17,7 +17,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import amend, record, replace, to
+from std.record import amend, record, to
 lazy from librarian.core.keys import Part
 lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys
@@ -157,7 +157,9 @@ def invocation(
     call = Invocation(
         arguments=FrozenList((*original, "execution", execution, *members))
     )
-    return amend(unit, to(Unit, check=replace(unit.check, invocation=call)))
+    return amend(
+        unit, to(Unit, check=amend(unit.check, to(Check, invocation=call)))
+    )
 
 
 def covered_keys(

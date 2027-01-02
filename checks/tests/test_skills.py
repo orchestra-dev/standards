@@ -20,7 +20,7 @@ from checks.plan.skills import (
     unguided,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace
+from std.record import amend, to
 
 FAILING: Final = Snippet(code="items = []\n")
 PASSING: Final = Snippet(code="items = ()\n")
@@ -179,10 +179,13 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
         profiles=FrozenOrderedDict.of({"python": ()}),
         settings=FrozenOrderedDict.of({
             "python": (
-                replace(
+                amend(
                     SETTINGS,
-                    modules=FrozenOrderedSet(("app.core",)),
-                    pure=FrozenList(),
+                    to(
+                        CoreSettings,
+                        modules=FrozenOrderedSet((module_name("app.core"),)),
+                        pure=FrozenList(),
+                    ),
                 ),
             ),
         }),

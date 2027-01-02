@@ -87,7 +87,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import amend, field, record, replace, to
+from std.record import amend, field, record, to
 from std.result import Err, Ok, raised
 from std.schema import Malformed
 lazy from checks.plan.declaration import Check
@@ -603,7 +603,10 @@ def test_the_format_fix_runs_oxfmt_as_the_check_with_write(tools: Path) -> None:
     found = given(tools, Node())
     assert ran(found, "format", FrozenList()) == Verdict(status=Passed())
     declared = named(found, "format")
-    fixed = verdicts.ran(replace(declared, run=declared.fix), given=found)
+    fixed = verdicts.ran(
+        amend(declared, to(Check, run=declared.fix or declared.run)),
+        given=found,
+    )
     assert fixed == Verdict(status=Passed())
     checked, written = calls(tools)
     assert written == checked.replace(" --list-different ", " --write ")
@@ -614,7 +617,10 @@ def test_the_format_fix_runs_oxfmt_as_the_check_with_write(tools: Path) -> None:
             statuses=FrozenOrderedDict.of({"oxfmt": 2}),
         ),
     )
-    failed = verdicts.ran(replace(declared, run=declared.fix), given=failing)
+    failed = verdicts.ran(
+        amend(declared, to(Check, run=declared.fix or declared.run)),
+        given=failing,
+    )
     assert failed == Verdict(status=Failed())
 
 

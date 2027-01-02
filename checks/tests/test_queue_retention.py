@@ -28,7 +28,7 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.command import Exited
 from std.effect import settled
-from std.record import amend, replace, to
+from std.record import amend, to
 from std.result import Err, Ok, raised
 from std.runtime import TestClock, run
 lazy from std.collections import OrderedSequence
@@ -290,14 +290,20 @@ def changed_receipts() -> FrozenList[Receipt]:
 
 def rejected_evidence() -> Iterator[receipts.Evidence]:
     for receipt in changed_receipts():
-        yield replace(VALID, receipt=receipt)
-    yield replace(
+        yield amend(VALID, to(receipts.Evidence, receipt=receipt))
+    yield amend(
         VALID,
-        passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED}),
+        to(
+            receipts.Evidence,
+            passes=FrozenOrderedDict.of({"d" * 64: Evidence.UNAUDITED}),
+        ),
     )
-    yield replace(
+    yield amend(
         VALID,
-        passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS}),
+        to(
+            receipts.Evidence,
+            passes=FrozenOrderedDict.of({str(KEY): Evidence.PYTEST_READS}),
+        ),
     )
 
 

@@ -37,7 +37,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.record import amend, replace, to
+from std.record import amend, to
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -449,10 +449,13 @@ def test_a_declared_verdict_reports_its_status_reason_and_findings() -> None:
         passes(),
     )
     assert FrozenList(results(found)) == (
-        replace(
+        amend(
             result("types", ".", None, "failed"),
-            reason=Reason(text="cargo metadata failed", fix=None),
-            findings=(finding,),
+            to(
+                CheckLine,
+                reason=Reason(text="cargo metadata failed", fix=None),
+                findings=FrozenList((finding,)),
+            ),
         ),
     )
 
@@ -534,7 +537,9 @@ def test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it() -> (
         passed=FrozenOrderedSet(("b",)),
         owned=FrozenOrderedDict.of({"a.py": FrozenList((own,))}),
     )
-    assert credited(failed, scope="a.py") == replace(failed, findings=(own,))
+    assert credited(failed, scope="a.py") == amend(
+        failed, to(Verdict, findings=FrozenList((own,)))
+    )
     assert credited(failed, scope="b") == Verdict(status=Passed())
     assert credited(failed, scope="c.py") is failed
 
