@@ -105,6 +105,32 @@ def test_the_pinned_formatter_expands_a_wrapped_header_once(
     assert (root / "subject.py").read_bytes() == AFTER.encode()
 
 
+def test_the_format_check_names_every_file_it_would_change(
+    tmp_path: Path,
+) -> None:
+    root = repository(tmp_path)
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "comma.py": BEFORE,
+            "fine.py": AFTER,
+            "spaces.py": "x=1\n",
+            "syntax.py": "x = (\n",
+        }),
+    )
+    tracked(root)
+    verdict = shells.checked(
+        "python", check="format", given=shells.real(root, tools=SUBPROCESSES)
+    )
+    assert FrozenList.of(
+        (str(finding.path), finding.rule) for finding in verdict.findings
+    ) == (
+        ("comma.py", "multiline-parameter-comma"),
+        ("spaces.py", "unformatted"),
+        ("syntax.py", "invalid-syntax"),
+    )
+
+
 def test_the_formatter_wraps_an_overlong_single_line_and_finishes_in_one_fix(
     tmp_path: Path,
 ) -> None:

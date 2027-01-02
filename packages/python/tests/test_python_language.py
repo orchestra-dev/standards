@@ -467,7 +467,7 @@ def test_format_checks_with_the_standard_config_and_the_exceptions(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": ""}))
-    fake = Fake()
+    fake = Fake(probed="[]")
     assert ran(faked(root, fake), "format") == Verdict(status=Passed())
     [call] = calls(root)
     standard = f"{HOME}/{PYTHON_STANDARD}"
@@ -475,9 +475,9 @@ def test_format_checks_with_the_standard_config_and_the_exceptions(
     excepted = "lint.extend-per-file-ignores"
     configs = f"--config {standard} --config {RUFF_EXCLUDED}"
     assert call.startswith(f"{ruff} format {configs} --config {excepted}")
-    assert call.endswith(" --check .")
+    assert call.endswith(" --output-format=json --check .")
     assert ran(faked(root, Fake(status=1)), "format") == Verdict(
-        status=Failed(),
+        status=Failed()
     )
     assert ran(faked(root, Fake(missing=MISSING)), "format") == NO_UVX
 
@@ -514,7 +514,7 @@ def test_ruff_uses_a_standalone_project_config(
 @pytest.mark.parametrize(
     ("check", "checking", "fixing"),
     FrozenList(
-        ("format", " --check", ""),
+        ("format", " --output-format=json --check", ""),
         ("lint", " --output-format=json", " --fix --output-format=json"),
     ),
 )
