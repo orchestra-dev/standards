@@ -90,3 +90,13 @@ def logs_in(root: RunRoot | None, *, name: str) -> Path:
     if root is None:
         return retained_logs(prefix="tmp", base=None)
     return retained_logs(prefix=f"{name}.", base=root.folder)
+
+
+@contextmanager
+def scratch(root: RunRoot | None, *, prefix: str) -> Generator[Path]:
+    base = root.temp if root is not None else None
+    folder = retained_logs(base=base, prefix=prefix)
+    try:
+        yield folder
+    finally:
+        removed(folder)

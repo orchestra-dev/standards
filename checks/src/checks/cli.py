@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Final, Literal, assert_never
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
@@ -91,7 +90,7 @@ from checks.runtime.runner import (
     synced,
 )
 from checks.runtime.schemas import decode_parts
-from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
+from checks.runtime.temp import TMPDIR, base_of, logs_in, owned, scratch
 from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
@@ -1068,7 +1067,7 @@ def part_planned(
         tell=placed.tell,
         profile=placed.profile,
     )
-    match keys_for(part, shell=placed, pins=pins, host=planning):
+    match planned := keys_for(part, shell=placed, pins=pins, host=planning):
         case Err(errors):
             _ = placed.tell("".join(f"{line}\n" for line in errors))
             return 2
@@ -1076,6 +1075,13 @@ def part_planned(
             stored = found >> encode(Json(PlanKeys)) >> std.files.File(path)
             _ = raised(stored > runtime.run(core_limit=1))
             return 0
+        case _:
+            assert_never(planned)
+
+
+def part_keys(path: Path) -> PlanKeys:
+    stored = receipts.read(path)
+    return raised(Json(PlanKeys).parse(stored))
 
 
 def planned_parts(
@@ -1083,11 +1089,10 @@ def planned_parts(
     *,
     shell: Shell,
     pins: Pins,
-) -> OrderedSequence[PlanKeys] | None:
-    temporary = shell.root.temp if shell.root is not None else None
-    with TemporaryDirectory(dir=temporary) as folder:
+) -> Result[FrozenList[PlanKeys], FrozenList[str]]:
+    with scratch(shell.root, prefix="plan-") as folder:
         paths = FrozenOrderedDict.of_pairs(
-            (part, Path(folder) / f"{number}.json")
+            (part, folder / f"{number}.json")
             for number, part in enumerate(parts)
         )
         tasks: FrozenOrderedDict[str, Task[None]] = FrozenOrderedDict.of_pairs(
@@ -1104,12 +1109,14 @@ def planned_parts(
             stages=FrozenList(None),
             output=Output(write=shell.write, tell=shell.tell),
         )
-        if any(statuses.values()):
-            return None
-        return FrozenList.of(
-            raised(Json(PlanKeys).parse(receipts.read(path)))
-            for path in paths.values()
+        unplanned = FrozenList.of(
+            f"checks outcome-plan: could not plan {name}"
+            for name, status in statuses.items()
+            if status
         )
+        if unplanned:
+            return Err(unplanned)
+        return Ok(FrozenList.of(map(part_keys, paths.values())))
 
 
 def planning_inputs(shell: Shell) -> tuple[OrderedSequence[Part], Pins] | None:
@@ -1157,9 +1164,12 @@ def plan_for(
             else Warmup.INDEX
         ),
     )
-    planned = planned_parts(parts, shell=placed, pins=pins)
-    if planned is None:
-        return None
+    match planned_parts(parts, shell=placed, pins=pins):
+        case Err(error):
+            complain(error)
+            return None
+        case returned:
+            planned = returned.value
     _ = shell.tell(
         "".join(
             f"checks outcome-plan: {summary(batch.eligibility)}\n"

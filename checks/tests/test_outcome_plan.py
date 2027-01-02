@@ -283,6 +283,10 @@ def test_every_part_with_an_invalid_check_is_reported(
     assert not actual.out
     assert "one: the part names the check missing" in actual.err
     assert "two: the part names the check missing" in actual.err
+    assert summaries(actual.err) == FrozenList(
+        "checks outcome-plan: could not plan one",
+        "checks outcome-plan: could not plan two",
+    )
 
 
 def test_an_unavailable_origin_prevents_an_outcome_plan(
