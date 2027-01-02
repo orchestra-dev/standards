@@ -39,7 +39,7 @@ type RunScope = Literal["static", "full"]
 COMMAND_CHECK: Final = "command"
 WHOLE: Final = ScopeName(".")
 MUTATION: Final = "mutation"
-TESTING: Final = FrozenOrderedSet(("test", "doctest"))
+TESTING: Final = FrozenOrderedSet("test", "doctest")
 
 
 @final
@@ -81,7 +81,7 @@ class Scoped:
     @property
     def keys(self) -> FrozenList[Key]:
         if self.keyed is not None and self.keyed.key is not None:
-            return FrozenList((self.keyed.key,))
+            return FrozenList(self.keyed.key)
         return FrozenList()
 
 
@@ -114,11 +114,11 @@ def command_check_name(language: str, *, check: CommandCheck) -> str:
 def stages_of(mode: Mode, *, scope: RunScope = "full") -> FrozenList[Stage]:
     match mode:
         case "run" if scope == "static":
-            return FrozenList(("fast",))
+            return FrozenList("fast")
         case "run" | "queue":
-            return FrozenList(("fast", "slow"))
+            return FrozenList("fast", "slow")
         case "verify" | "mutate":
-            return FrozenList(("all",))
+            return FrozenList("all")
         case _:
             assert_never(mode)
 
@@ -145,7 +145,7 @@ def chosen_command_checks(
     command_checks: Iterable[CommandCheck],
 ) -> FrozenList[CommandCheck]:
     return (
-        FrozenList(command_checks)
+        FrozenList.of(command_checks)
         if selection.mode != "mutate" and selection.stage != "fast"
         else FrozenList()
     )
@@ -165,8 +165,8 @@ def selection_errors(
     project: Project,
     checks: Iterable[Check],
 ) -> FrozenList[str]:
-    offered = FrozenList(check.name for check in checks)
-    return FrozenList((
+    offered = FrozenList.of(check.name for check in checks)
+    return FrozenList(
         *(
             ()
             if selection.mode == "mutate"
@@ -180,7 +180,7 @@ def selection_errors(
             for name in selection.checks or ()
             if name not in offered
         ),
-    ))
+    )
 
 
 def declared_status(verdict: Verdict) -> Status:
@@ -229,7 +229,7 @@ def settled(
         case outcomes.Passed():
             return Recorded(), FrozenList()
         case outcomes.Failed() as failure:
-            return Recalled(), FrozenList(
+            return Recalled(), FrozenList.of(
                 recalled(item, part=part) for item in failure.findings
             )
         case verification.Unproven():
@@ -249,7 +249,7 @@ def presented[T: (Check, CommandCheck)](
     if evidence is None:
         return Planned(
             declared=check,
-            scopes=FrozenList((Scoped(keyed=None),)),
+            scopes=FrozenList(Scoped(keyed=None)),
             results=FrozenList(),
         )
     name = declared_name(language, check=check)
@@ -273,7 +273,7 @@ def presentation[T: (Check, CommandCheck)](
 ) -> Planned[T]:
     return Planned(
         declared=check,
-        scopes=FrozenList(Scoped(keyed=item) for item in selection.pending),
+        scopes=FrozenList.of(Scoped(keyed=item) for item in selection.pending),
         results=settled_results(selection, language=language, part=part),
     )
 
@@ -286,7 +286,7 @@ def settled_results(
 ) -> OrderedSequence[CheckResult]:
     check = selection.check
     kind: Kind = "command" if isinstance(check, CommandCheck) else "check"
-    return FrozenList(
+    return FrozenList.of(
         CheckResult(
             language=language,
             kind=kind,
@@ -315,12 +315,12 @@ def declared_check(
         scope=WHOLE,
         keys=FrozenList(),
         decision=Judged(status=declared_status(verdict)),
-        findings=FrozenList(verdict.findings),
+        findings=FrozenList.of(verdict.findings),
     )
     return Planned(
         declared=check,
         scopes=FrozenList(),
-        results=FrozenList((result,)),
+        results=FrozenList(result),
     )
 
 
@@ -357,7 +357,7 @@ def results_of(
 def failed_reason(decision: Decision) -> FrozenList[Reason | None]:
     match decision:
         case Judged(status=Failed(reason=reason)):
-            return FrozenList((reason,))
+            return FrozenList(reason)
         case Judged() | LoggedRun() | Recorded() | Recalled() | Unproven():
             return FrozenList()
         case _:
@@ -393,18 +393,18 @@ def unproven(
     planned: Planned[Check] | Planned[CommandCheck],
 ) -> FrozenList[str]:
     name = declared_name(language, check=planned.declared)
-    match FrozenList(
+    match FrozenList.of(
         result.scope
         for result in planned.results
         if isinstance(result.decision, Unproven)
     ):
         case [first, *rest]:
-            return FrozenList((
+            return FrozenList(
                 (
                     f"{name}: {len(rest) + 1}"
                     f" subjects unproven, first {first}; fix: run checks run"
                 ),
-            ))
+            )
         case _:
             return FrozenList()
 
@@ -419,11 +419,11 @@ def plan(
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:
         return Plan(errors=errors)
-    planned = FrozenList(
+    planned = FrozenList.of(
         planned_check(check, project=project, evidence=evidence)
         for check in chosen_checks(selection, checks=checks)
     )
-    command_checks = FrozenList(
+    command_checks = FrozenList.of(
         presented(check, language=project.language, evidence=evidence)
         for check in chosen_command_checks(
             selection,
@@ -431,7 +431,7 @@ def plan(
         )
     )
     if selection.mode == "verify" and (
-        errors := FrozenList(undecided((*planned, *command_checks)))
+        errors := FrozenList.of(undecided((*planned, *command_checks)))
     ):
         return Plan(errors=errors)
     return Plan(checks=planned, command_checks=command_checks)

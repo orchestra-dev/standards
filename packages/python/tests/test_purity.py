@@ -58,7 +58,7 @@ def checked(
     exceptions = load(texts.get("exceptions.toml"))
     return purity_run(
         texts.get("pyproject.toml"),
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (path, texts.get(path.as_posix(), "")) for path in paths
         ),
         exceptions,
@@ -84,18 +84,18 @@ def findings(
     })
     outcome = checked((path,), texts)
     assert_lines_name_the_fix(
-        FrozenList(
+        FrozenList.of(
             line for line in outcome.lines[:-1] if line.startswith(f"{path}:")
         ),
     )
-    return FrozenList(
+    return FrozenList.of(
         line.removeprefix(f"{path}:") for line in outcome.lines[:-1]
     )
 
 
 @pytest.mark.parametrize(
     ("pyproject", "expected"),
-    FrozenList((
+    FrozenList(
         (PYPROJECT, ("app.core",)),
         (
             '[[tool.importlinter.contracts]]\ntype = "layers"\ncontainers = ["a", "b"]\nlayers = ["x", "(c | d : e)"]\n',
@@ -110,7 +110,7 @@ def findings(
             (),
         ),
         (None, ()),
-    )),
+    ),
 )
 def test_core_modules(
     pyproject: str | None,
@@ -180,13 +180,13 @@ def test_a_test_support_part_is_neither_core_nor_shell() -> None:
 
 @pytest.mark.parametrize(
     ("path", "module", "variant"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("src/app/core/m.py"), "app.core.m", ModuleSource),
         (PurePosixPath("app/core/__init__.py"), "app.core", PackageSource),
         (PurePosixPath("src/app.py"), "app", ModuleSource),
         (PurePosixPath("src/__init__.py"), "", PackageSource),
         (PurePosixPath("lib/src/app.py"), "lib.src.app", ModuleSource),
-    )),
+    ),
 )
 def test_source(
     path: PurePosixPath,
@@ -209,7 +209,7 @@ def test_only_core_files_are_checked() -> None:
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         "import json\nimport collections.abc\nfrom typing import cast\n",
         "import ast\nimport tomllib\nfrom urllib.parse import quote\n",
         "from pathlib import PurePosixPath, PureWindowsPath, PurePath\n",
@@ -228,7 +228,7 @@ def test_only_core_files_are_checked() -> None:
         "from app import core\n",
         "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import os\n",
         "import typing\nif typing.TYPE_CHECKING:\n    from os import path\n",
-    )),
+    ),
 )
 def test_pure_imports(code: str) -> None:
     assert findings(code) == ()
@@ -236,7 +236,7 @@ def test_pure_imports(code: str) -> None:
 
 @pytest.mark.parametrize(
     ("code", "module"),
-    FrozenList((
+    FrozenList(
         ("import os\n", "os"),
         ("import urllib.request\n", "urllib.request"),
         ("from pathlib import Path\n", "pathlib"),
@@ -273,7 +273,7 @@ def test_pure_imports(code: str) -> None:
         ("from std import codec\n", "std"),
         ("from std.runtime import run\n", "std.runtime"),
         ("from std import runtime\n", "std"),
-    )),
+    ),
 )
 def test_impure_imports(code: str, module: str) -> None:
     assert findings(code) == (f"1:1: PUR001 {imports(module)}",)
@@ -300,7 +300,7 @@ def test_relative_imports_from_a_package() -> None:
 
 @pytest.mark.parametrize(
     ("code", "taken"),
-    FrozenList((
+    FrozenList(
         ("def f(x: Callable[[], int]) -> None: ...\n", "Callable"),
         ("def f(**x: IO[str]) -> None: ...\n", "IO"),
         ("def f(x: Iterable[IO[str]]) -> None: ...\n", "IO"),
@@ -313,7 +313,7 @@ def test_relative_imports_from_a_package() -> None:
         ("def f(x: 'type[int]') -> None: ...\n", "type"),
         ("def f[T: AsyncIterable[int]](x: T) -> None: ...\n", "AsyncIterable"),
         ("def __init__(x: Awaitable[int]) -> None: ...\n", "Awaitable"),
-    )),
+    ),
 )
 def test_functions_take_only_data(code: str, taken: str) -> None:
     declaration, _, _ = code.partition("(")
@@ -326,19 +326,19 @@ def test_functions_take_only_data(code: str, taken: str) -> None:
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         "def f(*, x: Iterable[int]) -> None: ...\n",
         "def f(x, /, y: typing.Iterator[int]) -> None: ...\n",
         "def f(*x: Generator[int, None, None]) -> None: ...\n",
         "def f[T: Iterable[int]](x: T) -> None: ...\n",
-    )),
+    ),
 )
 def test_public_functions_can_read_synchronous_value_streams(code: str) -> None:
     assert findings(code) == ()
 
 
 @pytest.mark.parametrize(
-    "stream", FrozenList(("Iterable", "Iterator", "Generator"))
+    "stream", FrozenList("Iterable", "Iterator", "Generator")
 )
 def test_record_fields_reject_synchronous_streams(stream: str) -> None:
     code = f"@record\nclass Report:\n    values: {stream}[int]\n"
@@ -386,7 +386,7 @@ def test_ports_defined_in_the_core() -> None:
         ),
         texts,
     )
-    assert FrozenList(outcome.lines) == (
+    assert FrozenList.of(outcome.lines) == (
         f"src/app/core/use.py:1:1: PUR003 `a` takes `Store`; {ONLY_DATA}",
         f"src/app/core/use.py:1:1: PUR003 `a` takes `Repo`; {ONLY_DATA}",
         f"src/app/core/use.py:2:1: PUR003 `b` takes `Meta`; {ONLY_DATA}",
@@ -414,7 +414,7 @@ def test_a_callback_protocol_is_not_a_port() -> None:
         ),
         texts,
     )
-    assert FrozenList(outcome.lines) == (
+    assert FrozenList.of(outcome.lines) == (
         f"src/app/core/use.py:1:1: PUR003 `a` takes `Store`; {ONLY_DATA}",
         "Found 1 issues",
     )
@@ -422,11 +422,11 @@ def test_a_callback_protocol_is_not_a_port() -> None:
 
 @pytest.mark.parametrize(
     "declaration",
-    FrozenList((
+    FrozenList(
         "class Probes(Service[ProbesPort]): ...",
         "probes = capability(ProbesPort)",
         "class Probes: ...\nprobes = capability(Probes, ProbesPort)",
-    )),
+    ),
 )
 def test_only_a_std_effect_step_can_take_a_declared_port(
     declaration: str,
@@ -463,7 +463,7 @@ def test_only_a_std_effect_step_can_take_a_declared_port(
             steps_path: steps,
         }),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.line, finding.rule) for finding in outcome.findings
     ) == (
         (6, "PUR003"),
@@ -494,7 +494,7 @@ def test_async_anywhere_in_the_core() -> None:
 
 def test_findings_sort_by_position() -> None:
     code = "async def f() -> None: ...\nimport os\n"
-    assert FrozenList(
+    assert FrozenList.of(
         code
         for _, code, _ in (line.split(maxsplit=2) for line in findings(code))
     ) == ("PUR003", "PUR001")
@@ -509,7 +509,7 @@ API: Final = "def f(a: Callable) -> None: ...\nasync def g() -> None: ...\n"
 
 def codes(code: str, exceptions: str | None) -> OrderedSequence[str]:
     found = findings(code, PurePosixPath("src/app/core/m.py"), exceptions)
-    return FrozenList(
+    return FrozenList.of(
         code
         for _, code, _ in (
             line.split(maxsplit=2)
@@ -521,7 +521,7 @@ def codes(code: str, exceptions: str | None) -> OrderedSequence[str]:
 
 def imported_modules(exceptions: str | None) -> OrderedSequence[str]:
     found = findings(IMPURE, PurePosixPath("src/app/core/m.py"), exceptions)
-    return FrozenList(
+    return FrozenList.of(
         module
         for _, module, _ in (
             line.split("`", maxsplit=2) for line in found if " PUR001 " in line
@@ -536,13 +536,13 @@ def test_no_exceptions_file_covers_nothing() -> None:
 
 @pytest.mark.parametrize(
     ("glob", "rule", "kept"),
-    FrozenList((
+    FrozenList(
         ("src/app/core/m.py", "PUR001:attrs", ("attrsx", "os")),
         ("src/app/core/*.py", "PUR001:attrs.x", ("attrs", "attrsx", "os")),
         ("src/app/core/*.py", "PUR001", ()),
         ("other.py", "PUR001:attrs", ("attrs", "attrs.x", "attrsx", "os")),
         ("src/**", "PUR003:attrs", ("attrs", "attrs.x", "attrsx", "os")),
-    )),
+    ),
 )
 def test_a_module_exception_covers_the_module_and_its_submodules(
     glob: str,
@@ -554,12 +554,12 @@ def test_a_module_exception_covers_the_module_and_its_submodules(
 
 @pytest.mark.parametrize(
     ("glob", "rule", "kept"),
-    FrozenList((
+    FrozenList(
         ("src/**", "PUR003", ()),
         ("tests/**", "PUR003", ("PUR003", "PUR003")),
         ("src/**", "PUR003:f", ("PUR003", "PUR003")),
         ("src/**", "PUR001", ("PUR003", "PUR003")),
-    )),
+    ),
 )
 def test_a_bare_rule_covers_its_findings_in_matching_paths(
     glob: str,
@@ -590,7 +590,7 @@ def test_summary() -> None:
         (PurePosixPath("src/app/core/m.py"),),
         texts | FrozenOrderedDict.of({"src/app/core/m.py": ""}),
     )
-    assert FrozenList(clean.lines) == ("All checks passed",)
+    assert FrozenList.of(clean.lines) == ("All checks passed",)
     assert clean.status == 0
 
 
@@ -670,7 +670,7 @@ def listed(pure: str, code: str, trusted: Iterable[str] = ()) -> Outcome:
 
 def test_a_module_the_project_names_pure_passes_with_no_exception() -> None:
     outcome = listed('["attrs"]', "import attrs.x\nfrom attrs import y\n")
-    assert FrozenList(outcome.lines) == ("All checks passed",)
+    assert FrozenList.of(outcome.lines) == ("All checks passed",)
     assert outcome.findings == ()
 
 

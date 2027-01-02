@@ -61,7 +61,7 @@ def exceptions_for(excepted: str) -> Exceptions:
 
 @pytest.mark.parametrize(
     ("excepted", "rule", "path"),
-    FrozenList((
+    FrozenList(
         ("E501", "E501", PurePosixPath("src/a/b.py")),
         ("PUR001", "PUR001:attrs.x", PurePosixPath("src/a.py")),
         ("PUR003", "PUR003", PurePosixPath("src/a.py")),
@@ -76,7 +76,7 @@ def exceptions_for(excepted: str) -> Exceptions:
             PurePosixPath("src/a.py"),
         ),
         ("for-range-len", "for-range-len", PurePosixPath("src/a.py")),
-    )),
+    ),
 )
 def test_an_exception_covers_its_rule_in_matching_paths(
     excepted: str,
@@ -88,7 +88,7 @@ def test_an_exception_covers_its_rule_in_matching_paths(
 
 @pytest.mark.parametrize(
     ("excepted", "rule", "path"),
-    FrozenList((
+    FrozenList(
         ("E501", "E502", PurePosixPath("src/a/b.py")),
         ("E501", "E501", PurePosixPath("tests/a.py")),
         ("drift:tool", "drift:tool.ruff", PurePosixPath("src/a.py")),
@@ -102,7 +102,7 @@ def test_an_exception_covers_its_rule_in_matching_paths(
         ("STR002:f", "STR002:f.inner", PurePosixPath("src/a.py")),
         ("STR002:f", "STR001:f", PurePosixPath("src/a.py")),
         ("STR002:f", "STR002", PurePosixPath("src/a.py")),
-    )),
+    ),
 )
 def test_an_exception_leaves_other_rules_and_paths(
     excepted: str,
@@ -116,7 +116,7 @@ def parse_entry(
     index: int,
     fields: TomlValue,
 ) -> Result[ExceptionEntry, Issue]:
-    document = FrozenOrderedDict.of({"exception": FrozenList((fields,))})
+    document = FrozenOrderedDict.of({"exception": FrozenList(fields)})
     text = ok(Toml.render(document))
     [table] = ok(decode_exceptions(text)).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
@@ -176,35 +176,29 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
-        "names": FrozenList((
-            " ReadableMapping.keys",
-            "ReadableMapping.values",
-        )),
+        "names": FrozenList(" ReadableMapping.keys", "ReadableMapping.values"),
     })
     assert parse_entry(0, fields) == Ok(
         ExceptionEntry(
             path=glob("a.py"),
             rule="unused",
             reason="r",
-            names=FrozenList((
-                "ReadableMapping.keys",
-                "ReadableMapping.values",
-            )),
+            names=FrozenList("ReadableMapping.keys", "ReadableMapping.values"),
         ),
     )
 
 
 @pytest.mark.parametrize(
     "names",
-    FrozenList((
+    FrozenList(
         FrozenList(),
-        FrozenList(("ReadableMapping.keys", " ")),
-        FrozenList(("ReadableMapping.keys", 1)),
+        FrozenList("ReadableMapping.keys", " "),
+        FrozenList("ReadableMapping.keys", 1),
         "ReadableMapping.keys",
-        FrozenList(("12",)),
-        FrozenList(("src/x.py:4",)),
-        FrozenList(("ReadableMapping..keys",)),
-    )),
+        FrozenList("12"),
+        FrozenList("src/x.py:4"),
+        FrozenList("ReadableMapping..keys"),
+    ),
 )
 def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
     fields: TomlValue = FrozenOrderedDict.of({
@@ -243,7 +237,7 @@ def test_a_counted_exception_keeps_its_count() -> None:
 
 
 @pytest.mark.parametrize(
-    "literal", FrozenList(("0", "-3", '"many"', "1.5", "true", '"2"'))
+    "literal", FrozenList("0", "-3", '"many"', "1.5", "true", '"2"')
 )
 def test_a_count_must_be_a_whole_number_of_at_least_one(
     literal: str,
@@ -268,7 +262,7 @@ def test_a_count_on_a_rule_other_than_an_ast_grep_rule_is_refused() -> None:
     assert validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(("a.py",)),
+        files=FrozenList("a.py"),
         attributes=(),
     ) == (
         Issue(
@@ -287,7 +281,7 @@ def test_a_count_on_an_ast_grep_rule_is_valid() -> None:
     assert not validate(
         rules,
         exceptions=exceptions,
-        files=FrozenList(("a.rs",)),
+        files=FrozenList("a.rs"),
         attributes=(),
         defined=(RuleKey(rule_id=RuleId("api")),),
     )
@@ -298,27 +292,27 @@ def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
-        "binaries": FrozenList(("wasm-pack",)),
-        "dependencies": FrozenList((" @a/b",)),
+        "binaries": FrozenList("wasm-pack"),
+        "dependencies": FrozenList(" @a/b"),
     })
     assert parse_entry(0, fields) == Ok(
         ExceptionEntry(
             path=glob("package.json"),
             rule="unused",
             reason="r",
-            binaries=FrozenList(("wasm-pack",)),
-            dependencies=FrozenList(("@a/b",)),
+            binaries=FrozenList("wasm-pack"),
+            dependencies=FrozenList("@a/b"),
         ),
     )
 
 
-@pytest.mark.parametrize("key", FrozenList(("binaries", "dependencies")))
+@pytest.mark.parametrize("key", FrozenList("binaries", "dependencies"))
 def test_manifest_names_must_be_a_list_of_names(key: str) -> None:
     fields: TomlValue = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
-        key: FrozenList(("a", " ")),
+        key: FrozenList("a", " "),
     })
     issue = Issue(
         location="exceptions.toml",
@@ -346,26 +340,26 @@ def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
         "path": "a.py",
         "rule": "E501",
         "reason": "r",
-        "names": FrozenList(("f",)),
+        "names": FrozenList("f"),
     })
     assert parse_entry(0, fields) == Ok(
         ExceptionEntry(
             path=glob("a.py"),
             rule="E501",
             reason="r",
-            names=FrozenList(("f",)),
+            names=FrozenList("f"),
         ),
     )
 
 
 @pytest.mark.parametrize(
     "fields",
-    FrozenList((
+    FrozenList(
         FrozenOrderedDict.of({"path": "a", "rule": "b"}),
         FrozenOrderedDict.of({"path": "a", "rule": "b", "reason": " "}),
         FrozenOrderedDict.of({"path": "a", "rule": 1, "reason": "c"}),
         "not a table",
-    )),
+    ),
 )
 def test_parse_entry_needs_all_fields(fields: TomlValue) -> None:
     issue = Issue(location="exceptions.toml", message=f"exception 1 {NEEDS}")
@@ -433,7 +427,7 @@ def test_a_rule_excepted_twice_is_shaped_wrong() -> None:
 
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
-    FrozenList((("go", "lint/eslint/no-bitwise", ""),)),
+    FrozenList(("go", "lint/eslint/no-bitwise", "")),
 )
 def test_kind(language: str, rule: str, expected: str) -> None:
     found = CATALOGS.get(language)
@@ -443,13 +437,13 @@ def test_kind(language: str, rule: str, expected: str) -> None:
 
 @pytest.mark.parametrize(
     ("text", "key"),
-    FrozenList((
+    FrozenList(
         ("STR001", StructureKey(code="STR001")),
         ("STR001:A.method", StructureKey(code="STR001", qualifier="A.method")),
         ("STR002", StructureKey(code="STR002")),
         ("STR002:A.method", StructureKey(code="STR002", qualifier="A.method")),
         ("for-range-len", RuleKey(rule_id=RuleId("for-range-len"))),
-    )),
+    ),
 )
 def test_python_exception_keys_round_trip(
     text: str,
@@ -554,7 +548,7 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
     issues = validate(
         rules,
         exceptions=exceptions,
-        files=FrozenList(("src/a.rs",)),
+        files=FrozenList("src/a.rs"),
         attributes=(),
     )
     assert issues == (
@@ -575,7 +569,7 @@ UNUSED_RULES: Final = catalog(
 )
 
 
-@pytest.mark.parametrize("other", FrozenList(("src/b.ts", "src/package.json")))
+@pytest.mark.parametrize("other", FrozenList("src/b.ts", "src/package.json"))
 def test_names_over_a_file_vulture_does_not_read_are_refused(
     other: str,
 ) -> None:
@@ -583,7 +577,7 @@ def test_names_over_a_file_vulture_does_not_read_are_refused(
     issues = validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(("src/a.py", other)),
+        files=FrozenList("src/a.py", other),
         attributes=(),
     )
     assert issues == (
@@ -604,7 +598,7 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
     assert not validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(files),
+        files=FrozenList.of(files),
         attributes=(),
     )
 
@@ -617,7 +611,7 @@ def test_binaries_over_several_manifests_are_refused_with_the_fix() -> None:
     assert validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(files),
+        files=FrozenList.of(files),
         attributes=(),
     ) == (
         Issue(
@@ -637,7 +631,7 @@ def test_dependencies_over_a_source_file_are_refused() -> None:
     [issue] = validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(("a.ts",)),
+        files=FrozenList("a.ts"),
         attributes=(),
     )
     assert issue.message.startswith("lists a package.json's binaries")
@@ -655,7 +649,7 @@ def test_binaries_on_another_rule_are_refused_with_the_fix() -> None:
     assert validate(
         rules,
         exceptions=exceptions,
-        files=FrozenList(("package.json",)),
+        files=FrozenList("package.json"),
         attributes=(),
     ) == (
         Issue(
@@ -676,7 +670,7 @@ def test_exact_binaries_and_dependencies_over_one_manifest_are_valid() -> None:
     assert not validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(("package.json",)),
+        files=FrozenList("package.json"),
         attributes=(),
     )
 
@@ -688,7 +682,7 @@ def test_a_pattern_name_over_one_manifest_is_refused_with_the_fix() -> None:
     assert validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(("package.json",)),
+        files=FrozenList("package.json"),
         attributes=(),
     ) == (
         Issue(
@@ -731,7 +725,7 @@ def test_names_over_one_python_file_are_valid() -> None:
     assert not validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=FrozenList(("src/a.py",)),
+        files=FrozenList("src/a.py"),
         attributes=(),
     )
 
@@ -742,8 +736,8 @@ def test_paths_lists_the_paths_of_the_entries_for_a_rule() -> None:
         + entry("src/b.rs", rule="api")
         + entry("c", rule="flaky"),
     )
-    assert FrozenList(exceptions.paths("flaky")) == (glob("a_*"), glob("c"))
-    assert FrozenList(exceptions.paths("mode")) == ()
+    assert FrozenList.of(exceptions.paths("flaky")) == (glob("a_*"), glob("c"))
+    assert FrozenList.of(exceptions.paths("mode")) == ()
 
 
 def counted_rows(*counts: tuple[str, int]) -> Exceptions:
@@ -766,17 +760,17 @@ def ratchet_messages(
     )
 
 
-@pytest.mark.parametrize("later", FrozenList((3, 2)))
+@pytest.mark.parametrize("later", FrozenList(3, 2))
 def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
     before = counted_rows(("a/**", 3))
     after = counted_rows(("a/**", later))
-    assert not FrozenList(ratchet_messages(before, after=after))
+    assert not FrozenList.of(ratchet_messages(before, after=after))
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
     before = counted_rows(("a/**", 3))
     after = counted_rows(("a/**", 4))
-    issues = FrozenList(
+    issues = FrozenList.of(
         ratcheted(
             before.entries,
             after=after.entries,
@@ -798,7 +792,7 @@ def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
 def test_an_added_counted_row_fails_the_ratchet() -> None:
     before = counted_rows(("a/**", 3))
     after = counted_rows(("a/**", 3), ("b/**", 1))
-    assert FrozenList(ratchet_messages(before, after=after)) == (
+    assert FrozenList.of(ratchet_messages(before, after=after)) == (
         (
             "adds a counted row with `count = 1`, which HEAD's first parent lacks;"
             " fix: change the code to pass the rule, or remove the row"
@@ -809,7 +803,7 @@ def test_an_added_counted_row_fails_the_ratchet() -> None:
 def test_counting_an_uncounted_row_passes_the_ratchet() -> None:
     before = load(entry("a/**", rule="tidy"))
     after = counted_rows(("a/**", 3))
-    assert not FrozenList(ratchet_messages(before, after=after))
+    assert not FrozenList.of(ratchet_messages(before, after=after))
 
 
 def test_counted_rows_may_share_a_rule() -> None:
@@ -823,7 +817,7 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
         + entry("a/**", rule="tidy")
         + "count = 3\n",
     )
-    assert FrozenList(issue.message for issue in loaded.problems) == (
+    assert FrozenList.of(issue.message for issue in loaded.problems) == (
         (
             "rule `tidy` has 2 exceptions, so the rule is shaped wrong; fix:"
             " reshape the rule or the code until it needs at most one"
@@ -832,27 +826,27 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
 
 
 def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
-    lists = FrozenList[tuple[str, OrderedSequence[str]]]((
+    lists = FrozenList[tuple[str, OrderedSequence[str]]](
         ("names", entry.names),
         ("binaries", entry.binaries),
         ("dependencies", entry.dependencies),
-    ))
+    )
     counted = (("count", entry.count),) if entry.count is not None else ()
-    return FrozenOrderedDict((
-        *((key, FrozenList(values)) for key, values in lists if values),
+    return FrozenOrderedDict(
+        *((key, FrozenList.of(values)) for key, values in lists if values),
         *counted,
-    ))
+    )
 
 
 def rendered(entry: ExceptionEntry) -> str:
-    fields = FrozenOrderedDict((
+    fields = FrozenOrderedDict(
         ("path", str(entry.path)),
         ("rule", entry.rule),
         ("reason", entry.reason),
         *listed_fields(entry).items(),
-    ))
+    )
     return tomli_w.dumps(
-        FrozenOrderedDict((("exception", FrozenList((fields,))),)),
+        FrozenOrderedDict(("exception", FrozenList(fields))),
     )
 
 
@@ -861,6 +855,6 @@ def test_an_exceptions_table_reads_back_the_entry_it_renders(
     excepted: ExceptionEntry,
 ) -> None:
     assert load(rendered(excepted)) == Exceptions(
-        entries=FrozenList((excepted,)),
+        entries=FrozenList(excepted),
         problems=FrozenList(),
     )

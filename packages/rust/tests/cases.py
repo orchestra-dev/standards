@@ -44,23 +44,22 @@ def package(name: str, kind: str, source: str) -> Json:
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}/{name}/Cargo.toml",
-        "targets": FrozenList((
+        "targets": FrozenList(
             FrozenOrderedDict.of({
                 "name": name,
-                "kind": FrozenList((kind,)),
+                "kind": FrozenList(kind),
                 "src_path": f"{ROOT}/{source}",
-            }),
-        )),
+            })
+        ),
     })
 
 
 METADATA: Final = json(
     FrozenOrderedDict.of({
         "workspace_root": ROOT,
-        "packages": FrozenList((
-            package("core", "lib", LIBRARY),
-            package("app", "bin", APP),
-        )),
+        "packages": FrozenList(
+            package("core", "lib", LIBRARY), package("app", "bin", APP)
+        ),
     }),
 )
 
@@ -74,13 +73,13 @@ def diagnostic(message: str, *, code: str, file: str, line: int) -> str:
                 "level": "warning",
                 "message": message,
                 "code": FrozenOrderedDict.of({"code": code}),
-                "spans": FrozenList((
+                "spans": FrozenList(
                     FrozenOrderedDict.of({
                         "file_name": file,
                         "line_start": line,
                         "is_primary": True,
-                    }),
-                )),
+                    })
+                ),
             }),
         }),
     )
@@ -122,8 +121,8 @@ def rustdoc(*, kind: FunctionKind) -> str:
         "visibility": "public",
         "span": FrozenOrderedDict.of({
             "filename": LIBRARY,
-            "begin": FrozenList((3, 1)),
-            "end": FrozenList((3, 20)),
+            "begin": FrozenList(3, 1),
+            "end": FrozenList(3, 20),
         }),
         "inner": FrozenOrderedDict.of({"function": function}),
     })
@@ -193,9 +192,9 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict(fixture_files(files)),
-        findings=FrozenList(findings),
-        recorded=FrozenOrderedDict(
+        files=FrozenOrderedDict.of_pairs(fixture_files(files)),
+        findings=FrozenList.of(findings),
+        recorded=FrozenOrderedDict.of_pairs(
             (name, Recorded(text=output, status=0))
             for name, output in recorded.items()
         ),
@@ -313,7 +312,7 @@ def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
     yield case(rule, RESOLVED, library(after), NO_OUTPUT)
 
 
-CASES: Final = FrozenList((
+CASES: Final = FrozenList(
     *compiled_pair(
         "hash-order",
         before="pub fn values(m: &std::collections::HashMap<u8, u8>) -> Vec<u8> { m.values().copied().collect() }",
@@ -536,15 +535,15 @@ CASES: Final = FrozenList((
         library(CHOICE),
         FrozenOrderedDict.of({SCAN: ""}),
     ),
-))
+)
 
 
-COMPILER_CASES: Final = FrozenList(
+COMPILER_CASES: Final = FrozenList.of(
     case for case in CASES if case.check == RESOLVED
 )
-POLICY_CASES: Final = FrozenList(
+POLICY_CASES: Final = FrozenList.of(
     case for case in CASES if case.check == "exceptions"
 )
-TOOL_CASES: Final = FrozenList(
+TOOL_CASES: Final = FrozenList.of(
     case for case in CASES if case.check not in {RESOLVED, "exceptions"}
 )

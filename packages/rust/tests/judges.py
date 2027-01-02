@@ -59,7 +59,7 @@ def documented(case: Case, project: Project) -> Outcome:
 
 def cored(case: Case, project: Project) -> Outcome:
     metadata = read_metadata(text(case, METADATA_JSON))
-    sources = FrozenOrderedDict(
+    sources = FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), source) for path, source in project.items()
     )
     ran = core_run(
@@ -70,7 +70,7 @@ def cored(case: Case, project: Project) -> Outcome:
     result = core_crates.run(
         ran,
         found=core_crates.libraries(metadata),
-        files=FrozenList(sources),
+        files=FrozenList.of(sources),
         sources=sources,
         exceptions=excepted(project),
     )
@@ -83,7 +83,7 @@ def linted(case: Case, _: Project) -> Outcome:
         PurePosixPath(ROOT),
         messages=messages,
     )
-    return Outcome(status=int(bool(findings)), findings=FrozenList(findings))
+    return Outcome(status=int(bool(findings)), findings=FrozenList.of(findings))
 
 
 def tested(case: Case, _: Project) -> Outcome:
@@ -110,10 +110,10 @@ def unused(case: Case, project: Project) -> Outcome:
     )
     encoded = bytes.fromhex(text(case, INDEX))
     documents = ok(scip.index(encoded))
-    texts = FrozenOrderedDict(
+    texts = FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), source) for path, source in project.items()
     )
-    entries = FrozenList((("core", ok(items)),))
+    entries = FrozenList(("core", ok(items)))
     rooted = unused_public.rooted_libraries(entries, roots=roots)
     return unused_public.run(
         unused_public.workspace(documents, roots=roots, texts=texts),
@@ -125,7 +125,7 @@ def unused(case: Case, project: Project) -> Outcome:
 
 def scanned(case: Case, project: Project) -> Outcome:
     report = text(case, SCAN)
-    files = FrozenList(
+    files = FrozenList.of(
         path for path in posix_paths(project) if RUST_CODE.side(path)
     )
     records = schemas.known(
@@ -143,14 +143,14 @@ def scanned(case: Case, project: Project) -> Outcome:
     return ok(result)
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]((
+JUDGES: Final = FrozenOrderedDict[str, Judge](
     ("api", documented),
     ("core", cored),
     ("lint", linted),
     ("rules", scanned),
     ("test", tested),
     ("unused-public", unused),
-))
+)
 
 
 def judged(case: Case, project: Project) -> Outcome:

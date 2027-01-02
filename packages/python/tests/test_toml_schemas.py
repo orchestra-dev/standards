@@ -72,7 +72,7 @@ def findings(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         SOURCE,
         SOURCE.replace("Entries).parse", "Value).parse"),
         SOURCE.replace("Frozen[Ordered", "Ordered").replace('")]]', '")]'),
@@ -85,18 +85,18 @@ def findings(
             "def parse",
             "Other = TypedDict('Other', {}, extra_items=Value)\nreader = document(Other)\ndef parse",
         ),
-    )),
+    ),
 )
 def test_reports_a_generic_ordered_toml_scalar_once(
     tmp_path: Path,
     source: str,
 ) -> None:
-    assert FrozenList(findings(tmp_path, source)) == FrozenList((6,))
+    assert FrozenList.of(findings(tmp_path, source)) == FrozenList(6)
 
 
 @pytest.mark.parametrize(
     ("old", "new"),
-    FrozenList((
+    FrozenList(
         ("Ordered[Item,", "Ordered[date | str,"),
         (
             "Ordered[Item,",
@@ -124,7 +124,7 @@ def test_reports_a_generic_ordered_toml_scalar_once(
         ("extra_items=Value", "extra_items=Other"),
         ("extra_items=Value", "extra_items=Ordered[Value, custom]"),
         ("from settings import", "from absent import"),
-    )),
+    ),
 )
 def test_leaves_domain_and_unresolved_schemas_alone(
     tmp_path: Path,
@@ -132,20 +132,20 @@ def test_leaves_domain_and_unresolved_schemas_alone(
     new: str,
 ) -> None:
     modified = SOURCE.replace(old, new)
-    assert not FrozenList(findings(tmp_path, modified))
+    assert not FrozenList.of(findings(tmp_path, modified))
 
 
 def test_proves_union_and_project_support(tmp_path: Path) -> None:
     partial = MODEL.replace("_prefer_text", "another")
-    assert not FrozenList(findings(tmp_path, modules=(SCHEMA, partial)))
+    assert not FrozenList.of(findings(tmp_path, modules=(SCHEMA, partial)))
     reordered = SCHEMA.replace("str | datetime", "datetime | str")
-    assert not FrozenList(findings(tmp_path, modules=(reordered, MODEL)))
+    assert not FrozenList.of(findings(tmp_path, modules=(reordered, MODEL)))
     custom = SCHEMA.replace("T | FrozenList", "int | FrozenList")
-    assert not FrozenList(findings(tmp_path, modules=(custom, MODEL)))
+    assert not FrozenList.of(findings(tmp_path, modules=(custom, MODEL)))
     path = PurePosixPath("tests/test_reader.py")
-    assert not FrozenList(findings(tmp_path, path=path))
+    assert not FrozenList.of(findings(tmp_path, path=path))
 
 
 def test_allows_a_named_alias_to_keep_its_order(tmp_path: Path) -> None:
     note = entry(str(FILE), rule=RULE) + 'names = ["Value"]\n'
-    assert not FrozenList(findings(tmp_path, exceptions=note))
+    assert not FrozenList.of(findings(tmp_path, exceptions=note))

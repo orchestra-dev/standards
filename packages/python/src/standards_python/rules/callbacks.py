@@ -52,13 +52,13 @@ from standards_python.rules.source import Finding, describe
 lazy from standards_python.rules.data_index import Bindings
 
 IMMEDIATE_IO_CALLBACK: Final = RuleId("immediate-io-callback")
-LAZY_IO: Final = FrozenOrderedSet((
+LAZY_IO: Final = FrozenOrderedSet(
     *ASYNC_COMMANDS,
     "os.walk",
     "pathlib.Path.glob",
     "pathlib.Path.rglob",
     "pathlib.Path.walk",
-))
+)
 
 
 @final
@@ -221,7 +221,7 @@ def parsed(path: PurePosixPath, *, text: str) -> ModuleSource | None:
 
 
 def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
-    modules = FrozenOrderedDict[str, ModuleSource](
+    modules = FrozenOrderedDict[str, ModuleSource].of_pairs(
         (module.module, module)
         for path, text in sorted(sources.items())
         if (module := parsed(path, text=text)) is not None
@@ -232,10 +232,10 @@ def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
             return MissingModule(search=ModuleSearch())
         return FoundModule(
             source=found,
-            search=ModuleSearch(candidates=FrozenList((found.file,))),
+            search=ModuleSearch(candidates=FrozenList(found.file)),
         )
 
-    indexes = FrozenList(
+    indexes = FrozenList.of(
         (
             PurePosixPath(module.file),
             module,
@@ -243,13 +243,13 @@ def evaluate(sources: OrderedMapping[PurePosixPath, str]) -> FrozenList[str]:
         )
         for module in modules.values()
     )
-    targets = FrozenOrderedDict(
+    targets = FrozenOrderedDict.of_pairs(
         entry
         for _, module, kinds in indexes
         for entry in forwarders(module.tree, kinds=kinds)
     )
     return (
-        FrozenList(
+        FrozenList.of(
             describe(path, finding=finding)
             for path, module, kinds in indexes
             for finding in scan(

@@ -5,7 +5,7 @@ valid:
 
 
     def keys(index: OrderedMapping[str, int]) -> OrderedSequence[str]:
-        return FrozenList(index)
+        return FrozenList.of(index)
   - |
     ks = list(d)
 invalid:

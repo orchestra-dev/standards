@@ -71,8 +71,8 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     BOOL_FIELD: FIELD_GUIDANCE,
     BOOL_PARAMETER: PARAMETER_GUIDANCE,
 })
-TYPING: Final = FrozenOrderedSet(("typing", "typing_extensions"))
-WRAPPERS: Final = FrozenOrderedSet((
+TYPING: Final = FrozenOrderedSet("typing", "typing_extensions")
+WRAPPERS: Final = FrozenOrderedSet(
     "Annotated",
     "Final",
     "NotRequired",
@@ -80,12 +80,12 @@ WRAPPERS: Final = FrozenOrderedSet((
     "ReadOnly",
     "Required",
     "Union",
-))
-RECORD_DECORATORS: Final = FrozenOrderedSet((
+)
+RECORD_DECORATORS: Final = FrozenOrderedSet(
     ("dataclasses", "dataclass"),
     ("std.record", "closed_record"),
     ("std.record", "record"),
-))
+)
 
 
 class RecordForm(Enum):
@@ -320,7 +320,7 @@ def findings(
     excluded: OrderedSet[RecordForm] = NO_EXCLUSIONS,
 ) -> Iterator[Finding]:
     bound = bound_steps(tree, kinds=kinds, file=file)
-    classes = FrozenOrderedDict(
+    classes = FrozenOrderedDict.of_pairs(
         ((node.lineno, node.col_offset), node)
         for node in walk(tree)
         if isinstance(node, ClassDef)
@@ -357,7 +357,7 @@ def file_findings(
     if tree is None:
         return
     kinds = index(tree, path)
-    found = FrozenList(
+    found = FrozenList.of(
         findings(tree, kinds=kinds, file=root / path, excluded=excluded)
     )
     if not found:
@@ -386,16 +386,16 @@ def run(
 ) -> Outcome:
     return completed(
         RULES,
-        found=FrozenOrderedDict(
+        found=FrozenOrderedDict.of_pairs(
             (
                 path,
-                FrozenList(
+                FrozenList.of(
                     file_findings(
                         root,
                         path=path,
                         text=text,
                         index=index,
-                        excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,))
+                        excluded=FrozenOrderedSet(RecordForm.TYPED_DICT)
                         if path in shell
                         else NO_EXCLUSIONS,
                     )

@@ -41,7 +41,7 @@ def reported(
         files=(PurePosixPath("words.py"), PurePosixPath("use.py")),
     )
     outcome = ok(judged)
-    return FrozenList(
+    return FrozenList.of(
         finding
         for finding in outcome.findings
         if finding.rule == POSITIONAL_SINGLE_ARGUMENT
@@ -50,7 +50,7 @@ def reported(
 
 @pytest.mark.parametrize(
     ("definitions", "consumer"),
-    FrozenList((
+    FrozenList(
         (
             DEFINITION,
             "from words import normalize as trim\nresult = trim(text=value)\n",
@@ -73,7 +73,7 @@ def reported(
             "class Word:\n    text: str\n    def __init__(self, /, text): self.text = text\n",
             "from words import Word\nresult = Word(text=value)\n",
         ),
-    )),
+    ),
 )
 def test_the_same_single_parameter_prefers_a_positional_argument(
     tmp_path: Path,
@@ -93,7 +93,7 @@ def test_the_same_single_parameter_prefers_a_positional_argument(
 
 @pytest.mark.parametrize(
     ("definitions", "consumer"),
-    FrozenList((
+    FrozenList(
         (DEFINITION, "result = normalize(value)"),
         (
             "def normalize(*, text): return text",
@@ -152,7 +152,7 @@ def test_the_same_single_parameter_prefers_a_positional_argument(
             "result = normalize(text=value)",
         ),
         ("", "result = external(text=value)"),
-    )),
+    ),
 )
 def test_required_or_unproven_spellings_are_left_alone(
     tmp_path: Path,

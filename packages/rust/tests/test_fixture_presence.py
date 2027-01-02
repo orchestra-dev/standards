@@ -21,7 +21,7 @@ def skipped_reads(root: Path, source: str) -> OrderedSequence[int | None]:
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert reason_of(result.status) is None
-    return FrozenList(
+    return FrozenList.of(
         row.line for row in result.findings if row.rule == "required-fixture"
     )
 

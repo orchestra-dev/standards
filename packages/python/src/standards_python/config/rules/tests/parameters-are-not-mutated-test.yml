@@ -5,7 +5,7 @@ valid:
 
 
     def with_tag(tags: OrderedSequence[str]) -> OrderedSequence[str]:
-        return FrozenList((*tags, "reviewed"))
+        return FrozenList(*tags, "reviewed")
   - |
     def total(prices: Sequence[int]) -> int:
         return sum(prices)

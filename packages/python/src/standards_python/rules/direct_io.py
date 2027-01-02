@@ -194,7 +194,7 @@ BUILTINS: Final = FrozenOrderedDict.of({
     "print": "builtins.print",
     "input": "builtins.input",
 })
-PATH_METHODS: Final = FrozenOrderedSet((
+PATH_METHODS: Final = FrozenOrderedSet(
     "chmod",
     "exists",
     "glob",
@@ -222,8 +222,8 @@ PATH_METHODS: Final = FrozenOrderedSet((
     "walk",
     "write_bytes",
     "write_text",
-))
-PROCESSES: Final = FrozenOrderedSet((
+)
+PROCESSES: Final = FrozenOrderedSet(
     "run",
     "call",
     "check_call",
@@ -231,20 +231,20 @@ PROCESSES: Final = FrozenOrderedSet((
     "getoutput",
     "getstatusoutput",
     "Popen",
-))
-ASYNC_COMMANDS: Final = FrozenOrderedSet((
+)
+ASYNC_COMMANDS: Final = FrozenOrderedSet(
     "asyncio.create_subprocess_exec",
     "asyncio.create_subprocess_shell",
     "asyncio.subprocess.create_subprocess_exec",
     "asyncio.subprocess.create_subprocess_shell",
-))
-COMMAND_APIS: Final = FrozenOrderedSet((
+)
+COMMAND_APIS: Final = FrozenOrderedSet(
     "os.popen",
     "os.system",
     *ASYNC_COMMANDS,
     *(f"subprocess.{name}" for name in PROCESSES),
-))
-SHUTIL: Final = FrozenOrderedSet((
+)
+SHUTIL: Final = FrozenOrderedSet(
     "chown",
     "copy",
     "copy2",
@@ -257,8 +257,8 @@ SHUTIL: Final = FrozenOrderedSet((
     "move",
     "rmtree",
     "unpack_archive",
-))
-SOCKETS: Final = FrozenOrderedSet((
+)
+SOCKETS: Final = FrozenOrderedSet(
     "create_connection",
     "create_server",
     "fromfd",
@@ -270,16 +270,16 @@ SOCKETS: Final = FrozenOrderedSet((
     "getnameinfo",
     "socket",
     "socketpair",
-))
-TEMPORARY: Final = FrozenOrderedSet((
+)
+TEMPORARY: Final = FrozenOrderedSet(
     "NamedTemporaryFile",
     "SpooledTemporaryFile",
     "TemporaryDirectory",
     "TemporaryFile",
     "mkdtemp",
     "mkstemp",
-))
-OS: Final = FrozenOrderedSet((
+)
+OS: Final = FrozenOrderedSet(
     "access",
     "chdir",
     "chmod",
@@ -325,8 +325,8 @@ OS: Final = FrozenOrderedSet((
         for kind in ("exec", "spawn")
         for suffix in ("l", "le", "lp", "lpe", "v", "ve", "vp", "vpe")
     ),
-))
-OS_PATH: Final = FrozenOrderedSet((
+)
+OS_PATH: Final = FrozenOrderedSet(
     "exists",
     "getatime",
     "getctime",
@@ -339,8 +339,8 @@ OS_PATH: Final = FrozenOrderedSet((
     "lexists",
     "realpath",
     "samefile",
-))
-APIS: Final = FrozenOrderedSet((
+)
+APIS: Final = FrozenOrderedSet(
     *BUILTINS.values(),
     *COMMAND_APIS,
     "io.open",
@@ -357,7 +357,7 @@ APIS: Final = FrozenOrderedSet((
         )
         for operation in operations
     ),
-))
+)
 FILE_LINES: Final = "std.files.file_lines"
 ALTERNATIVES: Final = FrozenOrderedDict.of({
     "pathlib.Path.read_bytes": "source >> read(bytes)",
@@ -516,7 +516,7 @@ def scan_function(
     *,
     scope: Scope,
 ) -> Iterator[Finding]:
-    names = FrozenList((*scope.names, node.name))
+    names = FrozenList(*scope.names, node.name)
     header = amend(scope, to(Scope, names=names))
     for value in (
         *node.decorator_list,
@@ -543,17 +543,17 @@ def scan_function(
             ),
         ),
     )
-    managed = FrozenOrderedSet(manager_owned(node, header=scope, body=body))
+    managed = FrozenOrderedSet.of(manager_owned(node, header=scope, body=body))
     providers = closing_providers(
         node, header=scope, body=body, managed=managed
     )
-    entered = FrozenOrderedSet(entered_resources(node, bindings=bindings))
+    entered = FrozenOrderedSet.of(entered_resources(node, bindings=bindings))
     scoped = amend(
         body,
         to(
             Scope,
             owned=body.owned | managed | entered,
-            providers=FrozenOrderedSet(providers),
+            providers=FrozenOrderedSet.of(providers),
         ),
     )
     for statement in node.body:
@@ -594,9 +594,7 @@ def scan(node: AST, *, scope: Scope) -> Iterator[Finding]:
 
 
 def scan_class(node: ClassDef, *, scope: Scope) -> Iterator[Finding]:
-    header = amend(
-        scope, to(Scope, names=FrozenList((*scope.names, node.name)))
-    )
+    header = amend(scope, to(Scope, names=FrozenList(*scope.names, node.name)))
     for value in (*node.decorator_list, *node.bases, *node.keywords):
         yield from scan(value, scope=header)
     parent = scope.lexical_parent()
@@ -849,7 +847,7 @@ def findings(
             bindings=BUILTINS,
             names=source(path).module.parts,
             judge=partial(judge_io, writes=writes, commands=commands),
-            provided=FrozenOrderedSet(provided),
+            provided=FrozenOrderedSet.of(provided),
         ),
     )
 
@@ -868,7 +866,7 @@ def file_findings(
 
 
 DIRECTORY: Final = "tempfile.mkdtemp"
-SPAWNS: Final = FrozenOrderedSet(("os.posix_spawn", "os.posix_spawnp"))
+SPAWNS: Final = FrozenOrderedSet("os.posix_spawn", "os.posix_spawnp")
 FLOCK: Final = "fcntl.flock"
 UNLOCK: Final = "fcntl.LOCK_UN"
 THREAD_START: Final = "threading.Thread.start"
@@ -884,7 +882,7 @@ CLEANUP: Final = FrozenOrderedDict.of({
     DIRECTORY: runtime_inputs.SCRATCH.note,
     FLOCK: f"use `locked[exclusive()](body)` from `std.files` or {UNLOCK_DESCRIPTOR}",
     THREAD_START: "compose the work with `std.effect` so its owner waits for it to finish",
-    **FrozenOrderedDict((name, SPAWN_GUIDANCE) for name in SPAWNS),
+    **FrozenOrderedDict.of_pairs((name, SPAWN_GUIDANCE) for name in SPAWNS),
 })
 RUNTIME_CLEANUP: Final = FrozenOrderedDict.of({
     DIRECTORY: (
@@ -898,7 +896,7 @@ RUNTIME_CLEANUP: Final = FrozenOrderedDict.of({
         "start the child in a `with` block. On cancellation, stop and reap"
         " the child before leaving the block"
     ),
-    **FrozenOrderedDict(
+    **FrozenOrderedDict.of_pairs(
         (
             name,
             "keep the child PID and reap that child with `os.waitpid(pid, 0)`",
@@ -906,7 +904,7 @@ RUNTIME_CLEANUP: Final = FrozenOrderedDict.of({
         for name in SPAWNS
     ),
 })
-CONTEXT_ACQUISITIONS: Final = FrozenOrderedSet((
+CONTEXT_ACQUISITIONS: Final = FrozenOrderedSet(
     "builtins.open",
     "io.open",
     "pathlib.Path.open",
@@ -914,23 +912,19 @@ CONTEXT_ACQUISITIONS: Final = FrozenOrderedSet((
     "subprocess.Popen",
     "tempfile.NamedTemporaryFile",
     "tempfile.TemporaryDirectory",
-))
-CLOSABLE: Final = FrozenOrderedSet((
+)
+CLOSABLE: Final = FrozenOrderedSet(
     SQLITE,
     "builtins.open",
     "io.open",
     "pathlib.Path.open",
     "socket.socket",
     "tempfile.NamedTemporaryFile",
-))
+)
 
 
-ACQUISITIONS: Final = FrozenOrderedSet((
-    SQLITE,
-    *CONTEXT_ACQUISITIONS,
-    *CLEANUP,
-))
-MANAGED_CALLS: Final = FrozenOrderedSet((*CLOSABLE, *SPAWNS, DIRECTORY))
+ACQUISITIONS: Final = FrozenOrderedSet(SQLITE, *CONTEXT_ACQUISITIONS, *CLEANUP)
+MANAGED_CALLS: Final = FrozenOrderedSet(*CLOSABLE, *SPAWNS, DIRECTORY)
 
 
 def owned_call(node: expr, *, bindings: Bindings) -> Call | None:
@@ -953,7 +947,7 @@ def entered_factory(node: stmt, *, bindings: Bindings) -> Name | None:
         case Call(func=entry, args=args, keywords=options) if (
             reference(entry, bindings=bindings) == "std.effect.entered"
         ):
-            named = FrozenOrderedDict(
+            named = FrozenOrderedDict.of_pairs(
                 (option.arg, option.value) for option in options
             )
         case _:
@@ -1009,7 +1003,7 @@ def entered_resources(
 
 
 def scan_with(node: With, *, scope: Scope) -> Iterator[Finding]:
-    owned = FrozenOrderedSet(
+    owned = FrozenOrderedSet.of(
         acquire
         for item in node.items
         if (acquire := owned_call(item.context_expr, bindings=scope.bindings))
@@ -1098,7 +1092,7 @@ def releases(block: stmt, *, name: str, call: Call, bindings: Bindings) -> bool:
                 bindings=bindings,
             )
         ):
-            return yields_resource(FrozenList(body), name=name)
+            return yields_resource(FrozenList.of(body), name=name)
         case _:
             return False
 
@@ -1157,16 +1151,16 @@ def provided_connection(statement: stmt, *, bindings: Bindings) -> Call | None:
             pass
         case _:
             return None
-    if rest and not transaction(FrozenList(rest), name=name):
+    if rest and not transaction(FrozenList.of(rest), name=name):
         return None
     match steps:
         case [With(items=items, body=nested)] if transaction(
-            FrozenList(items), name=name
+            FrozenList.of(items), name=name
         ):
             steps = nested
         case _:
             pass
-    if yields_resource(FrozenList(steps), name=name):
+    if yields_resource(FrozenList.of(steps), name=name):
         return owned_call(opening, bindings=bindings)
     return None
 
@@ -1240,7 +1234,7 @@ def closed_locks(
             name == fd
             and reference(opened, bindings=bindings) == "os.open"
             and reference(close, bindings=bindings) == "os.close"
-            and yields_resource(FrozenList(steps), name=name)
+            and yields_resource(FrozenList.of(steps), name=name)
         ):
             for step in steps:
                 match acquired(step, bindings=bindings):
@@ -1348,7 +1342,7 @@ def scanned_file(
                     bindings=BUILTINS,
                     names=source(path).module.parts,
                     judge=judge,
-                    owned=FrozenOrderedSet(launcher_handoff(tree))
+                    owned=FrozenOrderedSet.of(launcher_handoff(tree))
                     if role == "runtime"
                     and path == PurePosixPath("src/std/_launch.py")
                     else FrozenOrderedSet(),
@@ -1358,7 +1352,7 @@ def scanned_file(
             return
 
 
-METHOD_EFFECTS: Final = FrozenOrderedSet((
+METHOD_EFFECTS: Final = FrozenOrderedSet(
     SQLITE,
     "os.getenv",
     *COMMAND_APIS,
@@ -1383,7 +1377,7 @@ METHOD_EFFECTS: Final = FrozenOrderedSet((
             "uniform",
         )
     ),
-))
+)
 
 
 def creates(node: AST, *, receiver: str) -> bool:
@@ -1407,7 +1401,7 @@ def factory(node: FunctionDef | AsyncFunctionDef, *, scope: Scope) -> bool:
 
 def constructor_returns(node: FunctionDef | AsyncFunctionDef) -> bool:
     receiver = next(iter((*node.args.posonlyargs, *node.args.args)), None)
-    returned = FrozenList(
+    returned = FrozenList.of(
         line for line in lexical_nodes(node) if isinstance(line, Return)
     )
     return (

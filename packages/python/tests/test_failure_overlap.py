@@ -39,7 +39,7 @@ def test_the_rule_reads_aliased_decorators_and_quoted_union_members() -> None:
         FrozenOrderedDict.of({PurePosixPath("app.py"): IMPORTED}),
         index=index,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (row.decorator, row.failure, row.member) for row in found
     ) == (
         ("@failing", "Kind", "Value"),

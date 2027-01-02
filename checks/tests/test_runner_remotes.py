@@ -1,8 +1,6 @@
 from pathlib import Path
 
 import pygit2
-from checks.plan.package import Run
-from checks.runtime.runner import UNFETCHED, UNSTORED, Remote, synced
 from standards_testkit.fakes import Spy, check
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import GIT
@@ -20,9 +18,11 @@ from standards_testkit.runner import (
 )
 from std.collections import FrozenList
 from std.record import amend, to
-lazy from checks.plan.host import NoteFailure
 
+from checks.plan.package import Run
+from checks.runtime.runner import UNFETCHED, UNSTORED, Remote, synced
 from tests.runner_data import FAIL, PLAN
+lazy from checks.plan.host import NoteFailure
 
 
 def cloned(work: Path) -> Path:
@@ -40,10 +40,10 @@ def test_unscoped_runs_keep_their_passes_local(work: Path) -> None:
     assert not found.stderr
     assert not recorded_in(work / "origin.git")
     assert recorded(work) == ("passed",)
-    fake = FakeLanguage(declared=FrozenList((check("lint"),)))
+    fake = FakeLanguage(declared=FrozenList(check("lint")))
     there = amend(started(work, fake=fake), to(Run, project=cloned(work)))
     assert synced_run(there, kept=host(work)) == 0
-    assert FrozenList(told(work, status=0).statuses()) == (
+    assert FrozenList.of(told(work, status=0).statuses()) == (
         ("lint", ".", "passed"),
     )
 

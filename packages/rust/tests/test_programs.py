@@ -39,7 +39,7 @@ fn render(_: Step) -> Picture { Picture(1) }
 fn art() -> Art { Art { a: render(Again(0)), b: render(Stop) } }
 """,
     )
-    check_review(tmp_path, rule="model-program-roles", lines=FrozenList((12,)))
+    check_review(tmp_path, rule="model-program-roles", lines=FrozenList(12))
 
 
 def test_restored_progress_tracks_the_previous_fields(tmp_path: Path) -> None:
@@ -78,7 +78,7 @@ fn independent(a: State, b: State) -> Option<State> {
     check_review(
         tmp_path,
         rule="model-restored-progress",
-        lines=FrozenList((8, 14, 19)),
+        lines=FrozenList(8, 14, 19),
     )
 
 
@@ -161,5 +161,5 @@ impl Unchecked {
     check_review(
         tmp_path,
         rule="model-bounded-truncation",
-        lines=FrozenList((8, 14, 23, 41, 44)),
+        lines=FrozenList(8, 14, 23, 41, 44),
     )

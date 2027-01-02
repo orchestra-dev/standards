@@ -51,7 +51,7 @@ class InspectionDocument(TypedDict, extra_items=JsonValue):
 
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
     return OxlintOverride(
-        files=FrozenList(
+        files=FrozenList.of(
             parse_glob(pattern) for pattern in document.get("files", ())
         ),
         rules=document.get("rules", EMPTY_SETTINGS),
@@ -62,14 +62,14 @@ def oxlint_config(document: OxlintDocument) -> OxlintConfig:
     return OxlintConfig(
         categories=document.get("categories", EMPTY_SETTINGS),
         rules=document.get("rules", EMPTY_SETTINGS),
-        overrides=FrozenList(
+        overrides=FrozenList.of(
             (
                 oxlint_override(override)
                 for override in document.get("overrides", ())
             ),
         ),
         options=document.get("options", EMPTY_SETTINGS),
-        ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
+        ignore_patterns=FrozenList.of(document.get("ignorePatterns", ())),
     )
 
 
@@ -80,10 +80,10 @@ def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
             if document.get("extendsStandard")
             else OxlintInheritance.STANDALONE
         ),
-        project=FrozenList(
+        project=FrozenList.of(
             oxlint_config(config) for config in document.get("project", ())
         ),
-        standard=FrozenList(
+        standard=FrozenList.of(
             oxlint_config(config) for config in document.get("standard", ())
         ),
     )
@@ -108,7 +108,7 @@ def knip_fields(document: KnipDocument) -> KnipFields:
     ignored = patterns(document.get("ignoreFiles", ()))
     return KnipFields(
         entry=patterns(document.get("entry", ())),
-        workspaces=FrozenOrderedDict(
+        workspaces=FrozenOrderedDict.of_pairs(
             (name, workspace_fields(workspace))
             for name, workspace in document.get(
                 "workspaces",
@@ -116,7 +116,7 @@ def knip_fields(document: KnipDocument) -> KnipFields:
             ).items()
         ),
         ignore=patterns(document.get("ignore", ())),
-        ignore_files=FrozenList(
+        ignore_files=FrozenList.of(
             map(parse_glob, ignored),
         ),
     )
@@ -130,7 +130,7 @@ class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
 
 def stryker_fields(document: StrykerDocument) -> StrykerFields:
     return StrykerFields(
-        mutate=FrozenList(document.get("mutate", ())),
+        mutate=FrozenList.of(document.get("mutate", ())),
         vitest=document.get("vitest", EMPTY_SETTINGS),
         location=(
             MutationLocation.IN_PLACE
@@ -169,7 +169,7 @@ def lint_rule(document: RuleDocument) -> LintRule:
 
 
 def lint_rules(documents: Iterable[RuleDocument]) -> FrozenList[LintRule]:
-    return FrozenList(map(lint_rule, documents))
+    return FrozenList.of(map(lint_rule, documents))
 
 
 decode_knip: Final[Decode[KnipFields]] = schemas.payload(

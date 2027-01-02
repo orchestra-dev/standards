@@ -46,7 +46,7 @@ PYTHON_TOOLS: Final = FrozenOrderedDict.of({
 })
 
 
-NPM_TOOLS: Final = FrozenOrderedDict[PinName, str]((
+NPM_TOOLS: Final = FrozenOrderedDict[PinName, str](
     ("CLOUDFLARE_OXLINT_CONFIG", "@cloudflare/oxlint-config"),
     ("EFFECT", "effect"),
     ("EFFECT_TSGO", "@effect/tsgo"),
@@ -58,7 +58,7 @@ NPM_TOOLS: Final = FrozenOrderedDict[PinName, str]((
     ("STRYKER", "@stryker-mutator/core"),
     ("TYPESCRIPT", "typescript"),
     ("VITEST", "vitest"),
-))
+)
 
 
 @final
@@ -98,7 +98,7 @@ class Pins:
     )
 
     def versions(self) -> FrozenOrderedDict[PinName, str]:
-        return FrozenOrderedDict[PinName, str]((
+        return FrozenOrderedDict[PinName, str](
             ("UV", self.UV),
             ("PYTHON", self.PYTHON),
             ("NODE", self.NODE),
@@ -127,7 +127,7 @@ class Pins:
             ("JSCPD", self.JSCPD),
             ("ACTIONLINT", self.ACTIONLINT),
             ("SHELLCHECK", self.SHELLCHECK),
-        ))
+        )
 
     def version(self, pin: PinName) -> str:
         return next(
@@ -135,7 +135,7 @@ class Pins:
         )
 
 
-PIN_NAMES: Final = FrozenOrderedSet(
+PIN_NAMES: Final = FrozenOrderedSet.of(
     field.name for field in fields(Pins) if field.name != "installs"
 )
 

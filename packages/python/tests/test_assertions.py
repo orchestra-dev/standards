@@ -42,7 +42,7 @@ def ruff_codes(folder: Path, text: str) -> OrderedSequence[str | None]:
         str(path),
     )
     found = decode_json(done.stdout, schema=list[RuffFinding])
-    return FrozenList(finding.get("code") for finding in found)
+    return FrozenList.of(finding.get("code") for finding in found)
 
 
 def test_the_standard_ruff_config_rejects_a_unittest_boolean_assertion(

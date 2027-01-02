@@ -106,7 +106,7 @@ def constraints(
         case Assert(test=BoolOp(op=Or(), values=[a, b])):
             pass
         case If(test=test, body=body):
-            if condition := required(FrozenList(body), kinds=kinds):
+            if condition := required(FrozenList.of(body), kinds=kinds):
                 yield from selected(test, check=condition)
             return
         case Match(subject=subject, cases=cases):
@@ -114,7 +114,9 @@ def constraints(
                 match case:
                     case match_case(
                         pattern=MatchValue(value=value), guard=None, body=body
-                    ) if condition := required(FrozenList(body), kinds=kinds):
+                    ) if condition := required(
+                        FrozenList.of(body), kinds=kinds
+                    ):
                         yield Guard(
                             choice=subject, value=value, check=condition
                         )
@@ -190,7 +192,7 @@ def observed(
     *,
     kinds: SymbolKinds,
 ) -> Iterator[tuple[SymbolFact, Dependency]]:
-    guards = FrozenList(
+    guards = FrozenList.of(
         found
         for node in walk(tree)
         if isinstance(node, If | Match | Assert)
@@ -199,7 +201,7 @@ def observed(
     )
     if not guards:
         return
-    receivers = FrozenOrderedDict(
+    receivers = FrozenOrderedDict.of_pairs(
         (method, owner)
         for node in walk(tree)
         if isinstance(node, ClassDef) and (owner := kinds.declared(node))

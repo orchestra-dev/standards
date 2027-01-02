@@ -3,6 +3,17 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
+from standards_testkit.helpers import entry, lines, load, ok, posix_paths
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, to
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
 from checks.base.comments import Attribute, Comment, ParseStatus, Source
@@ -30,16 +41,6 @@ from checks.rules.repository.policy import (
 )
 from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
-from standards_testkit.helpers import entry, lines, load, ok, posix_paths
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import amend, to
-from std.result import Err, Ok, Result
-from std.schema import Malformed
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
@@ -56,11 +57,11 @@ def numbered(text: str, prefix: str) -> Iterator[tuple[int, str]]:
 def parse(_file: str, text: str) -> Source:
     return Source(
         text=text,
-        comments=FrozenList(
+        comments=FrozenList.of(
             Comment(line=n, kind="line", text=line)
             for n, line in numbered(text, "#")
         ),
-        attributes=FrozenList(
+        attributes=FrozenList.of(
             Attribute(
                 line=n,
                 name="expect",
@@ -81,8 +82,8 @@ def is_suppression(comment: Comment) -> bool:
 def suppressed(
     parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
-    return FrozenOrderedDict(
-        (file, FrozenList(filter(is_suppression, source.comments)))
+    return FrozenOrderedDict.of_pairs(
+        (file, FrozenList.of(filter(is_suppression, source.comments)))
         for file, source in parsed.items()
     )
 
@@ -92,19 +93,19 @@ def findings(
     parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
-        kept = FrozenList(filter(is_suppression, source.comments))
+        kept = FrozenList.of(filter(is_suppression, source.comments))
         yield from file_issues(
             file,
             source=source,
             kept=kept,
-            failures=FrozenOrderedDict(
+            failures=FrozenOrderedDict.of_pairs(
                 (comment, reshaped(comment, documentation="doc"))
                 for comment in source.comments
             ),
         )
     yield from record_format_issues(
-        FrozenOrderedDict(
-            (file, FrozenList(n for n, _ in numbered(source.text, "split")))
+        FrozenOrderedDict.of_pairs(
+            (file, FrozenList.of(n for n, _ in numbered(source.text, "split")))
             for file, source in parsed.items()
         ),
     )
@@ -123,14 +124,14 @@ def drifted(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     if snapshot.project.get("tool.cfg") == snapshot.standards.get("tool.cfg"):
         return Ok(FrozenList())
     return Ok(
-        FrozenList((
+        FrozenList(
             drift(
                 PurePosixPath("tool.cfg"),
                 key="setting",
                 problem="differs",
                 fix="copy the standard's",
-            ),
-        )),
+            )
+        ),
     )
 
 
@@ -155,11 +156,11 @@ RULES: Final = catalog(
     known=defined,
 )
 FAKE: Final = Configuration(
-    extensions=FrozenList((".src",)),
-    project=FrozenList(("tool.cfg",)),
-    standards=FrozenList(("tool.cfg",)),
+    extensions=FrozenList(".src"),
+    project=FrozenList("tool.cfg"),
+    standards=FrozenList("tool.cfg"),
     rules=RULES,
-    rule_folders=FrozenList(("rules",)),
+    rule_folders=FrozenList("rules"),
 )
 STANDARD: Final = Standard(
     configuration=FAKE,
@@ -181,7 +182,7 @@ def checked(
     texts: OrderedMapping[str, str],
     files: OrderedSequence[str] | None = None,
 ) -> FrozenList[str]:
-    listed = FrozenList(path for path in texts if path != "exceptions.toml")
+    listed = FrozenList.of(path for path in texts if path != "exceptions.toml")
     policy = Policy(
         configuration=FAKE,
         standards=STD,
@@ -248,7 +249,7 @@ def test_a_clean_project_passes() -> None:
             configuration=FAKE, standards=STD, files=posix_paths(("a.src",))
         ),
         FrozenOrderedDict.of({"a.src": "x\n"}),
-    ) == (Outcome(lines=FrozenList(("All checks passed",)), status=0))
+    ) == (Outcome(lines=FrozenList("All checks passed"), status=0))
 
 
 def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
@@ -264,7 +265,7 @@ def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
             configuration=FAKE,
             standards=STD,
             files=posix_paths(texts),
-            ignored=FrozenList(("tool.cfg",)),
+            ignored=FrozenList("tool.cfg"),
         ),
         texts,
     )
@@ -343,7 +344,7 @@ def test_an_exception_for_a_source_that_does_not_parse_is_not_stale() -> None:
         "exceptions.toml": entry("*.src", rule="comment"),
         "a.src": "broken\n",
     })
-    assert checked(texts, files=FrozenList(("a.src", "c.src"))) == (
+    assert checked(texts, files=FrozenList("a.src", "c.src")) == (
         "All checks passed",
     )
     assert checked(FrozenOrderedDict.of({**texts, "a.src": "x\n"})) == (
@@ -418,7 +419,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
         tree="tree",
         index=FrozenList(),
         worktree=FrozenList(),
-        ignored=FrozenList(("part/a.log", "other/b.log")),
+        ignored=FrozenList("part/a.log", "other/b.log"),
     )
     assert asked(
         FAKE,
@@ -431,12 +432,12 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
         standards=STD,
         files=files,
         resolved=resolved,
-        ignored=FrozenList(("a.log",)),
+        ignored=FrozenList("a.log"),
     )
 
 
 def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
-    files = FrozenList(("a.src",))
+    files = FrozenList("a.src")
     resolved = FrozenOrderedDict.of({"lint": "/logs/lint.json", "x": "/none"})
     texts = FrozenOrderedDict.of({
         "a.src": "x\n",
@@ -491,4 +492,4 @@ def test_each_drift_exception_finds_its_match_in_a_one_pass_input() -> None:
         Issue(location="tool.cfg", message="second", rule=second),
         Issue(location="tool.cfg", message="first", rule=first),
     ))
-    assert FrozenList(stale_drift(exceptions, found=findings)) == ()
+    assert FrozenList.of(stale_drift(exceptions, found=findings)) == ()

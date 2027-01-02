@@ -133,42 +133,42 @@ def test_a_lone_package_is_its_own_workspace_with_its_targets(
         TargetPayload(
             name="solo_crate",
             src_path=PurePosixPath(f"{root}/src/lib.rs"),
-            kind=FrozenList(("lib",)),
+            kind=FrozenList("lib"),
         ),
         TargetPayload(
             name="solo-crate",
             src_path=PurePosixPath(f"{root}/src/main.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
         TargetPayload(
             name="nested",
             src_path=PurePosixPath(f"{root}/src/bin/nested/main.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
         TargetPayload(
             name="tool",
             src_path=PurePosixPath(f"{root}/src/bin/tool.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
         TargetPayload(
             name="demo",
             src_path=PurePosixPath(f"{root}/examples/demo/main.rs"),
-            kind=FrozenList(("example",)),
+            kind=FrozenList("example"),
         ),
         TargetPayload(
             name="it",
             src_path=PurePosixPath(f"{root}/tests/it.rs"),
-            kind=FrozenList(("test",)),
+            kind=FrozenList("test"),
         ),
         TargetPayload(
             name="speed",
             src_path=PurePosixPath(f"{root}/benches/speed.rs"),
-            kind=FrozenList(("bench",)),
+            kind=FrozenList("bench"),
         ),
         TargetPayload(
             name="build-script-build",
             src_path=PurePosixPath(f"{root}/build.rs"),
-            kind=FrozenList(("custom-build",)),
+            kind=FrozenList("custom-build"),
         ),
     )
 
@@ -195,22 +195,22 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
         TargetPayload(
             name="core_lib",
             src_path=PurePosixPath(f"{root}/x.rs"),
-            kind=FrozenList(("rlib", "cdylib")),
+            kind=FrozenList("rlib", "cdylib"),
         ),
         TargetPayload(
             name="show",
             src_path=PurePosixPath(f"{root}/examples/show.rs"),
-            kind=FrozenList(("proc-macro",)),
+            kind=FrozenList("proc-macro"),
         ),
         TargetPayload(
             name="it",
             src_path=PurePosixPath(f"{root}/tests/it.rs"),
-            kind=FrozenList(("test",)),
+            kind=FrozenList("test"),
         ),
         TargetPayload(
             name="build-script-build",
             src_path=PurePosixPath(f"{root}/gen.rs"),
-            kind=FrozenList(("custom-build",)),
+            kind=FrozenList("custom-build"),
         ),
     )
     write(
@@ -227,12 +227,12 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
         TargetPayload(
             name="p",
             src_path=PurePosixPath(f"{root}/src/main.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
         TargetPayload(
             name="other",
             src_path=PurePosixPath(f"{root}/tests/other.rs"),
-            kind=FrozenList(("test",)),
+            kind=FrozenList("test"),
         ),
     )
 
@@ -257,7 +257,7 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
     )
     root = tmp_path.as_posix()
     packages = by_name(packaged(tmp_path))
-    assert FrozenList(packages) == ("my-app", "shared", "tool")
+    assert FrozenList.of(packages) == ("my-app", "shared", "tool")
     app = packages.get("my-app")
     assert app is not None
     assert app.metadata == PackageMetadata(
@@ -274,17 +274,17 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
         TargetPayload(
             name="extra",
             src_path=PurePosixPath(f"{root}/crates/app/cli/extra.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
         TargetPayload(
             name="second",
             src_path=PurePosixPath(f"{root}/crates/app/src/bin/second.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
         TargetPayload(
             name="renamed",
             src_path=PurePosixPath(f"{root}/crates/app/src/main.rs"),
-            kind=FrozenList(("bin",)),
+            kind=FrozenList("bin"),
         ),
     )
     shared = packages.get("shared")
@@ -292,7 +292,7 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
     assert shared.metadata == PackageMetadata(
         standards=StandardsMetadata(layer=None),
     )
-    assert FrozenList(shared.publish or ()) == ("mine",)
+    assert FrozenList.of(shared.publish or ()) == ("mine",)
     tool = packages.get("tool")
     assert tool is not None
     assert tool.publish == ()

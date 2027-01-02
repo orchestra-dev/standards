@@ -16,9 +16,8 @@ class FindingExpected(Enum):
 @pytest.mark.parametrize(
     ("file", "text", "expected"),
     FrozenList((
-        (
-            "data.rs",
-            """
+        "data.rs",
+        """
 use std::fs::{read_to_string as read, write, self as disk};
 
 fn data() {
@@ -31,8 +30,7 @@ fn data() {
     stdout.split('|');
 }
 """,
-            FrozenList((5, 6, 7, 8)),
-        ),
+        FrozenList(5, 6, 7, 8),
     )),
 )
 def test_only_flags_delimiters_at_file_io(
@@ -41,12 +39,12 @@ def test_only_flags_delimiters_at_file_io(
     expected: OrderedSequence[int],
 ) -> None:
     source = parse(file, text=text)
-    assert FrozenList(record_lines(source)) == expected
+    assert FrozenList.of(record_lines(source)) == expected
 
 
 @pytest.mark.parametrize(
     ("file", "text", "flagged"),
-    FrozenList((
+    FrozenList(
         (
             "a.rs",
             (
@@ -131,7 +129,7 @@ def test_only_flags_delimiters_at_file_io(
             ),
             FindingExpected.ABSENT,
         ),
-    )),
+    ),
 )
 def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
@@ -140,9 +138,9 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     flagged: FindingExpected,
 ) -> None:
     source = parse(file, text=text)
-    found = FrozenList(record_lines(source))
+    found = FrozenList.of(record_lines(source))
     assert found == (
-        FrozenList((text.count("\n"),))
+        FrozenList(text.count("\n"))
         if flagged is FindingExpected.REPORTED
         else ()
     )

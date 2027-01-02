@@ -117,7 +117,7 @@ type Operation = Callable[[Call], bool]
 
 
 def chains(call: Call, *, operation: Operation) -> Iterator[FrozenList[Call]]:
-    paths = FrozenList(
+    paths = FrozenList.of(
         path
         for child in inputs(call)
         for path in chains(child, operation=operation)
@@ -126,9 +126,9 @@ def chains(call: Call, *, operation: Operation) -> Iterator[FrozenList[Call]]:
         yield from paths
         return
     if not paths:
-        yield FrozenList((call,))
+        yield FrozenList(call)
         return
-    yield from (FrozenList((*path, call)) for path in paths)
+    yield from (FrozenList(*path, call) for path in paths)
 
 
 def order(path: OrderedSequence[Call]) -> str:
@@ -146,8 +146,10 @@ def findings(
         kinds=kinds,
         decorators=RECORD_DECORATORS | DATACLASS_DECORATORS | decorators,
     )
-    calls = FrozenList(node for node in walk(tree) if isinstance(node, Call))
-    nested = FrozenOrderedSet(child for call in calls for child in inputs(call))
+    calls = FrozenList.of(node for node in walk(tree) if isinstance(node, Call))
+    nested = FrozenOrderedSet.of(
+        child for call in calls for child in inputs(call)
+    )
 
     def operation(call: Call) -> bool:
         return not construction(call, definitions=definitions)
@@ -157,7 +159,7 @@ def findings(
             grandchild for child in inputs(call) for grandchild in inputs(child)
         ):
             continue
-        paths = FrozenList(
+        paths = FrozenList.of(
             path
             for path in chains(call, operation=operation)
             if len(path) >= LIMIT

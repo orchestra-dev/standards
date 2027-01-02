@@ -29,7 +29,9 @@ def violations(
         exceptions=load(exceptions),
         index=partial(indexed, root=project),
     )
-    return FrozenList(found for found in result.findings if found.rule == RULE)
+    return FrozenList.of(
+        found for found in result.findings if found.rule == RULE
+    )
 
 
 def test_both_runtime_entry_and_the_worker_arguments_hide_operations() -> None:
@@ -56,7 +58,7 @@ def paths_absent(root, paths):
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "show(sort(read(source)))",
         "show(sort(read(decode(source))))",
         "show(result=sort(items=read(source)))",
@@ -70,7 +72,7 @@ def paths_absent(root, paths):
         "show(left(value), right(fetch(value)))",
         "show(pack[Kind](read(source)))",
         "Outer(Middle(Inner(value)))",
-    )),
+    ),
 )
 def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
     [found] = violations("def make():\n    return " + expression)
@@ -79,7 +81,7 @@ def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "show(sort(source))",
         "show(left(value), right(value))",
         "show(source.read().strip().split())",
@@ -87,7 +89,7 @@ def test_a_deep_argument_has_one_diagnostic(expression: str) -> None:
         "show(callback=lambda: first(second(value)))",
         "show(first() >> second >> last)",
         "show(await read(source))",
-    )),
+    ),
 )
 def test_ordinary_argument_lists_and_separate_computations_are_valid(
     expression: str,

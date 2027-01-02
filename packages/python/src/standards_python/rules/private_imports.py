@@ -26,7 +26,7 @@ PRIVATE_IMPORT: Final = "PLC2701"
 IMPORTED_NAME: Final = re.compile(
     r"Private name import `(?P<name>\w+)` from external module `(?P<module>[\w.]+)`",
 )
-TEST_FOLDERS: Final = FrozenOrderedSet(("test", "tests", "__tests__"))
+TEST_FOLDERS: Final = FrozenOrderedSet("test", "tests", "__tests__")
 
 
 @final
@@ -78,7 +78,7 @@ def module_packages(
         relative = path.relative_to(package.directory.parent)
         return str(source(relative).module)
 
-    sources = FrozenList(
+    sources = FrozenList.of(
         (owned_name(path, package=package), package)
         for path in files
         if PYTHON_CODE.side(path) == "sources"
@@ -89,8 +89,8 @@ def module_packages(
         )
         is not None
     )
-    return FrozenOrderedDict(
-        (module, FrozenOrderedSet(owner for _, owner in found))
+    return FrozenOrderedDict.of_pairs(
+        (module, FrozenOrderedSet.of(owner for _, owner in found))
         for module, found in (sources ^ grouped(by=module_name)).items()
     )
 
@@ -102,7 +102,7 @@ def test_packages(
 ) -> OrderedSet[Package]:
     match relative.parts:
         case (folder, name, _, *_) if folder in TEST_FOLDERS:
-            named = FrozenOrderedSet(
+            named = FrozenOrderedSet.of(
                 package for package in local if package.directory.name == name
             )
             return named or local
@@ -128,12 +128,12 @@ def test_owns(
         or project_of(path, manifests=manifests) != owner.project
     ):
         return False
-    local = FrozenOrderedSet(
+    local = FrozenOrderedSet.of(
         package for package in packages if package.project == owner.project
     )
     return path.is_relative_to(owner.directory) or test_packages(
         path.relative_to(owner.project), local=local
-    ) == FrozenOrderedSet((owner,))
+    ) == FrozenOrderedSet(owner)
 
 
 def ruff_target(finding: Finding) -> str | None:
@@ -218,14 +218,14 @@ def missed_imports(
     packages: OrderedSet[Package],
     manifests: OrderedSet[PurePosixPath],
 ) -> Iterator[Finding]:
-    reported = FrozenOrderedSet(
+    reported = FrozenOrderedSet.of(
         (item.path, item.line, ruff_target(item)) for item in found
     )
 
     def within_project(path: PurePosixPath) -> PurePosixPath:
         return path.relative_to(project_of(path, manifests=manifests))
 
-    seen = FrozenOrderedSet(
+    seen = FrozenOrderedSet.of(
         (path, line, target)
         for path, text in sources.items()
         for line, target in import_targets(within_project(path), text=text)
@@ -255,16 +255,16 @@ def private_imports(
     sources: OrderedMapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Finding]:
     if not sources and not any(item.rule == PRIVATE_IMPORT for item in found):
-        return FrozenList(found)
-    files = FrozenOrderedSet(paths)
-    manifests = FrozenOrderedSet(
+        return FrozenList.of(found)
+    files = FrozenOrderedSet.of(paths)
+    manifests = FrozenOrderedSet.of(
         path.parent for path in files if path.name == MANIFEST
     )
     modules = module_packages(files, manifests=manifests)
-    packages = FrozenOrderedSet(
+    packages = FrozenOrderedSet.of(
         package for owners in modules.values() for package in owners
     )
-    return FrozenList((
+    return FrozenList(
         *(
             finding
             for finding in found
@@ -279,4 +279,4 @@ def private_imports(
             packages=packages,
             manifests=manifests,
         ),
-    ))
+    )

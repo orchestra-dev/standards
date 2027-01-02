@@ -11,16 +11,14 @@ from tests.policies import policy_run
 @pytest.mark.parametrize(
     ("file", "text", "expected"),
     FrozenList((
-        (
-            "data.py",
-            """
+        "data.py",
+        """
 path.write_text('|'.join(fields))
 path.read_text().strip().split(sep='|')
 print('|'.join(fields))
 result.stdout.split('|')
 """,
-            FrozenList((2, 3)),
-        ),
+        FrozenList(2, 3),
     )),
 )
 def test_only_flags_delimiters_at_file_io(
@@ -29,12 +27,12 @@ def test_only_flags_delimiters_at_file_io(
     expected: OrderedSequence[int],
 ) -> None:
     source = parse(file, text=text)
-    assert FrozenList(record_lines(source)) == expected
+    assert FrozenList.of(record_lines(source)) == expected
 
 
 @pytest.mark.parametrize(
     ("file", "text", "lines"),
-    FrozenList((
+    FrozenList(
         ("a.py", "path.write_text(data='|'.join(fields))\n", (1,)),
         ("a.py", "path.write_text(data=text)\n", ()),
         ("a.py", "path.write_text(sep.join(fields))\n", ()),
@@ -43,7 +41,7 @@ def test_only_flags_delimiters_at_file_io(
         ("a.py", "path.read_text().split('|')\n", (1,)),
         ("a.py", "path.read_text().split(sep, '|')\n", ()),
         ("a.py", "path.read_text().split(sep=other)\n", ()),
-    )),
+    ),
 )
 def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
@@ -52,7 +50,7 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     lines: OrderedSequence[int],
 ) -> None:
     source = parse(file, text=text)
-    found = FrozenList(record_lines(source))
+    found = FrozenList.of(record_lines(source))
     assert found == lines
 
 

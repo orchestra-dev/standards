@@ -53,7 +53,7 @@ valid:
     class OrderedSet[T](Set[T], OrderedCollection[T], metaclass=ABCMeta):
         pass
 
-    class FrozenOrderedSet[T](OrderedSet[T]):
+    class FrozenOrderedSet[T].of(OrderedSet[T]):
         pass
   - |
     import ast

@@ -16,10 +16,9 @@ from standards_python.rules.std_chains import (
 
 BOOL_POSITIONAL_TYPE: Final = "FBT001"
 BOOL_POSITIONAL_VALUE: Final = "FBT003"
-CONTEXTUAL: Final = FrozenOrderedSet((
-    BOOL_POSITIONAL_TYPE,
-    BOOL_POSITIONAL_VALUE,
-))
+CONTEXTUAL: Final = FrozenOrderedSet(
+    BOOL_POSITIONAL_TYPE, BOOL_POSITIONAL_VALUE
+)
 
 
 @final

@@ -58,7 +58,7 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
         ),
     )
     table = ExceptionTable(path=glob("a.py"), rule="comment", reason="r")
-    assert document == Ok(ExceptionsFile(tables=FrozenList((table,))))
+    assert document == Ok(ExceptionsFile(tables=FrozenList(table)))
     assert decode(
         DECODERS,
         wanted=Wanted(schema=EXCEPTION_DOCUMENT, text="[[exception]"),
@@ -91,7 +91,7 @@ def test_records_keep_what_is_known_and_add_what_is_wanted() -> None:
     second = Wanted(schema=JSON_TABLE, text="[1]")
     records = schemas.decoded(
         DECODERS,
-        wanted=FrozenList((first, second)),
+        wanted=FrozenList(first, second),
         held=stale,
     )
     assert records == FrozenOrderedDict.of({
@@ -99,20 +99,17 @@ def test_records_keep_what_is_known_and_add_what_is_wanted() -> None:
         second: Err(NOT_A_TABLE),
     })
     assert decoded(records, schema=JSON_TABLE, source=TABLE) == KEPT
-    assert known(FrozenList((first,))) == FrozenOrderedDict.of({
-        first: A_IS_ONE
-    })
+    assert known(FrozenList(first)) == FrozenOrderedDict.of({first: A_IS_ONE})
 
 
 def nested(records: Records) -> FrozenList[Wanted]:
     outer = Wanted(schema=JSON_TABLE, text='{"inner": "{}"}')
     if outer not in records:
-        return FrozenList((outer,))
+        return FrozenList(outer)
     table = ok(decoded(records, schema=JSON_TABLE, source=outer.text))
-    return FrozenList((
-        outer,
-        Wanted(schema=JSON_TABLE, text=str(table.get("inner"))),
-    ))
+    return FrozenList(
+        outer, Wanted(schema=JSON_TABLE, text=str(table.get("inner")))
+    )
 
 
 def test_staging_decodes_until_nothing_new_is_wanted() -> None:
@@ -127,7 +124,7 @@ def test_staging_decodes_until_nothing_new_is_wanted() -> None:
 
 
 def test_a_text_that_was_not_read_is_not_decoded() -> None:
-    assert FrozenList(sought(JSON_TABLE, None, TABLE)) == (
+    assert FrozenList.of(sought(JSON_TABLE, None, TABLE)) == (
         Wanted(schema=JSON_TABLE, text=TABLE),
     )
     records = known(sought(JSON_TABLE, TABLE))

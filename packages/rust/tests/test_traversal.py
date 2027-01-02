@@ -44,7 +44,7 @@ pub const MENU_ORDER: [Group; 3] = [C, B, A];
 """,
     )
     verdict = compiler_verdict(tmp_path)
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "exhaustive-traversal"
     ) == (7, 11, 12, 13, 16, 22, 23, 24)
     assert any(
@@ -53,7 +53,7 @@ pub const MENU_ORDER: [Group; 3] = [C, B, A];
         and "missing B" in row.message
         for row in verdict.findings
     )
-    check_review(tmp_path, rule="model-traversal", lines=FrozenList((9, 25)))
+    check_review(tmp_path, rule="model-traversal", lines=FrozenList(9, 25))
 
 
 def test_ordered_priority_reviews_only_first_match(tmp_path: Path) -> None:
@@ -92,7 +92,7 @@ pub fn local(keys: Pressed) -> u8 {
 """,
     )
     check_review(
-        tmp_path, rule="model-ordered-priority", lines=FrozenList((6, 27))
+        tmp_path, rule="model-ordered-priority", lines=FrozenList(6, 27)
     )
 
 
@@ -135,9 +135,7 @@ pub fn cycle(s: State) -> State {
 }
 """,
     )
-    check_review(
-        tmp_path, rule="model-shared-progression", lines=FrozenList((6,))
-    )
+    check_review(tmp_path, rule="model-shared-progression", lines=FrozenList(6))
 
 
 def check_review(
@@ -153,10 +151,10 @@ def check_review(
     )
     reports = ok(inventory > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         row.site.line
         for report in reports
         for row in report.findings
         if row.rule == rule
-    ) == FrozenOrderedSet(lines)
+    ) == FrozenOrderedSet.of(lines)
     assert all(found != rule for found, _ in sites(compiler_verdict(project)))

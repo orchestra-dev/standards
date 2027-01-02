@@ -30,7 +30,7 @@ def local(wire):
     return wire.loads(b"wire")
 undefined()
 """
-SECURITY: Final = FrozenList((
+SECURITY: Final = FrozenList(
     ("S403", 1, 8),
     ("S403", 1, 24),
     ("S403", 2, 6),
@@ -39,18 +39,18 @@ SECURITY: Final = FrozenList((
     ("S301", 9, 1),
     ("S301", 9, 23),
     ("F821", 15, 1),
-))
-BANNED: Final = FrozenList((
+)
+BANNED: Final = FrozenList(
     ("pickle", 1, 8),
     ("pickle", 2, 1),
     ("copy", 3, 1),
     ("copyreg", 4, 1),
     ("typing.cast", 6, 20),
-))
+)
 
 
 def diagnostics(path: PurePosixPath) -> FrozenList[RuffViolation]:
-    return FrozenList((
+    return FrozenList(
         *(
             RuffViolation(
                 path=path,
@@ -73,18 +73,18 @@ def diagnostics(path: PurePosixPath) -> FrozenList[RuffViolation]:
             )
             for code, row, column in SECURITY
         ),
-    ))
+    )
 
 
 @pytest.mark.parametrize(
     ("location", "role"),
-    FrozenList((
+    FrozenList(
         ("src/app/api.py", None),
         ("tests/test_api.py", None),
         ("src/app/shell.py", None),
         ("src/app/api.py", "runtime"),
         ("src/app/shell.py", "runtime"),
-    )),
+    ),
 )
 def test_copy_policy_keeps_other_lint(
     location: str,
@@ -94,9 +94,7 @@ def test_copy_policy_keeps_other_lint(
     path = PurePosixPath(location)
     original = diagnostics(path)
     shell: FrozenOrderedSet[PurePosixPath] = (
-        FrozenOrderedSet((path,))
-        if path.stem == "shell"
-        else FrozenOrderedSet()
+        FrozenOrderedSet(path) if path.stem == "shell" else FrozenOrderedSet()
     )
     reported = policy_findings(
         original,
@@ -105,7 +103,7 @@ def test_copy_policy_keeps_other_lint(
         sources=FrozenOrderedDict.of({path: SOURCE}),
         probe=Probe.ACTIVE,
     )
-    found = FrozenList(reported)
+    found = FrozenList.of(reported)
     shell_omissions = (("TID251", 6, 20),) if shell else ()
     runtime_omissions = (
         (
@@ -125,7 +123,7 @@ def test_copy_policy_keeps_other_lint(
         *shell_omissions,
         *runtime_omissions,
     )
-    assert found == FrozenList(
+    assert found == FrozenList.of(
         item
         for item in original
         if (item.code, item.line, item.column) not in omitted
@@ -136,7 +134,7 @@ def test_security_does_not_depend_on_an_excepted_api_finding(
     tmp_path: Path,
 ) -> None:
     path = PurePosixPath("src/app/api.py")
-    found = FrozenList(
+    found = FrozenList.of(
         item for item in diagnostics(path) if item.code != "TID251"
     )
     reported = policy_findings(
@@ -146,14 +144,14 @@ def test_security_does_not_depend_on_an_excepted_api_finding(
         sources=FrozenOrderedDict.of({path: SOURCE}),
         probe=Probe.ACTIVE,
     )
-    assert FrozenList(reported) == found
+    assert FrozenList.of(reported) == found
 
 
 def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
     tmp_path: Path,
 ) -> None:
     path = PurePosixPath("src/app/api.py")
-    found = FrozenList(
+    found = FrozenList.of(
         RuffViolation(
             path=path,
             line=line,
@@ -175,10 +173,10 @@ def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
         sources=FrozenOrderedDict.of({path: source}),
         probe=Probe.ACTIVE,
     )
-    assert FrozenList(reported) == ()
+    assert FrozenList.of(reported) == ()
 
 
-@pytest.mark.parametrize("probe", FrozenList(Probe))
+@pytest.mark.parametrize("probe", FrozenList.of(Probe))
 def test_only_strict_utf8_json_on_command_stdout_keeps_the_shell_warning(
     tmp_path: Path,
     probe: Probe,
@@ -196,8 +194,8 @@ def parse(done, blob):
     return raw, listing, text, replaced, foreign, other, escaped
 """
     path = PurePosixPath("src/app/shell/inputs.py")
-    policy = ApiPolicy(role=None, shell=FrozenOrderedSet((path,)))
-    entries = FrozenList(
+    policy = ApiPolicy(role=None, shell=FrozenOrderedSet(path))
+    entries = FrozenList.of(
         RuffViolation(
             path=path,
             line=line,
@@ -217,7 +215,7 @@ def parse(done, blob):
         sources=FrozenOrderedDict.of({path: text}),
         probe=probe,
     )
-    assert FrozenList(item.line for item in kept) == (1, 5)
+    assert FrozenList.of(item.line for item in kept) == (1, 5)
 
 
 def test_an_import_hidden_by_a_parameter_cannot_own_a_loader_call(
@@ -237,19 +235,19 @@ def supplied(read, done):
         message="`json.loads` is banned: use a declared schema",
     )
     kept = policy_findings(
-        FrozenList((violation,)),
-        policy=ApiPolicy(role=None, shell=FrozenOrderedSet((path,))),
+        FrozenList(violation),
+        policy=ApiPolicy(role=None, shell=FrozenOrderedSet(path)),
         root=tmp_path,
         sources=FrozenOrderedDict.of({path: source}),
         probe=Probe.ACTIVE,
     )
-    assert not FrozenList(kept)
+    assert not FrozenList.of(kept)
 
 
 YAML_MODULE: Final = "yaml.safe_load"
 SHELL: Final = PurePosixPath("src/app/shell/document.py")
 CORE_INPUT: Final = PurePosixPath("src/app/core/document.py")
-YAML_API: Final = FrozenOrderedSet[str](("std.codec.Yaml",))
+YAML_API: Final = FrozenOrderedSet[str]("std.codec.Yaml")
 SCHEMA: Final = (
     "import yaml as codec\n"
     "from std.codec import validated as check\n"
@@ -291,7 +289,7 @@ def yaml_diagnostics(
     )
     _, _, site = api.rpartition(".")
     labels = ("codec." + site, "yaml." + site, site + " as")
-    entries = FrozenList(
+    entries = FrozenList.of(
         RuffViolation(
             path=path,
             line=line,
@@ -304,7 +302,7 @@ def yaml_diagnostics(
         if (label := next((item for item in labels if item in contents), None))
     )
     sources = FrozenOrderedDict.of({path: source})
-    return FrozenList(
+    return FrozenList.of(
         policy_findings(
             entries,
             policy=policy,
@@ -315,10 +313,10 @@ def yaml_diagnostics(
     )
 
 
-@pytest.mark.parametrize("probe", FrozenList(Probe))
+@pytest.mark.parametrize("probe", FrozenList.of(Probe))
 @pytest.mark.parametrize(
     ("source", "api"),
-    FrozenList((
+    FrozenList(
         (SCHEMA, YAML_MODULE),
         (
             SCHEMA.replace(
@@ -341,7 +339,7 @@ def yaml_diagnostics(
             "yaml.load",
         ),
         (BRIDGE, "yaml.load"),
-    )),
+    ),
 )
 def test_yaml_schema_guidance_stays_with_one_existing_diagnostic(
     tmp_path: Path,
@@ -350,7 +348,7 @@ def test_yaml_schema_guidance_stays_with_one_existing_diagnostic(
     probe: Probe,
 ) -> None:
     policy = ApiPolicy(
-        role=None, shell=FrozenOrderedSet((SHELL,)), provided=YAML_API
+        role=None, shell=FrozenOrderedSet(SHELL), provided=YAML_API
     )
     [found] = yaml_diagnostics(tmp_path, source, policy=policy, probe=probe)
     assert found.code == "TID251"
@@ -363,7 +361,7 @@ def test_yaml_schema_guidance_stays_with_one_existing_diagnostic(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         SCHEMA.replace("load(data):", "load(data, codec):"),
         SCHEMA.replace("load(data):", "load(data, check):"),
         SCHEMA.replace("codec.safe_load(data)", "codec.safe_load_all(data)"),
@@ -389,14 +387,14 @@ def test_yaml_schema_guidance_stays_with_one_existing_diagnostic(
         BRIDGE.replace("Json.render", "other.render"),
         BRIDGE.replace("tag:yaml.org,2002:bool", "tag:example.org:widget"),
         BRIDGE + "Loader.add_constructor('!location', location)\n",
-    )),
+    ),
 )
 def test_yaml_guidance_leaves_other_semantics_alone(
     tmp_path: Path,
     source: str,
 ) -> None:
     policy = ApiPolicy(
-        role=None, shell=FrozenOrderedSet((SHELL,)), provided=YAML_API
+        role=None, shell=FrozenOrderedSet(SHELL), provided=YAML_API
     )
     assert not yaml_diagnostics(tmp_path, source, policy=policy)
 
@@ -404,7 +402,7 @@ def test_yaml_guidance_leaves_other_semantics_alone(
 def test_yaml_guidance_requires_a_supported_decoder_and_preserves_core_policy(
     tmp_path: Path,
 ) -> None:
-    old = ApiPolicy(role=None, shell=FrozenOrderedSet((SHELL,)))
+    old = ApiPolicy(role=None, shell=FrozenOrderedSet(SHELL))
     runtime = ApiPolicy(role="runtime", shell=old.shell, provided=YAML_API)
     assert not yaml_diagnostics(tmp_path, SCHEMA, policy=old)
     assert not yaml_diagnostics(tmp_path, SCHEMA, policy=runtime)

@@ -10,12 +10,12 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 
 type IndexSymbols = Callable[[Module, PurePosixPath], SymbolKinds]
 
-TYPE_APPLICATION_BASES: Final = FrozenOrderedSet((
+TYPE_APPLICATION_BASES: Final = FrozenOrderedSet(
     SymbolKind.CLASS,
     SymbolKind.CONTRACT,
     SymbolKind.ALIAS,
     SymbolKind.TYPE_PARAMETER,
-))
+)
 
 
 def type_application(

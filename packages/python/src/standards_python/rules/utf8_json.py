@@ -42,7 +42,7 @@ GUIDE: Final = Guided(
     topic=Topic.TYPES,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({UTF8_JSON: GUIDE})
-ENCODINGS: Final = FrozenOrderedSet(("utf-8", "utf8", "utf_8"))
+ENCODINGS: Final = FrozenOrderedSet("utf-8", "utf8", "utf_8")
 
 
 def strict_encoding(call: Call) -> bool:
@@ -85,13 +85,13 @@ def imported_loaders(tree: Module) -> Iterator[alias]:
 
 
 def loader_sites(tree: Module) -> OrderedSet[tuple[int, int]]:
-    direct = FrozenList(
+    direct = FrozenList.of(
         call.func
         for call, bindings in calls(tree)
         if command_stdout(call)
         and reference(call.func, bindings=bindings) == "json.loads"
     )
-    names = FrozenOrderedSet(
+    names = FrozenOrderedSet.of(
         node.id for node in direct if isinstance(node, Name)
     )
     imports = (
@@ -99,7 +99,7 @@ def loader_sites(tree: Module) -> OrderedSet[tuple[int, int]]:
         for alias in imported_loaders(tree)
         if (alias.asname or alias.name) in names
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (node.lineno, node.col_offset) for node in (*direct, *imports)
     )
 

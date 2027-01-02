@@ -27,7 +27,7 @@ def repeated(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert reason_of(verdict.status) is None
-    return FrozenList(
+    return FrozenList.of(
         row.line
         for row in verdict.findings
         if row.rule == "repeated-function-or-chain"

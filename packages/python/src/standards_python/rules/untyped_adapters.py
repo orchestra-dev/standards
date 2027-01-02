@@ -28,21 +28,19 @@ ADVICE: Final = (
     "untyped decoder; fix: supply a schema that "
     "declares the payload and its field types"
 )
-ANNOTATED: Final = FrozenOrderedSet((
-    "typing.Annotated",
-    "typing_extensions.Annotated",
-))
-TYPE_ADAPTERS: Final = FrozenOrderedSet((
-    "pydantic.TypeAdapter",
-    "pydantic.type_adapter.TypeAdapter",
-))
-MSGSPEC: Final = FrozenOrderedSet(
+ANNOTATED: Final = FrozenOrderedSet(
+    "typing.Annotated", "typing_extensions.Annotated"
+)
+TYPE_ADAPTERS: Final = FrozenOrderedSet(
+    "pydantic.TypeAdapter", "pydantic.type_adapter.TypeAdapter"
+)
+MSGSPEC: Final = FrozenOrderedSet.of(
     f"msgspec.{codec}.{name}"
     for codec in ("json", "msgpack", "yaml", "toml")
     for name in ("decode", "Decoder")
 )
 DECODERS: Final = TYPE_ADAPTERS | MSGSPEC
-BARE_TYPES: Final = FrozenOrderedSet((
+BARE_TYPES: Final = FrozenOrderedSet(
     "collections.abc.Mapping",
     "collections.abc.Sequence",
     "dict",
@@ -60,7 +58,7 @@ BARE_TYPES: Final = FrozenOrderedSet((
     "typing.Set",
     "typing.Tuple",
     "typing_extensions.Any",
-))
+)
 
 
 def bindings(node: AST) -> Iterator[tuple[str, str]]:
@@ -81,7 +79,7 @@ def bindings(node: AST) -> Iterator[tuple[str, str]]:
 
 
 def imported_names(tree: AST) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         pair for node in walk(tree) for pair in bindings(node)
     )
 

@@ -41,7 +41,7 @@ SOURCE_PROOFS: Final = FrozenOrderedDict.of({
     "map-pair": "tuple-ours",
     "ordered-key": "ord-host",
 })
-REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
+REQUIRE_AGREEMENT: Final = FrozenOrderedSet(
     *SOURCE_PROOFS,
     "predicate-use",
     "borrowed-pair",
@@ -59,7 +59,7 @@ REQUIRE_AGREEMENT: Final = FrozenOrderedSet((
     "test-stub",
     "fixture-result",
     "const-widening",
-))
+)
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId("model-state-clone"): Guided(
@@ -227,7 +227,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
 })
-RULES: Final = FrozenOrderedSet[str]((
+RULES: Final = FrozenOrderedSet[str](
     "shared-owner",
     "hash-order",
     "threshold-order",
@@ -263,7 +263,7 @@ RULES: Final = FrozenOrderedSet[str]((
     "type-param",
     TRAIT_DEF,
     TRAIT_OBJECT,
-))
+)
 
 
 class TargetKind(Enum):
@@ -328,9 +328,9 @@ def uncovered(
 ) -> OrderedSequence[Target]:
     wanted = expected ^ tallied()
     found = observed ^ tallied()
-    return FrozenList(
+    return FrozenList.of(
         target
-        for target in FrozenOrderedSet((*wanted, *found))
+        for target in FrozenOrderedSet(*wanted, *found)
         if wanted.get(target, 0) != found.get(target, 0)
     )
 
@@ -340,17 +340,19 @@ def findings(
     *,
     project: PurePosixPath,
 ) -> OrderedSequence[Diagnostic]:
-    compiled = FrozenList(reports)
+    compiled = FrozenList.of(reports)
     owners = (
-        path for report in compiled for path in FrozenOrderedSet(report.files)
+        path
+        for report in compiled
+        for path in FrozenOrderedSet.of(report.files)
     ) ^ tallied()
     agreed = (
         row
         for report in compiled
-        for row in FrozenOrderedSet(report.findings)
+        for row in FrozenOrderedSet.of(report.findings)
         if row.rule in REQUIRE_AGREEMENT and row.site.path in report.files
     ) ^ tallied()
-    diagnostics = FrozenOrderedSet(
+    diagnostics = FrozenOrderedSet.of(
         diagnostic
         for report in compiled
         for diagnostic in report.findings
@@ -360,7 +362,7 @@ def findings(
             or agreed.get(diagnostic, 0) == owners.get(diagnostic.site.path)
         )
     )
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             diagnostics,
             key=order_of,
@@ -395,8 +397,8 @@ def proven_at_span(
     span = source_span(match)
     if span is None:
         return False
-    relevant = FrozenOrderedSet((proof, MACRO))
-    at_span = FrozenOrderedSet(
+    relevant = FrozenOrderedSet(proof, MACRO)
+    at_span = FrozenOrderedSet.of(
         row.rule
         for row in diagnostics
         if row.rule in relevant and compiler_span(row.site) == span
@@ -407,13 +409,13 @@ def proven_at_span(
 def complete_groups(
     rows: OrderedSequence[Diagnostic],
 ) -> OrderedSequence[Diagnostic]:
-    grouped = FrozenOrderedSet(("map-pair", "guard-sibling"))
+    grouped = FrozenOrderedSet("map-pair", "guard-sibling")
     counts = (
         (row.rule, row.site.path, row.proof)
         for row in rows
         if row.rule in grouped
     ) ^ tallied()
-    return FrozenList(
+    return FrozenList.of(
         row
         for row in rows
         if row.rule not in grouped
@@ -438,7 +440,7 @@ def syntax_evidence(
         if row.rule in SOURCE_PROOFS.values()
         and (span := source_span(row)) is not None
     ) ^ tallied()
-    repeated = FrozenOrderedSet(
+    repeated = FrozenOrderedSet.of(
         key
         for report in reports
         for key, occurrences in (
@@ -467,7 +469,7 @@ def syntax_evidence(
         )
 
     return complete_groups(
-        FrozenList(
+        FrozenList.of(
             row for row in findings(reports, project=project) if confirmed(row)
         )
     )
@@ -526,11 +528,11 @@ def outcome(
     project: PurePosixPath,
     rules: Iterable[str],
 ) -> Outcome:
-    found = FrozenList(
+    found = FrozenList.of(
         (diagnostic, exception_site(diagnostic, project=project))
         for diagnostic in diagnostics
     )
-    active = FrozenOrderedSet(rules)
+    active = FrozenOrderedSet.of(rules)
     return stale.reported(
         (
             Finding(

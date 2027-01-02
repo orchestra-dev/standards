@@ -34,7 +34,7 @@ def comparisons(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert reason_of(result.status) is None
-    return FrozenList(
+    return FrozenList.of(
         f"{row.path}:{row.line}"
         for row in result.findings
         if row.rule == "construct-macro"
@@ -135,7 +135,7 @@ mod tests {
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList(("mod custom; mod standard;", "mod standard; mod custom;")),
+    FrozenList("mod custom; mod standard;", "mod standard; mod custom;"),
 )
 def test_a_real_comparison_cannot_hide_another_inclusion(
     tmp_path: Path,

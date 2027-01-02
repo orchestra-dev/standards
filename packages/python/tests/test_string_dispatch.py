@@ -15,13 +15,13 @@ from standards_python.rules.catalog import MATCH_STRING_DISPATCH
 from standards_python.rules.string_dispatch import EnumKeys, findings
 from standards_python.rules.symbol_rules import run
 
-REPORTED: Final = FrozenList((MATCH_STRING_DISPATCH,))
+REPORTED: Final = FrozenList(MATCH_STRING_DISPATCH)
 CLEAR: Final = FrozenList[str]()
 
 
 @pytest.mark.parametrize(
     ("cases", "expected"),
-    FrozenList((
+    FrozenList(
         ('case "a": return alpha(x)\ncase "b": return beta(x)', REPORTED),
         (
             (
@@ -55,7 +55,7 @@ CLEAR: Final = FrozenList[str]()
             CLEAR,
         ),
         ('case "a": alpha(x)\ncase _: beta(x)', CLEAR),
-    )),
+    ),
 )
 def test_match_string_dispatch_requires_uniform_call_arms(
     cases: str,
@@ -66,7 +66,7 @@ def test_match_string_dispatch_requires_uniform_call_arms(
         f"def route(op, x, y):\n    match op:\n{indent(cases, ' ' * 8)}"
     )
     kinds = symbol_kinds(tree, file=Path("app.py"), root=Path())
-    found = FrozenList(
+    found = FrozenList.of(
         item.scope
         for item in findings(tree, kinds=kinds, enum_keys=empty_enum_keys)
     )
@@ -79,14 +79,14 @@ def empty_enum_keys(_file: PurePath) -> EnumKeys:
 
 @pytest.mark.parametrize(
     ("base", "declarations", "pattern", "expected"),
-    FrozenList((
+    FrozenList(
         ("StrEnum", "A = auto()\nB = auto()", "Op.B", REPORTED),
         ("StrEnum", 'A = "a"\nB = "b"', "Op.B", REPORTED),
         ("StrEnum", 'A = "a"\nB = "a"', "Op.B", CLEAR),
         ("StrEnum", 'A = "a"\nB = "b"', "Op.ABSENT", CLEAR),
         ("StrEnum", '_ignore_ = "B"\nA = "a"\nB = "b"', "Op.B", CLEAR),
         ("Enum", 'A = "a"\nB = "b"', "Op.B", CLEAR),
-    )),
+    ),
 )
 def test_match_string_dispatch_resolves_imported_enum_members(
     tmp_path: Path,
@@ -117,7 +117,7 @@ def test_match_string_dispatch_resolves_imported_enum_members(
         exceptions=load(None),
         index=partial(indexed, root=tmp_path),
     ).findings
-    assert FrozenList(finding.rule for finding in found) == expected
+    assert FrozenList.of(finding.rule for finding in found) == expected
 
 
 def test_match_string_dispatch_rejects_known_nonfunction_bindings() -> None:
@@ -131,5 +131,6 @@ def test_match_string_dispatch_rejects_known_nonfunction_bindings() -> None:
     tree = parse(text)
     kinds = symbol_kinds(tree, file=Path("app.py"), root=Path())
     assert (
-        FrozenList(findings(tree, kinds=kinds, enum_keys=empty_enum_keys)) == ()
+        FrozenList.of(findings(tree, kinds=kinds, enum_keys=empty_enum_keys))
+        == ()
     )

@@ -60,7 +60,7 @@ def reports(root: Path, text: str, *, api: str = STEPS) -> Iterator[str]:
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         "size(path)",
         "file_kind(folder)",
         "inspect(link, follow_symlinks=False)",
@@ -70,7 +70,7 @@ def reports(root: Path, text: str, *, api: str = STEPS) -> Iterator[str]:
         "fs.file_size(path)",
         "alias = fs.file_kind\nalias(folder)",
         "async def regular(path): return await fs.file_kind(path)",
-    )),
+    ),
 )
 def test_retired_metadata_calls_use_the_configured_link_policy(
     tmp_path: Path,
@@ -85,12 +85,12 @@ def test_retired_metadata_calls_use_the_configured_link_policy(
 
 def test_an_older_pin_accepts_the_original_calls(tmp_path: Path) -> None:
     code = "size(path), file_kind(path), inspect(path, follow_symlinks=True)"
-    assert not FrozenList(reports(tmp_path, code, api=FUNCTIONS))
+    assert not FrozenList.of(reports(tmp_path, code, api=FUNCTIONS))
 
 
 def test_a_pin_with_a_configured_stat_accepts_its_calls(tmp_path: Path) -> None:
     code = "link >> inspect(follow_symlinks=False)"
-    assert not FrozenList(reports(tmp_path, code, api=CONFIGURED))
+    assert not FrozenList.of(reports(tmp_path, code, api=CONFIGURED))
 
 
 def test_metadata_compositions_and_shadowed_calls_are_valid(
@@ -107,4 +107,4 @@ five = published[write(bytes)](size)
 def shadow(size, fs):
     return size(path), fs.file_kind(path), file_size(path)
 """
-    assert not FrozenList(reports(tmp_path, code))
+    assert not FrozenList.of(reports(tmp_path, code))

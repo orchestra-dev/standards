@@ -3,12 +3,6 @@ from pathlib import Path
 lazy from collections.abc import Iterable
 
 import pygit2
-from checks.base.modules import module_name
-from checks.base.values import Passed, Verdict
-from checks.languages.repository import repository_checks
-from checks.plan.declaration import Check, Checker, CheckWork
-from checks.plan.package import Run
-from checks.plan.selection import Selection
 from standards_testkit.fakes import Told
 from standards_testkit.helpers import entry
 from standards_testkit.runner import (
@@ -29,10 +23,16 @@ from std.collections import (
 from std.effect import settled
 from std.record import amend, to
 from std.result import Ok
-lazy from checks.plan.declaration import Context
 
+from checks.base.modules import module_name
+from checks.base.values import Passed, Verdict
+from checks.languages.repository import repository_checks
+from checks.plan.declaration import Check, Checker, CheckWork
+from checks.plan.package import Run
+from checks.plan.selection import Selection
 from tests.runner_data import reported_sync, unstaged
 from tests.web_fixtures import web_fixture
+lazy from checks.plan.declaration import Context
 
 
 def mode_run(
@@ -40,7 +40,7 @@ def mode_run(
     project: Path,
     selection: Selection | None = None,
 ) -> Told:
-    fake = FakeLanguage(declared=FrozenList(), made=FrozenList((mode,)))
+    fake = FakeLanguage(declared=FrozenList(), made=FrozenList(mode))
     given = amend(
         started(work, fake=fake, selection=selection),
         to(
@@ -62,24 +62,26 @@ def documented_check(
         for check in repository_checks(context, policy=whole, scan=scan)
         if check.name == name
     )
-    return amend(found, to(Check, checkers=FrozenList(checkers)))
+    return amend(found, to(Check, checkers=FrozenList.of(checkers)))
 
 
 def docs_run(work: Path, *, project: Path) -> Told:
     fake = FakeLanguage(
         declared=FrozenList(),
-        made=FrozenList((
+        made=FrozenList(
             partial(documented_check, name="doc-links"),
             partial(documented_check, name="glossary"),
             partial(documented_check, name="markdown"),
-        )),
+        ),
     )
     begun = amend(started(work, fake=fake), to(Run, project=project))
     return reported_sync(work, begun=begun)
 
 
 def docs_keys(report: Told) -> OrderedMapping[str, str | None]:
-    return FrozenOrderedDict((line.check, line.key) for line in report.checks)
+    return FrozenOrderedDict.of_pairs(
+        (line.check, line.key) for line in report.checks
+    )
 
 
 def test_doc_links_recheck_a_renamed_python_definition(work: Path) -> None:
@@ -171,7 +173,7 @@ def test_documentation_keys_follow_link_targets_across_parts(
     nested = docs_keys(docs_run(work, project=child))
     assert all(root.values())
     assert all(nested.values())
-    assert FrozenOrderedSet(root.values()).isdisjoint(nested.values())
+    assert FrozenOrderedSet.of(root.values()).isdisjoint(nested.values())
 
     write(child / "README.md", text="# Changed\n")
     with_heading = docs_run(work, project=project)
@@ -258,7 +260,7 @@ def test_documentation_keys_retain_check_implementation_reads(
         name="doc-links",
         checkers=(Checker(module=module_name("app"), qualname="judge"),),
     )
-    fake = FakeLanguage(declared=FrozenList(), made=FrozenList((links,)))
+    fake = FakeLanguage(declared=FrozenList(), made=FrozenList(links))
     [before] = run_fake(work, fake=fake).of("doc-links")
     assert before.key
     write(checker, text="def judge() -> int:\n    return 2\n")
@@ -309,7 +311,7 @@ def test_a_script_mode_change_invalidates_the_mode_pass(work: Path) -> None:
     project = work / "project"
     script = staged_script(project)
     verify = Selection(mode="verify")
-    assert FrozenList(mode_run(work, project).statuses()) == (
+    assert FrozenList.of(mode_run(work, project).statuses()) == (
         ("mode", ".", "passed"),
     )
     assert mode_run(work, project, verify).status == 0
@@ -377,7 +379,7 @@ def whole(_: Context) -> CheckWork:
 
 
 def scan(_: Context, *, selected: OrderedSequence[str]) -> CheckWork:
-    result = Verdict(status=Passed(), passed=FrozenOrderedSet(selected))
+    result = Verdict(status=Passed(), passed=FrozenOrderedSet.of(selected))
     return settled(Ok(result))
 
 
@@ -399,7 +401,7 @@ def test_a_nested_parts_pass_cannot_cover_the_repository_root(
     )
     fake = FakeLanguage(
         declared=FrozenList(),
-        made=FrozenList((partial(documented_check, name="parts"),)),
+        made=FrozenList(partial(documented_check, name="parts")),
     )
     given = started(work, fake=fake)
     nested = amend(given, to(Run, project=root / "a"))
@@ -412,8 +414,8 @@ def test_a_nested_parts_pass_cannot_cover_the_repository_root(
     assert failed.status == 1
     [result] = failed.of("parts")
     assert result.key != docs_keys(passed).get("parts")
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         str(hit.path) for hit in result.findings
-    ) == FrozenOrderedSet(("app.py", "b/lib.py"))
+    ) == FrozenOrderedSet("app.py", "b/lib.py")
     cached = reported_sync(work, begun=nested)
-    assert FrozenList(cached.statuses()) == (("parts", ".", "recorded"),)
+    assert FrozenList.of(cached.statuses()) == (("parts", ".", "recorded"),)

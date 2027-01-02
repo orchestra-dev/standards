@@ -35,7 +35,7 @@ def test_storage_is_private_to_the_tree_and_released_after_the_run(
     })
     tree = TreeRun(
         root=PurePosixPath(tmp_path),
-        command=FrozenList(("python", "-m", "pytest")),
+        command=FrozenList("python", "-m", "pytest"),
         environment=environment,
         requested=TRACKED_PROCESS,
         isolation=Isolation.TRACKED_TREE,

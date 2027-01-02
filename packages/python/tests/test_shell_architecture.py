@@ -26,7 +26,7 @@ exhaustive = true
 def findings(files: OrderedMapping[str, str]) -> OrderedSequence[str]:
     result = inspect_shell(
         loaded(PROFILE),
-        sources=FrozenOrderedDict(
+        sources=FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text) for path, text in files.items()
         ),
     )
@@ -112,17 +112,17 @@ def test_only_the_declared_shell_containers_count_their_own_stores() -> None:
     })
     result = inspect_shell(
         loaded(profile),
-        sources=FrozenOrderedDict(
+        sources=FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text) for path, text in files.items()
         ),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         str(found.path) for found in result.findings
-    ) == FrozenList((
+    ) == FrozenList(
         "src/sample/a/shell/application.py",
         "src/sample/a/shell/infrastructure/shared/files.py",
         "src/sample/b/shell/interfaces/cli.py",
-    ))
+    )
 
 
 def test_a_multi_root_part_checks_each_exhaustive_shell() -> None:

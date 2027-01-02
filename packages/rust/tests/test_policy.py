@@ -182,7 +182,7 @@ def test_flaky_tests_are_named_not_tracked_paths() -> None:
     )
 
 
-@pytest.mark.parametrize("rule", FrozenList(("comment", "record-format")))
+@pytest.mark.parametrize("rule", FrozenList("comment", "record-format"))
 def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
     outcome = policy_run(
         Policy(configuration=RUST, standards=STD, files=posix_paths(("a.rs",))),

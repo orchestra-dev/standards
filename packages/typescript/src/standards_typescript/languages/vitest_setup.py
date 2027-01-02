@@ -59,7 +59,7 @@ def supported(
                 ),
             )
         case _:
-            support = FrozenOrderedSet((PurePosixPath(config), *setup.value))
+            support = FrozenOrderedSet(PurePosixPath(config), *setup.value)
     return amend(
         check, to(Check, units=amend(check.units, to(Units, support=support)))
     )
@@ -76,10 +76,9 @@ def keyed(
             check,
             to(
                 Check,
-                shipped=FrozenList((
-                    *check.shipped,
-                    (project / config).as_posix(),
-                )),
+                shipped=FrozenList(
+                    *check.shipped, (project / config).as_posix()
+                ),
             ),
         )
         if check.name == RULES and config

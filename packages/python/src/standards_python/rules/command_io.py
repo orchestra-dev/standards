@@ -129,7 +129,7 @@ def contexts(tree: Module) -> Iterator[tuple[Call, With | Alarm]]:
 
 
 def sites(tree: Module) -> Sites:
-    return FrozenOrderedDict(contexts(tree))
+    return FrozenOrderedDict.of_pairs(contexts(tree))
 
 
 def kills_descendants(node: stmt, *, bindings: Bindings) -> bool:
@@ -187,7 +187,7 @@ def timed_out(site: Alarm, *, bindings: Bindings) -> bool:
 
 
 def reraised(tail: Iterable[stmt]) -> bool:
-    match FrozenList(tail):
+    match FrozenList.of(tail):
         case () | (Raise(exc=None, cause=None),):
             return True
         case _:
@@ -387,7 +387,7 @@ def recommendation(
     bindings: Bindings,
     site: With | Alarm | None,
 ) -> str:
-    options = FrozenOrderedDict(
+    options = FrozenOrderedDict.of_pairs(
         (arg.arg, arg.value) for arg in call.keywords if arg.arg is not None
     )
     match api, site:

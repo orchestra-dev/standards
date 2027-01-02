@@ -208,7 +208,7 @@ def vitest_verdict(
                 missing=NO_NODE,
                 findings=reports.vitest(files, root=root),
             )
-            durations = FrozenOrderedDict(
+            durations = FrozenOrderedDict.of_pairs(
                 reports.vitest_times(files, root=root)
             )
             return Ok(
@@ -224,14 +224,14 @@ def vitest_verdict(
             return Err(failed.error)
 
 
-DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
+DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict(
     schemas.declared(KNIP_FIELDS, decode=payloads.decode_knip),
     schemas.declared(OXLINT_INSPECTION, decode=payloads.decode_inspection),
     schemas.declared(OXLINT_SETTINGS, decode=payloads.decode_oxlint),
     schemas.declared(PACKAGE_MANIFEST, decode=schemas.decode_package),
     schemas.declared(STRYKER_FIELDS, decode=payloads.decode_stryker),
     schemas.declared(TSCONFIG, decode=payloads.decode_tsconfig),
-))
+)
 PACKAGE: Final = resources.files("standards_typescript")
 HOME: Final = Path(str(PACKAGE))
 
@@ -256,15 +256,15 @@ LOCK: Final = "package-lock.json"
 NODE_MODULES: Final = "node_modules/"
 STANDARD: Final = CONFIG
 OWN_PARTS: Final = ("fixtures/",)
-LOCKS: Final = FrozenOrderedSet((
+LOCKS: Final = FrozenOrderedSet(
     "package-lock.json",
     "npm-shrinkwrap.json",
     "pnpm-lock.yaml",
     "yarn.lock",
     "bun.lock",
     "bun.lockb",
-))
-REGULAR: Final = FrozenOrderedSet(("100644", "100755"))
+)
+REGULAR: Final = FrozenOrderedSet("100644", "100755")
 COMPILER: Final = "tsconfig.json"
 OXLINT: Final = "oxlint.config.ts"
 OXFMT_CONFIG: Final = ".oxfmtrc.json"
@@ -283,23 +283,16 @@ NO_NPM: Final = Verdict(
         ),
     ),
 )
-SCRIPTS: Final = FrozenList((
-    "*.ts",
-    "*.tsx",
-    "*.mts",
-    "*.cts",
-    "*.js",
-    "*.mjs",
-    "*.cjs",
-    "*.jsx",
-))
-LINT_TOOLS: Final = FrozenList((
+SCRIPTS: Final = FrozenList(
+    "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.jsx"
+)
+LINT_TOOLS: Final = FrozenList(
     "OXLINT",
     "OXLINT_TSGOLINT",
     "CLOUDFLARE_OXLINT_CONFIG",
     "TYPESCRIPT",
     "EFFECT_TSGO",
-))
+)
 TSGOLINT: Final = "checks-tsgolint"
 TSGOLINT_PATH: Final = "OXLINT_TSGOLINT_PATH"
 RESOLVE_TSGOLINT: Final = (
@@ -308,7 +301,7 @@ RESOLVE_TSGOLINT: Final = (
 )
 
 
-STRYKER_CONFIGS: Final = FrozenList(
+STRYKER_CONFIGS: Final = FrozenList.of(
     PurePosixPath(f"{name}.{extension}")
     for name in (
         "stryker.conf",
@@ -323,7 +316,7 @@ STRYKER_CORE: Final = "node_modules/@stryker-mutator/core"
 SHELL: Final = "shell"
 KNIP_HINTS: Final = "knip-hints.config.mjs"
 HINTS_SUFFIX: Final = ".hints.json"
-STRYKER_TOOLS: Final = FrozenList(("STRYKER", "VITEST", "EFFECT"))
+STRYKER_TOOLS: Final = FrozenList("STRYKER", "VITEST", "EFFECT")
 NO_STRYKER: Final = Verdict(
     status=Skipped(
         reason=Reason(
@@ -346,11 +339,11 @@ VITEST_CONFIGS: Final = config_names(
         for suffix in ("ts", "mts", "cts", "js", "mjs", "cjs")
     ),
 )
-VITEST_FILES: Final = FrozenList(("vitest.config.ts", "vitest.setup.ts"))
+VITEST_FILES: Final = FrozenList("vitest.config.ts", "vitest.setup.ts")
 VITEST_CONFIG: Final = f"{knip.CACHE}/vitest.config.ts"
 VITEST_PROFILE: Final = f"{knip.CACHE}/vitest.fast-check.config.ts"
-VITEST_TOOLS: Final = FrozenList(("VITEST", "EFFECT"))
-KNIP_TOOLS: Final = FrozenList(("KNIP",))
+VITEST_TOOLS: Final = FrozenList("VITEST", "EFFECT")
+KNIP_TOOLS: Final = FrozenList("KNIP")
 NO_VITEST: Final = Verdict(
     status=Skipped(
         reason=Reason(
@@ -365,20 +358,20 @@ def installed(pin: PinName, *, package: str, install: str) -> Tool:
     script = (HOME / STANDARD / SHELL / "package-version.ts").as_posix()
     return Tool(
         pin=pin,
-        version=FrozenList(("node", script, package)),
+        version=FrozenList("node", script, package),
         install=install,
     )
 
 
 PROJECT_TOOLS: Final = FrozenOrderedDict.of({
-    "vitest": FrozenList((
+    "vitest": FrozenList(
         installed(
             "VITEST",
             package="vitest",
             install="npm install -D vitest@{} @vitest/coverage-v8@{}",
-        ),
-    )),
-    "@effect/vitest": FrozenList((
+        )
+    ),
+    "@effect/vitest": FrozenList(
         installed(
             "EFFECT",
             package="effect",
@@ -389,14 +382,14 @@ PROJECT_TOOLS: Final = FrozenOrderedDict.of({
             package="@effect/vitest",
             install=EFFECT,
         ),
-    )),
-    "@stryker-mutator/core": FrozenList((
+    ),
+    "@stryker-mutator/core": FrozenList(
         installed(
             "STRYKER",
             package="@stryker-mutator/core",
             install=STRYKER,
-        ),
-    )),
+        )
+    ),
 })
 
 
@@ -415,9 +408,9 @@ def project_tools(project: Path) -> Result[FrozenList[Tool], Malformed]:
             return Ok(FrozenList())
         case _:
             found = loaded.value
-    declared = FrozenOrderedSet((*found.dependencies, *found.dev_dependencies))
+    declared = FrozenOrderedSet(*found.dependencies, *found.dev_dependencies)
     return Ok(
-        FrozenList(
+        FrozenList.of(
             tool
             for package, tools in PROJECT_TOOLS.items()
             if package in declared
@@ -434,17 +427,17 @@ def tools(
     match found := project_tools(Path(project)):
         case Ok(declared):
             return Ok(
-                FrozenList((
+                FrozenList(
                     Tool(
                         pin="NODE",
-                        version=FrozenList(("node", "--version")),
+                        version=FrozenList("node", "--version"),
                         install=(
                             "nvm install {}, or another way to put Node {} on PATH"
                         ),
                     ),
                     *declared,
                     metrics.SCC,
-                )),
+                ),
             )
         case Err(error):
             return Err(error)
@@ -466,7 +459,7 @@ def lock_of(document: ToolsLock) -> Lock:
     root = packages.get("", LockedPackage())
     return Lock(
         declared=root.get("dependencies", FrozenOrderedDict[str, str]()),
-        resolved=FrozenOrderedDict(
+        resolved=FrozenOrderedDict.of_pairs(
             (path.removeprefix(NODE_MODULES), version)
             for path, package in packages.items()
             if path.startswith(NODE_MODULES)
@@ -522,7 +515,7 @@ def decoded_oxlint(
     text: str,
 ) -> std.result.Steps[FrozenList[OxlintDiagnostic], Malformed]:
     report = yield from Json(OxlintReport).parse(text)
-    return FrozenList[OxlintDiagnostic](oxlint_diagnostics(report))
+    return FrozenList[OxlintDiagnostic].of(oxlint_diagnostics(report))
 
 
 def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
@@ -536,7 +529,7 @@ def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
 
 def lint_report(report: OxlintReport) -> LintReport:
     return LintReport(
-        diagnostics=FrozenList(
+        diagnostics=FrozenList.of(
             lint_diagnostic(item) for item in report.get("diagnostics")
         ),
     )
@@ -597,7 +590,7 @@ def knip_groups(
             yield from (
                 group
                 for item in items
-                if (group := FrozenList(knip_group(item)))
+                if (group := FrozenList.of(knip_group(item)))
             )
 
 
@@ -605,10 +598,10 @@ def knip_row(row: KnipFile) -> KnipRow:
     path = normalized(row.get("file"))
     return KnipRow(
         file=PurePosixPath(path),
-        issues=FrozenOrderedDict(
+        issues=FrozenOrderedDict.of_pairs(
             (kind, groups)
             for kind, items in row.items()
-            if (groups := FrozenList(knip_groups(kind, items=items)))
+            if (groups := FrozenList.of(knip_groups(kind, items=items)))
         ),
     )
 
@@ -620,7 +613,7 @@ def knip_rows(report: KnipJson) -> Iterator[KnipRow]:
 @std.result.do
 def decoded_knip(text: str) -> std.result.Steps[FrozenList[KnipRow], Malformed]:
     report = yield from Json(KnipJson).parse(text)
-    return FrozenList[KnipRow](knip_rows(report))
+    return FrozenList[KnipRow].of(knip_rows(report))
 
 
 def unlocked(_standards: str, *, pins: Pins) -> str | None:
@@ -753,7 +746,7 @@ def format_configs(context: Context) -> Iterator[str]:
 def decoded_manifests(
     found: OrderedMapping[PurePosixPath, str],
 ) -> Manifests:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, schemas.decode_package(text)) for path, text in found.items()
     )
 
@@ -770,7 +763,7 @@ def manifests_at(
 
 def project_listing(taken: Snapshot) -> FrozenList[File]:
     entries = project(taken)
-    return FrozenList(files(entries))
+    return FrozenList.of(files(entries))
 
 
 @std.result.do
@@ -828,7 +821,7 @@ def prepared_tools(context: Context, *, check: str) -> Effect[Path | Verdict]:
 def logged_lines(context: Context, *, name: str) -> FrozenList[str]:
     report: Path = context.logs / name
     text = report.read_bytes().decode(errors="replace")
-    return FrozenList(text.splitlines())
+    return FrozenList.of(text.splitlines())
 
 
 @do
@@ -869,19 +862,19 @@ def oxfmt(
     flag: str,
     paths: Iterable[PurePosixPath],
 ) -> FrozenList[str]:
-    configs = FrozenList(format_configs(context))
+    configs = FrozenList.of(format_configs(context))
     config = format_scopes.config_flags(
         configs,
         standard=(standard_folder(context) / OXFMT_CONFIG).as_posix(),
     )
-    return FrozenList((
+    return FrozenList(
         "node",
         (tools / "node_modules/oxfmt/bin/oxfmt").as_posix(),
         flag,
         "--no-error-on-unmatched-pattern",
         *config,
         *(path.as_posix() for path in paths),
-    ))
+    )
 
 
 @do
@@ -923,7 +916,7 @@ def formatted(
     return exited(
         status,
         missing=NO_NODE,
-        findings=FrozenList(unformatted),
+        findings=FrozenList.of(unformatted),
     )
 
 
@@ -963,7 +956,7 @@ def formatted_text(
 
 @do
 def reformatted(context: Context) -> Steps[Verdict, Never]:
-    paths = FrozenList(format_paths(context))
+    paths = FrozenList.of(format_paths(context))
     if not paths:
         return Verdict(status=Passed())
     match tools := (yield from prepared_tools(context, check="format")):
@@ -987,15 +980,15 @@ def reformatted(context: Context) -> Steps[Verdict, Never]:
 COMPILED: Final = nearest(COMPILER)
 MANIFESTED: Final = nearest(MANIFEST)
 LOCKED: Final = at_root(LOCK)
-FAST_CHECK_KEYS: Final = FrozenList((
+FAST_CHECK_KEYS: Final = FrozenList(
     LOCKED,
     nearest(MANIFEST, "workspaces"),
     Config(file=Everywhere(), under=setting_path("dependencies", "fast-check")),
     Config(
         file=Everywhere(), under=setting_path("devDependencies", "fast-check")
     ),
-))
-LAYERS: Final = FrozenList(
+)
+LAYERS: Final = FrozenList.of(
     Config(file=Everywhere(), under=under)
     for under in (
         setting_path("name"),
@@ -1004,18 +997,18 @@ LAYERS: Final = FrozenList(
 )
 LINT: Final = Units(
     grain=PerFile(reach=Interface()),
-    config=FrozenList((COMPILED, MANIFESTED, *LAYERS, EXCEPTED)),
+    config=FrozenList(COMPILED, MANIFESTED, *LAYERS, EXCEPTED),
     tool="oxlint",
     configs=config_names(OXLINT, COMPILER),
 )
 TYPES_UNITS: Final = Units(
     grain=PerFile(reach=Interface()),
-    config=FrozenList((COMPILED, LOCKED)),
+    config=FrozenList(COMPILED, LOCKED),
     tool="tsgo",
     configs=config_names(COMPILER),
 )
 UNUSED_UNITS: Final = Units(
-    config=FrozenList((MANIFESTED, LOCKED, EXCEPTED)),
+    config=FrozenList(MANIFESTED, LOCKED, EXCEPTED),
     tool="knip",
 )
 
@@ -1030,7 +1023,7 @@ def format_check(context: Context) -> Check:
             )
         case _:
             scoped = found.value
-    paths = FrozenOrderedSet(format_paths(context))
+    paths = FrozenOrderedSet.of(format_paths(context))
     return Check(
         name="format",
         run=partial(formatted, owners=scoped.owners),
@@ -1039,7 +1032,7 @@ def format_check(context: Context) -> Check:
             grain=PerFile(files=Matching(wanted=partial(contains, paths))),
             tool="oxfmt",
         ),
-        tools=FrozenList(("OXFMT",)),
+        tools=FrozenList("OXFMT"),
         options=CheckOptions(toolchain=Toolchain.PINNED),
         launches=Launches.PINNED,
         fix=Whole(run=reformatted),
@@ -1063,13 +1056,13 @@ def compiler_config(context: Context) -> Path:
 
 
 def effect_tsgo(context: Context, *, tools: Path) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "node",
         (tools / "node_modules/@effect/tsgo/dist/effect-tsgo.cjs").as_posix(),
         f"tsc@{context.pins.TYPESCRIPT}",
         "-p",
         compiler_config(context).as_posix(),
-    ))
+    )
 
 
 @do
@@ -1095,7 +1088,7 @@ def typed(context: Context) -> Steps[Verdict, Never]:
     return exited(
         status,
         missing=NO_NODE,
-        findings=FrozenList(diagnostics),
+        findings=FrozenList.of(diagnostics),
     )
 
 
@@ -1129,7 +1122,7 @@ def oxlint_argv(
     virtual: str,
     source: str,
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "node",
         (
             standard_folder(oxlint.context) / SHELL / "oxlint-run.config.mjs"
@@ -1139,7 +1132,7 @@ def oxlint_argv(
         virtual,
         source,
         *flags,
-    ))
+    )
 
 
 def prepared(
@@ -1344,7 +1337,7 @@ def oxlinted(
 
 
 def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
-    paths = FrozenList(project_paths(context)) or listed(
+    paths = FrozenList.of(project_paths(context)) or listed(
         context.snapshot, globs=("*",)
     )
     if not project_oxlint(context):
@@ -1385,8 +1378,8 @@ def tsx_config(context: Context) -> Path:
 
 
 def rule_scans(context: Context) -> FrozenList[scanning.Scan]:
-    scripts = FrozenOrderedSet(script_paths(context))
-    return FrozenList((
+    scripts = FrozenOrderedSet.of(script_paths(context))
+    return FrozenList(
         scanning.Scan(
             config=HOME / RULES_FOLDER / SGCONFIG,
             files=scripts,
@@ -1394,12 +1387,12 @@ def rule_scans(context: Context) -> FrozenList[scanning.Scan]:
         ),
         scanning.Scan(
             config=tsx_config(context),
-            files=FrozenOrderedSet(
+            files=FrozenOrderedSet.of(
                 path for path in scripts if path.suffix == ".tsx"
             ),
             item_matching=scanning.ItemMatching.UNNAMED,
         ),
-    ))
+    )
 
 
 def layered(
@@ -1555,7 +1548,7 @@ def configured_oxlint(
     )
     read = OxlintRead(
         texts=found,
-        manifests=FrozenOrderedDict(declared.items()),
+        manifests=FrozenOrderedDict.of_pairs(declared.items()),
     )
     exceptions = yield from exceptions_at(context.project)
     outcome = yield from oxlint_config(
@@ -1688,7 +1681,7 @@ class AuditPaths:
 
 
 def listed_paths(text: str) -> OrderedSet[PurePosixPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         PurePosixPath(normalized(line)) for line in text.splitlines() if line
     )
 
@@ -1704,7 +1697,7 @@ def audit_of(
     listed = yield from read_or_empty(root, path=scope)
     return Audit(
         report=read_lint_report(text),
-        scope=FrozenOrderedSet(listed_paths(listed)),
+        scope=FrozenOrderedSet.of(listed_paths(listed)),
     )
 
 
@@ -1759,7 +1752,7 @@ def audit_globs(
     def stale_globs() -> Generator[Err[Malformed, object], None, Outcome]:
         exceptions = yield from exceptions_at(context.project)
         return Outcome(
-            lines=FrozenList(staleness.globs(family, exceptions=exceptions))
+            lines=FrozenList.of(staleness.globs(family, exceptions=exceptions))
         )
 
     found = accepted(
@@ -1847,7 +1840,7 @@ def lint_run(
         config=(folder / OXLINT).as_posix(),
         cwd=context.project.as_posix(),
         standard=(oxlint.run / OXLINT).as_posix(),
-        files=FrozenList(scripts),
+        files=FrozenList.of(scripts),
         analysis=OxlintAnalysis.TYPE_AWARE if typed else OxlintAnalysis.SYNTAX,
     )
     configs = yield from (lint_configs(context, setup=setup))
@@ -1884,7 +1877,7 @@ def lint_run(
     audit = audited(oxlint, setup=setup, scripts=scripts, env=env)
     checked = yield from std.effect.collected(reports, at_once=1)
     found = yield from audit.merged()
-    return combined(context, check="lint", parts=FrozenList((*checked, found)))
+    return combined(context, check="lint", parts=FrozenList(*checked, found))
 
 
 def combined(
@@ -1893,14 +1886,18 @@ def combined(
     check: str,
     parts: OrderedSequence[Outcome | Verdict],
 ) -> Verdict:
-    verdicts = FrozenList(part for part in parts if isinstance(part, Verdict))
+    verdicts = FrozenList.of(
+        part for part in parts if isinstance(part, Verdict)
+    )
     skipped = next(
         (part for part in verdicts if isinstance(part.status, Skipped)),
         None,
     )
     if skipped is not None:
         return skipped
-    outcomes = FrozenList(part for part in parts if isinstance(part, Outcome))
+    outcomes = FrozenList.of(
+        part for part in parts if isinstance(part, Outcome)
+    )
     joined = told(context, check=check, outcome=tool_output.joined(outcomes))
     failed = next(iter(verdicts), None)
     if failed is not None:
@@ -1909,7 +1906,7 @@ def combined(
 
 
 def linted(context: Context) -> Effect[Verdict, Never, Scope]:
-    scripts = FrozenList(script_paths(context))
+    scripts = FrozenList.of(script_paths(context))
     if not scripts:
         return settled(Ok(Verdict(status=Passed())))
     return oxlinted(
@@ -1932,7 +1929,7 @@ def stryker_fallback(context: Context) -> FrozenList[PurePosixPath]:
     standard: Path = standard_folder(context)
     source = standard / "stryker.config.json"
     _ = target.write_bytes(source.read_bytes())
-    return FrozenList((PurePosixPath(STRYKER_FALLBACK),))
+    return FrozenList(PurePosixPath(STRYKER_FALLBACK))
 
 
 @std.result.do
@@ -2068,10 +2065,10 @@ def knip_reported(
             return found.value
 
 
-KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]]((
-    ("knip-audit.json", ("production", FrozenList(("--production",)))),
+KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]](
+    ("knip-audit.json", ("production", FrozenList("--production"))),
     ("knip-tests-audit.json", ("tests", FrozenList())),
-))
+)
 
 
 @do
@@ -2106,7 +2103,7 @@ def knip_audited(knip_run: KnipRun) -> Steps[Outcome | Verdict, Never]:
         )
         exceptions = yield from exceptions_at(root)
         outcome = yield from staleness.knip(
-            FrozenList(decoded_knip(report) for report in reports),
+            FrozenList.of(decoded_knip(report) for report in reports),
             exceptions=exceptions,
         )
         return outcome
@@ -2130,7 +2127,7 @@ def unused(context: Context) -> Steps[Verdict, Never]:
                 mode="production",
                 flags=("--production",),
             )
-    return combined(context, check="unused", parts=FrozenList((found,)))
+    return combined(context, check="unused", parts=FrozenList(found))
 
 
 @do
@@ -2163,7 +2160,7 @@ def unused_tests(context: Context) -> Steps[Verdict, Never]:
     return combined(
         context,
         check="unused-tests",
-        parts=FrozenList((
+        parts=FrozenList(
             found,
             applied(
                 context,
@@ -2171,7 +2168,7 @@ def unused_tests(context: Context) -> Steps[Verdict, Never]:
                 result=stale_test_hints(),
             ),
             (yield from knip_audited(run)),
-        )),
+        ),
     )
 
 
@@ -2229,7 +2226,7 @@ def project_vitest(context: Context) -> str:
 def standard_vitest(context: Context) -> str:
     folder: Path = context.project
     kept = project_vitest(context)
-    participants = FrozenList(fast_check_manifests(context))
+    participants = FrozenList.of(fast_check_manifests(context))
     if kept and not participants:
         return ""
     cache = folder / knip.CACHE
@@ -2240,7 +2237,9 @@ def standard_vitest(context: Context) -> str:
         _ = (cache / name).write_bytes(source.read_bytes())
     if not participants:
         return VITEST_CONFIG
-    setups = FrozenList(fast_check_setups(context, participants=participants))
+    setups = FrozenList.of(
+        fast_check_setups(context, participants=participants)
+    )
     projects = "vitest.fast-check.projects.ts"
     _ = (cache / projects).write_bytes((standard / projects).read_bytes())
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
@@ -2303,7 +2302,7 @@ def exploration(
     if config != VITEST_PROFILE:
         return None
     return Command(
-        argv=FrozenList((
+        argv=FrozenList(
             *node_commands.NPX,
             "vitest",
             "run",
@@ -2312,7 +2311,7 @@ def exploration(
             "explore",
             "--reporter=verbose",
             *targets,
-        )),
+        ),
         cwd=context.project.as_posix(),
     )
 
@@ -2327,7 +2326,7 @@ def layer_maps_at(
     def decoded(
         found: OrderedMapping[PurePath, str],
     ) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (path, Json(FrozenList[Mapped]).parse(text))
             for path, text in found.items()
         )
@@ -2422,7 +2421,7 @@ def stryker_setup(
         ),
         cwd=context.project.as_posix(),
         layer_maps=FrozenOrderedDict.of(maps),
-        mutate=FrozenList(mutation.mutated_ranges(definitions)),
+        mutate=FrozenList.of(mutation.mutated_ranges(definitions)),
     )
 
 
@@ -2473,7 +2472,7 @@ def mutation_run(
         verdict,
         to(
             Verdict,
-            unrun=FrozenOrderedDict(
+            unrun=FrozenOrderedDict.of_pairs(
                 (
                     each.definition.scope,
                     Reason(
@@ -2553,17 +2552,19 @@ def mutable(
     )
     selected = globs or (yield from mutate_globs(context, config=standard))
     scripts = script_paths(context)
-    return FrozenList(mutation.mutable(scripts, globs=selected))
+    return FrozenList.of(mutation.mutable(scripts, globs=selected))
 
 
 def mutation_units(sources: Iterable[PurePosixPath]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",
-            files=Matching(wanted=partial(contains, FrozenOrderedSet(sources))),
+            files=Matching(
+                wanted=partial(contains, FrozenOrderedSet.of(sources))
+            ),
             kinds=DEFINITIONS,
         ),
-        config=FrozenList((COMPILED, MANIFESTED, *FAST_CHECK_KEYS, *LAYERS)),
+        config=FrozenList(COMPILED, MANIFESTED, *FAST_CHECK_KEYS, *LAYERS),
         tool="stryker",
     )
 
@@ -2572,23 +2573,23 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
     match found := mutable(context):
         case Err(error):
             failed = Verdict(status=Failed(reason=Reason(text=error.message)))
-            return FrozenList((
+            return FrozenList(
                 Check(
                     name="mutation", run=failed, checkers=checkers_of(mutated)
-                ),
-            ))
+                )
+            )
         case _:
             sources = found.value
     if not sources:
-        return FrozenList((
+        return FrozenList(
             Check(
                 name="mutation",
                 run=NO_SCRIPTS,
                 checkers=checkers_of(mutated),
-            ),
-        ))
+            )
+        )
     manifest_path: Path = context.project / MANIFEST
-    return FrozenList((
+    return FrozenList(
         Check(
             name="mutation",
             run=PerDefinition(run=mutated)
@@ -2601,8 +2602,8 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
                 jobs=JobAllocation.SHARED,
                 toolchain=Toolchain.PINNED,
             ),
-        ),
-    ))
+        )
+    )
 
 
 def toolchain(context: Context) -> str:
@@ -2622,11 +2623,11 @@ TYPES: Final = Check(
     run=Whole(run=typed),
     checkers=checkers_of(typed),
     units=TYPES_UNITS,
-    tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
+    tools=FrozenList("TYPESCRIPT", "EFFECT_TSGO"),
     options=CheckOptions(toolchain=Toolchain.PINNED),
     launches=Launches.PINNED,
 )
-PACKAGE_CHECKS: Final = FrozenList((
+PACKAGE_CHECKS: Final = FrozenList(
     Check(
         name="unused",
         run=Whole(run=unused),
@@ -2659,7 +2660,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         ),
         side="tests",
     ),
-))
+)
 
 
 WEB_TEMPLATES: Final = "fixtures/web-templates"
@@ -2723,7 +2724,7 @@ def shipped(check: Check, *, context: Context) -> Check:
         check,
         to(
             Check,
-            shipped=FrozenList((
+            shipped=FrozenList(
                 *check.shipped,
                 *(
                     (standard / name).as_posix()
@@ -2733,7 +2734,7 @@ def shipped(check: Check, *, context: Context) -> Check:
                     (context.project / name).as_posix()
                     for name in OWN_CONFIGS.get(check.name, ())
                 ),
-            )),
+            ),
         ),
     )
 
@@ -2750,7 +2751,7 @@ def checks(context: Context) -> FrozenList[Check]:
             STANDARD_POLICY.configuration, standards=context.standards
         ),
     )
-    return FrozenList((
+    return FrozenList(
         *(
             shipped(declaration, context=context)
             if declaration.name == "exceptions"
@@ -2768,13 +2769,13 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         metrics.duplication(context, formats="typescript,javascript,css"),
         metrics.volume("ts,tsx,js,mjs,jsx,css"),
-    ))
+    )
 
 
 def tool_checks(context: Context) -> FrozenList[Check]:
     compiler: Path = context.project / COMPILER
     manifest_path: Path = context.project / MANIFEST
-    return FrozenList((
+    return FrozenList(
         format_check(context),
         Check(
             name="lint",
@@ -2788,12 +2789,12 @@ def tool_checks(context: Context) -> FrozenList[Check]:
         *((TYPES,) if compiler.is_file() else ()),
         *(PACKAGE_CHECKS if manifest_path.is_file() else ()),
         *mutation_checks(context),
-    ))
+    )
 
 
 def taught(_standards: str) -> Teaching:
     return Teaching(
-        configs=FrozenList(((HOME / RULES_FOLDER / SGCONFIG).as_posix(),)),
+        configs=FrozenList((HOME / RULES_FOLDER / SGCONFIG).as_posix()),
         guided=FrozenOrderedDict.of({
             **layering.GUIDANCE,
             **knip.GUIDANCE,
@@ -2830,7 +2831,7 @@ LANGUAGE: Final = Package(
     explore=defer(exploration),
     formatter=Formatter(
         pin="OXFMT",
-        configs=FrozenList(format_scopes.CONFIGS),
+        configs=FrozenList.of(format_scopes.CONFIGS),
         format=formatted_text,
     ),
 )

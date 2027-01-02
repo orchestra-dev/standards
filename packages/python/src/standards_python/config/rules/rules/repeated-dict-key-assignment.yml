@@ -2,7 +2,7 @@ id: repeated-dict-key-assignment
 language: python
 severity: error
 message: "Repeated `d[k] = f(...)` lines - use a loop or dict comprehension"
-note: "build the mapping in one expression: `FrozenOrderedDict((name, g(value)) for name, value in fields.items())`"
+note: "build the mapping in one expression: `FrozenOrderedDict.of_pairs((name, g(value)) for name, value in fields.items())`"
 metadata:
   category: banned
   topic: immutability

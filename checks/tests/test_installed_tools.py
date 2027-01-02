@@ -25,7 +25,7 @@ from checks.runtime.installed_tools import (
     unpinned,
 )
 
-ABSENT: Final = FrozenList(("no-such-tool",))
+ABSENT: Final = FrozenList("no-such-tool")
 
 
 def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:
@@ -49,11 +49,9 @@ def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "tools",
-    FrozenList((
-        faked(printed("no such python", status=2)),
-        faked(printed()),
-        NO_TOOLS,
-    )),
+    FrozenList(
+        faked(printed("no such python", status=2)), faked(printed()), NO_TOOLS
+    ),
 )
 def test_a_pinned_python_uv_does_not_find_is_none(
     tmp_path: Path,
@@ -110,20 +108,20 @@ def test_the_first_tool_missing_or_off_its_pin_is_reported(
             "NODE": "26.13.1",
         }),
     )
-    tools = FrozenList((
+    tools = FrozenList(
         Tool(pin="UV", version=ABSENT, install="install uv"),
         Tool(
             pin="PYTHON",
-            version=FrozenList(("python",)),
+            version=FrozenList("python"),
             install="install python {}",
         ),
         Tool(
             pin="NODE",
-            version=FrozenList(("node",)),
+            version=FrozenList("node"),
             install="install node {}",
         ),
-        Tool(pin="UV", version=FrozenList(("uv",)), install="install uv {}"),
-    ))
+        Tool(pin="UV", version=FrozenList("uv"), install="install uv {}"),
+    )
     given = shell(tmp_path, tools=faked(versioned))
     home = Path("standards")
     source = home / "pyproject.toml"
@@ -141,10 +139,10 @@ def test_a_probe_runs_with_the_pin_in_place_of_its_placeholder() -> None:
     pins = pinned(FrozenOrderedDict.of({"RUST": "nightly-2026-11-25"}))
     tool = Tool(
         pin="RUST",
-        version=FrozenList(("rustup", "which", "{}")),
+        version=FrozenList("rustup", "which", "{}"),
         install="install",
     )
-    assert FrozenList(probe(tool, pins=pins)) == (
+    assert FrozenList.of(probe(tool, pins=pins)) == (
         "rustup",
         "which",
         "nightly-2026-11-25",
@@ -157,14 +155,14 @@ def test_every_runtime_tool_names_a_pin() -> None:
 
 
 def test_the_runtime_names_the_command_that_installs_each_tool() -> None:
-    assert FrozenList(tool.install for tool in RUNTIME) == (
+    assert FrozenList.of(tool.install for tool in RUNTIME) == (
         "uv self update {}",
         "uv python install {}",
     )
 
 
 def test_the_runtime_probes_each_tool_for_its_version() -> None:
-    assert FrozenList(tool.version for tool in RUNTIME) == (
+    assert FrozenList.of(tool.version for tool in RUNTIME) == (
         ("uv", "--version"),
         ("uv", "run", "--no-project", "-q", "python", "-V"),
     )

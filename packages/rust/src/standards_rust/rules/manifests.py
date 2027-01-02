@@ -51,7 +51,7 @@ class Section:
     auto: str
 
 
-SECTIONS: Final = FrozenList((
+SECTIONS: Final = FrozenList(
     Section(kind="bin", folder=PurePosixPath("src/bin"), auto="autobins"),
     Section(
         kind="example",
@@ -60,15 +60,15 @@ SECTIONS: Final = FrozenList((
     ),
     Section(kind="test", folder=PurePosixPath("tests"), auto="autotests"),
     Section(kind="bench", folder=PurePosixPath("benches"), auto="autobenches"),
-))
-LAYOUT: Final = FrozenList((
+)
+LAYOUT: Final = FrozenList(
     *(path.as_posix() for path in (LIBRARY, MAIN, BUILD)),
     *(
         f"{section.folder}/{glob}"
         for section in SECTIONS
         for glob in ("*.rs", "*/main.rs")
     ),
-))
+)
 
 
 @final
@@ -89,7 +89,7 @@ def package_of(manifest: CargoManifest) -> CargoPackageTable:
 
 def member_patterns(manifest: CargoManifest) -> FrozenList[str]:
     own = (".",) if manifest.package is not None else ()
-    return FrozenList((*own, *workspace_of(manifest).members))
+    return FrozenList(*own, *workspace_of(manifest).members)
 
 
 def discovered(
@@ -107,9 +107,9 @@ def discovered(
 def kinds(target: CargoTarget, *, default: str) -> FrozenList[str]:
     match target:
         case ProcMacroTarget():
-            return FrozenList(("proc-macro",))
+            return FrozenList("proc-macro")
         case OrdinaryTarget(crate_types=kinds):
-            return kinds or FrozenList((default,))
+            return kinds or FrozenList(default)
         case _:
             assert_never(target)
 
@@ -147,10 +147,9 @@ def automatic(
     package = package_of(member.manifest)
     binary = section.kind == "bin" and MAIN in member.files
     main = ((name, MAIN),) if binary else ()
-    found = FrozenOrderedDict((
-        *main,
-        *discovered(member.files, base=section.folder),
-    ))
+    found = FrozenOrderedDict(
+        *main, *discovered(member.files, base=section.folder)
+    )
     return (
         found
         if package.automatic.get(section.auto, TargetDiscovery.AUTOMATIC)
@@ -166,11 +165,11 @@ def declared(
     section: Section,
 ) -> Iterator[Target]:
     found = automatic(name, member=member, section=section)
-    named = FrozenOrderedDict(
+    named = FrozenOrderedDict.of_pairs(
         (target.name or (target.path.stem if target.path else ""), target)
         for target in member.manifest.targets.get(section.kind, ())
     )
-    placed = FrozenList(
+    placed = FrozenList.of(
         (
             key,
             target,
@@ -178,9 +177,9 @@ def declared(
         )
         for key, target in named.items()
     )
-    taken = FrozenOrderedSet(path for _, _, path in placed)
+    taken = FrozenOrderedSet.of(path for _, _, path in placed)
     yield from (
-        Target(name=key, path=path, kinds=FrozenList((section.kind,)))
+        Target(name=key, path=path, kinds=FrozenList(section.kind))
         for key, path in found.items()
         if key not in named and path not in taken
     )
@@ -202,7 +201,7 @@ def build_script(member: Member) -> Iterator[Target]:
             yield Target(
                 name="build-script-build",
                 path=script,
-                kinds=FrozenList(("custom-build",)),
+                kinds=FrozenList("custom-build"),
             )
         case _:
             return
@@ -306,8 +305,8 @@ def package_payload(
     payload = PackagePayload(
         name=name,
         manifest_path=PurePosixPath(member.folder) / MANIFEST,
-        targets=FrozenList(targets(name, member=member)),
-        dependencies=FrozenList(
+        targets=FrozenList.of(targets(name, member=member)),
+        dependencies=FrozenList.of(
             dependencies(
                 root,
                 member=member,
@@ -331,7 +330,9 @@ def metadata(
     target: str | None,
 ) -> Steps[MetadataPayload, Malformed]:
     workspace = workspace_of(manifest)
-    unique = FrozenOrderedDict((member.folder, member) for member in members)
+    unique = FrozenOrderedDict.of_pairs(
+        (member.folder, member) for member in members
+    )
     packages = yield from collected(
         package_payload(root, member=member, workspace=workspace)
         for member in unique.values()

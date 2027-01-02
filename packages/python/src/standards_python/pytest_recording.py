@@ -56,8 +56,8 @@ class RecordedTree:
             to(
                 type(entry),
                 path=self.path(entry.path),
-                codes=FrozenList(self.code(code) for code in entry.codes),
-                opened=FrozenOrderedSet(
+                codes=FrozenList.of(self.code(code) for code in entry.codes),
+                opened=FrozenOrderedSet.of(
                     self.path(path) for path in entry.opened
                 ),
             ),
@@ -73,17 +73,19 @@ def save(
     output: Path,
 ) -> FrozenList[Unrecorded]:
     located = SessionRuns(
-        modules=FrozenList(map(tree.located, runs.modules)),
-        cases=FrozenList(map(tree.located, runs.cases)),
+        modules=FrozenList.of(map(tree.located, runs.modules)),
+        cases=FrozenList.of(map(tree.located, runs.cases)),
     )
     found = recorded(librarian, runs=located)
     run = output.parent.name
     record_run(librarian, run=run, recordings=found.recordings)
     project = config.rootpath.relative_to(tree.root)
     prefix = "" if project == Path() else f"{project.as_posix()}/"
-    cases = FrozenOrderedDict(recorded_cases(found.recordings, prefix=prefix))
+    cases = FrozenOrderedDict.of_pairs(
+        recorded_cases(found.recordings, prefix=prefix)
+    )
     profile: object = config.getoption("hypothesis_profile", default=None)
-    if not found.unrecorded and FrozenOrderedSet(cases) == config.stash.get(
+    if not found.unrecorded and FrozenOrderedSet.of(cases) == config.stash.get(
         COLLECTED, None
     ):
         _ = write_recording(
@@ -110,12 +112,12 @@ def recorded_cases(
 ) -> Iterator[tuple[str, FrozenList[str]]]:
     for recording in recordings:
         for case in recording.cases:
-            symbols = FrozenOrderedSet(
+            symbols = FrozenOrderedSet.of(
                 chain(recording.module.symbols, case.symbols)
             )
             yield (
                 case_node_id(case, prefix=prefix),
-                FrozenList(map(str, symbols)),
+                FrozenList.of(map(str, symbols)),
             )
 
 
@@ -158,5 +160,5 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_collection_finish(session: pytest.Session) -> None:
     _ = session.config.stash.setdefault(
-        COLLECTED, FrozenOrderedSet(item.nodeid for item in session.items)
+        COLLECTED, FrozenOrderedSet.of(item.nodeid for item in session.items)
     )

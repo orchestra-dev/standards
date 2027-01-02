@@ -13,7 +13,7 @@ ABSENT: Final = "no-such-program-of-checks"
 UNPROVEN: Final = " subjects unproven, first "
 
 
-PASS: Final = Command(argv=FrozenList(("pass",)))
+PASS: Final = Command(argv=FrozenList("pass"))
 
 
 @final

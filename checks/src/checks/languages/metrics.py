@@ -11,7 +11,7 @@ lazy from checks.plan.declaration import Context
 
 SCC: Final = Tool(
     pin="SCC",
-    version=FrozenList(("scc", "--version")),
+    version=FrozenList("scc", "--version"),
 )
 
 
@@ -24,7 +24,7 @@ def duplication(context: Context, *, formats: str) -> Check:
         name="duplication",
         checkers=checkers_of(duplication),
         run=Command(
-            argv=FrozenList((
+            argv=FrozenList(
                 "npx",
                 "-y",
                 f"jscpd@{context.pins.JSCPD}",
@@ -34,10 +34,10 @@ def duplication(context: Context, *, formats: str) -> Check:
                 formats,
                 "--silent",
                 ".",
-            )),
+            ),
         ),
-        tools=FrozenList(("JSCPD",)),
-        shipped=FrozenList((config,)),
+        tools=FrozenList("JSCPD"),
+        shipped=FrozenList(config),
     )
 
 
@@ -46,7 +46,7 @@ def volume(extensions: str) -> Check:
         name="volume",
         checkers=checkers_of(volume),
         run=Command(
-            argv=FrozenList((
+            argv=FrozenList(
                 "scc",
                 "--exclude-dir",
                 UNCOUNTED,
@@ -54,7 +54,7 @@ def volume(extensions: str) -> Check:
                 extensions,
                 "--no-cocomo",
                 ".",
-            )),
+            ),
         ),
-        tools=FrozenList(("SCC",)),
+        tools=FrozenList("SCC"),
     )

@@ -90,8 +90,8 @@ def rules_home(home: Path) -> str:
 def teaching(_standards: str, *, config: str) -> Teaching:
     core = Path(config).parent.parent / "rules-core" / "sgconfig.yml"
     return Teaching(
-        configs=FrozenList((config,)),
-        core_configs=FrozenList((core.as_posix(),)),
+        configs=FrozenList(config),
+        core_configs=FrozenList(core.as_posix()),
         guided=FrozenOrderedDict.of({
             RuleId("PUR001"): Guided(
                 note="keep the core pure",
@@ -107,8 +107,8 @@ def cores(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
         CoreSettings(
             part=part,
             source=source,
-            modules=FrozenOrderedSet((module_name("app.core"),)),
-            pure=FrozenList((module_name("yaml"),)),
+            modules=FrozenOrderedSet(module_name("app.core")),
+            pure=FrozenList(module_name("yaml")),
         )
         if (root / source).is_file()
         else None
@@ -117,9 +117,9 @@ def cores(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
 
 def rust_teaching(_standards: str) -> Teaching:
     return Teaching(
-        profiles=FrozenList((
-            Profile(tool=Linter.CLIPPY, summary=FrozenList(("deny all",))),
-        )),
+        profiles=FrozenList(
+            Profile(tool=Linter.CLIPPY, summary=FrozenList("deny all"))
+        ),
     )
 
 
@@ -165,7 +165,7 @@ def refused(
 
 BRACKETED: Final = Formatter(
     pin="RUFF",
-    configs=FrozenList(("pyproject.toml",)),
+    configs=FrozenList("pyproject.toml"),
     format=bracketed,
 )
 
@@ -187,7 +187,6 @@ def loaders(
         language="rust",
         teaching=rust_teaching,
     )
-    return FrozenOrderedDict((
-        ("python", partial(loadable, python)),
-        ("rust", partial(loadable, rust)),
-    ))
+    return FrozenOrderedDict(
+        ("python", partial(loadable, python)), ("rust", partial(loadable, rust))
+    )

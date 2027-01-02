@@ -29,7 +29,7 @@ def found(
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     sources = sources_of(STANDARD_POLICY, texts=texts)
-    issues = FrozenList(
+    issues = FrozenList.of(
         suppressions(
             ExceptedSources(
                 parsed=sources,
@@ -51,7 +51,7 @@ def markers(text: str) -> Iterator[tuple[int, str]]:
 
 @pytest.mark.parametrize(
     "line",
-    FrozenList((
+    FrozenList(
         "/* @ts-ignore */",
         "// @ts-expect-error",
         "//@ts-nocheck",
@@ -61,24 +61,24 @@ def markers(text: str) -> Iterator[tuple[int, str]]:
         "/* istanbul ignore next */",
         "/* node:coverage ignore next */",
         "// prettier-ignore",
-    )),
+    ),
 )
 def test_typescript_markers(line: str) -> None:
     text = web_fixture("test_suppressions/padded-comment-template.ts").replace(
         "__COMMENT__", f"  {line}  "
     )
-    assert FrozenList(markers(text)) == ((2, line),)
+    assert FrozenList.of(markers(text)) == ((2, line),)
 
 
-@pytest.mark.parametrize("linter", FrozenList(("oxlint", "eslint")))
+@pytest.mark.parametrize("linter", FrozenList("oxlint", "eslint"))
 @pytest.mark.parametrize(
     "form",
-    FrozenList(("disable", "enable", "disable-line", "disable-next-line")),
+    FrozenList("disable", "enable", "disable-line", "disable-next-line"),
 )
 @pytest.mark.parametrize(
     ("opening", "closing"),
-    FrozenList((("// ", ""), ("/* ", " */"))),
-    ids=FrozenList(("line", "block")),
+    FrozenList(("// ", ""), ("/* ", " */")),
+    ids=FrozenList("line", "block"),
 )
 def test_typescript_markers_find_lint_disable_comments(
     linter: str,
@@ -90,17 +90,17 @@ def test_typescript_markers_find_lint_disable_comments(
     text = web_fixture("test_suppressions/padded-comment-template.ts").replace(
         "__COMMENT__", f"  {line}  "
     )
-    assert FrozenList(markers(text)) == ((2, line),)
+    assert FrozenList.of(markers(text)) == ((2, line),)
 
 
 def test_typescript_markers_ignore_biome_ignore() -> None:
     text = "// biome-ignore lint: x\n/* biome-ignore lint: x */\n"
-    assert FrozenList(markers(text)) == ()
+    assert FrozenList.of(markers(text)) == ()
 
 
 def test_typescript_markers_need_a_comment() -> None:
     text = web_fixture("test_suppressions/text.ts")
-    assert FrozenList(markers(text)) == ()
+    assert FrozenList.of(markers(text)) == ()
 
 
 def test_typescript_suppressions_skip_other_files() -> None:
@@ -118,14 +118,14 @@ def test_typescript_suppressions_skip_other_files() -> None:
 
 @pytest.mark.parametrize(
     ("file", "comment", "tool"),
-    FrozenList((
+    FrozenList(
         ("a.ts", "// @ts-expect-error", "tsc"),
         ("a.ts", "// Stryker disable all", "Stryker"),
         ("a.ts", "/* c8 ignore next */", "coverage"),
         ("a.ts", "/* istanbul ignore next */", "coverage"),
         ("a.ts", "// eslint-disable no-console", "oxlint"),
         ("a.ts", "// prettier-ignore", "oxfmt"),
-    )),
+    ),
 )
 def test_a_suppression_names_the_tool_it_silences(
     file: str,

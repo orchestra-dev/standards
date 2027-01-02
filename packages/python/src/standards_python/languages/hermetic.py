@@ -39,16 +39,16 @@ from standards_python.languages.files import symlinked
 from standards_python.languages.sourced import pyproject_loaded
 from standards_python.rules.pyproject import TEST_SUPPORT, FixtureTool
 
-HYPOTHESIS: Final = FrozenList(("-q", "-p", "standards_hypothesis_runner"))
+HYPOTHESIS: Final = FrozenList("-q", "-p", "standards_hypothesis_runner")
 NO_ENVIRONMENT: Final = FrozenOrderedDict[str, str]()
 FIND_STD: Final = "from importlib.util import find_spec; raise SystemExit(find_spec('std') is None)"
-PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]]((
-    ("UV", FrozenList(("uv", "uvx"))),
-    ("NODE", FrozenList(("node", "npm", "npx"))),
-    ("SCC", FrozenList(("scc",))),
+PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]](
+    ("UV", FrozenList("uv", "uvx")),
+    ("NODE", FrozenList("node", "npm", "npx")),
+    ("SCC", FrozenList("scc")),
     (
         "RUST",
-        FrozenList((
+        FrozenList(
             "rustup",
             "cargo",
             "rustc",
@@ -56,9 +56,9 @@ PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]]((
             "cargo-clippy",
             "clippy-driver",
             "rust-analyzer",
-        )),
+        ),
     ),
-))
+)
 
 
 @final
@@ -124,7 +124,7 @@ class PythonTree:
         )
         done = yield from self.context.tools.run(
             Invocation(
-                argv=FrozenList(argv),
+                argv=FrozenList.of(argv),
                 cwd=self.project.as_posix(),
                 env=supplied,
                 streams=streams,
@@ -203,7 +203,7 @@ def with_plugin_dependencies(
     )
     package = str(files("std"))
     yield from link_directory(folder / "std", source=Path(package))
-    return amend(tree, to(PythonTree, dependencies=FrozenList((folder,))))
+    return amend(tree, to(PythonTree, dependencies=FrozenList(folder)))
 
 
 @blocking.step
@@ -227,10 +227,9 @@ def fixture_tools(project: Path) -> FrozenOrderedSet[FixtureTool]:
 
 
 def tool_pins(project: Path) -> FrozenList[PinName]:
-    return FrozenList((
-        "UV",
-        *(tool for tool in fixture_tools(project) if tool != "UV"),
-    ))
+    return FrozenList(
+        "UV", *(tool for tool in fixture_tools(project) if tool != "UV")
+    )
 
 
 @do
@@ -333,7 +332,7 @@ def with_fixture_tools(
     folder = yield from temp_directory(
         prefix="fixture-tools.", inside=Path(temp)
     )
-    programs = FrozenOrderedSet(
+    programs = FrozenOrderedSet.of(
         name for pin in tools for name in PROGRAMS.get(pin, ())
     )
     failed = yield from link_programs(tree, folder, programs=programs)

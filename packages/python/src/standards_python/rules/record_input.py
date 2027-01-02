@@ -41,13 +41,13 @@ GUIDE: Final = Guided(
     topic=Topic.COLLECTIONS,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({RECORD_AS_STREAM: GUIDE})
-ROW_CONTAINERS: Final = FrozenOrderedSet((
+ROW_CONTAINERS: Final = FrozenOrderedSet(
     "typing.Collection",
     "typing.Sequence",
     "std.collections.OrderedCollection",
     "std.collections.OrderedSequence",
     "std.collections.OrderedSet",
-))
+)
 
 
 def concrete(ref: TypeRef, *, kinds: SymbolKinds) -> SymbolFact | None:

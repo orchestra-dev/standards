@@ -26,16 +26,16 @@ def candidate_coverage(
     part: Part,
     effective: OrderedMapping[str, FrozenList[str]] | None = None,
 ) -> FrozenOrderedDict[str, FrozenList[TestPriority]]:
-    symbols = FrozenOrderedDict(
+    symbols = FrozenOrderedDict.of_pairs(
         (name, unit.subject.symbol)
         for name, unit in units.items()
         if isinstance(unit.subject, Mutant)
     )
     covering = keys.analysis.test_coverage(symbols.values(), part=part)
-    selected = FrozenOrderedDict(
+    selected = FrozenOrderedDict.of_pairs(
         (
             symbol,
-            FrozenList(
+            FrozenList.of(
                 (node, priority(hit))
                 for hit in hits
                 if (node := test_id(hit.subject, part=part)) is not None
@@ -43,12 +43,14 @@ def candidate_coverage(
         )
         for symbol, hits in covering.items()
     )
-    priorities = FrozenOrderedDict(
+    priorities = FrozenOrderedDict.of_pairs(
         (name, selected.get(symbol, FrozenList()))
         for name, symbol in symbols.items()
     )
     return (
-        FrozenOrderedDict(effective_ranking(effective, priorities=priorities))
+        FrozenOrderedDict.of_pairs(
+            effective_ranking(effective, priorities=priorities)
+        )
         if effective is not None
         else priorities
     )
@@ -66,10 +68,10 @@ def effective_ranking(
     priorities: OrderedMapping[str, FrozenList[TestPriority]],
 ) -> Iterator[tuple[str, FrozenList[TestPriority]]]:
     for name, nodes in effective.items():
-        ranking = FrozenOrderedDict(priorities.get(name, ()))
+        ranking = FrozenOrderedDict.of_pairs(priorities.get(name, ()))
         yield (
             name,
-            FrozenList(
+            FrozenList.of(
                 (node, test_rank(node, ranking=ranking)) for node in nodes
             ),
         )

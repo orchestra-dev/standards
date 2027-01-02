@@ -21,11 +21,11 @@ lazy from checks.base.sides import Side
 EXCEPTIONS: Final = PurePosixPath("exceptions.toml")
 COUNT: Final = "count"
 ALLOWANCE: Final = "allowance"
-FIELDS: Final = FrozenOrderedSet(("path", "rule", "reason", COUNT, ALLOWANCE))
+FIELDS: Final = FrozenOrderedSet("path", "rule", "reason", COUNT, ALLOWANCE)
 NAMES: Final = "names"
 BINARIES: Final = "binaries"
 DEPENDENCIES: Final = "dependencies"
-LISTS: Final = FrozenOrderedSet((NAMES, BINARIES, DEPENDENCIES))
+LISTS: Final = FrozenOrderedSet(NAMES, BINARIES, DEPENDENCIES)
 FLAKY: Final = "flaky"
 COMMENT: Final = "comment"
 RECORD_FORMAT: Final = "record-format"
@@ -38,11 +38,11 @@ BASELINE: Final = "baseline"
 UNUSED: Final = "unused"
 STR001: Final = "STR001"
 STR002: Final = "STR002"
-STRUCTURE_CODES: Final = FrozenOrderedSet((STR001, STR002))
+STRUCTURE_CODES: Final = FrozenOrderedSet(STR001, STR002)
 RULES: Final = "rules"
 PURITY: Final = re.compile(r"PUR\d{3}(?::[\w.]+)?")
 STRUCTURE_KEY: Final = re.compile(r"(STR\d{3})(?::([^:]+))?")
-NAMED: Final = FrozenOrderedSet((
+NAMED: Final = FrozenOrderedSet(
     FLAKY,
     COMMENT,
     RECORD_FORMAT,
@@ -53,7 +53,7 @@ NAMED: Final = FrozenOrderedSet((
     MARKDOWN,
     BASELINE,
     UNUSED,
-))
+)
 RULE_KEY: Final = re.compile(
     rf"(?!(?:{'|'.join(NAMED)})$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*",
 )
@@ -252,7 +252,7 @@ def parse_names(
     *,
     names: Iterable[str] | None,
 ) -> Result[FrozenList[str], Issue]:
-    texts = FrozenList(item.strip() for item in names or ())
+    texts = FrozenList.of(item.strip() for item in names or ())
     if texts and all(map(item_path, texts)):
         return Ok(texts)
     return Err(
@@ -273,7 +273,7 @@ def parse_manifest_names(
     key: str,
     values: Iterable[str] | None,
 ) -> Result[FrozenList[str], Issue]:
-    texts = FrozenList(item.strip() for item in values or ())
+    texts = FrozenList.of(item.strip() for item in values or ())
     if texts and all(texts):
         return Ok(texts)
     return Err(
@@ -508,23 +508,23 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
                 message=f"invalid TOML: {document.error.message}; fix: correct the TOML where the error points",
             )
             return Exceptions(
-                entries=FrozenList(), problems=FrozenList((problem,))
+                entries=FrozenList(), problems=FrozenList(problem)
             )
         case Ok(data):
             pass
         case None:
             data = ExceptionsFile()
-    results = FrozenList(
+    results = FrozenList.of(
         parse_entry(index, entry=entry)
         for index, entry in enumerate(data.tables)
     )
-    entries = FrozenList(
+    entries = FrozenList.of(
         result.value for result in results if isinstance(result, Ok)
     )
-    problems = FrozenList(
+    problems = FrozenList.of(
         result.error for result in results if isinstance(result, Err)
     )
-    unknown = FrozenList(
+    unknown = FrozenList.of(
         Issue(
             location=EXCEPTIONS.as_posix(),
             message=f"unknown table `{key}`; fix: remove it",
@@ -533,12 +533,12 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
     )
     return Exceptions(
         entries=entries,
-        problems=problems + unknown + FrozenList(repeated(entries)),
+        problems=problems + unknown + FrozenList.of(repeated(entries)),
     )
 
 
 def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
-    rules = FrozenList(
+    rules = FrozenList.of(
         entry.rule
         for entry in entries
         if entry.count is None and entry.allowance is None
@@ -552,7 +552,7 @@ def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
                 " needs at most one"
             ),
         )
-        for rule in FrozenOrderedSet(rules)
+        for rule in FrozenOrderedSet.of(rules)
         if rules.count(rule) > 1
     )
 
@@ -574,7 +574,7 @@ def mixed_unused(
 ) -> bool:
     return any(
         len(
-            FrozenOrderedSet(
+            FrozenOrderedSet.of(
                 side for path, side in sided if entry.path.matches(path)
             ),
         )
@@ -589,7 +589,7 @@ def rule_files(
     *,
     banned: OrderedSequence[str],
 ) -> OrderedMapping[str, RuleKey]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (f"{folder}/{rule}.yml", RuleKey(rule_id=RuleId(rule)))
         for rule in banned
         for folder in folders
@@ -631,7 +631,7 @@ def rule_definitions(
     texts: OrderedMapping[str, str],
     records: Records,
 ) -> OrderedSet[RuleKey]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         key
         for path, key in files.items()
         if (source := texts.get(path)) is not None

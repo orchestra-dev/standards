@@ -44,7 +44,7 @@ def diagnoses(
 
 @pytest.mark.parametrize(
     ("annotation", "invalid"),
-    FrozenList((
+    FrozenList(
         ("SimpleNamespace", "SimpleNamespace"),
         ("object", "object"),
         ("Any", "Any"),
@@ -57,7 +57,7 @@ def diagnoses(
         ("Ok[list[int], str]", "list[int]"),
         ('"Later"', "Later"),
         ("Later", "Later"),
-    )),
+    ),
 )
 def test_record_fields_identify_the_first_non_value_type(
     tmp_path: Path,
@@ -114,7 +114,7 @@ class Entry[T]:
     legacy: Legacy
     count: Count
 """
-    assert FrozenList(diagnoses(tmp_path, text)) == ()
+    assert FrozenList.of(diagnoses(tmp_path, text)) == ()
 
 
 def test_resolving_imported_records_and_recursive_aliases(
@@ -179,7 +179,7 @@ class Reason(Exception):
     value: object
 """
     custom, error = diagnoses(
-        tmp_path, text, decorators=FrozenOrderedSet(("model.freeze",))
+        tmp_path, text, decorators=FrozenOrderedSet("model.freeze")
     )
     assert "Custom.value` holds `FrozenList`" in custom
     assert "Reason.value` holds `object`" in error

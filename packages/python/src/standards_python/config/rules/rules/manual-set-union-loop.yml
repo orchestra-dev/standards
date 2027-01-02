@@ -1,8 +1,8 @@
 id: manual-set-union-loop
 language: python
 severity: error
-message: "`s = set(); for r in it: s.update(r.X())` - build the set in one expression, `FrozenOrderedSet(x for r in it for x in r.X())`"
-note: "build the set in one expression: `FrozenOrderedSet(tag for row in rows for tag in row.tags())`"
+message: "`s = set(); for r in it: s.update(r.X())` - build the set in one expression, `FrozenOrderedSet.of(x for r in it for x in r.X())`"
+note: "build the set in one expression: `FrozenOrderedSet.of(tag for row in rows for tag in row.tags())`"
 metadata:
   category: banned
   topic: immutability

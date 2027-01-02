@@ -16,30 +16,20 @@ from standards_rust.rules.sources import (
 from standards_rust.rules.use_paths import path_of, rust_imports
 lazy from standards_rust.rules.sources import SyntaxNode
 
-SERIALIZER: Final = FrozenOrderedSet((
-    "serde::Serializer",
-    "serde::ser::Serializer",
-))
-DESERIALIZER: Final = FrozenOrderedSet((
-    "serde::Deserializer",
-    "serde::de::Deserializer",
-))
-SERIALIZE: Final = FrozenOrderedSet((
-    "serde::Serialize",
-    "serde::ser::Serialize",
-))
-DESERIALIZE: Final = FrozenOrderedSet((
-    "serde::Deserialize",
-    "serde::de::Deserialize",
-))
-SCOPES: Final = FrozenOrderedSet(("block", "declaration_list", "source_file"))
-PATH_ITEMS: Final = FrozenOrderedSet((
-    "enum_item",
-    "mod_item",
-    "struct_item",
-    "trait_item",
-    "type_item",
-))
+SERIALIZER: Final = FrozenOrderedSet(
+    "serde::Serializer", "serde::ser::Serializer"
+)
+DESERIALIZER: Final = FrozenOrderedSet(
+    "serde::Deserializer", "serde::de::Deserializer"
+)
+SERIALIZE: Final = FrozenOrderedSet("serde::Serialize", "serde::ser::Serialize")
+DESERIALIZE: Final = FrozenOrderedSet(
+    "serde::Deserialize", "serde::de::Deserialize"
+)
+SCOPES: Final = FrozenOrderedSet("block", "declaration_list", "source_file")
+PATH_ITEMS: Final = FrozenOrderedSet(
+    "enum_item", "mod_item", "struct_item", "trait_item", "type_item"
+)
 
 
 @final
@@ -52,7 +42,7 @@ class CodecParameter:
 
 def children(node: SyntaxNode | None) -> OrderedSequence[SyntaxNode]:
     return (
-        FrozenList(
+        FrozenList.of(
             child
             for child in node.named_children
             if child.type not in RUST_COMMENTS
@@ -63,7 +53,7 @@ def children(node: SyntaxNode | None) -> OrderedSequence[SyntaxNode]:
 
 
 def call_arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
-    return FrozenList(
+    return FrozenList.of(
         arg for arg in arguments(node) if arg.type not in RUST_COMMENTS
     )
 
@@ -94,8 +84,8 @@ def scope_paths(node: SyntaxNode) -> Iterator[tuple[str, str]]:
 
 
 def bindings(node: SyntaxNode) -> OrderedMapping[str, str]:
-    enclosing = FrozenList(scopes(node))
-    return FrozenOrderedDict(
+    enclosing = FrozenList.of(scopes(node))
+    return FrozenOrderedDict.of_pairs(
         pair for scope in reversed(enclosing) for pair in scope_paths(scope)
     )
 
@@ -150,7 +140,7 @@ def codec_trait(
 
 def codec_parameters(node: SyntaxNode) -> Iterator[CodecParameter]:
     names = bindings(node)
-    bounds = FrozenOrderedDict(
+    bounds = FrozenOrderedDict.of_pairs(
         (name, trait_path)
         for name, trait in bound_parts(node)
         if (trait_path := bound_name(trait, names=names))

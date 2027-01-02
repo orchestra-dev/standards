@@ -2,9 +2,6 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from checks.plan.declaration import Finished, Invocation
-from checks.plan.package import Run
-from checks.plan.selection import Selection
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.runner import (
     FakeLanguage,
@@ -20,6 +17,9 @@ from standards_testkit.shells import faked
 from std.collections import FrozenList
 from std.record import amend, to
 
+from checks.plan.declaration import Finished, Invocation
+from checks.plan.package import Run
+from checks.plan.selection import Selection
 from tests.runner_data import reported_sync, unstaged
 
 PLAYED: Final = """\
@@ -79,7 +79,7 @@ def test_case_keys_follow_their_inputs_across_reordering(work: Path) -> None:
     first, second = run_fake(work, fake=()).checks
     assert calls(work) == ("tools/runner", "tools/runner")
     write(manifest, text=SECOND_RUN + FIRST_RUN)
-    assert FrozenList(run_fake(work, fake=()).statuses()) == (
+    assert FrozenList.of(run_fake(work, fake=()).statuses()) == (
         ("played.raster", ".", "recorded"),
         ("played.vents", ".", "recorded"),
     )
@@ -92,14 +92,14 @@ def test_case_keys_follow_their_inputs_across_reordering(work: Path) -> None:
     assert calls(work) == ("tools/runner",)
     verified = run_fake(work, fake=(), selection=Selection(mode="verify"))
     assert verified.status == 0
-    assert FrozenList(verified.statuses()) == (
+    assert FrozenList.of(verified.statuses()) == (
         ("played.raster", ".", "recorded"),
         ("played.vents", ".", "recorded"),
     )
     assert not calls(work)
 
 
-@pytest.mark.parametrize("input_name", FrozenList(("tools/runner", "app.py")))
+@pytest.mark.parametrize("input_name", FrozenList("tools/runner", "app.py"))
 def test_case_keys_include_the_runner_and_shared_reads(
     work: Path,
     input_name: str,
@@ -108,7 +108,7 @@ def test_case_keys_include_the_runner_and_shared_reads(
     assert run_fake(work, fake=()).status == 0
     assert calls(work) == ("tools/runner", "tools/runner")
     write(work / "project" / input_name, text="UPDATED = 1\n")
-    assert FrozenList(run_fake(work, fake=()).statuses()) == (
+    assert FrozenList.of(run_fake(work, fake=()).statuses()) == (
         ("played.vents", ".", "passed"),
         ("played.raster", ".", "passed"),
     )
@@ -135,7 +135,7 @@ def test_a_manifest_edit_rekeys_only_the_changed_selector(work: Path) -> None:
 
 @pytest.mark.parametrize(
     "document",
-    FrozenList((
+    FrozenList(
         "",
         "[[case]",
         "case = []",
@@ -146,7 +146,7 @@ def test_a_manifest_edit_rekeys_only_the_changed_selector(work: Path) -> None:
         FIRST_RUN.replace('["a"]', '["absent"]'),
         FIRST_RUN.replace('["a"]', '["../a"]'),
         FIRST_RUN.replace('["a"]', '"a"'),
-    )),
+    ),
 )
 def test_a_bad_case_manifest_stops_planning(work: Path, document: str) -> None:
     write(played(work), text=document)
@@ -167,7 +167,7 @@ def test_a_case_manifest_must_be_tracked(work: Path) -> None:
     assert not calls(work)
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 1)))
+@pytest.mark.parametrize("status", FrozenList(0, 1))
 def test_a_case_reports_every_difference_and_keeps_no_pass(
     work: Path,
     status: int,
@@ -185,7 +185,7 @@ def test_a_case_reports_every_difference_and_keeps_no_pass(
     observed = reported_sync(work, begun=amend(begun, to(Run, tools=tools)))
     [failed] = observed.checks
     assert failed.status == "failed"
-    assert FrozenList(f.message for f in failed.findings) == (
+    assert FrozenList.of(f.message for f in failed.findings) == (
         "vents differ",
         "raster differs",
     )
@@ -195,7 +195,7 @@ def test_a_case_reports_every_difference_and_keeps_no_pass(
     assert not calls(work)
 
 
-@pytest.mark.parametrize("name", FrozenList(("runs.toml", "checks.toml")))
+@pytest.mark.parametrize("name", FrozenList("runs.toml", "checks.toml"))
 def test_a_changed_case_declaration_cannot_publish_a_pass(
     work: Path,
     name: str,
@@ -216,7 +216,7 @@ def test_a_changed_case_declaration_cannot_publish_a_pass(
 
 @pytest.mark.parametrize(
     "bad",
-    FrozenList((
+    FrozenList(
         'cases = "missing.toml"',
         'cases = "/outside.toml"',
         'cases = "../outside.toml"',
@@ -224,7 +224,7 @@ def test_a_changed_case_declaration_cannot_publish_a_pass(
         "cases = true",
         "cases = []",
         'cases = ""',
-    )),
+    ),
 )
 def test_an_invalid_manifest_reference_cannot_fall_back_to_one_command(
     work: Path,

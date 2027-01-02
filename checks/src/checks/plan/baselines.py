@@ -84,7 +84,7 @@ def array_rows(
     entries = yield from collected(
         identified(value, identity=identity, key=key) for value in values
     )
-    rows = FrozenOrderedDict(entries)
+    rows = FrozenOrderedDict.of_pairs(entries)
     if len(rows) != len(entries):
         yield from Err(
             invalid_selection(
@@ -115,7 +115,7 @@ def integer(value: TomlValue, *, key: Key) -> Result[Values, Malformed]:
         case bool():
             return Err(invalid_selection(key, expects="an integer"))
         case int():
-            return Ok(FrozenOrderedDict(((key, value),)))
+            return Ok(FrozenOrderedDict((key, value)))
         case _:
             return Err(invalid_selection(key, expects="an integer"))
 
@@ -137,10 +137,10 @@ def at(
             value, identity=declaration.identity, key=key
         )
         selected = yield from collected(
-            at(row, declaration=declaration, key=key + FrozenList((name,)))
+            at(row, declaration=declaration, key=key + FrozenList(name))
             for name, row in rows.items()
         )
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             pair for values in selected for pair in values.items()
         )
     match value:
@@ -148,7 +148,7 @@ def at(
             found = yield from at(
                 child,
                 declaration=declaration,
-                key=key + FrozenList((segment,)),
+                key=key + FrozenList(segment),
             )
             return found
         case _:

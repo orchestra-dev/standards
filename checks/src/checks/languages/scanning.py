@@ -69,14 +69,14 @@ def rules_in(
     *,
     shipped: Iterable[str],
 ) -> OrderedMapping[str, Path]:
-    found = FrozenList((
+    found = FrozenList(
         *(rule for folder in shipped for rule in rule_files(Path(folder))),
         *(
             context.project / rule
             for rule in ast_grep.rules(tracked_paths(context)).configs
         ),
-    ))
-    return FrozenOrderedDict(
+    )
+    return FrozenOrderedDict.of_pairs(
         (head.get("id"), rule)
         for rule in found
         if (head := head_of(text_of(rule))) is not None
@@ -88,7 +88,7 @@ def rule_paths(
     *,
     shipped: Iterable[str],
 ) -> OrderedMapping[str, PurePosixPath]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (rule, PurePosixPath(path))
         for rule, path in rules_in(context, shipped=shipped).items()
     )
@@ -96,14 +96,14 @@ def rule_paths(
 
 def rule_inputs(context: Context, *, shipped: Iterable[str]) -> Iterator[str]:
     project = ast_grep.rules(tracked_paths(context))
-    folders = FrozenOrderedSet((
+    folders = FrozenOrderedSet(
         *(
             folder.parent
             for folder in map(Path, shipped)
             if folder.name == "rules"
         ),
         *(context.project / path.parent for path in project.configs.values()),
-    ))
+    )
     yield from (
         (folder / name).as_posix()
         for folder in folders
@@ -119,11 +119,7 @@ def rules_units(
 ) -> Units:
     return Units(
         grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
-        config=FrozenList((
-            EXCEPTED,
-            SUITE_CONFIG,
-            *config,
-        )),
+        config=FrozenList(EXCEPTED, SUITE_CONFIG, *config),
         tool="ast-grep",
         configs=config_names(*ast_grep.CONFIGS),
     )
@@ -211,7 +207,7 @@ def item_report(
 
     def named_scan(scan: Scan) -> Scan:
         files = ast_grep.named_files(scan.files, exceptions=exceptions)
-        return amend(scan, to(Scan, files=FrozenOrderedSet(files)))
+        return amend(scan, to(Scan, files=FrozenOrderedSet.of(files)))
 
     named = (
         named_scan(scan)
@@ -240,7 +236,7 @@ def unexcepted(
     files: Iterable[PurePosixPath],
     exceptions: Exceptions,
 ) -> Iterator[PurePosixPath]:
-    globs = FrozenList(exceptions.paths(rule))
+    globs = FrozenList.of(exceptions.paths(rule))
     return (
         path
         for path in files
@@ -262,10 +258,10 @@ def fix_runs(
         str, FrozenOrderedSet[PurePosixPath]
     ] = NO_FIX_EXCLUSIONS,
 ) -> OrderedMapping[FrozenList[PurePosixPath], FrozenList[str]]:
-    kept = FrozenList(
+    kept = FrozenList.of(
         (
             rule.stem,
-            FrozenList(
+            FrozenList.of(
                 path
                 for path in unexcepted(
                     rule.stem, files=scan.files, exceptions=exceptions
@@ -275,14 +271,14 @@ def fix_runs(
         )
         for rule in beside(scan.config)
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             files,
-            FrozenList(
+            FrozenList.of(
                 rule for rule, kept_files in kept if kept_files == files
             ),
         )
-        for files in FrozenOrderedSet(files for _, files in kept if files)
+        for files in FrozenOrderedSet.of(files for _, files in kept if files)
     )
 
 
@@ -337,7 +333,7 @@ def rules_fixed(
 
 
 def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (head.get("id"), rule.as_posix())
         for scan in scans
         for rule in beside(scan.config)
@@ -350,7 +346,7 @@ def foreign_rules(
     *,
     scans: Iterable[Scan],
 ) -> Iterator[tuple[PurePosixPath, Path]]:
-    own = FrozenOrderedSet(scan.config.resolve() for scan in scans)
+    own = FrozenOrderedSet.of(scan.config.resolve() for scan in scans)
     for rule, config in ast_grep.rules(tracked_paths(context)).configs.items():
         local: Path = context.project / config
         if local.resolve() not in own:
@@ -363,8 +359,8 @@ def applying(
     scans: OrderedSequence[Scan],
     files: Iterable[PurePosixPath],
 ) -> OrderedSequence[ProjectRule]:
-    suffixes = FrozenOrderedSet(path.suffix for path in files)
-    return FrozenList(
+    suffixes = FrozenOrderedSet.of(path.suffix for path in files)
+    return FrozenList.of(
         ProjectRule(path=rule, config=config, id=head.get("id"))
         for rule, config in foreign_rules(context, scans=scans)
         if (head := head_of(text_at(context.project, path=rule))) is not None
@@ -393,12 +389,12 @@ def with_project(
     *,
     scans: OrderedSequence[Scan],
 ) -> FrozenList[Scan] | Verdict:
-    files = FrozenOrderedSet(path for scan in scans for path in scan.files)
+    files = FrozenOrderedSet.of(path for scan in scans for path in scan.files)
     applied = applying(context, scans=scans, files=files)
     taken = standards_ids(scans)
-    if clashes := FrozenList(reused(applied, taken=taken)):
+    if clashes := FrozenList.of(reused(applied, taken=taken)):
         return told(context, check=RULES, outcome=summarized(clashes))
-    return FrozenList((
+    return FrozenList(
         *scans,
         *(
             Scan(
@@ -406,9 +402,9 @@ def with_project(
                 files=files,
                 item_matching=ItemMatching.UNNAMED,
             )
-            for config in FrozenOrderedSet(rule.config for rule in applied)
+            for config in FrozenOrderedSet.of(rule.config for rule in applied)
         ),
-    ))
+    )
 
 
 def picked(
@@ -416,7 +412,7 @@ def picked(
     *,
     selected: Iterable[str],
 ) -> Iterator[PurePosixPath]:
-    wanted = FrozenOrderedSet(map(PurePosixPath, selected))
+    wanted = FrozenOrderedSet.of(map(PurePosixPath, selected))
     if not wanted:
         return iter(files)
     return (path for path in files if path in wanted)
@@ -437,9 +433,9 @@ def selected_scans(
 
     def chosen(scan: Scan) -> Scan:
         files = picked(scan.files, selected=selected)
-        return amend(scan, to(Scan, files=FrozenOrderedSet(files)))
+        return amend(scan, to(Scan, files=FrozenOrderedSet.of(files)))
 
-    narrowed = FrozenList(map(chosen, standard))
+    narrowed = FrozenList.of(map(chosen, standard))
     return with_project(context, scans=narrowed)
 
 
@@ -465,8 +461,8 @@ def scan_reports(
     items = yield from item_report(context, scans=found)
     return ast_grep.Scanned(
         report=report,
-        files=FrozenList(path for scan in found for path in scan.files),
-        rules=FrozenOrderedSet(
+        files=FrozenList.of(path for scan in found for path in scan.files),
+        rules=FrozenOrderedSet.of(
             rule.stem for scan in found for rule in beside(scan.config)
         ),
         items=items,
@@ -498,7 +494,7 @@ class ScanPolicy:
         matched: OrderedSequence[ast_grep.Match],
     ) -> OrderedSequence[ast_grep.Match]:
         kept = (
-            FrozenList(match for match in matched if not allowed(match))
+            FrozenList.of(match for match in matched if not allowed(match))
             if (allowed := self.allowed) is not None
             else matched
         )

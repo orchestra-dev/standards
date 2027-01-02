@@ -7,13 +7,14 @@ from checks.plan.host import Shell
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.runtime.installed_tools import read_pins
-from standards_python.languages import python
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, ok, pin_files
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
 lazy import pytest
+
+from standards_python.languages import python
 
 
 def test_every_declared_tool_names_a_pin() -> None:
@@ -23,7 +24,7 @@ def test_every_declared_tool_names_a_pin() -> None:
 
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
-    assert ok(python.tools("/s", project="/p")) == FrozenList((SCC,))
+    assert ok(python.tools("/s", project="/p")) == FrozenList(SCC)
 
 
 def test_the_python_language_reads_no_typescript_lock_pin(

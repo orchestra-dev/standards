@@ -54,20 +54,20 @@ from standards_python.rules.data_index import (
 from standards_python.rules.module_reach import bound_names
 
 IMMUTABLE_LITERALS: Final = "immutable-literals"
-MCP_SERVERS: Final = FrozenOrderedSet((
+MCP_SERVERS: Final = FrozenOrderedSet(
     "mcp.server.mcpserver.MCPServer",
     "mcp.server.mcpserver.server.MCPServer",
     "mcp.server.MCPServer",
-))
+)
 REPOSITORY: Final = "pygit2.Repository"
 SERVER_INSTANCE: Final = "instance:MCPServer"
 REPOSITORY_INSTANCE: Final = "instance:Repository"
-INSTANCES: Final = FrozenOrderedDict[str, str]((
+INSTANCES: Final = FrozenOrderedDict[str, str](
     *((server, SERVER_INSTANCE) for server in MCP_SERVERS),
     (REPOSITORY, REPOSITORY_INSTANCE),
     ("pygit2.repository.Repository", REPOSITORY_INSTANCE),
     ("pygit2.init_repository", REPOSITORY_INSTANCE),
-))
+)
 
 
 def unbound_names(node: AST) -> Iterator[str]:
@@ -106,20 +106,20 @@ def initialized(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
 
 
 def scoped(node: AST, *, outer: Bindings) -> Bindings:
-    nodes = FrozenList(lexical_nodes(node))
+    nodes = FrozenList.of(lexical_nodes(node))
     counts = (
         name for current in nodes for name in unbound_names(current)
     ) ^ tallied()
-    shadowed = FrozenOrderedDict((name, "") for name in counts)
+    shadowed = FrozenOrderedDict.of_pairs((name, "") for name in counts)
     imported = declarations_in(node)
     bindings = (
         FrozenOrderedDict.of(outer)
         | shadowed
-        | FrozenOrderedDict(
+        | FrozenOrderedDict.of_pairs(
             (name, value) for name, value in imported if counts.get(name) == 1
         )
     )
-    return bindings | FrozenOrderedDict((
+    return bindings | FrozenOrderedDict(
         *(
             (parameter.arg, declared_type(parameter.annotation, bindings=outer))
             for parameter in nodes
@@ -131,13 +131,13 @@ def scoped(node: AST, *, outer: Bindings) -> Bindings:
             for name, value in initialized(statement, bindings=bindings)
             if counts.get(name) == 1
         ),
-    ))
+    )
 
 
 def statements(node: AST) -> OrderedSequence[AST]:
     match node:
         case Module() | ClassDef() | FunctionDef() | AsyncFunctionDef():
-            return FrozenList(node.body)
+            return FrozenList.of(node.body)
         case _:
             return FrozenList()
 
@@ -273,8 +273,8 @@ def positions(path: PurePosixPath, *, text: str) -> OrderedSet[tuple[int, int]]:
             pass
         case _:
             return FrozenOrderedSet()
-    lines = FrozenList(text.encode().splitlines())
-    return FrozenOrderedSet(
+    lines = FrozenList.of(text.encode().splitlines())
+    return FrozenOrderedSet.of(
         source_position(display.lineno, display.col_offset, lines=lines)
         for call, bindings in calls(tree)
         for display in call_displays(call, bindings=bindings)
@@ -286,11 +286,11 @@ def reported(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Match]:
-    candidates = FrozenList(matches)
-    paths = FrozenOrderedSet(
+    candidates = FrozenList.of(matches)
+    paths = FrozenOrderedSet.of(
         match.path for match in candidates if match.rule == IMMUTABLE_LITERALS
     )
-    allowed = FrozenOrderedDict(
+    allowed = FrozenOrderedDict.of_pairs(
         (path, positions(path, text=text))
         for path, text in sources.items()
         if path in paths

@@ -3,8 +3,6 @@ from pathlib import Path
 
 import pygit2
 import pytest
-from checks.cli import commanded
-from checks.plan import receipts
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
@@ -20,8 +18,9 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
 from std.result import raised
-lazy from checks.plan.host import Shell
 
+from checks.cli import commanded
+from checks.plan import receipts
 from tests.queue_data import (
     PARTS,
     QueueCase,
@@ -34,6 +33,7 @@ from tests.queue_data import (
     verify_at,
 )
 from tests.queue_scenarios import queued
+lazy from checks.plan.host import Shell
 
 
 def exporting(supplied: Shell, *, directory: Path) -> Shell:
@@ -85,7 +85,7 @@ def test_exact_proof_checks_eligibility_and_exports_no_new_keys(
     assert not exported.receipt.coverage.executions
 
 
-@pytest.mark.parametrize("quick_status", FrozenList((0, 1)))
+@pytest.mark.parametrize("quick_status", FrozenList(0, 1))
 def test_queue_requires_static_checks_before_tests_and_commands(
     tmp_path: Path,
     quick_status: int,
@@ -177,7 +177,7 @@ def retained(
         assert all(key in read_plan(verified).keys for key in evidence.passes)
         observations = outcomes_at(repo, environment=main.environment)
         observations.put(
-            FrozenOrderedDict(
+            FrozenOrderedDict.of_pairs(
                 (
                     Key(key),
                     Observed(
@@ -191,7 +191,7 @@ def retained(
     assert target.publish(MainPublication(path=plan))
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 1)))
+@pytest.mark.parametrize("status", FrozenList(0, 1))
 def test_only_the_successful_queue_delta_reaches_retention(
     tmp_path: Path,
     status: int,

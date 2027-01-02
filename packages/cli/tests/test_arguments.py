@@ -54,7 +54,7 @@ def test_typed_subcommands_distinguish_omission_and_repetition() -> None:
     assert type(absent.tags) is FrozenList
     assert not absent.tags
     assert absent == Impact(
-        command="impact", symbols=FrozenList(("size", "read"))
+        command="impact", symbols=FrozenList("size", "read")
     )
     assert parser.parse((
         "impact",
@@ -68,9 +68,9 @@ def test_typed_subcommands_distinguish_omission_and_repetition() -> None:
         "--detail",
     )) == Impact(
         command="impact",
-        symbols=FrozenList(("size",)),
+        symbols=FrozenList("size"),
         max_depth=3,
-        tags=FrozenList(("hot", "new")),
+        tags=FrozenList("hot", "new"),
         output=Output.DETAIL,
     )
     result = parser.parse(("impact", "read", "--max-depth", "0"))
@@ -94,14 +94,14 @@ def test_one_record_without_a_tag_takes_only_its_own_arguments() -> None:
     assert parser.parse(("ascii",)).encoding == "ascii"
     assert parser.parse(("utf8", "a", "b", "--destination", "out")) == Files(
         encoding="utf8",
-        folders=FrozenList((Path("a"), Path("b"))),
+        folders=FrozenList(Path("a"), Path("b")),
         destination=Path("out"),
     )
 
 
 @pytest.mark.parametrize(
     "words",
-    FrozenList((
+    FrozenList(
         "",
         "impact",
         "impact a --max-depth bad",
@@ -109,7 +109,7 @@ def test_one_record_without_a_tag_takes_only_its_own_arguments() -> None:
         "show a --b",
         "show",
         "unknown",
-    )),
+    ),
 )
 def test_usage_errors_exit_two(
     words: str,
@@ -123,11 +123,11 @@ def test_usage_errors_exit_two(
 
 @pytest.mark.parametrize(
     ("words", "phrase"),
-    FrozenList((
+    FrozenList(
         ("--help", "find affected symbols"),
         ("impact --help", "maximum hops"),
         ("impact --help", "SYMBOL"),
-    )),
+    ),
 )
 def test_help_belongs_to_the_declaration(
     words: str,
@@ -281,7 +281,7 @@ def test_parent_and_child_options_have_independent_destinations() -> None:
 
 @pytest.mark.parametrize(
     "words",
-    FrozenList((
+    FrozenList(
         "",
         "notes",
         "notes missing",
@@ -290,7 +290,7 @@ def test_parent_and_child_options_have_independent_destinations() -> None:
         "notes publish plan --pr wrong",
         "notes publish plan --pr 4 --promote 4",
         "notes sync --repo late",
-    )),
+    ),
 )
 def test_incomplete_or_conflicting_commands_print_usage(
     words: str,
@@ -305,13 +305,13 @@ def test_incomplete_or_conflicting_commands_print_usage(
 
 @pytest.mark.parametrize(
     ("words", "phrase"),
-    FrozenList((
+    FrozenList(
         ("--help", "repository root"),
         ("--help", "share metadata"),
         ("notes --help", "publish a plan"),
         ("notes publish --help", "[--pr PR | --promote PROMOTE]"),
         ("notes sync --help", "[remote]"),
-    )),
+    ),
 )
 def test_help_follows_the_selected_command(
     words: str,
@@ -326,7 +326,7 @@ def test_help_follows_the_selected_command(
 
 
 @pytest.mark.parametrize(
-    ("words", "tag"), FrozenList((("", "command"), ("notes", "action")))
+    ("words", "tag"), FrozenList(("", "command"), ("notes", "action"))
 )
 def test_missing_commands_name_the_public_selection(
     words: str,

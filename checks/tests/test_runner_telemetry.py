@@ -145,7 +145,9 @@ def test_recalled_and_declared_checks_emit_no_execution_span(
     first = run_fake(work, fake=checks, environment=environment)
     second = run_fake(work, fake=checks, environment=environment)
     assert (first.status, second.status) == (0, 0)
-    assert FrozenList(span.name for span in telemetry_lines(work / "home")) == (
+    assert FrozenList.of(
+        span.name for span in telemetry_lines(work / "home")
+    ) == (
         "check",
         "run",
         "run",
@@ -169,7 +171,7 @@ def test_telemetry_storage_failure_does_not_prevent_verifying_a_pass(
         environment=environment,
     )
     assert (completed.status, proof.status) == (0, 0)
-    assert FrozenList(proof.statuses()) == (("lint", ".", "recorded"),)
+    assert FrozenList.of(proof.statuses()) == (("lint", ".", "recorded"),)
     assert not blocked.exists()
 
 
@@ -198,7 +200,7 @@ def test_each_unaudited_execution_has_its_own_batch_span(
         attributes(child).get("scope")
         == '["tests/test_a.py::test_f","tests/test_b.py::test_g"]'
     )
-    expected = FrozenList(each.key for each in first.checks)
+    expected = FrozenList.of(each.key for each in first.checks)
     observed = decode_json(
         attributes(child).get("key", ""), schema=FrozenList[str | None]
     )
@@ -217,7 +219,7 @@ def test_only_measured_functions_emit_scope_timings(work: Path) -> None:
     ) -> Verdict:
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict(
+            duration_by_scope=FrozenOrderedDict.of_pairs(
                 (item.scope, 3)
                 for item in definitions
                 if item.scope == "lib.py::f"

@@ -9,22 +9,6 @@ from checks.base.values import Failed, Passed, Verdict, reason_of
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
-from standards_rust.languages.resolved import (
-    CargoPackageId,
-    WorkspaceFields,
-    analysed,
-    checked,
-    checked_reports,
-    confirmed_sources,
-    inventory_written,
-)
-from standards_rust.rules.resolved import (
-    Diagnostic,
-    Report,
-    SourceProof,
-    proven_at_span,
-    syntax_evidence,
-)
 from standards_testkit import shells
 from standards_testkit.fakes import installed
 from standards_testkit.helpers import ok
@@ -42,6 +26,22 @@ from std.record import amend, to
 from std.result import Err, Ok
 from std.schema import Malformed
 
+from standards_rust.languages.resolved import (
+    CargoPackageId,
+    WorkspaceFields,
+    analysed,
+    checked,
+    checked_reports,
+    confirmed_sources,
+    inventory_written,
+)
+from standards_rust.rules.resolved import (
+    Diagnostic,
+    Report,
+    SourceProof,
+    proven_at_span,
+    syntax_evidence,
+)
 from tests.compiler import fixture_driver, host_capabilities
 from tests.crates import MANIFEST, crate
 
@@ -71,13 +71,13 @@ def test_resolved_result_and_discard_callbacks(tmp_path: Path) -> None:
         ),
     )
     verdict = compiler_verdict(tmp_path)
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.rule, finding.line) for finding in verdict.findings
-    ) == FrozenList((
+    ) == FrozenList(
         ("discarded-result-error", 3),
         ("discarded-result-error", 6),
         ("drop-fn", 8),
-    ))
+    )
 
 
 def test_core_host_operations_include_aliases_and_function_values(
@@ -148,7 +148,7 @@ pub type Saved = Option<bool>;
 
 
 def sites(verdict: Verdict) -> OrderedSequence[tuple[str, int | None]]:
-    return FrozenList(
+    return FrozenList.of(
         (finding.rule, finding.line) for finding in verdict.findings
     )
 
@@ -158,7 +158,7 @@ def default_lines(project: Path) -> OrderedSequence[int | None]:
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert reason_of(verdict.status) is None
-    return FrozenList(
+    return FrozenList.of(
         line for rule, line in sites(verdict) if rule == "choose-default"
     )
 
@@ -232,13 +232,13 @@ pub fn local(input: Option<u8>, pose: Pose) -> Pose {
 
 @pytest.mark.parametrize(
     ("modules", "lines"),
-    FrozenList((
+    FrozenList(
         ("pub mod native;", ()),
         ("pub mod custom;", (3,)),
         ("pub mod native; pub mod custom;", (3,)),
         ("pub mod native; pub mod second;", (3,)),
         ("pub mod custom; pub mod native;", (3,)),
-    )),
+    ),
 )
 def test_previous_field_checks_every_inclusion_in_the_same_target(
     tmp_path: Path,
@@ -425,7 +425,7 @@ fn coerce(input: Option<&'static [u8]>, previous: Record<&'static [u8; 1]>) {
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
     assert ("construct-macro", 6) in sites(verdict)
-    assert FrozenList(
+    assert FrozenList.of(
         line for rule, line in sites(verdict) if rule == "choose-default"
     ) == (7, 9, 10)
     reports = ok(
@@ -433,7 +433,7 @@ fn coerce(input: Option<&'static [u8]>, previous: Record<&'static [u8; 1]>) {
     )
     assert isinstance(reports, FrozenList)
     for report in reports:
-        assert FrozenList(
+        assert FrozenList.of(
             row.site.line for row in report.findings if row.proof
         ) == (4, 5, 8, 10, 11, 12, 15, 18)
 
@@ -478,7 +478,7 @@ fn apply(input: Option<u8>, previous: Pose) -> Pose {
 
 
 def fallback_matches(name: PurePosixPath) -> FrozenList[Match]:
-    return FrozenList((
+    return FrozenList(
         Match(
             path=name,
             line=3,
@@ -487,8 +487,8 @@ def fallback_matches(name: PurePosixPath) -> FrozenList[Match]:
             item=UNNAMED,
             rule="choose-default",
             message="fallback",
-        ),
-    ))
+        )
+    )
 
 
 def field_proved(
@@ -498,7 +498,7 @@ def field_proved(
     syntax: OrderedSequence[Match],
 ) -> bool:
     name = PurePosixPath("src/lib.rs")
-    texts = FrozenOrderedDict[PurePosixPath, str](((name, PREVIOUS_AIM),))
+    texts = FrozenOrderedDict[PurePosixPath, str]((name, PREVIOUS_AIM))
     inspection = confirmed_sources(project, reports=owners, texts=texts)
     hashes = ok(inspection > runtime.run(core_limit=1))
     evidence = syntax_evidence(
@@ -519,17 +519,17 @@ def test_previous_field_requires_unique_complete_spans(tmp_path: Path) -> None:
     [outer] = matches
     inner = amend(outer, to(Match, end=Position(line=3, column=27)))
     missing = amend(outer, to(Match, end=None))
-    assert not accepted(reports, syntax=FrozenList((missing,)))
-    assert not accepted(reports, syntax=FrozenList((inner,)))
-    assert accepted(reports, syntax=FrozenList((inner, outer)))
-    assert not accepted(reports, syntax=FrozenList((outer, inner, outer)))
+    assert not accepted(reports, syntax=FrozenList(missing))
+    assert not accepted(reports, syntax=FrozenList(inner))
+    assert accepted(reports, syntax=FrozenList(inner, outer))
+    assert not accepted(reports, syntax=FrozenList(outer, inner, outer))
     proven = partial(
         proven_at_span, proof="previous-field", diagnostics=first.findings
     )
     assert proven(outer)
     assert not proven(inner)
     assert not proven(missing)
-    assert not accepted(reports, syntax=FrozenList((*matches, *matches)))
+    assert not accepted(reports, syntax=FrozenList(*matches, *matches))
 
 
 def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
@@ -538,7 +538,7 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
     project = repository(tmp_path)
     reports = field_reports(project, source=PREVIOUS_AIM)
     first, second = reports
-    [vote] = FrozenList(
+    [vote] = FrozenList.of(
         row for row in first.findings if row.rule == "previous-field"
     )
     assert vote.proof is not None
@@ -548,31 +548,30 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
 
     assert accepted(reports)
     assert not accepted(
-        FrozenList((first, amend(second, to(Report, files=FrozenList()))))
+        FrozenList(first, amend(second, to(Report, files=FrozenList())))
     )
     assert not accepted(
-        FrozenList((
+        FrozenList(
             first,
             amend(
                 second,
                 to(
                     Report,
-                    findings=FrozenList((
-                        amend(vote, to(Diagnostic, proof=None)),
-                    )),
+                    findings=FrozenList(
+                        amend(vote, to(Diagnostic, proof=None))
+                    ),
                 ),
             ),
-        ))
+        )
     )
     assert not accepted(FrozenList())
     assert not accepted(
-        FrozenList((first, amend(second, to(Report, findings=FrozenList()))))
+        FrozenList(first, amend(second, to(Report, findings=FrozenList())))
     )
     assert not accepted(
-        FrozenList((
-            first,
-            amend(second, to(Report, findings=FrozenList((vote, vote)))),
-        ))
+        FrozenList(
+            first, amend(second, to(Report, findings=FrozenList(vote, vote)))
+        )
     )
     conflict = amend(
         vote,
@@ -582,16 +581,15 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
         ),
     )
     assert not accepted(
-        FrozenList((
-            first,
-            amend(second, to(Report, findings=FrozenList((conflict,)))),
-        ))
+        FrozenList(
+            first, amend(second, to(Report, findings=FrozenList(conflict)))
+        )
     )
     assert not accepted(
-        FrozenList((
+        FrozenList(
             first,
-            amend(second, to(Report, findings=FrozenList((vote, conflict)))),
-        ))
+            amend(second, to(Report, findings=FrozenList(vote, conflict))),
+        )
     )
     _ = (project / name).write_text(
         PREVIOUS_AIM.replace("previous.aim", "other.aim")
@@ -625,8 +623,8 @@ def test_only_targets_compiling_a_source_report_it_as_local(
     inspection = analysed(given, prebuilt=fixture_driver())
     reports = ok(inspection > runtime.run(core_limit=1))
     assert isinstance(reports, FrozenList)
-    sources = FrozenOrderedSet(row.target.source for row in reports)
-    assert sources == FrozenOrderedSet((library, test))
+    sources = FrozenOrderedSet.of(row.target.source for row in reports)
+    assert sources == FrozenOrderedSet(library, test)
     for row in reports:
         assert row.target.source in row.files
         assert shared in row.files
@@ -731,7 +729,7 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    relevant = FrozenList(
+    relevant = FrozenList.of(
         (rule, line)
         for rule, line in sites(verdict)
         if rule in {"drop-fn", "construct-macro"}
@@ -1024,18 +1022,18 @@ def test_inventory_sorts_before_decoding_and_keeps_the_last_complete_file(
 
 ARTIFACT: Final = b'{"reason":"compiler-artifact","package_id":"sample","target":{"src_path":"src/lib.rs"},"manifest_path":"Cargo.toml","profile":{"test":false},"fresh":false,"features":["specific"]}'
 EVIDENCE: Final = '{"schema":2,"source":"src/lib.rs","manifest":"Cargo.toml","package":"sample","artifact":"library","profile":"build","target":"x86_64-unknown-linux-gnu","features":["specific"],"files":[],"findings":[],"allowed_macros":[]}'
-SELECTED: Final = FrozenOrderedSet[str](("numeric-choice",))
+SELECTED: Final = FrozenOrderedSet[str]("numeric-choice")
 
 
 @pytest.mark.parametrize(
     "evidence",
-    FrozenList((
+    FrozenList(
         (),
         (EVIDENCE, EVIDENCE),
         (EVIDENCE.replace("specific", "other"),),
         (EVIDENCE.replace("build", "test"),),
         (EVIDENCE.replace("src/lib.rs", "src/main.rs"),),
-    )),
+    ),
 )
 def test_partial_or_duplicate_coverage_cannot_pass_a_selected_rule(
     tmp_path: Path,
@@ -1063,7 +1061,7 @@ def workspace(root: Path) -> WorkspaceFields:
     return WorkspaceFields(
         packages=FrozenList(),
         workspace_root=root,
-        workspace_members=FrozenList((CargoPackageId("sample"),)),
+        workspace_members=FrozenList(CargoPackageId("sample")),
     )
 
 

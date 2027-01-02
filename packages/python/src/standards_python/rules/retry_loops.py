@@ -43,18 +43,15 @@ GUIDE: Final = Guided(
     topic=Topic.CONTROL_FLOW,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({RETRY_WITH_SCHEDULE: GUIDE})
-ASYNC_SLEEP: Final = FrozenOrderedSet((
+ASYNC_SLEEP: Final = FrozenOrderedSet(
     "asyncio.tasks.sleep",
     "asyncio.sleep",
     "anyio._core._eventloop.sleep",
     "anyio.sleep",
     "trio.sleep",
-))
-BROAD: Final = FrozenOrderedSet((
-    "builtins.BaseException",
-    "builtins.Exception",
-))
-CONSUMERS: Final = FrozenOrderedSet((
+)
+BROAD: Final = FrozenOrderedSet("builtins.BaseException", "builtins.Exception")
+CONSUMERS: Final = FrozenOrderedSet(
     "get",
     "get_nowait",
     "receive",
@@ -67,7 +64,7 @@ CONSUMERS: Final = FrozenOrderedSet((
     "__anext__",
     "pop",
     "popleft",
-))
+)
 
 
 def mentions(node: AST, *, name: str) -> bool:

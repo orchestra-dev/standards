@@ -176,12 +176,12 @@ def manifest_findings(
     *,
     sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Finding]:
-    available = FrozenOrderedSet(
+    available = FrozenOrderedSet.of(
         f"{source(path).module}:main"
         for path in sources
         if path.name == MAIN_FILE
     )
-    targets = FrozenList(declared.scripts.values())
+    targets = FrozenList.of(declared.scripts.values())
     for script, target in declared.scripts.items():
         prefix = f"project.scripts.{script} = {target!r}"
         if not script_target(target):
@@ -201,17 +201,17 @@ def run(
     exceptions: Exceptions,
 ) -> Outcome:
     core = purity.trusted_modules(declared)
-    shell = FrozenOrderedSet(
+    shell = FrozenOrderedSet.of(
         module
         for path in sources
         if path.name != MAIN_FILE
         and not within(module := source(path).module, roots=core)
     )
-    found = FrozenOrderedDict((
-        (MANIFEST, FrozenList(manifest_findings(declared, sources=sources))),
+    found = FrozenOrderedDict(
+        (MANIFEST, FrozenList.of(manifest_findings(declared, sources=sources))),
         *(
-            (path, FrozenList(source_findings(path, text=text, shell=shell)))
+            (path, FrozenList.of(source_findings(path, text=text, shell=shell)))
             for path, text in sources.items()
         ),
-    ))
+    )
     return completed(CLI_MAIN, found=found, exceptions=exceptions)

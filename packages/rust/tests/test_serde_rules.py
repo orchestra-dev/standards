@@ -44,13 +44,13 @@ mod unrelated {
     fn read<D: Deserializer<'static>>(input: D) { RawPower::deserialize(input); }
 }
 """
-FOCUSED_RULES: Final = FrozenOrderedSet[str]((
+FOCUSED_RULES: Final = FrozenOrderedSet[str](
     "tuple-ours",
     "bool-position",
     "bool-literal",
     "serde-bool-wire",
     "serde-keys",
-))
+)
 
 
 def diagnosed(source: str) -> OrderedSequence[tuple[str, int]]:
@@ -65,7 +65,7 @@ def diagnosed(source: str) -> OrderedSequence[tuple[str, int]]:
             "/std/packages/rust/config/clippy.toml": "",
         }),
     )
-    return FrozenList(
+    return FrozenList.of(
         (str(finding.rule), finding.line)
         for finding in found.findings
         if str(finding.rule).startswith("serde-") and finding.line is not None
@@ -99,7 +99,7 @@ def test_each_product_and_boolean_wire_conversion_has_one_finding(
     tmp_path: Path,
 ) -> None:
     files = FrozenOrderedDict.of({FIXTURE: DECLARATIONS})
-    assert FrozenList(
+    assert FrozenList.of(
         reported_findings(
             "rust",
             root=tmp_path / "project",

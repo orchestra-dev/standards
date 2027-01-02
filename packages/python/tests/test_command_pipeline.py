@@ -28,7 +28,7 @@ CHAIN: Final = """    base = resolve >> invoke > enter
 def messages(source: str) -> OrderedSequence[str]:
     tree = parse(source)
     kinds = indexed(tree, PurePosixPath("history.py"), root=Path.cwd())
-    return FrozenList(item.message for item in findings(tree, kinds=kinds))
+    return FrozenList.of(item.message for item in findings(tree, kinds=kinds))
 
 
 def test_the_remedy_names_the_builder_and_the_resolved_aliases() -> None:
@@ -61,7 +61,7 @@ def test_a_call_form_can_forward_the_unchanged_error() -> None:
 
 @pytest.mark.parametrize(
     ("old", "new"),
-    FrozenList((
+    FrozenList(
         ("resolve >> invoke", "resolve >> executed"),
         ("since(base.value) >> invoke", "since(base.value) >> executed"),
         ("return base", "return recovered(base)"),
@@ -87,7 +87,7 @@ def test_a_call_form_can_forward_the_unchanged_error() -> None:
         ("history(resolve)", "history(resolve, isinstance)"),
         ("std.command", "vendor.command"),
         ("std.runtime", "vendor.runtime"),
-    )),
+    ),
 )
 def test_recovery_cleanup_other_actions_and_shadowing_are_left_alone(
     old: str,
@@ -106,12 +106,12 @@ def test_independent_checks_have_no_success_dependency() -> None:
 
 @pytest.mark.parametrize(
     "builder",
-    FrozenList((
+    FrozenList(
         'return ("git", "log")',
         'base = earlier\n    return ("git", base.stdout)',
         "yield base.stdout",
         "return lambda base: base.stdout",
-    )),
+    ),
 )
 def test_a_named_builder_must_use_the_input_it_receives(builder: str) -> None:
     assert not messages(

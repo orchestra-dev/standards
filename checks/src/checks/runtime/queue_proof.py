@@ -106,7 +106,7 @@ def candidate(
     )
     if snapshot is None:
         return None
-    facts = FrozenList((
+    facts = FrozenList(
         Input("tree", "HEAD", str(head.tree_id)),
         Input("pull-request", str(number), str(source.id)),
         *inputs,
@@ -114,7 +114,7 @@ def candidate(
             Input("ref", name, version)
             for name, version in snapshot.versions.items()
         ),
-    ))
+    )
     return Proof(
         snapshot=snapshot,
         message=f"{PROOF_VERSION}\n{input_digest(facts)}\n",

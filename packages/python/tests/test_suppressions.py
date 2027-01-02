@@ -27,7 +27,7 @@ def found(
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     sources = sources_of(STANDARD_POLICY, texts=texts)
-    issues = FrozenList(
+    issues = FrozenList.of(
         suppressions(
             ExceptedSources(
                 parsed=sources,
@@ -40,7 +40,7 @@ def found(
 
 
 def markers(text: str) -> OrderedSequence[tuple[int, str]]:
-    return FrozenList(
+    return FrozenList.of(
         (comment.line, comment.text)
         for comment in parse("a.py", text=text).comments
         if is_suppression(comment)
@@ -49,7 +49,7 @@ def markers(text: str) -> OrderedSequence[tuple[int, str]]:
 
 @pytest.mark.parametrize(
     "comment",
-    FrozenList((
+    FrozenList(
         "# noqa",
         "# noqa: E501",
         "#ruff: noqa",
@@ -65,7 +65,7 @@ def markers(text: str) -> OrderedSequence[tuple[int, str]]:
         "# NOQA",
         "# scbc ignore[for-range-len]",
         "# scbc boundary",
-    )),
+    ),
 )
 def test_python_markers_find_suppressions(comment: str) -> None:
     text = f"x = 1\ny = 2  {comment}  \n"
@@ -74,7 +74,7 @@ def test_python_markers_find_suppressions(comment: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    FrozenList((
+    FrozenList(
         'x = "# noqa"\n',
         'x = "# scbc boundary"\n',
         "scbc = 1\n",
@@ -83,7 +83,7 @@ def test_python_markers_find_suppressions(comment: str) -> None:
         "# pragma: no branch\n",
         "x = (\n",
         "def f(:\n    pass\n",
-    )),
+    ),
 )
 def test_python_markers_ignore_other_text(text: str) -> None:
     assert markers(text) == ()
@@ -104,7 +104,7 @@ def test_python_suppressions_skip_other_files() -> None:
 
 @pytest.mark.parametrize(
     ("file", "comment", "tool"),
-    FrozenList((
+    FrozenList(
         ("a.py", "# noqa: E501", "ruff"),
         ("a.py", "# NOQA", "ruff"),
         ("a.py", "#ruff: noqa", "ruff"),
@@ -116,7 +116,7 @@ def test_python_suppressions_skip_other_files() -> None:
         ("a.py", "# isort: skip", "ruff"),
         ("a.py", "# scbc ignore[for-range-len]", "scb-check"),
         ("a.py", "# scbc boundary", "scb-check"),
-    )),
+    ),
 )
 def test_a_suppression_names_the_tool_it_silences(
     file: str,

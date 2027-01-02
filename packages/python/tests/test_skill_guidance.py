@@ -8,7 +8,6 @@ from checks.languages import skills
 from checks.languages.judging import exceptions_at
 from checks.plan.package import Package
 from checks.runtime.process import SUBPROCESSES
-from standards_python.languages.python import LANGUAGE
 from standards_testkit import shells
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
@@ -19,6 +18,7 @@ from std.record import amend, to
 from std.result import Ok, Result
 from std.schema import Malformed
 
+from standards_python.languages.python import LANGUAGE
 from tests.remedies import CHECKS
 
 PYPROJECT: Final = """\
@@ -127,7 +127,7 @@ def test_the_python_skill_names_the_core_modules_and_the_pure_list(
 
 
 def skill_bytes(root: Path) -> OrderedMapping[Path, bytes]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path.relative_to(root), path.read_bytes())
         for path in sorted((root / ".agents/skills").rglob("*.md"))
     )

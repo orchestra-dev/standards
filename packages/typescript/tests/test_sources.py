@@ -21,7 +21,7 @@ def found(file: str, text: str) -> FrozenList[Comment]:
 
 @pytest.mark.parametrize(
     ("file", "expected"),
-    FrozenList((
+    FrozenList(
         (PurePosixPath("a.ts"), "source"),
         (PurePosixPath("a.tsx"), "source"),
         (PurePosixPath("a.mts"), "source"),
@@ -30,7 +30,7 @@ def found(file: str, text: str) -> FrozenList[Comment]:
         (PurePosixPath("a.jsx"), "source"),
         (PurePosixPath("a.mjs"), "source"),
         (PurePosixPath("a.json"), "other"),
-    )),
+    ),
 )
 def test_is_source(
     file: PurePosixPath,
@@ -42,12 +42,12 @@ def test_is_source(
 
 @pytest.mark.parametrize(
     "literal",
-    FrozenList((
+    FrozenList(
         '"// not a comment"',
         "'/* not a comment */'",
         "`// not ${a} a comment */`",
         "/\\/\\/ not a comment/",
-    )),
+    ),
 )
 def test_typescript_literals_hold_no_comments(literal: str) -> None:
     text = web_fixture(
@@ -79,7 +79,7 @@ def test_a_lint_disable_inside_a_typescript_string_is_no_suppression() -> None:
             exceptions=load(None),
         ),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         found,
     ) == (
         Issue(

@@ -105,7 +105,7 @@ def loaded_names(
     sources: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[tuple[PurePosixPath, str]]:
     interfaces = declared.tools.interfaces
-    return FrozenList((
+    return FrozenList(
         *entry_loaded(declared, paths=paths),
         *(
             (path, name)
@@ -114,7 +114,7 @@ def loaded_names(
             and (text := sources.get(path)) is not None
             for name in exported(parse(text).body)
         ),
-    ))
+    )
 
 
 def neutral_path(index: int, *, path: PurePosixPath) -> Path:
@@ -173,7 +173,7 @@ def whitelist(path: Path) -> bytes | None:
 
 
 def whitelisted(scan: Vulture) -> None:
-    for name in FrozenOrderedSet(item.name for item in scan.defined_imports):
+    for name in FrozenOrderedSet.of(item.name for item in scan.defined_imports):
         path = Path("whitelists") / f"{name}_whitelist.py"
         if data := whitelist(path):
             scan.scan(data.decode("utf-8"), filename=path)
@@ -211,11 +211,11 @@ def unused_code(
     def location(item: Unused) -> tuple[str, int]:
         return item.path.as_posix().lower(), item.line
 
-    paths = FrozenOrderedDict(
+    paths = FrozenOrderedDict.of_pairs(
         (neutral_path(index, path=path), path)
         for index, path in enumerate(sources)
     )
-    scanned = FrozenList(
+    scanned = FrozenList.of(
         Unused(
             path=path,
             line=item.first_lineno,
@@ -226,14 +226,14 @@ def unused_code(
         for item in scan.get_unused_code()
         if (path := paths.get(item.filename)) is not None
     )
-    hidden = FrozenList(
+    hidden = FrozenList.of(
         variable
         for path, text in sources.items()
         for variable in private_variables(path, text=text)
         if variable.name not in scan.used_names
     )
-    unique = FrozenOrderedSet((*scanned, *hidden))
-    return FrozenList(
+    unique = FrozenOrderedSet(*scanned, *hidden)
+    return FrozenList.of(
         sorted(
             unique,
             key=location,
@@ -259,7 +259,7 @@ def read_from(
     *,
     paths: Iterable[PurePosixPath],
 ) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (normalized_path(path), text)
         for path in paths
         if (text := sources.get(path)) is not None
@@ -274,17 +274,17 @@ def findings(
     callers: Iterable[PurePosixPath] = (),
     loaded: Iterable[tuple[PurePosixPath, str]] = (),
 ) -> Iterator[str] | None:
-    checked = FrozenList(sided(paths, side=side))
+    checked = FrozenList.of(sided(paths, side=side))
     scanned = read_from(sources, paths=(*checked, *callers))
     scan = scanned_all(scanned)
     if scan is None:
         return None
-    reported = FrozenOrderedSet(map(normalized_path, checked))
+    reported = FrozenOrderedSet.of(map(normalized_path, checked))
     fields = keyed(scanned)
-    entered = FrozenOrderedSet(
+    entered = FrozenOrderedSet.of(
         (normalized_path(path), name) for path, name in loaded
     )
-    items = FrozenList(
+    items = FrozenList.of(
         item
         for item in unused_code(scan, sources=scanned)
         if kept(item, reported=reported, entered=entered, fields=fields)
@@ -342,9 +342,9 @@ def swept(
     return swept_outcome(
         Swept(
             side=side,
-            paths=FrozenList(paths),
+            paths=FrozenList.of(paths),
             report=report,
-            other=FrozenList(other) if other is not None else None,
+            other=FrozenList.of(other) if other is not None else None,
         ),
         texts=texts,
         exceptions=excepted,

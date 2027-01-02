@@ -254,7 +254,7 @@ class Check:
     launches: Launches = Launches.ANY
 
     def _bindings(self) -> FrozenList[object]:
-        return FrozenList((
+        return FrozenList(
             self.name,
             self.run,
             self.checkers,
@@ -266,7 +266,7 @@ class Check:
             self.fix,
             self.recipe,
             self.launches,
-        ))
+        )
 
     @override
     def __eq__(self, other: object) -> bool:

@@ -41,12 +41,11 @@ def launcher_of(project: Path, source: str) -> Path:
     merged = project / "merged.json"
     configuration = dumps(
         FrozenOrderedDict.of({
-            "extends": FrozenList((
-                f"{root}/tsconfig.json",
-                "/standard/tsconfig.base.json",
-            )),
+            "extends": FrozenList(
+                f"{root}/tsconfig.json", "/standard/tsconfig.base.json"
+            ),
             "compilerOptions": FrozenOrderedDict.of({
-                "typeRoots": FrozenList((f"{root}/node_modules/@types",)),
+                "typeRoots": FrozenList(f"{root}/node_modules/@types"),
             }),
         }),
         default=dict,
@@ -76,12 +75,12 @@ def launcher_of(project: Path, source: str) -> Path:
 
 @pytest.mark.parametrize(
     "program",
-    FrozenList((
+    FrozenList(
         (str(Path(executable).with_name("checks-tsgolint")),),
         (executable, "-m", "standards_typescript"),
-    )),
+    ),
 )
-@pytest.mark.parametrize("child_status", FrozenList((0, 3)))
+@pytest.mark.parametrize("child_status", FrozenList(0, 3))
 def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     project: Path,
     program: OrderedSequence[str],
@@ -94,12 +93,12 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
         _ = child.write(f"exit {child_status}\n")
     payload: JsonValue = FrozenOrderedDict.of({
         "version": 2,
-        "configs": FrozenList((
+        "configs": FrozenList(
             FrozenOrderedDict.of({
-                "file_paths": FrozenList((source,)),
+                "file_paths": FrozenList(source),
                 "rules": FrozenList(),
-            }),
-        )),
+            })
+        ),
         "source_overrides": None,
         "report_syntactic": True,
         "report_semantic": True,
@@ -132,9 +131,7 @@ def test_checks_tsgolint_outside_a_run_names_what_it_needs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert (
-        launched(FrozenList(("headless",)), stdin=StringIO(), cwd=tmp_path) == 2
-    )
+    assert launched(FrozenList("headless"), stdin=StringIO(), cwd=tmp_path) == 2
     assert "the file of its settings" in capsys.readouterr().err
 
 
@@ -162,7 +159,5 @@ def test_the_launcher_reports_invalid_settings(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _ = (tmp_path / "launcher.json").write_bytes(b"\xff")
-    assert (
-        launched(FrozenList(("launcher",)), stdin=StringIO(), cwd=tmp_path) == 1
-    )
+    assert launched(FrozenList("launcher"), stdin=StringIO(), cwd=tmp_path) == 1
     assert "checks-tsgolint: Invalid UTF-8" in capsys.readouterr().err

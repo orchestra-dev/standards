@@ -109,6 +109,6 @@ def attribute_value(item: TelemetryAttribute) -> str:
 
 
 def attributes(span: TelemetrySpan | GaugePoint) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (item.key, attribute_value(item)) for item in span.attributes
     )

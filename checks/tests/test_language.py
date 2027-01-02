@@ -4,18 +4,6 @@ from typing import Final
 
 import pygit2
 import pytest
-from checks.base.values import Failed, Reason, Skipped, Verdict
-from checks.cli import every, phased, report_total
-from checks.plan.declaration import (
-    Check,
-    Command,
-    Finished,
-    Invocation,
-    Tools,
-)
-from checks.plan.host import Shell
-from checks.plan.stream import CheckLine, Indexing, RunResult
-from checks.plan.verdicts import NOT_STARTED
 from standards_testkit.fakes import Spy
 from standards_testkit.fixes import (
     assert_lines_name_the_fix,
@@ -41,21 +29,31 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import amend, to
 from std.result import Err
 from std.schema import Malformed
+
+from checks.base.values import Failed, Reason, Skipped, Verdict
+from checks.cli import every, phased, report_total
+from checks.plan.declaration import (
+    Check,
+    Command,
+    Finished,
+    Invocation,
+    Tools,
+)
+from checks.plan.host import Shell
+from checks.plan.stream import CheckLine, Indexing, RunResult
+from checks.plan.verdicts import NOT_STARTED
+from tests.telemetry_data import MetricRequest, attributes
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import CommandMode
 
-from tests.telemetry_data import MetricRequest, attributes
-
-LANGUAGES: Final[FrozenList[Language]] = FrozenList((
-    "python",
-    "rust",
-    "typescript",
-))
-ABSENT: Final = FrozenList(("no-such-program-of-checks",))
+LANGUAGES: Final[FrozenList[Language]] = FrozenList(
+    "python", "rust", "typescript"
+)
+ABSENT: Final = FrozenList("no-such-program-of-checks")
 TOOLS: Final = faked(PINNED, *ABSENT)
 
 
-KNOWN: Final[Loaders] = FrozenOrderedDict(
+KNOWN: Final[Loaders] = FrozenOrderedDict.of_pairs(
     (
         language,
         partial(
@@ -68,7 +66,7 @@ KNOWN: Final[Loaders] = FrozenOrderedDict(
 
 
 def declared(*checks: Check) -> Loaders:
-    fake = FakeLanguage(declared=FrozenList(checks), language="rust")
+    fake = FakeLanguage(declared=FrozenList.of(checks), language="rust")
     return FrozenOrderedDict.of({"rust": partial(loadable, fake)})
 
 
@@ -104,7 +102,7 @@ def test_an_entry_point_that_is_no_package_stops_the_run(
     def rejected() -> Err[Malformed]:
         return Err(Malformed(message="invalid rust language package"))
 
-    known: Loaders = FrozenOrderedDict((("rust", rejected),))
+    known: Loaders = FrozenOrderedDict(("rust", rejected))
     assert ran(tmp_path, "run", 'path = "."', known=known) == 2
     told = ".: invalid rust language package\n"
     assert capsys.readouterr().err.startswith(told)
@@ -129,7 +127,7 @@ def test_a_part_runs_the_checks_of_its_language(
         ),
         Check(
             name="lint",
-            run=Command(argv=FrozenList(("lint",))),
+            run=Command(argv=FrozenList("lint")),
             checkers=FrozenList(),
         ),
         Check(
@@ -143,15 +141,15 @@ def test_a_part_runs_the_checks_of_its_language(
     lines = ('path = "part"', checks)
     assert ran(tmp_path, "run", *lines, tools=faked(placed), known=known) == 0
     captured = capsys.readouterr()
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         captured.err.splitlines(keepends=True)
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         (
             f"librarian has no store for {tmp_path / 'part'}, so every check runs and no"
             " pass is recorded; fix: run the checks in a Git checkout with"
             " librarian installed\n"
         ),
-    ))
+    )
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
     lint = decode_json(first, schema=CheckLine)
@@ -247,7 +245,7 @@ def test_a_run_of_many_parts_keeps_uncontrolled_outcomes_private(
     known = declared(
         Check(
             name="lint",
-            run=Command(argv=FrozenList(("lint",))),
+            run=Command(argv=FrozenList("lint")),
             checkers=FrozenList(),
         ),
     )

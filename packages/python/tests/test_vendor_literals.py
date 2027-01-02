@@ -14,7 +14,7 @@ PATH: Final = PurePosixPath("src/app/shell/vendors.py")
 
 @pytest.mark.parametrize(
     ("source", "literal", "reported"),
-    FrozenList((
+    FrozenList(
         ("import pytest as pt\npt.main(args=[])", "[]", 0),
         ("from pytest import main as launch\nlaunch([])", "[]", 0),
         ("import pytest\npytest.main(None, [])", "[]", 1),
@@ -85,7 +85,7 @@ PATH: Final = PurePosixPath("src/app/shell/vendors.py")
             "{}",
             1,
         ),
-    )),
+    ),
 )
 def test_only_a_concrete_vendor_argument_accepts_a_display(
     source: str,
@@ -104,7 +104,7 @@ def test_only_a_concrete_vendor_argument_accepts_a_display(
         item=UNNAMED,
     )
     outcome = run(
-        FrozenList((match,)),
+        FrozenList(match),
         sources=FrozenOrderedDict.of({PATH: source}),
         exceptions=load(None),
         standard=(),

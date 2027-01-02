@@ -2,7 +2,7 @@ id: verbose-dict-update
 language: python
 severity: error
 message: "Single-statement `d[k] = v` loop - use `{k: v for ... in ...}` comprehension"
-note: "build the mapping in one expression: `FrozenOrderedDict((row.key, row.value) for row in rows)`"
+note: "build the mapping in one expression: `FrozenOrderedDict.of_pairs((row.key, row.value) for row in rows)`"
 metadata:
   category: banned
   topic: immutability

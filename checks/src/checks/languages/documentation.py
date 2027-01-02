@@ -125,7 +125,7 @@ def referenced(
             case [path]:
                 return FoundModule(
                     source=python_module(root, name=name, path=path),
-                    search=ModuleSearch(candidates=FrozenList((path,))),
+                    search=ModuleSearch(candidates=FrozenList(path)),
                 )
             case choices:
                 paths_found = ", ".join(map(str, choices))
@@ -134,7 +134,7 @@ def referenced(
                 )
 
     roots = symbols.namespaces(paths)
-    return FrozenList(
+    return FrozenList.of(
         symbols.references(scope, texts=sources, roots=roots, read=read)
     )
 
@@ -173,7 +173,7 @@ def link_texts(
 def link_findings(links: Links, *, scope: Scope) -> Outcome:
     return summarized(
         doc_links.findings(scope, texts=links.texts)
-        + FrozenList(symbols.findings(links.references)),
+        + FrozenList.of(symbols.findings(links.references)),
     )
 
 
@@ -286,7 +286,7 @@ def generate(
         rewritten_file(path, text=text, name=name, body=body)
         for path, text in source.texts.items()
     )
-    files = FrozenOrderedDict(
+    files = FrozenOrderedDict.of_pairs(
         (path, text) for path, text in changed if text != source.texts.get(path)
     )
     written = yield from write_generated(taken.root, files=files)
@@ -311,7 +311,7 @@ def write_generated(
                 yield from Err(Malformed(message=f"{path}: {error}"))
             case _:
                 pass
-    return FrozenList(str(path) for path in files)
+    return FrozenList.of(str(path) for path in files)
 
 
 def glossary_texts(
@@ -380,9 +380,9 @@ def documents_digest(
                 scope.prefix.as_posix(),
                 sorted(
                     (path.as_posix(), found.get(path))
-                    for path in FrozenOrderedSet(paths)
+                    for path in FrozenOrderedSet.of(paths)
                 ),
-                FrozenList(details),
+                FrozenList.of(details),
             )).encode(),
         ),
     )
@@ -396,7 +396,7 @@ def linked_digest(
 ) -> std.effect.Steps[Key, Malformed]:
     links = yield from (root >> link_texts(scope=scope))
     found = links.texts
-    reached = FrozenOrderedSet(
+    reached = FrozenOrderedSet.of(
         target.path
         for source in scope.sources
         for target in doc_links.reached(
@@ -405,13 +405,13 @@ def linked_digest(
     )
     return documents_digest(
         scope,
-        paths=scope.sources + FrozenList(found),
+        paths=scope.sources + FrozenList.of(found),
         found=found,
-        details=FrozenList(
+        details=FrozenList.of(
             f"{'file' if path in scope.files else 'folder'} {path.as_posix()}"
             for path in sorted(reached)
         )
-        + FrozenList(
+        + FrozenList.of(
             f"{reference.location} = {reference.definition}"
             for reference in links.references
         ),
@@ -498,7 +498,7 @@ def documentation_check(
 
 
 def checks(context: Context) -> FrozenList[Check]:
-    return FrozenList((
+    return FrozenList(
         documentation_check(
             context, name="doc-links", judge=linked, digest=linked_digest
         ),
@@ -508,4 +508,4 @@ def checks(context: Context) -> FrozenList[Check]:
         documentation_check(
             context, name="markdown", judge=budgeted, digest=markdown_digest
         ),
-    ))
+    )

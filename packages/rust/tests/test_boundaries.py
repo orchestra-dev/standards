@@ -106,7 +106,7 @@ fn comparisons(a: &[u8], b: &[u8]) {
     verdict = shells.checked(
         "rust", check="rules", given=real(project, tools=SUBPROCESSES)
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (rule, line)
         for rule, line in sites(verdict)
         if rule in {"construct-expr-index", "zip-pairs-by-position"}

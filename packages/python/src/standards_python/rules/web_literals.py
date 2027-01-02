@@ -50,7 +50,7 @@ TYPESCRIPT: Final = Language(tree_sitter_typescript.language_typescript())
 TSX: Final = Language(tree_sitter_typescript.language_tsx())
 SLOT: Final = "__standards_value__"
 
-HTML_TAGS: Final = FrozenOrderedSet((
+HTML_TAGS: Final = FrozenOrderedSet(
     "a",
     "abbr",
     "address",
@@ -165,7 +165,7 @@ HTML_TAGS: Final = FrozenOrderedSet((
     "var",
     "video",
     "wbr",
-))
+)
 DECLARATION_WORD: Final = re.compile(
     r"(?:break|const|continue|export|import|let|return|throw|type|var)\b",
 )
@@ -182,12 +182,8 @@ HTML_ATTRIBUTE: Final = re.compile(
     """,
     IGNORECASE | DOTALL | VERBOSE,
 )
-HTML_NODES: Final = FrozenOrderedSet((
-    "start_tag",
-    "self_closing_tag",
-    "end_tag",
-))
-JS_EXPRESSION: Final = FrozenOrderedSet((
+HTML_NODES: Final = FrozenOrderedSet("start_tag", "self_closing_tag", "end_tag")
+JS_EXPRESSION: Final = FrozenOrderedSet(
     "assignment_expression",
     "augmented_assignment_expression",
     "call_expression",
@@ -195,7 +191,7 @@ JS_EXPRESSION: Final = FrozenOrderedSet((
     "new_expression",
     "subscript_expression",
     "update_expression",
-))
+)
 CSS_PROPERTY: Final = re.compile(
     r"""
     --[\w-]+ | (?:-(?:webkit|moz|ms|o)-)?
@@ -221,7 +217,7 @@ CSS_AT_RULE: Final = re.compile(
     """,
     VERBOSE,
 )
-SCRIPT_DECLARATIONS: Final = FrozenOrderedSet((
+SCRIPT_DECLARATIONS: Final = FrozenOrderedSet(
     "abstract_class_declaration",
     "class_declaration",
     "enum_declaration",
@@ -230,9 +226,9 @@ SCRIPT_DECLARATIONS: Final = FrozenOrderedSet((
     "generator_function_declaration",
     "interface_declaration",
     "internal_module",
-))
-SCRIPT_FUNCTIONS: Final = FrozenOrderedSet(("alert", "requestAnimationFrame"))
-SCRIPT_GLOBALS: Final = SCRIPT_FUNCTIONS | FrozenOrderedSet((
+)
+SCRIPT_FUNCTIONS: Final = FrozenOrderedSet("alert", "requestAnimationFrame")
+SCRIPT_GLOBALS: Final = SCRIPT_FUNCTIONS | FrozenOrderedSet(
     "console",
     "customElements",
     "document",
@@ -243,8 +239,8 @@ SCRIPT_GLOBALS: Final = SCRIPT_FUNCTIONS | FrozenOrderedSet((
     "performance",
     "sessionStorage",
     "window",
-))
-DOM_MEMBERS: Final = FrozenOrderedSet((
+)
+DOM_MEMBERS: Final = FrozenOrderedSet(
     "addEventListener",
     "appendChild",
     "classList",
@@ -257,7 +253,7 @@ DOM_MEMBERS: Final = FrozenOrderedSet((
     "removeEventListener",
     "setAttribute",
     "textContent",
-))
+)
 
 
 @final
@@ -292,7 +288,9 @@ def concatenated(left: expr, right: expr) -> str | bytes | None:
 
 
 def joined(separator: expr, parts: List | Tuple) -> str | bytes | None:
-    values = FrozenList((element, literal(element)) for element in parts.elts)
+    values = FrozenList.of(
+        (element, literal(element)) for element in parts.elts
+    )
     if any(isinstance(element, Starred) for element, _ in values):
         return None
     match literal(separator):
@@ -380,7 +378,7 @@ def inline_attribute(source: str) -> bool:
 
 def html_doctype(node: Node) -> bool:
     words = written(node).lower().rstrip(">").split(maxsplit=2)
-    return node.type == "doctype" and FrozenList(words[1:2]) == ("html",)
+    return node.type == "doctype" and FrozenList.of(words[1:2]) == ("html",)
 
 
 def markup(source: str) -> bool:
@@ -598,7 +596,7 @@ def has_jsx(program: Node, *, source: str) -> bool:
     return any(jsx_element(node) for node in descendants(program))
 
 
-PYTHON_ANNOTATIONS: Final = FrozenOrderedSet((
+PYTHON_ANNOTATIONS: Final = FrozenOrderedSet(
     "bool",
     "bytes",
     "complex",
@@ -612,7 +610,7 @@ PYTHON_ANNOTATIONS: Final = FrozenOrderedSet((
     "str",
     "tuple",
     "None",
-))
+)
 
 
 def css_declaration(node: Node) -> bool:

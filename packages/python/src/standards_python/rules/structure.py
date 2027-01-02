@@ -58,7 +58,7 @@ from standards_python.rules.source import (
 
 type Function = FunctionDef | AsyncFunctionDef
 
-RECEIVERS: Final = FrozenOrderedSet(("self", "cls"))
+RECEIVERS: Final = FrozenOrderedSet("self", "cls")
 
 
 TRIVIAL_WRAPPER: Final = Rule(
@@ -146,7 +146,7 @@ def imports_bound(
     *,
     origin: Source,
 ) -> Iterator[tuple[str, str]]:
-    last = FrozenOrderedDict(bindings(body, origin=origin))
+    last = FrozenOrderedDict.of_pairs(bindings(body, origin=origin))
     return ((name, bound) for name, bound in last.items() if bound is not None)
 
 
@@ -177,12 +177,16 @@ def definitions(
 def parsed(path: PurePosixPath, *, text: str) -> Module:
     tree = parse(text, filename=path.as_posix())
     origin = source(path)
-    imports = FrozenOrderedDict(imports_bound(tree.body, origin=origin))
+    imports = FrozenOrderedDict.of_pairs(
+        imports_bound(tree.body, origin=origin)
+    )
     name = str(origin.module)
     return Module(
         name=name,
         imports=imports,
-        definitions=FrozenList(definitions(tree.body, prefix=name, owner=None)),
+        definitions=FrozenList.of(
+            definitions(tree.body, prefix=name, owner=None)
+        ),
     )
 
 
@@ -198,7 +202,7 @@ def candidates(name: str, *, module: Module) -> Iterator[str]:
 
 
 def returned(function: Function) -> expr | None:
-    statements = FrozenList(
+    statements = FrozenList.of(
         statement
         for statement in function.body
         if not (
@@ -216,7 +220,7 @@ def forwarded(
     *,
     function: Function,
 ) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         parameter.arg
         for parameter in parameters(function.args)
         if not (definition.owner and parameter.arg in RECEIVERS)
@@ -250,7 +254,7 @@ def kept(definition: Definition, *, function: Function) -> bool:
 
 
 def passes_exactly(call: Call, *, names: OrderedSequence[str]) -> bool:
-    arguments = FrozenList(
+    arguments = FrozenList.of(
         argument.id for argument in call.args if isinstance(argument, Name)
     )
     return (
@@ -298,7 +302,7 @@ def scored(nodes: Iterable[AST], *, nesting: int) -> int:
 
 
 def clause(body: Iterable[stmt], *, nesting: int) -> int:
-    found = FrozenList(body)
+    found = FrozenList.of(body)
     return 1 + nesting + scored(found, nesting=nesting + 1) if found else 0
 
 
@@ -331,7 +335,7 @@ def flow_break(node: AST, *, nesting: int) -> int | None:
             heads = (test, *body)
             tail = clause(orelse, nesting=nesting + 1)
         case ExceptHandler() | IfExp():
-            heads = FrozenList(iter_child_nodes(node))
+            heads = FrozenList.of(iter_child_nodes(node))
             tail = 0
         case _:
             return None
@@ -399,7 +403,7 @@ def function_findings(
         case _:
             pass
     name = definition.name.removeprefix(f"{module.name}.")
-    qualifier = ItemName(segments=FrozenList(name.split(".")))
+    qualifier = ItemName(segments=FrozenList.of(name.split(".")))
     found = filter(
         None,
         (
@@ -434,16 +438,16 @@ def run(
     *,
     exceptions: Exceptions,
 ) -> Outcome:
-    modules = FrozenOrderedDict(
+    modules = FrozenOrderedDict.of_pairs(
         (path, parsed(path, text=text)) for path, text in sources.items()
     )
-    symbols = FrozenOrderedSet(
+    symbols = FrozenOrderedSet.of(
         definition.name
         for module in modules.values()
         for definition in module.definitions
     )
-    found = FrozenOrderedDict(
-        (path, FrozenList(findings(module, symbols=symbols)))
+    found = FrozenOrderedDict.of_pairs(
+        (path, FrozenList.of(findings(module, symbols=symbols)))
         for path, module in modules.items()
     )
     return completed("structure", found=found, exceptions=exceptions)

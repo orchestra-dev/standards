@@ -33,7 +33,7 @@ def unmatched(
     *,
     found: Iterable[Finding],
 ) -> Iterator[str]:
-    covered = FrozenList(
+    covered = FrozenList.of(
         finding
         for finding in found
         if entry.covers(finding.rule, path=finding.path, item=finding.item)
@@ -73,8 +73,8 @@ def stale_exceptions(
     unchecked: Iterable[PurePosixPath] = (),
     rule: str | None = None,
 ) -> Iterator[Issue]:
-    findings = FrozenList(found)
-    skipped = FrozenList(unchecked)
+    findings = FrozenList.of(found)
+    skipped = FrozenList.of(unchecked)
     return (
         Issue(
             location=f"{EXCEPTIONS} ({written(entry)})",
@@ -118,16 +118,16 @@ def reported(
     stale: Iterable[Issue] = (),
     passing: str = "All checks passed",
 ) -> Outcome:
-    findings = FrozenList(found)
-    issues = FrozenList(stale)
+    findings = FrozenList.of(found)
+    issues = FrozenList.of(stale)
     outcome = summarized(
-        FrozenList((*map(shown, findings), *map(issue_line, issues))),
+        FrozenList(*map(shown, findings), *map(issue_line, issues)),
         passing=passing,
     )
     return amend(
         outcome,
         to(
             Outcome,
-            findings=FrozenList((*findings, *map(stale_finding, issues))),
+            findings=FrozenList(*findings, *map(stale_finding, issues)),
         ),
     )

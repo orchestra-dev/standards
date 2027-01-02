@@ -38,7 +38,7 @@ symlinked: Final = blocking.step(catching=OSError)(Path.symlink_to)
 
 def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
     paths = scan()
-    return FrozenList(sorted(paths))
+    return FrozenList.of(sorted(paths))
 
 
 def sorted_paths(
@@ -74,7 +74,7 @@ async def read_sources(
             return Err(Malformed(message=str(error)))
         case read:
             return Ok(
-                FrozenOrderedDict(
+                FrozenOrderedDict.of_pairs(
                     (path, text)
                     for path, text in read.value
                     if text is not None

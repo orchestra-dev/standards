@@ -23,13 +23,13 @@ def logged_text(path: Path) -> str:
 
 
 def ast_grep_cli(context: Context) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "uvx",
         "-q",
         "--from",
         f"ast-grep-cli=={context.pins.AST_GREP}",
         "ast-grep",
-    ))
+    )
 
 
 @do
@@ -39,7 +39,7 @@ def piped(
     argv: Iterable[str],
     text: str,
 ) -> Steps[str, Malformed]:
-    arguments = FrozenList(argv)
+    arguments = FrozenList.of(argv)
     finished = yield from context.tools.run(
         Invocation(
             argv=arguments,

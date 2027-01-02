@@ -61,7 +61,7 @@ def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
         run=tested,
         units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
         checkers=FrozenList(),
-        shipped=FrozenList((str(profile),)),
+        shipped=FrozenList(str(profile)),
     )
     ran = run_fake(work, fake=(tests,))
     assert ran.run.status == "error"
@@ -79,7 +79,7 @@ def test_unaudited_runs_keep_executing_every_test(work: Path) -> None:
     failing = Spy[str]()
     tests = case_check(given, failing=failing)
     both = ("tests/test_a.py::test_f", "tests/test_b.py::test_g")
-    assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
+    assert FrozenList.of(run_fake(work, fake=(tests,)).statuses()) == (
         ("test", "tests/test_a.py::test_f", "passed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
@@ -90,7 +90,7 @@ def test_unaudited_runs_keep_executing_every_test(work: Path) -> None:
     failing.record("tests/test_a.py::test_f")
     assert run_fake(work, fake=(tests,)).status == 1
     stored = run_fake(work, fake=(tests,))
-    assert FrozenList(stored.statuses()) == (
+    assert FrozenList.of(stored.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
@@ -112,10 +112,10 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
 
     @defer
     def tested(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
-        given.record(FrozenList(selected))
+        given.record(FrozenList.of(selected))
         return Verdict(
             status=Passed(),
-            unrun=FrozenOrderedDict(
+            unrun=FrozenOrderedDict.of_pairs(
                 (test, told) for test in selected if test in lost.seen()
             ),
         )
@@ -128,14 +128,14 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     )
     lost.record("tests/test_a.py::test_f")
     found = run_fake(work, fake=(tests,))
-    assert FrozenList(found.statuses()) == (
+    assert FrozenList.of(found.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
     (uncollected, _) = found.of("test")
     assert uncollected.reason == told
     assert not recorded(work)
-    assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
+    assert FrozenList.of(run_fake(work, fake=(tests,)).statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
@@ -151,7 +151,7 @@ class SourceChange(Enum):
 
 
 @pytest.mark.parametrize(
-    "change", FrozenList((SourceChange.UNCHANGED, SourceChange.EDITED))
+    "change", FrozenList(SourceChange.UNCHANGED, SourceChange.EDITED)
 )
 def test_a_recording_alone_cannot_certify_a_pytest_run(
     work: Path,
@@ -187,7 +187,7 @@ def test_a_recording_alone_cannot_certify_a_pytest_run(
         checkers=FrozenList(),
     )
     first = run_fake(work, fake=(tests,))
-    assert FrozenList(first.statuses()) == (
+    assert FrozenList.of(first.statuses()) == (
         ("test", "tests/test_a.py::test_f", "passed"),
     )
     assert (
@@ -196,7 +196,7 @@ def test_a_recording_alone_cannot_certify_a_pytest_run(
     )
     assert not recorded(work)
     repeated = run_fake(work, fake=(tests,))
-    assert FrozenList(repeated.statuses()) == FrozenList(first.statuses())
+    assert FrozenList.of(repeated.statuses()) == FrozenList.of(first.statuses())
     assert not recorded(work)
     assert (
         run_fake(work, fake=(tests,), selection=Selection(mode="verify")).status
@@ -220,7 +220,7 @@ def test_reported_durations_leave_unaudited_results_unrecorded(
     ) -> Verdict:
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict(
+            duration_by_scope=FrozenOrderedDict.of_pairs(
                 (item.scope, 7 if item.scope == "lib.py::f" else 2)
                 for item in definitions
             ),
@@ -235,14 +235,14 @@ def test_reported_durations_leave_unaudited_results_unrecorded(
         ),
     )
     first = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert FrozenList(first.statuses()) == (
+    assert FrozenList.of(first.statuses()) == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "passed"),
     )
     assert first.status == 0
     assert not recorded(work)
     second = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert FrozenList(second.statuses()) == (
+    assert FrozenList.of(second.statuses()) == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "passed"),
     )
@@ -263,7 +263,7 @@ def test_partial_timings_do_not_split_future_mutation_runs(
         *,
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
-        seen.record(FrozenList(each.scope for each in definitions))
+        seen.record(FrozenList.of(each.scope for each in definitions))
         return Verdict(
             status=Passed(),
             duration_by_scope=FrozenOrderedDict.of({ScopeName("lib.py::f"): 7})
@@ -280,7 +280,7 @@ def test_partial_timings_do_not_split_future_mutation_runs(
         ),
     )
     for _ in range(3):
-        assert FrozenList(
+        assert FrozenList.of(
             run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
         ) == (
             ("mutation", "lib.py::f", "passed"),
@@ -313,8 +313,8 @@ def test_a_covered_check_without_an_enforced_test_runner_executes_every_definiti
         *,
         definitions: OrderedSequence[Definition],
     ) -> Verdict:
-        given.record(FrozenList(each.scope for each in definitions))
-        found = FrozenList(
+        given.record(FrozenList.of(each.scope for each in definitions))
+        found = FrozenList.of(
             Finding(
                 rule="mutation",
                 message="survived",
@@ -338,13 +338,13 @@ def test_a_covered_check_without_an_enforced_test_runner_executes_every_definiti
         ),
     )
     failing.record("lib.py::f")
-    assert FrozenList(
+    assert FrozenList.of(
         run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
     ) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "passed"),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
     ) == (
         ("mutation", "lib.py::f", "failed"),

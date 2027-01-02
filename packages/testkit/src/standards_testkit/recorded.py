@@ -103,7 +103,7 @@ def recording_of[PinsUsed: Iterable[PinName]](
                         if name in texts
                         for pin in pins
                     }),
-                    outputs=FrozenOrderedDict(written),
+                    outputs=FrozenOrderedDict.of_pairs(written),
                 ),
             )
         case Err():
@@ -118,10 +118,10 @@ def overlaid(
     files: OrderedMapping[str, str],
     removed: OrderedCollection[str],
 ) -> OrderedMapping[str, str]:
-    merged = FrozenOrderedDict(baseline.items()) | FrozenOrderedDict(
-        files.items()
-    )
-    return FrozenOrderedDict(
+    merged = FrozenOrderedDict.of_pairs(
+        baseline.items()
+    ) | FrozenOrderedDict.of_pairs(files.items())
+    return FrozenOrderedDict.of_pairs(
         (path, text) for path, text in merged.items() if path not in removed
     )
 

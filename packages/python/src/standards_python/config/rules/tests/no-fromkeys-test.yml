@@ -7,18 +7,18 @@ valid:
 
 
     def unique(rows: Iterable[str]) -> OrderedSet[str]:
-        return FrozenOrderedSet(rows)
+        return FrozenOrderedSet.of(rows)
   - |
     def unique(rows: Sequence[str]) -> FrozenOrderedSet[str]:
-        return FrozenOrderedSet(rows)
+        return FrozenOrderedSet.of(rows)
   - |
     def counted(rows: Sequence[str]) -> FrozenOrderedDict[str, int]:
-        return FrozenOrderedDict((row, 1) for row in rows)
+        return FrozenOrderedDict.of_pairs((row, 1) for row in rows)
   - "keys = Header.fromkeys(rows)"
 invalid:
   - "keys = dict.fromkeys(rows)"
   - "codes = dict.fromkeys(killed, 1)"
   - |
     def unique(rows: Sequence[str]) -> FrozenList[str]:
-        return FrozenList(dict.fromkeys(rows))
+        return FrozenList.of(dict.fromkeys(rows))
   - "TABLE = {**dict.fromkeys(SCANS, 'scan')}"

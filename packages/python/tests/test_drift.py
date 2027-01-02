@@ -318,7 +318,7 @@ def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
 
 @pytest.mark.parametrize(
     ("project", "expected"),
-    FrozenList((
+    FrozenList(
         ("[tool.ruff]\nline-length = 100\n", ()),
         (
             '[tool.ruff]\nline-length = 100\n[tool.ruff.lint.per-file-ignores]\n"t/**" = ["S101"]\n',
@@ -330,7 +330,7 @@ def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
                 ),
             ),
         ),
-    )),
+    ),
 )
 def test_ruff_settings_either_side_leaves_out_are_empty(
     project: str,
@@ -362,7 +362,7 @@ def test_a_pyw_script_s_all_and_aliases_are_drift() -> None:
         "tools/run.pyw": "import os as os\n__all__ = ()\n",
     })
     found = drifted(snapshot(project, PYTHON_STANDARDS))
-    assert FrozenList(issue.location for issue in found) == (
+    assert FrozenList.of(issue.location for issue in found) == (
         "tools/run.pyw",
         "tools/run.pyw",
     )

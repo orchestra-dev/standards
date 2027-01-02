@@ -17,11 +17,9 @@ from standards_python.rules.drift import parsed
 from standards_python.rules.source import dotted
 
 RULE: Final = "stringly-typed-field"
-TYPED_DICTS: Final = FrozenOrderedSet((
-    "TypedDict",
-    "typing.TypedDict",
-    "typing_extensions.TypedDict",
-))
+TYPED_DICTS: Final = FrozenOrderedSet(
+    "TypedDict", "typing.TypedDict", "typing_extensions.TypedDict"
+)
 
 
 def typed_dicts(text: str) -> Iterator[ClassDef]:
@@ -34,7 +32,7 @@ def typed_dicts(text: str) -> Iterator[ClassDef]:
 
 
 def typed_dict_fields(text: str) -> OrderedSet[tuple[int, int]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (field.lineno, field.col_offset)
         for node in typed_dicts(text)
         for field in node.body
@@ -48,15 +46,15 @@ def reported(
     sources: OrderedMapping[PurePosixPath, str],
     shell: OrderedSet[PurePosixPath],
 ) -> OrderedSequence[Match]:
-    paths = FrozenOrderedSet(
+    paths = FrozenOrderedSet.of(
         match.path
         for match in matches
         if match.rule == RULE and match.path in shell
     )
-    fields = FrozenOrderedDict(
+    fields = FrozenOrderedDict.of_pairs(
         (path, typed_dict_fields(sources.get(path, ""))) for path in paths
     )
-    return FrozenList(
+    return FrozenList.of(
         match
         for match in matches
         if match.rule != RULE

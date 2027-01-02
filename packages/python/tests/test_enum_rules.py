@@ -22,7 +22,7 @@ from standards_python.rules.symbol_rules import run
 
 @pytest.mark.parametrize(
     ("statement", "matches"),
-    FrozenList((
+    FrozenList(
         ("row.type is choice.ready", 1),
         ("row.kind is not choice.ready", 1),
         ("row.kind == choice.ready == choice.other", 1),
@@ -39,7 +39,7 @@ from standards_python.rules.symbol_rules import run
         ("match choice:\n    case choice.ready: pass", 0),
         ("def check(choice):\n    return row.kind == choice.ready", 0),
         ("def check(options):\n    return row.kind in options", 0),
-    )),
+    ),
 )
 def test_dispatch_recognizes_actual_enum_members(
     tmp_path: Path,
@@ -55,10 +55,11 @@ def test_dispatch_recognizes_actual_enum_members(
     )
     text = (
         "import choices\n"
+        "from std.collections import FrozenOrderedSet\n"
         "from reexport import chosen as choice\n"
         "class ChoiceKind:\n"
         "    READY = 1\n"
-        "options = FrozenOrderedSet((choice.ready,))\n"
+        "options = FrozenOrderedSet(choice.ready)\n"
         "invalid = [ChoiceKind.READY]\n"
         f"{statement}\n"
     )
@@ -67,7 +68,7 @@ def test_dispatch_recognizes_actual_enum_members(
     tree = parse(text)
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
-    found = FrozenList(
+    found = FrozenList.of(
         finding.scope for finding in findings(tree, kinds=kinds, path=file)
     )
     assert found == (DISPATCH_ON_A_KIND_FIELD,) * matches
@@ -75,7 +76,7 @@ def test_dispatch_recognizes_actual_enum_members(
 
 @pytest.mark.parametrize(
     ("header", "fields", "selection"),
-    FrozenList((
+    FrozenList(
         (
             "@record\nclass Row:",
             "stage: choice\n    note: str",
@@ -111,7 +112,7 @@ def test_dispatch_recognizes_actual_enum_members(
             "stage: choice\n    note: str | None",
             "row.stage is choice.ready",
         ),
-    )),
+    ),
 )
 def test_a_guard_still_needs_a_supported_record_choice_and_payload(
     tmp_path: Path,
@@ -135,11 +136,11 @@ def test_a_guard_still_needs_a_supported_record_choice_and_payload(
 
 @pytest.mark.parametrize(
     "rule",
-    FrozenList((
+    FrozenList(
         DISPATCH_ON_A_KIND_FIELD,
         ENUM_MEMBER_SET,
         RECORD_TAGGED_UNION_DISCRIMINATOR,
-    )),
+    ),
 )
 def test_the_enum_rule_ids_accept_exceptions(rule: str) -> None:
     assert supported_kind(PYTHON_RULES, rule=rule, defined=()) == "rules"
@@ -165,10 +166,8 @@ def test_the_enum_owns_the_script_classification(tmp_path: Path) -> None:
     source = (
         IMPORTS
         + """\
-SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
-    Language.TYPESCRIPT,
-    Language.JAVASCRIPT,
-))
+SCRIPT_LANGUAGES: Final = FrozenOrderedSet(Language.TYPESCRIPT,
+    Language.JAVASCRIPT)
 """
     )
     outcome = run(
@@ -192,9 +191,9 @@ SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
 
 @pytest.mark.parametrize(
     ("statement", "matches"),
-    FrozenList((
+    FrozenList(
         ("group = {L.TYPESCRIPT, Language.JAVASCRIPT}", 1),
-        ("group = Unique[L]([L.TYPESCRIPT, L.JAVASCRIPT])", 1),
+        ("group = Unique[L](L.TYPESCRIPT, L.JAVASCRIPT)", 1),
         ("group = frozen({L.TYPESCRIPT, L.JAVASCRIPT})", 1),
         ("group = set((L.TYPESCRIPT, L.JAVASCRIPT))", 1),
         ("group = {L.TYPESCRIPT, L.JAVASCRIPT, L.PYTHON}", 1),
@@ -206,15 +205,15 @@ SCRIPT_LANGUAGES: Final = FrozenOrderedSet((
         ("group = {L.TYPESCRIPT, L.JAVASCRIPT, *more}", 0),
         ("group = {Labels.LEFT, Labels.RIGHT}", 0),
         ("group = {L.TYPESCRIPT: L.JAVASCRIPT}", 0),
-        ("group = Unique(L)", 0),
-        ("group = Unique(item for item in L if allowed(item))", 0),
+        ("group = Unique.of(L)", 0),
+        ("group = Unique.of(item for item in L if allowed(item))", 0),
         ("group = L.TYPESCRIPT, L.JAVASCRIPT", 0),
         ("group = [L.TYPESCRIPT, L.JAVASCRIPT]", 0),
         ("group = consume((L.TYPESCRIPT, L.JAVASCRIPT))", 0),
         ("def f():\n    group = {L.TYPESCRIPT, L.JAVASCRIPT}", 0),
         ("class set: pass\ngroup = set((L.TYPESCRIPT, L.JAVASCRIPT))", 0),
         ("class Unique: pass\ngroup = Unique([L.TYPESCRIPT, L.JAVASCRIPT])", 0),
-    )),
+    ),
 )
 def test_only_explicit_sets_of_one_project_enum_are_reported(
     tmp_path: Path,
@@ -249,7 +248,7 @@ class Labels:
         index=partial(indexed, root=tmp_path),
     )
     assert (
-        FrozenList(item.rule for item in outcome.findings)
+        FrozenList.of(item.rule for item in outcome.findings)
         == ("enum-member-set",) * matches
     )
 
@@ -330,7 +329,7 @@ def discriminator_messages(tmp_path: Path, text: str) -> OrderedSequence[str]:
     _ = file.write_text(text)
     tree = parse(text)
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
-    return FrozenList(
+    return FrozenList.of(
         issue.message
         for issue in findings(tree, kinds=kinds, path=file)
         if issue.scope == RECORD_TAGGED_UNION_DISCRIMINATOR
@@ -339,7 +338,7 @@ def discriminator_messages(tmp_path: Path, text: str) -> OrderedSequence[str]:
 
 @pytest.mark.parametrize(
     "caller",
-    FrozenList((
+    FrozenList(
         "",
         "def schedule(plan: BuildContext): return submit(plan)",
         """\
@@ -347,10 +346,10 @@ def schedule():
     return (
         BuildContext(profile="test"),
         BuildContext(profile="test", rustflags=FrozenList()),
-        BuildContext(profile="test", rustflags=FrozenList(("-C",))),
+        BuildContext(profile="test", rustflags=FrozenList("-C")),
         BuildContext(profile="verify"),
         BuildContext(profile="verify", rustflags=FrozenList()),
-        BuildContext(profile="verify", rustflags=FrozenList(("-C",))),
+        BuildContext(profile="verify", rustflags=FrozenList("-C")),
     )
 """,
         """\
@@ -360,7 +359,7 @@ def schedule(plan: BuildContext):
         return inherit(output)
     return override(output, plan.rustflags)
 """,
-    )),
+    ),
 )
 def test_a_closed_setting_does_not_decide_an_independent_override(
     tmp_path: Path,
@@ -371,7 +370,7 @@ def test_a_closed_setting_does_not_decide_an_independent_override(
 
 @pytest.mark.parametrize(
     ("body", "choice", "field"),
-    FrozenList((
+    FrozenList(
         (
             "if row.stage is Phase.DONE and row.text is None: raise ValueError()",
             "stage",
@@ -392,7 +391,7 @@ def test_a_closed_setting_does_not_decide_an_independent_override(
             "stage",
             "extra",
         ),
-    )),
+    ),
 )
 def test_a_guard_relates_the_choice_to_a_field_on_that_record(
     tmp_path: Path,
@@ -410,7 +409,7 @@ def test_a_guard_relates_the_choice_to_a_field_on_that_record(
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         "if row.stage is Phase.DONE and other.text is None: raise ValueError()",
         "if row.stage is Foreign.DONE and row.text is None: raise ValueError()",
         "if row.channel == 'unknown' and row.text is None: raise ValueError()",
@@ -423,7 +422,7 @@ def test_a_guard_relates_the_choice_to_a_field_on_that_record(
         "if row.channel == 'remote':\n        if row.extra is None: return default()",
         "if row.channel == 'remote':\n        row = other\n        assert row.text is not None",
         "if row.channel == 'remote':\n        assert row.stage is not None",
-    )),
+    ),
 )
 def test_a_branch_alone_does_not_make_a_variant(
     tmp_path: Path,
@@ -451,11 +450,11 @@ def test_a_method_can_reject_an_impossible_pair(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "validation",
-    FrozenList((
+    FrozenList(
         "assert symbol.kind is not SymbolKind.CLASS or symbol.name_at is not None",
         "if SymbolKind.CLASS is symbol.kind and symbol.name_at is None: raise Invalid()",
         "match symbol.kind:\n        case SymbolKind.CLASS if symbol.name_at is None: raise Invalid()",
-    )),
+    ),
 )
 def test_a_symbol_kind_can_require_a_name_position(
     tmp_path: Path,

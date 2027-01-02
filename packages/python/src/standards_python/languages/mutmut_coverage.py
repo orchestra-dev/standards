@@ -62,7 +62,7 @@ def coverage_members(
             return None
         case data:
             return (
-                (name, FrozenList(tests))
+                (name, FrozenList.of(tests))
                 for name, tests in data.get("tests").items()
             )
 
@@ -81,10 +81,10 @@ def mutation_coverage(
     recorded = complete_recording(work)
     document = Coverage(
         version=VERSION,
-        tests=FrozenOrderedDict(
+        tests=FrozenOrderedDict.of_pairs(
             (
                 name,
-                FrozenList(
+                FrozenList.of(
                     recorded_priorities(work, name=name, recorded=recorded)
                 ),
             )
@@ -123,7 +123,7 @@ def recorded_manifest(
             return None
         case found:
             return RecordedManifest(
-                collected=FrozenList(found.collected), profile=found.profile
+                collected=FrozenList.of(found.collected), profile=found.profile
             )
 
 
@@ -136,7 +136,7 @@ def recorded_priorities(
     candidates = work.plan.coverage.get(name, ())
     if recorded is None:
         return iter(candidates)
-    ranking = FrozenOrderedDict(candidates)
+    ranking = FrozenOrderedDict.of_pairs(candidates)
     return (
         (test, priority)
         for test in recorded.tests.get(name, ())

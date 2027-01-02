@@ -35,9 +35,9 @@ def source(path: PurePosixPath) -> Source:
     package = file.name == "__init__"
     match parts := (file.parent if package else file).parts:
         case ("src", *inside):
-            module = FrozenList(inside)
+            module = FrozenList.of(inside)
         case _:
-            module = FrozenList(parts)
+            module = FrozenList.of(parts)
     name = ModuleName(parts=module)
     return PackageSource(module=name) if package else ModuleSource(module=name)
 
@@ -59,7 +59,7 @@ class ImportStatement:
     members: FrozenList[ModuleName]
 
     def _values(self) -> FrozenList[object]:
-        return FrozenList((self.statement, self.module, self.members))
+        return FrozenList(self.statement, self.module, self.members)
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -90,7 +90,7 @@ def statements(
                 )
             case ImportFrom():
                 module = resolve(node, origin=origin)
-                members = FrozenList(
+                members = FrozenList.of(
                     module.child(module_name(alias.name))
                     for alias in node.names
                 )

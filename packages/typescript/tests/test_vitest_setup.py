@@ -12,7 +12,7 @@ CONFIG: Final = PurePosixPath("vitest.config.ts")
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         web_fixture("test_vitest_setup/direct-path.ts"),
         web_fixture("test_vitest_setup/quoted-key.ts"),
         web_fixture("test_vitest_setup/define-config-callback.ts"),
@@ -22,17 +22,17 @@ CONFIG: Final = PurePosixPath("vitest.config.ts")
         web_fixture("test_vitest_setup/url-object.ts"),
         web_fixture("test_vitest_setup/mapped-parenthesized.ts"),
         web_fixture("test_vitest_setup/mapped-arrow.ts"),
-    )),
+    ),
 )
 def test_configured_paths_identify_the_setup_file(source: str) -> None:
-    assert declared(CONFIG, text=source) == FrozenOrderedSet((
-        PurePosixPath("tests/recording.ts"),
-    ))
+    assert declared(CONFIG, text=source) == FrozenOrderedSet(
+        PurePosixPath("tests/recording.ts")
+    )
 
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         web_fixture("test_vitest_setup/decoy.ts"),
         web_fixture("test_vitest_setup/misplaced.ts"),
         web_fixture("test_vitest_setup/environment.ts"),
@@ -47,7 +47,7 @@ def test_configured_paths_identify_the_setup_file(source: str) -> None:
         web_fixture("test_vitest_setup/dynamic-list.ts"),
         web_fixture("test_vitest_setup/async-map.ts"),
         web_fixture("test_vitest_setup/mutation-in-map.ts"),
-    )),
+    ),
 )
 def test_ambiguous_configuration_grants_no_setup_role(source: str) -> None:
     assert declared(CONFIG, text=source) == FrozenOrderedSet()

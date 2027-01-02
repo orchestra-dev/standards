@@ -22,7 +22,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 
 
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
-    class_members = FrozenOrderedSet(
+    class_members = FrozenOrderedSet.of(
         member
         for node in walk(tree)
         if isinstance(node, ClassDef)

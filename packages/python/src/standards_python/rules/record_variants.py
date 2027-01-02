@@ -48,11 +48,10 @@ GUIDE: Final = Guided(
     topic=Topic.TYPES,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({IDENTICAL_RECORD_BRANCHES: GUIDE})
-FINAL: Final = FrozenOrderedSet(("typing.final", "typing_extensions.final"))
-UNREACHABLE: Final = FrozenOrderedSet((
-    "typing.assert_never",
-    "typing_extensions.assert_never",
-))
+FINAL: Final = FrozenOrderedSet("typing.final", "typing_extensions.final")
+UNREACHABLE: Final = FrozenOrderedSet(
+    "typing.assert_never", "typing_extensions.assert_never"
+)
 
 type Choice = Match | If | IfExp
 
@@ -82,7 +81,7 @@ def unreachable(case: match_case, *, kinds: SymbolKinds) -> bool:
 
 
 def returned(body: Iterable[stmt]) -> Call | None:
-    match FrozenList(body):
+    match FrozenList.of(body):
         case [Return(value=Call() as call)]:
             return call
         case _:
@@ -172,11 +171,11 @@ def plain_record(
 ) -> bool:
     if node.bases or node.keywords or node.type_params or node.col_offset:
         return False
-    decorators = FrozenList(
+    decorators = FrozenList.of(
         qualified(kinds.resolve(decorator, module=owner.module))
         for decorator in node.decorator_list
     )
-    return FrozenList(name for name in decorators if name not in FINAL) == (
+    return FrozenList.of(name for name in decorators if name not in FINAL) == (
         "std.record.record",
     ) and all(isinstance(field, AnnAssign) for field in node.body)
 
@@ -196,7 +195,7 @@ def same_records(
     *,
     kinds: SymbolKinds,
 ) -> bool:
-    match FrozenList(records):
+    match FrozenList.of(records):
         case [first, second, *rest]:
             others = (second, *rest)
         case _:
@@ -228,7 +227,7 @@ def variants(
     kinds: SymbolKinds,
     files: OrderedSet[PurePath],
 ) -> FrozenOrderedSet[SymbolFact]:
-    calls = FrozenList(alternatives(node, kinds=kinds))
+    calls = FrozenList.of(alternatives(node, kinds=kinds))
     match calls:
         case [Call() as first, _, *_] if arguments(first):
             pass
@@ -239,13 +238,13 @@ def variants(
         for call in calls
         if call is not None and same_values(first, call)
     )
-    records = FrozenList(
+    records = FrozenList.of(
         fact
         for target in matching
         if (fact := kinds.resolve(target)) is not None and fact.file in files
     )
     return (
-        FrozenOrderedSet(records)
+        FrozenOrderedSet.of(records)
         if len(records) == len(calls)
         else FrozenOrderedSet()
     )

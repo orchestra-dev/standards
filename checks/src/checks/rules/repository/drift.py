@@ -23,13 +23,13 @@ class Snapshot:
     records: Records = field(default_factory=FrozenOrderedDict)
 
     def _values(self) -> FrozenList[object]:
-        return FrozenList((
+        return FrozenList(
             self.files,
             self.project,
             self.standards,
             self.resolved,
             self.records,
-        ))
+        )
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -87,7 +87,7 @@ def missing(
     standard: Iterable[str],
     project: Iterable[str],
 ) -> Iterator[Issue]:
-    found = FrozenOrderedSet(project)
+    found = FrozenOrderedSet.of(project)
     yield from (
         drift(
             path,
@@ -107,7 +107,7 @@ def extra(
     project: Iterable[str],
     standard: Iterable[str],
 ) -> Iterator[Issue]:
-    expected = FrozenOrderedSet(standard)
+    expected = FrozenOrderedSet.of(standard)
     yield from (
         drift(
             path,

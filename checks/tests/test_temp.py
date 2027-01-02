@@ -12,13 +12,13 @@ GONE: Final = 2**22 + 1
 
 @pytest.mark.parametrize(
     ("name", "owner"),
-    FrozenList((
+    FrozenList(
         ("checks-run-123-abc", 123),
         ("checks-run-123-", None),
         ("checks-run-x-abc", None),
         ("tmpabc", None),
         ("other-run-123-abc", None),
-    )),
+    ),
 )
 def test_a_root_s_name_tells_its_owner(name: str, owner: int | None) -> None:
     assert owner_of(name) == owner
@@ -35,7 +35,7 @@ def test_a_sweep_removes_only_the_day_old_roots_of_gone_runs(
     utime(tmp_path / stale, (old, old))
     swept(tmp_path)
     remaining = sorted(found.name for found in tmp_path.iterdir())
-    assert FrozenList(remaining) == FrozenList(sorted(kept))
+    assert FrozenList.of(remaining) == FrozenList.of(sorted(kept))
 
 
 def test_a_run_with_no_logs_leaves_nothing(tmp_path: Path) -> None:
@@ -51,7 +51,7 @@ def test_a_run_keeps_its_logs_and_removes_its_temp(tmp_path: Path) -> None:
     [kept] = tmp_path.iterdir()
     assert kept.name.startswith(f"checks-run-{getpid()}-")
     assert folder.name.startswith("a.")
-    assert FrozenList(kept.iterdir()) == (folder,)
+    assert FrozenList.of(kept.iterdir()) == (folder,)
 
 
 def interrupted(base: Path) -> None:

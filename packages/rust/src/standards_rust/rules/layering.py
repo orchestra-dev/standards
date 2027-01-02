@@ -65,7 +65,7 @@ def judged(
     issues: OrderedSequence[str],
 ) -> Outcome:
     if issues:
-        return Outcome(lines=FrozenList(issues), status=1)
+        return Outcome(lines=FrozenList.of(issues), status=1)
     return listing(libraries)
 
 
@@ -76,10 +76,12 @@ def run(
     metadata = yield from metadata_of(document)
     root = metadata.root
     packages = metadata.packages
-    libraries = FrozenList(package.name for package in core_packages(packages))
+    libraries = FrozenList.of(
+        package.name for package in core_packages(packages)
+    )
     coreless = () if libraries else coreless_issues(root, packages=packages)
     issues = layer_issues(root, packages=packages)
-    return judged(libraries, issues=FrozenList((*issues, *coreless)))
+    return judged(libraries, issues=FrozenList(*issues, *coreless))
 
 
 @final
@@ -96,7 +98,7 @@ def layered(document: Result[MetadataPayload, Malformed] | None) -> Layers:
         case Ok(outcome) if outcome.status:
             return Layers(problem="\n".join(outcome.lines) or UNLISTED)
         case Ok(outcome):
-            return Layers(libraries=FrozenList(outcome.lines))
+            return Layers(libraries=FrozenList.of(outcome.lines))
         case Err(refused):
             return Layers(problem=f"core-libraries: {refused.message}")
         case _:

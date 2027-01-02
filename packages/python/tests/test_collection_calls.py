@@ -23,32 +23,40 @@ FALLBACK: Final = "eager-next-default"
 
 @pytest.mark.parametrize(
     ("rule", "source", "locations"),
-    FrozenList((
+    FrozenList(
         (DISCARDED, "[print(x) for x in xs]", (4,)),
         (DISCARDED, "{print(x) for x in xs}", (4,)),
         (DISCARDED, "{x: print(x) for x in xs}", (4,)),
         (DISCARDED, "(print(x) for x in xs)", (4,)),
         (DISCARDED, "names = [str(x) for x in xs]", ()),
-        (DISCARDED, "FrozenList(f(x) for x in xs)", (4,)),
+        (DISCARDED, "FrozenList.of(f(x) for x in xs)", (4,)),
         (
             DISCARDED,
-            "_ = frozen.FrozenOrderedDict(\n    entry(x) for x in xs\n)",
+            "_ = frozen.FrozenOrderedDict.of_pairs(\n    entry(x) for x in xs\n)",
             (4,),
         ),
-        (DISCARDED, "_ = Unique[object](work(x) for x in xs)", (4,)),
-        (DISCARDED, "_: FrozenList[int] = FrozenList(f(x) for x in xs)", (4,)),
-        (DISCARDED, "saved = FrozenList(f(x) for x in xs)", ()),
-        (DISCARDED, "def build(xs): return FrozenList(f(x) for x in xs)", ()),
-        (DISCARDED, "use(FrozenList(f(x) for x in xs))", ()),
-        (DISCARDED, "_ = FrozenList(xs)", ()),
-        (DISCARDED, "_ = FrozenList(x for x in xs)", ()),
+        (DISCARDED, "_ = Unique[object].of(work(x) for x in xs)", (4,)),
+        (
+            DISCARDED,
+            "_: FrozenList[int] = FrozenList.of(f(x) for x in xs)",
+            (4,),
+        ),
+        (DISCARDED, "saved = FrozenList.of(f(x) for x in xs)", ()),
+        (
+            DISCARDED,
+            "def build(xs): return FrozenList.of(f(x) for x in xs)",
+            (),
+        ),
+        (DISCARDED, "use(FrozenList.of(f(x) for x in xs))", ()),
+        (DISCARDED, "_ = FrozenList.of(xs)", ()),
+        (DISCARDED, "_ = FrozenList.of(x for x in xs)", ()),
         (DISCARDED, "_ = (f(x) for x in xs)", ()),
-        (DISCARDED, "def f(FrozenList): FrozenList(g(x) for x in xs)", ()),
+        (DISCARDED, "def f(FrozenList): FrozenList.of(g(x) for x in xs)", ()),
         (DISCARDED, "factory.FrozenList(f(x) for x in xs)", ()),
         (DISCARDED, "for x in xs: f(x)", ()),
         (FALLBACK, "advance(first, next(second, None))", (4,)),
-        (FALLBACK, "next(first, FrozenList(x for x in xs))", (4,)),
-        (FALLBACK, "next(first, Result(items=Unique(x for x in xs)))", (4,)),
+        (FALLBACK, "next(first, FrozenList.of(x for x in xs))", (4,)),
+        (FALLBACK, "next(first, Result(items=Unique.of(x for x in xs)))", (4,)),
         (FALLBACK, "next(first, sum(x for x in xs))", (4,)),
         (FALLBACK, "next(first, sum((x for x in xs), 1))", (4,)),
         (FALLBACK, "next(first, max((x for x in xs), key))", ()),
@@ -79,11 +87,11 @@ FALLBACK: Final = "eager-next-default"
         (FALLBACK, "def f(next): return next(first, next(second, None))", ()),
         (
             FALLBACK,
-            "def f(FrozenList): return next(first, FrozenList(x for x in xs))",
+            "def f(FrozenList): return next(first, FrozenList.of(x for x in xs))",
             (),
         ),
         (FALLBACK, "def f(advance): return next(first, advance(second))", ()),
-    )),
+    ),
 )
 def test_resolved_collection_calls(
     tmp_path: Path,
@@ -100,7 +108,7 @@ def test_resolved_collection_calls(
         index=partial(indexed, root=tmp_path),
     )
     assert (
-        FrozenList(
+        FrozenList.of(
             finding.line for finding in outcome.findings if finding.rule == rule
         )
         == locations
@@ -113,9 +121,9 @@ def test_one_named_exception_waives_both_discarded_comprehension_forms(
     source = PREFIX + (
         "def waived(xs):\n"
         "    [print(x) for x in xs]\n"
-        "    _ = FrozenList(print(x) for x in xs)\n"
+        "    _ = FrozenList.of(print(x) for x in xs)\n"
         "def checked(xs):\n"
-        "    FrozenList(print(x) for x in xs)\n"
+        "    FrozenList.of(print(x) for x in xs)\n"
     )
     exceptions = load(
         f"""[[exception]]
@@ -131,7 +139,7 @@ reason = "The fixture intentionally demonstrates both forms."
         exceptions=exceptions,
         index=partial(indexed, root=tmp_path),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.rule, finding.line) for finding in outcome.findings
     ) == ((DISCARDED, 8),)
 
@@ -168,7 +176,7 @@ def duplicate_uses(
         exceptions=load(exceptions),
         index=partial(indexed, root=folder),
     )
-    return FrozenList(
+    return FrozenList.of(
         finding
         for finding in outcome.findings
         if finding.rule in {LIMIT, "nested-calls"}
@@ -177,7 +185,7 @@ def duplicate_uses(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "bad = next(iter(ids ^ repeated()), None)",
         "bad = first(values(ids ^ group.duplicated()))",
         "bad = (ids ^ repeated())[0]",
@@ -191,7 +199,7 @@ def duplicate_uses(
         "flag = 1 if ids ^ repeated() else 0",
         "if (None, None) ^ repeated(): refuse()",
         "if (key(row) for row in rows) ^ repeated(): refuse()",
-    )),
+    ),
 )
 def test_first_duplicate_uses_the_bound_in_the_resolved_api(
     tmp_path: Path,
@@ -206,7 +214,7 @@ def test_first_duplicate_uses_the_bound_in_the_resolved_api(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "if ids ^ repeated(at_most=None): go()",
         "if ids ^ repeated(at_most=2): go()",
         "if ids ^ repeated(*args): go()",
@@ -222,7 +230,7 @@ def test_first_duplicate_uses_the_bound_in_the_resolved_api(
         "bad = (ids ^ repeated())[1:]",
         "for name in ids ^ repeated(): report(name)",
         "match ids ^ repeated():\n    case [one]: only(one)",
-    )),
+    ),
 )
 def test_duplicate_limits_preserve_all_results_and_unresolved_calls(
     tmp_path: Path,
@@ -269,4 +277,7 @@ def test_a_longer_chain_keeps_its_own_pipeline_guidance(tmp_path: Path) -> None:
     found = duplicate_uses(
         tmp_path, source="show(next(iter(ids ^ repeated()), None))"
     )
-    assert FrozenList(issue.rule for issue in found) == ("nested-calls", LIMIT)
+    assert FrozenList.of(issue.rule for issue in found) == (
+        "nested-calls",
+        LIMIT,
+    )

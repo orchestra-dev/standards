@@ -49,12 +49,14 @@ from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 from standards_rust.rules.sources import RUST_CODE
 
 NO_HASHES: Final = FrozenOrderedDict[PurePosixPath, str]()
-BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
+BOOLEAN_SYNTAX: Final = FrozenOrderedSet("bool-position")
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
 SPAN_PROOF: Final = FrozenOrderedDict.of({
     "bool-bound": "predicate-use",
     "bool-literal": "api-boolean",
-}) | FrozenOrderedDict((rule, proof) for proof, rule in SOURCE_PROOFS.items())
+}) | FrozenOrderedDict.of_pairs(
+    (rule, proof) for proof, rule in SOURCE_PROOFS.items()
+)
 EXACT_PROOF: Final = FrozenOrderedDict.of({
     "field-position": "external-position",
     "name-words": "product-name",
@@ -95,11 +97,11 @@ def duplicates(
 ) -> bool:
     match diagnostic.rule:
         case "serde-bool-codec":
-            rules = FrozenOrderedSet((BOOL_CODEC,))
+            rules = FrozenOrderedSet(BOOL_CODEC)
         case "bool-storage":
             rules = BOOLEAN_SYNTAX
         case "discarded-result-error":
-            rules = FrozenOrderedSet((PARSE_FALLBACK,))
+            rules = FrozenOrderedSet(PARSE_FALLBACK)
         case _:
             return False
     return any(
@@ -157,7 +159,7 @@ def kept_syntax(
     ):
         return False
     if proof := EXACT_PROOF.get(match.rule):
-        at_point = FrozenOrderedSet(
+        at_point = FrozenOrderedSet.of(
             row.rule
             for row in diagnostics
             if row.site.path == path
@@ -207,8 +209,8 @@ def adjusted(
     def source(row: Diagnostic) -> PurePosixPath:
         return row.site.path
 
-    syntax = FrozenList((*matches, *codecs))
-    private_fields = FrozenOrderedSet(
+    syntax = FrozenList(*matches, *codecs)
+    private_fields = FrozenOrderedSet.of(
         (row.path, point(row))
         for row in syntax
         if row.rule == "pub-field-private-struct"
@@ -218,26 +220,26 @@ def adjusted(
     )
     by_source = diagnostics ^ grouped(by=source)
     no_diagnostics = FrozenList[Diagnostic]()
-    allowed = FrozenOrderedSet(
+    allowed = FrozenOrderedSet.of(
         (site.path, (site.line, site.byte_column))
         for report in reports
         for site in report.allowed_macros
     )
-    known = allowed | FrozenOrderedSet(
+    known = allowed | FrozenOrderedSet.of(
         (row.site.path, (row.site.line, row.site.byte_column))
         for row in diagnostics
         if row.rule == MACRO
     )
-    compiled = FrozenOrderedSet(
+    compiled = FrozenOrderedSet.of(
         path for report in reports for path in report.files
     )
-    policy = FrozenList(
+    policy = FrozenList.of(
         row
         for row in diagnostics
         if row.rule in RULES
         and not duplicates(row, matches=syntax, project=project)
     )
-    return FrozenList((
+    return FrozenList(
         *(
             row
             for row in syntax
@@ -265,7 +267,7 @@ def adjusted(
                 not in private_fields
             )
         ),
-    ))
+    )
 
 
 def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
@@ -345,7 +347,7 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         to(
             Units,
             grain=resolved_inputs.workspace(context),
-            config=FrozenList((*CRATES.config, *check.units.config)),
+            config=FrozenList(*CRATES.config, *check.units.config),
             configs=CRATES.configs | check.units.configs,
         ),
     )
@@ -354,14 +356,14 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         to(
             Check,
             run=Whole(run=partial(enforced, scans=scans)),
-            checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
+            checkers=FrozenList(*check.checkers, *checkers_of(enforced)),
             units=units,
             options=CheckOptions(toolchain=Toolchain.PINNED),
             shipped=check.shipped
             + resolved.source_paths()
-            + FrozenList((
+            + FrozenList(
                 str(Path(__file__).absolute()),
                 str(Path(resolved_inputs.__file__).absolute()),
-            )),
+            ),
         ),
     )

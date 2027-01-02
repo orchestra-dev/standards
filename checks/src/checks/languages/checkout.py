@@ -30,7 +30,7 @@ def parts_of(
     text = yield from readable(folder, path=CHECKS_TOML)
     loaded = load(
         decode_parts(text) if text is not None else None,
-        languages=FrozenList(context.languages),
+        languages=FrozenList.of(context.languages),
     )
     return (part.path for part in loaded.entries)
 
@@ -48,7 +48,7 @@ scope_read: Final = blocking.step(scoped)
 
 
 def owned(scope: Scope, *, entries: Iterable[Entry]) -> OrderedSequence[Entry]:
-    return FrozenList(entry for entry in entries if scope.owns(entry.path))
+    return FrozenList.of(entry for entry in entries if scope.owns(entry.path))
 
 
 def unworked(failure: GitFailure) -> Verdict:
@@ -90,4 +90,6 @@ def written_in(
 
 
 def tracked_paths(context: Context) -> OrderedSequence[PurePosixPath]:
-    return FrozenList(entry.path for entry in project_entries(context.snapshot))
+    return FrozenList.of(
+        entry.path for entry in project_entries(context.snapshot)
+    )

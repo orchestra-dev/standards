@@ -150,7 +150,7 @@ def references(
 def namespaces(
     modules: Iterable[str],
 ) -> OrderedSet[str]:
-    return FrozenOrderedSet(module_name(name).top() for name in modules)
+    return FrozenOrderedSet.of(module_name(name).top() for name in modules)
 
 
 def findings(references: Iterable[Reference]) -> Iterator[str]:

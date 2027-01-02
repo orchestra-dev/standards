@@ -84,7 +84,7 @@ def inventory_request(arguments: OrderedSequence[str]) -> Request:
     options = parser.parse(arguments)
     if options.jobs is not None and options.jobs < 1:
         parser.program.error("--jobs must be positive")
-    selected = FrozenOrderedSet(options.check)
+    selected = FrozenOrderedSet.of(options.check)
     if extra := selected - RULES:
         choices = ", ".join(sorted(RULES))
         parser.program.error(
@@ -147,9 +147,9 @@ def run_inventory(arguments: OrderedSequence[str]) -> int:
 def main() -> int:
     match sys.argv:
         case [_, "inventory", *arguments]:
-            return run_inventory(FrozenList(arguments))
+            return run_inventory(FrozenList.of(arguments))
         case [_, "modules", *arguments]:
-            return module_report(FrozenList(arguments))
+            return module_report(FrozenList.of(arguments))
         case [_, "--help"]:
             _ = sys.stdout.write(USAGE)
             return 0

@@ -32,7 +32,7 @@ lazy from standards_python.rules.pyproject import Pyproject
 SHELL_IO: Final = RuleId("shell-layer-io")
 SHARED_STORES: Final = RuleId("shared-stores")
 MIN_STORES: Final = 2
-PROCESS: Final = FrozenOrderedSet((
+PROCESS: Final = FrozenOrderedSet(
     "builtins.print",
     "builtins.input",
     "os.environ",
@@ -43,20 +43,17 @@ PROCESS: Final = FrozenOrderedSet((
     "sys.stdin",
     "sys.stdout",
     "sys.stderr",
-))
-PROGRAMS: Final = FrozenOrderedSet(("shutil.which", "sys.executable"))
-PROCESS_READS: Final = PROCESS - FrozenOrderedSet((
-    "builtins.print",
-    "builtins.input",
-    "os.getenv",
-    "os.getenvb",
-))
-PATH_CONTEXT: Final = FrozenOrderedSet((
+)
+PROGRAMS: Final = FrozenOrderedSet("shutil.which", "sys.executable")
+PROCESS_READS: Final = PROCESS - FrozenOrderedSet(
+    "builtins.print", "builtins.input", "os.getenv", "os.getenvb"
+)
+PATH_CONTEXT: Final = FrozenOrderedSet(
     "pathlib.Path.absolute",
     "pathlib.Path.cwd",
     "pathlib.Path.expanduser",
     "pathlib.Path.home",
-))
+)
 EXTERNAL_IO: Final = APIS | PROGRAMS | PROCESS | PATH_CONTEXT
 GUIDANCE: Final = Guided(
     note="keep process inputs in the interface and move other I/O to a store",
@@ -132,7 +129,7 @@ def io_findings(
         interface = inside(str(module), f"{shell}.interfaces")
         if not interface and not inside(str(module), f"{shell}.application"):
             continue
-        yield from FrozenOrderedSet(
+        yield from FrozenOrderedSet.of(
             Finding(
                 rule=SHELL_IO,
                 message=found.message,
@@ -167,7 +164,7 @@ def destinations(
     *,
     modules: OrderedSet[ModuleName],
 ) -> Iterator[ModuleName]:
-    if members := FrozenList(
+    if members := FrozenList.of(
         member for member in statement.members if member in modules
     ):
         yield from members
@@ -180,7 +177,9 @@ def store_imports(
     *,
     infrastructure: str,
 ) -> Iterator[tuple[str, ModuleName]]:
-    modules = FrozenOrderedSet(imports.source(path).module for path in sources)
+    modules = FrozenOrderedSet.of(
+        imports.source(path).module for path in sources
+    )
     for path, tree in sources.items():
         origin = imports.source(path)
         if name := store(str(origin.module), infrastructure=infrastructure):
@@ -206,7 +205,7 @@ def shared_findings(
     infrastructure: str,
 ) -> Iterator[Finding]:
     shared = f"{infrastructure}.shared"
-    dependencies = FrozenOrderedSet(
+    dependencies = FrozenOrderedSet.of(
         store_imports(sources, infrastructure=infrastructure)
     )
     for path, tree in sources.items():
@@ -215,7 +214,7 @@ def shared_findings(
             str(module) == shared and not tree.body
         ):
             continue
-        stores = FrozenOrderedSet(
+        stores = FrozenOrderedSet.of(
             name for name, target in dependencies if target == module
         )
         if len(stores) >= MIN_STORES:
@@ -242,7 +241,7 @@ def container_findings(
             case _:
                 return None
 
-    trees = FrozenOrderedDict(
+    trees = FrozenOrderedDict.of_pairs(
         (path, tree)
         for path, text in sources.items()
         if (tree := shell_module(path, text=text)) is not None

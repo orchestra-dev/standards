@@ -69,7 +69,7 @@ from standards_python.rules.type_applications import type_application
 
 type Bindings = OrderedMapping[str, str]
 
-REGEX_RESULTS: Final = FrozenOrderedDict[str, str]((
+REGEX_RESULTS: Final = FrozenOrderedDict[str, str](
     ("re.compile", "pattern"),
     ("re.finditer", "matches"),
     ("pattern.finditer", "matches"),
@@ -78,19 +78,17 @@ REGEX_RESULTS: Final = FrozenOrderedDict[str, str]((
         for owner in ("re", "pattern")
         for method in ("fullmatch", "match", "search")
     ),
-))
+)
 THREAD_POOL: Final = "instance:concurrent.futures.ThreadPoolExecutor"
-THREAD_EXECUTORS: Final = FrozenOrderedSet((
+THREAD_EXECUTORS: Final = FrozenOrderedSet(
     "concurrent.futures.ThreadPoolExecutor",
     "concurrent.futures.thread.ThreadPoolExecutor",
-))
+)
 PATH_TYPE: Final = "pathlib.Path"
-PATH_TYPES: Final = FrozenOrderedSet((
-    PATH_TYPE,
-    "pathlib.PosixPath",
-    "pathlib.WindowsPath",
-))
-PATH_RESULTS: Final = FrozenOrderedSet((
+PATH_TYPES: Final = FrozenOrderedSet(
+    PATH_TYPE, "pathlib.PosixPath", "pathlib.WindowsPath"
+)
+PATH_RESULTS: Final = FrozenOrderedSet(
     "absolute",
     "cwd",
     "expanduser",
@@ -105,22 +103,18 @@ PATH_RESULTS: Final = FrozenOrderedSet((
     "with_segments",
     "with_stem",
     "with_suffix",
-))
+)
 CAPABILITY: Final = "instance:std.capabilities.Capability"
 CAPABILITY_TYPE: Final = "std.capabilities.Capability"
 RETRY: Final = "std.capabilities.retry"
-SELECTORS: Final = FrozenOrderedSet((
-    CAPABILITY,
-    RETRY,
-    "std.files.locked",
-    "std.files.published",
-))
-CAPABILITY_FACTORIES: Final = FrozenOrderedSet((
-    CAPABILITY_TYPE,
-    "std.capabilities.capability",
-))
-MATCH_TYPES: Final = FrozenOrderedSet(("re.Match", "typing.Match"))
-PATTERN_TYPES: Final = FrozenOrderedSet(("re.Pattern", "typing.Pattern"))
+SELECTORS: Final = FrozenOrderedSet(
+    CAPABILITY, RETRY, "std.files.locked", "std.files.published"
+)
+CAPABILITY_FACTORIES: Final = FrozenOrderedSet(
+    CAPABILITY_TYPE, "std.capabilities.capability"
+)
+MATCH_TYPES: Final = FrozenOrderedSet("re.Match", "typing.Match")
+PATTERN_TYPES: Final = FrozenOrderedSet("re.Pattern", "typing.Pattern")
 COMPREHENSIONS: Final = (ListComp, SetComp, DictComp, GeneratorExp)
 FUNCTIONS: Final = (FunctionDef, AsyncFunctionDef, Lambda)
 LEXICAL_SCOPES: Final = (ClassDef, *FUNCTIONS, *COMPREHENSIONS)
@@ -407,7 +401,7 @@ def parameter_bindings(
 
 def bound(scope: tuple[Scope, Scope], child: AST) -> tuple[Scope, Scope]:
     declared, visible = scope
-    binding = FrozenOrderedDict(
+    binding = FrozenOrderedDict.of_pairs(
         (name, value if declared.get(name, value) == value else "")
         for name, value in assignments(child, bindings=visible)
     )
@@ -420,13 +414,12 @@ def scoped_bindings(
     outer: Bindings,
     annotations: Bindings | None = None,
 ) -> Bindings:
-    nodes = FrozenList(lexical_nodes(node))
-    declared = FrozenOrderedDict((
-        *chain.from_iterable(map(declarations, nodes)),
-        *type_parameters(node),
-    ))
+    nodes = FrozenList.of(lexical_nodes(node))
+    declared = FrozenOrderedDict(
+        *chain.from_iterable(map(declarations, nodes)), *type_parameters(node)
+    )
     visible = FrozenOrderedDict.of(outer) | declared
-    parameters = FrozenOrderedDict(
+    parameters = FrozenOrderedDict.of_pairs(
         parameter_bindings(
             node, visible=annotations if annotations is not None else visible
         )
@@ -484,7 +477,7 @@ def subscriptions(
     return runtime_nodes(
         tree,
         bindings=FrozenOrderedDict(),
-        annotations=FrozenOrderedSet(
+        annotations=FrozenOrderedSet.of(
             node for annotation in annotations for node in walk(annotation)
         ),
         kinds=kinds,

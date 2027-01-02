@@ -92,7 +92,7 @@ def closed_pull(number: int, *, repository: str) -> ClosedPull | None:
 
 def closed() -> OrderedSequence[tuple[int, ClosedPull]]:
     repository = workflow_value("GITHUB_REPOSITORY")
-    return FrozenList(
+    return FrozenList.of(
         (number, pull)
         for number in scopes()
         if (pull := closed_pull(number, repository=repository)) is not None
@@ -202,7 +202,7 @@ def merged_pulls(
                 librarian("retire", str(number))
             case _:
                 pass
-    return FrozenList(
+    return FrozenList.of(
         (number, pull) for number, pull in pulls if isinstance(pull, MergedPull)
     )
 

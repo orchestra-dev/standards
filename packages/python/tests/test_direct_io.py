@@ -64,7 +64,7 @@ def test_a_closing_connection_provider_can_be_entered_synchronously() -> None:
     finally:
         connection.close()""",
     )
-    assert not FrozenList(
+    assert not FrozenList.of(
         issue
         for issue in checked(explicit).findings
         if issue.rule in {"acquire-in-with", "direct-io"}
@@ -73,10 +73,10 @@ def test_a_closing_connection_provider_can_be_entered_synchronously() -> None:
 
 @pytest.mark.parametrize(
     "transaction",
-    FrozenList((
+    FrozenList(
         "as connection, connection:\n        yield connection",
         "as connection:\n        with connection:\n            yield connection",
-    )),
+    ),
 )
 def test_a_transaction_inside_a_closing_provider_is_safe(
     transaction: str,
@@ -89,7 +89,7 @@ def test_a_transaction_inside_a_closing_provider_is_safe(
 
 @pytest.mark.parametrize(
     "manager",
-    FrozenList((
+    FrozenList(
         DATABASE.replace("@manager", "@other"),
         DATABASE.replace(
             "as connection:", "as connection, other as connection:"
@@ -107,7 +107,7 @@ def test_a_transaction_inside_a_closing_provider_is_safe(
         ),
         DATABASE.replace("@manager\n", ""),
         DATABASE.replace("yield connection", "yield open_db(path)"),
-    )),
+    ),
 )
 def test_only_a_yielded_owned_synchronous_connection_is_a_provider(
     manager: str,
@@ -118,12 +118,11 @@ def test_only_a_yielded_owned_synchronous_connection_is_a_provider(
 
 @pytest.mark.parametrize(
     "statement",
-    FrozenList((
-        "return open_db(path)",
-        "with open_db(path) as db:\n        yield db",
-    )),
+    FrozenList(
+        "return open_db(path)", "with open_db(path) as db:\n        yield db"
+    ),
 )
-@pytest.mark.parametrize("prefix", FrozenList(("", "async ")))
+@pytest.mark.parametrize("prefix", FrozenList("", "async "))
 def test_a_transaction_cannot_close_a_connection(
     statement: str,
     prefix: str,
@@ -133,10 +132,9 @@ def test_a_transaction_cannot_close_a_connection(
     {statement}
 """
     found = checked(source).findings
-    assert FrozenOrderedSet(item.rule for item in found) == FrozenOrderedSet((
-        "direct-io",
-        "acquire-in-with",
-    ))
+    assert FrozenOrderedSet.of(item.rule for item in found) == FrozenOrderedSet(
+        "direct-io", "acquire-in-with"
+    )
     [ownership] = (item for item in found if item.rule == "acquire-in-with")
     assert "closing" in ownership.message
     assert "key.managed(acquire, release)(argument)(work)" in ownership.message
@@ -156,7 +154,7 @@ def test_a_provider_cannot_hide_an_unrelated_open_or_a_second_connection() -> (
         "yield connection",
         "other = open_db(path)\n        open(path)\n        yield connection",
     )
-    assert FrozenList(
+    assert FrozenList.of(
         item.line
         for item in checked(source).findings
         if item.rule == "direct-io"
@@ -169,9 +167,9 @@ def test_a_provider_cannot_hide_an_unrelated_open_or_a_second_connection() -> (
 
 @pytest.mark.parametrize(
     ("body", "lines"),
-    FrozenList((
-        ("    db = connect(path)\n", FrozenList((5,))),
-        ("    with connect(path) as db:\n        yield db\n", FrozenList((5,))),
+    FrozenList(
+        ("    db = connect(path)\n", FrozenList(5)),
+        ("    with connect(path) as db:\n        yield db\n", FrozenList(5)),
         (
             "    with closing(connect(path)) as db:\n        yield db\n",
             FrozenList(),
@@ -182,9 +180,9 @@ def test_a_provider_cannot_hide_an_unrelated_open_or_a_second_connection() -> (
         ),
         (
             "    db = connect(path)\n    try:\n        yield something\n    finally:\n        db.close()\n",
-            FrozenList((5,)),
+            FrozenList(5),
         ),
-    )),
+    ),
 )
 def test_a_database_connection_needs_a_closing_scope(
     body: str,
@@ -198,7 +196,7 @@ def test_a_database_connection_needs_a_closing_scope(
     )
     text = declaration + body
     assert (
-        FrozenList(
+        FrozenList.of(
             finding.line
             for finding in checked(text).findings
             if finding.rule == "acquire-in-with"
@@ -216,19 +214,19 @@ def test_a_process_is_owned_only_by_its_with_item() -> None:
         "async def shadowed(spawn, argv):\n"
         "    spawn(argv)\n"
     )
-    assert FrozenList(finding.line for finding in unowned(text)) == (4,)
+    assert FrozenList.of(finding.line for finding in unowned(text)) == (4,)
 
 
 @pytest.mark.parametrize(
     ("step", "fix"),
-    FrozenList((
+    FrozenList(
         ("make()", "temp_directory"),
         ("launch(path, argv, env)", "waitpid"),
         ("os.posix_spawnp(path, argv, env)", "waitpid"),
         ("lock(fd, ex | locks.LOCK_NB)", "LOCK_UN"),
         ("lock(fd, locks.LOCK_SH)", "LOCK_UN"),
         ("Worker(target=job).start()", "std"),
-    )),
+    ),
 )
 def test_unnamed_resources_need_an_api_specific_cleanup(
     step: str,
@@ -262,7 +260,7 @@ PUBLIC_RESOURCES: Final = (
 
 @pytest.mark.parametrize(
     ("acquire", "name", "release"),
-    FrozenList((
+    FrozenList(
         ("folder = make()", "folder", "remove(folder)"),
         ("pid = spawn(path, argv, env)", "pid", "wait(pid, 0)"),
         (
@@ -270,7 +268,7 @@ PUBLIC_RESOURCES: Final = (
             "fd",
             "locks.flock(fd, locks.LOCK_UN)",
         ),
-    )),
+    ),
 )
 def test_the_manager_releases_the_resource_it_yields(
     acquire: str,
@@ -353,8 +351,8 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
         "    async def current(self, clock):\n"
         "        return clock()\n"
     )
-    scope = RuleScope(shell=FrozenOrderedSet((SOURCE,)))
-    assert FrozenList(
+    scope = RuleScope(shell=FrozenOrderedSet(SOURCE))
+    assert FrozenList.of(
         (finding.rule, finding.line)
         for finding in checked(text, scope=scope).findings
         if finding.rule == "effects-are-collaborators"
@@ -363,7 +361,7 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
 
 @pytest.mark.parametrize(
     ("imports", "operation", "api", "alternative"),
-    FrozenList((
+    FrozenList(
         ("", "open(path)", "builtins.open", "@effect"),
         ("", "print(path)", "builtins.print", "@effect"),
         ("import io\n", "io.open(path)", "io.open", "@effect"),
@@ -388,7 +386,7 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
         ("import os\n", "os.unlink(path)", "os.unlink", "@effect"),
         ("import shutil\n", "shutil.copy(a, b)", "shutil.copy", "@effect"),
         ("import socket\n", "socket.socket()", "socket.socket", "@effect"),
-    )),
+    ),
 )
 def test_a_direct_call_requires_an_async_body(
     imports: str,
@@ -433,7 +431,7 @@ def test_only_the_async_body_permits_io() -> None:
         "        print('async again')\n"
     )
     outcome = checked(text)
-    assert FrozenList(
+    assert FrozenList.of(
         finding.line
         for finding in outcome.findings
         if finding.rule == "direct-io"
@@ -521,7 +519,7 @@ def test_path_bindings_follow_constructors_and_comprehension_scopes() -> None:
         "    transient.read_bytes()\n"
     )
     outcome = checked(text)
-    assert FrozenList(finding.line for finding in outcome.findings) == (4, 6)
+    assert FrozenList.of(finding.line for finding in outcome.findings) == (4, 6)
 
 
 def test_path_bindings_follow_joins_aliases_and_path_members() -> None:
@@ -536,7 +534,9 @@ def test_path_bindings_follow_joins_aliases_and_path_members() -> None:
         "    (root / name / 'child').is_file()\n"
         "    root.joinpath(name).with_suffix('.py').unlink()\n"
     )
-    assert FrozenList(finding.line for finding in checked(text).findings) == (
+    assert FrozenList.of(
+        finding.line for finding in checked(text).findings
+    ) == (
         4,
         6,
         7,
@@ -577,7 +577,7 @@ def test_a_named_exception_does_not_cover_a_second_module() -> None:
 
 @pytest.mark.parametrize(
     ("imports", "header", "operation"),
-    FrozenList((
+    FrozenList(
         (
             "from std.runtime import run as execute\nfrom std.effect import do as steps",
             "@steps\ndef process():",
@@ -603,7 +603,7 @@ def test_a_named_exception_does_not_cover_a_second_module() -> None:
             "@effect\nasync def process():",
             "run(work)",
         ),
-    )),
+    ),
 )
 def test_an_effect_body_cannot_start_its_own_runtime(
     imports: str,
@@ -658,14 +658,14 @@ def test_effect_steps_still_need_an_async_body_for_direct_io() -> None:
     exceptions = entry(SOURCE.as_posix(), rule="nested-effect-run") + (
         'names = ["app.shell.example.steps"]\n'
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.rule, finding.line)
         for finding in checked(text, exceptions=exceptions).findings
     ) == (("direct-io", 5), ("nested-effect-run", 9))
     assert not checked(text, path=PurePosixPath("tests/test_data.py")).findings
 
 
-@pytest.mark.parametrize("api", FrozenList(("posix_spawn", "posix_spawnp")))
+@pytest.mark.parametrize("api", FrozenList("posix_spawn", "posix_spawnp"))
 def test_process_guidance_distinguishes_launch_from_supervision(
     api: str,
 ) -> None:
@@ -743,7 +743,7 @@ def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
 
 @pytest.mark.parametrize(
     ("header", "operation"),
-    FrozenList((
+    FrozenList(
         ("@fx.effect\nasync def handle():", "await enter(work)"),
         (
             "@fx.catching(OSError)\nasync def handle():",
@@ -760,7 +760,7 @@ def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
             "@fx.effect\nasync def handle():",
             "await (enter(core_limit=2) < work)",
         ),
-    )),
+    ),
 )
 def test_std_work_already_has_a_runtime(header: str, operation: str) -> None:
     text = (
@@ -813,7 +813,7 @@ async def active():
 
 @pytest.mark.parametrize(
     ("header", "worker"),
-    FrozenList((
+    FrozenList(
         (
             "def serve():\n    with Pool(max_workers=1) as worker:\n",
             "        worker",
@@ -821,7 +821,7 @@ async def active():
         ("def serve(worker: Pool):\n", "    worker"),
         ("def serve():\n    worker = Pool()\n", "    worker"),
         ("def serve():\n", "    Pool()"),
-    )),
+    ),
 )
 def test_waiting_for_a_thread_to_run_std_restarts_the_runtime(
     header: str,
@@ -882,7 +882,7 @@ def test_the_runtime_implementation_still_needs_resource_ownership() -> None:
 
 @pytest.mark.parametrize(
     ("imports", "operation", "api"),
-    FrozenList((
+    FrozenList(
         (
             "from subprocess import run as launch",
             "launch(argv)",
@@ -905,7 +905,7 @@ def test_the_runtime_implementation_still_needs_resource_ownership() -> None:
             "launch(command)",
             "asyncio.subprocess.create_subprocess_shell",
         ),
-    )),
+    ),
 )
 def test_commands_need_std_in_both_sync_and_async_functions(
     imports: str,
@@ -921,7 +921,7 @@ def test_commands_need_std_in_both_sync_and_async_functions(
         f"async def third(): return {operation}\n"
     )
     found = checked(text, path=SOURCE.with_suffix(".pyw")).findings
-    assert FrozenList(f.line for f in found) == (3, 4, 6)
+    assert FrozenList.of(f.line for f in found) == (3, 4, 6)
     for finding in found:
         assert finding.rule == "direct-io"
         assert api in finding.message
@@ -931,7 +931,7 @@ def test_commands_need_std_in_both_sync_and_async_functions(
         assert "@effect" not in finding.message
         assert "outside an async body" not in finding.message
     runtime = checked(text, scope=RuleScope(role="runtime")).findings
-    assert FrozenList(f.line for f in runtime) == (3, 4, 6)
+    assert FrozenList.of(f.line for f in runtime) == (3, 4, 6)
 
 
 def test_command_guidance_respects_aliases_scheduling_and_named_waivers() -> (
@@ -966,21 +966,24 @@ def test_a_managed_popen_still_bypasses_std() -> None:
         "        start(argv)\n"
     )
     found = checked(text).findings
-    assert FrozenList(f.line for f in found if f.rule == "direct-io") == (3, 4)
-    assert FrozenList(f.line for f in found if f.rule == "acquire-in-with") == (
+    assert FrozenList.of(f.line for f in found if f.rule == "direct-io") == (
+        3,
         4,
     )
+    assert FrozenList.of(
+        f.line for f in found if f.rule == "acquire-in-with"
+    ) == (4,)
     assert all("std.command" in f.message for f in found)
 
 
 @pytest.mark.parametrize(
     "operation",
-    FrozenList((
+    FrozenList(
         "rt.run_async(work)",
         "rt.run_async(found=work)",
         "enter(work, core_limit=1)",
         "enter(work=task)",
-    )),
+    ),
 )
 def test_async_hosts_use_the_terminal_in_a_pipeline(operation: str) -> None:
     source = (
@@ -1017,12 +1020,12 @@ async def second():
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "path.stat()",
         "path.lstat()",
         "path.stat().st_size",
         "path.stat(follow_symlinks=False)",
-    )),
+    ),
 )
 def test_direct_metadata_reads_keep_link_and_failure_policy(
     expression: str,
@@ -1037,7 +1040,7 @@ def test_direct_metadata_reads_keep_link_and_failure_policy(
 
 @pytest.mark.parametrize(
     ("acquisition", "cleanup"),
-    FrozenList((
+    FrozenList(
         ("make()", "shutil.rmtree"),
         ("lock(fd, flags)", "LOCK_UN"),
         ("launch(path, argv, env)", "waitpid"),
@@ -1045,7 +1048,7 @@ def test_direct_metadata_reads_keep_link_and_failure_policy(
         ("start(argv)", "reap"),
         ("open(path)", "with"),
         ("connect(path)", "closing"),
-    )),
+    ),
 )
 def test_runtime_ownership_names_the_cleanup_it_must_implement(
     acquisition: str,
@@ -1101,12 +1104,12 @@ def lines(source: Path):
 
 @pytest.mark.parametrize(
     "use",
-    FrozenList((
+    FrozenList(
         "file = acquire(opened, catching=OSError)",
         "file = acquire(manager=opened, catching=OSError)",
         "file = acquire(catching=OSError, manager=opened)",
         "return acquire(opened, catching=OSError)",
-    )),
+    ),
 )
 def test_a_file_factory_owned_exclusively_by_entered(
     use: str,
@@ -1117,14 +1120,14 @@ def test_a_file_factory_owned_exclusively_by_entered(
         else ENTERED
     )
     text = body.replace("file = acquire(opened, catching=OSError)", use)
-    assert not FrozenList(unowned(text))
+    assert not FrozenList.of(unowned(text))
     [read] = checked(text).findings
     assert read.rule == "direct-io"
 
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    FrozenList((
+    FrozenList(
         ("acquire(opened,", "acquire(opened(),"),
         ("acquire(opened,", "register(opened,"),
         ("source: Path", "source: Path, acquire"),
@@ -1140,7 +1143,7 @@ def test_a_file_factory_owned_exclusively_by_entered(
         ("catching=OSError", "catching=borrow(opened)"),
         ("catching=OSError", "**options"),
         ("opened, catching=OSError", "other, catching=opened"),
-    )),
+    ),
 )
 def test_entered_does_not_cover_an_escaped_or_unresolved_factory(
     before: str,
@@ -1160,7 +1163,7 @@ def test_entered_checks_the_returned_context_manager() -> None:
     [finding] = unowned(transaction)
     assert finding.path == SOURCE
     closed = transaction.replace("connect(source)", "closing(connect(source))")
-    assert not FrozenList(unowned(closed))
+    assert not FrozenList.of(unowned(closed))
 
 
 def test_entered_owns_only_its_returned_resource() -> None:
@@ -1172,16 +1175,16 @@ def test_entered_owns_only_its_returned_resource() -> None:
 
 
 @pytest.mark.parametrize(
-    "path", FrozenList((SOURCE, PurePosixPath("tests/test_inputs.py")))
+    "path", FrozenList(SOURCE, PurePosixPath("tests/test_inputs.py"))
 )
 @pytest.mark.parametrize(
     "statement",
-    FrozenList((
+    FrozenList(
         "import os, pydantic as pd",
         "from pydantic.v1 import Field as option",
         "from pydantic_core import core_schema",
         "import pydantic_core.core_schema",
-    )),
+    ),
 )
 def test_validation_implementations_are_reached_through_std(
     path: PurePosixPath,
@@ -1206,14 +1209,14 @@ def read(raw: object):
 
 @pytest.mark.parametrize(
     "expression",
-    FrozenList((
+    FrozenList(
         "execute(work)",
         "rt.run(found=work)",
         "rt.run(data >> process, core_limit=1)",
         "execute < work",
         "rt.run(core_limit=1) < work",
         "rt.run_async < work",
-    )),
+    ),
 )
 def test_the_final_step_passes_work_to_the_runner(expression: str) -> None:
     text = f"from std.runtime import run as execute\nfrom std import runtime as rt\nresult = {expression}\n"

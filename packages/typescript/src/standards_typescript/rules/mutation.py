@@ -38,10 +38,10 @@ def globbed(path: PurePosixPath, *, globs: Iterable[str]) -> bool:
 def mutated_by(path: PurePosixPath, *, globs: OrderedSequence[str]) -> bool:
     return globbed(
         path,
-        globs=FrozenList(glob for glob in globs if not glob.startswith("!")),
+        globs=FrozenList.of(glob for glob in globs if not glob.startswith("!")),
     ) and not globbed(
         path,
-        globs=FrozenList(glob[1:] for glob in globs if glob.startswith("!")),
+        globs=FrozenList.of(glob[1:] for glob in globs if glob.startswith("!")),
     )
 
 
@@ -140,7 +140,7 @@ def function_mutants(
     root: PurePath,
     definitions: OrderedSequence[Definition],
 ) -> OrderedSequence[FunctionMutants]:
-    placed = FrozenList(
+    placed = FrozenList.of(
         found
         for name, file in files.items()
         for found in placed_in(
@@ -149,7 +149,7 @@ def function_mutants(
             definitions=definitions,
         )
     )
-    return FrozenList(
+    return FrozenList.of(
         FunctionMutants(
             definition=definition,
             measurement="complete"
@@ -160,13 +160,13 @@ def function_mutants(
             )
             else "incomplete",
             tally=stryker_tally(
-                FrozenList(
+                FrozenList.of(
                     each.mutant.status
                     for each in placed
                     if each.held == definition
                 ),
             ),
-            survivors=FrozenList(
+            survivors=FrozenList.of(
                 placed_survivor(
                     survivor(definition.path, mutant=each.mutant, fate=fate),
                     definition=definition,
@@ -183,18 +183,18 @@ def function_mutants(
 def untested(
     definitions: Iterable[Definition],
 ) -> OrderedSequence[FunctionMutants]:
-    return FrozenList(
+    return FrozenList.of(
         FunctionMutants(
             definition=definition,
             tally=Tally(uncovered=1),
-            survivors=FrozenList((
+            survivors=FrozenList(
                 values.Finding(
                     rule="stryker/NoCoverage",
                     message="no test imports it",
                     path=definition.path,
                     line=definition.first,
-                ),
-            )),
+                )
+            ),
         )
         for definition in definitions
     )
@@ -206,12 +206,12 @@ def scored(
     status: int,
 ) -> Outcome:
     return Outcome(
-        survivors=FrozenOrderedDict(
+        survivors=FrozenOrderedDict.of_pairs(
             (each.definition.scope, each.tally.survived)
             for each in mutants
             if each.measurement == "complete"
         ),
-        lines=FrozenList((
+        lines=FrozenList(
             *(
                 f"{each.definition.scope}: {each.tally.text()}"
                 for each in mutants
@@ -221,6 +221,6 @@ def scored(
                 for each in mutants
                 for found in each.survivors
             ),
-        )),
+        ),
         status=status,
     )

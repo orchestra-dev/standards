@@ -9,7 +9,7 @@ from std.result import Err, Ok, Result
 
 ANY_DEPTH: Final = "**"
 SEPARATOR: Final = "/"
-RELATIVE: Final = FrozenOrderedSet(("", ".", ".."))
+RELATIVE: Final = FrozenOrderedSet("", ".", "..")
 
 
 @final
@@ -98,9 +98,9 @@ def parse_glob(text: str) -> Glob | InvalidGlob:
 
 def declared_glob(text: str) -> Glob:
     return Glob(
-        parts=FrozenList(glob_part(part) for part in text.split(SEPARATOR))
+        parts=FrozenList.of(glob_part(part) for part in text.split(SEPARATOR))
     )
 
 
 def declared_globs(patterns: Iterable[str]) -> FrozenList[Glob]:
-    return FrozenList(map(declared_glob, patterns))
+    return FrozenList.of(map(declared_glob, patterns))

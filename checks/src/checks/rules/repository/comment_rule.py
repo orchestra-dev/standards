@@ -30,7 +30,7 @@ def run_start(pair: tuple[int, Comment]) -> int:
 
 def blocks(found: Iterable[Comment]) -> Iterator[FrozenList[Comment]]:
     for _, run in groupby(enumerate(found), run_start):
-        yield FrozenList(comment for _, comment in run)
+        yield FrozenList.of(comment for _, comment in run)
 
 
 def opens_file(
@@ -66,15 +66,15 @@ def licence(
     *,
     found: OrderedSequence[Comment],
 ) -> FrozenList[Comment]:
-    lines = FrozenList(text.splitlines())
+    lines = FrozenList.of(text.splitlines())
     if not found:
         return FrozenList()
     first = next(blocks(found))
     if not opens_file(lines, block=first):
         return FrozenList()
-    numbered = FrozenOrderedDict(enumerate(lines, 1))
+    numbered = FrozenOrderedDict.of_pairs(enumerate(lines, 1))
     standalone = partial(whole_line, numbered=numbered)
-    header = FrozenList(takewhile(standalone, first))
+    header = FrozenList.of(takewhile(standalone, first))
     named = any(LICENCE.search(comment.text) for comment in header)
     return header if named else FrozenList()
 
@@ -92,10 +92,9 @@ def file_issues(
     kept: Iterable[Comment],
     failures: OrderedMapping[Comment, str],
 ) -> Iterator[Issue]:
-    allowed = FrozenOrderedSet((
-        *licence(source.text, found=source.comments),
-        *kept,
-    ))
+    allowed = FrozenOrderedSet(
+        *licence(source.text, found=source.comments), *kept
+    )
     yield from (
         Issue(location=f"{file}:{comment.line}", message=message, rule=COMMENT)
         for comment, message in failures.items()

@@ -17,4 +17,4 @@ class RustPath:
 
 
 def rust_path(text: str) -> RustPath:
-    return RustPath(segments=FrozenList(text.split(SEPARATOR)))
+    return RustPath(segments=FrozenList.of(text.split(SEPARATOR)))

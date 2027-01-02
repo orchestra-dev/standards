@@ -84,7 +84,7 @@ def test_production_reports_the_unused_exports_of_entry_files() -> None:
 def test_the_project_s_config_stays_with_the_test_files_after_its_own() -> None:
     config = FrozenOrderedDict.of({
         "$schema": "s",
-        "ignoreFiles": FrozenList(("scripts/**",)),
+        "ignoreFiles": FrozenList("scripts/**"),
     })
     assert production(
         FrozenOrderedDict.of({"knip.jsonc": dumps(config, default=dict)}),
@@ -102,7 +102,7 @@ def test_the_project_s_config_stays_with_the_test_files_after_its_own() -> None:
 def test_an_unused_exception_s_path_is_ignored_in_production() -> None:
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(
-            FrozenOrderedDict.of({"ignore": FrozenList(("dist/**",))}),
+            FrozenOrderedDict.of({"ignore": FrozenList("dist/**")}),
             default=dict,
         ),
         "exceptions.toml": entry("src/generated/**", rule="unused")
@@ -124,17 +124,17 @@ def test_production_enters_each_workspace_only_through_its_declared_files() -> (
     None
 ):
     config = FrozenOrderedDict.of({
-        "entry": FrozenList(("bin.ts!",)),
+        "entry": FrozenList("bin.ts!"),
         "workspaces": FrozenOrderedDict.of({
             ".": FrozenOrderedDict.of({"entry": "tool.ts!"}),
             "packages/core": FrozenOrderedDict.of({
-                "entry": FrozenList(("src/cli.ts!",)),
+                "entry": FrozenList("src/cli.ts!"),
             }),
             "tools/*": EMPTY_MAPPING,
         }),
     })
     manifest = FrozenOrderedDict.of({
-        "workspaces": FrozenList(("./packages/*", "apps/*", "!apps/old")),
+        "workspaces": FrozenList("./packages/*", "apps/*", "!apps/old"),
     })
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(config, default=dict),
@@ -153,7 +153,7 @@ def test_production_enters_each_workspace_only_through_its_declared_files() -> (
 def test_production_reads_the_workspaces_of_a_manifest_s_packages() -> None:
     manifest = FrozenOrderedDict.of({
         "workspaces": FrozenOrderedDict.of({
-            "packages": FrozenList(("packages/*",)),
+            "packages": FrozenList("packages/*"),
         }),
     })
     assert production(
@@ -169,7 +169,7 @@ def test_the_tests_run_ignores_the_exceptions_and_keeps_the_test_files() -> (
 ):
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(
-            FrozenOrderedDict.of({"entry": FrozenList(("src/cli.ts",))}),
+            FrozenOrderedDict.of({"entry": FrozenList("src/cli.ts")}),
             default=dict,
         ),
         "exceptions.toml": entry("test/fixtures/**", rule="unused"),
@@ -192,8 +192,8 @@ def ignoring(
 ) -> OrderedMapping[str, JsonValue]:
     return as_json(
         FrozenOrderedDict.of({
-            "ignoreBinaries": FrozenList(binaries),
-            "ignoreDependencies": FrozenList(dependencies),
+            "ignoreBinaries": FrozenList.of(binaries),
+            "ignoreDependencies": FrozenList.of(dependencies),
         }),
     )
 
@@ -201,7 +201,7 @@ def ignoring(
 def test_a_name_on_the_root_package_json_is_ignored_at_the_root() -> None:
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(
-            FrozenOrderedDict.of({"entry": FrozenList(("src/cli.ts!",))}),
+            FrozenOrderedDict.of({"entry": FrozenList("src/cli.ts!")}),
             default=dict,
         ),
         "exceptions.toml": listed(
@@ -230,7 +230,7 @@ def test_a_name_on_a_workspace_s_package_json_keeps_its_entries() -> None:
         FrozenOrderedDict.of({
             "workspaces": FrozenOrderedDict.of({
                 "packages/*": FrozenOrderedDict.of({
-                    "entry": FrozenList(("src/main.ts!",)),
+                    "entry": FrozenList("src/main.ts!"),
                 }),
             }),
         }),
@@ -238,7 +238,7 @@ def test_a_name_on_a_workspace_s_package_json_keeps_its_entries() -> None:
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(config, default=dict),
         "package.json": dumps(
-            FrozenOrderedDict.of({"workspaces": FrozenList(("packages/*",))}),
+            FrozenOrderedDict.of({"workspaces": FrozenList("packages/*")}),
             default=dict,
         ),
         "exceptions.toml": listed(
@@ -253,7 +253,7 @@ def test_a_name_on_a_workspace_s_package_json_keeps_its_entries() -> None:
     })
     ignored = as_json(
         FrozenOrderedDict.of({
-            "entry": FrozenList(("src/main.ts!",)),
+            "entry": FrozenList("src/main.ts!"),
             **ignoring(("wasm-pack", "cargo"), ("wasm-pack",)),
         }),
     )
@@ -397,14 +397,14 @@ def test_a_project_without_a_knip_config_has_an_empty_knip_json() -> None:
 def test_the_refusals_name_each_pattern_that_hides_files() -> None:
     config: OrderedMapping[str, JsonValue] = FrozenOrderedDict.of({
         "$schema": "s",
-        "entry": FrozenList(("./src/cli.ts!", "src/gone.ts!", 3, "src/*.ts!")),
+        "entry": FrozenList("./src/cli.ts!", "src/gone.ts!", 3, "src/*.ts!"),
         "ignore": "gen/**",
         "workspaces": FrozenOrderedDict.of({
             "web": FrozenOrderedDict.of({"entry": "!main.ts"}),
             "api": "x",
         }),
     })
-    assert knip.refusals(config, files=FrozenList(("src/cli.ts",))) == (
+    assert knip.refusals(config, files=FrozenList("src/cli.ts")) == (
         knip.Refusal(
             where="entry",
             pattern="src/gone.ts!",
@@ -443,10 +443,10 @@ def test_a_name_s_workspace_takes_the_entries_of_its_deepest_pattern() -> None:
         FrozenOrderedDict.of({
             "workspaces": FrozenOrderedDict.of({
                 "**/packages/*": FrozenOrderedDict.of({
-                    "entry": FrozenList(("deep.ts!",)),
+                    "entry": FrozenList("deep.ts!"),
                 }),
                 "packages/*": FrozenOrderedDict.of({
-                    "entry": FrozenList(("shallow.ts!",)),
+                    "entry": FrozenList("shallow.ts!"),
                 }),
             }),
         }),
@@ -475,7 +475,7 @@ def test_a_name_s_workspace_takes_the_entries_of_its_deepest_pattern() -> None:
 
 def test_a_manifest_s_workspaces_without_packages_list_no_workspace() -> None:
     manifest = FrozenOrderedDict.of({
-        "workspaces": FrozenOrderedDict.of({"nohoist": FrozenList(("**/a",))}),
+        "workspaces": FrozenOrderedDict.of({"nohoist": FrozenList("**/a")}),
     })
     assert production(
         FrozenOrderedDict.of({"package.json": dumps(manifest, default=dict)}),
@@ -486,10 +486,10 @@ def test_a_manifest_s_workspaces_without_packages_list_no_workspace() -> None:
 
 def test_the_fallback_stryker_config_is_set_where_knip_reads_it() -> None:
     path = PurePosixPath("node_modules/.cache/standards/stryker.config.json")
-    setup = knip.KnipSetup(mode="tests", fallbacks=FrozenList((path,)))
+    setup = knip.KnipSetup(mode="tests", fallbacks=FrozenList(path))
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(
-            FrozenOrderedDict.of({"entry": FrozenList(("a.ts!",))}),
+            FrozenOrderedDict.of({"entry": FrozenList("a.ts!")}),
             default=dict,
         ),
     })
@@ -509,7 +509,7 @@ def test_the_fallback_stryker_config_is_set_where_knip_reads_it() -> None:
 def test_an_audit_writes_the_config_without_the_exceptions() -> None:
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(
-            FrozenOrderedDict.of({"ignore": FrozenList(("dist/**",))}),
+            FrozenOrderedDict.of({"ignore": FrozenList("dist/**")}),
             default=dict,
         ),
         "exceptions.toml": entry("src/generated/**", rule="unused")
@@ -535,7 +535,9 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
 def test_a_name_knip_ignores_outside_the_exceptions_names_its_workspace() -> (
     None
 ):
-    hints = FrozenList(hint("pnpm", "apps/site", key) for key in knip.IGNORED)
+    hints = FrozenList.of(
+        hint("pnpm", "apps/site", key) for key in knip.IGNORED
+    )
     exceptions = excepted(FrozenOrderedDict())
     reported = Ok(hints)
     outcome = ok(knip.stale(reported, exceptions=exceptions))
@@ -557,12 +559,12 @@ def test_a_workspace_s_entries_are_read_under_its_folder() -> None:
         "ignoreFiles": 3,
         "workspaces": FrozenOrderedDict.of({
             "packages/web": FrozenOrderedDict.of({
-                "entry": FrozenList(("src/main.ts!", "src/gone.ts!")),
+                "entry": FrozenList("src/main.ts!", "src/gone.ts!"),
             }),
         }),
     })
     assert knip.refusals(
-        config, files=FrozenList(("packages/web/src/main.ts",))
+        config, files=FrozenList("packages/web/src/main.ts")
     ) == (
         knip.Refusal(
             where="ignoreFiles",

@@ -2,6 +2,7 @@ from ast import (
     AnnAssign,
     Assert,
     Assign,
+    Attribute,
     BinOp,
     BitXor,
     BoolOp,
@@ -86,14 +87,14 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     NESTED_FROZEN_CONVERSION: CONVERSION,
     LIMIT_DUPLICATES: LIMIT,
 })
-SEQUENCES_AND_SETS: Final = FrozenOrderedSet((
-    ("std.collections", "FrozenList"),
-    ("std.collections", "FrozenOrderedSet"),
-))
+SEQUENCES_AND_SETS: Final = FrozenOrderedSet(
+    ("std.collections", "FrozenList"), ("std.collections", "FrozenOrderedSet")
+)
 FROZEN: Final = SEQUENCES_AND_SETS | FrozenOrderedSet((
-    ("std.collections", "FrozenOrderedDict"),
+    "std.collections",
+    "FrozenOrderedDict",
 ))
-CONSUMERS: Final = FROZEN | FrozenOrderedSet((
+CONSUMERS: Final = FROZEN | FrozenOrderedSet(
     ("builtins", "all"),
     ("builtins", "any"),
     ("builtins", "dict"),
@@ -105,7 +106,7 @@ CONSUMERS: Final = FROZEN | FrozenOrderedSet((
     ("builtins", "sorted"),
     ("builtins", "sum"),
     ("builtins", "tuple"),
-))
+)
 NEXT: Final = ("builtins", "next")
 SUM: Final = ("builtins", "sum")
 
@@ -114,6 +115,25 @@ def called(call: Call, *, kinds: SymbolKinds) -> tuple[str, str] | None:
     factory = call.func.value if isinstance(call.func, Subscript) else call.func
     fact = kinds.resolve(factory)
     return (fact.module, fact.name) if fact is not None else None
+
+
+def read(call: Call, *, kinds: SymbolKinds) -> tuple[str, str] | None:
+    match call.func:
+        case Attribute(value=owner, attr="of" | "of_pairs"):
+            factory = owner.value if isinstance(owner, Subscript) else owner
+            fact = kinds.resolve(factory)
+            target = (fact.module, fact.name) if fact is not None else None
+            return target if target in FROZEN else None
+        case _:
+            return None
+
+
+def converted(call: Call, *, kinds: SymbolKinds) -> tuple[str, str] | None:
+    reader = read(call, kinds=kinds)
+    if reader is not None:
+        return reader
+    target = called(call, kinds=kinds)
+    return None if target in FROZEN else target
 
 
 def discarded(node: AST, *, kinds: SymbolKinds) -> expr | None:
@@ -131,7 +151,7 @@ def discarded(node: AST, *, kinds: SymbolKinds) -> expr | None:
         ):
             match value:
                 case Call(args=[GeneratorExp(elt=Call())], keywords=[]) if (
-                    called(value, kinds=kinds) in FROZEN
+                    read(value, kinds=kinds) is not None
                 ):
                     return value
                 case _:
@@ -157,7 +177,7 @@ def immediate_calls(node: AST) -> Iterator[Call]:
 
 
 def consumes(call: Call, *, kinds: SymbolKinds) -> bool:
-    target = called(call, kinds=kinds)
+    target = converted(call, kinds=kinds)
     match call.args:
         case [GeneratorExp(), *remaining]:
             return target == NEXT or (
@@ -190,8 +210,11 @@ def next_default(node: AST, *, kinds: SymbolKinds) -> Finding | None:
 def conversion(node: AST, *, kinds: SymbolKinds) -> Finding | None:
     match node:
         case Call(args=[Call() as inner], keywords=[]) if (
-            called(node, kinds=kinds) in SEQUENCES_AND_SETS
-            and (target := called(inner, kinds=kinds)) is not None
+            read(node, kinds=kinds) in SEQUENCES_AND_SETS
+            and (
+                target := read(inner, kinds=kinds) or called(inner, kinds=kinds)
+            )
+            is not None
             and target in SEQUENCES_AND_SETS
         ):
             _, name = target

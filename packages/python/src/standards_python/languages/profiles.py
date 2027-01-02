@@ -50,11 +50,11 @@ def profiles(text: str) -> Iterator[Profile]:
         for profile in (
             Profile(
                 tool=Linter.RUFF,
-                summary=FrozenList(ruff_lines(tools.ruff or Ruff())),
+                summary=FrozenList.of(ruff_lines(tools.ruff or Ruff())),
             ),
             Profile(
                 tool=Linter.BASEDPYRIGHT,
-                summary=FrozenList(
+                summary=FrozenList.of(
                     checker_lines(tools.basedpyright or Basedpyright()),
                 ),
             ),
@@ -77,13 +77,13 @@ def teaching(
     if source is None:
         raise FileNotFoundError(path)
     return Teaching(
-        configs=FrozenList((home / config).as_posix() for config in configs),
-        core_configs=FrozenList(
+        configs=FrozenList.of((home / config).as_posix() for config in configs),
+        core_configs=FrozenList.of(
             (home / config).as_posix() for config in core_configs
         ),
-        guided=FrozenOrderedDict(guided.items()),
-        profiles=FrozenList(profiles(source)),
-        sources=FrozenList((path.as_posix(),)),
+        guided=FrozenOrderedDict.of_pairs(guided.items()),
+        profiles=FrozenList.of(profiles(source)),
+        sources=FrozenList(path.as_posix()),
     )
 
 
@@ -97,7 +97,7 @@ def core_settings(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
             return CoreSettings(
                 part=part,
                 source=source,
-                modules=FrozenOrderedSet(modules),
+                modules=FrozenOrderedSet.of(modules),
                 pure=found.tools.pure,
             )
         case _:

@@ -94,7 +94,7 @@ class Package:
     explore: Explore | None = None
 
     def _bindings(self) -> FrozenList[object]:
-        return FrozenList((
+        return FrozenList(
             self.language,
             self.files,
             self.tools,
@@ -107,7 +107,7 @@ class Package:
             self.cores,
             self.formatter,
             self.explore,
-        ))
+        )
 
     @override
     def __eq__(self, other: object) -> bool:

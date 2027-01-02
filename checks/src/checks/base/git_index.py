@@ -79,12 +79,12 @@ def hidden_from_status(listing: str) -> bool:
 
 
 def tracked(taken: Snapshot) -> Snapshot:
-    paths = FrozenOrderedSet(entry.path for entry in taken.index)
+    paths = FrozenOrderedSet.of(entry.path for entry in taken.index)
     return amend(
         taken,
         to(
             Snapshot,
-            worktree=FrozenList(
+            worktree=FrozenList.of(
                 entry for entry in taken.worktree if entry.path in paths
             ),
         ),
@@ -93,7 +93,7 @@ def tracked(taken: Snapshot) -> Snapshot:
 
 def project_entries(taken: Taken) -> FrozenList[Entry]:
     return (
-        FrozenList(project(taken.value))
+        FrozenList.of(project(taken.value))
         if isinstance(taken, Ok)
         else FrozenList()
     )
@@ -104,7 +104,7 @@ def matching(
     *,
     globs: Iterable[str],
 ) -> Iterator[PurePosixPath]:
-    patterns = FrozenList(globs)
+    patterns = FrozenList.of(globs)
     return (
         path
         for path in paths
@@ -113,6 +113,6 @@ def matching(
 
 
 def listed(taken: Taken, *, globs: Iterable[str]) -> FrozenList[PurePosixPath]:
-    return FrozenList(
+    return FrozenList.of(
         matching((entry.path for entry in project_entries(taken)), globs=globs)
     )

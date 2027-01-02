@@ -27,59 +27,52 @@ from standards_python.rules.local_values import LocalValues
 from standards_python.rules.record_fields import qualified
 
 COMMAND_LOGGED: Final = "std.command.command_logged"
-COMMAND_ROUTES: Final = FrozenOrderedSet((
+COMMAND_ROUTES: Final = FrozenOrderedSet(
     "std.command.checked",
     "std.command.ToFile",
     "std.command.MERGED",
     "std.command.executed",
-))
-METADATA: Final = FrozenOrderedSet((
+)
+METADATA: Final = FrozenOrderedSet(
     "std.files.file_kind",
     "std.files.file_size",
     "std.files.file_stat",
     "std.files.link_stat",
-))
+)
 BLOCKING: Final = "std.blocking.call"
 RESERVATION: Final = "std.runtime.reserved_cores"
-METRICS: Final = FrozenOrderedSet((
+METRICS: Final = FrozenOrderedSet(
     "std.telemetry.write_metrics",
     "std.telemetry.gauge",
     "std.telemetry.counter",
-))
+)
 VALIDATED: Final = "std.codec.validated"
 PIPE: Final = "std.stream.pipe"
 PIPELINE: Final = "std.stream.Pipeline"
 STREAMED: Final = "std.stream.streamed"
 SINGLE_INPUT: Final = "std.stream._single_input"
-REUSABLE_INPUT: Final = FrozenOrderedSet((
-    STREAMED,
-    "std.stream._require_reusable",
-))
-RECORD_INPUT: Final = FrozenOrderedSet((STREAMED, SINGLE_INPUT))
+REUSABLE_INPUT: Final = FrozenOrderedSet(
+    STREAMED, "std.stream._require_reusable"
+)
+RECORD_INPUT: Final = FrozenOrderedSet(STREAMED, SINGLE_INPUT)
 EXTERNAL: Final = "std.codec.json.External"
-EXTERNAL_RECORDS: Final = FrozenOrderedSet((
-    VALIDATED,
-    EXTERNAL,
-    "std.codec._model._external_schema",
-))
-RECORD_ORDER: Final = FrozenOrderedSet((
-    VALIDATED,
-    "std.codec._model._matched_record",
-    "std.codec._model._matches",
-))
-RECORD_DEFAULTS: Final = FrozenOrderedSet((
-    VALIDATED,
-    "std._decode._declared_default",
-    "std._decode.schema_items",
-))
-TOML_TEXT: Final = FrozenOrderedSet((
+EXTERNAL_RECORDS: Final = FrozenOrderedSet(
+    VALIDATED, EXTERNAL, "std.codec._model._external_schema"
+)
+RECORD_ORDER: Final = FrozenOrderedSet(
+    VALIDATED, "std.codec._model._matched_record", "std.codec._model._matches"
+)
+RECORD_DEFAULTS: Final = FrozenOrderedSet(
+    VALIDATED, "std._decode._declared_default", "std._decode.schema_items"
+)
+TOML_TEXT: Final = FrozenOrderedSet(
     "std.codec.Toml",
     "std.codec._model._prefer_text",
     "std.codec._model._temporal_union",
-))
+)
 YAML: Final = "std.codec.Yaml"
 PROTOBUF: Final = "std.codec.Protobuf"
-DECODERS: Final = FrozenOrderedSet[str]((YAML, PROTOBUF))
+DECODERS: Final = FrozenOrderedSet[str](YAML, PROTOBUF)
 SYMBOL_APIS: Final = (
     DECODERS
     | METRICS
@@ -91,7 +84,7 @@ SYMBOL_APIS: Final = (
     | RECORD_ORDER
     | METADATA
     | COMMAND_ROUTES
-    | FrozenOrderedSet((RESERVATION, COMMAND_LOGGED))
+    | FrozenOrderedSet(RESERVATION, COMMAND_LOGGED)
 )
 MISSING: Final = FrozenOrderedSet[str]()
 
@@ -232,7 +225,9 @@ def shared_slots(*, root: PurePath, read: ReadModule) -> bool:
     reserve = function("reserved_cores", kinds=api)
     if reserve is None:
         return False
-    parameters = FrozenOrderedSet(item.arg for item in reserve.args.kwonlyargs)
+    parameters = FrozenOrderedSet.of(
+        item.arg for item in reserve.args.kwonlyargs
+    )
     allocator = SymbolKinds(cores, read=read)
     folder = function("_slot_folder", kinds=allocator)
     return (

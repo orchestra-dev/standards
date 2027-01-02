@@ -58,7 +58,7 @@ PROTOBUF_GUIDE: Final = Guided(
 )
 GUIDANCE: Final = FrozenOrderedDict.of({PROTOBUF_INPUT: PROTOBUF_GUIDE})
 
-YAML_LOADERS: Final = FrozenOrderedSet(("yaml.safe_load", "yaml.load"))
+YAML_LOADERS: Final = FrozenOrderedSet("yaml.safe_load", "yaml.load")
 YAML_GUIDE: Final = (
     "For a single schema document, install the yaml extra and use"
     " `Yaml(Schema).parse(text)` from `std.codec`. Handle the returned Result."
@@ -66,14 +66,14 @@ YAML_GUIDE: Final = (
     " Plain on, off, yes and no stay strings. Check for duplicate keys,"
     " aliases and custom tags before switching"
 )
-YAML_SAFE: Final = FrozenOrderedSet(("yaml.SafeLoader", "yaml.CSafeLoader"))
-CUSTOM: Final = FrozenOrderedSet((
+YAML_SAFE: Final = FrozenOrderedSet("yaml.SafeLoader", "yaml.CSafeLoader")
+CUSTOM: Final = FrozenOrderedSet(
     "add_constructor",
     "add_multi_constructor",
     "add_path_resolver",
     "add_implicit_resolver",
     "register_class",
-))
+)
 
 
 def subset(text: expr) -> bool:
@@ -137,7 +137,7 @@ def prior_load(value: expr | None, *, before: stmt | None) -> Call | None:
 
 
 def yaml_arguments(tree: Module) -> Iterator[expr]:
-    inputs = FrozenOrderedDict(
+    inputs = FrozenOrderedDict.of_pairs(
         (after.value, before)
         for before, after in neighbours(tree)
         if isinstance(after, (Return, Assign)) and isinstance(after.value, Call)
@@ -244,14 +244,14 @@ def yaml_sites(tree: Module) -> OrderedSet[tuple[int, int]]:
         for node in walk(tree)
     ):
         return FrozenOrderedSet()
-    targets = FrozenList((*yaml_arguments(tree), *boolean_loader(tree)))
-    names = FrozenOrderedSet(
+    targets = FrozenList(*yaml_arguments(tree), *boolean_loader(tree))
+    names = FrozenOrderedSet.of(
         node.id for node in targets if isinstance(node, Name)
     )
     imported = (
         item for item in imports(tree) if (item.asname or item.name) in names
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (node.lineno, node.col_offset) for node in (*targets, *imported)
     )
 
@@ -328,10 +328,10 @@ def mask_for(node: BinOp) -> int | None:
 
 
 def varint(node: FunctionDef) -> bool:
-    operations = FrozenList(
+    operations = FrozenList.of(
         part for part in walk(node) if isinstance(part, BinOp)
     )
-    masks = FrozenOrderedSet(map(mask_for, operations))
+    masks = FrozenOrderedSet.of(map(mask_for, operations))
     return (
         PAYLOAD in masks
         and CONTINUATION in masks
@@ -366,7 +366,7 @@ def shifted(node: AST) -> str | None:
 
 
 def tag_dispatch(node: FunctionDef, *, decoders: OrderedSet[str]) -> bool:
-    tags = FrozenOrderedSet(
+    tags = FrozenOrderedSet.of(
         tag for part in lexical_nodes(node) if (tag := shifted(part))
     )
     return (
@@ -413,10 +413,10 @@ def protobuf(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
 
 
 def wire_readers(tree: Module) -> Iterator[FunctionDef]:
-    functions = FrozenList(
+    functions = FrozenList.of(
         node for node in tree.body if isinstance(node, FunctionDef)
     )
-    decoders = FrozenOrderedSet(
+    decoders = FrozenOrderedSet.of(
         function.name for function in functions if varint(function)
     )
     return (

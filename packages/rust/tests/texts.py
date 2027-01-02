@@ -79,7 +79,7 @@ def layered(text: str | None) -> Layers:
 def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
     known = cargo_known(text)
     records = ok(cargo.cargo_records(text, records=known))
-    return FrozenList(tool_output.compiler_messages(records))
+    return FrozenList.of(tool_output.compiler_messages(records))
 
 
 def api_run(
@@ -88,7 +88,7 @@ def api_run(
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
-    documents = FrozenList(documented)
+    documents = FrozenList.of(documented)
     records = payloads.staged(partial(api.wanted, documents))
     return ok(
         api.run(
@@ -118,7 +118,7 @@ def flaky_run(
     listings: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
-    decoded = FrozenOrderedDict(
+    decoded = FrozenOrderedDict.of_pairs(
         (glob, payloads.decode_nextest_list(text))
         for glob, text in listings.items()
     )

@@ -54,7 +54,7 @@ GIT: Final = git_environment()
 
 
 def posix_paths(names: Iterable[str]) -> FrozenList[PurePosixPath]:
-    return FrozenList(map(PurePosixPath, names))
+    return FrozenList.of(map(PurePosixPath, names))
 
 
 def entry(pattern: str, *, rule: str, reason: str = "r") -> str:
@@ -62,7 +62,7 @@ def entry(pattern: str, *, rule: str, reason: str = "r") -> str:
 
 
 def dotted(name: str) -> ItemName:
-    return ItemName(segments=FrozenList(name.split(".")))
+    return ItemName(segments=FrozenList.of(name.split(".")))
 
 
 def load(text: str | None) -> Exceptions:
@@ -95,7 +95,7 @@ def ok[T, E](result: Result[T, E]) -> T:
 
 
 def pin_files() -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, (STANDARDS / name).read_text(encoding="utf-8"))
         for name in PIN_FILES
     )
@@ -103,7 +103,7 @@ def pin_files() -> OrderedMapping[str, str]:
 
 PINS: Final = ok(read_pins(STANDARDS))
 LOADERS: Final = languages()
-LANGUAGES: Final = FrozenOrderedDict(files_of(LOADERS))
+LANGUAGES: Final = FrozenOrderedDict.of_pairs(files_of(LOADERS))
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
@@ -125,7 +125,7 @@ def as_json[V](
 
 
 def manifests(texts: OrderedMapping[str, str]) -> Manifests:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), decode_package(text))
         for path, text in texts.items()
     )

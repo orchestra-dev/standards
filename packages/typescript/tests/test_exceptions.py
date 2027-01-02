@@ -16,7 +16,7 @@ def test_a_known_rule_is_exceptable_and_an_unknown_one_is_not() -> None:
 
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
-    FrozenList((
+    FrozenList(
         ("typescript", "flaky", ""),
         ("typescript", "unused", "unused"),
         ("typescript", "lint/typescript/no-floating-promises", "oxlint"),
@@ -31,7 +31,7 @@ def test_a_known_rule_is_exceptable_and_an_unknown_one_is_not() -> None:
         ("typescript", "purity:", ""),
         ("typescript", "schema-any", "rules"),
         ("typescript", "workflows/shellcheck", "workflows"),
-    )),
+    ),
 )
 def test_kind(language: str, rule: str, expected: str) -> None:
     found = CATALOGS.get(language)

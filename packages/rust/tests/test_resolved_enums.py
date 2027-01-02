@@ -49,7 +49,7 @@ macro_rules! reverse {
 reverse!(North, East, South);
 """,
     )
-    pairs = FrozenOrderedSet(pair_messages(tmp_path))
+    pairs = FrozenOrderedSet.of(pair_messages(tmp_path))
     [message] = pairs
     assert "input::Heading" in message
     assert "output::Heading" in message
@@ -91,7 +91,7 @@ def pair_messages(project: Path) -> Iterator[str]:
 
 @pytest.mark.parametrize(
     ("discriminant", "reverse"),
-    FrozenList((
+    FrozenList(
         ("", ""),
         ("", "match value { Other::A => Original::A, _ => Original::B }"),
         ("", "match value { Other::A | Other::B => Original::A }"),
@@ -111,8 +111,8 @@ def pair_messages(project: Path) -> Iterator[str]:
             " = 3",
             "match value { Other::A => Original::A, Other::B => Original::B }",
         ),
-    )),
-    ids=FrozenList((
+    ),
+    ids=FrozenList(
         "one-way",
         "wildcard",
         "lossy",
@@ -120,7 +120,7 @@ def pair_messages(project: Path) -> Iterator[str]:
         "effect",
         "guard",
         "explicit-discriminant",
-    )),
+    ),
 )
 def test_enum_inventory_ignores_translations_without_an_exact_reverse(
     tmp_path: Path,
@@ -150,7 +150,7 @@ pub fn from_unrelated(value: Unrelated) -> Original {{
 {backward}
 """,
     )
-    assert not FrozenOrderedSet(pair_messages(tmp_path))
+    assert not FrozenOrderedSet.of(pair_messages(tmp_path))
 
 
 def test_enum_inventory_resolves_definitions_in_dependencies(
@@ -192,7 +192,7 @@ convert!(Draft, Published);
     _ = (tmp_path / "Cargo.toml").write_text(
         MANIFEST + '\n[dependencies]\nprovider = { path = "provider" }\n'
     )
-    [message] = FrozenOrderedSet(pair_messages(tmp_path))
+    [message] = FrozenOrderedSet.of(pair_messages(tmp_path))
     assert "provider::Heading" in message
     assert "repr(u16)" in message
     assert "derive(serde::Serialize)" in message

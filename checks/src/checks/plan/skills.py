@@ -103,7 +103,7 @@ SETTINGS_SAY: Final = (
     " modules and what its part's `[tool.standards] pure` lists. The"
     " project's settings say which modules are core:"
 )
-ORDER: Final = FrozenOrderedDict(
+ORDER: Final = FrozenOrderedDict.of_pairs(
     (topic, place) for place, topic in enumerate(Topic)
 )
 
@@ -206,11 +206,7 @@ class Formatter:
     format: Formats
 
     def _bindings(self) -> FrozenList[object]:
-        return FrozenList((
-            self.pin,
-            self.configs,
-            self.format,
-        ))
+        return FrozenList(self.pin, self.configs, self.format)
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -264,7 +260,7 @@ def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
     def topic_of(guidance: Guidance) -> Topic:
         return guidance.topic
 
-    found = FrozenOrderedDict(
+    found = FrozenOrderedDict.of_pairs(
         (guidance.rule, guidance)
         for source in reversed(rules)
         if (guidance := guidance_of(source, reach=reach)) is not None
@@ -273,8 +269,8 @@ def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
         found.values(),
         key=by_topic_and_rule,
     )
-    return FrozenOrderedDict(
-        (topic, FrozenList(members))
+    return FrozenOrderedDict.of_pairs(
+        (topic, FrozenList.of(members))
         for topic, members in groupby(ordered, key=topic_of)
     )
 
@@ -285,14 +281,13 @@ def skills[P: Iterable[Profile], S: Iterable[CoreSettings]](
     profiles: OrderedMapping[Language, P],
     settings: OrderedMapping[Language, S],
 ) -> Iterator[Skill]:
-    sources = FrozenList(rules)
-    languages = FrozenOrderedSet((
-        *(source.language for source in sources),
-        *profiles,
-    ))
+    sources = FrozenList.of(rules)
+    languages = FrozenOrderedSet(
+        *(source.language for source in sources), *profiles
+    )
     return (
         skill_of(
-            FrozenList(
+            FrozenList.of(
                 source for source in sources if source.language == language
             ),
             language=language,
@@ -314,9 +309,9 @@ def skill_of(
         name=skill_name(language),
         language=language,
         guidance=grouped(rules, reach=Reach.EVERYWHERE),
-        profiles=FrozenList(profiles),
+        profiles=FrozenList.of(profiles),
         core=grouped(rules, reach=Reach.CORE),
-        settings=FrozenList(settings),
+        settings=FrozenList.of(settings),
     )
 
 
@@ -334,7 +329,7 @@ def lacking(guide: Unguided) -> Iterator[tuple[str, str]]:
 
 
 def unguided_line(origin: str, *, rule: str, guide: Unguided) -> str:
-    found = FrozenList(lacking(guide))
+    found = FrozenList.of(lacking(guide))
     return (
         f"{origin}: {rule} has {' and '.join(lack for lack, _ in found)};"
         f" fix: give it {' and '.join(fix for _, fix in found)}"
@@ -370,7 +365,7 @@ def topic_lines(
 
 
 def code_names(names: Iterable[ModuleName]) -> str:
-    match FrozenList(f"`{name}`" for name in names):
+    match FrozenList.of(f"`{name}`" for name in names):
         case [*others, last] if others:
             return f"{', '.join(others)} and {last}"
         case quoted:
@@ -501,7 +496,7 @@ def written_files(skill: Skill) -> Iterator[tuple[PurePosixPath, str]]:
 
 
 def rendered(skill: Skill) -> FrozenOrderedDict[PurePosixPath, str]:
-    return FrozenOrderedDict(written_files(skill))
+    return FrozenOrderedDict.of_pairs(written_files(skill))
 
 
 def drift_message(
@@ -524,9 +519,9 @@ def drifted(
     *,
     committed: OrderedMapping[PurePosixPath, str],
 ) -> Outcome:
-    paths = FrozenOrderedSet((*wanted, *committed))
+    paths = FrozenOrderedSet(*wanted, *committed)
     return reported(
-        FrozenList(
+        FrozenList.of(
             Finding(
                 rule=CHECK,
                 message=drift_message(path, wanted=wanted, committed=committed),

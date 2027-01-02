@@ -121,7 +121,7 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
         "--parents",
         f"{revisions.base}..{revisions.head}",
     ).splitlines()
-    commits = FrozenList(map(revision_of, lines))
+    commits = FrozenList.of(map(revision_of, lines))
     if not commits:
         raise ResolutionError(
             message="the checkout does not contain the first-parent path"
@@ -136,7 +136,7 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
         raise ResolutionError(
             message="the checkout does not contain the first-parent path"
         )
-    return FrozenList(reversed(commits))
+    return FrozenList.of(reversed(commits))
 
 
 def decoded_payload[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
@@ -158,7 +158,7 @@ def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
         output("gh", "api", "--paginate", "--slurp", endpoint),
         FrozenList[FrozenList[PullRequest]],
     )
-    requests = FrozenList(pr for page in pages for pr in page)
+    requests = FrozenList.of(pr for page in pages for pr in page)
     if any(
         pr.number <= 0 or pr.state not in {"open", "closed"} for pr in requests
     ):
@@ -170,7 +170,7 @@ def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
 
 @cache
 def opened(repository: str) -> OrderedSequence[PullRequest]:
-    return FrozenList(
+    return FrozenList.of(
         pr
         for pr in pull_requests(
             f"repos/{repository}/pulls?state=open&per_page=100"
@@ -193,7 +193,7 @@ def unique(numbers: OrderedSequence[int]) -> int | None:
 
 def open_number(head: str, *, repository: str) -> int | None:
     return unique(
-        FrozenList(
+        FrozenList.of(
             pr.number for pr in opened(repository) if pr.head.sha == head
         )
     )
@@ -227,7 +227,7 @@ def associated(repository: str, *, sha: str) -> int | None:
         f"repos/{repository}/commits/{sha}/pulls?per_page=100"
     )
     return unique(
-        FrozenList(pr.number for pr in requests if merged_as(pr, sha=sha))
+        FrozenList.of(pr.number for pr in requests if merged_as(pr, sha=sha))
     )
 
 
@@ -293,12 +293,12 @@ def resolve() -> OrderedSet[int]:
     repository = workflow_value("GITHUB_REPOSITORY")
     match workflow_value("GITHUB_EVENT_NAME"):
         case "merge_group":
-            return FrozenOrderedSet(
+            return FrozenOrderedSet.of(
                 queued_number(commit, repository=repository)
                 for commit in event_commits(queued_revisions(payload))
             )
         case "push":
-            return FrozenOrderedSet(
+            return FrozenOrderedSet.of(
                 number
                 for commit in event_commits(pushed_revisions(payload))
                 if (number := pushed_number(commit, repository=repository))
@@ -335,4 +335,4 @@ def main() -> None:
         case Err(failure):
             fallback(failure)
         case found:
-            write_scope(FrozenList(found.value))
+            write_scope(FrozenList.of(found.value))

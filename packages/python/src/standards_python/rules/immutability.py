@@ -124,20 +124,14 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.COLLECTIONS,
     ),
 })
-UNORDERED_TYPES: Final = FrozenOrderedSet((
-    "AbstractSet",
-    "Collection",
-    "FrozenSet",
-    "Set",
-    "frozenset",
-    "set",
-))
-MAPPING_TYPES: Final = FrozenOrderedSet(("MappingProxyType", "frozendict"))
-SET_CONSTRUCTORS: Final = FrozenOrderedSet(("set", "frozenset"))
-SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]((
-    (Set, "a set literal"),
-    (SetComp, "a set comprehension"),
-))
+UNORDERED_TYPES: Final = FrozenOrderedSet(
+    "AbstractSet", "Collection", "FrozenSet", "Set", "frozenset", "set"
+)
+MAPPING_TYPES: Final = FrozenOrderedSet("MappingProxyType", "frozendict")
+SET_CONSTRUCTORS: Final = FrozenOrderedSet("set", "frozenset")
+SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str](
+    (Set, "a set literal"), (SetComp, "a set comprehension")
+)
 
 
 def node_annotations(node: AST) -> Iterator[expr]:
@@ -210,7 +204,7 @@ def is_homogeneous_tuple(node: expr) -> bool:
 
 
 def membership_sets(tree: Module) -> OrderedSet[expr]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         right
         for node in walk(tree)
         if isinstance(node, Compare)
@@ -316,14 +310,14 @@ def raw_element_accesses(
     kinds: SymbolKinds,
 ) -> Iterator[Finding]:
     rule = RAW_ELEMENT_ACCESS
-    own = FrozenOrderedSet(
+    own = FrozenOrderedSet.of(
         lookup
         for owner in walk(tree)
         if isinstance(owner, ClassDef)
         for lookup in own_lookups(owner)
     )
-    checked = FrozenOrderedSet(checked_reads(tree, kinds=kinds))
-    annotations = FrozenList(every_annotation(tree))
+    checked = FrozenOrderedSet.of(checked_reads(tree, kinds=kinds))
+    annotations = FrozenList.of(every_annotation(tree))
     yield from (
         Finding(
             item=UNNAMED,
@@ -370,12 +364,12 @@ def single_item_targets(tree: Module) -> Iterator[Finding]:
 
 
 def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
-    return FrozenList((
+    return FrozenList(
         *hash_ordered_sets(tree),
         *unordered_annotations(tree),
         *raw_element_accesses(tree, kinds=kinds),
         *single_item_targets(tree),
-    ))
+    )
 
 
 def run(
@@ -384,7 +378,7 @@ def run(
     exceptions: Exceptions,
     index: IndexSymbols,
 ) -> Outcome:
-    found = FrozenOrderedDict(
+    found = FrozenOrderedDict.of_pairs(
         (path, findings(tree, kinds=index(tree, path)))
         for path, text in sources.items()
         for tree in (parse(text, filename=path.as_posix()),)

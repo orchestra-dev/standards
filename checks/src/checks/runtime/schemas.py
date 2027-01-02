@@ -130,7 +130,7 @@ decode_package: Final[Decode[PackageManifest]] = payload(
 decode_table: Final[Decode[FrozenOrderedDict[str, FrozenJsonValue]]] = (
     unconverted("json", payload=FrozenOrderedDict[str, FrozenJsonValue])
 )
-DECODERS: Final[Decoders] = FrozenOrderedDict((
+DECODERS: Final[Decoders] = FrozenOrderedDict(
     declared(
         ACTIONLINT_ERROR,
         decode=unconverted("json", payload=ActionlintError),
@@ -157,7 +157,7 @@ DECODERS: Final[Decoders] = FrozenOrderedDict((
         STEP_FILE,
         decode=payload("yaml", payload=StepFile, into=payloads.workflow),
     ),
-))
+)
 
 
 def decode(decoders: Decoders, *, wanted: Wanted) -> object:
@@ -178,7 +178,7 @@ def decoded(
     wanted: Iterable[Wanted],
     held: Records,
 ) -> Records:
-    return held | FrozenOrderedDict(
+    return held | FrozenOrderedDict.of_pairs(
         (item, decode(decoders, wanted=item))
         for item in wanted
         if item not in held

@@ -4,7 +4,6 @@ import pytest
 from checks.base.values import Failed, Verdict
 from checks.plan.declaration import Context
 from checks.runtime.process import SUBPROCESSES
-from standards_rust.languages.inventory import Summary, inspected
 from standards_testkit.helpers import decode_json, ok
 from standards_testkit.shells import faked, printed, real
 from std import runtime, telemetry
@@ -12,6 +11,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import amend, to
 from std.result import Ok
 
+from standards_rust.languages.inventory import Summary, inspected
 from tests.crates import MANIFEST, crate
 
 
@@ -23,7 +23,7 @@ def test_wrong_compiler_cannot_emit_a_clean_summary(
     given = real(tmp_path, tools=unavailable)
     request = inspected(
         given,
-        selected=FrozenOrderedSet[str](("numeric-choice",)),
+        selected=FrozenOrderedSet[str]("numeric-choice"),
         tracer=telemetry.printed(),
     )
     verdict = ok(request > runtime.run)
@@ -36,7 +36,7 @@ def test_wrong_compiler_cannot_emit_a_clean_summary(
 
 @pytest.mark.parametrize(
     ("rule", "status"),
-    FrozenList((("numeric-choice", 1), ("drop-fn", 0))),
+    FrozenList(("numeric-choice", 1), ("drop-fn", 0)),
 )
 def test_only_the_selected_rules_change_the_status_and_report(
     tmp_path: Path,
@@ -59,7 +59,7 @@ def test_only_the_selected_rules_change_the_status_and_report(
     )
     context = amend(real(project, tools=SUBPROCESSES), to(Context, jobs=2))
     request = inspected(
-        context, selected=FrozenOrderedSet((rule,)), tracer=telemetry.printed()
+        context, selected=FrozenOrderedSet(rule), tracer=telemetry.printed()
     )
     assert (request > runtime.run(core_limit=1)) == Ok(status)
     captured = capsys.readouterr()

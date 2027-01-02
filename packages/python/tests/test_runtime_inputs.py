@@ -34,7 +34,7 @@ class Launch(TypedDict, total=False):
     env: object
     env_add: object
 """
-LAUNCHES: Final = FrozenList(("executed", "shown"))
+LAUNCHES: Final = FrozenList("executed", "shown")
 METHODS: Final = (
     TYPES
     + "".join(
@@ -82,7 +82,7 @@ def reports(
         exceptions=load(exceptions),
         index=partial(indexed, root=root),
     )
-    return FrozenList(
+    return FrozenList.of(
         report.rule
         for report in outcome.findings
         if report.rule in {COMMAND, DIRECTORY, "nested-calls"}
@@ -98,7 +98,7 @@ def test_a_step_that_runs_a_command_accepts_runtime_overrides(
     assert reports(tmp_path, source) == (COMMAND,)
 
 
-@pytest.mark.parametrize("name", FrozenList(("command_lines", "detached")))
+@pytest.mark.parametrize("name", FrozenList("command_lines", "detached"))
 def test_a_resolved_command_accepting_runtime_overrides(
     tmp_path: Path,
     name: str,
@@ -109,7 +109,7 @@ def test_a_resolved_command_accepting_runtime_overrides(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "argv >> launch(env=host | extra)",
         "argv >> launch(env=host.copy())",
         "argv >> launch(env=dict(os.environ))",
@@ -118,7 +118,7 @@ def test_a_resolved_command_accepting_runtime_overrides(
         "def run():\n    active = yield from Active.need()\n    return (yield from (argv >> launch(env=active | extra)))",
         "async def start():\n    env = await Active.need()\n    return await (argv >> launch(env={**env, **extra}))",
         "async def start():\n    return await (argv >> launch(env=(await Active.need()) | extra))",
-    )),
+    ),
 )
 def test_overlay_uses_the_supplied_environment(
     tmp_path: Path,
@@ -129,7 +129,7 @@ def test_overlay_uses_the_supplied_environment(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "scratch(prefix='run-', inside=Folder(default_root()))",
         "keep(inside=Folder(os.environ.get('TMPDIR')))",
         "scratch(inside=Folder(host.get('TMPDIR') or default_root()))",
@@ -138,7 +138,7 @@ def test_overlay_uses_the_supplied_environment(
         SCOPED.replace(
             "keep(prefix", "keep(inside=Folder(default_root()), prefix"
         ),
-    )),
+    ),
 )
 def test_check_local_directories_report_once(
     tmp_path: Path,
@@ -149,7 +149,7 @@ def test_check_local_directories_report_once(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "argv >> launch(env={})",
         "argv >> launch(env=toolchain)",
         "argv >> launch(env=env | extra)",
@@ -174,7 +174,7 @@ def test_check_local_directories_report_once(
         SCOPED.replace("argv >> launch(", "commands.detached(argv, "),
         SCOPED.replace("return (yield", "save(folder)\n        return (yield"),
         SCOPED.replace("remove(folder)", "archive(folder)"),
-    )),
+    ),
 )
 def test_leave_explicit_bases_and_other_ownership_alone(
     tmp_path: Path,
@@ -229,7 +229,7 @@ def test_immutable_replacements_belong_to_the_resolved_overlay_only(
     body = f"{line}\n{unrelated}\n"
     path = PurePosixPath("app.py")
     sources = FrozenOrderedDict.of({path: IMPORTS + body})
-    candidates = FrozenList(
+    candidates = FrozenList.of(
         Match(
             path=path,
             rule="immutable-literals",
@@ -244,9 +244,9 @@ def test_immutable_replacements_belong_to_the_resolved_overlay_only(
     kept = runtime_inputs.without_overlays(
         candidates, sources=sources, index=partial(indexed, root=tmp_path)
     )
-    assert FrozenList(item.line for item in kept) == (11,)
+    assert FrozenList.of(item.line for item in kept) == (11,)
     assert not reports(tmp_path, body, commands="")
     legacy = runtime_inputs.without_overlays(
         candidates, sources=sources, index=partial(indexed, root=tmp_path)
     )
-    assert FrozenList(legacy) == candidates
+    assert FrozenList.of(legacy) == candidates

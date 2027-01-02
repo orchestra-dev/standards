@@ -37,7 +37,7 @@ def typed_dict(node: ClassDef) -> bool:
 
 
 def fields(node: ClassDef) -> OrderedSet[tuple[int, str]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (statement.lineno, target.id)
         for statement in node.body
         if isinstance(statement, AnnAssign)
@@ -46,7 +46,7 @@ def fields(node: ClassDef) -> OrderedSet[tuple[int, str]]:
 
 
 def key_fields(tree: Module) -> OrderedSet[tuple[int, str]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         field
         for node in walk(tree)
         if isinstance(node, ClassDef) and typed_dict(node)
@@ -55,7 +55,7 @@ def key_fields(tree: Module) -> OrderedSet[tuple[int, str]]:
 
 
 def strings(tree: Module) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         node.value
         for node in walk(tree)
         if isinstance(node, Constant) and isinstance(node.value, str)
@@ -68,10 +68,10 @@ def keyed(
     trees = FrozenOrderedDict.of({
         path: parse(text) for path, text in sources.items()
     })
-    named = FrozenOrderedSet(
+    named = FrozenOrderedSet.of(
         text for tree in trees.values() for text in strings(tree)
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         KeyedField(path=path, line=line, name=name)
         for path, tree in trees.items()
         for line, name in key_fields(tree)

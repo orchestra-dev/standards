@@ -72,7 +72,7 @@ def oxlint_override(entry: ExceptionEntry) -> str:
     rule = oxlint_rule(entry.rule)
     if not rule:
         return ""
-    files, key = dumps(FrozenList((str(entry.path),))), dumps(rule)
+    files, key = dumps(FrozenList(str(entry.path))), dumps(rule)
 
     return f'\t\t{{ files: {files}, rules: {{ {key}: "off" }} }},\n'
 
@@ -108,7 +108,7 @@ def oxlint_inspection(
     )
     wrapper = f"{path}.mjs"
     return Outcome(
-        lines=FrozenList((wrapper,)),
+        lines=FrozenList(wrapper),
         writes=FrozenOrderedDict.of({wrapper: source}),
     )
 
@@ -160,7 +160,7 @@ class OxlintSetup:
 
 
 def oxlint_paths(setup: OxlintSetup) -> FrozenList[PurePosixPath]:
-    return FrozenList((*layering.manifests(setup.files), *setup.files))
+    return FrozenList(*layering.manifests(setup.files), *setup.files)
 
 
 def oxlint_inspected(
@@ -216,7 +216,7 @@ def oxlint_config(
             return Err(error)
         case _:
             placed = found.value
-            if issues := FrozenList(layering.layer_issues(placed.unknown)):
+            if issues := FrozenList.of(layering.layer_issues(placed.unknown)):
                 return Ok(Outcome(lines=issues, status=1))
     overrides = layering.shell_overrides(placed.placements) + "".join(
         oxlint_override(entry) for entry in applied.entries
@@ -252,7 +252,7 @@ def oxlint_config(
         OXLINT_AUDIT if audit else OXLINT_CONFIG: source,
         **layered,
     })
-    return Ok(Outcome(lines=FrozenList(configs), writes=configs))
+    return Ok(Outcome(lines=FrozenList.of(configs), writes=configs))
 
 
 class MutationLocation(StrEnum):
@@ -305,7 +305,7 @@ def stryker_config_of(
 def fields_config(fields: StrykerFields) -> StrykerConfig:
     return StrykerConfig(
         fields=fields,
-        mutate=FrozenList(fields.mutate),
+        mutate=FrozenList.of(fields.mutate),
         vitest=fields.vitest,
     )
 
@@ -315,7 +315,7 @@ def mutation_exclusions(
     layer_maps: OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]],
 ) -> std.result.Steps[FrozenList[str], Malformed]:
     outer = collected(
-        FrozenList(
+        FrozenList.of(
             layering.outer_files(source, path=path)
             for path, source in layer_maps.items()
         ),
@@ -325,12 +325,12 @@ def mutation_exclusions(
         return (f"!{file}" for files in groups for file in files)
 
     groups = yield from outer
-    return FrozenList[str](exclusions(groups))
+    return FrozenList[str].of(exclusions(groups))
 
 
 STRYKER_JS_CONFIG: Final = "node_modules/.cache/standards/stryker.config.mjs"
 
-TEXT_MUTATORS: Final = FrozenList(("StringLiteral",))
+TEXT_MUTATORS: Final = FrozenList("StringLiteral")
 
 ENFORCED: Final = ", " + ", ".join((
     "inPlace: false",
@@ -399,7 +399,7 @@ def stryker_source(
         slots=FrozenOrderedDict.of({
             "CONFIG_IMPORT": config_import,
             "PROFILE": profile,
-            "BASE": dumps(FrozenList(setup.mutate))
+            "BASE": dumps(FrozenList.of(setup.mutate))
             if setup.mutate
             else "mutate",
             "EXCLUDED": dumps(excluded),
@@ -421,7 +421,7 @@ def stryker_wrapper(
         setup, excluded=excluded, report=report, templates=templates
     )
     return Outcome(
-        lines=FrozenList((STRYKER_JS_CONFIG,)),
+        lines=FrozenList(STRYKER_JS_CONFIG),
         writes=FrozenOrderedDict.of({STRYKER_JS_CONFIG: source}),
     )
 

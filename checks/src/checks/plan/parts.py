@@ -29,14 +29,9 @@ TEST_ENV: Final = "test-env"
 TEST_FILES: Final = "test-files"
 TEST_TREES: Final = "test-trees"
 ENV_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-PART_KEYS: Final = FrozenOrderedSet[str]((
-    "language",
-    "path",
-    "checks",
-    TEST_ENV,
-    TEST_FILES,
-    TEST_TREES,
-))
+PART_KEYS: Final = FrozenOrderedSet[str](
+    "language", "path", "checks", TEST_ENV, TEST_FILES, TEST_TREES
+)
 SPECS: Final = "specs"
 FIXTURES: Final = "fixtures"
 UNFIT_FIXTURES: Final = (
@@ -185,10 +180,10 @@ def entry_problems(
         f"{where} repeats the path `{fields.path}`; fix:"
         " declare each folder once"
     )
-    return FrozenList((
+    return FrozenList(
         *part_problems(where, fields=fields, languages=languages),
         *((repeat,) if fields.path in earlier else ()),
-    ))
+    )
 
 
 def load(
@@ -199,14 +194,14 @@ def load(
     match document:
         case Err():
             problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
-            return Parts(entries=FrozenList(), problems=FrozenList((problem,)))
+            return Parts(entries=FrozenList(), problems=FrozenList(problem))
         case Ok(data):
             pass
         case None:
             data = PartsFile()
-    entries = FrozenList(entry or PartTable() for entry in data.parts)
-    paths = FrozenList(fields.path for fields in entries)
-    checked = FrozenList(
+    entries = FrozenList.of(entry or PartTable() for entry in data.parts)
+    paths = FrozenList.of(fields.path for fields in entries)
+    checked = FrozenList.of(
         (
             fields,
             entry_problems(
@@ -221,14 +216,14 @@ def load(
     unfit = isinstance(data.specs, UnfitSpecs)
     fixtures = () if data.fixtures is not None else (UNFIT_FIXTURES,)
     return Parts(
-        entries=FrozenList(
+        entries=FrozenList.of(
             parse_part(fields) for fields, found in checked if not found
         ),
-        problems=FrozenList((
+        problems=FrozenList(
             *chain.from_iterable(found for _, found in checked),
             *((UNFIT_SPECS,) if unfit else ()),
             *fixtures,
-        )),
+        ),
     )
 
 
@@ -244,7 +239,7 @@ def coverage(
         return summarized(FrozenList(), passing="No parts declared")
     return part_coverage.checked(
         paths,
-        parts=FrozenList(
+        parts=FrozenList.of(
             Covering(language=part.language, path=part.path)
             for part in loaded.entries
         ),
@@ -257,8 +252,8 @@ def failures(
     *,
     statuses: OrderedMapping[str, int],
 ) -> FrozenList[str]:
-    failed = FrozenList(path for path, status in statuses.items() if status)
+    failed = FrozenList.of(path for path, status in statuses.items() if status)
     if not failed:
         return FrozenList()
     told = f"checks {mode}: failed in {', '.join(failed)}"
-    return FrozenList((told,))
+    return FrozenList(told)

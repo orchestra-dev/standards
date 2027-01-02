@@ -187,7 +187,7 @@ def spent(
         "recheck_seconds": spending.recheck_seconds,
         "settle_seconds": max(execute_seconds - known, 0),
     })
-    phases: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict(
+    phases: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict.of_pairs(
         (name, round(value, 3)) for name, value in seconds.items()
     ) | FrozenOrderedDict.of({
         "units_run": spending.units_run,
@@ -214,7 +214,7 @@ def checked(
     trace = _active.get()
     if not trace or not trace.check:
         return
-    executed = FrozenList(
+    executed = FrozenList.of(
         scope for scope in scopes if scope.scope not in verdict.unrun
     )
     spans = check_spans(
@@ -234,7 +234,7 @@ def scope_timings(
     *,
     verdict: Verdict,
 ) -> FrozenOrderedDict[str, str]:
-    if timings := FrozenOrderedDict[str, int](
+    if timings := FrozenOrderedDict[str, int].of_pairs(
         (item.scope, seconds)
         for item in scopes
         if (seconds := verdict.duration_by_scope.get(item.scope)) is not None
@@ -265,9 +265,11 @@ def check_spans(
         "kind": kind,
         "units": len(scopes),
         "check": check,
-        "scope": attribute_value(FrozenList(scope.scope for scope in scopes)),
+        "scope": attribute_value(
+            FrozenList.of(scope.scope for scope in scopes)
+        ),
         "key": attribute_value(
-            FrozenList(rendered_key(scope.keys) for scope in scopes)
+            FrozenList.of(rendered_key(scope.keys) for scope in scopes)
         ),
         "outcome": outcome,
         "findings": len(verdict.findings),
@@ -275,7 +277,7 @@ def check_spans(
     ending = (
         Failed(error_type="CheckFailed") if outcome == "failed" else Succeeded()
     )
-    return FrozenList((
+    return FrozenList(
         Span(
             trace_id=trace.trace_id,
             span_id=token_hex(8),
@@ -285,8 +287,8 @@ def check_spans(
             ended_ns=interval.ended_ns,
             ending=ending,
             attributes=attributes,
-        ),
-    ))
+        )
+    )
 
 
 @effect
@@ -352,7 +354,7 @@ def publish(run: Run, *, trace: Trace, started: int) -> None:
             **trace.phases,
         }),
     )
-    flush(root_of(run), spans=trace.spans + FrozenList((parent,)))
+    flush(root_of(run), spans=trace.spans + FrozenList(parent))
 
 
 def root_of(run: Run | Shell) -> Path:

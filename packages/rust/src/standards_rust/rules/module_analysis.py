@@ -33,7 +33,7 @@ lazy from standards_rust.rules.module_structure import (
 )
 lazy from standards_rust.rules.sources import SyntaxNode
 
-PRELUDES: Final = FrozenOrderedSet(("prelude", "preludes"))
+PRELUDES: Final = FrozenOrderedSet("prelude", "preludes")
 
 type Modules = OrderedMapping[ModulePath, Module]
 
@@ -116,12 +116,12 @@ def owner(
 
 
 def flattening(module: Module, modules: Modules) -> Iterator[Flattening]:
-    leaves = FrozenOrderedSet(
+    leaves = FrozenOrderedSet.of(
         (child, leaf.name, local_path(leaf.source, module.path))
         for leaf in exports(module)
         if (child := owner(leaf, module, modules=modules)) is not None
     )
-    children = FrozenOrderedSet(child for child, _, _ in leaves)
+    children = FrozenOrderedSet.of(child for child, _, _ in leaves)
     if len(children) <= 1 or module.coverage is not Coverage.COMPLETE:
         return
     ordered = sorted(children)
@@ -130,7 +130,7 @@ def flattening(module: Module, modules: Modules) -> Iterator[Flattening]:
         line=module.body.start_point.row + 1,
         root=module.root,
         module=crate_path(module.path),
-        children=FrozenList(map(crate_path, ordered)),
+        children=FrozenList.of(map(crate_path, ordered)),
         leaves=len(leaves),
         globs=sum(name == GLOB for _, name, _ in leaves),
     )
@@ -143,11 +143,11 @@ def imported_name(module: Module) -> Import | None:
         or interface_coverage(module) is not Coverage.COMPLETE
     ):
         return None
-    match FrozenList(items(module.body)):
+    match FrozenList.of(items(module.body)):
         case [item] if unconditional(item) and not any(
             node.type == "use_as_clause" for node in named_children(item)
         ):
-            match FrozenList(imports(item)):
+            match FrozenList.of(imports(item)):
                 case [leaf] if leaf.name != GLOB and (
                     leaf.source.endswith(f"::{leaf.name}")
                     or leaf.source == leaf.name
@@ -232,13 +232,11 @@ def parent_path(
         and defines_public_name(origin, leaf.name)
         and available_name(parent, leaf.name)
     )
-    return (
-        crate_path(FrozenList((*parent.path, leaf.name))) if can_move else None
-    )
+    return crate_path(FrozenList(*parent.path, leaf.name)) if can_move else None
 
 
 def crate_path(path: ModulePath) -> RustPath:
-    return RustPath(segments=FrozenList(("crate", *path)))
+    return RustPath(segments=FrozenList("crate", *path))
 
 
 def forwarding(module: Module, modules: Modules) -> Iterator[Forwarding]:
@@ -259,7 +257,7 @@ def forwarding(module: Module, modules: Modules) -> Iterator[Forwarding]:
         path=module.file,
         line=module.body.start_point.row + 1,
         root=module.root,
-        consumer=crate_path(FrozenList((*module.path, leaf.name))),
+        consumer=crate_path(FrozenList(*module.path, leaf.name)),
         target=destination,
         visibility=leaf.visibility,
         alternatives=alternatives,
@@ -271,38 +269,38 @@ def analyze_modules(
     *,
     roots: OrderedSequence[PurePosixPath],
 ) -> ModuleReport:
-    found = FrozenList(root_modules(roots, sources=sources))
-    files = FrozenOrderedSet(module.file for module in found)
-    by_root = FrozenOrderedDict(
+    found = FrozenList.of(root_modules(roots, sources=sources))
+    files = FrozenOrderedSet.of(module.file for module in found)
+    by_root = FrozenOrderedDict.of_pairs(
         (
             root,
-            FrozenOrderedDict(
+            FrozenOrderedDict.of_pairs(
                 (module.path, module) for module in found if module.root == root
             ),
         )
         for root in roots
     )
-    partial = FrozenList(
+    partial = FrozenList.of(
         file
         for file, source in sources.items()
         if source.parse_status is ParseStatus.PARTIAL
     )
     return ModuleReport(
         files=len(sources),
-        flattening=FrozenList(
+        flattening=FrozenList.of(
             finding
             for module in found
             if (modules := by_root.get(module.root)) is not None
             for finding in flattening(module, modules)
         ),
-        forwarders=FrozenList(
+        forwarders=FrozenList.of(
             finding
             for module in found
             if (modules := by_root.get(module.root)) is not None
             for finding in forwarding(module, modules)
         ),
         partial_files=partial,
-        unmapped_files=FrozenList(
+        unmapped_files=FrozenList.of(
             file
             for file in sources
             if file not in files and file not in partial

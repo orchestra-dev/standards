@@ -2,11 +2,11 @@ from typing import Final
 
 from std.collections import FrozenList
 
-NPX: Final = FrozenList(("npx", "--no-install"))
+NPX: Final = FrozenList("npx", "--no-install")
 
 
 def vitest_argv(config: str, *, report: str) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *NPX,
         "vitest",
         "run",
@@ -17,8 +17,8 @@ def vitest_argv(config: str, *, report: str) -> FrozenList[str]:
         "--reporter=json",
         f"--outputFile.json={report}",
         "--includeTaskLocation",
-    ))
+    )
 
 
 def stryker_argv(config: str) -> FrozenList[str]:
-    return FrozenList((*NPX, "stryker", "run", config))
+    return FrozenList(*NPX, "stryker", "run", config)

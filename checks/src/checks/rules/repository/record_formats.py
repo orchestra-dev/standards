@@ -6,22 +6,14 @@ lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import RECORD_FORMAT, Issue
 
-TRIMS: Final = FrozenOrderedSet((
-    "strip",
-    "rstrip",
-    "trim",
-    "trim_end",
-    "trimEnd",
-))
-JOINS: Final = FrozenOrderedSet[str](("join",))
-SPLITS: Final = FrozenOrderedSet[str]((
-    "split",
-    "splitn",
-    "rsplit",
-    "split_once",
-    "rsplit_once",
-))
-DELIMITERS: Final = FrozenOrderedSet((",", "|", ";", ":", "=", "\t", r"\t"))
+TRIMS: Final = FrozenOrderedSet(
+    "strip", "rstrip", "trim", "trim_end", "trimEnd"
+)
+JOINS: Final = FrozenOrderedSet[str]("join")
+SPLITS: Final = FrozenOrderedSet[str](
+    "split", "splitn", "rsplit", "split_once", "rsplit_once"
+)
+DELIMITERS: Final = FrozenOrderedSet(",", "|", ";", ":", "=", "\t", r"\t")
 
 
 def record_format_issues[L: Iterable[int]](
@@ -37,5 +29,5 @@ def record_format_issues[L: Iterable[int]](
                 ),
                 rule=RECORD_FORMAT,
             )
-            for line in sorted(FrozenOrderedSet(found))
+            for line in sorted(FrozenOrderedSet.of(found))
         )

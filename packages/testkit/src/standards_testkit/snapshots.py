@@ -53,7 +53,7 @@ class Snapshots:
 
         def wanted(records: Records) -> FrozenList[Wanted]:
             staged = amend(laid, to(Snapshot, records=records))
-            return FrozenList(self.want(staged))
+            return FrozenList.of(self.want(staged))
 
         return amend(
             laid,

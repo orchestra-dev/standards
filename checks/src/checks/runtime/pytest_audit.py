@@ -18,7 +18,7 @@ lazy from checks.plan.declaration import Finished, Invocation, Launch
 lazy from checks.runtime.units import Opened
 
 PLUGIN: Final = "librarian.shell.interfaces.pytest_reads"
-ARGUMENTS: Final = FrozenList(("-p", PLUGIN))
+ARGUMENTS: Final = FrozenList("-p", PLUGIN)
 
 
 @final
@@ -76,7 +76,7 @@ def pending(
 ) -> Pending | None:
     if library is None:
         return None
-    audited = FrozenList(audit_units(planned))
+    audited = FrozenList.of(audit_units(planned))
     if not audited:
         return None
     return Pending(

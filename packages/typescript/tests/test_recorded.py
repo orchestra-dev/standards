@@ -9,13 +9,13 @@ from standards_testkit.helpers import PINS, decode_json, ok
 from standards_testkit.recorded import Recording, encoded
 from standards_testkit.recordings import Recorder, decoded, record, stale
 from standards_testkit.shells import faked
-from standards_typescript.languages.typescript import OxlintItem, OxlintReport
 from std import runtime
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.record import amend, to
 from std.result import value
 
+from standards_typescript.languages.typescript import OxlintItem, OxlintReport
 from tests.cases import CASES, RECORDED
 from tests.record.program import COMMAND, OUTPUTS, PROJECTIONS, oxlint
 
@@ -27,7 +27,9 @@ OTHER: Final = amend(
 
 def test_each_typescript_recording_names_the_pinned_tool_versions() -> None:
     versions = PINS
-    assert FrozenList(stale(RECORDED, versions=versions, command=COMMAND)) == ()
+    assert (
+        FrozenList.of(stale(RECORDED, versions=versions, command=COMMAND)) == ()
+    )
 
 
 def diagnostic(code: str, *, message: str = "found") -> OxlintItem:
@@ -47,7 +49,7 @@ def captured(
 ) -> bytes:
     def launch(_: Invocation) -> Finished:
         report = OxlintReport(
-            diagnostics=FrozenList(findings),
+            diagnostics=FrozenList.of(findings),
             number_of_rules=len(cases),
             start_time=0.1 * len(cases),
         )
@@ -61,7 +63,7 @@ def captured(
         result = value(
             tools.run(
                 Invocation(
-                    argv=FrozenList(("oxlint", check)),
+                    argv=FrozenList("oxlint", check),
                     cwd=str(project),
                     env=FrozenOrderedDict(),
                     output=str(output),
@@ -83,16 +85,13 @@ def captured(
     names = record(
         recorder, cases=cases, scratch=folder / "runs", run_check=run_check
     )
-    assert names == FrozenList(case.record for case in cases)
+    assert names == FrozenList.of(case.record for case in cases)
     return (folder / "bitwise.json").read_bytes()
 
 
 @pytest.mark.parametrize(
     "kept",
-    FrozenList((
-        FrozenList[OxlintItem](),
-        FrozenList((diagnostic("no-bitwise"),)),
-    )),
+    FrozenList(FrozenList[OxlintItem](), FrozenList(diagnostic("no-bitwise"))),
 )
 def test_removing_another_rule_keeps_the_cases_bytes(
     tmp_path: Path,
@@ -100,25 +99,22 @@ def test_removing_another_rule_keeps_the_cases_bytes(
 ) -> None:
     first = captured(
         tmp_path / "both",
-        cases=FrozenList((OTHER, TARGET)),
-        findings=FrozenList((diagnostic("no-alert"), *kept)),
+        cases=FrozenList(OTHER, TARGET),
+        findings=FrozenList(diagnostic("no-alert"), *kept),
     )
-    second = captured(
-        tmp_path / "own", cases=FrozenList((TARGET,)), findings=kept
-    )
+    second = captured(tmp_path / "own", cases=FrozenList(TARGET), findings=kept)
     assert first == second
     recording = decoded(second.decode())
     assert "KNIP" not in recording.tools
-    assert FrozenList(recording.outputs) == ("oxlint.json",)
+    assert FrozenList.of(recording.outputs) == ("oxlint.json",)
     assert recording.tools.get("OXLINT") == PINS.OXLINT
     updated = amend(
         recording,
         to(
             Recording,
-            tools=FrozenOrderedDict[PinName, str]((
-                *recording.tools.items(),
-                ("OXLINT", "1.0"),
-            )),
+            tools=FrozenOrderedDict[PinName, str](
+                *recording.tools.items(), ("OXLINT", "1.0")
+            ),
         ),
     )
     assert ok(encoded(updated)) != ok(encoded(recording))
@@ -126,17 +122,17 @@ def test_removing_another_rule_keeps_the_cases_bytes(
     assert report is not None
     assert report.status == (1 if kept else 0)
     assert decode_json(report.text, schema=OxlintReport) == OxlintReport(
-        diagnostics=FrozenList(kept)
+        diagnostics=FrozenList.of(kept)
     )
     different = diagnostic("no-bitwise", message="changed")
     assert second != captured(
         tmp_path / "changed",
-        cases=FrozenList((TARGET,)),
-        findings=FrozenList((different,)),
+        cases=FrozenList(TARGET),
+        findings=FrozenList(different),
     )
 
 
-@pytest.mark.parametrize("status", FrozenList((-9, 1, 2)))
+@pytest.mark.parametrize("status", FrozenList(-9, 1, 2))
 def test_a_producer_failure_cannot_be_filtered_into_a_pass(status: int) -> None:
     failed = Recorded(text='{"diagnostics":[]}', status=status)
     with pytest.raises(ValueError, match="producer exited"):

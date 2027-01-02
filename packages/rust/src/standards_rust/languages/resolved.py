@@ -175,7 +175,7 @@ def failed(message: str, *, fix: str | None = None) -> Verdict:
 
 
 def rustup(*argv: str) -> FrozenList[str]:
-    return FrozenList(("rustup", "run", NIGHTLY, *argv))
+    return FrozenList("rustup", "run", NIGHTLY, *argv)
 
 
 @std.effect.do
@@ -267,7 +267,7 @@ def cargo_command(
 ) -> std.effect.Steps[FrozenList[str], OSError]:
     for name in ("rust-toolchain.toml", "rust-toolchain"):
         if (yield from optional_file(context.project / name)):
-            return FrozenList(("cargo",))
+            return FrozenList("cargo")
     return rustup("cargo")
 
 
@@ -276,7 +276,7 @@ def metadata_command(
     *,
     options: Iterable[str],
 ) -> FrozenList[str]:
-    return FrozenList((*cargo, "metadata", "--format-version=1", *options))
+    return FrozenList(*cargo, "metadata", "--format-version=1", *options)
 
 
 def invalid_utf8(error: UnicodeDecodeError) -> Malformed:
@@ -298,8 +298,8 @@ def cargo_metadata(result: Finished) -> Steps[WorkspaceFields, Malformed]:
     if (
         not members
         or not workspace.get("workspace_root").is_absolute()
-        or FrozenOrderedSet(members)
-        - FrozenOrderedSet(package.get("id") for package in packages)
+        or FrozenOrderedSet.of(members)
+        - FrozenOrderedSet.of(package.get("id") for package in packages)
         or any(
             not entry.get("manifest_path").is_absolute() for entry in packages
         )
@@ -322,11 +322,8 @@ def cargo_lock(
 
 def lock_options(lock: Path, *, scratch: Path) -> FrozenList[str]:
     if lock != scratch / "Cargo.lock":
-        return FrozenList(("--locked",))
-    return FrozenList((
-        "--config",
-        f"resolver.lockfile-path='{lock.as_posix()}'",
-    ))
+        return FrozenList("--locked")
+    return FrozenList("--config", f"resolver.lockfile-path='{lock.as_posix()}'")
 
 
 @std.effect.do
@@ -377,7 +374,7 @@ def configured_features(
 ) -> Iterator[FrozenList[str]]:
     yield FrozenList()
     if any(package.get("features") for package in workspace.get("packages")):
-        yield FrozenList(("--all-features",))
+        yield FrozenList("--all-features")
 
 
 @final
@@ -514,7 +511,7 @@ def confirmed_sources(
     reports: OrderedSequence[Report],
     texts: OrderedMapping[PurePosixPath, str],
 ) -> std.effect.Steps[OrderedMapping[PurePosixPath, str], Never]:
-    paths = FrozenOrderedSet(
+    paths = FrozenOrderedSet.of(
         row.site.path
         for report in reports
         for row in report.findings
@@ -538,7 +535,9 @@ def confirmed_sources(
                         return None
 
     entries = yield from (Ok(paths) >> each(confirmed, at_once=1))
-    return FrozenOrderedDict(entry for entry in entries if entry is not None)
+    return FrozenOrderedDict.of_pairs(
+        entry for entry in entries if entry is not None
+    )
 
 
 @std.effect.do
@@ -554,7 +553,7 @@ def report(
     macros = (
         FrozenList[SiteFields]() if selected else fields.get("allowed_macros")
     )
-    matches = FrozenList(
+    matches = FrozenList.of(
         entry
         for entry in fields.get("findings")
         if not selected or entry.get("rule") in selected
@@ -574,7 +573,7 @@ def report(
             source=source,
             manifest=manifest,
             profile=TargetKind(fields.get("profile")),
-            features=FrozenList(sorted(features)),
+            features=FrozenList.of(sorted(features)),
         ),
         package=fields.get("package"),
         platform=fields.get("target"),
@@ -592,7 +591,7 @@ def evidence_files(
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
     matches = partial(glob, pattern, root_dir=directory, include_hidden=True)
     names = yield from blocking.call(std.result.catching(OSError)(matches))
-    return FrozenList(directory / name for name in sorted(names))
+    return FrozenList.of(directory / name for name in sorted(names))
 
 
 def evidence_text(path: Path) -> Effect[str, Malformed]:
@@ -644,7 +643,7 @@ def implementations(rows: OrderedSequence[ReportFields]) -> OrderedSet[str]:
                     site.get("column"),
                 )
 
-    sites = FrozenOrderedSet(
+    sites = FrozenOrderedSet.of(
         site for report in rows for site in locations(report)
     )
     counts = (site.subject for site in sites) ^ tallied()
@@ -654,10 +653,10 @@ def implementations(rows: OrderedSequence[ReportFields]) -> OrderedSet[str]:
         for row in report.get("findings")
         if row.get("rule") == "blanket-bound"
     )
-    blanket = FrozenOrderedSet(
+    blanket = FrozenOrderedSet.of(
         subject for row in aliases for subject in row.get("subjects", ())
     )
-    return blanket | FrozenOrderedSet(
+    return blanket | FrozenOrderedSet.of(
         name for name, count in counts.items() if count > 1
     )
 
@@ -721,7 +720,7 @@ def reviewed(
         target=fields.get("target"),
         features=fields.get("features"),
         files=fields.get("files"),
-        findings=FrozenList((*findings, *additional)),
+        findings=FrozenList(*findings, *additional),
         allowed_macros=fields.get("allowed_macros"),
     )
 
@@ -738,20 +737,20 @@ def build_reports(
     )
     searches = (search for row in rows for search in row.get("lookups", ()))
     tables = searches ^ grouped(by=definition)
-    conflicts = FrozenOrderedSet(
+    conflicts = FrozenOrderedSet.of(
         key for key, entries in tables.items() if disagreeing(entries)
     )
     shared = implementations(rows)
-    positions = FrozenOrderedSet(
+    positions = FrozenOrderedSet.of(
         name for row in rows for name in row.get("positions", ())
     )
-    ordered = FrozenOrderedSet(
+    ordered = FrozenOrderedSet.of(
         name
         for row in rows
         for name in row.get("ordered_uses", ())
         if name not in positions
     )
-    return FrozenList(
+    return FrozenList.of(
         reviewed(row, conflicts=conflicts, shared=shared, ordered=ordered)
         for row in rows
     )
@@ -797,7 +796,7 @@ def target_of(
         source=source,
         manifest=manifest,
         profile=TargetKind.TEST if profile.get("test") else TargetKind.BUILD,
-        features=FrozenList(sorted(features)),
+        features=FrozenList.of(sorted(features)),
     )
 
 
@@ -898,7 +897,7 @@ def workspace_reports(
     )
     build = Build(
         binary=binary,
-        cargo=FrozenList(cargo),
+        cargo=FrozenList.of(cargo),
         lock_options=lock_options(lock, scratch=scratch),
         inspection=inspection,
     )
@@ -921,7 +920,7 @@ def workspace_reports(
         )
     ) is not None:
         return failure
-    return FrozenList(
+    return FrozenList.of(
         row
         for result in reports
         if not isinstance(result, Verdict)
@@ -941,7 +940,7 @@ def inventory_written(
         )
         >> each(build_reports, at_once=1)
     )
-    rows = FrozenList(row for build in builds for row in build)
+    rows = FrozenList.of(row for build in builds for row in build)
     encoded = yield from Json(
         FrozenList[ReportFields], tags=Tags.OMITTED
     ).render(rows)
@@ -969,7 +968,7 @@ def analysed(
     if failure := (yield from check_compiler(context, cargo=cargo)):
         return failure
     inspection = Inspection(
-        mode=mode, selected=FrozenOrderedSet(selected), tracer=tracer
+        mode=mode, selected=FrozenOrderedSet.of(selected), tracer=tracer
     )
     binary = (
         prebuilt if prebuilt is not None else scratch / "standards-rust-driver"
@@ -1004,8 +1003,8 @@ def report_outcome(
     rules: Iterable[str],
 ) -> std.effect.Steps[Outcome, Malformed]:
     project = yield from absolute(Path(), project=context.project)
-    active = FrozenOrderedSet(rules)
-    rows = FrozenList(
+    active = FrozenOrderedSet.of(rules)
+    rows = FrozenList.of(
         row for row in findings(reports, project=project) if row.rule in active
     )
     exceptions = yield from blocking.call(
@@ -1049,8 +1048,8 @@ def checked(
 def source_paths() -> FrozenList[str]:
     source = Path(__file__).absolute()
     package = source.parent.parent
-    return FrozenList((
+    return FrozenList(
         (package / SOURCES).as_posix(),
         source.as_posix(),
         (package / "rules" / "resolved.py").as_posix(),
-    ))
+    )

@@ -2,7 +2,7 @@ id: sorted-key-indexed-dict-comprehension
 language: python
 severity: error
 message: "this comprehension sorts keys and looks each one up again"
-note: "sort the pairs with `pairs = sorted(d.items())` and return `FrozenOrderedDict(pairs)`"
+note: "sort the pairs with `pairs = sorted(d.items())` and return `FrozenOrderedDict.of_pairs(pairs)`"
 metadata:
   category: banned
   topic: collections

@@ -57,7 +57,7 @@ class Annotation:
 
 
 def arguments(form: object) -> FrozenList[object]:
-    return FrozenList(get_args(form))
+    return FrozenList.of(get_args(form))
 
 
 def underlying(form: object) -> object:
@@ -73,7 +73,9 @@ def annotation(form: object) -> Annotation:
     resolved = underlying(form)
     if get_origin(resolved) is Annotated:
         inner, *metadata = arguments(resolved)
-        return Annotation(form=underlying(inner), metadata=FrozenList(metadata))
+        return Annotation(
+            form=underlying(inner), metadata=FrozenList.of(metadata)
+        )
     return Annotation(form=resolved, metadata=FrozenList())
 
 
@@ -91,7 +93,7 @@ def style_of(hint: Annotation, *, name: str) -> Style:
             isinstance(item, Flag) for item in items
         ):
             return Flags(
-                entries=FrozenList(
+                entries=FrozenList.of(
                     item for item in items if isinstance(item, Flag)
                 )
             )
@@ -125,7 +127,7 @@ def literals(form: object) -> Iterator[str]:
 
 
 def tag_of(hint: Annotation) -> Tag:
-    match FrozenList(literals(hint.form)), style_of(hint, name="command"):
+    match FrozenList.of(literals(hint.form)), style_of(hint, name="command"):
         case [name], Help(
             text=text, short=None, metavar=None, exclusive=None
         ) if name and not name.startswith("-") and name.split() == [name]:
@@ -218,14 +220,14 @@ def parameter(name: str, *, hint: Annotation, default: object) -> Argument:
             name=name,
             style=style,
             arity="many" if optional else "some",
-            choices=FrozenList(literals(element)),
+            choices=FrozenList.of(literals(element)),
         )
         return Argument(field=field, convert=converter(element, name=name))
     field = Parameter(
         name=name,
         style=style,
         arity="optional" if optional else "one",
-        choices=FrozenList(literals(form)),
+        choices=FrozenList.of(literals(form)),
     )
     return Argument(field=field, convert=converter(form, name=name))
 
@@ -280,7 +282,7 @@ def variants(form: object) -> FrozenList[object]:
     resolved = underlying(form)
     if get_origin(resolved) is UnionType:
         return arguments(resolved)
-    return FrozenList((resolved,))
+    return FrozenList(resolved)
 
 
 def declared(
@@ -301,7 +303,9 @@ def declared(
 
 
 def child_of(declarations: OrderedSequence[Argument | Child]) -> Child | None:
-    match FrozenList(item for item in declarations if isinstance(item, Child)):
+    match FrozenList.of(
+        item for item in declarations if isinstance(item, Child)
+    ):
         case []:
             return None
         case [child]:
@@ -335,17 +339,17 @@ def command(variant: object, *, parents: OrderedSequence[object]) -> Command:
     hints: FrozenOrderedDict[str, object] = FrozenOrderedDict.of(
         get_type_hints(variant, include_extras=True)
     )
-    members: OrderedSequence[Field[object]] = FrozenList(fields(variant))
+    members: OrderedSequence[Field[object]] = FrozenList.of(fields(variant))
     checked_fields(members)
     tag = hints.get("command")
-    path = FrozenList((*parents, variant))
-    declarations = FrozenList(
+    path = FrozenList(*parents, variant)
+    declarations = FrozenList.of(
         declared(item, form=hints.get(item.name), parents=path)
         for item in members
         if item.name != "command"
     )
     child = child_of(declarations)
-    parameters = FrozenList(
+    parameters = FrozenList.of(
         field for field in declarations if isinstance(field, Argument)
     )
     checked(parameters)
@@ -369,12 +373,12 @@ def commands(
     *,
     parents: OrderedSequence[object],
 ) -> FrozenList[Command]:
-    records = FrozenList(
+    records = FrozenList.of(
         command(variant, parents=parents) for variant in variants(spec)
     )
     if not parents and len(records) == 1:
         return records
-    names = FrozenList(
+    names = FrozenList.of(
         item.tag.name for item in records if item.tag is not None
     )
     if len(names) != len(records):

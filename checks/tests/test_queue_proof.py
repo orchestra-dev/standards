@@ -3,15 +3,14 @@ from pathlib import Path
 
 import pygit2
 import pytest
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command
 from pygit2.enums import ResetMode
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.worktrees import track
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
-lazy from checks.plan.host import Shell
 
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command
 from tests.queue_data import (
     MAIN,
     PART,
@@ -26,6 +25,7 @@ from tests.queue_data import (
     verify_at,
 )
 from tests.queue_scenarios import queued
+lazy from checks.plan.host import Shell
 
 
 def checked_both_ways(
@@ -40,7 +40,7 @@ def checked_both_ways(
     return capsys.readouterr().out
 
 
-@pytest.mark.parametrize("fixture", FrozenList(("initial", "changed")))
+@pytest.mark.parametrize("fixture", FrozenList("initial", "changed"))
 def test_queue_reuses_only_matching_declared_inputs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -146,16 +146,14 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
 ) -> None:
     fresh, head = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     pygit2.Repository(fresh).reset(head, ResetMode.HARD)
-    unproven = amend(
-        SKIPPED, to(Check, run=Command(argv=FrozenList(("test",))))
-    )
+    unproven = amend(SKIPPED, to(Check, run=Command(argv=FrozenList("test"))))
     supplied = amend(
         verify_at(fresh, scope="pr/17"),
         to(
             Shell,
             languages=FrozenOrderedDict.of({
                 "python": partial(
-                    loadable, FakeLanguage(declared=FrozenList((unproven,)))
+                    loadable, FakeLanguage(declared=FrozenList(unproven))
                 ),
             }),
         ),
@@ -168,7 +166,7 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
     )
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 1)))
+@pytest.mark.parametrize("status", FrozenList(0, 1))
 def test_queue_runs_only_the_units_with_changed_keys(
     tmp_path: Path,
     status: int,

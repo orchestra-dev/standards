@@ -85,7 +85,7 @@ def test_the_wire_name_matches_the_declaration_through_imports(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         DISPATCH.replace('"AssistantDelta"', '"Delta"'),
         DISPATCH.replace("len(payload)", "len(sibling)", 1),
         DISPATCH.replace("len(payload) == 1", "len(payload) >= 1", 1),
@@ -117,21 +117,23 @@ def test_the_wire_name_matches_the_declaration_through_imports(
             "",
         ),
         'value = validated(payload["AssistantDelta"], AssistantDelta)\n',
-    )),
+    ),
 )
 def test_unproven_tags_and_extra_processing_are_untouched(
     tmp_path: Path,
     source: str,
 ) -> None:
-    assert not FrozenList(reports(tmp_path, source))
+    assert not FrozenList.of(reports(tmp_path, source))
 
 
 def test_unavailable_codec_and_unsupported_records_stay_quiet(
     tmp_path: Path,
 ) -> None:
-    assert not FrozenList(reports(tmp_path / "legacy", codec=("", MODEL)))
-    assert not FrozenList(reports(tmp_path / "missing", codec=(TAGS, "")))
+    assert not FrozenList.of(reports(tmp_path / "legacy", codec=("", MODEL)))
+    assert not FrozenList.of(reports(tmp_path / "missing", codec=(TAGS, "")))
     plain = EVENTS.replace("@shape\n", "")
-    assert not FrozenList(reports(tmp_path / "ordinary", declarations=plain))
+    assert not FrozenList.of(reports(tmp_path / "ordinary", declarations=plain))
     allowance = entry(FILE.as_posix(), rule=RULE)
-    assert not FrozenList(reports(tmp_path / "excepted", exceptions=allowance))
+    assert not FrozenList.of(
+        reports(tmp_path / "excepted", exceptions=allowance)
+    )

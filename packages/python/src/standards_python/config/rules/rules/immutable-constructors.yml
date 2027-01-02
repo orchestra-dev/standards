@@ -14,7 +14,7 @@ utils:
         kind: call
         has:
           field: function
-          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[|$)|FrozenOrderedDict[.]of$)"
+          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[.*\\])?[.]of(_pairs)?$)"
 rule:
   kind: call
   pattern: $CALL
@@ -23,13 +23,21 @@ rule:
     regex: "^(collections[.])?(list|dict|bytearray|deque|defaultdict|OrderedDict|Counter)$"
   not: { matches: frozen-argument }
 rewriters:
+  - id: frozen-empty-list
+    rule: { pattern: "list()" }
+    fix: FrozenList()
   - id: frozen-list
-    rule: { pattern: "list($$$ARGUMENTS)" }
-    fix: FrozenList($$$ARGUMENTS)
+    rule:
+      kind: call
+      pattern: $READ
+      has: { field: function, kind: identifier, regex: "^list$" }
+    transform:
+      REST: { substring: { source: $READ, startChar: 4 } }
+    fix: FrozenList.of$REST
   - id: kept
     rule: { pattern: $KEPT }
     fix: $KEPT
 transform:
   FROZEN:
-    rewrite: { rewriters: [frozen-list, kept], source: $CALL }
+    rewrite: { rewriters: [frozen-empty-list, frozen-list, kept], source: $CALL }
 fix: $FROZEN

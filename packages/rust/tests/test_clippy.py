@@ -78,7 +78,7 @@ def test_workspace_clippy_keeps_the_standard_bans_alongside_project_settings() -
         "msrv": "1.90",
         "custom": FrozenOrderedDict.of({
             "date ü": date(2026, 11, 30),
-            "values": FrozenList((FrozenOrderedDict.of({"threshold": 2}),)),
+            "values": FrozenList(FrozenOrderedDict.of({"threshold": 2})),
         }),
     })
     assert [ban.setting() for ban in config.disallowed_types] == [
@@ -112,7 +112,7 @@ def test_the_standard_settings_win_over_the_project_settings() -> None:
 
 @pytest.mark.parametrize(
     "setting",
-    FrozenList(('"serde_json::Value"', '[{ reason = "typed payloads" }]')),
+    FrozenList('"serde_json::Value"', '[{ reason = "typed payloads" }]'),
 )
 def test_clippy_rejects_malformed_standard_bans(setting: str) -> None:
     found = decode_clippy(f"disallowed-types = {setting}")

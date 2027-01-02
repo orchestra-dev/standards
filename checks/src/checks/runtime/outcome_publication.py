@@ -175,7 +175,7 @@ def publish_plan(
         _ = path.write_text(plan_json(plan), encoding="utf-8")
         work = shell.tools.run(
             Invocation(
-                argv=FrozenList((
+                argv=FrozenList(
                     executable,
                     "-I",
                     "-m",
@@ -184,7 +184,7 @@ def publish_plan(
                     "publish",
                     str(path),
                     *destination,
-                )),
+                ),
                 cwd=shell.folder.as_posix(),
                 env=shell.environment,
             ),

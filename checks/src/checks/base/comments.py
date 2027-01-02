@@ -39,12 +39,9 @@ class Source:
     syntax: object = field(default=None, repr=False)
 
     def _values(self) -> FrozenList[object]:
-        return FrozenList((
-            self.text,
-            self.comments,
-            self.attributes,
-            self.parse_status,
-        ))
+        return FrozenList(
+            self.text, self.comments, self.attributes, self.parse_status
+        )
 
     @override
     def __eq__(self, other: object) -> bool:

@@ -44,7 +44,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({POSITIONAL_SINGLE_ARGUMENT: GUIDE})
 type Declaration = FunctionDef | AsyncFunctionDef | ClassDef
 
 
-CONSTRUCTION: Final = FrozenOrderedSet(("__init__", "__new__"))
+CONSTRUCTION: Final = FrozenOrderedSet("__init__", "__new__")
 
 
 def ordinary(member: stmt) -> bool:
@@ -63,7 +63,7 @@ def ordinary(member: stmt) -> bool:
 
 
 def constructor(declaration: ClassDef) -> str | None:
-    match FrozenList(
+    match FrozenList.of(
         member for member in declaration.body if not ordinary(member)
     ):
         case [FunctionDef(name="__init__", decorator_list=[], args=signature)]:
@@ -119,7 +119,7 @@ def parameters(
     *,
     kinds: SymbolKinds,
 ) -> Iterator[tuple[SymbolFact, str]]:
-    declarations = FrozenList(
+    declarations = FrozenList.of(
         item
         for item in tree.body
         if isinstance(item, FunctionDef | AsyncFunctionDef | ClassDef)

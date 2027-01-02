@@ -9,7 +9,7 @@ from std.record import record
 
 from standards_rust.rules.rust_paths import RustPath, rust_path
 
-POINTERS: Final = FrozenList(
+POINTERS: Final = FrozenList.of(
     map(
         rust_path,
         (
@@ -25,11 +25,9 @@ KEEP_PLAIN: Final = (
     "keep a recursive type's parts in a `Vec` and refer to them by index"
 )
 PLAIN: Final = f"the core holds plain values; fix: {KEEP_PLAIN}"
-BAN_KEYS: Final = FrozenList((
-    "disallowed-types",
-    "disallowed-methods",
-    "disallowed-macros",
-))
+BAN_KEYS: Final = FrozenList(
+    "disallowed-types", "disallowed-methods", "disallowed-macros"
+)
 
 
 @final
@@ -63,17 +61,16 @@ def merged_bans(
     *,
     standard: OrderedSequence[ClippyBan],
 ) -> FrozenList[ClippyBan]:
-    paths = FrozenList(item.path for item in standard)
-    return FrozenList((
-        *standard,
-        *(item for item in base if item.path not in paths),
-    ))
+    paths = FrozenList.of(item.path for item in standard)
+    return FrozenList(
+        *standard, *(item for item in base if item.path not in paths)
+    )
 
 
 def ban_settings(
     bans: Iterable[ClippyBan],
 ) -> FrozenList[FrozenOrderedDict[str, FrozenTomlValue] | str]:
-    return FrozenList(map(ClippyBan.setting, bans))
+    return FrozenList.of(map(ClippyBan.setting, bans))
 
 
 class ClippyScope(Enum):
@@ -91,8 +88,8 @@ def rendered(
         base.disallowed_types,
         standard=standard.disallowed_types,
     )
-    known = FrozenList(item.path for item in types)
-    pointers = FrozenList(
+    known = FrozenList.of(item.path for item in types)
+    pointers = FrozenList.of(
         ClippyBan(path=pointer, options=FrozenOrderedDict.of({"reason": PLAIN}))
         for pointer in POINTERS
         if scope is ClippyScope.CORE and pointer not in known

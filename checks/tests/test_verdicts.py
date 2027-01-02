@@ -23,11 +23,11 @@ def test_exited_judges_the_status_with_the_findings() -> None:
     assert exited(0, missing=MISSING) == Verdict(status=Passed())
     assert exited(0, missing=MISSING, findings=(FINDING,)) == Verdict(
         status=Passed(),
-        findings=FrozenList((FINDING,)),
+        findings=FrozenList(FINDING),
     )
     assert exited(1, missing=MISSING, findings=(FINDING,)) == Verdict(
         status=Failed(),
-        findings=FrozenList((FINDING,)),
+        findings=FrozenList(FINDING),
     )
     assert exited(2, missing=MISSING) == Verdict(status=Failed())
     assert exited(NOT_STARTED, missing=MISSING, findings=(FINDING,)) is MISSING

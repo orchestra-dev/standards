@@ -24,7 +24,7 @@ from standards_python.rules.tool_output import RuffViolation
 
 @pytest.mark.parametrize(
     ("text", "locations"),
-    FrozenList((
+    FrozenList(
         (
             (
                 "from std.record import record\n"
@@ -68,7 +68,7 @@ from standards_python.rules.tool_output import RuffViolation
                 "async def read(first: bool, /, second: bool, *args: bool, "
                 "strict: 'bool' = False, **kwargs: bool) -> bool: ...\n"
             ),
-            FrozenList(
+            FrozenList.of(
                 (BOOL_PARAMETER, (1, col)) for col in (15, 31, 46, 58, 84)
             ),
         ),
@@ -162,7 +162,7 @@ from standards_python.rules.tool_output import RuffViolation
             ),
             ((BOOL_PARAMETER, (2, 24)),),
         ),
-    )),
+    ),
 )
 def test_bool_fields_and_parameters(
     tmp_path: Path,
@@ -173,10 +173,10 @@ def test_bool_fields_and_parameters(
     tree = parse(text)
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
-    found = FrozenList(findings(tree, kinds=kinds, file=file))
+    found = FrozenList.of(findings(tree, kinds=kinds, file=file))
 
     assert (
-        FrozenList(
+        FrozenList.of(
             sorted((item.scope, (item.line, item.column)) for item in found)
         )
         == locations
@@ -199,8 +199,8 @@ def test_shell_typed_dicts_keep_external_boolean_fields(tmp_path: Path) -> None:
     file = tmp_path / "shell.py"
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
-    excluded = FrozenOrderedSet[RecordForm]((RecordForm.TYPED_DICT,))
-    found = FrozenList(
+    excluded = FrozenOrderedSet[RecordForm](RecordForm.TYPED_DICT)
+    found = FrozenList.of(
         findings(
             tree,
             kinds=kinds,
@@ -209,7 +209,7 @@ def test_shell_typed_dicts_keep_external_boolean_fields(tmp_path: Path) -> None:
         )
     )
 
-    assert FrozenList((item.scope, item.line) for item in found) == (
+    assert FrozenList.of((item.scope, item.line) for item in found) == (
         (BOOL_FIELD, 8),
         (BOOL_PARAMETER, 9),
     )
@@ -227,14 +227,16 @@ def test_ruff_exempts_only_std_boolean_payload_sites(tmp_path: Path) -> None:
     file = tmp_path / "shell.py"
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
-    assert FrozenList(ruff_booleans.allowed(tree, kinds=kinds, file=file)) == (
+    assert FrozenList.of(
+        ruff_booleans.allowed(tree, kinds=kinds, file=file)
+    ) == (
         ruff_booleans.Site(code="FBT001", position=(3, 9)),
         ruff_booleans.Site(code="FBT003", position=(6, 32)),
         ruff_booleans.Site(code="FBT003", position=(5, 6)),
     )
 
 
-@pytest.mark.parametrize("probe", FrozenList((Probe.ACTIVE, Probe.UNEXCEPTED)))
+@pytest.mark.parametrize("probe", FrozenList(Probe.ACTIVE, Probe.UNEXCEPTED))
 def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
     tmp_path: Path,
     probe: Probe,
@@ -242,7 +244,7 @@ def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
     file = PurePosixPath("program.py")
     statement = "label = 'é'; other(True); Start(False)\n"
     text = "from std.result import Ok as Start\n" + statement
-    violations = FrozenList(
+    violations = FrozenList.of(
         RuffViolation(
             path=file,
             code="FBT003",
@@ -262,6 +264,6 @@ def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
         probe=probe,
     )
 
-    assert FrozenList(
+    assert FrozenList.of(
         (finding.code, finding.line, finding.column) for finding in remaining
     ) == (("FBT003", 2, statement.index("True") + 1),)

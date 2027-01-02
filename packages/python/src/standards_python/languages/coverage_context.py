@@ -13,11 +13,11 @@ HYPOTHESIS_PLUGIN: Final = str(
     / "hypothesis_plugin"
     / "standards_hypothesis_runner.py",
 )
-TEST_PLUGINS: Final = FrozenList((
+TEST_PLUGINS: Final = FrozenList(
     HYPOTHESIS_PLUGIN,
     str(Path(__file__).parent.parent / "pytest_recording.py"),
     str(Path(__file__).parent / "pytest_recording_data.py"),
-))
+)
 CACHE_FORMAT: Final = "mutmut-3.10-coverage-2"
 
 

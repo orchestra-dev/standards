@@ -48,7 +48,7 @@ ROW: Final = """{
 
 def diagnostic(text: str) -> OxlintDiagnostic:
     item = decode_json(text, schema=OxlintItem)
-    [found] = oxlint_diagnostics(OxlintReport(diagnostics=FrozenList((item,))))
+    [found] = oxlint_diagnostics(OxlintReport(diagnostics=FrozenList(item)))
     return found
 
 
@@ -57,13 +57,13 @@ def symbol(text: str) -> KnipItem:
 
 
 def test_unformatted_names_each_path_oxfmt_lists() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         unformatted((
             PurePosixPath("src/a.ts"),
             PurePosixPath("b c.ts"),
             PurePosixPath("src/d.ts"),
         ))
-    ) == FrozenList(
+    ) == FrozenList.of(
         Finding(
             rule="oxfmt",
             message="not formatted as oxfmt formats it; fix: run oxfmt on it",
@@ -74,7 +74,7 @@ def test_unformatted_names_each_path_oxfmt_lists() -> None:
 
 
 def test_compiled_reads_located_and_global_errors() -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         compiled((
             "src/a.ts(4,7): error TS2322: Type 'x' is not assignable.",
             "error TS5083: Cannot read file.",
@@ -119,12 +119,12 @@ def test_an_oxlint_diagnostic_becomes_a_finding_and_a_line() -> None:
 def test_an_oxlint_report_keeps_its_status() -> None:
     text = f'{{"diagnostics": [{DIAGNOSTIC}, {BARE}]}}'
     assert ok(oxlint(text, 1)) == Outcome(
-        lines=FrozenList((
+        lines=FrozenList(
             "src/a.ts:3:5: no [Error/eslint(no-var)]",
             "b.ts: bare [Warning/oxlint]",
-        )),
+        ),
         status=1,
-        findings=FrozenList((
+        findings=FrozenList(
             Finding(
                 rule="eslint(no-var)",
                 message="no",
@@ -137,7 +137,7 @@ def test_an_oxlint_report_keeps_its_status() -> None:
                 path=PurePosixPath("b.ts"),
                 line=None,
             ),
-        )),
+        ),
     )
     assert ok(oxlint('{"diagnostics": []}', 0)) == Outcome()
     assert refusal(oxlint("not json", 0))
@@ -151,13 +151,13 @@ def test_knip_symbols_are_named_with_their_namespace() -> None:
     assert spaced.named() == "ns.a"
     assert blank.named() == "a"
     pair = (symbol('{"name": "a"}'), symbol('{"name": "b", "line": 2}'))
-    group = FrozenList(knip_group(pair))
+    group = FrozenList.of(knip_group(pair))
     assert len(group) == 2
 
 
 def test_knip_findings_name_each_kind_of_a_row() -> None:
     row = knip_row(decode_json(ROW, schema=KnipFile))
-    assert FrozenList(knip_findings(row)) == (
+    assert FrozenList.of(knip_findings(row)) == (
         Finding(
             rule="knip/exports",
             message="unused export `x`",

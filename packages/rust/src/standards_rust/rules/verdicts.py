@@ -17,7 +17,7 @@ class RunCompletion(Enum):
     INCOMPLETE = "incomplete"
 
 
-LIBRARY_CHECKS: Final = FrozenList(("core", "api"))
+LIBRARY_CHECKS: Final = FrozenList("core", "api")
 NO_LIBRARIES: Final = Verdict(
     status=Skipped(reason=Reason(text="no libraries")),
 )
@@ -36,7 +36,9 @@ def libraries_of(layered: Layers | Verdict) -> FrozenList[str]:
 
 
 def every(verdict: Verdict) -> OrderedMapping[str, Verdict]:
-    return FrozenOrderedDict((check, verdict) for check in LIBRARY_CHECKS)
+    return FrozenOrderedDict.of_pairs(
+        (check, verdict) for check in LIBRARY_CHECKS
+    )
 
 
 def library_verdicts(
@@ -75,14 +77,14 @@ def nextest_verdict(
                 status=Flaky()
                 if stability is NextestStability.FLAKY
                 else Passed(),
-                findings=FrozenList(findings),
+                findings=FrozenList.of(findings),
             )
         case Failed() | Flaky() | Skipped():
             return amend(
                 stale,
                 to(
                     Verdict,
-                    findings=FrozenList((*findings, *stale.findings)),
+                    findings=FrozenList(*findings, *stale.findings),
                 ),
             )
         case _:

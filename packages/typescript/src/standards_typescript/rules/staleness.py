@@ -61,7 +61,7 @@ def lint_findings(
     *,
     entries: OrderedSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
-    rules = FrozenList(entry.rule for entry in entries)
+    rules = FrozenList.of(entry.rule for entry in entries)
     return (
         Finding(
             path=PurePosixPath(normalized(item.filename)),
@@ -114,9 +114,9 @@ def lint_report(
             return Err(error)
         case _:
             diagnostics = report.value.diagnostics
-            unchecked = FrozenList(
+            unchecked = FrozenList.of(
                 path for path in files if path not in audit.scope
-            ) + FrozenList(
+            ) + FrozenList.of(
                 PurePosixPath(normalized(item.filename))
                 for item in diagnostics
                 if not item.code
@@ -148,18 +148,18 @@ def lint_entries(
     entries = audited_entries("lint", exceptions=exceptions)
     rules = audit.untyped_rules
     if rules is None:
-        return Ok(FrozenList(entries))
+        return Ok(FrozenList.of(entries))
     match rules:
         case Err(error):
             return Err(error)
         case _:
-            skipped = FrozenOrderedSet(
+            skipped = FrozenOrderedSet.of(
                 f"lint/{rule.plugin}/{rule.value}"
                 for rule in rules.value
                 if rule.analysis is OxlintAnalysis.TYPE_AWARE
             )
     return Ok(
-        FrozenList(entry for entry in entries if entry.rule not in skipped),
+        FrozenList.of(entry for entry in entries if entry.rule not in skipped),
     )
 
 
@@ -181,9 +181,9 @@ def lint(
         case _:
             entries = audited.value
     diagnostics, unchecked = main.value
-    found = FrozenList(lint_findings(diagnostics, entries=entries))
+    found = FrozenList.of(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
-        stale = FrozenList(
+        stale = FrozenList.of(
             stale_exceptions(entries, found=found, unchecked=unchecked)
         )
         return Ok(
@@ -194,18 +194,22 @@ def lint(
             return Err(error)
         case _:
             imported, unchecked_imports = imports.value
-    standard = FrozenList(entry for entry in entries if not layer_entry(entry))
-    layer_entries = FrozenList(entry for entry in entries if layer_entry(entry))
+    standard = FrozenList.of(
+        entry for entry in entries if not layer_entry(entry)
+    )
+    layer_entries = FrozenList.of(
+        entry for entry in entries if layer_entry(entry)
+    )
     return Ok(
         result(
-            FrozenList(
+            FrozenList.of(
                 stale_exceptions(standard, found=found, unchecked=unchecked)
             )
-            + FrozenList(
+            + FrozenList.of(
                 stale_exceptions(
                     layer_entries,
                     found=found
-                    + FrozenList(
+                    + FrozenList.of(
                         lint_findings(imported, entries=layer_entries)
                     ),
                     unchecked=unchecked + unchecked_imports,
@@ -258,12 +262,12 @@ def knip(
         case Err(error):
             return Err(error)
         case _:
-            found = FrozenList(
+            found = FrozenList.of(
                 Finding(path=row.file, rule=UNUSED, item=UNNAMED)
                 for report in checked.value
                 for row in report
                 if row.issues
             )
     entries = audited_entries(UNUSED, exceptions=exceptions)
-    stale = FrozenList(stale_exceptions(entries, found=found))
+    stale = FrozenList.of(stale_exceptions(entries, found=found))
     return Ok(result(stale))

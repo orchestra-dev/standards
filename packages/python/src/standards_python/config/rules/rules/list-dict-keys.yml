@@ -2,7 +2,7 @@ id: list-dict-keys
 language: python
 severity: error
 message: "`list(d.keys())` - use `list(d)`"
-note: "build from the mapping itself, which iterates its keys: `FrozenList(d)`"
+note: "build from the mapping itself, which iterates its keys: `FrozenList.of(d)`"
 metadata:
   category: banned
   topic: collections

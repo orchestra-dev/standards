@@ -34,8 +34,8 @@ lazy from checks.base.globs import Glob
 
 WORKFLOWS: Final = re.compile(r"workflows/[a-z0-9-]+(?:/SC\d+)?")
 DRIFT: Final = re.compile(r"drift:.*", DOTALL)
-UNPATHED: Final = FrozenOrderedSet(("drift", FLAKY))
-NAMING: Final = FrozenOrderedSet((RULES, UNUSED))
+UNPATHED: Final = FrozenOrderedSet("drift", FLAKY)
+NAMING: Final = FrozenOrderedSet(RULES, UNUSED)
 KNIP_PATTERN: Final = re.compile(r"[*+\\(|{^$]")
 
 
@@ -64,12 +64,9 @@ class Family:
     exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
 
     def _values(self) -> FrozenList[object]:
-        return FrozenList((
-            self.kind,
-            self.statement,
-            self.pattern,
-            self.exceptions,
-        ))
+        return FrozenList(
+            self.kind, self.statement, self.pattern, self.exceptions
+        )
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -100,7 +97,7 @@ class Known(Protocol):
     def __call__(rule: str, /, *, defined: Iterable[RuleKey]) -> bool: ...
 
 
-CORE: Final[FrozenList[Entry]] = FrozenList((
+CORE: Final[FrozenList[Entry]] = FrozenList(
     Rule(kind=COMMENT, statement="Source files hold no comments."),
     Rule(
         kind=RECORD_FORMAT,
@@ -144,7 +141,7 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
         statement="Shipped tool configuration equals the standards'.",
         pattern=DRIFT,
     ),
-))
+)
 
 
 @final
@@ -179,9 +176,9 @@ def catalog(
 ) -> Catalog:
     return Catalog(
         language=language,
-        entries=CORE + FrozenList(entries),
+        entries=CORE + FrozenList.of(entries),
         known=known,
-        named=FrozenList(named),
+        named=FrozenList.of(named),
     )
 
 
@@ -270,7 +267,7 @@ def manifest_problem(
             "lists binaries or dependencies, which only `unused` reads; fix:"
             " remove `binaries` and `dependencies`"
         )
-    if FrozenList(matched) != (str(entry.path),) or (
+    if FrozenList.of(matched) != (str(entry.path),) or (
         PurePosixPath(str(entry.path)).name != MANIFEST
     ):
         covered = ", ".join(f"`{file}`" for file in matched)
@@ -319,7 +316,7 @@ def invalidity(
     if problem := rule_problem(catalog, rule=entry.rule, defined=defined):
         return problem
     rule_kind = catalog.kind(entry.rule)
-    matched = FrozenList(
+    matched = FrozenList.of(
         file for file in files if entry.path.matches(PurePosixPath(file))
     )
     if rule_kind not in UNPATHED and not matched:
@@ -344,10 +341,10 @@ def validate(
     attributes: Iterable[tuple[str, str]],
     defined: Iterable[RuleKey] = (),
 ) -> FrozenList[Issue]:
-    tracked = FrozenList(files)
-    expected = FrozenOrderedSet(attributes)
-    rules = FrozenOrderedSet(defined)
-    return exceptions.problems + FrozenList(
+    tracked = FrozenList.of(files)
+    expected = FrozenOrderedSet.of(attributes)
+    rules = FrozenOrderedSet.of(defined)
+    return exceptions.problems + FrozenList.of(
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
             message=message,

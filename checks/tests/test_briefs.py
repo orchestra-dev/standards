@@ -1,18 +1,17 @@
 from pathlib import Path
 
 import pytest
-from checks.plan.briefs import Assignment, IssueId, Section, Ticket, rendered
-from checks.plan.declaration import Finished
-from checks.runtime.briefs import deliver, prepare
 from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, shell
 from std.collections import FrozenList
 from std.record import amend, to
 from std.result import Err
 from std.runtime import run
-lazy from checks.plan.declaration import Invocation
 lazy from std.collections import OrderedSequence
 
+from checks.plan.briefs import Assignment, IssueId, Section, Ticket, rendered
+from checks.plan.declaration import Finished
+from checks.runtime.briefs import deliver, prepare
 from tests.brief_data import (
     ACCEPTANCE,
     DONE,
@@ -22,6 +21,7 @@ from tests.brief_data import (
     TICKET,
     payload,
 )
+lazy from checks.plan.declaration import Invocation
 
 
 def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
@@ -45,18 +45,18 @@ def test_the_role_and_revision_are_in_the_same_brief_as_the_issue() -> None:
 
 @pytest.mark.parametrize(
     "sections",
-    FrozenList((
+    FrozenList(
         (DONE,),
         (GOAL,),
         (DONE, GOAL, GOAL),
         (DONE, amend(GOAL, to(Section, text=" "))),
         (GOAL, amend(DONE, to(Section, text="\t"))),
-    )),
+    ),
 )
 def test_one_nonempty_target_and_acceptance_are_required(
     sections: OrderedSequence[Section],
 ) -> None:
-    ticket = amend(TICKET, to(Ticket, sections=FrozenList(sections)))
+    ticket = amend(TICKET, to(Ticket, sections=FrozenList.of(sections)))
     result = rendered(
         LANE,
         ticket=ticket,
@@ -79,7 +79,7 @@ def test_refuse_before_any_write_when_home_reports_no_target(
 ) -> None:
     def read(call: Invocation) -> Finished:
         assert call.argv == ("home", "issue", "show", "demo", "1451", "--json")
-        return Finished(status=0, stdout=payload(FrozenList((DONE,))))
+        return Finished(status=0, stdout=payload(FrozenList(DONE)))
 
     given = shell(tmp_path, tools=faked(read))
     found = prepare(given, assignment=LANE) > run
@@ -88,7 +88,7 @@ def test_refuse_before_any_write_when_home_reports_no_target(
     assert not any(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("body", FrozenList((b"{}", b"invalid", b"\xff")))
+@pytest.mark.parametrize("body", FrozenList(b"{}", b"invalid", b"\xff"))
 def test_malformed_home_data_does_not_start_a_lane(
     tmp_path: Path,
     body: bytes,

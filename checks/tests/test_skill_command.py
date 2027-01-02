@@ -1,12 +1,12 @@
 from pathlib import Path
 
 import pytest
-from checks.cli import commanded
-from checks.plan.host import Shell
-from checks.plan.skills import Formatter
 from standards_testkit.shells import shell
 from std.record import amend, to
 
+from checks.cli import commanded
+from checks.plan.host import Shell
+from checks.plan.skills import Formatter
 from tests.skill_data import (
     BRACKETED,
     SKILL_MD,

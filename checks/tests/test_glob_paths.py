@@ -51,9 +51,9 @@ def test_the_ignored_files_of_a_project_are_named_from_its_folder(
     write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
     whole = ok(worktree(root))
     part = ok(worktree(root / "part"))
-    assert FrozenList(project_ignored(whole)) == (
+    assert FrozenList.of(project_ignored(whole)) == (
         "other/kept.log",
         "part/kept.log",
         "top.log",
     )
-    assert FrozenList(project_ignored(part)) == ("kept.log",)
+    assert FrozenList.of(project_ignored(part)) == ("kept.log",)

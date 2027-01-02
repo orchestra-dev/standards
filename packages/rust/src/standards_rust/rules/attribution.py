@@ -30,11 +30,11 @@ from standards_rust.rules.cargo import (
     workspace,
 )
 
-TESTS: Final = FrozenOrderedSet(("test",))
-ANALYSES: Final = FrozenOrderedSet(("core", "api"))
-REACHED_ONLY_WHERE_BUILT: Final = FrozenOrderedSet(("lint", "core"))
-FOUND_WHERE_OWNED: Final = FrozenOrderedSet(("mutation",))
-TEST_FAILURES: Final = FrozenOrderedSet(("failure", "error"))
+TESTS: Final = FrozenOrderedSet("test")
+ANALYSES: Final = FrozenOrderedSet("core", "api")
+REACHED_ONLY_WHERE_BUILT: Final = FrozenOrderedSet("lint", "core")
+FOUND_WHERE_OWNED: Final = FrozenOrderedSet("mutation")
+TEST_FAILURES: Final = FrozenOrderedSet("failure", "error")
 ERROR: Final = "error"
 
 
@@ -54,17 +54,17 @@ def owners(
     root: PurePosixPath,
     packages: OrderedSequence[Package],
 ) -> OrderedMapping[PurePosixPath, str] | None:
-    inside = FrozenOrderedDict(
+    inside = FrozenOrderedDict.of_pairs(
         (path, relative(path, root=root)) for path in paths
     )
-    found = FrozenOrderedDict(
+    found = FrozenOrderedDict.of_pairs(
         (path, owner(place, packages=packages))
         for path, place in inside.items()
         if not outside(place)
     )
     if len(found) != len(inside) or None in found.values():
         return None
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, package.name) for path, package in found.items() if package
     )
 
@@ -82,10 +82,10 @@ def built_packages(
     packages: Iterable[Package],
     root: PurePosixPath,
 ) -> OrderedSet[str]:
-    manifests = FrozenOrderedDict(
+    manifests = FrozenOrderedDict.of_pairs(
         (package.path / "Cargo.toml", package.name) for package in packages
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         name
         for artifact in records
         if isinstance(artifact, Artifact)
@@ -131,8 +131,8 @@ def tests_failed(
 ) -> FrozenOrderedSet[str] | None:
     if report is None:
         return None
-    members = FrozenOrderedSet(package.name for package in packages)
-    binaries = FrozenOrderedSet(
+    members = FrozenOrderedSet.of(package.name for package in packages)
+    binaries = FrozenOrderedSet.of(
         binary_package(suite.attribute("name"))
         for suite in report.children
         if suite.tag == "testsuite"
@@ -149,7 +149,7 @@ def unbuilt(
     root: PurePosixPath,
 ) -> OrderedSet[str]:
     built = built_packages(records, packages=packages, root=root)
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         package.name for package in packages if package.name not in built
     )
 
@@ -172,7 +172,7 @@ def analysed(
         else None,
     ):
         case FrozenOrderedSet() as built, FrozenOrderedSet() as found:
-            broken = FrozenOrderedSet(evidence.undocumented) | built
+            broken = FrozenOrderedSet.of(evidence.undocumented) | built
             failing = dependents(broken, packages=packages) | found
         case _:
             return None
@@ -188,7 +188,7 @@ def owning(
     packages: OrderedSequence[Package],
 ) -> FrozenOrderedSet[str] | None:
     named = owners(paths, root=root, packages=packages)
-    return FrozenOrderedSet(named.values()) if named is not None else None
+    return FrozenOrderedSet.of(named.values()) if named is not None else None
 
 
 def found_in(
@@ -270,10 +270,10 @@ def passed(
     metadata: CargoMetadata,
 ) -> Steps[FrozenOrderedSet[str], Malformed]:
     if status == "0":
-        return FrozenOrderedSet(selected)
+        return FrozenOrderedSet.of(selected)
     failed = yield from failed_or_unreached(
         check, evidence=evidence, metadata=metadata
     )
     if failed is None or not any(name in failed for name in selected):
         return FrozenOrderedSet()
-    return FrozenOrderedSet(name for name in selected if name not in failed)
+    return FrozenOrderedSet.of(name for name in selected if name not in failed)

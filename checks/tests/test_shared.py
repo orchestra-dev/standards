@@ -3,20 +3,6 @@ from typing import Final
 
 import pygit2
 import pytest
-from checks.base.globs import declared_globs
-from checks.base.modules import module_name
-from checks.base.sides import Files
-from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
-from checks.languages.repository import repository_checks
-from checks.plan.declaration import (
-    Checker,
-    CheckWork,
-    Context,
-    Launches,
-    Whole,
-)
-from checks.plan.parts import UNFIT_SPECS
-from checks.plan.units import PART, ProjectedPart
 from standards_testkit.helpers import NO_REPOSITORY, entry, ok
 from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran
@@ -31,6 +17,21 @@ from std.collections import (
 from std.effect import settled
 from std.record import amend, to
 from std.result import Ok
+
+from checks.base.globs import declared_globs
+from checks.base.modules import module_name
+from checks.base.sides import Files
+from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
+from checks.languages.repository import repository_checks
+from checks.plan.declaration import (
+    Checker,
+    CheckWork,
+    Context,
+    Launches,
+    Whole,
+)
+from checks.plan.parts import UNFIT_SPECS
+from checks.plan.units import PART, ProjectedPart
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"
@@ -69,7 +70,7 @@ def unscanned(
     *,
     selected: OrderedSequence[str],
 ) -> CheckWork:
-    passed = FrozenOrderedSet(selected)
+    passed = FrozenOrderedSet.of(selected)
     return settled(Ok(Verdict(status=Passed(), passed=passed)))
 
 
@@ -81,7 +82,7 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
         policy=unpoliced,
         scan=unscanned,
     )
-    assert FrozenList(check.name for check in declared) == (
+    assert FrozenList.of(check.name for check in declared) == (
         "exceptions",
         "rules",
         "workflows",
@@ -96,19 +97,19 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
     assert first == Check(
         name="exceptions",
         run=Whole(run=unpoliced),
-        checkers=FrozenList((
-            Checker(module=module_name(__name__), qualname="unpoliced"),
-        )),
+        checkers=FrozenList(
+            Checker(module=module_name(__name__), qualname="unpoliced")
+        ),
         launches=Launches.NONE,
     )
     assert scan.units.tool == "ast-grep"
     assert amend(scan, to(Check, units=PART)) == Check(
         name="rules",
         run=unscanned,
-        tools=FrozenList(("AST_GREP",)),
-        checkers=FrozenList((
-            Checker(module=module_name(__name__), qualname="unscanned"),
-        )),
+        tools=FrozenList("AST_GREP"),
+        checkers=FrozenList(
+            Checker(module=module_name(__name__), qualname="unscanned")
+        ),
     )
 
 
@@ -593,7 +594,7 @@ def test_parts_counts_a_part_with_explicit_checks_for_its_language(
     assert check.name == "parts"
     result = ran(check, given=given)
     lines = log(given, check="parts").splitlines()
-    indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
+    indexed = FrozenList.of(entry.path for entry in ok(given.snapshot).index)
     assert isinstance(result.status, Failed), (lines, indexed)
     assert len(lines) == 2, (lines, indexed)
     web, summary = lines
@@ -617,7 +618,7 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     tracked(root)
     given = parts_context(root)
     result = repository_verdict("parts", given=given)
-    indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
+    indexed = FrozenList.of(entry.path for entry in ok(given.snapshot).index)
     assert result == Verdict(status=Passed()), (
         log(given, check="parts"),
         indexed,
@@ -721,13 +722,13 @@ def test_the_rule_scan_declares_configuration_and_utilities_but_no_test_cases(
         shipped=((root.parent / "packaged/rules").as_posix(),),
     )
     _, scan, *_ = checks
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         Path(path).relative_to(root.parent).as_posix() for path in scan.shipped
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         "packaged/sgconfig.yml",
         "packaged/sgconfig.yaml",
         "packaged/utils",
         "work/project/sgconfig.yml",
         "work/project/sgconfig.yaml",
         "work/project/utils",
-    ))
+    )

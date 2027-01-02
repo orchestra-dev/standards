@@ -14,13 +14,13 @@ from checks.rules.docs.doc_links import is_markdown, parse
 from checks.rules.repository.generated import Section, sections, visuals
 lazy from checks.base.values import Outcome
 
-BUDGETS: Final = FrozenOrderedDict[str, int]((
+BUDGETS: Final = FrozenOrderedDict[str, int](
     ("AGENTS.md", 15),
     ("CLAUDE.md", 15),
     ("README.md", 20),
     ("PRINCIPLES.md", 30),
     ("GLOSSARY.md", 40),
-))
+)
 NO_GENERATED: Final = FrozenOrderedDict[str, str]()
 FIX: Final = "fix: put behaviour in tests, names or types, and research in a research issue"
 NO_FIXTURES: Final = FrozenList[PurePosixPath]()
@@ -81,7 +81,7 @@ def prose_of(
     *,
     generated: OrderedSequence[Section],
 ) -> str:
-    hidden = FrozenOrderedSet(
+    hidden = FrozenOrderedSet.of(
         index
         for section in generated
         for index in range(section.start, section.end + 1)
@@ -112,7 +112,7 @@ def document_problem(
         case Err(issue):
             return issue
         case Ok(found):
-            lines = FrozenList(text.splitlines(keepends=True))
+            lines = FrozenList.of(text.splitlines(keepends=True))
             for section in found:
                 if issue := section_problem(
                     section, lines=lines, generated=generated
@@ -148,7 +148,7 @@ def budgeted(
     generated: OrderedMapping[str, str] = NO_GENERATED,
 ) -> Outcome:
     return reported(
-        FrozenList(
+        FrozenList.of(
             found
             for path, text in texts.items()
             if judged(path, specs=specs, fixtures=fixtures)

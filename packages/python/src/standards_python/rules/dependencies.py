@@ -58,16 +58,16 @@ def inherited(
     root: Pyproject,
     folder: PurePosixPath,
 ) -> Pyproject:
-    own = FrozenList(sourced(member))
-    names = FrozenOrderedSet(entry.name for entry in own)
-    shared = FrozenList(
+    own = FrozenList.of(sourced(member))
+    names = FrozenOrderedSet.of(entry.name for entry in own)
+    shared = FrozenList.of(
         amend(entry, to(UvSource, path=folder / entry.path))
         if entry.path is not None
         else entry
         for entry in sourced(root)
         if entry.name not in names
     )
-    merged = FrozenList((*own, *shared))
+    merged = FrozenList(*own, *shared)
     return amend(
         member,
         to(
@@ -82,7 +82,7 @@ def dependency_roots(
     *,
     members: OrderedMapping[str, PurePosixPath],
 ) -> Iterator[PurePosixPath]:
-    named = FrozenOrderedDict(
+    named = FrozenOrderedDict.of_pairs(
         (distribution(name), path) for name, path in members.items()
     )
     return (
@@ -93,7 +93,7 @@ def dependency_roots(
 
 
 def git_sourced(pyproject: Pyproject) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         entry.name
         for entry in sourced(pyproject)
         if UvOrigin.GIT in entry.origins
@@ -153,7 +153,7 @@ def use_of(loaded: Pyproject, *, name: str) -> Use | None:
     wanted = distribution(name)
     if wanted in map(requirement, loaded.dependencies):
         return "runtime"
-    grouped = FrozenList(
+    grouped = FrozenList.of(
         requirement(declared)
         for group in loaded.dependency_groups.values()
         for declared in group
@@ -181,7 +181,7 @@ def entry_loaded(
     *,
     paths: Iterable[PurePosixPath],
 ) -> Iterator[tuple[PurePosixPath, str]]:
-    found = FrozenList(entry_points(declared))
+    found = FrozenList.of(entry_points(declared))
     return (
         (path, attribute)
         for path in paths

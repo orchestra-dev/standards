@@ -25,7 +25,7 @@ def checked(
 ) -> Outcome:
     exceptions = load(texts.get("exceptions.toml"))
     return run(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (path, texts.get(path.as_posix(), "")) for path in paths
         ),
         exceptions=exceptions,
@@ -45,7 +45,7 @@ def findings(
         ),
     })
     *found, _ = checked(map(PurePosixPath, texts), files).lines
-    return FrozenList(found)
+    return FrozenList.of(found)
 
 
 def test_clean_sources_pass() -> None:
@@ -317,7 +317,7 @@ def test_a_completed_stale_exception_is_reported_under_structure() -> None:
             "exceptions.toml": entry("a.py", rule="STR001"),
         }),
     )
-    assert FrozenList(found.rule for found in outcome.findings) == (
+    assert FrozenList.of(found.rule for found in outcome.findings) == (
         "structure",
     )
 
@@ -372,7 +372,7 @@ def test_a_wrapper_resolves_what_it_calls(
     sources: OrderedMapping[str, str],
     expected: OrderedSequence[str],
 ) -> None:
-    located = FrozenList(
+    located = FrozenList.of(
         location
         for location, _, _ in (
             line.partition(": ") for line in findings(sources)
@@ -403,7 +403,7 @@ def test_a_name_resolves_to_its_last_module_level_binding(
     sources: OrderedMapping[str, str],
     expected: OrderedSequence[str],
 ) -> None:
-    located = FrozenList(
+    located = FrozenList.of(
         location
         for location, _, _ in (
             line.partition(": ") for line in findings(sources)

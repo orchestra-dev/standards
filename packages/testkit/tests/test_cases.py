@@ -40,9 +40,9 @@ RULES: Final = catalog("python", entries=(SHELL, STRUCTURE, OTHER))
 FAILING: Final = Case(
     rule="shell",
     check="shell",
-    findings=FrozenList((
-        Found(rule="shell", path=PurePosixPath("a.py"), line=1),
-    )),
+    findings=FrozenList(
+        Found(rule="shell", path=PurePosixPath("a.py"), line=1)
+    ),
 )
 PASSING: Final = Case(rule="shell", check="shell")
 
@@ -50,52 +50,52 @@ PASSING: Final = Case(rule="shell", check="shell")
 def test_a_case_with_findings_is_named_failing_and_expects_them() -> None:
     assert FAILING.name == "shell-fails"
     assert FAILING.expected == Ran(
-        statuses=FrozenList(("failed",)),
+        statuses=FrozenList("failed"),
         findings=FAILING.findings,
     )
 
 
 def test_a_case_without_findings_is_named_passing_and_expects_none() -> None:
     assert PASSING.name == "shell-passes"
-    assert PASSING.expected == Ran(statuses=FrozenList(("passed",)))
+    assert PASSING.expected == Ran(statuses=FrozenList("passed"))
     assert PASSING.files == EMPTY_MAPPING
 
 
 def test_a_catalogs_own_entries_leave_out_the_cores() -> None:
     assert CORE
-    assert FrozenList(own(RULES)) == (SHELL, STRUCTURE, OTHER)
+    assert FrozenList.of(own(RULES)) == (SHELL, STRUCTURE, OTHER)
 
 
 def test_an_entry_with_both_cases_is_covered() -> None:
-    cases = FrozenList((FAILING, PASSING))
-    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=cases)) == ()
+    cases = FrozenList(FAILING, PASSING)
+    assert FrozenList.of(uncovered(RULES, entries=(SHELL,), cases=cases)) == ()
 
 
 def test_an_entry_is_named_for_each_case_it_lacks() -> None:
-    failing = FrozenList((FAILING,))
-    assert FrozenList(
+    failing = FrozenList(FAILING)
+    assert FrozenList.of(
         uncovered(RULES, entries=(SHELL, STRUCTURE), cases=failing)
     ) == (
         "`shell` has no passing case",
         "`structure` has no failing case",
         "`structure` has no passing case",
     )
-    passing = FrozenList((PASSING,))
-    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=passing)) == (
+    passing = FrozenList(PASSING)
+    assert FrozenList.of(uncovered(RULES, entries=(SHELL,), cases=passing)) == (
         "`shell` has no failing case",
     )
 
 
 def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
-    cases = FrozenList((
+    cases = FrozenList(
         Case(
             rule="STR1",
             check="structure",
-            findings=FrozenList((Found(rule="STR1"),)),
+            findings=FrozenList(Found(rule="STR1")),
         ),
         Case(rule="STR1", check="structure"),
-    ))
-    assert FrozenList(
+    )
+    assert FrozenList.of(
         uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases)
     ) == (
         "`ruff` has no failing case",
@@ -107,14 +107,14 @@ def test_a_failing_case_expects_a_finding_of_its_own_rule() -> None:
     other = Case(
         rule="shell",
         check="shell",
-        findings=FrozenList((Found(rule="F401"),)),
+        findings=FrozenList(Found(rule="F401")),
     )
     both = Case(
         rule="shell",
         check="shell",
-        findings=FrozenList((Found(rule="F401"), Found(rule="shell"))),
+        findings=FrozenList(Found(rule="F401"), Found(rule="shell")),
     )
-    assert FrozenList(misnamed((FAILING, PASSING, other, both))) == (
+    assert FrozenList.of(misnamed((FAILING, PASSING, other, both))) == (
         "`shell-fails` expects no finding of `shell`",
     )
 
@@ -123,10 +123,10 @@ def test_the_gaps_are_the_uncovered_entries_then_the_misnamed_cases() -> None:
     other = Case(
         rule="shell",
         check="shell",
-        findings=FrozenList((Found(rule="F401"),)),
+        findings=FrozenList(Found(rule="F401")),
     )
-    cases = FrozenList((other,))
-    assert FrozenList(gaps(RULES, entries=(SHELL,), cases=cases)) == (
+    cases = FrozenList(other)
+    assert FrozenList.of(gaps(RULES, entries=(SHELL,), cases=cases)) == (
         "`shell` has no passing case",
         "`shell-fails` expects no finding of `shell`",
     )
@@ -202,7 +202,7 @@ def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
         seen.record((case, given))
         return Outcome(
             status=1,
-            findings=FrozenList((
+            findings=FrozenList(
                 Finding(
                     rule="shell",
                     message="too many decisions",
@@ -210,18 +210,18 @@ def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
                     line=1,
                 ),
                 Finding(rule="shell", message="too large a share"),
-            )),
+            ),
         )
 
     found = ran(FAILING, project=project, judge=judge)
 
     assert seen.seen() == ((FAILING, project),)
     assert found == Ran(
-        statuses=FrozenList(("failed",)),
-        findings=FrozenList((
+        statuses=FrozenList("failed"),
+        findings=FrozenList(
             Found(rule="shell", path=PurePosixPath("src/a.py"), line=1),
             Found(rule="shell"),
-        )),
+        ),
     )
 
 
@@ -235,7 +235,7 @@ def test_a_case_whose_judge_passes_has_passed() -> None:
         judge=pass_case,
     )
 
-    assert found == Ran(statuses=FrozenList(("passed",)))
+    assert found == Ran(statuses=FrozenList("passed"))
 
 
 def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
@@ -243,8 +243,8 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     case = Case(
         rule="shell",
         check="shell",
-        files=FrozenOrderedDict(fixture_files(sources)),
-        removed=FrozenList(("a.py",)),
+        files=FrozenOrderedDict.of_pairs(fixture_files(sources)),
+        removed=FrozenList("a.py"),
     )
 
     baseline = FrozenOrderedDict.of({"a.py": "A = 1\n", "c.py": "C = 3\n"})

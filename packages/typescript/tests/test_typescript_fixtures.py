@@ -34,7 +34,7 @@ TYPESCRIPT: Final = (
 )
 FIXTURES: Final = TYPESCRIPT / "fixtures"
 COMPLIANT: Final = "compliant"
-COPIED: Final = FrozenList(("stryker.config.json", "tsconfig.base.json"))
+COPIED: Final = FrozenList("stryker.config.json", "tsconfig.base.json")
 NO_FILES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict()
 
 ANSI: Final = re.compile(r"\x1b\[[0-9;]*m")
@@ -56,7 +56,7 @@ class Checked:
     checks: FrozenOrderedDict[str, Verdict]
 
     def failing(self) -> OrderedMapping[str, Verdict]:
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (name, verdict)
             for name, verdict in self.checks.items()
             if verdict.outcome not in {"ok", "flaky"}
@@ -210,12 +210,12 @@ def tally(verdict: Verdict) -> str:
 
 
 def checked(run: PartRun) -> Checked:
-    verdicts = FrozenList(
+    verdicts = FrozenList.of(
         (result.check, verdict_of(result)) for result in run.checks
     )
     return Checked(
         status=run.status,
-        checks=FrozenOrderedDict(
+        checks=FrozenOrderedDict.of_pairs(
             (
                 check,
                 next(
@@ -319,7 +319,7 @@ FULL_RUNS: Final = FrozenOrderedDict.of({
 })
 
 
-STATIC_CHECKS: Final = FrozenList((
+STATIC_CHECKS: Final = FrozenList(
     "exceptions",
     "rules",
     "workflows",
@@ -332,9 +332,9 @@ STATIC_CHECKS: Final = FrozenList((
     "lint",
     "types",
     "unused",
-))
+)
 
-TESTED_CHECKS: Final = FrozenList((*STATIC_CHECKS, "unused-tests", "test"))
+TESTED_CHECKS: Final = FrozenList(*STATIC_CHECKS, "unused-tests", "test")
 
 
 def test_only_declared_vitest_setup_files_may_register_hooks(
@@ -369,12 +369,12 @@ def test_only_declared_vitest_setup_files_may_register_hooks(
     assert fixtures.run_part(project, "rules", mode="verify").status == 1
     rechecked = fixtures.run_part(project, "rules")
     assert rechecked.status == 1, rechecked.output
-    assert FrozenList(
+    assert FrozenList.of(
         (str(finding.path), finding.line)
         for result in rechecked.checks
         for finding in result.findings
         if finding.rule == "setup-from-helpers"
-    ) == FrozenList(((setup, 2), (setup, 3)))
+    ) == FrozenList((setup, 2), (setup, 3))
 
 
 def test_undeclared_hook_files_are_refused_regardless_of_name(
@@ -387,7 +387,7 @@ def test_undeclared_hook_files_are_refused_regardless_of_name(
     refused = "packages/core/src/sub/recording.ts"
     test_file = "packages/core/src/example.test.ts"
     result = fixtures.check(
-        FrozenList(("rules",)),
+        FrozenList("rules"),
         FrozenOrderedDict.of({
             passing: hooks,
             refused: hooks,
@@ -450,7 +450,7 @@ def test_the_lint_profile_enforces_typescript_parity(
         )
     )
     path = "packages/core/src/parity.ts"
-    lint = FrozenList(("lint",))
+    lint = FrozenList("lint")
     limits = "packages/core/src/limits.ts"
     fields = "packages/core/src/fields.ts"
     good = fixtures.check(
@@ -519,9 +519,9 @@ def assert_one_install(home: Path) -> None:
     digest = sha256(lock.read_bytes()).hexdigest()[:16]
     [install] = (home / "cache" / "standards" / "typescript-tools").iterdir()
     assert install.name == digest
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         path.name for path in install.iterdir()
-    ) == FrozenOrderedSet(("node_modules", "package-lock.json", "package.json"))
+    ) == FrozenOrderedSet("node_modules", "package-lock.json", "package.json")
 
 
 def block_npm(home: Path) -> None:
@@ -546,7 +546,7 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
         for run in runs:
             cold = run.result()
             assert_workflows_only_skipped(cold)
-            assert FrozenList(cold.checks) == TESTED_CHECKS
+            assert FrozenList.of(cold.checks) == TESTED_CHECKS
             assert_full(cold.checks.get("test"))
     assert_one_install(tmp_path)
     block_npm(tmp_path)
@@ -559,7 +559,7 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
         "unused-tests",
     )
     assert warm.status == 0, warm.failing()
-    assert FrozenList(warm.checks) == (
+    assert FrozenList.of(warm.checks) == (
         "format",
         "types",
         "unused",
@@ -632,7 +632,7 @@ def test_standalone_mutation_uses_the_fallback_config(
     _ = git(project, "commit", "-q", "-m", "Mutate with the fallback config")
     measured = checked(fixtures.run_part(project, "mutation", mode="mutate"))
     assert measured.status == 0, measured.failing()
-    assert FrozenList(measured.checks) == ("mutation",)
+    assert FrozenList.of(measured.checks) == ("mutation",)
     mutation = measured.checks.get("mutation")
     assert mutation is not None
     assert "vitest test runner" in mutation.findings
@@ -703,10 +703,9 @@ def test_a_tree_breaking_each_static_check_fails_each_naming_its_file(
 
 
 INSTRUMENTED: Final = "stryNS_9fa48"
-MUTATED_COPIES: Final = FrozenList((
-    "packages/*/src/*.ts",
-    ".stryker-tmp/*/packages/*/src/*.ts",
-))
+MUTATED_COPIES: Final = FrozenList(
+    "packages/*/src/*.ts", ".stryker-tmp/*/packages/*/src/*.ts"
+)
 MUTATION_START_SECONDS: Final = 120
 POLL_SECONDS: Final = 0.1
 
@@ -742,7 +741,7 @@ def test_a_mutation_run_killed_partway_leaves_the_sources_unchanged(
             assert monotonic() < deadline, "Stryker never wrote its mutants"
             sleep(POLL_SECONDS)
         killed = ok(killed_descendants())
-        assert FrozenList(killed)
+        assert FrozenList.of(killed)
         stopped = running.result()
     assert (stopped.status, instrumented(project)) == (-SIGKILL, True)
     assert not git(project, "status", "--porcelain", "--untracked-files=no")

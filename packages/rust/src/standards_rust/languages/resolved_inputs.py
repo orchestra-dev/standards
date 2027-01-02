@@ -38,7 +38,7 @@ from standards_rust.languages.resolved import (
 )
 lazy from standards_rust.languages.resolved import WorkspaceFields
 
-ENVIRONMENT: Final = FrozenOrderedSet((
+ENVIRONMENT: Final = FrozenOrderedSet(
     "RUSTFLAGS",
     "CARGO_ENCODED_RUSTFLAGS",
     "RUSTC",
@@ -48,8 +48,8 @@ ENVIRONMENT: Final = FrozenOrderedSet((
     "CARGO_BUILD_RUSTFLAGS",
     "CARGO_BUILD_RUSTDOCFLAGS",
     "RUSTC_BOOTSTRAP",
-))
-FOLDERS: Final = FrozenOrderedSet((".git", "target"))
+)
+FOLDERS: Final = FrozenOrderedSet(".git", "target")
 
 
 def environment(context: Context) -> Iterator[Input]:
@@ -110,13 +110,13 @@ def external_dependencies(
     )
     if initial.get("workspace_root") != complete.get(
         "workspace_root"
-    ) or FrozenOrderedSet(initial.get("workspace_members")) != FrozenOrderedSet(
-        complete.get("workspace_members")
-    ):
+    ) or FrozenOrderedSet.of(
+        initial.get("workspace_members")
+    ) != FrozenOrderedSet.of(complete.get("workspace_members")):
         yield from Err(
             Malformed(message="Cargo workspace changed during input discovery")
         )
-    return FrozenOrderedSet((
+    return FrozenOrderedSet(
         locked,
         *(
             entry.get("manifest_path").parent
@@ -129,7 +129,7 @@ def external_dependencies(
             for spec in entry.get("dependencies")
             if (path := spec.get("path")) is not None
         ),
-    ))
+    )
 
 
 @std.effect.do
@@ -138,7 +138,7 @@ def directory_entries(
 ) -> std.effect.Steps[OrderedSequence[Path], OSError]:
     entries = partial(listdir, folder)
     names = yield from blocking.call(std.result.catching(OSError)(entries))
-    return FrozenList(
+    return FrozenList.of(
         folder / name for name in sorted(names) if name not in FOLDERS
     )
 
@@ -148,7 +148,7 @@ def package_files(folder: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
     groups = yield from (
         directory_entries(folder) >> each(package_entry, at_once=1)
     )
-    return FrozenList(path for group in groups for path in group)
+    return FrozenList.of(path for group in groups for path in group)
 
 
 @std.effect.do
@@ -169,7 +169,7 @@ def package_entry(item: Path) -> std.effect.Steps[FrozenList[Path], OSError]:
     if (yield from package_directory(item)):
         files = yield from package_files(item)
         return files
-    return FrozenList((item,))
+    return FrozenList(item)
 
 
 @std.effect.do
@@ -179,7 +179,7 @@ def external_files(
     root: Path,
 ) -> std.effect.Steps[FrozenList[Path], OSError]:
     if not (yield from package_directory(path)):
-        return FrozenList((path,))
+        return FrozenList(path)
     absolute = yield from canonical(path)
     if absolute.is_relative_to(root):
         return FrozenList()
@@ -208,16 +208,11 @@ def compiler_inputs(
     commands = (
         rustup("rustc", "-vV"),
         rustup("cargo", "--version"),
-        FrozenList((
-            "rustup",
-            "component",
-            "list",
-            "--toolchain",
-            NIGHTLY,
-            "--installed",
-        )),
+        FrozenList(
+            "rustup", "component", "list", "--toolchain", NIGHTLY, "--installed"
+        ),
         *(
-            (FrozenList(("rustc", "-vV")), FrozenList(("cargo", "--version")))
+            (FrozenList("rustc", "-vV"), FrozenList("cargo", "--version"))
             if cargo != rustup("cargo")
             else ()
         ),
@@ -263,7 +258,7 @@ def key_in(
         )
         for entry in taken.worktree
     )
-    inputs = FrozenList((*sources, *environment(context), *compiler, *configs))
+    inputs = FrozenList(*sources, *environment(context), *compiler, *configs)
     return Key(input_digest(inputs))
 
 
@@ -285,10 +280,10 @@ def prepared(
     configs = yield from (
         Ok(cargo_configuration(context)) >> each(config_folder, at_once=1)
     )
-    files = FrozenOrderedSet((
+    files = FrozenOrderedSet(
         *(path for group in external for path in group),
         *(path for path in configs if path is not None),
-    ))
+    )
     compiler = yield from compiler_inputs(context, cargo=cargo)
     describe = partial(config_input, root=taken.root, scratch=scratch)
     inputs = yield from std.effect.collected(map(describe, files), at_once=1)

@@ -28,7 +28,7 @@ AFTER: Final = """def drawn_edges(
 
 @pytest.mark.parametrize(
     "parameter",
-    FrozenList((
+    FrozenList(
         "a: T, /",
         "a: T, /, *, fallback: T",
         "*args: T",
@@ -36,7 +36,7 @@ AFTER: Final = """def drawn_edges(
         "name: str = 'å'",
         "value: T = source(1, (2, 3))",
         "value: T = (1, 2, 3,)",
-    )),
+    ),
 )
 def test_the_comma_belongs_before_the_comment(parameter: str) -> None:
     header = (
@@ -51,7 +51,7 @@ def test_the_comma_belongs_before_the_comment(parameter: str) -> None:
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "def f(a, b): ...",
         "def f(\n): ...",
         "def f(  # empty\n): ...",
@@ -61,7 +61,7 @@ def test_the_comma_belongs_before_the_comment(parameter: str) -> None:
         "value = function(\n    x\n)",
         "def f(x: str = ')'): ...",
         "def f(\n    x: int =\n): ...",
-    )),
+    ),
 )
 def test_other_multiline_constructs_stay_as_written(source: str) -> None:
     assert corrected(source.encode()) == source.encode()
@@ -71,7 +71,7 @@ def test_the_check_reports_each_header_including_local_functions() -> None:
     text = (
         b"def f(\n    x):\n    def g(\n        y): return y\n    return g(x)\n"
     )
-    assert FrozenList(site.line for site in commas(text)) == (2, 4)
+    assert FrozenList.of(site.line for site in commas(text)) == (2, 4)
     assert corrected(text) == text.replace(b"x):", b"x,):").replace(
         b"y):", b"y,):"
     )

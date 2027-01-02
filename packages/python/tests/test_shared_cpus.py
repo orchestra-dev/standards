@@ -90,7 +90,7 @@ def diagnostics(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         MUTANTS,
         "size = mp.cpu_count()\nargs = ('uv', 'run', 'mutmut', 'run', '--max-children', str(size))\nWords.of(*args) >> executed",
         "Words.of('cargo-mutants', '--jobs', str(capacity() or 1)) >> launch(stdout=ToFile(path=log), stderr=MERGED) >> checked",
@@ -101,7 +101,7 @@ def diagnostics(
         SLOTS.replace("str(number)", "f'slot-{number}.lock'"),
         "for cpu in range(capacity() or 1):\n    yield from parent / str(cpu) >> exclusive(wait=False)",
         "for idx in range(mp.cpu_count()):\n    with open(parent / f'{idx}.lock', 'w') as fh:\n        fcntl.flock(fh, fcntl.LOCK_EX)",
-    )),
+    ),
 )
 def test_tool_or_lock_consumes_the_machine_count(
     tmp_path: Path,
@@ -113,7 +113,7 @@ def test_tool_or_lock_consumes_the_machine_count(
 
 @pytest.mark.parametrize(
     "source",
-    FrozenList((
+    FrozenList(
         "count = os.cpu_count()\nreport(count)",
         MUTANTS.replace("os.process_cpu_count() or 1", "granted"),
         MUTANTS.replace("os.process_cpu_count() or 1", "1"),
@@ -134,20 +134,20 @@ def test_tool_or_lock_consumes_the_machine_count(
         SLOTS.replace("yield handle", "queue(handle)\n    os.fork()"),
         SLOTS.replace("yield handle", "os.fork()\n        yield handle"),
         "with open(lockpath, 'a') as fp:\n    fcntl.flock(fp, fcntl.LOCK_EX)",
-    )),
+    ),
 )
 def test_ownership_or_an_unrelated_count_stays_with_the_caller(
     tmp_path: Path,
     source: str,
 ) -> None:
-    assert not FrozenList(diagnostics(tmp_path, source))
+    assert not FrozenList.of(diagnostics(tmp_path, source))
 
 
 def test_shared_slots_require_the_project_implementation(
     tmp_path: Path,
 ) -> None:
     private = "def _slot_folder(): return Path(gettempdir()) / 'slots'\ndef held_slots(**options): ...\n"
-    assert not FrozenList(
+    assert not FrozenList.of(
         diagnostics(tmp_path, MUTANTS, api=(RUNTIME, private))
     )
     unrelated = diagnostics(
@@ -155,20 +155,20 @@ def test_shared_slots_require_the_project_implementation(
         MUTANTS,
         api=(RUNTIME, SHARED.replace('"standards"', '"other"')),
     )
-    assert not FrozenList(unrelated)
+    assert not FrozenList.of(unrelated)
     temporary = diagnostics(
         tmp_path,
         MUTANTS,
         api=(RUNTIME, SHARED.replace("XDG_CACHE_HOME", "TMPDIR")),
     )
-    assert not FrozenList(temporary)
+    assert not FrozenList.of(temporary)
     incompatible = diagnostics(
         tmp_path,
         MUTANTS,
         api=(RUNTIME.replace("wait=False", "forever=False"), SHARED),
     )
-    assert not FrozenList(incompatible)
-    assert not FrozenList(
+    assert not FrozenList.of(incompatible)
+    assert not FrozenList.of(
         diagnostics(
             tmp_path,
             MUTANTS,
@@ -181,7 +181,7 @@ def test_shared_slots_require_the_project_implementation(
     fixture = diagnostics(
         tmp_path, MUTANTS, path=PurePosixPath("tests/test_tools.py")
     )
-    assert not FrozenList(fixture)
+    assert not FrozenList.of(fixture)
     assert not available(
         context(tmp_path), role="runtime", requested=std_api.SYMBOL_APIS
     )

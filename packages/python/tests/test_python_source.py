@@ -8,12 +8,9 @@ from standards_python.rules.source import dotted, name_of
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
-        ("name", "name"),
-        ("a.b.c", "a.b.c"),
-        ("f().b", None),
-        ("a[0].b", None),
-    )),
+    FrozenList(
+        ("name", "name"), ("a.b.c", "a.b.c"), ("f().b", None), ("a[0].b", None)
+    ),
 )
 def test_dotted_names_only_plain_attribute_chains(
     text: str,
@@ -24,12 +21,9 @@ def test_dotted_names_only_plain_attribute_chains(
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    FrozenList((
-        ("name", "name"),
-        ("a.b", "b"),
-        ("f.g()()", "g"),
-        ("a[0]", None),
-    )),
+    FrozenList(
+        ("name", "name"), ("a.b", "b"), ("f.g()()", "g"), ("a[0]", None)
+    ),
 )
 def test_name_of_names_the_called_or_last_attribute(
     text: str,

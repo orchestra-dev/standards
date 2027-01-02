@@ -5,11 +5,11 @@ valid:
 
 
     def snapshot(rows: OrderedSequence[int]) -> OrderedSequence[int]:
-        return FrozenList(reversed(rows))
+        return FrozenList.of(reversed(rows))
   - |
     def counted(rows: Sequence[int]) -> None:
-        listed = FrozenList(rows)
-        index = FrozenOrderedDict(())
+        listed = FrozenList.of(rows)
+        index = FrozenOrderedDict()
         print(listed, index)
   - |
     def tallied(rows: Sequence[str]) -> Mapping[str, int]:

@@ -3,15 +3,6 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
-from checks.rules.docs.doc_links import (
-    SOURCE_BREAK,
-    SPAN_FIX,
-    inline_spans,
-    parse,
-    run,
-    scope_of,
-    targets,
-)
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from std.collections import (
@@ -21,9 +12,18 @@ from std.collections import (
     OrderedMapping,
 )
 from std.record import amend, to
-lazy from checks.base.values import Outcome
 
+from checks.rules.docs.doc_links import (
+    SOURCE_BREAK,
+    SPAN_FIX,
+    inline_spans,
+    parse,
+    run,
+    scope_of,
+    targets,
+)
 from tests.web_fixtures import web_fixture
+lazy from checks.base.values import Outcome
 
 ROOT: Final = PurePosixPath()
 FILES: Final = (
@@ -37,7 +37,7 @@ GUIDE: Final = "# What's new?\n"
 def keyed(
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[PurePosixPath, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
 
@@ -56,11 +56,10 @@ def read(
     prefix: PurePosixPath = ROOT,
 ) -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
-    paths = FrozenOrderedSet((
-        *scope.sources,
-        *targets(scope, sources=keyed(texts)),
-    ))
-    return FrozenList(map(str, paths))
+    paths = FrozenOrderedSet(
+        *scope.sources, *targets(scope, sources=keyed(texts))
+    )
+    return FrozenList.of(map(str, paths))
 
 
 def test_missing_relative_file_and_heading_fail() -> None:
@@ -198,7 +197,7 @@ def test_heading_anchors_keep_inline_text_marks_and_numbers() -> None:
 
 
 def test_a_source_break_is_a_bare_token_that_nests_nothing() -> None:
-    children = FrozenList(
+    children = FrozenList.of(
         (child.type, child.tag, child.nesting, child.level, child.content)
         for token in parse("[a](x\n'title') after\n")
         for child in token.children or ()
@@ -236,7 +235,7 @@ def test_code_spans_resolve_from_the_root_the_doc_folder_or_a_bare_name() -> (
 
 @pytest.mark.parametrize(
     "span",
-    FrozenList((
+    FrozenList(
         "**/tests/**",
         "docs/[a-z].md",
         "--config=gone/x.toml",
@@ -246,7 +245,7 @@ def test_code_spans_resolve_from_the_root_the_doc_folder_or_a_bare_name() -> (
         "PT009",
         "uv run gone/x.py",
         "/etc/gone.toml",
-    )),
+    ),
 )
 def test_globs_flags_urls_placeholders_and_rule_ids_are_not_paths(
     span: str,
@@ -262,7 +261,7 @@ def test_a_code_span_in_a_fenced_block_is_not_read() -> None:
 
 @pytest.mark.parametrize(
     "span",
-    FrozenList(("docs/gone", "gone.md", "docs/X", "docs/gone/")),
+    FrozenList("docs/gone", "gone.md", "docs/X", "docs/gone/"),
 )
 def test_a_missing_folder_path_or_bare_file_name_fails(span: str) -> None:
     texts = FrozenOrderedDict.of({"README.md": f"`{span}`"})
@@ -279,13 +278,13 @@ def test_a_bare_word_with_a_trailing_slash_is_not_a_path() -> None:
 
 @pytest.mark.parametrize(
     "before",
-    FrozenList((
+    FrozenList(
         "one\n\ntwo  \n",
         "one\n\ntwo\\\n",
         "one\n\ntwo\n",
         "one\n\n[a](docs/guide.md\n'title') ",
         "one\n\n`docs/image.png`\n",
-    )),
+    ),
 )
 def test_a_code_span_is_reported_on_the_line_it_sits_on(before: str) -> None:
     texts = FrozenOrderedDict.of({

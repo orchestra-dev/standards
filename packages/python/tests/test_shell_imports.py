@@ -14,7 +14,7 @@ from standards_python.languages.python import STANDARD, checks
 
 @pytest.mark.parametrize(
     ("edited", "statement", "broken"),
-    FrozenList((
+    FrozenList(
         (
             "shell/interfaces/cli.py",
             "from app.shell.infrastructure import checkout",
@@ -56,7 +56,7 @@ from standards_python.languages.python import STANDARD, checks
             "",
         ),
         ("shell/infrastructure/checkout.py", "", ""),
-    )),
+    ),
 )
 def test_shipped_import_contracts(
     tmp_path: Path,
@@ -100,7 +100,7 @@ def test_shipped_import_contracts(
         assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("container", FrozenList(("sample", "sample.tools")))
+@pytest.mark.parametrize("container", FrozenList("sample", "sample.tools"))
 def test_imports_check_reports_path_scoped_io_and_shared_ownership(
     tmp_path: Path,
     *,
@@ -125,6 +125,6 @@ def test_imports_check_reports_path_scoped_io_and_shared_ownership(
         check for check in completed(checks(given)) if check.name == "imports"
     )
     verdict = verdicts.ran(check, given=given)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         found.rule for found in verdict.findings
-    ) == FrozenOrderedSet(("shell-layer-io", "shared-stores"))
+    ) == FrozenOrderedSet("shell-layer-io", "shared-stores")

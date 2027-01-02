@@ -25,7 +25,7 @@ DONE: Final = Section(heading="Acceptance", text=ACCEPTANCE)
 
 
 TICKET: Final = Ticket(
-    id=LANE.issue, title="Load the room once", sections=FrozenList((DONE, GOAL))
+    id=LANE.issue, title="Load the room once", sections=FrozenList(DONE, GOAL)
 )
 
 
@@ -34,20 +34,17 @@ def payload(
     *,
     revision: str = "r1",
 ) -> bytes:
-    entries = FrozenList(
+    entries = FrozenList.of(
         FrozenOrderedDict.of({"heading": item.heading, "text": item.text})
         for item in sections
     )
-    issue = FrozenOrderedDict[str, JsonValue]((
-        ("id", "1451"),
-        ("title", "Load the room once"),
-        ("sections", entries),
-    ))
+    issue = FrozenOrderedDict[str, JsonValue](
+        ("id", "1451"), ("title", "Load the room once"), ("sections", entries)
+    )
     valid = FrozenOrderedDict.of({"issue": issue})
     state = FrozenOrderedDict.of({"Valid": valid})
-    record = FrozenOrderedDict[str, JsonValue]((
-        ("revision", revision),
-        ("state", state),
-    ))
+    record = FrozenOrderedDict[str, JsonValue](
+        ("revision", revision), ("state", state)
+    )
     document = FrozenOrderedDict.of({"record": record})
     return ok(Json.render(document)).encode()

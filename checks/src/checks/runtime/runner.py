@@ -357,7 +357,7 @@ def pinned(
     session: Session,
     toolchain: Toolchain,
 ) -> FrozenOrderedDict[str, str]:
-    chosen = FrozenList(
+    chosen = FrozenList.of(
         (str(tool), version)
         for tool, version in session.run.pins.versions().items()
         if tool in tools
@@ -370,7 +370,7 @@ def pinned(
     root = repository_root(session)
     tracked = root is None or tracks_modes(root)
     modes = () if tracked else (("filemode", "off"),)
-    return FrozenOrderedDict((*chosen, *chain, *modes))
+    return FrozenOrderedDict(*chosen, *chain, *modes)
 
 
 def argument_identity(
@@ -390,45 +390,32 @@ def arguments_of(check: Check, *, root: Path | None) -> FrozenList[str]:
     match check.run:
         case Command(argv=arguments, cwd=directory, env=env):
             environment = input_digest(
-                FrozenList(
+                FrozenList.of(
                     Input("environment", name, value)
                     for name, value in sorted(env.items())
                 )
             )
-            tokens = FrozenList(
+            tokens = FrozenList.of(
                 token
                 for argument in arguments
                 for token in argument_identity(
                     argument, root=root, shipped=check.shipped
                 )
             )
-            return FrozenList((
-                *tokens,
-                "cwd",
-                directory,
-                "environment",
-                environment,
-            ))
+            return FrozenList(
+                *tokens, "cwd", directory, "environment", environment
+            )
         case _ if check.units.tool == "pytest":
-            return FrozenList((
-                "python",
-                "-m",
-                "pytest",
-                *pytest_audit.ARGUMENTS,
-            ))
+            return FrozenList("python", "-m", "pytest", *pytest_audit.ARGUMENTS)
         case _:
             return FrozenList()
 
 
-SCRUBBED: Final = FrozenOrderedSet((
-    "PATH",
-    "HOME",
-    "CARGO_HOME",
-    "RUSTUP_HOME",
-    "TMPDIR",
-))
+SCRUBBED: Final = FrozenOrderedSet(
+    "PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR"
+)
 
-CARRIED: Final = SCRUBBED | FrozenOrderedSet((
+CARRIED: Final = SCRUBBED | FrozenOrderedSet(
     "LANG",
     "LC_ALL",
     "XDG_CACHE_HOME",
@@ -440,7 +427,7 @@ CARRIED: Final = SCRUBBED | FrozenOrderedSet((
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
     "NODE_EXTRA_CA_CERTS",
-))
+)
 
 
 def derived_recipe(session: Session, *, root: Path) -> RepoPath | None:
@@ -464,7 +451,7 @@ def declared_profile(check: Check, *, session: Session) -> RunnerProfile | None:
     return (
         RunnerProfile(
             recipe=found,
-            inputs=FrozenOrderedDict(
+            inputs=FrozenOrderedDict.of_pairs(
                 (effect, FixedInput()) for effect in InputEffect
             ),
         )
@@ -505,7 +492,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         if check.name == MUTATION
         else ()
     )
-    versions = FrozenOrderedDict((*tools.items(), *policy))
+    versions = FrozenOrderedDict(*tools.items(), *policy)
     return Checking(
         check=check_name(language, check=check.name),
         units=check.units,
@@ -516,7 +503,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         version=version_of(versions, outside=revision),
         shipped=(
             Shipped(
-                paths=FrozenList(Path(path) for path in check.shipped),
+                paths=FrozenList.of(Path(path) for path in check.shipped),
                 home=home,
                 root=root,
             )
@@ -541,7 +528,7 @@ def command_checking(
         check=command_check_name(language, check=check),
         units=units_of(check),
         execution=session.host.profile,
-        arguments=FrozenList(argv(check, pins=session.run.pins)),
+        arguments=FrozenList.of(argv(check, pins=session.run.pins)),
         checkers=FrozenList(),
         version=version_of(
             pinned(check.tools, session=session, toolchain=Toolchain.SYSTEM),
@@ -576,7 +563,7 @@ def growing_of(
     library: Opened,
     checkings: Iterable[Checking],
 ) -> Growing:
-    named = FrozenOrderedDict(
+    named = FrozenOrderedDict.of_pairs(
         (last_word(each.check), each) for each in checkings
     )
     return Growing(
@@ -607,11 +594,11 @@ def chosen_checkings(
 ) -> FrozenList[Checking]:
     language = project.language
     selection = session.run.selection
-    chosen = FrozenOrderedSet(
+    chosen = FrozenOrderedSet.of(
         check_name(language, check=check.name)
         for check in chosen_checks(selection, checks=session.declared.checks)
     )
-    return FrozenList((
+    return FrozenList(
         *(each for each in every if each.check in chosen),
         *(
             command_checking(check, session=session, language=language)
@@ -620,7 +607,7 @@ def chosen_checkings(
                 command_checks=project.command_checks.entries,
             )
         ),
-    ))
+    )
 
 
 def log_of(context: Context, *, name: str) -> Path:
@@ -760,7 +747,7 @@ def narrowed(
     run: Launch,
     ambient: OrderedMapping[str, str],
 ) -> Effect[Finished]:
-    own = FrozenOrderedDict(
+    own = FrozenOrderedDict.of_pairs(
         (name, value)
         for name, value in invocation.env.items()
         if name in CARRIED or ambient.get(name) != value
@@ -851,7 +838,9 @@ def executed(
                 to(
                     Command,
                     env=(
-                        FrozenOrderedDict(scrubbed(context.environment))
+                        FrozenOrderedDict.of_pairs(
+                            scrubbed(context.environment)
+                        )
                         if check.recipe is not None
                         else context.environment
                     )
@@ -889,7 +878,7 @@ def executed(
                 run=partial(run, definitions=chosen.definitions),
             )
         case step:
-            selected = FrozenList(chosen.selected)
+            selected = FrozenList.of(chosen.selected)
             ran = stepped(
                 attempt=attempt,
                 name=check.name,
@@ -913,11 +902,11 @@ def unrun_scoped(
         verdict,
         to(
             Verdict,
-            duration_by_scope=FrozenOrderedDict(
+            duration_by_scope=FrozenOrderedDict.of_pairs(
                 (scopes.get(test, test), seconds)
                 for test, seconds in verdict.duration_by_scope.items()
             ),
-            unrun=FrozenOrderedDict(
+            unrun=FrozenOrderedDict.of_pairs(
                 (scopes.get(test, test), reason)
                 for test, reason in verdict.unrun.items()
             ),
@@ -940,7 +929,7 @@ def pinned_command(
         else pinned
     )
     return Command(
-        argv=FrozenList(argv(check, pins=context.pins)),
+        argv=FrozenList.of(argv(check, pins=context.pins)),
         env=env,
         cwd=context.project.as_posix(),
     )
@@ -974,7 +963,7 @@ def result(
             if ran.logged is not None
             else Judged(status=status)
         ),
-        findings=FrozenList(verdict.findings),
+        findings=FrozenList.of(verdict.findings),
     )
 
 
@@ -1006,7 +995,7 @@ def changed_test_state(
     ):
         message = "case declaration changed during execution; fix: restore the inputs and rerun"
         return amend(
-            state, to(State, errors=state.errors + FrozenList((message,)))
+            state, to(State, errors=state.errors + FrozenList(message))
         )
     shipment = reached.shipped_version
     if shipment is not None and shipment != shipped_version(
@@ -1014,7 +1003,7 @@ def changed_test_state(
     ):
         message = "shipped test inputs changed during the run; fix: restore them and rerun"
         return amend(
-            state, to(State, errors=state.errors + FrozenList((message,)))
+            state, to(State, errors=state.errors + FrozenList(message))
         )
     match reached.checking.units.grain:
         case PerCase() | PerTest() if before.keys.codebase.changed(
@@ -1045,7 +1034,7 @@ def rechecked(
     if message := changed_inputs(session.run, expected=session.test_inputs):
         _ = session.host.tell(f"{message}\n")
         failed = amend(
-            updated, to(State, errors=state.errors + FrozenList((message,)))
+            updated, to(State, errors=state.errors + FrozenList(message))
         )
         return execution.Rechecked(state=failed, requests=None, commit=commit)
     for reached in state.reached:
@@ -1102,10 +1091,9 @@ def reported(
 ) -> State:
     for told in results:
         emit(session.host.write, record=check_line(told))
-    statuses = FrozenList[Status]((
-        *state.statuses,
-        *(status_of(told.decision) for told in results),
-    ))
+    statuses = FrozenList[Status](
+        *state.statuses, *(status_of(told.decision) for told in results)
+    )
     return amend(state, to(State, statuses=statuses))
 
 
@@ -1117,7 +1105,7 @@ def concluded(
     ran: FinishedRun,
 ) -> State:
     charged = charged_of(state, reached=reached, ran=ran)
-    results = FrozenList(
+    results = FrozenList.of(
         result(session, reached=reached, ran=charged, scoped=scoped)
         for scoped in reached.scopes
     )
@@ -1135,7 +1123,7 @@ def concluded(
     answers = observed(
         observing(reached, verdict=charged.verdict), part=state.library.part
     )
-    completed = FrozenList(
+    completed = FrozenList.of(
         execution.Completion(
             scope=each.scope,
             outcome=answers.get(each.scope)
@@ -1150,7 +1138,7 @@ def concluded(
         to(
             State,
             completed=told.completed + completed,
-            reached=told.reached + FrozenList((reached,)),
+            reached=told.reached + FrozenList(reached),
             audit=reached.audit.result() if reached.audit is not None else None,
         ),
     )
@@ -1164,7 +1152,7 @@ def observing(
     return Observing(
         grain=reached.checking.units.grain,
         verdict=verdict,
-        ran=FrozenList(stale_in(reached.scopes)),
+        ran=FrozenList.of(stale_in(reached.scopes)),
     )
 
 
@@ -1202,7 +1190,7 @@ def chosen_of(
         case PerCase() | PerTest(), Opened(part=part):
             named = test_scopes(stale_in(scopes), part=part)
             return Chosen(
-                selected=FrozenOrderedSet(named),
+                selected=FrozenOrderedSet.of(named),
                 scopes=FrozenOrderedDict.of(named),
             )
         case PerRule(), Opened(part=part):
@@ -1210,10 +1198,10 @@ def chosen_of(
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenOrderedSet())
         case PerMutant(), Opened(part=part) as library:
-            found = FrozenList(stale_in(scopes))
+            found = FrozenList.of(stale_in(scopes))
             return Chosen(
                 selected=FrozenOrderedSet(),
-                definitions=FrozenList(definitions_in(found, part=part)),
+                definitions=FrozenList.of(definitions_in(found, part=part)),
                 plan_mutations=partial(
                     plan_mutations,
                     library=library,
@@ -1225,7 +1213,7 @@ def chosen_of(
                 ),
             )
         case _:
-            return Chosen(selected=FrozenOrderedSet(state.project.members))
+            return Chosen(selected=FrozenOrderedSet.of(state.project.members))
 
 
 def checked(
@@ -1275,7 +1263,7 @@ def batch_context(
     session: Session,
     batching: Batching,
 ) -> Attempt:
-    pending = FrozenList(stale_in(scopes))
+    pending = FrozenList.of(stale_in(scopes))
     audit = (
         pytest_audit.pending(
             state.library,
@@ -1325,7 +1313,7 @@ def batch_checked(
     reached = Reached(
         name=check.name,
         checking=batching.checking,
-        scopes=FrozenList(scopes),
+        scopes=FrozenList.of(scopes),
         kind="check",
         shipped_version=shipment,
         audit=attempt.audit if not ran.verdict.unrun else None,
@@ -1336,7 +1324,7 @@ def batch_checked(
 def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
     environment = run.environment
     fixtures = (*run.test_file_variables, *run.test_trees)
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         *(
             (name, value)
             for name in run.test_env
@@ -1347,7 +1335,7 @@ def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
             for name in fixtures
             if (value := environment.get(name)) is not None
         ),
-    ))
+    )
 
 
 def command_checked(
@@ -1460,7 +1448,7 @@ def executed_selection(
     *,
     session: Session,
 ) -> Reply[State]:
-    scopes = FrozenList(Scoped(keyed=item) for item in selection.pending)
+    scopes = FrozenList.of(Scoped(keyed=item) for item in selection.pending)
     started = session.host.clock()
     match check := selection.check:
         case Check():
@@ -1533,7 +1521,7 @@ def executed_checks(session: Session, *, state: State) -> State:
         else previous
     )
     errors = (
-        FrozenList(map(refused, run.refusals))
+        FrozenList.of(map(refused, run.refusals))
         if state_status(run.state) == "passed"
         else run.state.errors
     )
@@ -1541,7 +1529,7 @@ def executed_checks(session: Session, *, state: State) -> State:
         run.state,
         to(
             State,
-            written=FrozenList(run.written),
+            written=FrozenList.of(run.written),
             coverage=run.coverage,
             indexing=indexing,
             errors=errors,
@@ -1597,7 +1585,7 @@ def synced(
 def unread(unfetched: NoteFailure | None, *, run: Run) -> FrozenList[str]:
     if run.selection.mode not in {"queue", "verify"} or unfetched is None:
         return FrozenList()
-    return FrozenList((UNFETCHED,))
+    return FrozenList(UNFETCHED)
 
 
 def finished(session: Session, *, state: State) -> int:
@@ -1633,7 +1621,7 @@ def finished(session: Session, *, state: State) -> int:
         session.host.write,
         record=RunResult(
             status=status,
-            errors=FrozenList(state.errors),
+            errors=FrozenList.of(state.errors),
             logs=str(session.run.logs),
             indexing=state.indexing,
         ),
@@ -1651,15 +1639,17 @@ def surveyed(session: Session, *, state: State) -> Plan:
                 proof=verification.Verify(executions=session.host.accepted),
             )
             if inspected.refusals:
-                return Plan(errors=FrozenList(map(refused, inspected.refusals)))
+                return Plan(
+                    errors=FrozenList.of(map(refused, inspected.refusals))
+                )
             evidence = Evidence(
                 part=library.part,
-                selections=FrozenOrderedDict(
+                selections=FrozenOrderedDict.of_pairs(
                     (item.name, item) for item in inspected.selections
                 ),
             )
         case _:
-            return Plan(errors=FrozenList((unverifiable(session.run.project),)))
+            return Plan(errors=FrozenList(unverifiable(session.run.project)))
     return plan(
         session.run.selection,
         project=state.project,
@@ -1678,7 +1668,9 @@ def verified(session: Session, *, state: State) -> int:
             audited=state.plan.audited_keys(),
         )
     every = (*planned.checks, *planned.command_checks)
-    results = FrozenList(result for check in every for result in check.results)
+    results = FrozenList.of(
+        result for check in every for result in check.results
+    )
     language = session.run.package.language
     for line in (
         *planned.errors,
@@ -1734,7 +1726,7 @@ def inputs_of(
     library: Opened,
     declarations: OrderedMapping[str, Declaration],
 ) -> Requests:
-    every = FrozenList(checkings_of(session, project=project))
+    every = FrozenList.of(checkings_of(session, project=project))
     selected = chosen_checkings(session, project=project, every=every)
     chosen = requests(
         selected,
@@ -1755,7 +1747,7 @@ def inputs_of(
         chosen,
         to(
             Requests,
-            known=FrozenOrderedDict(
+            known=FrozenOrderedDict.of_pairs(
                 (name, request)
                 for name, check in declarations.items()
                 if (request := request_for(name, check)) is not None
@@ -1770,25 +1762,24 @@ def bindings(
     project: Project,
 ) -> Result[FrozenOrderedDict[str, Declaration], FrozenList[str]]:
     selection = session.run.selection
-    offered = FrozenList[Declaration]((
-        *session.declared.checks,
-        *project.command_checks.entries,
-    ))
+    offered = FrozenList[Declaration](
+        *session.declared.checks, *project.command_checks.entries
+    )
     names = (declared_name(project.language, check=check) for check in offered)
     if repeated := (names ^ duplicated(at_most=1)):
         return Err(
-            FrozenList(
+            FrozenList.of(
                 f"duplicate check definition: {name}" for name in repeated
             )
         )
-    selected = FrozenList[Declaration]((
+    selected = FrozenList[Declaration](
         *chosen_checks(selection, checks=session.declared.checks),
         *chosen_command_checks(
             selection, command_checks=project.command_checks.entries
         ),
-    ))
+    )
     return Ok(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (declared_name(project.language, check=check), check)
             for check in selected
         )
@@ -1800,7 +1791,7 @@ def definitions(
     *,
     selected: Requests,
 ) -> OrderedMapping[str, execution.Definition[Declaration]]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, execution.Definition[Declaration](check=check, request=request))
         for name, check in declarations.items()
         if (request := selected.known.get(name)) is not None
@@ -1819,7 +1810,7 @@ def initial(
                 project=project,
                 library=None,
                 program=None,
-                errors=FrozenList((*errors, *problems)),
+                errors=FrozenList(*errors, *problems),
             )
         case Ok(named):
             return bound_state(
@@ -1847,7 +1838,7 @@ def bound_state(
                 opened_library,
                 to(
                     Opened,
-                    enforced=FrozenOrderedSet(
+                    enforced=FrozenOrderedSet.of(
                         (profile,)
                         if profile is not None
                         else declared_profiles(session)
@@ -1866,11 +1857,11 @@ def bound_state(
                 project=project,
                 library=library,
                 program=program,
-                errors=FrozenList((
+                errors=FrozenList(
                     *errors,
                     *selected.unknown,
                     *map(refused, program.plan.refusals),
-                )),
+                ),
                 indexing=indexing,
             )
         case NoLibrarian() if mode not in {"verify", "queue"}:
@@ -1879,7 +1870,7 @@ def bound_state(
                 project=project,
                 library=None,
                 program=None,
-                errors=FrozenList(errors),
+                errors=FrozenList.of(errors),
             )
         case NoLibrarian():
             failed = unverifiable(started.project)
@@ -1889,7 +1880,7 @@ def bound_state(
         project=project,
         library=None,
         program=None,
-        errors=FrozenList((*errors, failed)),
+        errors=FrozenList(*errors, failed),
     )
 
 
@@ -1913,7 +1904,7 @@ def prepared(started: Run, *, host: Host) -> Prepared:
         project.context,
         to(
             Context,
-            commands=FrozenList(check.command for check in commands),
+            commands=FrozenList.of(check.command for check in commands),
         ),
     )
     offered = declared(started, context=context)
@@ -1958,7 +1949,7 @@ def aggregate_mutations(
             test_inputs=None,
         ),
     )
-    every = FrozenList(checkings_of(mutation, project=project))
+    every = FrozenList.of(checkings_of(mutation, project=project))
     return keyed(
         chosen_checkings(mutation, project=project, every=every),
         growing=growing_of(mutation, library=library, checkings=every),
@@ -1987,7 +1978,7 @@ def plan_keys(
     declared = selection_errors(
         started.selection, project=project, checks=session.declared.checks
     )
-    errors = declared + FrozenList(
+    errors = declared + FrozenList.of(
         error for error in (found.input_error, git_error) if error is not None
     )
     if errors:
@@ -1999,15 +1990,15 @@ def plan_keys(
         case Opened() as library, verification.Plan() as work:
             pass
         case _:
-            return Err(FrozenList((unverifiable(started.project),)))
+            return Err(FrozenList(unverifiable(started.project)))
     mutations = aggregate_mutations(session, project=project, library=library)
     if mutations.unknown:
         return Err(mutations.unknown)
     plan = PlanKeys(
-        verification=FrozenOrderedSet(work.keys()),
+        verification=FrozenOrderedSet.of(work.keys()),
         coverage=work.coverage(),
-        audited=FrozenOrderedSet(work.audited_keys()),
-        mutations=FrozenOrderedSet(mutations.plan.keys()),
+        audited=FrozenOrderedSet.of(work.audited_keys()),
+        mutations=FrozenOrderedSet.of(mutations.plan.keys()),
         eligibility=eligibility(work),
     )
     return Ok(plan)
@@ -2028,7 +2019,7 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
     unread_errors = unread(unfetched, run=started)
     snapshot = project.context.snapshot
     errors = (
-        unread_errors + FrozenList((snapshot.error.message,))
+        unread_errors + FrozenList(snapshot.error.message)
         if started.selection.mode == "queue" and isinstance(snapshot, Err)
         else unread_errors
     )
@@ -2040,7 +2031,7 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
                 project=project,
                 library=None,
                 program=None,
-                errors=errors + FrozenList((found.input_error,)),
+                errors=errors + FrozenList(found.input_error),
             ),
         )
     opened = session.host.clock()

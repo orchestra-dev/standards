@@ -110,7 +110,7 @@ def candidates(tree: Module) -> Iterator[Site]:
 
 
 def sites(tree: Module) -> Sites:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (call, site)
         for site in candidates(tree)
         for call in (site.opening, site.following)

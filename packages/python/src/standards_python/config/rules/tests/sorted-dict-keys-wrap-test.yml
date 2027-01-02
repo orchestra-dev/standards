@@ -5,7 +5,7 @@ valid:
 
 
     def sorted_names(amounts: OrderedMapping[str, int]) -> OrderedSequence[str]:
-        return FrozenList(sorted(amounts))
+        return FrozenList.of(sorted(amounts))
   - |
     ks = sorted(d)
 invalid:

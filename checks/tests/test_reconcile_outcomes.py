@@ -8,7 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from checks.runtime.reconcile_outcomes.program import historical_project
 
 
-@pytest.mark.parametrize("layout", FrozenList(("nested", "sibling", "in-tree")))
+@pytest.mark.parametrize("layout", FrozenList("nested", "sibling", "in-tree"))
 def test_historical_outcome_plans_use_the_standards_checkout_for_the_revision(
     tmp_path: Path,
     layout: str,

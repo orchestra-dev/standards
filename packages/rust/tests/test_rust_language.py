@@ -41,6 +41,23 @@ from checks.runtime.units import (
     shipped_version,
 )
 from librarian.shell.interfaces.library import Keys
+from standards_testkit import verdicts
+from standards_testkit.helpers import PINS, STANDARDS, entry, ok
+from standards_testkit.shells import CALLS, calls, context, faked, log
+from standards_testkit.worktrees import repository, track, tracked, write
+from std import runtime
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, field, record, stateful, to
+from std.result import Err, value
+lazy from checks.base.pins import PinName
+lazy from checks.plan.declaration import Check
+
 from standards_rust.languages.rust import (
     CORE_TARGET,
     LANGUAGE,
@@ -59,22 +76,6 @@ from standards_rust.rules.verdicts import (
     UNDESCRIBED,
     libraries_of,
 )
-from standards_testkit import verdicts
-from standards_testkit.helpers import PINS, STANDARDS, entry, ok
-from standards_testkit.shells import CALLS, calls, context, faked, log
-from standards_testkit.worktrees import repository, track, tracked, write
-from std import runtime
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import amend, field, record, stateful, to
-from std.result import Err, value
-lazy from checks.base.pins import PinName
-lazy from checks.plan.declaration import Check
 
 
 def uninstalled(program: str, install: str) -> Verdict:
@@ -94,7 +95,7 @@ def cargo_installed(program: str, pin: PinName) -> Verdict:
 
 
 NO_NEXTEST: Final = cargo_installed("cargo-nextest", "NEXTEST")
-TESTERS: Final = FrozenList(("cargo-nextest", "cargo-mutants", "cargo-machete"))
+TESTERS: Final = FrozenList("cargo-nextest", "cargo-mutants", "cargo-machete")
 UNSTARTED: Final = "[Errno 2] No such file or directory: 'cargo'\n"
 WOBBLY: Final = "core tests::wobbly"
 LISTED_WOBBLY: Final = dumps(
@@ -205,10 +206,10 @@ def recorded(line: str) -> Call:
     wrapper, config, *proptest = watched.split("\t")
     return Call(
         program=program,
-        words=FrozenList(words),
+        words=FrozenList.of(words),
         wrapper=wrapper,
         clippy_config=config,
-        proptest=FrozenList(proptest),
+        proptest=FrozenList.of(proptest),
     )
 
 
@@ -229,7 +230,7 @@ class Cargo:
     messages: str | None = None
     errors: str = ""
     clippy: int = 0
-    members: FrozenList[str] = FrozenList(("core", "app"))
+    members: FrozenList[str] = FrozenList("core", "app")
     rustdoc: int = 0
     undocumented: str = ""
     doctest: int = 0
@@ -269,7 +270,7 @@ class Cargo:
             self.availability is CargoAvailability.BROKEN and program == "cargo"
         ):
             return finished(invocation, NOT_STARTED, err=UNSTARTED)
-        kept = FrozenList(word for word in words if not word.startswith("+"))
+        kept = FrozenList.of(word for word in words if not word.startswith("+"))
         if program == "cargo" and kept == (
             "metadata",
             "--no-deps",
@@ -315,13 +316,13 @@ class Cargo:
                 return Finished(status=self.doctest)
 
     def _metadata(self) -> str:
-        packages = FrozenList(
+        packages = FrozenList.of(
             FrozenOrderedDict.of({
                 "name": member,
                 "manifest_path": str(self.root / member / "Cargo.toml"),
-                "dependencies": FrozenList((
-                    FrozenOrderedDict.of({"path": str(self.root / "core")}),
-                ))
+                "dependencies": FrozenList(
+                    FrozenOrderedDict.of({"path": str(self.root / "core")})
+                )
                 if member == "app"
                 else FrozenList(),
             })
@@ -456,7 +457,7 @@ def cargo_check_versions(
     library = opened(project, root=root)
     assert isinstance(library, Opened)
     found = checks(context(project))
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             check.name,
             shipped_version(
@@ -466,7 +467,9 @@ def cargo_check_versions(
                     checkers=FrozenList(),
                     version="1",
                     shipped=Shipped(
-                        paths=FrozenList(Path(path) for path in check.shipped),
+                        paths=FrozenList.of(
+                            Path(path) for path in check.shipped
+                        ),
                         home=project,
                         root=root,
                     ),
@@ -480,7 +483,7 @@ def cargo_check_versions(
 
 
 @pytest.mark.parametrize(
-    "config", FrozenList((".cargo/config.toml", "core/.cargo/config.toml"))
+    "config", FrozenList(".cargo/config.toml", "core/.cargo/config.toml")
 )
 def test_adding_and_removing_a_cargo_config_rekeys_the_cargo_checks(
     root: Path,
@@ -489,7 +492,7 @@ def test_adding_and_removing_a_cargo_config_rekeys_the_cargo_checks(
     tracked(root)
     project = root / "core"
     before = cargo_check_versions(root, project=project)
-    write(root, files=FrozenOrderedDict(((config, "[build]\njobs = 4\n"),)))
+    write(root, files=FrozenOrderedDict((config, "[build]\njobs = 4\n")))
     tracked(root)
     configured = cargo_check_versions(root, project=project)
     assert configured.get("format") != before.get("format")
@@ -508,7 +511,8 @@ def test_a_sibling_cargo_config_does_not_rekey_the_part(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict((
-            ("app/.cargo/config.toml", "[build]\njobs = 3\n"),
+            "app/.cargo/config.toml",
+            "[build]\njobs = 3\n",
         )),
     )
     tracked(root)
@@ -519,13 +523,13 @@ def test_the_legacy_cargo_config_takes_precedence(root: Path) -> None:
     tracked(root)
     project = root / "core"
     modern = ".cargo/config.toml"
-    write(root, files=FrozenOrderedDict(((modern, "[build]\njobs = 4\n"),)))
+    write(root, files=FrozenOrderedDict((modern, "[build]\njobs = 4\n")))
     tracked(root)
     inherited = cargo_check_versions(root, project=project)
 
     write(
         root,
-        files=FrozenOrderedDict(((".cargo/config", "[build]\njobs = 5\n"),)),
+        files=FrozenOrderedDict((".cargo/config", "[build]\njobs = 5\n")),
     )
     tracked(root)
     preferred = cargo_check_versions(root, project=project)
@@ -559,13 +563,13 @@ def message(
                 "level": level,
                 "message": text,
                 "code": FrozenOrderedDict.of({"code": code}) if code else None,
-                "spans": FrozenList((
+                "spans": FrozenList(
                     FrozenOrderedDict.of({
                         "file_name": file,
                         "line_start": 3,
                         "is_primary": True,
-                    }),
-                ))
+                    })
+                )
                 if file
                 else FrozenList(),
                 "rendered": f"{level}: {text}\n  --> {file}:3:5\n\n"
@@ -598,7 +602,7 @@ def test_the_rust_language_is_declared() -> None:
 def test_the_language_declares_its_checks_in_order(cargo: Cargo) -> None:
     given = cargo.context()
     declared = checks(given)
-    assert FrozenList(found.name for found in declared) == ORDER
+    assert FrozenList.of(found.name for found in declared) == ORDER
     assert libraries_of(layers(given)) == ("core",)
     assert not any(
         found.tools for found in declared if found.name in ORDER[8:12]
@@ -644,14 +648,14 @@ def test_the_toolchain_is_the_rust_pin_unless_the_project_keeps_its_own(
     assert LANGUAGE.toolchain(given) == f"RUST={RUST}"
     write(cargo.root, files=FrozenOrderedDict.of({"rust-toolchain.toml": ""}))
     assert not LANGUAGE.toolchain(given)
-    assert not FrozenList(cargo.calls())
+    assert not FrozenList.of(cargo.calls())
 
 
 def test_the_packages_are_the_workspace_members_cargo_lists(root: Path) -> None:
     given = context(root)
-    assert FrozenList(LANGUAGE.packages(given)) == ("core", "app")
+    assert FrozenList.of(LANGUAGE.packages(given)) == ("core", "app")
     write(root, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
-    assert not FrozenList(LANGUAGE.packages(given))
+    assert not FrozenList.of(LANGUAGE.packages(given))
 
 
 def test_format_runs_cargo_fmt_with_the_standard_config_unless_one_is_kept(
@@ -662,22 +666,16 @@ def test_format_runs_cargo_fmt_with_the_standard_config_unless_one_is_kept(
         STANDARDS / "packages/rust/src/standards_rust/config/rustfmt.toml"
     ).as_posix()
     assert named(given, "format").run == Command(
-        argv=FrozenList((
-            "cargo",
-            TOOLCHAIN,
-            "fmt",
-            "--check",
-            "--",
-            "--config-path",
-            config,
-        )),
+        argv=FrozenList(
+            "cargo", TOOLCHAIN, "fmt", "--check", "--", "--config-path", config
+        ),
     )
     write(
         root,
         files=FrozenOrderedDict.of({".rustfmt.toml": "", "rust-toolchain": ""}),
     )
     assert named(given, "format").run == Command(
-        argv=FrozenList(("cargo", "fmt", "--check")),
+        argv=FrozenList("cargo", "fmt", "--check"),
     )
 
 
@@ -688,7 +686,7 @@ def test_the_format_fix_runs_cargo_fmt_as_the_check_without_check(
     assert isinstance(found.run, Command)
     checked = found.run.argv
     assert found.fix == Command(
-        argv=FrozenList(flag for flag in checked if flag != "--check"),
+        argv=FrozenList.of(flag for flag in checked if flag != "--check"),
     )
 
 
@@ -759,7 +757,7 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
     )
     assert linted.ran("lint", ("core", "app")) == Verdict(
         status=Failed(),
-        findings=FrozenList((
+        findings=FrozenList(
             Finding(
                 rule="clippy::unwrap_used",
                 message="used `unwrap()`",
@@ -772,8 +770,8 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
                 path=PurePosixPath("app/src/main.rs"),
                 line=3,
             ),
-        )),
-        passed=FrozenOrderedSet(("core",)),
+        ),
+        passed=FrozenOrderedSet("core"),
     )
     written = linted.log("lint")
     assert (
@@ -804,13 +802,13 @@ def test_a_clippy_error_does_not_pass_an_unreached_crate(cargo: Cargo) -> None:
     )
 
     assert isinstance(verdict.status, Failed)
-    assert FrozenList(verdict.unrun) == ("core/src/lib.rs",)
-    assert FrozenList(finding.path for finding in verdict.findings) == (
+    assert FrozenList.of(verdict.unrun) == ("core/src/lib.rs",)
+    assert FrozenList.of(finding.path for finding in verdict.findings) == (
         PurePosixPath("app/src/main.rs"),
     )
 
 
-@pytest.mark.parametrize("status", FrozenList((-9, 101)))
+@pytest.mark.parametrize("status", FrozenList(-9, 101))
 def test_lint_reports_an_incomplete_cargo_execution(
     cargo: Cargo,
     status: int,
@@ -823,7 +821,7 @@ def test_lint_reports_an_incomplete_cargo_execution(
     assert verdict.status.reason == Reason(
         text=f"cargo clippy did not complete (status {status}); see lint.log",
     )
-    assert FrozenList(found.rule for found in verdict.findings) == (
+    assert FrozenList.of(found.rule for found in verdict.findings) == (
         ("clippy::unwrap_used",) if partial else ()
     )
 
@@ -835,7 +833,7 @@ def test_a_successful_clippy_run_only_passes_crates_with_artifacts(
     verdict = only_core.ran("lint", ("core", "app"))
 
     assert isinstance(verdict.status, Passed)
-    assert FrozenList(verdict.unrun) == ("app/src/main.rs",)
+    assert FrozenList.of(verdict.unrun) == ("app/src/main.rs",)
 
 
 def lint_config_key(cargo: Cargo, *, keys: Keys) -> str:
@@ -846,7 +844,7 @@ def lint_config_key(cargo: Cargo, *, keys: Keys) -> str:
         checkers=declaration.checkers,
         version="",
         shipped=Shipped(
-            paths=FrozenList(map(Path, declaration.shipped)),
+            paths=FrozenList.of(map(Path, declaration.shipped)),
             home=STANDARDS,
             root=cargo.root,
         ),
@@ -900,7 +898,7 @@ def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
         otherwise=rust_source_selector,
         by=no_projection,
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (unit.scope, unit.fingerprint)
         for unit in keyed((checking,), growing=growing).plan.checks.get(
             check, ()
@@ -908,7 +906,7 @@ def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
     )
 
 
-@pytest.mark.parametrize("check", FrozenList(("lint", "core")))
+@pytest.mark.parametrize("check", FrozenList("lint", "core"))
 def test_nested_clippy_edits_rekey_only_the_owning_package(
     cargo: Cargo,
     check: str,
@@ -967,7 +965,7 @@ def test_lint_builds_incrementally_without_sccache(cargo: Cargo) -> None:
     assert incremental.ran("lint", ("core",)) == Verdict(status=Passed())
     [recorded] = incremental.environments()
     assert recorded.startswith("none ")
-    assert not FrozenList(incremental.called("sccache"))
+    assert not FrozenList.of(incremental.called("sccache"))
 
 
 def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
@@ -976,7 +974,7 @@ def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
     assert wrapped.ran("lint", ("core",)) == Verdict(status=Passed())
     [recorded] = wrapped.environments()
     assert recorded.startswith("other ")
-    assert not FrozenList(wrapped.called("sccache"))
+    assert not FrozenList.of(wrapped.called("sccache"))
     noise = amend(
         wrapped, to(Cargo, messages=f"{wrapped.clippy_messages()}\n{{not json")
     )
@@ -1047,20 +1045,20 @@ def test_sccache_starts_with_a_short_socket_path_from_a_deep_cache(
 
     configured = amend(given, to(Context, tools=faked(launch, *cargo.missing)))
     assert ran(configured, "lint").status == Passed()
-    assert "--start-server" in FrozenList(cargo.called("sccache"))
+    assert "--start-server" in FrozenList.of(cargo.called("sccache"))
 
 
 def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
     cargo: Cargo,
 ) -> None:
     unwrapped = amend(
-        cargo, to(Cargo, missing=FrozenList((*TESTERS, "sccache")), clippy=101)
+        cargo, to(Cargo, missing=FrozenList(*TESTERS, "sccache"), clippy=101)
     )
     assert isinstance(unwrapped.ran("lint", ("core",)).status, Failed)
     [environment] = unwrapped.environments()
     assert environment.startswith("none ")
     assert (
-        amend(cargo, to(Cargo, missing=FrozenList(("cargo",)))).ran("lint")
+        amend(cargo, to(Cargo, missing=FrozenList("cargo"))).ran("lint")
         == NO_CARGO
     )
 
@@ -1157,7 +1155,7 @@ def test_core_names_the_target_to_install(cargo: Cargo) -> None:
     )
     assert untargeted.log("core").endswith(f"{fix}\n")
     assert (
-        amend(untargeted, to(Cargo, missing=FrozenList(("cargo",)))).ran("core")
+        amend(untargeted, to(Cargo, missing=FrozenList("cargo"))).ran("core")
         == NO_CARGO
     )
 
@@ -1182,12 +1180,12 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
             errors="error: could not compile `app` (bin)\n",
         ),
     )
-    both = FrozenList(("core", "app"))
+    both = FrozenList("core", "app")
     assert value(
         cored(compiled.context(), libraries=both, selected=both) > runtime.run
     ) == Verdict(
         status=Failed(),
-        passed=FrozenOrderedSet(("core",)),
+        passed=FrozenOrderedSet("core"),
         unrun=FrozenOrderedDict.of({
             "app/src/main.rs": Reason(text="Clippy could not verify this crate")
         }),
@@ -1228,7 +1226,7 @@ def test_api_documents_each_library_as_rustdoc_json(cargo: Cargo) -> None:
     assert failing.ran("api", ("core",)) == Verdict(status=Failed())
     assert cargo.log("api").endswith("error: could not document `core`\n")
     assert (
-        amend(cargo, to(Cargo, missing=FrozenList(("cargo",)))).ran("api")
+        amend(cargo, to(Cargo, missing=FrozenList("cargo"))).ran("api")
         == NO_CARGO
     )
 
@@ -1249,7 +1247,7 @@ def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
     assert libraries_of(found) == ("core", "base")
     assert undocumented.ran("api", ("core", "base")) == Verdict(
         status=Failed(),
-        passed=FrozenOrderedSet(("core",)),
+        passed=FrozenOrderedSet("core"),
     )
     assert undocumented.log("api").count("could not document") == 1
 
@@ -1299,7 +1297,7 @@ def test_core_and_api_check_a_real_workspace(root: Path) -> None:
 
 
 def checks_of(given: Context) -> OrderedSequence[str]:
-    return FrozenList(found.name for found in checks(given))
+    return FrozenList.of(found.name for found in checks(given))
 
 
 def last_line(cargo: Cargo, check: str) -> str:
@@ -1309,7 +1307,7 @@ def last_line(cargo: Cargo, check: str) -> str:
 
 def configs(cargo: Cargo) -> FrozenList[str]:
     config = cargo.context().logs / "nextest.toml"
-    return FrozenList(config.read_text(encoding="utf-8").splitlines())
+    return FrozenList.of(config.read_text(encoding="utf-8").splitlines())
 
 
 def case(name: str, outcome: str = "", message: str = "") -> str:
@@ -1356,8 +1354,8 @@ def test_the_test_checks_run_nextest_and_skip_without_it(cargo: Cargo) -> None:
     assert named(given, "test").tools == ("NEXTEST",)
     assert "doctest" in checks_of(given)
     assert cargo.ran("test", ("core", "app")) == NO_NEXTEST
-    assert not FrozenList(cargo.called())
-    unfound = amend(cargo, to(Cargo, missing=FrozenList(("cargo",))))
+    assert not FrozenList.of(cargo.called())
+    unfound = amend(cargo, to(Cargo, missing=FrozenList("cargo")))
     assert unfound.ran("test", ("core",)) == NO_CARGO
 
 
@@ -1383,12 +1381,12 @@ def test_doctest_runs_the_documentation_tests_with_the_release_cases(
         nextest.last_call()
         == f"{TOOLCHAIN} test --doc --quiet -- --test-threads=1"
     )
-    assert FrozenList(nextest.proptests()) == (("1024", "1", "cc", "1"),)
+    assert FrozenList.of(nextest.proptests()) == (("1024", "1", "cc", "1"),)
     assert amend(nextest, to(Cargo, doctest=101)).ran("doctest") == Verdict(
         status=Failed(),
     )
     assert (
-        amend(nextest, to(Cargo, missing=FrozenList(("cargo",)))).ran("doctest")
+        amend(nextest, to(Cargo, missing=FrozenList("cargo"))).ran("doctest")
         == NO_CARGO
     )
 
@@ -1403,12 +1401,12 @@ def test_nextest_runs_the_selected_packages_with_the_standard_config(
     assert passing.ran("test", ("core", "app")) == Verdict(status=Passed())
     expression = "-E package(=core) | package(=app)"
     assert passing.last_call() == run_call(given, expression)
-    assert FrozenList(passing.proptests()) == (("1024", "1", "cc", "1"),)
+    assert FrozenList.of(passing.proptests()) == (("1024", "1", "cc", "1"),)
     report = (given.logs / "test.junit.xml").as_posix()
     assert configs(passing) == ("[profile.default.junit]", f'path = "{report}"')
     assert passing.ran("test") == Verdict(status=Passed())
     assert passing.last_call() == run_call(given)
-    unfound = amend(passing, to(Cargo, missing=FrozenList(("cargo",))))
+    unfound = amend(passing, to(Cargo, missing=FrozenList("cargo")))
     assert unfound.ran("test", ("core",)) == NO_CARGO
 
 
@@ -1435,7 +1433,7 @@ def test_nextest_findings_come_from_its_junit_report(nextest: Cargo) -> None:
     )
     assert failing.ran("test", ("core", "app")) == Verdict(
         status=Failed(),
-        findings=FrozenList((
+        findings=FrozenList(
             Finding(
                 rule="nextest:failure",
                 message="app::bin/app tests::bad: panicked at app/src/main.rs:3",
@@ -1448,8 +1446,8 @@ def test_nextest_findings_come_from_its_junit_report(nextest: Cargo) -> None:
                 rule="nextest:failure",
                 message="app::bin/app tests::slow: test timeout",
             ),
-        )),
-        passed=FrozenOrderedSet(("core",)),
+        ),
+        passed=FrozenOrderedSet("core"),
     )
     other = junit(
         core=(case("tests::good"),),
@@ -1494,9 +1492,9 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
     )
     assert retrying.ran("test", ("core",)) == Verdict(
         status=Flaky(),
-        findings=FrozenList((
-            Finding(rule="nextest:flaky", message=f"{WOBBLY}: first try"),
-        )),
+        findings=FrozenList(
+            Finding(rule="nextest:flaky", message=f"{WOBBLY}: first try")
+        ),
     )
     assert configs(retrying) == (
         "[[profile.default.overrides]]",
@@ -1590,7 +1588,7 @@ def missed() -> FrozenOrderedDict[str, object]:
 
 @pytest.fixture
 def release(cargo: Cargo) -> Cargo:
-    return amend(cargo, to(Cargo, missing=FrozenList(())))
+    return amend(cargo, to(Cargo, missing=FrozenList()))
 
 
 def mutants_call(cargo: Cargo) -> tuple[str, str]:
@@ -1602,7 +1600,7 @@ def mutants_call(cargo: Cargo) -> tuple[str, str]:
 def outcomes(summary: str) -> str:
     return dumps(
         FrozenOrderedDict.of({
-            "outcomes": FrozenList((
+            "outcomes": FrozenList(
                 FrozenOrderedDict.of({
                     "scenario": "Baseline",
                     "summary": "Success",
@@ -1611,14 +1609,14 @@ def outcomes(summary: str) -> str:
                     "scenario": FrozenOrderedDict.of({"Mutant": missed()}),
                     "summary": summary,
                 }),
-            )),
+            ),
         }),
         default=dict,
     )
 
 
 def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
-    mutants = dumps(FrozenList((missed(),)), default=dict)
+    mutants = dumps(FrozenList(missed()), default=dict)
     caught = amend(
         release,
         to(
@@ -1637,7 +1635,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         " --profile test --test-tool nextest --jobs 1"
     )
     assert Path(output).parent == caught.context().logs
-    assert FrozenList(caught.proptests()) == (("1024", "1", "cc", "1"),)
+    assert FrozenList.of(caught.proptests()) == (("1024", "1", "cc", "1"),)
     missed_run = amend(
         caught, to(Cargo, outcomes=outcomes("MissedMutant"), mutation=2)
     )
@@ -1654,10 +1652,10 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         "package": "app",
         "function": FrozenOrderedDict.of({"function_name": "slow"}),
     })
-    pair = dumps(FrozenList((missed(), slow)), default=dict)
+    pair = dumps(FrozenList(missed(), slow), default=dict)
     report = dumps(
         FrozenOrderedDict.of({
-            "outcomes": FrozenList((
+            "outcomes": FrozenList(
                 FrozenOrderedDict.of({
                     "scenario": FrozenOrderedDict.of({"Mutant": missed()}),
                     "summary": "MissedMutant",
@@ -1666,7 +1664,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
                     "scenario": FrozenOrderedDict.of({"Mutant": slow}),
                     "summary": "Timeout",
                 }),
-            )),
+            ),
         }),
         default=dict,
     )
@@ -1717,23 +1715,19 @@ def test_mutation_skips_without_cargo_or_its_tool_and_fails_when_cargo_cannot_st
     assert failed.status.reason is not None
     assert "No such file or directory" in failed.status.reason.text
     assert (
-        amend(release, to(Cargo, missing=FrozenList(("cargo",)))).ran(
-            "mutation"
-        )
+        amend(release, to(Cargo, missing=FrozenList("cargo"))).ran("mutation")
         == NO_CARGO
     )
     unfound = amend(
-        release, to(Cargo, missing=FrozenList(("cargo", "cargo-mutants")))
+        release, to(Cargo, missing=FrozenList("cargo", "cargo-mutants"))
     )
     assert unfound.ran("mutation") == NO_CARGO
-    assert amend(
-        release, to(Cargo, missing=FrozenList(("cargo-mutants",)))
-    ).ran(
+    assert amend(release, to(Cargo, missing=FrozenList("cargo-mutants"))).ran(
         "mutation",
     ) == cargo_installed("cargo-mutants", "CARGO_MUTANTS")
-    untested = amend(release, to(Cargo, missing=FrozenList(("cargo-nextest",))))
+    untested = amend(release, to(Cargo, missing=FrozenList("cargo-nextest")))
     assert untested.ran("mutation") == NO_NEXTEST
-    assert not FrozenList(untested.called())
+    assert not FrozenList.of(untested.called())
 
 
 def test_unused_dependencies_runs_cargo_machete_and_skips_without_it(
@@ -1750,20 +1744,18 @@ def test_unused_dependencies_runs_cargo_machete_and_skips_without_it(
     assert isinstance(failed.status, Failed)
     assert failed.status.reason is not None
     assert "No such file or directory" in failed.status.reason.text
-    unfound = amend(release, to(Cargo, missing=FrozenList(("cargo",))))
+    unfound = amend(release, to(Cargo, missing=FrozenList("cargo")))
     assert unfound.ran("unused-dependencies") == NO_CARGO
     untooled = amend(
-        release, to(Cargo, missing=FrozenList(("cargo", "cargo-machete")))
+        release, to(Cargo, missing=FrozenList("cargo", "cargo-machete"))
     )
     assert untooled.ran("unused-dependencies") == NO_CARGO
-    uninstalled = amend(
-        release, to(Cargo, missing=FrozenList(("cargo-machete",)))
-    )
+    uninstalled = amend(release, to(Cargo, missing=FrozenList("cargo-machete")))
     assert uninstalled.ran("unused-dependencies") == cargo_installed(
         "cargo-machete",
         "CARGO_MACHETE",
     )
-    assert not FrozenList(uninstalled.called())
+    assert not FrozenList.of(uninstalled.called())
 
 
 RUST_MANIFEST: Final = """\
@@ -1849,27 +1841,27 @@ def test_lint_uses_each_packages_policy_across_a_dev_dependency(
     _ = policy.write_text(blocked, encoding="utf-8")
     verdict = ran(given, "lint", names)
     assert verdict.status == Failed()
-    assert verdict.passed == FrozenOrderedSet(("reader",))
-    assert FrozenOrderedSet(
+    assert verdict.passed == FrozenOrderedSet("reader")
+    assert FrozenOrderedSet.of(
         (str(found.path), found.rule) for found in verdict.findings
-    ) == FrozenOrderedSet((
+    ) == FrozenOrderedSet(
         ("clean/model/src/lib.rs", "clippy::disallowed_types"),
         ("clean/model/src/lib.rs", "clippy::disallowed_methods"),
         ("clean/model/src/lib.rs", "clippy::disallowed_macros"),
-    ))
+    )
     _ = policy.write_text(
         'disallowed-types = ["std::fs::File"]\n', encoding="utf-8"
     )
     edited = ran(given, "lint", names)
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         found.rule for found in edited.findings
-    ) == FrozenOrderedSet(("clippy::disallowed_types",))
+    ) == FrozenOrderedSet("clippy::disallowed_types")
     _ = policy.rename(given.project / "reader/clippy.toml")
     moved = ran(given, "lint", names)
-    assert moved.passed == FrozenOrderedSet(("model",))
-    assert FrozenOrderedSet(
+    assert moved.passed == FrozenOrderedSet("model")
+    assert FrozenOrderedSet.of(
         str(found.path) for found in moved.findings
-    ) == FrozenOrderedSet(("reader/src/lib.rs",))
+    ) == FrozenOrderedSet("reader/src/lib.rs")
     (given.project / "reader/clippy.toml").unlink()
     assert ran(given, "lint", names).status == Passed()
 
@@ -1921,11 +1913,11 @@ pub fn undo(p: Point, d: Shift) -> Point { p - d }
         encoding="utf-8",
     )
     verdict = ran(given, "lint", ("model",))
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         found.line
         for found in verdict.findings
         if found.rule == "clippy::arithmetic_side_effects"
-    ) == FrozenOrderedSet((20, 21))
+    ) == FrozenOrderedSet(20, 21)
 
 
 @pytest.mark.skipif(
@@ -2008,7 +2000,7 @@ class GuardScope(Enum):
     reason="the nightly toolchain isn't installed",
 )
 @pytest.mark.parametrize(
-    "guard", FrozenList((GuardScope.MODULE, GuardScope.CRATE))
+    "guard", FrozenList(GuardScope.MODULE, GuardScope.CRATE)
 )
 def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
     tmp_path: Path,
@@ -2049,7 +2041,7 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
 def test_mutation_mutates_the_selected_packages_and_passes_with_survivors(
     release: Cargo,
 ) -> None:
-    mutants = dumps(FrozenList((missed(),)), default=dict)
+    mutants = dumps(FrozenList(missed()), default=dict)
     mutated = amend(
         release,
         to(
@@ -2183,7 +2175,7 @@ def test_rules_reports_each_match_with_its_rules_note(cargo: Cargo) -> None:
         path=PurePosixPath("core/src/lib.rs"),
         line=1,
     )
-    assert FrozenOrderedSet(verdict.findings) == FrozenOrderedSet((reported,))
+    assert FrozenOrderedSet.of(verdict.findings) == FrozenOrderedSet(reported)
     every, core = probed.called("uvx")
     config = (
         STANDARDS / "packages/rust/src/standards_rust/config/rules/sgconfig.yml"
@@ -2225,11 +2217,11 @@ def test_rules_use_test_file_role_for_comparison_macros(root: Path) -> None:
         }),
     )
     reported = ran(real(root), "rules")
-    assert FrozenList(
+    assert FrozenList.of(
         (str(found.path), found.line)
         for found in reported.findings
         if found.rule == "construct-macro"
-    ) == FrozenList(
+    ) == FrozenList.of(
         (path, line)
         for path, lines in (
             ("app/src/helper_tests.rs", (4, 5, 6, 7)),
@@ -2258,7 +2250,7 @@ def test_the_core_rules_report_async_in_a_core_file_only(root: Path) -> None:
         }),
     )
     verdict = ran(real(root), "rules")
-    assert FrozenList(
+    assert FrozenList.of(
         (str(found.path), found.line)
         for found in verdict.findings
         if found.rule == "core-no-async"
@@ -2290,13 +2282,13 @@ def binary_runs(
         }),
     )
     track(root / "checks.toml")
-    found = FrozenList(
+    found = FrozenList.of(
         found
         for found in ran(real(root), "rules").findings
         if found.rule == "starts-own-program"
     )
     return FrozenOrderedDict.of({
-        path: FrozenList(
+        path: FrozenList.of(
             run.line for run in found if run.path == PurePosixPath(path)
         )
         for path in (END_TO_END, UNDECLARED)
@@ -2308,7 +2300,7 @@ def test_a_declared_end_to_end_suite_starts_the_binary_up_to_the_cap(
 ) -> None:
     assert binary_runs(root, count=E2E_RUNS) == FrozenOrderedDict.of({
         END_TO_END: FrozenList(),
-        UNDECLARED: FrozenList(3 + 4 * index for index in range(E2E_RUNS)),
+        UNDECLARED: FrozenList.of(3 + 4 * index for index in range(E2E_RUNS)),
     })
 
 
@@ -2334,7 +2326,7 @@ def test_rules_fails_naming_an_end_to_end_suite_that_is_no_file(
         > runtime.run
     ) == Verdict(status=Failed())
     assert cargo.log("rules").startswith("checks.toml: e2e 1 names no test")
-    assert FrozenList(cargo.called("uvx")) == ()
+    assert FrozenList.of(cargo.called("uvx")) == ()
 
 
 def core_async(given: Context) -> Iterator[str | None]:
@@ -2356,10 +2348,10 @@ def test_a_crate_moved_from_shell_to_core_is_scanned_as_core(
     )
     manifests(root, layered="core")
     shelled = real(root)
-    assert FrozenList(core_async(shelled)) == ()
+    assert FrozenList.of(core_async(shelled)) == ()
     manifests(root)
     cored = real(root)
-    assert FrozenList(core_async(cored)) == ("core/src/lib.rs",)
+    assert FrozenList.of(core_async(cored)) == ("core/src/lib.rs",)
 
 
 def test_rules_fails_naming_a_manifest_it_cannot_read(cargo: Cargo) -> None:
@@ -2369,7 +2361,7 @@ def test_rules_fails_naming_a_manifest_it_cannot_read(cargo: Cargo) -> None:
     verdict = cargo.ran("rules")
     assert isinstance(verdict.status, Failed)
     assert cargo.log("rules").startswith("rules: ")
-    assert FrozenList(cargo.called("uvx")) == ()
+    assert FrozenList.of(cargo.called("uvx")) == ()
 
 
 def test_rules_fails_when_ast_grep_errs(cargo: Cargo) -> None:
@@ -2378,4 +2370,4 @@ def test_rules_fails_when_ast_grep_errs(cargo: Cargo) -> None:
         scanned(broken.context(), scans=rule_scans, selected=FrozenList())
         > runtime.run
     ) == Verdict(status=Failed())
-    assert FrozenList(broken.called("uvx"))
+    assert FrozenList.of(broken.called("uvx"))

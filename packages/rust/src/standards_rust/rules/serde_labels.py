@@ -34,14 +34,12 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.TYPES,
     ),
 })
-STRING_TYPES: Final = FrozenOrderedSet((
-    "std::string::String",
-    "alloc::string::String",
-))
-STRING_LITERALS: Final = FrozenOrderedSet((
-    "string_literal",
-    "raw_string_literal",
-))
+STRING_TYPES: Final = FrozenOrderedSet(
+    "std::string::String", "alloc::string::String"
+)
+STRING_LITERALS: Final = FrozenOrderedSet(
+    "string_literal", "raw_string_literal"
+)
 
 
 def identifier(node: SyntaxNode, *, named: str) -> bool:
@@ -136,11 +134,11 @@ def labels_of(node: SyntaxNode) -> OrderedSequence[str | None]:
         if node.child_by_field_name("condition") is not None or any(
             child.type == "_" for child in node.children
         ):
-            return FrozenList((None,))
-        return FrozenList(
+            return FrozenList(None)
+        return FrozenList.of(
             label for child in children(node) for label in labels_of(child)
         )
-    return FrozenList((plain_label(node),))
+    return FrozenList(plain_label(node))
 
 
 def error_return(node: SyntaxNode) -> SyntaxNode | None:
@@ -194,7 +192,7 @@ def unknown_variant(
             array = reference.child_by_field_name("value")
             if array is not None and array.type == "array_expression":
                 elements = children(array)
-                return FrozenList(map(plain_label, elements))
+                return FrozenList.of(map(plain_label, elements))
         case _:
             pass
     return FrozenList()
@@ -208,10 +206,10 @@ def repeats_labels(
 ) -> bool:
     match children(node.child_by_field_name("body")):
         case [first, *middle, last]:
-            labels = FrozenList((first, *middle))
+            labels = FrozenList(first, *middle)
         case _:
             return False
-    accepted = FrozenList(
+    accepted = FrozenList.of(
         label
         for arm in labels
         if (pattern := arm.child_by_field_name("pattern")) is not None
@@ -220,10 +218,10 @@ def repeats_labels(
     if not accepted or None in accepted:
         return False
     repeated = unknown_variant(last, names=names, parameter=parameter)
-    distinct = FrozenOrderedSet(accepted)
+    distinct = FrozenOrderedSet.of(accepted)
     return len(accepted) == len(repeated) == len(
         distinct
-    ) and distinct == FrozenOrderedSet(repeated)
+    ) and distinct == FrozenOrderedSet.of(repeated)
 
 
 def top_level_match(node: SyntaxNode) -> SyntaxNode | None:

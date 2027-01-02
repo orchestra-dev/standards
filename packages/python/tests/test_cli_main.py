@@ -49,12 +49,12 @@ def test_the_cli_check_accepts_each_package_wrapper(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("scripts", "reason"),
-    FrozenList((
+    FrozenList(
         ('other = "tally.shell.cli:main"', "must target"),
         ('other = "tally.__main__:run"', "must target"),
         ('other = "absent.__main__:main"', "has no tracked __main__.py"),
         ('other = "tally.__main__:main"', "share"),
-    )),
+    ),
 )
 def test_a_script_target_identifies_its_package_wrapper(
     tmp_path: Path,
@@ -78,7 +78,7 @@ def test_a_script_target_identifies_its_package_wrapper(
 
 @pytest.mark.parametrize(
     "wrapper",
-    FrozenList((
+    FrozenList(
         WRAPPER.replace("tally.shell.cli", ".shell.cli"),
         WRAPPER.replace("import main", "import main as main"),
         WRAPPER.replace("import main", "import main, other"),
@@ -87,7 +87,7 @@ def test_a_script_target_identifies_its_package_wrapper(
         WRAPPER + "else:\n    pass\n",
         WRAPPER + "\nVERSION = 1\n",
         WRAPPER + "\nif:\n",
-    )),
+    ),
 )
 def test_a_wrapper_holds_only_the_absolute_import_and_guard(
     tmp_path: Path,
@@ -119,12 +119,9 @@ def test_the_guard_outside_a_launcher_names_its_destination(
 
 @pytest.mark.parametrize(
     "implementation",
-    FrozenList((
-        "tally.__main__",
-        "tally.missing",
-        "foreign.shell",
-        "tally.core",
-    )),
+    FrozenList(
+        "tally.__main__", "tally.missing", "foreign.shell", "tally.core"
+    ),
 )
 def test_a_wrapper_imports_main_from_the_project_shell(
     tmp_path: Path,

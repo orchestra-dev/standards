@@ -1,8 +1,8 @@
 id: init-populate-iterate-dict
 language: python
 severity: error
-message: "`$DICT = {}`, filled in a loop, then iterated - build it in one expression, `FrozenOrderedDict((k, v) for ...)`"
-note: "build the mapping in one expression and iterate that: `totals = FrozenOrderedDict((row.key, row.value) for row in rows)`"
+message: "`$DICT = {}`, filled in a loop, then iterated - build it in one expression, `FrozenOrderedDict.of_pairs((k, v) for ...)`"
+note: "build the mapping in one expression and iterate that: `totals = FrozenOrderedDict.of_pairs((row.key, row.value) for row in rows)`"
 metadata:
   category: banned
   topic: immutability

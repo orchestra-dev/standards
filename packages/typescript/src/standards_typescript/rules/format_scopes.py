@@ -68,13 +68,13 @@ def member_manifests(
         case Err():
             return FrozenList()
         case _:
-            patterns = FrozenList(
+            patterns = FrozenList.of(
                 pattern.removeprefix("./").removesuffix("/")
                 for pattern in loaded.value.workspaces
             )
             if not patterns or not all(map(pattern_supported, patterns)):
                 return FrozenList()
-    return FrozenList(
+    return FrozenList.of(
         file.path
         for file in files
         if workspace_manifest(file, patterns=patterns)
@@ -87,7 +87,7 @@ def scopes(
     manifests: Manifests,
 ) -> FrozenList[str]:
     candidates = member_manifests(files, manifest=manifests.get(MANIFEST_PATH))
-    directories = FrozenList(path.parent for path in candidates)
+    directories = FrozenList.of(path.parent for path in candidates)
     if any(
         part.startswith(".") or part == "node_modules"
         for directory in directories
@@ -95,17 +95,17 @@ def scopes(
     ):
         return FrozenList()
     match loaded := collected(
-        FrozenList(
+        FrozenList.of(
             load_package_json(manifests.get(path)) for path in candidates
         ),
     ):
         case Err():
             return FrozenList()
         case _:
-            names = FrozenList(found.name for found in loaded.value)
-    if not all(names) or len(FrozenOrderedSet(names)) != len(names):
+            names = FrozenList.of(found.name for found in loaded.value)
+    if not all(names) or len(FrozenOrderedSet.of(names)) != len(names):
         return FrozenList()
-    return FrozenList(map(str, directories))
+    return FrozenList.of(map(str, directories))
 
 
 def owner(path: PurePosixPath, *, scopes: Iterable[str]) -> str:
@@ -121,10 +121,10 @@ def selected_paths(
     owners: OrderedMapping[PurePosixPath, str],
     selected: Iterable[str],
 ) -> OrderedSequence[PurePosixPath]:
-    wanted = FrozenOrderedSet(selected)
+    wanted = FrozenOrderedSet.of(selected)
     if not wanted:
-        return FrozenList(paths)
-    return FrozenList(
+        return FrozenList.of(paths)
+    return FrozenList.of(
         path
         for path in paths
         if (owner := owners.get(path)) is None or owner in wanted
@@ -136,7 +136,7 @@ def config_flags(
     *,
     standard: str,
 ) -> FrozenList[str]:
-    return FrozenList(() if configs else (f"--config={standard}",))
+    return FrozenList.of(() if configs else (f"--config={standard}",))
 
 
 @final
@@ -156,14 +156,14 @@ def workspace_format(
     found = scopes(files, manifests=manifests)
     if not found:
         return Formatting()
-    scripts = FrozenList(
+    scripts = FrozenList.of(
         file for file in files if independently_formatted(file.path)
     )
-    owners = FrozenOrderedDict(
+    owners = FrozenOrderedDict.of_pairs(
         (file.path, owner(file.path, scopes=found)) for file in scripts
     )
     return Formatting(
-        scopes=FrozenList(
+        scopes=FrozenList.of(
             scope
             for scope in (WHOLE, *found)
             if scope != WHOLE or WHOLE in owners.values()

@@ -8,6 +8,6 @@ from tests.cases import CASES
 def test_every_rule_has_a_failing_and_a_passing_case() -> None:
     entries = own(TYPESCRIPT_RULES)
     assert (
-        FrozenList(uncovered(TYPESCRIPT_RULES, entries=entries, cases=CASES))
+        FrozenList.of(uncovered(TYPESCRIPT_RULES, entries=entries, cases=CASES))
         == ()
     )

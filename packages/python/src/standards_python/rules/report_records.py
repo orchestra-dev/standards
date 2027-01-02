@@ -62,7 +62,9 @@ def conflicting(node: ClassDef, *, definitions: RecordDefinitions) -> bool:
         owner := definitions.kinds.declared(node)
     ):
         return False
-    names = FrozenOrderedSet(definitions.names_of_decorators(node, owner=owner))
+    names = FrozenOrderedSet.of(
+        definitions.names_of_decorators(node, owner=owner)
+    )
     return (
         "std.record.record" in names and "pydantic.config.with_config" in names
     )
@@ -125,7 +127,7 @@ def report_fields(
                     if isinstance(line, AnnAssign)
                 ):
                     return FrozenOrderedSet()
-                return FrozenOrderedSet(
+                return FrozenOrderedSet.of(
                     line.target.id
                     for line in body
                     if isinstance(line, AnnAssign)
@@ -171,7 +173,7 @@ def projection(
             pass
         case _:
             return None
-    selected = FrozenOrderedSet(
+    selected = FrozenOrderedSet.of(
         selected_key(option.value, parameter=parameter)
         for option in options
         if option.arg is not None

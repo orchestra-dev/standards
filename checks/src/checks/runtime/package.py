@@ -38,6 +38,6 @@ def languages() -> OrderedMapping[str, Loader]:
         return point.name
 
     points = sorted(metadata.entry_points(group=LANGUAGES), key=by_name)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (point.name, partial(loaded, point)) for point in points
     )

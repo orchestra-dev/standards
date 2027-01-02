@@ -95,7 +95,7 @@ def write_expected(
 ) -> None:
     plan = Expected(
         coverage=coverage,
-        audited=FrozenList(sorted(audited)),
+        audited=FrozenList.of(sorted(audited)),
     )
     publish = (
         plan
@@ -122,7 +122,7 @@ def matches(
         expected(projection(shell.root.temp, project=project))
         for project in projects
     )
-    plans = FrozenList(Json(Expected).parse(read(path)) for path in paths)
+    plans = FrozenList.of(Json(Expected).parse(read(path)) for path in paths)
     return all(
         isinstance(plan, Ok) for plan in plans
     ) and proof.coverage == librarian.core.receipts.coverage(

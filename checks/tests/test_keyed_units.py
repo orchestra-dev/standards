@@ -8,7 +8,7 @@ from checks.runtime.units import refused
 
 @pytest.mark.parametrize(
     "cause",
-    FrozenList(("librarian returned no key", "checker:absent names no symbol")),
+    FrozenList("librarian returned no key", "checker:absent names no symbol"),
 )
 def test_a_unit_without_a_key_reports_the_cause(cause: str) -> None:
     problem = verification.Refusal(

@@ -49,7 +49,7 @@ GUIDE: Final = Guided(
     topic=Topic.TYPES,
 )
 GUIDANCE: Final = FrozenOrderedDict.of({CHAINED_DICT_GET: GUIDE})
-MAPPINGS: Final = FrozenOrderedSet((
+MAPPINGS: Final = FrozenOrderedSet(
     "builtins.dict",
     "collections.abc.Mapping",
     "collections.abc.MutableMapping",
@@ -57,12 +57,10 @@ MAPPINGS: Final = FrozenOrderedSet((
     "typing.MutableMapping",
     "std.collections.FrozenOrderedDict",
     "std.collections.OrderedMapping",
-))
-UNKNOWN: Final = FrozenOrderedSet((
-    "builtins.object",
-    "typing.Any",
-    "typing_extensions.Any",
-))
+)
+UNKNOWN: Final = FrozenOrderedSet(
+    "builtins.object", "typing.Any", "typing_extensions.Any"
+)
 NO_TYPES: Final = FrozenOrderedSet[expr]()
 
 
@@ -75,7 +73,7 @@ def declared(
     resolved = annotation(ref, kinds=kinds)
     if resolved is None or resolved.expression in seen:
         return False
-    expanded = seen | FrozenOrderedSet((resolved.expression,))
+    expanded = seen | FrozenOrderedSet(resolved.expression)
     match resolved.expression:
         case Constant(value=None):
             return True
@@ -226,7 +224,7 @@ def declared_chain(
     leaves = reduce(
         partial(through_lookup, kinds=kinds, decorators=decorators),
         reversed(inner),
-        FrozenList((mapping,)),
+        FrozenList(mapping),
     )
     return all(
         value is not None and declared(value, kinds=kinds)
@@ -241,10 +239,10 @@ def through_lookup(
     kinds: SymbolKinds,
     decorators: OrderedSet[str],
 ) -> FrozenList[TypeRef | None]:
-    return FrozenList((
+    return FrozenList(
         *(lookup_value(mapping, kinds=kinds) for mapping in mappings),
         *defaults(call, kinds=kinds, decorators=decorators),
-    ))
+    )
 
 
 def head_gets(tree: Module) -> Iterator[Call]:
@@ -263,12 +261,12 @@ def findings(
     kinds: SymbolKinds,
     decorators: OrderedSet[str] = NO_DECORATORS,
 ) -> Iterator[Finding]:
-    calls = FrozenList(head_gets(tree))
-    continued = FrozenOrderedSet(get_receiver(call) for call in calls)
+    calls = FrozenList.of(head_gets(tree))
+    continued = FrozenOrderedSet.of(get_receiver(call) for call in calls)
     for call in calls:
         if call in continued:
             continue
-        chain = FrozenList(accesses(call))
+        chain = FrozenList.of(accesses(call))
         if not typed_index(chain, kinds=kinds, decorators=decorators):
             yield guided_finding(
                 call,

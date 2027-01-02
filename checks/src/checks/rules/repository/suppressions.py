@@ -52,7 +52,7 @@ def attribute_lints(arguments: str) -> Iterator[str]:
 def used_attributes(
     sources: OrderedMapping[str, Source],
 ) -> OrderedSet[tuple[str, str]]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (file, lint)
         for file, source in sources.items()
         for lint in expected_lints(source)

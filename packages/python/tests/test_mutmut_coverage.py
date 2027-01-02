@@ -27,9 +27,9 @@ def test_dynamic_candidates_keep_indirect_callers_and_prioritize_direct_tests() 
             recorded: 1,
         }),
     )
-    assert FrozenList(
+    assert FrozenList.of(
         ordered,
-    ) == FrozenList((direct, recorded, incidental))
+    ) == FrozenList(direct, recorded, incidental)
 
 
 def test_parametrized_id_keeps_class_and_test_name() -> None:
@@ -101,12 +101,12 @@ def test_request_rejects_nested_malformed_priorities(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "payload",
-    FrozenList((
+    FrozenList(
         '{"version": 2, "tests": {"demo.x_f": 42}, "seconds": {}}',
         '{"version": 2, "tests": {"demo.x_f": ["test_f"]}, "seconds": {}}',
         '{"version": 2, "tests": {}, "seconds": {"test_f": true}}',
         '{"version": 2, "tests": {}, "seconds": {"test_f": NaN}}',
-    )),
+    ),
 )
 def test_dynamic_coverage_rediscovery_rejects_invalid_data(
     tmp_path: Path,
