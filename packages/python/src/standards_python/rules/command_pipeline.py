@@ -25,7 +25,7 @@ lazy from collections.abc import Iterator
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import DEPENDENT_COMMANDS
@@ -158,9 +158,12 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
                     node,
                     rule=DEPENDENT_COMMANDS,
                     message="the second command uses the first command's success and restarts std",
-                    guide=replace(
+                    guide=amend(
                         GUIDE,
-                        note=f"compose the commands with `{expression}`. Keep the same failure and review the builder's thread and service lifetime",
+                        to(
+                            Guided,
+                            note=f"compose the commands with `{expression}`. Keep the same failure and review the builder's thread and service lifetime",
+                        ),
                     ),
                 )
             case _:

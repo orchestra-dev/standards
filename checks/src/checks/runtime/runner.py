@@ -54,7 +54,7 @@ from std.collections import (
 )
 from std.consumers import duplicated
 from std.effect import Effect, Steps, do
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 from std.result import Err, Ok, Result, catching
 lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from librarian.core.keys import KeyingRefused
@@ -111,6 +111,7 @@ from checks.plan.selection import (
     Plan,
     Planned,
     Scoped,
+    Selection,
     check_name,
     chosen_checks,
     chosen_command_checks,
@@ -154,6 +155,7 @@ from checks.runtime.keying import (
     project_of,
     test_inputs_of,
 )
+from checks.runtime.measurements import Spent
 from checks.runtime.mutation import plan_mutations
 from checks.runtime.standards_source import installed_identity
 from checks.runtime.stream import emit
@@ -693,17 +695,20 @@ class Attempt:
         )
         match tree:
             case EnvironmentFailed():
-                return replace(self.context, test_tree=tree)
+                return amend(self.context, to(Context, test_tree=tree))
             case None:
                 root = self.context.project
             case _:
                 root = Path(tree.root)
-        return replace(
+        return amend(
             self.context,
-            test_tree=tree,
-            audit_pytest=self.audit.prepared(root)
-            if self.audit is not None
-            else None,
+            to(
+                Context,
+                test_tree=tree,
+                audit_pytest=self.audit.prepared(root)
+                if self.audit is not None
+                else None,
+            ),
         )
 
     def perform(self, run: WholeStep, /) -> Verdict:
@@ -742,7 +747,10 @@ def sealed(attempt: Attempt, *, check: Check) -> Attempt:
         run=partial(refused_launch, marker=marker),
         locate=unlocated,
     )
-    return replace(attempt, context=replace(attempt.context, tools=tools))
+    return amend(
+        attempt,
+        to(Attempt, context=amend(attempt.context, to(Context, tools=tools))),
+    )
 
 
 def narrowed(
@@ -757,7 +765,7 @@ def narrowed(
         for name, value in invocation.env.items()
         if name in CARRIED or ambient.get(name) != value
     )
-    return run(replace(invocation, env=own))
+    return run(amend(invocation, to(Invocation, env=own)))
 
 
 def fixed(attempt: Attempt, *, check: Check) -> Attempt:
@@ -769,8 +777,10 @@ def fixed(attempt: Attempt, *, check: Check) -> Attempt:
         run=context.tools.run,
         ambient=context.environment,
     )
-    tools = replace(context.tools, run=launch)
-    return replace(attempt, context=replace(context, tools=tools))
+    tools = amend(context.tools, to(Tools, run=launch))
+    return amend(
+        attempt, to(Attempt, context=amend(context, to(Context, tools=tools)))
+    )
 
 
 def launch_checked(
@@ -787,7 +797,7 @@ def launch_checked(
         f" `{logged(marker)}`"
     )
     failed = Verdict(status=Failed(reason=Reason(text=text)))
-    return replace(ran, verdict=failed)
+    return amend(ran, to(FinishedRun, verdict=failed))
 
 
 def stepped(*, attempt: Attempt, name: str, run: WholeStep) -> FinishedRun:
@@ -830,21 +840,24 @@ def executed(
         case _:
             ran = executed(
                 attempt=sealed(attempt, check=check),
-                check=replace(check, launches=Launches.ANY),
+                check=amend(check, to(Check, launches=Launches.ANY)),
                 chosen=chosen,
             )
             return launch_checked(ran, context=context, check=check)
     match check.run:
         case Command() as command:
-            placed = replace(
+            placed = amend(
                 command,
-                env=(
-                    FrozenOrderedDict(scrubbed(context.environment))
-                    if check.recipe is not None
-                    else context.environment
-                )
-                | command.env,
-                cwd=(context.project / command.cwd).as_posix(),
+                to(
+                    Command,
+                    env=(
+                        FrozenOrderedDict(scrubbed(context.environment))
+                        if check.recipe is not None
+                        else context.environment
+                    )
+                    | command.env,
+                    cwd=(context.project / command.cwd).as_posix(),
+                ),
             )
             return commanded(
                 context=context,
@@ -859,13 +872,19 @@ def executed(
                 name=check.name,
                 run=run,
             )
-            return replace(
-                ran, verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes)
+            return amend(
+                ran,
+                to(
+                    FinishedRun,
+                    verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
+                ),
             )
         case PerDefinition(run=run):
-            mutation = replace(context, plan_mutations=chosen.plan_mutations)
+            mutation = amend(
+                context, to(Context, plan_mutations=chosen.plan_mutations)
+            )
             return stepped(
-                attempt=replace(attempt, context=mutation),
+                attempt=amend(attempt, to(Attempt, context=mutation)),
                 name=check.name,
                 run=partial(run, definitions=chosen.definitions),
             )
@@ -876,9 +895,12 @@ def executed(
                 name=check.name,
                 run=partial(step, selected=selected),
             )
-            return replace(
+            return amend(
                 ran,
-                verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
+                to(
+                    FinishedRun,
+                    verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
+                ),
             )
 
 
@@ -887,15 +909,18 @@ def unrun_scoped(
     *,
     scopes: OrderedMapping[str, ScopeName],
 ) -> Verdict:
-    return replace(
+    return amend(
         verdict,
-        duration_by_scope=FrozenOrderedDict(
-            (scopes.get(test, test), seconds)
-            for test, seconds in verdict.duration_by_scope.items()
-        ),
-        unrun=FrozenOrderedDict(
-            (scopes.get(test, test), reason)
-            for test, reason in verdict.unrun.items()
+        to(
+            Verdict,
+            duration_by_scope=FrozenOrderedDict(
+                (scopes.get(test, test), seconds)
+                for test, seconds in verdict.duration_by_scope.items()
+            ),
+            unrun=FrozenOrderedDict(
+                (scopes.get(test, test), reason)
+                for test, reason in verdict.unrun.items()
+            ),
         ),
     )
 
@@ -980,13 +1005,17 @@ def changed_test_state(
         ),
     ):
         message = "case declaration changed during execution; fix: restore the inputs and rerun"
-        return replace(state, errors=state.errors + FrozenList((message,)))
+        return amend(
+            state, to(State, errors=state.errors + FrozenList((message,)))
+        )
     shipment = reached.shipped_version
     if shipment is not None and shipment != shipped_version(
         reached.checking, keys=fresh.keys
     ):
         message = "shipped test inputs changed during the run; fix: restore them and rerun"
-        return replace(state, errors=state.errors + FrozenList((message,)))
+        return amend(
+            state, to(State, errors=state.errors + FrozenList((message,)))
+        )
     match reached.checking.units.grain:
         case PerCase() | PerTest() if before.keys.codebase.changed(
             fresh.keys.codebase
@@ -1011,11 +1040,13 @@ def rechecked(
             return execution.Rechecked(
                 state=state, requests=None, commit=commit
             )
-    fresh = replace(before, keys=keys)
-    updated = replace(state, library=fresh)
+    fresh = amend(before, to(Opened, keys=keys))
+    updated = amend(state, to(State, library=fresh))
     if message := changed_inputs(session.run, expected=session.test_inputs):
         _ = session.host.tell(f"{message}\n")
-        failed = replace(updated, errors=state.errors + FrozenList((message,)))
+        failed = amend(
+            updated, to(State, errors=state.errors + FrozenList((message,)))
+        )
         return execution.Rechecked(state=failed, requests=None, commit=commit)
     for reached in state.reached:
         if changed := changed_test_state(
@@ -1031,7 +1062,7 @@ def rechecked(
         declarations=program.checks,
     )
     return execution.Rechecked(
-        state=replace(updated, errors=updated.errors + chosen.unknown),
+        state=amend(updated, to(State, errors=updated.errors + chosen.unknown)),
         requests=None if chosen.unknown else chosen.known,
         commit=commit,
     )
@@ -1047,11 +1078,20 @@ def timed_recheck(
     started = session.host.clock()
     found = rechecked(state, keys, session=session)
     seconds = session.host.clock() - started
-    spent = replace(
+    spent = amend(
         found.state.spent,
-        recheck_seconds=found.state.spent.recheck_seconds + seconds,
+        to(
+            Spent,
+            recheck_seconds=found.state.spent.recheck_seconds + seconds,
+        ),
     )
-    return replace(found, state=replace(found.state, spent=spent))
+    return amend(
+        found,
+        to(
+            execution.Rechecked[State],
+            state=amend(found.state, to(State, spent=spent)),
+        ),
+    )
 
 
 def reported(
@@ -1062,11 +1102,11 @@ def reported(
 ) -> State:
     for told in results:
         emit(session.host.write, record=check_line(told))
-    return replace(
-        state,
-        statuses=state.statuses
-        + FrozenList(status_of(told.decision) for told in results),
-    )
+    statuses = FrozenList[Status]((
+        *state.statuses,
+        *(status_of(told.decision) for told in results),
+    ))
+    return amend(state, to(State, statuses=statuses))
 
 
 def concluded(
@@ -1105,11 +1145,14 @@ def concluded(
         )
         for each in results
     )
-    return replace(
+    return amend(
         told,
-        completed=told.completed + completed,
-        reached=told.reached + FrozenList((reached,)),
-        audit=reached.audit.result() if reached.audit is not None else None,
+        to(
+            State,
+            completed=told.completed + completed,
+            reached=told.reached + FrozenList((reached,)),
+            audit=reached.audit.result() if reached.audit is not None else None,
+        ),
     )
 
 
@@ -1134,8 +1177,12 @@ def charged_of(
     match state.library:
         case Opened(keys=keys, part=part):
             attribution = observing(reached, verdict=ran.verdict)
-            return replace(
-                ran, verdict=attributed(attribution, keys=keys, part=part)
+            return amend(
+                ran,
+                to(
+                    FinishedRun,
+                    verdict=attributed(attribution, keys=keys, part=part),
+                ),
             )
         case _:
             return ran
@@ -1239,12 +1286,15 @@ def batch_context(
         if session.run.selection.mode in {"run", "queue"}
         else None
     )
-    context = replace(
+    context = amend(
         state.project.context,
-        jobs=batching.jobs,
-        test_environment=declared_test_environment(session.run)
-        if batching.check.name in {"test", MUTATION}
-        else FrozenOrderedDict(),
+        to(
+            Context,
+            jobs=batching.jobs,
+            test_environment=declared_test_environment(session.run)
+            if batching.check.name in {"test", MUTATION}
+            else FrozenOrderedDict(),
+        ),
     )
     return Attempt(
         context=context,
@@ -1386,11 +1436,18 @@ def presented(
                 part=library.part,
                 language=state.project.language,
             )
-    counted = replace(
+    counted = amend(
         state,
-        spent=replace(
-            state.spent,
-            units_reused=state.spent.units_reused + len(selection.settled),
+        to(
+            State,
+            spent=amend(
+                state.spent,
+                to(
+                    Spent,
+                    units_reused=state.spent.units_reused
+                    + len(selection.settled),
+                ),
+            ),
         ),
     )
     return reported(session, state=counted, results=results)
@@ -1420,15 +1477,20 @@ def executed_selection(
             )
         case _:
             assert_never(check)
-    spent = replace(
+    spent = amend(
         done.spent,
-        checks_seconds=done.spent.checks_seconds
-        + session.host.clock()
-        - started,
-        units_run=done.spent.units_run + len(selection.pending),
+        to(
+            Spent,
+            checks_seconds=done.spent.checks_seconds
+            + session.host.clock()
+            - started,
+            units_run=done.spent.units_run + len(selection.pending),
+        ),
     )
     return Reply(
-        state=replace(done, completed=FrozenList(), audit=None, spent=spent),
+        state=amend(
+            done, to(State, completed=FrozenList(), audit=None, spent=spent)
+        ),
         completed=done.completed,
         audit=done.audit,
     )
@@ -1475,12 +1537,15 @@ def executed_checks(session: Session, *, state: State) -> State:
         if state_status(run.state) == "passed"
         else run.state.errors
     )
-    return replace(
+    return amend(
         run.state,
-        written=FrozenList(run.written),
-        coverage=run.coverage,
-        indexing=indexing,
-        errors=errors,
+        to(
+            State,
+            written=FrozenList(run.written),
+            coverage=run.coverage,
+            indexing=indexing,
+            errors=errors,
+        ),
     )
 
 
@@ -1624,7 +1689,7 @@ def verified(session: Session, *, state: State) -> int:
         ),
     ):
         _ = session.host.tell(f"{line}\n")
-    checked = replace(state, errors=planned.errors)
+    checked = amend(state, to(State, errors=planned.errors))
     return finished(
         session,
         state=reported(session, state=checked, results=results),
@@ -1637,7 +1702,7 @@ def carried(session: Session, *, state: State) -> State:
         project=state.project,
         checks=session.declared.checks,
     ):
-        return replace(state, errors=errors)
+        return amend(state, to(State, errors=errors))
     return through(session, state=state)
 
 
@@ -1686,12 +1751,15 @@ def inputs_of(
             case _:
                 return chosen.known.get(name)
 
-    return replace(
+    return amend(
         chosen,
-        known=FrozenOrderedDict(
-            (name, request)
-            for name, check in declarations.items()
-            if (request := request_for(name, check)) is not None
+        to(
+            Requests,
+            known=FrozenOrderedDict(
+                (name, request)
+                for name, check in declarations.items()
+                if (request := request_for(name, check)) is not None
+            ),
         ),
     )
 
@@ -1775,12 +1843,15 @@ def bound_state(
     match found:
         case Opened() as opened_library:
             profile = session.host.profile
-            library = replace(
+            library = amend(
                 opened_library,
-                enforced=FrozenOrderedSet(
-                    (profile,)
-                    if profile is not None
-                    else declared_profiles(session)
+                to(
+                    Opened,
+                    enforced=FrozenOrderedSet(
+                        (profile,)
+                        if profile is not None
+                        else declared_profiles(session)
+                    ),
                 ),
             )
             selected = inputs_of(
@@ -1838,9 +1909,12 @@ def prepared(started: Run, *, host: Host) -> Prepared:
     commands = chosen_command_checks(
         started.selection, command_checks=project.command_checks.entries
     )
-    context = replace(
+    context = amend(
         project.context,
-        commands=FrozenList(check.command for check in commands),
+        to(
+            Context,
+            commands=FrozenList(check.command for check in commands),
+        ),
     )
     offered = declared(started, context=context)
     selected = chosen_checks(started.selection, checks=offered.checks)
@@ -1875,9 +1949,14 @@ def aggregate_mutations(
     project: Project,
     library: Opened,
 ) -> Batch:
-    selection = replace(session.run.selection, mode="mutate")
-    mutation = replace(
-        session, run=replace(session.run, selection=selection), test_inputs=None
+    selection = amend(session.run.selection, to(Selection, mode="mutate"))
+    mutation = amend(
+        session,
+        to(
+            Session,
+            run=amend(session.run, to(Run, selection=selection)),
+            test_inputs=None,
+        ),
     )
     every = FrozenList(checkings_of(mutation, project=project))
     return keyed(
@@ -1966,11 +2045,14 @@ def run_prepared(found: Prepared, *, unfetched: NoteFailure | None) -> int:
         )
     opened = session.host.clock()
     planned = initial(session, project=project, errors=errors)
-    state = replace(
+    state = amend(
         planned,
-        spent=measurements.Spent(
-            prepare_seconds=found.seconds,
-            plan_seconds=session.host.clock() - opened,
+        to(
+            State,
+            spent=measurements.Spent(
+                prepare_seconds=found.seconds,
+                plan_seconds=session.host.clock() - opened,
+            ),
         ),
     )
     if started.selection.mode != "verify":

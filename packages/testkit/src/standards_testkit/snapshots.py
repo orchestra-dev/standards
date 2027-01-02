@@ -4,7 +4,7 @@ lazy from collections.abc import Callable, Iterable
 from checks.languages.policies import policy_judged
 from checks.runtime import schemas
 from std.collections import FrozenList, OrderedMapping
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.base.values import Outcome
 lazy from checks.languages.policies import Standard
@@ -52,7 +52,10 @@ class Snapshots:
         )
 
         def wanted(records: Records) -> FrozenList[Wanted]:
-            staged = replace(laid, records=records)
+            staged = amend(laid, to(Snapshot, records=records))
             return FrozenList(self.want(staged))
 
-        return replace(laid, records=schemas.staged(self.decoders, want=wanted))
+        return amend(
+            laid,
+            to(Snapshot, records=schemas.staged(self.decoders, want=wanted)),
+        )

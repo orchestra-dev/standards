@@ -16,7 +16,7 @@ from librarian.shell.application import (
 from librarian.shell.interfaces.recorder import start_recording
 from std.codec import Json, Tags
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import catching, raised
 from std.runtime import run
 lazy from librarian.core.recordings import CaseRecording, Recording, Unrecorded
@@ -48,14 +48,19 @@ class RecordedTree:
 
     def code(self, code: Code) -> Code:
         file = self.path(Path(code.co_filename))
-        return replace(code, co_filename=str(file))
+        return amend(code, to(Code, co_filename=str(file)))
 
     def located[T: CaseRun | ModuleRun](self, entry: T) -> T:
-        return replace(
+        return amend(
             entry,
-            path=self.path(entry.path),
-            codes=FrozenList(self.code(code) for code in entry.codes),
-            opened=FrozenOrderedSet(self.path(path) for path in entry.opened),
+            to(
+                type(entry),
+                path=self.path(entry.path),
+                codes=FrozenList(self.code(code) for code in entry.codes),
+                opened=FrozenOrderedSet(
+                    self.path(path) for path in entry.opened
+                ),
+            ),
         )
 
 

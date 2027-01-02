@@ -3,7 +3,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
-from std.record import record, replace
+from std.record import amend, record, to
 
 from checks.base import values
 from checks.base.exceptions import (
@@ -124,7 +124,10 @@ def reported(
         FrozenList((*map(shown, findings), *map(issue_line, issues))),
         passing=passing,
     )
-    return replace(
+    return amend(
         outcome,
-        findings=FrozenList((*findings, *map(stale_finding, issues))),
+        to(
+            Outcome,
+            findings=FrozenList((*findings, *map(stale_finding, issues))),
+        ),
     )

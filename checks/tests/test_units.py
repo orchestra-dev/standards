@@ -1,3 +1,7 @@
+from checks.base.values import Finding, Verdict
+from checks.plan.selection import credited
+from checks.plan.units import named
+from checks.runtime.units import by_place
 from hypothesis import assume, given, strategies
 from librarian.core.units import Unit
 from librarian.core.verification import ScopeName
@@ -8,12 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
-
-from checks.base.values import Finding, Verdict
-from checks.plan.selection import credited
-from checks.plan.units import named
-from checks.runtime.units import by_place
+from std.record import amend, to
 
 
 def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:
@@ -72,16 +71,22 @@ def test_a_finding_in_another_scope_leaves_the_credited_findings(
 ) -> None:
     _ = assume(scope != other)
     original = FrozenList(findings)
-    before = replace(
+    before = amend(
         verdict,
-        findings=original,
-        owned=FrozenOrderedDict.of({scope: original}),
+        to(
+            Verdict,
+            findings=original,
+            owned=FrozenOrderedDict.of({scope: original}),
+        ),
     )
-    after = replace(
+    after = amend(
         before,
-        findings=FrozenList((*findings, added)),
-        owned=before.owned
-        | FrozenOrderedDict.of({other: FrozenList((added,))}),
+        to(
+            Verdict,
+            findings=FrozenList((*findings, added)),
+            owned=before.owned
+            | FrozenOrderedDict.of({other: FrozenList((added,))}),
+        ),
     )
     assert (
         credited(after, scope=scope).findings

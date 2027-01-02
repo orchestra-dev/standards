@@ -8,7 +8,7 @@ from librarian.shell.results import Results
 from pygit2 import Commit, GitError
 from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Err, Ok, catching, value
 lazy from librarian.shell.results import VerificationSnapshot
 lazy from pygit2 import IndexEntry, Repository
@@ -138,10 +138,13 @@ def source_at(
 
 
 def read_only(shell: Shell, *, number: int) -> Shell:
-    return replace(
+    return amend(
         shell,
-        environment=shell.environment
-        | FrozenOrderedDict.of({OUTCOME_SCOPE: f"merge/{number}"}),
+        to(
+            Shell,
+            environment=shell.environment
+            | FrozenOrderedDict.of({OUTCOME_SCOPE: f"merge/{number}"}),
+        ),
     )
 
 

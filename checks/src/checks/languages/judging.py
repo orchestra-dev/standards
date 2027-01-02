@@ -11,7 +11,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 
@@ -140,9 +140,12 @@ def told(context: Context, *, check: str, outcome: Outcome) -> Verdict:
     path: Path = log_of(context, name=check)
     with path.open("ab") as log:
         _ = log.write("".join(f"{line}\n" for line in outcome.lines).encode())
-    return replace(
+    return amend(
         verdict_of(outcome.status, findings=outcome.findings),
-        survivors=outcome.survivors,
+        to(
+            Verdict,
+            survivors=outcome.survivors,
+        ),
     )
 
 
@@ -155,7 +158,9 @@ def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
             status=1,
         ),
     )
-    return replace(verdict, status=Failed(reason=Reason(text=error.message)))
+    return amend(
+        verdict, to(Verdict, status=Failed(reason=Reason(text=error.message)))
+    )
 
 
 def applied(

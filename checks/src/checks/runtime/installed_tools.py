@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 import std.result
 from std.codec import Json, JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -241,7 +241,7 @@ def decode_pins(
                 for name, tool in tools.items()
                 if is_pin(name)
             )
-            return Ok(replace(pins, installs=installs))
+            return Ok(amend(pins, to(Pins, installs=installs)))
         case _:
             assert_never(parsed)
 

@@ -4,6 +4,20 @@ from typing import Final
 
 import pygit2
 import pytest
+from checks.base.git_index import hidden_from_status
+from checks.base.values import Passed, Reason, Skipped, Verdict
+from checks.cli import commanded
+from checks.plan.declaration import (
+    Check,
+    CheckWork,
+    Command,
+    Context,
+    Launches,
+    Whole,
+)
+from checks.plan.host import Shell
+from checks.plan.stream import CheckLine
+from checks.plan.units import PerFile, Units
 from librarian.shell.outcome_plan import (
     OutcomePlan,
     plan_is_attested,
@@ -16,24 +30,10 @@ from standards_testkit.shells import cache_at, committed, shell
 from standards_testkit.worktrees import track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Ok
-lazy from std.collections import OrderedMapping, OrderedSequence
-
-from checks.base.git_index import hidden_from_status
-from checks.base.values import Passed, Reason, Skipped, Verdict
-from checks.cli import commanded
-from checks.plan.declaration import (
-    Check,
-    CheckWork,
-    Command,
-    Context,
-    Launches,
-    Whole,
-)
-from checks.plan.stream import CheckLine
-from checks.plan.units import PerFile, Units
 lazy from checks.plan.package import Loader
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 TRIM: Final = Check(
     name="trim",
@@ -123,7 +123,7 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     assert output == plan_json(actual)
     repo = pygit2.Repository(project)
     assert plan_is_attested(repo, actual)
-    empty = replace(actual, keys=FrozenList())
+    empty = amend(actual, to(OutcomePlan, keys=FrozenList()))
     assert not plan_is_attested(repo, empty)
 
 
@@ -346,7 +346,7 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
             "removed.py": "REMOVED = 2\n",
         }),
     )
-    trim = replace(TRIM, units=Units(grain=PerFile()))
+    trim = amend(TRIM, to(Check, units=Units(grain=PerFile())))
     given = shell(
         project,
         profile=controlled("checks.toml"),
@@ -401,9 +401,12 @@ tools = ["RUFF"]
         environment=GIT,
         profile=controlled("checks.toml"),
     )
-    given = replace(
+    given = amend(
         initial,
-        home=home,
+        to(
+            Shell,
+            home=home,
+        ),
     )
     assert commanded(given, given=("verify",)) == 1
     before = FrozenOrderedDict(
@@ -491,7 +494,9 @@ RECIPE: Final = "pinned-tools.toml"
 WITH_RECIPE: Final = FrozenOrderedDict.of({
     "python": partial(
         loadable,
-        FakeLanguage(declared=FrozenList((replace(TRIM, recipe=RECIPE),))),
+        FakeLanguage(
+            declared=FrozenList((amend(TRIM, to(Check, recipe=RECIPE)),))
+        ),
     ),
 })
 
@@ -532,7 +537,9 @@ SEALED: Final = FrozenOrderedDict.of({
     "python": partial(
         loadable,
         FakeLanguage(
-            declared=FrozenList((replace(TRIM, launches=Launches.NONE),))
+            declared=FrozenList((
+                amend(TRIM, to(Check, launches=Launches.NONE)),
+            ))
         ),
     ),
 })

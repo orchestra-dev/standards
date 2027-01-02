@@ -6,7 +6,7 @@ lazy from collections.abc import Iterator
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
 from std.collections import FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 
 from standards_python.rules.catalog import THREAD_DISPATCH
 from standards_python.rules.data_index import reference
@@ -22,16 +22,19 @@ ADAPTER: Final = Guided(
     ),
     topic=Topic.FUNCTIONS,
 )
-SUPPORTED: Final = replace(
+SUPPORTED: Final = amend(
     ADAPTER,
-    note=(
-        f"{ADAPTER.note}. When std provides `blocking.call`, return"
-        " `blocking.call(partial(worktree, folder))` from that adapter."
-        " Import `blocking` from `std` and `partial` from `functools`."
-        " Put the SDK operation inside the zero-argument synchronous callable."
-        " Ok and Err pass through. Set `catching=OSError` or a tuple for expected"
-        " exceptions. Other exceptions propagate. Attach cleanup to the acquisition."
-        " Interruption waits for the active call before cleanup"
+    to(
+        Guided,
+        note=(
+            f"{ADAPTER.note}. When std provides `blocking.call`, return"
+            " `blocking.call(partial(worktree, folder))` from that adapter."
+            " Import `blocking` from `std` and `partial` from `functools`."
+            " Put the SDK operation inside the zero-argument synchronous callable."
+            " Ok and Err pass through. Set `catching=OSError` or a tuple for expected"
+            " exceptions. Other exceptions propagate. Attach cleanup to the acquisition."
+            " Interruption waits for the active call before cleanup"
+        ),
     ),
 )
 GUIDANCE: Final = FrozenOrderedDict.of({THREAD_DISPATCH: SUPPORTED})
@@ -49,12 +52,15 @@ def judge(node: AST, scope: Scope, *, guide: Guided) -> Iterator[Finding]:
             pass
         case _:
             return
-    yield replace(
+    yield amend(
         guided_finding(
             node,
             rule=THREAD_DISPATCH,
             message="`asyncio.to_thread` bypasses std effect scheduling",
             guide=guide,
         ),
-        item=item_at(scope.names),
+        to(
+            Finding,
+            item=item_at(scope.names),
+        ),
     )

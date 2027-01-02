@@ -31,7 +31,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSet,
 )
-from std.record import replace
+from std.record import amend, to
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -297,15 +297,18 @@ def parameter_findings(
             or not boolean_type(annotation, kinds=kinds)
         ):
             continue
-        yield replace(
+        yield amend(
             guided_finding(
                 annotation,
                 rule=BOOL_PARAMETER,
                 message="A bool parameter leaves the meaning of its two cases to each caller",
                 guide=PARAMETER_GUIDANCE,
             ),
-            line=parameter.lineno,
-            column=parameter.col_offset,
+            to(
+                Finding,
+                line=parameter.lineno,
+                column=parameter.col_offset,
+            ),
         )
 
 
@@ -362,9 +365,14 @@ def file_findings(
     items = python_items(path, text=text)
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
-        yield replace(
+        yield amend(
             judged,
-            item=ast_grep.item_at_position(path, start=position, items=items),
+            to(
+                Finding,
+                item=ast_grep.item_at_position(
+                    path, start=position, items=items
+                ),
+            ),
         )
 
 

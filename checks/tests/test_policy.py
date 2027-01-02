@@ -3,17 +3,6 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
-from standards_testkit.helpers import entry, lines, load, ok, posix_paths
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import replace
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
 from checks.base.comments import Attribute, Comment, ParseStatus, Source
@@ -41,6 +30,16 @@ from checks.rules.repository.policy import (
 )
 from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
+from standards_testkit.helpers import entry, lines, load, ok, posix_paths
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, to
+from std.result import Err, Ok, Result
+from std.schema import Malformed
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
@@ -227,10 +226,15 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
         "/logs/lint.json",
         f"{STD}/rules/tidy.yml",
     ))
-    configuration = replace(FAKE, home="/home", rule_folders=FrozenList())
-    at_home = replace(
+    configuration = amend(
+        FAKE, to(Configuration, home="/home", rule_folders=FrozenList())
+    )
+    at_home = amend(
         policy,
-        configuration=configuration,
+        to(
+            Policy,
+            configuration=configuration,
+        ),
     )
     assert paths(at_home, exceptions=excepted)[3:] == posix_paths((
         "/home/tool.cfg",

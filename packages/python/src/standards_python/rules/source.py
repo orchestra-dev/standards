@@ -29,7 +29,7 @@ from checks.base.items import UNNAMED, ItemName
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok, catching
 lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided
@@ -174,20 +174,23 @@ def concluded(
             *map(issue_line, stale),
         )),
     )
-    return replace(
+    return amend(
         outcome,
-        findings=FrozenList((
-            *(
-                values.Finding(
-                    rule=rule_of(finding),
-                    message=finding.message,
-                    path=path,
-                    line=finding.line,
-                )
-                for path, finding in found
-            ),
-            *(stale_finding(family, issue=issue) for issue in stale),
-        )),
+        to(
+            Outcome,
+            findings=FrozenList((
+                *(
+                    values.Finding(
+                        rule=rule_of(finding),
+                        message=finding.message,
+                        path=path,
+                        line=finding.line,
+                    )
+                    for path, finding in found
+                ),
+                *(stale_finding(family, issue=issue) for issue in stale),
+            )),
+        ),
     )
 
 
@@ -199,7 +202,7 @@ def for_rules(
     entries = FrozenList(
         entry for entry in exceptions.entries if entry.rule in rules
     )
-    return replace(exceptions, entries=entries)
+    return amend(exceptions, to(Exceptions, entries=entries))
 
 
 def completed(

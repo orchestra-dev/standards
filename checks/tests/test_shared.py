@@ -3,21 +3,6 @@ from typing import Final
 
 import pygit2
 import pytest
-from standards_testkit.helpers import NO_REPOSITORY, entry, ok
-from standards_testkit.shells import context, log
-from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import repository, tracked, write
-from std import runtime
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-)
-from std.effect import settled
-from std.record import replace
-from std.result import Ok
-
 from checks.base.globs import declared_globs
 from checks.base.modules import module_name
 from checks.base.sides import Files
@@ -32,6 +17,20 @@ from checks.plan.declaration import (
 )
 from checks.plan.parts import UNFIT_SPECS
 from checks.plan.units import PART, ProjectedPart
+from standards_testkit.helpers import NO_REPOSITORY, entry, ok
+from standards_testkit.shells import context, log
+from standards_testkit.verdicts import ran
+from standards_testkit.worktrees import repository, tracked, write
+from std import runtime
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
+from std.effect import settled
+from std.record import amend, to
+from std.result import Ok
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"
@@ -103,7 +102,7 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
         launches=Launches.NONE,
     )
     assert scan.units.tool == "ast-grep"
-    assert replace(scan, units=PART) == Check(
+    assert amend(scan, to(Check, units=PART)) == Check(
         name="rules",
         run=unscanned,
         tools=FrozenList(("AST_GREP",)),
@@ -271,7 +270,7 @@ def test_the_document_and_mode_checks_name_why_they_need_a_git_worktree(
 ) -> None:
     work = tmp_path / "work"
     write(work, files=FrozenOrderedDict.of({"README.md": "[gone](gone.md)\n"}))
-    given = replace(context(work), snapshot=NO_REPOSITORY)
+    given = amend(context(work), to(Context, snapshot=NO_REPOSITORY))
     skipped = Verdict(
         status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )
@@ -565,19 +564,22 @@ SOURCES: Final = FrozenOrderedDict.of({
 
 
 def parts_context(root: Path, *, logs: Path | None = None) -> Context:
-    return replace(
+    return amend(
         context(root, logs=logs),
-        languages=FrozenOrderedDict.of({
-            "python": Files(
-                files=declared_globs(("**/*.py",)), tests=FrozenList()
-            ),
-            "rust": Files(
-                files=declared_globs(("**/*.rs",)), tests=FrozenList()
-            ),
-            "typescript": Files(
-                files=declared_globs(("**/*.ts",)), tests=FrozenList()
-            ),
-        }),
+        to(
+            Context,
+            languages=FrozenOrderedDict.of({
+                "python": Files(
+                    files=declared_globs(("**/*.py",)), tests=FrozenList()
+                ),
+                "rust": Files(
+                    files=declared_globs(("**/*.rs",)), tests=FrozenList()
+                ),
+                "typescript": Files(
+                    files=declared_globs(("**/*.ts",)), tests=FrozenList()
+                ),
+            }),
+        ),
     )
 
 
@@ -690,7 +692,7 @@ def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({**SOURCES, "checks.toml": PARTS}))
     tracked(root)
     check = repository_check("parts", parts_context(root))
-    bare = replace(parts_context(root), snapshot=NO_REPOSITORY)
+    bare = amend(parts_context(root), to(Context, snapshot=NO_REPOSITORY))
     skipped = Verdict(
         status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )

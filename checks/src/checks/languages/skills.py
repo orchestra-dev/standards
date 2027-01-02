@@ -12,7 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import field, replace, stateful
+from std.record import amend, field, stateful, to
 from std.result import Err, Ok, Result, Steps, do, value
 from std.schema import Malformed
 lazy from std.collections import OrderedSet
@@ -413,7 +413,10 @@ def written(
 def unguided_lines(found: Taught, *, folder: Path) -> FrozenList[str]:
     return FrozenList(
         skills.unguided(
-            replace(source, origin=shown(source.origin, folder=folder))
+            amend(
+                source,
+                to(RuleSource, origin=shown(source.origin, folder=folder)),
+            )
             for source in found.sources
         ),
     )

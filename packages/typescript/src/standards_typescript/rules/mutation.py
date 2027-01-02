@@ -4,14 +4,14 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.mutation import Tally
-from checks.base.values import Outcome, matches
+from checks.base.values import Finding, Outcome, matches
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 lazy from checks.plan.declaration import Definition
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
@@ -97,10 +97,13 @@ def placed_survivor(
     *,
     definition: Definition,
 ) -> values.Finding:
-    return replace(
+    return amend(
         found,
-        message=f"{found.message} (line {found.line})",
-        line=definition.first,
+        to(
+            Finding,
+            message=f"{found.message} (line {found.line})",
+            line=definition.first,
+        ),
     )
 
 

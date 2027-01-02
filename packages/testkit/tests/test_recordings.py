@@ -4,11 +4,6 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
-from std import runtime
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
-from std.result import value
-
 from standards_testkit.catalogued import Case, Recorded, fixture_files
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS, ok
@@ -29,6 +24,10 @@ from standards_testkit.recordings import (
 )
 from standards_testkit.shells import AT_PINS, faked
 from standards_testkit.worktrees import repository, write
+from std import runtime
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import amend, to
+from std.result import value
 
 SOURCES: Final = FrozenOrderedDict.of({"src/a.py": "import os\n"})
 CASE: Final = Case(
@@ -216,7 +215,10 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
 
     names = record(
         recorder,
-        cases=(replace(CASE, rule="lint"), Case(rule="F401", check="lint")),
+        cases=(
+            amend(CASE, to(Case, rule="lint")),
+            Case(rule="F401", check="lint"),
+        ),
         scratch=tmp_path / "s",
         run_check=logging(tmp_path),
     )
@@ -286,7 +288,9 @@ def test_an_unknown_rule_report_cannot_be_treated_as_a_whole_check() -> None:
     with pytest.raises(ValueError, match="no report selection"):
         _ = isolated(recording, case=CASE, projection=None)
     assert (
-        isolated(recording, case=replace(CASE, rule="lint"), projection=None)
+        isolated(
+            recording, case=amend(CASE, to(Case, rule="lint")), projection=None
+        )
         == recording
     )
 

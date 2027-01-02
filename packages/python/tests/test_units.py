@@ -6,7 +6,7 @@ from typing import Final
 import pytest
 from checks.base.modules import module_name
 from checks.base.values import Failed, Finding, Verdict
-from checks.plan.declaration import Checker
+from checks.plan.declaration import Checker, Context
 from checks.plan.units import Matching, PerCase, PerRule, Units, Wanted
 from checks.runtime.units import (
     Checking,
@@ -22,6 +22,7 @@ from checks.runtime.units import (
 from librarian.core import outcomes
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
+from standards_python.languages import units
 from standards_testkit.runner import Trace, controlled, record_calls
 from standards_testkit.shells import committed, context, declared
 from standards_testkit.worktrees import tracked, write
@@ -33,9 +34,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import replace
-
-from standards_python.languages import units
+from std.record import amend, to
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
@@ -409,7 +408,9 @@ def test_only_a_full_command_for_an_ignored_module_owns_its_cases(
         }),
     )
     command = FrozenList((*units.FULL_PYTEST, *arguments))
-    given = replace(context(tmp_path), commands=FrozenList((command,)))
+    given = amend(
+        context(tmp_path), to(Context, commands=FrozenList((command,)))
+    )
     grain = units.test_units(given).grain
     assert isinstance(grain, PerCase)
     assert isinstance(grain.files, Matching)

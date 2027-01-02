@@ -8,16 +8,15 @@ from checks.languages.policies import policed
 from checks.languages.repository import repository_checks
 from checks.languages.scanning import scanned
 from checks.runtime.runner import defer
+from standards_rust.languages import rust
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import NO_REPOSITORY
 from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
 from std.collections import FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 lazy from checks.plan.declaration import Check, Context
-
-from standards_rust.languages import rust
 
 PASSED: Final = "All checks passed\n"
 
@@ -67,6 +66,8 @@ def test_exceptions_runs_out_of_git(tmp_path: Path) -> None:
             "app.rs": f"const VALUE: u8 = 1; // {TAG}\n"
         }),
     )
-    given = replace(context(tmp_path / "work"), snapshot=NO_REPOSITORY)
+    given = amend(
+        context(tmp_path / "work"), to(Context, snapshot=NO_REPOSITORY)
+    )
     assert ran(exceptions(given), given=given) == Verdict(status=Passed())
     assert log(given, check="exceptions") == PASSED

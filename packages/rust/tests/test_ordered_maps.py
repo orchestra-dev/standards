@@ -8,6 +8,8 @@ from checks.base.ast_grep import Match, Position
 from checks.base.items import UNNAMED
 from checks.base.values import reason_of
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import analysed
+from standards_rust.rules.resolved import Diagnostic, Report, syntax_evidence
 from standards_testkit.helpers import ok
 from standards_testkit.shells import checked, real
 from standards_testkit.worktrees import tracked_project
@@ -18,10 +20,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 
-from standards_rust.languages.resolved import analysed
-from standards_rust.rules.resolved import Diagnostic, Report, syntax_evidence
 from tests.crates import MANIFEST
 
 KEY: Final = """\
@@ -480,11 +480,12 @@ fn catalogue() -> Map<Cue, Clip> {
 
     assert accepted(second, one, two) == 2
     assert accepted(second, one, two, stamp="0" * 64) == 0
-    assert accepted(second, one, replace(two, end=None)) == 0
+    assert accepted(second, one, amend(two, to(Match, end=None))) == 0
     assert accepted(second, one, two, two) == 0
-    missing = replace(second, findings=FrozenList((first_row,)))
-    repeated = replace(
-        second, findings=FrozenList((first_row, second_row, second_row))
+    missing = amend(second, to(Report, findings=FrozenList((first_row,))))
+    repeated = amend(
+        second,
+        to(Report, findings=FrozenList((first_row, second_row, second_row))),
     )
     assert accepted(missing, one, two) == 0
     assert accepted(repeated, one, two) == 0

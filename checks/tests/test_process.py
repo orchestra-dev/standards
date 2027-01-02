@@ -4,6 +4,16 @@ from pathlib import Path
 from typing import Final, Never
 
 import std.files
+from checks.plan.declaration import (
+    Command,
+    Finished,
+    Invocation,
+    MergedStreams,
+    SeparateStreams,
+    Tools,
+)
+from checks.plan.verdicts import NOT_STARTED
+from checks.runtime.process import logged, started
 from standards_testkit.fakes import ABSENT, installed
 from standards_testkit.runner import read
 from std import runtime
@@ -15,19 +25,8 @@ from std.collections import (
 )
 from std.command import Exited
 from std.effect import Effect, Scope, Steps, do, effect, settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok, value
-
-from checks.plan.declaration import (
-    Command,
-    Finished,
-    Invocation,
-    MergedStreams,
-    SeparateStreams,
-    Tools,
-)
-from checks.plan.verdicts import NOT_STARTED
-from checks.runtime.process import logged, started
 
 PAYLOAD: Final = b"\xff\x00\r\n"
 
@@ -66,7 +65,7 @@ def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
     expected = Finished(status=7, stdout=PAYLOAD, stderr=b"\x80error")
     assert value(started(invocation, capture=capture) > runtime.run) == expected
     output = tmp_path / "stdout"
-    writing = replace(invocation, output=str(output))
+    writing = amend(invocation, to(Invocation, output=str(output)))
     pending = started(writing, capture=capture)
     assert not output.exists()
     assert value(pending > runtime.run) == expected
@@ -74,7 +73,7 @@ def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
     output.unlink()
     assert value(pending > runtime.run) == expected
     assert output.read_bytes() == PAYLOAD
-    missing = replace(invocation, argv=FrozenList((ABSENT,)))
+    missing = amend(invocation, to(Invocation, argv=FrozenList((ABSENT,))))
     refused = value(started(missing, capture=capture) > runtime.run)
     assert refused.status == NOT_STARTED
     assert ABSENT.encode() in refused.stderr
@@ -113,7 +112,7 @@ def test_a_logged_command_writes_both_streams_to_its_log(
     )
     assert value(logged(tools, command=command, log=log) > runtime.run) == 3
     assert read(log) == f"{tmp_path}\ngiven"
-    missing = replace(command, argv=FrozenList((ABSENT,)))
+    missing = amend(command, to(Command, argv=FrozenList((ABSENT,))))
     assert (
         value(logged(tools, command=missing, log=log) > runtime.run)
         == NOT_STARTED

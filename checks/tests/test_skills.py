@@ -1,9 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace
-
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.modules import module_name
@@ -22,6 +19,8 @@ from checks.plan.skills import (
     skills,
     unguided,
 )
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import amend, to
 
 FAILING: Final = Snippet(code="items = []\n")
 PASSING: Final = Snippet(code="items = ()\n")
@@ -180,10 +179,13 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
         profiles=FrozenOrderedDict.of({"python": ()}),
         settings=FrozenOrderedDict.of({
             "python": (
-                replace(
+                amend(
                     SETTINGS,
-                    modules=FrozenOrderedSet(("app.core",)),
-                    pure=FrozenList(),
+                    to(
+                        CoreSettings,
+                        modules=FrozenOrderedSet((module_name("app.core"),)),
+                        pure=FrozenList(),
+                    ),
                 ),
             ),
         }),

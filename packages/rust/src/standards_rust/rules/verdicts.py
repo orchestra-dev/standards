@@ -4,7 +4,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
+from std.record import amend, to
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedMapping
 
@@ -78,9 +78,12 @@ def nextest_verdict(
                 findings=FrozenList(findings),
             )
         case Failed() | Flaky() | Skipped():
-            return replace(
+            return amend(
                 stale,
-                findings=FrozenList((*findings, *stale.findings)),
+                to(
+                    Verdict,
+                    findings=FrozenList((*findings, *stale.findings)),
+                ),
             )
         case _:
             assert_never(stale.status)

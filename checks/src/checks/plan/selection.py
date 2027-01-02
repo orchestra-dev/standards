@@ -5,7 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 from librarian.core import execution, outcomes, verification
 from librarian.core.verification import ScopeName
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 lazy from librarian.core.keys import Key, Part
 lazy from std.collections import OrderedSequence
 
@@ -203,7 +203,11 @@ def credited(verdict: Verdict, *, scope: str) -> Verdict:
             return Verdict(status=Passed(), findings=own or FrozenList())
         case _:
             pass
-    return replace(verdict, findings=own) if own is not None else verdict
+    return (
+        amend(verdict, to(Verdict, findings=own))
+        if own is not None
+        else verdict
+    )
 
 
 def recalled(finding: outcomes.Finding, *, part: Part) -> Finding:

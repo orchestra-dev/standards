@@ -16,7 +16,7 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedMapping,
 )
-from std.record import field, record, replace
+from std.record import amend, field, record, to
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.package_json import PackageManifest
@@ -206,7 +206,11 @@ def oxlint_config(
         )
         + ' reportUnusedDisableDirectives: "error" },\n'
     )
-    applied = replace(exceptions, entries=FrozenList()) if audit else exceptions
+    applied = (
+        amend(exceptions, to(Exceptions, entries=FrozenList()))
+        if audit
+        else exceptions
+    )
     match found := layering.placed(setup.files, manifests=read.manifests):
         case Err(error):
             return Err(error)

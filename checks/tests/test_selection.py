@@ -2,19 +2,6 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
 
-from librarian.core import execution, outcomes, tree, units, verification
-from librarian.core.holds import Commit
-from librarian.core.keys import Key, Part, Version
-from librarian.core.verification import ScopeName
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import NO_REPOSITORY, PINS
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-)
-from std.record import replace
-
 from checks.base.values import (
     Failed,
     Finding,
@@ -39,6 +26,18 @@ from checks.plan.selection import (
     unproven,
 )
 from checks.plan.stream import CheckLine, check_line
+from librarian.core import execution, outcomes, tree, units, verification
+from librarian.core.holds import Commit
+from librarian.core.keys import Key, Part, Version
+from librarian.core.verification import ScopeName
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import NO_REPOSITORY, PINS
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+)
+from std.record import amend, to
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -244,7 +243,9 @@ def result(
 
 def test_checks_selects_the_named_checks_in_the_declared_order() -> None:
     checks = (check("format"), check("lint"), check("types"))
-    arguments = replace(COMMIT, checks=FrozenList(("types", "format")))
+    arguments = amend(
+        COMMIT, to(Selection, checks=FrozenList(("types", "format")))
+    )
     evidence = passes(unit("rust format", "k1"), unit("rust types", "k2"))
     found = planned(
         arguments,
@@ -255,7 +256,7 @@ def test_checks_selects_the_named_checks_in_the_declared_order() -> None:
 
 
 def test_an_empty_checks_selection_plans_no_check_and_is_no_error() -> None:
-    arguments = replace(COMMIT, checks=FrozenList())
+    arguments = amend(COMMIT, to(Selection, checks=FrozenList()))
     evidence = passes(unit("rust command e", "k1"))
     found = planned(
         arguments,
@@ -272,7 +273,9 @@ def test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs() -> (
     None
 ):
     checks = (check("format"), check("mutation"))
-    arguments = replace(COMMIT, checks=FrozenList(("format", "nope", "typo")))
+    arguments = amend(
+        COMMIT, to(Selection, checks=FrozenList(("format", "nope", "typo")))
+    )
     found = planned(arguments, checks, passes(), project("e"))
     assert not found.checks
     assert not found.command_checks
@@ -419,9 +422,12 @@ def test_a_declared_verdict_is_never_keyed_looked_up_or_run() -> None:
         found = planned(arguments, checks, proof)
         assert FrozenList(ran(found)) == ()
         assert FrozenList(results(found)) == (
-            replace(
+            amend(
                 result("types", ".", None, "skipped"),
-                reason=Reason(text="no uv.lock", fix=None),
+                to(
+                    CheckLine,
+                    reason=Reason(text="no uv.lock", fix=None),
+                ),
             ),
         )
 
@@ -443,10 +449,13 @@ def test_a_declared_verdict_reports_its_status_reason_and_findings() -> None:
         passes(),
     )
     assert FrozenList(results(found)) == (
-        replace(
+        amend(
             result("types", ".", None, "failed"),
-            reason=Reason(text="cargo metadata failed", fix=None),
-            findings=(finding,),
+            to(
+                CheckLine,
+                reason=Reason(text="cargo metadata failed", fix=None),
+                findings=FrozenList((finding,)),
+            ),
         ),
     )
 
@@ -500,7 +509,8 @@ def test_a_failed_verdict_that_passed_the_scope_credits_it() -> None:
     assert credited(failed, scope="a") == failed
     skipped = Skipped(reason=Reason(text="not run"))
     assert (
-        credited(replace(failed, status=skipped), scope="b").status == skipped
+        credited(amend(failed, to(Verdict, status=skipped)), scope="b").status
+        == skipped
     )
     passed = Verdict(status=Passed(), passed=FrozenOrderedSet(("b",)))
     assert credited(passed, scope="b") is passed
@@ -527,7 +537,9 @@ def test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it() -> (
         passed=FrozenOrderedSet(("b",)),
         owned=FrozenOrderedDict.of({"a.py": FrozenList((own,))}),
     )
-    assert credited(failed, scope="a.py") == replace(failed, findings=(own,))
+    assert credited(failed, scope="a.py") == amend(
+        failed, to(Verdict, findings=FrozenList((own,)))
+    )
     assert credited(failed, scope="b") == Verdict(status=Passed())
     assert credited(failed, scope="c.py") is failed
 

@@ -4,7 +4,7 @@ from typing import Final, NewType, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
@@ -480,15 +480,18 @@ def parse_entry(
         dependencies,
     ))
     count = yield from parse_count(where, count=table.count)
-    return replace(
+    return amend(
         bare,
-        names=named,
-        binaries=binary,
-        dependencies=dependency,
-        count=count,
-        allowance=table.allowance
-        if isinstance(table.allowance, BaselineAllowance)
-        else None,
+        to(
+            ExceptionEntry,
+            names=named,
+            binaries=binary,
+            dependencies=dependency,
+            count=count,
+            allowance=table.allowance
+            if isinstance(table.allowance, BaselineAllowance)
+            else None,
+        ),
     )
 
 

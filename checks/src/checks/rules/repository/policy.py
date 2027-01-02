@@ -5,7 +5,7 @@ from typing import Final, final, override
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import field, replace, stateful
+from std.record import amend, field, stateful, to
 from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSet
 
@@ -386,7 +386,12 @@ def run(
         *ignored(policy),
     )
     lines = FrozenList(map(issue_line, issues))
-    return replace(
+    return amend(
         summarized(lines),
-        findings=FrozenList(found_in(issue) for issue in issues if issue.rule),
+        to(
+            Outcome,
+            findings=FrozenList(
+                found_in(issue) for issue in issues if issue.rule
+            ),
+        ),
     )

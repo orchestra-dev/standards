@@ -12,7 +12,7 @@ from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.consumers import related
 from std.effect import Effect, Scope, Steps, do
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Ok
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
@@ -44,7 +44,9 @@ def witness_of(context: Context, *, stamp: str) -> Path:
 @blocking.step
 def stamp_now(context: Context) -> str | None:
     snapshot = worktree(context.project)
-    return coverage_context_stamp(replace(context, snapshot=snapshot))
+    return coverage_context_stamp(
+        amend(context, to(Context, snapshot=snapshot))
+    )
 
 
 @final

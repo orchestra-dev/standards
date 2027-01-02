@@ -9,6 +9,22 @@ from checks.base.values import Failed, Passed, Verdict, reason_of
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.runtime.adapters import completed
 from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import (
+    CargoPackageId,
+    WorkspaceFields,
+    analysed,
+    checked,
+    checked_reports,
+    confirmed_sources,
+    inventory_written,
+)
+from standards_rust.rules.resolved import (
+    Diagnostic,
+    Report,
+    SourceProof,
+    proven_at_span,
+    syntax_evidence,
+)
 from standards_testkit import shells
 from standards_testkit.fakes import installed
 from standards_testkit.helpers import ok
@@ -22,24 +38,10 @@ from std.collections import (
     OrderedSequence,
 )
 from std.effect import Effect, settled
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Ok
 from std.schema import Malformed
 
-from standards_rust.languages.resolved import (
-    CargoPackageId,
-    WorkspaceFields,
-    analysed,
-    checked,
-    checked_reports,
-    confirmed_sources,
-    inventory_written,
-)
-from standards_rust.rules.resolved import (
-    Report,
-    proven_at_span,
-    syntax_evidence,
-)
 from tests.compiler import fixture_driver, host_capabilities
 from tests.crates import MANIFEST, crate
 
@@ -515,8 +517,8 @@ def test_previous_field_requires_unique_complete_spans(tmp_path: Path) -> None:
     accepted = partial(field_proved, project=project)
     first, _ = reports
     [outer] = matches
-    inner = replace(outer, end=Position(line=3, column=27))
-    missing = replace(outer, end=None)
+    inner = amend(outer, to(Match, end=Position(line=3, column=27)))
+    missing = amend(outer, to(Match, end=None))
     assert not accepted(reports, syntax=FrozenList((missing,)))
     assert not accepted(reports, syntax=FrozenList((inner,)))
     assert accepted(reports, syntax=FrozenList((inner, outer)))
@@ -546,41 +548,49 @@ def test_previous_field_keeps_missing_duplicate_and_stale_evidence(
 
     assert accepted(reports)
     assert not accepted(
-        FrozenList((first, replace(second, files=FrozenList())))
+        FrozenList((first, amend(second, to(Report, files=FrozenList()))))
     )
     assert not accepted(
         FrozenList((
             first,
-            replace(
+            amend(
                 second,
-                findings=FrozenList((replace(vote, proof=None),)),
+                to(
+                    Report,
+                    findings=FrozenList((
+                        amend(vote, to(Diagnostic, proof=None)),
+                    )),
+                ),
             ),
         ))
     )
     assert not accepted(FrozenList())
     assert not accepted(
-        FrozenList((first, replace(second, findings=FrozenList())))
+        FrozenList((first, amend(second, to(Report, findings=FrozenList()))))
     )
     assert not accepted(
         FrozenList((
             first,
-            replace(second, findings=FrozenList((vote, vote))),
+            amend(second, to(Report, findings=FrozenList((vote, vote)))),
         ))
     )
-    conflict = replace(
+    conflict = amend(
         vote,
-        proof=replace(vote.proof, identity_sha256="0" * 64),
+        to(
+            Diagnostic,
+            proof=amend(vote.proof, to(SourceProof, identity_sha256="0" * 64)),
+        ),
     )
     assert not accepted(
         FrozenList((
             first,
-            replace(second, findings=FrozenList((conflict,))),
+            amend(second, to(Report, findings=FrozenList((conflict,)))),
         ))
     )
     assert not accepted(
         FrozenList((
             first,
-            replace(second, findings=FrozenList((vote, conflict))),
+            amend(second, to(Report, findings=FrozenList((vote, conflict)))),
         ))
     )
     _ = (project / name).write_text(

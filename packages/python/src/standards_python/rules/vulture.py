@@ -38,7 +38,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 from std.result import Ok
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
@@ -354,27 +354,30 @@ def filter_vulture(
             )
         ),
     ))
-    return replace(
+    return amend(
         listing(FrozenList(finding.line for finding in kept) + unmatched),
-        findings=FrozenList((
-            *(
-                values.Finding(
-                    rule=UNUSED,
-                    message=finding.message,
-                    path=finding.file,
-                    line=finding.number,
-                )
-                for finding in kept
-            ),
-            *(
-                values.Finding(
-                    rule=UNUSED,
-                    message=line,
-                    path=EXCEPTIONS,
-                )
-                for line in unmatched
-            ),
-        )),
+        to(
+            Outcome,
+            findings=FrozenList((
+                *(
+                    values.Finding(
+                        rule=UNUSED,
+                        message=finding.message,
+                        path=finding.file,
+                        line=finding.number,
+                    )
+                    for finding in kept
+                ),
+                *(
+                    values.Finding(
+                        rule=UNUSED,
+                        message=line,
+                        path=EXCEPTIONS,
+                    )
+                    for line in unmatched
+                ),
+            )),
+        ),
     )
 
 
@@ -408,7 +411,7 @@ def swept_outcome(
     failed = bool(outcome.lines) or (
         pairing is SweepPairing.REQUIRED and swept.other is None
     )
-    return replace(outcome, status=1 if failed else 0)
+    return amend(outcome, to(Outcome, status=1 if failed else 0))
 
 
 def holds_pytest_items(path: PurePosixPath, *, content: str) -> bool:

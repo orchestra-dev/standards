@@ -2,6 +2,9 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from checks.plan.declaration import Finished, Invocation
+from checks.plan.package import Run
+from checks.plan.selection import Selection
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.runner import (
     FakeLanguage,
@@ -15,10 +18,8 @@ from standards_testkit.runner import (
 )
 from standards_testkit.shells import faked
 from std.collections import FrozenList
-from std.record import replace
+from std.record import amend, to
 
-from checks.plan.declaration import Finished, Invocation
-from checks.plan.selection import Selection
 from tests.runner_data import reported_sync, unstaged
 
 PLAYED: Final = """\
@@ -181,7 +182,7 @@ def test_a_case_reports_every_difference_and_keeps_no_pass(
         )
 
     tools = faked(differences)
-    observed = reported_sync(work, begun=replace(begun, tools=tools))
+    observed = reported_sync(work, begun=amend(begun, to(Run, tools=tools)))
     [failed] = observed.checks
     assert failed.status == "failed"
     assert FrozenList(f.message for f in failed.findings) == (
@@ -207,7 +208,7 @@ def test_a_changed_case_declaration_cannot_publish_a_pass(
         return Finished(status=0)
 
     tools = faked(editing)
-    report = reported_sync(work, begun=replace(begun, tools=tools))
+    report = reported_sync(work, begun=amend(begun, to(Run, tools=tools)))
     assert report.status != 0
     assert any("case declaration" in error for error in report.run.errors)
     assert not recorded(work)

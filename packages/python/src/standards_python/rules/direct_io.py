@@ -56,7 +56,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.record import replace, stateful
+from std.record import amend, stateful, to
 from std.result import Ok
 lazy from std.collections import OrderedSequence, OrderedSet
 
@@ -176,9 +176,12 @@ COLLABORATOR: Final = Guided(
 )
 GUIDANCE: Final = FrozenOrderedDict.of({
     ACQUIRE_IN_WITH: LIFETIME,
-    DIRECT_IO: replace(
+    DIRECT_IO: amend(
         EFFECT,
-        note=f"for processes, {command_io.GUIDANCE} {file_writes.GUIDANCE} {path_operations.GUIDANCE} For other direct I/O, {EFFECT.note}",
+        to(
+            Guided,
+            note=f"for processes, {command_io.GUIDANCE} {file_writes.GUIDANCE} {path_operations.GUIDANCE} For other direct I/O, {EFFECT.note}",
+        ),
     ),
     NESTED_EFFECT_RUN: COMPOSE,
     RUN_ASYNC_ARGUMENT: HOST_ENTRY,
@@ -440,11 +443,11 @@ def diagnostic(
     names: OrderedSequence[str],
     note: str,
 ) -> Finding:
-    guidance = replace(EFFECT, note=note)
+    guidance = amend(EFFECT, to(Guided, note=note))
     found = guided_finding(
         node, rule=DIRECT_IO, message=bypass(api), guide=guidance
     )
-    return replace(found, item=item_at(names))
+    return amend(found, to(Finding, item=item_at(names)))
 
 
 type Judge = Callable[[AST, Scope], Iterator[Finding]]
@@ -514,7 +517,7 @@ def scan_function(
     scope: Scope,
 ) -> Iterator[Finding]:
     names = FrozenList((*scope.names, node.name))
-    header = replace(scope, names=names)
+    header = amend(scope, to(Scope, names=names))
     for value in (
         *node.decorator_list,
         *node.args.defaults,
@@ -525,24 +528,33 @@ def scan_function(
     bindings = scoped_bindings(
         node, outer=scope.lexical_parent(), annotations=scope.bindings
     )
-    body = replace(
+    body = amend(
         scope,
-        bindings=bindings,
-        names=names,
-        execution=execution(node, bindings=scope.bindings),
-        outside_class=None,
-        method=scope.method
-        or (scope.outside_class is not None and not factory(node, scope=scope)),
+        to(
+            Scope,
+            bindings=bindings,
+            names=names,
+            execution=execution(node, bindings=scope.bindings),
+            outside_class=None,
+            method=scope.method
+            or (
+                scope.outside_class is not None
+                and not factory(node, scope=scope)
+            ),
+        ),
     )
     managed = FrozenOrderedSet(manager_owned(node, header=scope, body=body))
     providers = closing_providers(
         node, header=scope, body=body, managed=managed
     )
     entered = FrozenOrderedSet(entered_resources(node, bindings=bindings))
-    scoped = replace(
+    scoped = amend(
         body,
-        owned=body.owned | managed | entered,
-        providers=FrozenOrderedSet(providers),
+        to(
+            Scope,
+            owned=body.owned | managed | entered,
+            providers=FrozenOrderedSet(providers),
+        ),
     )
     for statement in node.body:
         yield from scan(statement, scope=scoped)
@@ -555,11 +567,14 @@ def scan_lambda(node: Lambda, *, scope: Scope) -> Iterator[Finding]:
     bindings = scoped_bindings(node, outer=scope.lexical_parent())
     yield from scan(
         node.body,
-        scope=replace(
+        scope=amend(
             scope,
-            bindings=bindings,
-            execution=Execution.SYNC,
-            outside_class=None,
+            to(
+                Scope,
+                bindings=bindings,
+                execution=Execution.SYNC,
+                outside_class=None,
+            ),
         ),
     )
 
@@ -579,14 +594,19 @@ def scan(node: AST, *, scope: Scope) -> Iterator[Finding]:
 
 
 def scan_class(node: ClassDef, *, scope: Scope) -> Iterator[Finding]:
-    header = replace(scope, names=FrozenList((*scope.names, node.name)))
+    header = amend(
+        scope, to(Scope, names=FrozenList((*scope.names, node.name)))
+    )
     for value in (*node.decorator_list, *node.bases, *node.keywords):
         yield from scan(value, scope=header)
     parent = scope.lexical_parent()
-    body = replace(
+    body = amend(
         header,
-        bindings=scoped_bindings(node, outer=parent),
-        outside_class=parent,
+        to(
+            Scope,
+            bindings=scoped_bindings(node, outer=parent),
+            outside_class=parent,
+        ),
     )
     for statement in node.body:
         yield from scan(statement, scope=body)
@@ -600,10 +620,13 @@ def scan_comprehension(
     first, *_ = node.generators
     yield from scan(first.iter, scope=scope)
     bindings = scoped_bindings(node, outer=scope.lexical_parent())
-    scoped = replace(
+    scoped = amend(
         scope,
-        bindings=bindings,
-        outside_class=None,
+        to(
+            Scope,
+            bindings=bindings,
+            outside_class=None,
+        ),
     )
     for child in iter_child_nodes(node):
         if child is first:
@@ -719,7 +742,7 @@ def judge_boundary(node: AST, scope: Scope) -> Iterator[Finding]:
             )
         case _:
             return
-    yield replace(found, item=item_at(scope.names))
+    yield amend(found, to(Finding, item=item_at(scope.names)))
 
 
 def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
@@ -734,7 +757,7 @@ def judge_runtime(node: AST, scope: Scope) -> Iterator[Finding]:
         case _:
             yield from judge_boundary(node, scope)
             return
-    yield replace(found, item=item_at(scope.names))
+    yield amend(found, to(Finding, item=item_at(scope.names)))
 
 
 def call_advice(node: Call, *, api: str, scope: Scope) -> str:
@@ -801,7 +824,10 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
         case _:
             pass
     scoped = (
-        replace(scope, bindings=scoped_bindings(node, outer=scope.bindings))
+        amend(
+            scope,
+            to(Scope, bindings=scoped_bindings(node, outer=scope.bindings)),
+        )
         if isinstance(node, Module)
         else scope
     )
@@ -990,7 +1016,7 @@ def scan_with(node: With, *, scope: Scope) -> Iterator[Finding]:
         is not None
     )
     yield from scan_children(
-        node, scope=replace(scope, owned=scope.owned | owned)
+        node, scope=amend(scope, to(Scope, owned=scope.owned | owned))
     )
 
 
@@ -1260,15 +1286,18 @@ def judge_acquisition(
             if api in COMMAND_APIS
             else CLEANUP.get(api, ACQUIRE)
         )
-    guidance = replace(LIFETIME, note=note)
-    yield replace(
+    guidance = amend(LIFETIME, to(Guided, note=note))
+    yield amend(
         guided_finding(
             node,
             rule=ACQUIRE_IN_WITH,
             message=message,
             guide=guidance,
         ),
-        item=item_at(scope.names),
+        to(
+            Finding,
+            item=item_at(scope.names),
+        ),
     )
 
 
@@ -1406,14 +1435,17 @@ def judge_collaborator(node: AST, scope: Scope) -> Iterator[Finding]:
         case Call() | Attribute() | Name() if scope.method and (
             api := method_effect(node, bindings=scope.bindings)
         ):
-            yield replace(
+            yield amend(
                 guided_finding(
                     node,
                     rule=EFFECTS_ARE_COLLABORATORS,
                     message=f"`{api}` supplies a concrete effect inside a method",
                     guide=COLLABORATOR,
                 ),
-                item=item_at(scope.names),
+                to(
+                    Finding,
+                    item=item_at(scope.names),
+                ),
             )
         case _:
             pass

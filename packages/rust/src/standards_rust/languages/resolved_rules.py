@@ -16,6 +16,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.plan.units import Units
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -26,7 +27,7 @@ from std.collections import (
 )
 from std.consumers import grouped
 from std.effect import Scope, Steps, do
-from std.record import replace
+from std.record import amend, to
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -272,12 +273,12 @@ def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
         text="the compiler provided no resolved analysis"
     )
     if (scan := reason_of(syntax.status)) is None:
-        return replace(syntax, status=Failed(reason=compiler))
+        return amend(syntax, to(Verdict, status=Failed(reason=compiler)))
     combined = Reason(
         text=f"{compiler.text}\n{scan.text}",
         fix="\n".join(fix for fix in (compiler.fix, scan.fix) if fix) or None,
     )
-    return replace(syntax, status=Failed(reason=combined))
+    return amend(syntax, to(Verdict, status=Failed(reason=combined)))
 
 
 @do
@@ -339,22 +340,28 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
 
 
 def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
-    units = replace(
+    units = amend(
         CRATES,
-        grain=resolved_inputs.workspace(context),
-        config=FrozenList((*CRATES.config, *check.units.config)),
-        configs=CRATES.configs | check.units.configs,
+        to(
+            Units,
+            grain=resolved_inputs.workspace(context),
+            config=FrozenList((*CRATES.config, *check.units.config)),
+            configs=CRATES.configs | check.units.configs,
+        ),
     )
-    return replace(
+    return amend(
         check,
-        run=Whole(run=partial(enforced, scans=scans)),
-        checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
-        units=units,
-        options=CheckOptions(toolchain=Toolchain.PINNED),
-        shipped=check.shipped
-        + resolved.source_paths()
-        + FrozenList((
-            str(Path(__file__).absolute()),
-            str(Path(resolved_inputs.__file__).absolute()),
-        )),
+        to(
+            Check,
+            run=Whole(run=partial(enforced, scans=scans)),
+            checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
+            units=units,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
+            shipped=check.shipped
+            + resolved.source_paths()
+            + FrozenList((
+                str(Path(__file__).absolute()),
+                str(Path(resolved_inputs.__file__).absolute()),
+            )),
+        ),
     )

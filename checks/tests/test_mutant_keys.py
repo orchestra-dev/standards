@@ -1,5 +1,15 @@
 from pathlib import PurePosixPath
 
+from checks.base.mutation import KilledBy
+from checks.base.values import Finding
+from checks.runtime.mutation import (
+    KeyCoverage,
+    covered_keys,
+    indexed_tests,
+    invocation,
+    observed_fate,
+    selected_test,
+)
 from librarian.core import units
 from librarian.core.keys import Invocation, Key, Part, Version
 from librarian.core.mutants import Killed, MutantKeys
@@ -24,18 +34,7 @@ from librarian.core.units import (
     Unit,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import replace
-
-from checks.base.mutation import KilledBy
-from checks.base.values import Finding
-from checks.runtime.mutation import (
-    KeyCoverage,
-    covered_keys,
-    indexed_tests,
-    invocation,
-    observed_fate,
-    selected_test,
-)
+from std.record import amend, to
 
 
 def named_test_unit(name: str) -> Unit:
@@ -182,13 +181,16 @@ def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() ->
         signature=NO_DIGEST,
         body=NO_DIGEST,
     )
-    first_case = replace(
-        first_file, subject=units.TestCase(test=symbol, case=None)
+    first_case = amend(
+        first_file, to(Unit, subject=units.TestCase(test=symbol, case=None))
     )
-    later_case = replace(
-        first_file, subject=units.TestCase(test=symbol, case="later")
+    later_case = amend(
+        first_file, to(Unit, subject=units.TestCase(test=symbol, case="later"))
     )
-    later_file = replace(first_file, subject=replace(subject, name="later"))
+    later_file = amend(
+        first_file,
+        to(Unit, subject=amend(subject, to(NamedTest, name="later"))),
+    )
     indexed = indexed_tests(
         (first_file, first_case, later_case, later_file), part=Part(path=ROOT)
     )
@@ -243,8 +245,11 @@ def test_only_audited_witnesses_can_kill_and_survivors_need_every_test() -> (
 
 def test_missing_membership_or_invocation_cannot_supply_an_execution() -> None:
     first = named_test_unit("test_first.py")
-    unstated = replace(
-        first, check=replace(first.check, invocation=units.UNSTATED)
+    unstated = amend(
+        first,
+        to(
+            Unit, check=amend(first.check, to(Check, invocation=units.UNSTATED))
+        ),
     )
     assert invocation(unstated, execution="one") == unstated
     known = MutantKeys(

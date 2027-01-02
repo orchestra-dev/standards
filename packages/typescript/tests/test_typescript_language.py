@@ -32,6 +32,8 @@ from checks.runtime.adapters import completed
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.runner import (
+    Host,
+    Session,
     aggregate_mutations,
     initial,
     prepared,
@@ -60,19 +62,6 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
-from std import runtime
-from std.codec import JsonValue
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import field, record, replace
-from std.result import Err, Ok, raised
-from std.schema import Malformed
-lazy from checks.plan.declaration import Check
-
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -90,6 +79,19 @@ from standards_typescript.languages.typescript import (
     tools_folder,
     vitest_verdict,
 )
+from std import runtime
+from std.codec import JsonValue
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, field, record, to
+from std.result import Err, Ok, raised
+from std.schema import Malformed
+lazy from checks.plan.declaration import Check
+
 from tests.web_fixtures import web_fixture
 
 ORDER: Final = (
@@ -601,7 +603,10 @@ def test_the_format_fix_runs_oxfmt_as_the_check_with_write(tools: Path) -> None:
     found = given(tools, Node())
     assert ran(found, "format", FrozenList()) == Verdict(status=Passed())
     declared = named(found, "format")
-    fixed = verdicts.ran(replace(declared, run=declared.fix), given=found)
+    fixed = verdicts.ran(
+        amend(declared, to(Check, run=declared.fix or declared.run)),
+        given=found,
+    )
     assert fixed == Verdict(status=Passed())
     checked, written = calls(tools)
     assert written == checked.replace(" --list-different ", " --write ")
@@ -612,7 +617,10 @@ def test_the_format_fix_runs_oxfmt_as_the_check_with_write(tools: Path) -> None:
             statuses=FrozenOrderedDict.of({"oxfmt": 2}),
         ),
     )
-    failed = verdicts.ran(replace(declared, run=declared.fix), given=failing)
+    failed = verdicts.ran(
+        amend(declared, to(Check, run=declared.fix or declared.run)),
+        given=failing,
+    )
     assert failed == Verdict(status=Failed())
 
 
@@ -792,7 +800,7 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
         STANDARDS / "packages/typescript/src/standards_typescript/config",
         runner,
     )
-    own = replace(defaults, logs=tools.parent / "logs")
+    own = amend(defaults, to(Context, logs=tools.parent / "logs"))
     assert ran(own, "exceptions", FrozenList()) == Verdict(status=Passed())
     assert not calls(tools)
 
@@ -809,7 +817,9 @@ def test_the_standards_own_check_leaves_out_their_parts(tmp_path: Path) -> None:
             ),
         }),
     )
-    own = replace(context(config, logs=tmp_path), snapshot=worktree(project))
+    own = amend(
+        context(config, logs=tmp_path), to(Context, snapshot=worktree(project))
+    )
     paths = FrozenList(project_paths(own))
     assert paths == (PurePosixPath("tsconfig.base.json"),)
     assert not any(PurePosixPath("fixtures") in path.parents for path in paths)
@@ -1637,9 +1647,9 @@ def check_keys(
         environment=FrozenOrderedDict(),
         languages=FrozenOrderedDict(((LANGUAGE.language, LANGUAGE.files),)),
     )
-    workspace = replace(host(project.parent), profile=None)
+    workspace = amend(host(project.parent), to(Host, profile=None))
     found = prepared(started, host=workspace)
-    session = replace(found.session, installed_standards="fixture")
+    session = amend(found.session, to(Session, installed_standards="fixture"))
     current = initial(session, project=found.project, errors=FrozenList())
     assert not current.errors
     assert current.library is not None

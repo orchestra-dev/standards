@@ -41,23 +41,6 @@ from checks.runtime.units import (
     shipped_version,
 )
 from librarian.shell.interfaces.library import Keys
-from standards_testkit import verdicts
-from standards_testkit.helpers import PINS, STANDARDS, entry, ok
-from standards_testkit.shells import CALLS, calls, context, faked, log
-from standards_testkit.worktrees import repository, track, tracked, write
-from std import runtime
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import field, record, replace, stateful
-from std.result import Err, value
-lazy from checks.base.pins import PinName
-lazy from checks.plan.declaration import Check
-
 from standards_rust.languages.rust import (
     CORE_TARGET,
     LANGUAGE,
@@ -76,6 +59,22 @@ from standards_rust.rules.verdicts import (
     UNDESCRIBED,
     libraries_of,
 )
+from standards_testkit import verdicts
+from standards_testkit.helpers import PINS, STANDARDS, entry, ok
+from standards_testkit.shells import CALLS, calls, context, faked, log
+from standards_testkit.worktrees import repository, track, tracked, write
+from std import runtime
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import amend, field, record, stateful, to
+from std.result import Err, value
+lazy from checks.base.pins import PinName
+lazy from checks.plan.declaration import Check
 
 
 def uninstalled(program: str, install: str) -> Verdict:
@@ -741,19 +740,22 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
 ) -> None:
     root = cargo.root
     unwrapped = message(root, "used `unwrap()`")
-    linted = replace(
+    linted = amend(
         cargo,
-        messages="\n".join((
-            artifact(root, "core"),
-            unwrapped,
-            unwrapped,
-            message(root, "aborting due to 1 previous error", file=None),
-            message(root, "unused", code=None, level="warning"),
-            message(root, "noted", level="note"),
-            '{"reason":"build-finished","success":false}',
-        )),
-        errors="error: could not compile `app` (bin) due to 1 error\n",
-        clippy=101,
+        to(
+            Cargo,
+            messages="\n".join((
+                artifact(root, "core"),
+                unwrapped,
+                unwrapped,
+                message(root, "aborting due to 1 previous error", file=None),
+                message(root, "unused", code=None, level="warning"),
+                message(root, "noted", level="note"),
+                '{"reason":"build-finished","success":false}',
+            )),
+            errors="error: could not compile `app` (bin) due to 1 error\n",
+            clippy=101,
+        ),
     )
     assert linted.ran("lint", ("core", "app")) == Verdict(
         status=Failed(),
@@ -796,7 +798,7 @@ def test_a_clippy_error_does_not_pass_an_unreached_crate(cargo: Cargo) -> None:
     track(cargo.root / "app/src/main.rs")
     track(cargo.root / "core/src/lib.rs")
     failing = message(cargo.root, "used `unwrap()`")
-    verdict = replace(cargo, messages=failing, clippy=101).ran(
+    verdict = amend(cargo, to(Cargo, messages=failing, clippy=101)).ran(
         "lint",
         ("core", "app"),
     )
@@ -814,7 +816,9 @@ def test_lint_reports_an_incomplete_cargo_execution(
     status: int,
 ) -> None:
     partial = message(cargo.root, "used `unwrap()`") if status < 0 else ""
-    verdict = replace(cargo, clippy=status, messages=partial).ran("lint")
+    verdict = amend(cargo, to(Cargo, clippy=status, messages=partial)).ran(
+        "lint"
+    )
     assert isinstance(verdict.status, Failed)
     assert verdict.status.reason == Reason(
         text=f"cargo clippy did not complete (status {status}); see lint.log",
@@ -827,7 +831,7 @@ def test_lint_reports_an_incomplete_cargo_execution(
 def test_a_successful_clippy_run_only_passes_crates_with_artifacts(
     cargo: Cargo,
 ) -> None:
-    only_core = replace(cargo, messages=artifact(cargo.root, "core"))
+    only_core = amend(cargo, to(Cargo, messages=artifact(cargo.root, "core")))
     verdict = only_core.ran("lint", ("core", "app"))
 
     assert isinstance(verdict.status, Passed)
@@ -935,18 +939,21 @@ def test_lint_names_no_path_for_a_finding_outside_the_project(
     root = cargo.root
     missing = "package `app` is missing `package.description` metadata"
     outside = (cargo.context().logs / "lint/clippy.toml").as_posix()
-    reported = replace(
+    reported = amend(
         cargo,
-        messages="\n".join((
-            message(
-                root,
-                missing,
-                code="clippy::cargo_common_metadata",
-                file=outside,
-            ),
-            message(root, "beside", file="../other/src/lib.rs"),
-        )),
-        clippy=101,
+        to(
+            Cargo,
+            messages="\n".join((
+                message(
+                    root,
+                    missing,
+                    code="clippy::cargo_common_metadata",
+                    file=outside,
+                ),
+                message(root, "beside", file="../other/src/lib.rs"),
+            )),
+            clippy=101,
+        ),
     )
     assert reported.ran("lint", ("app",)).findings == (
         Finding(rule="clippy::cargo_common_metadata", message=missing),
@@ -956,7 +963,7 @@ def test_lint_names_no_path_for_a_finding_outside_the_project(
 
 def test_lint_builds_incrementally_without_sccache(cargo: Cargo) -> None:
     environment = FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"})
-    incremental = replace(cargo, environment=environment)
+    incremental = amend(cargo, to(Cargo, environment=environment))
     assert incremental.ran("lint", ("core",)) == Verdict(status=Passed())
     [recorded] = incremental.environments()
     assert recorded.startswith("none ")
@@ -965,29 +972,34 @@ def test_lint_builds_incrementally_without_sccache(cargo: Cargo) -> None:
 
 def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
     environment = FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"})
-    wrapped = replace(cargo, environment=environment)
+    wrapped = amend(cargo, to(Cargo, environment=environment))
     assert wrapped.ran("lint", ("core",)) == Verdict(status=Passed())
     [recorded] = wrapped.environments()
     assert recorded.startswith("other ")
     assert not FrozenList(wrapped.called("sccache"))
-    noise = replace(
-        wrapped, messages=f"{wrapped.clippy_messages()}\n{{not json"
+    noise = amend(
+        wrapped, to(Cargo, messages=f"{wrapped.clippy_messages()}\n{{not json")
     )
     assert noise.ran("lint") == Verdict(status=Passed())
-    garbled = replace(wrapped, messages='{"reason": "compiler-message"}')
+    garbled = amend(
+        wrapped, to(Cargo, messages='{"reason": "compiler-message"}')
+    )
     verdict = garbled.ran("lint")
     assert isinstance(verdict.status, Failed)
     assert wrapped.log("lint").startswith("lint: ")
 
 
 def test_sccache_startup_does_not_inherit_the_run_temp(cargo: Cargo) -> None:
-    given = replace(
+    given = amend(
         cargo.context(),
-        environment=FrozenOrderedDict.of({
-            **cargo.context().environment,
-            "TMPDIR": str(cargo.root / "run-scratch"),
-            "SCCACHE_SERVER_UDS": str(cargo.root / "private.sock"),
-        }),
+        to(
+            Context,
+            environment=FrozenOrderedDict.of({
+                **cargo.context().environment,
+                "TMPDIR": str(cargo.root / "run-scratch"),
+                "SCCACHE_SERVER_UDS": str(cargo.root / "private.sock"),
+            }),
+        ),
     )
     startup = cargo.root.parent / "sccache-tmp"
 
@@ -998,7 +1010,7 @@ def test_sccache_startup_does_not_inherit_the_run_temp(cargo: Cargo) -> None:
             )
         return cargo.run(invocation)
 
-    configured = replace(given, tools=faked(launch, *cargo.missing))
+    configured = amend(given, to(Context, tools=faked(launch, *cargo.missing)))
     assert ran(configured, "lint").status == Passed()
     assert startup.read_text(encoding="utf-8") != given.environment.get(
         "TMPDIR"
@@ -1013,13 +1025,16 @@ def test_sccache_starts_with_a_short_socket_path_from_a_deep_cache(
 ) -> None:
     standard = cargo.context()
     cache = cargo.root / ("nested-" * 16)
-    given = replace(
+    given = amend(
         standard,
-        environment=standard.environment
-        | FrozenOrderedDict.of({
-            "XDG_CACHE_HOME": str(cache),
-            "SCCACHE_SERVER_UDS": "test.sock",
-        }),
+        to(
+            Context,
+            environment=standard.environment
+            | FrozenOrderedDict.of({
+                "XDG_CACHE_HOME": str(cache),
+                "SCCACHE_SERVER_UDS": "test.sock",
+            }),
+        ),
     )
 
     def launch(invocation: Invocation) -> Finished:
@@ -1030,7 +1045,7 @@ def test_sccache_starts_with_a_short_socket_path_from_a_deep_cache(
             assert len(fsencode(startup_socket)) < 104
         return cargo.run(invocation)
 
-    configured = replace(given, tools=faked(launch, *cargo.missing))
+    configured = amend(given, to(Context, tools=faked(launch, *cargo.missing)))
     assert ran(configured, "lint").status == Passed()
     assert "--start-server" in FrozenList(cargo.called("sccache"))
 
@@ -1038,14 +1053,15 @@ def test_sccache_starts_with_a_short_socket_path_from_a_deep_cache(
 def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
     cargo: Cargo,
 ) -> None:
-    unwrapped = replace(
-        cargo, missing=FrozenList((*TESTERS, "sccache")), clippy=101
+    unwrapped = amend(
+        cargo, to(Cargo, missing=FrozenList((*TESTERS, "sccache")), clippy=101)
     )
     assert isinstance(unwrapped.ran("lint", ("core",)).status, Failed)
     [environment] = unwrapped.environments()
     assert environment.startswith("none ")
     assert (
-        replace(cargo, missing=FrozenList(("cargo",))).ran("lint") == NO_CARGO
+        amend(cargo, to(Cargo, missing=FrozenList(("cargo",)))).ran("lint")
+        == NO_CARGO
     )
 
 
@@ -1115,17 +1131,20 @@ def test_core_reports_a_stale_exception_only_when_the_build_completed(
     assert isinstance(cargo.ran("core", ("core",)).status, Failed)
     assert stale in cargo.log("core")
     built = artifact(cargo.root, "core")
-    built_cargo = replace(cargo, clippy=101, messages=built)
+    built_cargo = amend(cargo, to(Cargo, clippy=101, messages=built))
     (built_cargo.context().logs / "core.log").unlink()
     assert isinstance(built_cargo.ran("core", ("core",)).status, Failed)
     assert stale not in built_cargo.log("core")
 
 
 def test_core_names_the_target_to_install(cargo: Cargo) -> None:
-    untargeted = replace(
+    untargeted = amend(
         cargo,
-        clippy=101,
-        errors=f"note: the `{CORE_TARGET}` target may not be installed\n",
+        to(
+            Cargo,
+            clippy=101,
+            errors=f"note: the `{CORE_TARGET}` target may not be installed\n",
+        ),
     )
     fix = f"rustup target add {CORE_TARGET}"
     assert untargeted.ran("core", ("core",)) == Verdict(
@@ -1138,7 +1157,7 @@ def test_core_names_the_target_to_install(cargo: Cargo) -> None:
     )
     assert untargeted.log("core").endswith(f"{fix}\n")
     assert (
-        replace(untargeted, missing=FrozenList(("cargo",))).ran("core")
+        amend(untargeted, to(Cargo, missing=FrozenList(("cargo",)))).ran("core")
         == NO_CARGO
     )
 
@@ -1151,14 +1170,17 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
     assert isinstance(verdict.status, Failed)
     assert cargo.log("core").startswith("core: ")
     (cargo.root / ".clippy.toml").unlink()
-    compiled = replace(
+    compiled = amend(
         cargo,
-        clippy=101,
-        messages="\n".join((
-            artifact(cargo.root, "core"),
-            '{"reason":"build-finished","success":false}',
-        )),
-        errors="error: could not compile `app` (bin)\n",
+        to(
+            Cargo,
+            clippy=101,
+            messages="\n".join((
+                artifact(cargo.root, "core"),
+                '{"reason":"build-finished","success":false}',
+            )),
+            errors="error: could not compile `app` (bin)\n",
+        ),
     )
     both = FrozenList(("core", "app"))
     assert value(
@@ -1202,10 +1224,13 @@ def test_api_documents_each_library_as_rustdoc_json(cargo: Cargo) -> None:
     verdict = cargo.ran("api", ("core",))
     assert isinstance(verdict.status, Failed)
     assert "rustdoc JSON format 0 is untested" in cargo.log("api")
-    failing = replace(cargo, rustdoc=1)
+    failing = amend(cargo, to(Cargo, rustdoc=1))
     assert failing.ran("api", ("core",)) == Verdict(status=Failed())
     assert cargo.log("api").endswith("error: could not document `core`\n")
-    assert replace(cargo, missing=FrozenList(("cargo",))).ran("api") == NO_CARGO
+    assert (
+        amend(cargo, to(Cargo, missing=FrozenList(("cargo",)))).ran("api")
+        == NO_CARGO
+    )
 
 
 def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
@@ -1219,7 +1244,7 @@ def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
             "base/src/lib.rs": NO_STD,
         }),
     )
-    undocumented = replace(cargo, undocumented="base")
+    undocumented = amend(cargo, to(Cargo, undocumented="base"))
     found = layers(undocumented.context())
     assert libraries_of(found) == ("core", "base")
     assert undocumented.ran("api", ("core", "base")) == Verdict(
@@ -1313,7 +1338,7 @@ def junit(**suites: Iterable[str]) -> str:
 
 @pytest.fixture
 def nextest(cargo: Cargo) -> Cargo:
-    return replace(cargo, missing=TESTERS[1:])
+    return amend(cargo, to(Cargo, missing=TESTERS[1:]))
 
 
 def run_call(given: Context, *extra: str) -> str:
@@ -1332,7 +1357,7 @@ def test_the_test_checks_run_nextest_and_skip_without_it(cargo: Cargo) -> None:
     assert "doctest" in checks_of(given)
     assert cargo.ran("test", ("core", "app")) == NO_NEXTEST
     assert not FrozenList(cargo.called())
-    unfound = replace(cargo, missing=FrozenList(("cargo",)))
+    unfound = amend(cargo, to(Cargo, missing=FrozenList(("cargo",))))
     assert unfound.ran("test", ("core",)) == NO_CARGO
 
 
@@ -1359,11 +1384,11 @@ def test_doctest_runs_the_documentation_tests_with_the_release_cases(
         == f"{TOOLCHAIN} test --doc --quiet -- --test-threads=1"
     )
     assert FrozenList(nextest.proptests()) == (("1024", "1", "cc", "1"),)
-    assert replace(nextest, doctest=101).ran("doctest") == Verdict(
+    assert amend(nextest, to(Cargo, doctest=101)).ran("doctest") == Verdict(
         status=Failed(),
     )
     assert (
-        replace(nextest, missing=FrozenList(("cargo",))).ran("doctest")
+        amend(nextest, to(Cargo, missing=FrozenList(("cargo",)))).ran("doctest")
         == NO_CARGO
     )
 
@@ -1372,7 +1397,9 @@ def test_nextest_runs_the_selected_packages_with_the_standard_config(
     nextest: Cargo,
 ) -> None:
     given = nextest.context()
-    passing = replace(nextest, junit=junit(core=(case("tests::good"),)))
+    passing = amend(
+        nextest, to(Cargo, junit=junit(core=(case("tests::good"),)))
+    )
     assert passing.ran("test", ("core", "app")) == Verdict(status=Passed())
     expression = "-E package(=core) | package(=app)"
     assert passing.last_call() == run_call(given, expression)
@@ -1381,22 +1408,27 @@ def test_nextest_runs_the_selected_packages_with_the_standard_config(
     assert configs(passing) == ("[profile.default.junit]", f'path = "{report}"')
     assert passing.ran("test") == Verdict(status=Passed())
     assert passing.last_call() == run_call(given)
-    unfound = replace(passing, missing=FrozenList(("cargo",)))
+    unfound = amend(passing, to(Cargo, missing=FrozenList(("cargo",))))
     assert unfound.ran("test", ("core",)) == NO_CARGO
 
 
 def test_nextest_findings_come_from_its_junit_report(nextest: Cargo) -> None:
-    failing = replace(
+    failing = amend(
         nextest,
-        nextest=100,
-        junit=junit(
-            core=(case("tests::good"),),
-            app_app=(
-                case("tests::bad", "failure", "panicked at app/src/main.rs:3"),
-                case("tests::hung", "error", "timed out"),
-                (
-                    '<testcase name="tests::slow"><failure type="test timeout"/>'
-                    '<rerunFailure type="test timeout"/></testcase>'
+        to(
+            Cargo,
+            nextest=100,
+            junit=junit(
+                core=(case("tests::good"),),
+                app_app=(
+                    case(
+                        "tests::bad", "failure", "panicked at app/src/main.rs:3"
+                    ),
+                    case("tests::hung", "error", "timed out"),
+                    (
+                        '<testcase name="tests::slow"><failure type="test timeout"/>'
+                        '<rerunFailure type="test timeout"/></testcase>'
+                    ),
                 ),
             ),
         ),
@@ -1423,13 +1455,17 @@ def test_nextest_findings_come_from_its_junit_report(nextest: Cargo) -> None:
         core=(case("tests::good"),),
         other=(case("t", "failure", "no"),),
     )
-    assert not replace(failing, junit=other).ran("test", ("core", "app")).passed
-    reportless = replace(failing, junit=None)
+    assert (
+        not amend(failing, to(Cargo, junit=other))
+        .ran("test", ("core", "app"))
+        .passed
+    )
+    reportless = amend(failing, to(Cargo, junit=None))
     assert reportless.ran("test", ("core",)) == Verdict(status=Failed())
-    good = replace(failing, junit=junit(core=(case("tests::good"),)))
+    good = amend(failing, to(Cargo, junit=junit(core=(case("tests::good"),))))
     assert good.ran("test", ("core", "app")) == Verdict(status=Failed())
     assert reportless.ran("test", ("core",)) == Verdict(status=Failed())
-    broken = replace(failing, nextest=0, junit="<testsuites>")
+    broken = amend(failing, to(Cargo, nextest=0, junit="<testsuites>"))
     assert isinstance(broken.ran("test", ("core",)).status, Failed)
     assert last_line(failing, "test").startswith("test: ")
 
@@ -1446,10 +1482,15 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
     track(nextest.root / "exceptions.toml")
     given = nextest.context()
     retried = f"   FLAKY 2/2 [   0.005s] {WOBBLY}\n"
-    retrying = replace(
+    retrying = amend(
         nextest,
-        junit=junit(core=(case("tests::wobbly", "flakyFailure", "first try"),)),
-        nextest_log=retried,
+        to(
+            Cargo,
+            junit=junit(
+                core=(case("tests::wobbly", "flakyFailure", "first try"),)
+            ),
+            nextest_log=retried,
+        ),
     )
     assert retrying.ran("test", ("core",)) == Verdict(
         status=Flaky(),
@@ -1475,10 +1516,10 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
     )
     crashed = junit(core=(case("tests::wobbly", "flakyError", "crashed"),))
     (given.logs / "test.log").unlink()
-    quiet = replace(retrying, junit=crashed, nextest_log="")
+    quiet = amend(retrying, to(Cargo, junit=crashed, nextest_log=""))
     assert isinstance(quiet.ran("test", ("core",)).status, Flaky)
     assert isinstance(
-        replace(retrying, junit=None).ran("test", ("core",)).status,
+        amend(retrying, to(Cargo, junit=None)).ran("test", ("core",)).status,
         Failed,
     )
 
@@ -1493,28 +1534,35 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
         }),
     )
     track(nextest.root / "exceptions.toml")
-    stale_listed = replace(
+    stale_listed = amend(
         nextest,
-        junit=junit(
-            core=(
-                case("tests::wobbly"),
-                case("tests::other", "flakyFailure", "first try"),
+        to(
+            Cargo,
+            junit=junit(
+                core=(
+                    case("tests::wobbly"),
+                    case("tests::other", "flakyFailure", "first try"),
+                ),
             ),
+            nextest_log=f"        PASS [   0.005s] {WOBBLY}\n",
         ),
-        nextest_log=f"        PASS [   0.005s] {WOBBLY}\n",
     )
     stale = stale_listed.ran("test", ("core",))
     assert isinstance(stale.status, Failed)
     assert stale.findings[:1] == (
         Finding(rule="nextest:flaky", message="core tests::other: first try"),
     )
-    wobbly = replace(stale_listed, junit=junit(core=(case("tests::wobbly"),)))
+    wobbly = amend(
+        stale_listed, to(Cargo, junit=junit(core=(case("tests::wobbly"),)))
+    )
     assert not stale.passed
     assert "Found 1 issues" in wobbly.log("test")
-    assert replace(wobbly, listing=101).ran("test", ("core",)) == Verdict(
+    assert amend(wobbly, to(Cargo, listing=101)).ran(
+        "test", ("core",)
+    ) == Verdict(
         status=Failed(),
     )
-    _ = replace(wobbly, nextest=100).ran("test", ("core",))
+    _ = amend(wobbly, to(Cargo, nextest=100)).ran("test", ("core",))
     assert "nextest list" not in wobbly.last_call()
     _ = (wobbly.root / "exceptions.toml").write_bytes(b"\xff")
     unreadable = wobbly.ran("test", ("core",))
@@ -1542,7 +1590,7 @@ def missed() -> FrozenOrderedDict[str, object]:
 
 @pytest.fixture
 def release(cargo: Cargo) -> Cargo:
-    return replace(cargo, missing=FrozenList(()))
+    return amend(cargo, to(Cargo, missing=FrozenList(())))
 
 
 def mutants_call(cargo: Cargo) -> tuple[str, str]:
@@ -1571,10 +1619,13 @@ def outcomes(summary: str) -> str:
 
 def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     mutants = dumps(FrozenList((missed(),)), default=dict)
-    caught = replace(
+    caught = amend(
         release,
-        mutants=mutants,
-        outcomes=outcomes("CaughtMutant"),
+        to(
+            Cargo,
+            mutants=mutants,
+            outcomes=outcomes("CaughtMutant"),
+        ),
     )
     assert caught.ran("mutation") == Verdict(
         status=Passed(),
@@ -1587,7 +1638,9 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     )
     assert Path(output).parent == caught.context().logs
     assert FrozenList(caught.proptests()) == (("1024", "1", "cc", "1"),)
-    missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
+    missed_run = amend(
+        caught, to(Cargo, outcomes=outcomes("MissedMutant"), mutation=2)
+    )
     assert missed_run.ran("mutation") == Verdict(
         status=Passed(),
         survivors=FrozenOrderedDict.of({"app/src/main.rs::main": 1}),
@@ -1617,17 +1670,20 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         }),
         default=dict,
     )
-    timed_out = replace(
+    timed_out = amend(
         missed_run,
-        mutants=pair,
-        outcomes=report,
-        mutation=3,
+        to(
+            Cargo,
+            mutants=pair,
+            outcomes=report,
+            mutation=3,
+        ),
     )
     assert timed_out.ran("mutation", ("app",)) == Verdict(
         status=Failed(),
         survivors=FrozenOrderedDict.of({"app/src/main.rs::main": 1}),
     )
-    aborted = replace(timed_out, mutation=4)
+    aborted = amend(timed_out, to(Cargo, mutation=4))
     assert aborted.ran("mutation") == Verdict(status=Failed())
 
 
@@ -1654,22 +1710,28 @@ def test_mutation_keeps_the_project_s_own_config_and_profile(
 def test_mutation_skips_without_cargo_or_its_tool_and_fails_when_cargo_cannot_start(
     release: Cargo,
 ) -> None:
-    failed = replace(release, availability=CargoAvailability.BROKEN).ran(
-        "mutation"
-    )
+    failed = amend(
+        release, to(Cargo, availability=CargoAvailability.BROKEN)
+    ).ran("mutation")
     assert isinstance(failed.status, Failed)
     assert failed.status.reason is not None
     assert "No such file or directory" in failed.status.reason.text
     assert (
-        replace(release, missing=FrozenList(("cargo",))).ran("mutation")
+        amend(release, to(Cargo, missing=FrozenList(("cargo",)))).ran(
+            "mutation"
+        )
         == NO_CARGO
     )
-    unfound = replace(release, missing=FrozenList(("cargo", "cargo-mutants")))
+    unfound = amend(
+        release, to(Cargo, missing=FrozenList(("cargo", "cargo-mutants")))
+    )
     assert unfound.ran("mutation") == NO_CARGO
-    assert replace(release, missing=FrozenList(("cargo-mutants",))).ran(
+    assert amend(
+        release, to(Cargo, missing=FrozenList(("cargo-mutants",)))
+    ).ran(
         "mutation",
     ) == cargo_installed("cargo-mutants", "CARGO_MUTANTS")
-    untested = replace(release, missing=FrozenList(("cargo-nextest",)))
+    untested = amend(release, to(Cargo, missing=FrozenList(("cargo-nextest",))))
     assert untested.ran("mutation") == NO_NEXTEST
     assert not FrozenList(untested.called())
 
@@ -1680,19 +1742,23 @@ def test_unused_dependencies_runs_cargo_machete_and_skips_without_it(
     assert release.ran("unused-dependencies") == Verdict(status=Passed())
     assert release.last_call() == f"{TOOLCHAIN} machete"
     assert release.log("unused-dependencies") == "unused: none\n"
-    unused = replace(release, machete=1)
+    unused = amend(release, to(Cargo, machete=1))
     assert unused.ran("unused-dependencies") == Verdict(status=Failed())
-    failed = replace(release, availability=CargoAvailability.BROKEN).ran(
-        "unused-dependencies"
-    )
+    failed = amend(
+        release, to(Cargo, availability=CargoAvailability.BROKEN)
+    ).ran("unused-dependencies")
     assert isinstance(failed.status, Failed)
     assert failed.status.reason is not None
     assert "No such file or directory" in failed.status.reason.text
-    unfound = replace(release, missing=FrozenList(("cargo",)))
+    unfound = amend(release, to(Cargo, missing=FrozenList(("cargo",))))
     assert unfound.ran("unused-dependencies") == NO_CARGO
-    untooled = replace(release, missing=FrozenList(("cargo", "cargo-machete")))
+    untooled = amend(
+        release, to(Cargo, missing=FrozenList(("cargo", "cargo-machete")))
+    )
     assert untooled.ran("unused-dependencies") == NO_CARGO
-    uninstalled = replace(release, missing=FrozenList(("cargo-machete",)))
+    uninstalled = amend(
+        release, to(Cargo, missing=FrozenList(("cargo-machete",)))
+    )
     assert uninstalled.ran("unused-dependencies") == cargo_installed(
         "cargo-machete",
         "CARGO_MACHETE",
@@ -1984,11 +2050,14 @@ def test_mutation_mutates_the_selected_packages_and_passes_with_survivors(
     release: Cargo,
 ) -> None:
     mutants = dumps(FrozenList((missed(),)), default=dict)
-    mutated = replace(
+    mutated = amend(
         release,
-        mutants=mutants,
-        outcomes=outcomes("MissedMutant"),
-        mutation=2,
+        to(
+            Cargo,
+            mutants=mutants,
+            outcomes=outcomes("MissedMutant"),
+            mutation=2,
+        ),
     )
     verdict = mutated.ran("mutation", ("core", "app"))
     assert isinstance(verdict.status, Passed)
@@ -2104,7 +2173,9 @@ def test_rules_reports_each_match_with_its_rules_note(cargo: Cargo) -> None:
         "message": "reaches no further",
         "note": "drop the `pub`",
     })
-    probed = replace(cargo, probe=1, probed=f"{dumps(match, default=dict)}\n")
+    probed = amend(
+        cargo, to(Cargo, probe=1, probed=f"{dumps(match, default=dict)}\n")
+    )
     verdict = probed.ran("rules")
     reported = Finding(
         rule="pub-field-private-struct",
@@ -2302,7 +2373,7 @@ def test_rules_fails_naming_a_manifest_it_cannot_read(cargo: Cargo) -> None:
 
 
 def test_rules_fails_when_ast_grep_errs(cargo: Cargo) -> None:
-    broken = replace(cargo, probe=6)
+    broken = amend(cargo, to(Cargo, probe=6))
     assert value(
         scanned(broken.context(), scans=rule_scans, selected=FrozenList())
         > runtime.run

@@ -16,7 +16,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import field, replace, stateful
+from std.record import amend, field, stateful, to
 from std.result import Steps, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -203,18 +203,24 @@ def diagnostic_finding(
             where,
             target_root=relative(target, root=root),
         )
-        return replace(
+        return amend(
             located,
-            message=f"{message.message}; fix: {BUILDS_NO_STD}",
+            to(
+                Finding,
+                message=f"{message.message}; fix: {BUILDS_NO_STD}",
+            ),
         )
     pointer = pointer_of(message)
     source = normalized_path(target.as_posix())
     if not pointer or source not in sources:
         return None
-    return replace(
+    return amend(
         where,
-        message=f"uses `{pointer}`; fix: {NO_POINTER}",
-        rule=BOX,
+        to(
+            Finding,
+            message=f"uses `{pointer}`; fix: {NO_POINTER}",
+            rule=BOX,
+        ),
     )
 
 

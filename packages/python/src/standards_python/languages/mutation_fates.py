@@ -30,7 +30,7 @@ from std.collections import (
 )
 from std.consumers import collect, fold
 from std.effect import catching, effect, settled
-from std.record import record, replace, stateful
+from std.record import amend, record, stateful, to
 from std.result import Ok, Result, Steps, collected, do, raised, value
 from std.stream import streamed
 lazy from checks.base.git_index import Snapshot
@@ -392,7 +392,7 @@ def reused(
             )
             for key, code in report.exit_code_by_key.items()
         )
-        return replace(report, exit_code_by_key=codes)
+        return amend(report, to(MutmutMetadata, exit_code_by_key=codes))
 
     return FrozenOrderedDict(
         (path, reuse(result)) for path, result in metadata.items()

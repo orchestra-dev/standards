@@ -87,6 +87,7 @@ from checks.plan.units import (
     setting_path,
 )
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
+from checks.rules.repository.drift import Configuration
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.process import appended, captured, invoked, kept
@@ -105,7 +106,7 @@ from std.collections import (
 )
 from std.effect import Effect, Scope, Steps, do, settled
 from std.files import temp_directory
-from std.record import asdict, record, replace, stateful
+from std.record import amend, asdict, record, stateful, to
 from std.result import Err, Ok, Result, catching, collected, failing, raised
 from std.schema import Malformed, camel, keyed
 lazy from checks.base.exceptions import Exceptions
@@ -211,9 +212,12 @@ def vitest_verdict(
                 reports.vitest_times(files, root=root)
             )
             return Ok(
-                replace(
+                amend(
                     verdict,
-                    duration_by_scope=durations,
+                    to(
+                        Verdict,
+                        duration_by_scope=durations,
+                    ),
                 )
             )
         case failed:
@@ -232,7 +236,7 @@ PACKAGE: Final = resources.files("standards_typescript")
 HOME: Final = Path(str(PACKAGE))
 
 STANDARD_POLICY: Final = policies.Standard(
-    configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
+    configuration=amend(TYPESCRIPT, to(Configuration, home=HOME.as_posix())),
     drift=typescript_drift,
     wanted=typescript_wanted,
     parse=parse,
@@ -1900,7 +1904,7 @@ def combined(
     joined = told(context, check=check, outcome=tool_output.joined(outcomes))
     failed = next(iter(verdicts), None)
     if failed is not None:
-        return replace(failed, findings=joined.findings)
+        return amend(failed, to(Verdict, findings=joined.findings))
     return joined
 
 
@@ -2465,15 +2469,20 @@ def mutation_run(
                 check="mutation",
                 outcome=mutation.scored(mutants, status=status),
             )
-    return replace(
+    return amend(
         verdict,
-        unrun=FrozenOrderedDict(
-            (
-                each.definition.scope,
-                Reason(text="Stryker left mutants without a completed result"),
-            )
-            for each in mutants
-            if each.measurement == "incomplete"
+        to(
+            Verdict,
+            unrun=FrozenOrderedDict(
+                (
+                    each.definition.scope,
+                    Reason(
+                        text="Stryker left mutants without a completed result"
+                    ),
+                )
+                for each in mutants
+                if each.measurement == "incomplete"
+            ),
         ),
     )
 
@@ -2710,19 +2719,22 @@ OWN_CONFIGS: Final = FrozenOrderedDict.of({
 
 def shipped(check: Check, *, context: Context) -> Check:
     standard = standard_folder(context)
-    return replace(
+    return amend(
         check,
-        shipped=FrozenList((
-            *check.shipped,
-            *(
-                (standard / name).as_posix()
-                for name in SHIPPED.get(check.name, ())
-            ),
-            *(
-                (context.project / name).as_posix()
-                for name in OWN_CONFIGS.get(check.name, ())
-            ),
-        )),
+        to(
+            Check,
+            shipped=FrozenList((
+                *check.shipped,
+                *(
+                    (standard / name).as_posix()
+                    for name in SHIPPED.get(check.name, ())
+                ),
+                *(
+                    (context.project / name).as_posix()
+                    for name in OWN_CONFIGS.get(check.name, ())
+                ),
+            )),
+        ),
     )
 
 

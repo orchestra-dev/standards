@@ -4,6 +4,10 @@ from typing import Final
 
 import pygit2
 import pytest
+from checks.cli import commanded
+from checks.plan import receipts
+from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.plan.units import PerRule, PerTest, Units
 from librarian.core.receipts import Receipt
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import (
@@ -21,12 +25,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
-
-from checks.cli import commanded
-from checks.plan import receipts
-from checks.plan.declaration import Check, Command, Finished, Invocation
-from checks.plan.units import PerRule, PerTest, Units
+from std.record import amend, to
 lazy from checks.plan.host import Shell
 
 PART: Final = '[[part]]\nlanguage = "python"\npath = "."\ntest-env = ["MODE"]\n'
@@ -181,7 +180,7 @@ def test_a_local_receipt_cannot_stand_in_for_a_merge_group_run(
     supplied = example(tmp_path)
     assert commanded(supplied, given=("run",)) == 0
     event = FrozenOrderedDict.of({"GITHUB_EVENT_NAME": "merge_group"})
-    merge = replace(supplied, environment=supplied.environment | event)
+    merge = amend(supplied, to(Shell, environment=supplied.environment | event))
     assert commanded(merge, given=("verify",)) == 1
     assert commanded(supplied, given=("verify",)) == 0
 
@@ -214,9 +213,12 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
         units=Units(grain=PerRule(rules=rules)),
     )
     fake = FakeLanguage(declared=FrozenList((check,)))
-    scan = replace(
+    scan = amend(
         supplied,
-        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        to(
+            Shell,
+            languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        ),
     )
     assert commanded(scan, given=("run",)) == 0
     [stamp] = evidence(scan).coverage.executions
@@ -235,9 +237,12 @@ def test_a_fresh_scan_proves_the_rule_config_and_helpers_but_excludes_examples(
 
 def configured(supplied: Shell, *checks: Check) -> Shell:
     fake = FakeLanguage(declared=FrozenList(checks))
-    return replace(
+    return amend(
         supplied,
-        languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        to(
+            Shell,
+            languages=FrozenOrderedDict.of({"python": partial(loadable, fake)}),
+        ),
     )
 
 
@@ -298,7 +303,9 @@ def test_a_missing_rule_definition_blocks_execution_and_verification(
 def test_a_receipt_cannot_drop_a_reusable_check_from_a_mixed_plan(
     tmp_path: Path,
 ) -> None:
-    supplied = replace(example(tmp_path), profile=controlled("checks.toml"))
+    supplied = amend(
+        example(tmp_path), to(Shell, profile=controlled("checks.toml"))
+    )
     lint = Check(
         name="lint",
         run=Command(argv=FrozenList(("lint",))),

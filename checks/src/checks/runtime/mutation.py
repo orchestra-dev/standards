@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 from librarian.core.holds import Commit
 from librarian.core.keys import Invocation, Key
 from librarian.core.mutants import Fate, Killed, MutantKeys, Survived
-from librarian.core.units import Change, Mutant, NamedTest, Unit
+from librarian.core.units import Change, Check, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
 from std.collections import (
     FrozenList,
@@ -17,7 +17,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record, replace
+from std.record import amend, record, to
 lazy from librarian.core.keys import Part
 lazy from librarian.core.verification import Planned
 lazy from librarian.shell.interfaces.library import Keys
@@ -50,7 +50,10 @@ def exact_in(
     yield from (
         (
             name,
-            replace(unit, subject=replace(subject, mutation=mutation)),
+            amend(
+                unit,
+                to(Unit, subject=amend(subject, to(Mutant, mutation=mutation))),
+            ),
         )
         for index, mutation in enumerate(changes)
         if (name := names.get(index)) is not None
@@ -154,7 +157,9 @@ def invocation(
     call = Invocation(
         arguments=FrozenList((*original, "execution", execution, *members))
     )
-    return replace(unit, check=replace(unit.check, invocation=call))
+    return amend(
+        unit, to(Unit, check=amend(unit.check, to(Check, invocation=call)))
+    )
 
 
 def covered_keys(
@@ -186,7 +191,7 @@ def covered_keys(
         and isinstance(known.full, str)
     )
     return CoveredKeys(
-        keyed=replace(known, kills=kills, tests=tests),
+        keyed=amend(known, to(MutantKeys, kills=kills, tests=tests)),
         coverage=KeyCoverage.COMPLETE if complete else KeyCoverage.PARTIAL,
     )
 
@@ -348,7 +353,7 @@ def keyed_mutations(
         (
             name,
             covered_keys(
-                replace(known, full=survivor.full),
+                amend(known, to(MutantKeys, full=survivor.full)),
                 selectors=selected_members(name, effective=selection.effective),
                 part=library.part,
                 audited=audited,

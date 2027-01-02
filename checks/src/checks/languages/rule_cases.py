@@ -12,7 +12,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.record import replace
+from std.record import amend, to
 from std.result import Err, Steps, do
 from std.schema import Malformed
 
@@ -24,7 +24,7 @@ from checks.languages.rule_files import rule_guide
 from checks.languages.tools import NO_UVX, ast_grep_cli
 from checks.plan.declaration import Check, Launches, Whole
 from checks.plan.skills import Unguided, unguided_line
-from checks.plan.units import WHOLE, config_names
+from checks.plan.units import WHOLE, Units, config_names
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.process import appended, kept
 from checks.runtime.runner import log_of
@@ -161,6 +161,8 @@ def rule_cases(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(cased),
             tools=FrozenList(("AST_GREP",)),
             launches=Launches.PINNED,
-            units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),
+            units=amend(
+                WHOLE, to(Units, configs=config_names(*ast_grep.CONFIGS))
+            ),
         ),
     ))

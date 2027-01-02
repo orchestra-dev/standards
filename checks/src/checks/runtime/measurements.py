@@ -11,7 +11,7 @@ lazy from collections.abc import Callable
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Failed, Span, Succeeded, effect
-from std.record import field, record, replace, stateful
+from std.record import amend, field, record, stateful, to
 from std.result import Ok
 from std.runtime import NestedRunError, run
 from std.stream import streamed
@@ -158,7 +158,7 @@ _active: Final[ContextVar[Trace | None]] = ContextVar(
 def opening_check() -> int | None:
     if not (trace := _active.get()):
         return None
-    _ = _active.set(replace(trace, check=None))
+    _ = _active.set(amend(trace, to(Trace, check=None)))
     return time_ns()
 
 
@@ -166,7 +166,7 @@ def ended_check(started_ns: int) -> None:
     if not (trace := _active.get()):
         return
     interval = Interval(started_ns=started_ns, ended_ns=time_ns())
-    _ = _active.set(replace(trace, check=interval))
+    _ = _active.set(amend(trace, to(Trace, check=interval)))
 
 
 def spent(
@@ -193,7 +193,7 @@ def spent(
         "units_run": spending.units_run,
         "units_reused": spending.units_reused,
     })
-    _ = _active.set(replace(trace, phases=phases))
+    _ = _active.set(amend(trace, to(Trace, phases=phases)))
 
 
 def attribute_value(values: OrderedSequence[str | None]) -> str:
@@ -224,7 +224,9 @@ def checked(
         check=check,
         verdict=verdict,
     )
-    _ = _active.set(replace(trace, spans=trace.spans + spans, check=None))
+    _ = _active.set(
+        amend(trace, to(Trace, spans=trace.spans + spans, check=None))
+    )
 
 
 def scope_timings(
@@ -323,7 +325,7 @@ def traced[T](
             result = work()
             completed = _active.get() or trace
             outcome = status_of(result)
-            _ = _active.set(replace(completed, outcome=outcome))
+            _ = _active.set(amend(completed, to(Trace, outcome=outcome)))
             return result
         finally:
             publish(
