@@ -14,6 +14,7 @@ from librarian.shell.outcome_request import MainPublication
 from librarian.shell.outcome_scope import OUTCOME_SCOPE
 from librarian.shell.results import Results, outcomes_at
 from standards_testkit.helpers import GIT
+from std import runtime
 from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import amend, to
@@ -188,7 +189,8 @@ def retained(
             )
         )
     target = Results(repository=repo, environment=GIT)
-    assert target.publish(MainPublication(path=plan))
+    publishing = target.publish(MainPublication(path=plan))
+    assert raised(publishing > runtime.run(core_limit=1))
 
 
 @pytest.mark.parametrize("status", FrozenList(0, 1))
