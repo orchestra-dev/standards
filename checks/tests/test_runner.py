@@ -53,6 +53,7 @@ from std.record import amend, record, to
 from std.result import Ok, Result, raised, value
 from std.schema import Malformed
 
+from checks.base.exceptions import EXCEPTIONS
 from checks.base.modules import module_name
 from checks.base.sides import Files
 from checks.base.values import (
@@ -1449,6 +1450,42 @@ def test_a_keyed_rule_scan_reads_every_file_when_one_file_is_stale(
         ("b/lib.py", "recorded"),
         ("a/lib.py", "passed"),
     )
+
+
+def test_an_unused_exception_fails_one_file_of_a_rule_scan(work: Path) -> None:
+    def rules() -> FrozenOrderedDict[str, PurePosixPath]:
+        definition = PurePosixPath(work) / "project/app.py"
+        return FrozenOrderedDict(("first", definition))
+
+    unused = Finding(
+        rule="first", path=EXCEPTIONS, message="matches no finding"
+    )
+    wrong = Finding(
+        rule="first", path=PurePosixPath("b/lib.py"), line=1, message="wrong"
+    )
+
+    @defer
+    def scan(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+        assert FrozenList.of(selected) == ("a/lib.py", "app.py", "b/lib.py")
+        return Verdict(status=Failed(), findings=FrozenList(unused, wrong))
+
+    declaration = Check(
+        name="rules",
+        run=scan,
+        checkers=FrozenList(),
+        units=Units(grain=PerRule(rules=rules)),
+    )
+    begin = started(work, fake=FakeLanguage(declared=FrozenList(declaration)))
+    kept = host(work)
+    for reused in FrozenList("passed", "recorded"):
+        found = told(work, status=synced_run(begin, kept=kept))
+        assert FrozenOrderedSet.of(
+            (row.scope, row.status, row.findings) for row in found.checks
+        ) == FrozenOrderedSet(
+            ("a/lib.py", "failed", FrozenList(unused)),
+            ("app.py", reused, FrozenList[Finding]()),
+            ("b/lib.py", "failed", FrozenList(wrong)),
+        )
 
 
 DIAGNOSTICS: Final = FrozenList(
