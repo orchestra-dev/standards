@@ -1,3 +1,4 @@
+from functools import partial
 from io import StringIO
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import settled
 from std.result import Ok
 
-from checks.base.values import Passed, Verdict
+from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -59,3 +60,30 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
     )
     assert not any(statuses.values())
     assert given.seen() == (pool.size, 1, 1)
+
+
+def test_checks_that_share_slots_run_once_each_and_report_in_order(
+    work: Path,
+) -> None:
+    def noted(context: Context, *, name: str) -> CheckWork:
+        with (work / f"{name}.ran").open("a", encoding="utf-8") as ran:
+            _ = ran.write(f"{context.jobs}\n")
+        finding = Finding(rule="noted", message=name)
+        verdict = Verdict(status=Failed(), findings=FrozenList(finding))
+        return settled(Ok(verdict))
+
+    names = ("format", "lint", "types")
+    checks = FrozenList.of(
+        Check(
+            name=name,
+            run=Whole(run=partial(noted, name=name)),
+            checkers=FrozenList(),
+        )
+        for name in names
+    )
+    told = run_fake(work, fake=checks)
+    assert FrozenList.of(line.check for line in told.checks) == names
+    assert all(
+        (work / f"{name}.ran").read_text(encoding="utf-8") == "1\n"
+        for name in names
+    )
