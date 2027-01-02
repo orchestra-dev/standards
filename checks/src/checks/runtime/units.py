@@ -83,6 +83,7 @@ lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
 
 from checks.base import values
+from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Verdict
 from checks.plan import declaration
 from checks.plan.units import (
@@ -1131,6 +1132,8 @@ def places(
             isinstance(each.unit.subject, InPart) for each in ran.ran
         ):
             yield from (each.scope for each in ran.ran)
+        case PerRule() if finding.path == EXCEPTIONS:
+            yield from (each.scope for each in ran.ran[:1])
         case PerRule():
             if finding.path is not None:
                 yield str(within(part, path=finding.path))
