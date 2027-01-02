@@ -49,7 +49,6 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    OrderedSet,
 )
 from std.record import field, record, replace
 from std.result import Ok
@@ -1229,37 +1228,23 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("manifest", "expected"),
+    "manifest",
     FrozenList((
-        (
-            "",
-            FrozenOrderedSet((
-                "import-the-name",
-                "no-collections-module",
-                "no-try-except",
-                "direct-io",
-            )),
-        ),
-        (
-            '[project]\nname = "std"\n',
-            FrozenOrderedSet((
-                "import-the-name",
-                "no-collections-module",
-                "no-try-except",
-                "direct-io",
-            )),
-        ),
-        (
-            '[tool.standards]\nrole = "runtime"\n',
-            FrozenOrderedSet(("import-the-name",)),
-        ),
+        "",
+        '[project]\nname = "std"\n',
+        '[tool.standards]\nrole = "runtime"\n',
     )),
 )
-def test_only_the_runtime_role_skips_runtime_mechanism_rules(
+def test_no_role_skips_a_rule(
     root: Path,
     manifest: str,
-    expected: OrderedSet[str],
 ) -> None:
+    expected = FrozenOrderedSet((
+        "import-the-name",
+        "no-collections-module",
+        "no-try-except",
+        "direct-io",
+    ))
     write(
         root,
         files=FrozenOrderedDict.of({
