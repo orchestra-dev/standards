@@ -73,7 +73,7 @@ PAYLOAD: Final = headless()
 def given(resolved: Result[ResolvedConfig, Malformed]) -> Overlay:
     return Overlay(
         merged_path=PurePosixPath("/m/./merged.json"),
-        merged=Ok(merged_of(MERGED)),
+        merged=Ok(MERGED) >> merged_of,
         original='{"include": ["src"]}',
         included="/p/src/a.ts\n/p/pkg/src/b.ts\n/p/./top.ts\n/q/z.ts\n",
         resolved=resolved_files(resolved),

@@ -16,6 +16,7 @@ from std.codec import JsonValue, Toml, TomlValue, validated
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result, Steps, collected, do
 from std.schema import Malformed
+from std.stream import step
 lazy from checks.base.globs import Glob, InvalidGlob
 lazy from checks.base.schema import Records
 lazy from checks.runtime.schemas import Decode, Decoders
@@ -611,6 +612,7 @@ def reference(trait: TraitReference) -> Reference:
     )
 
 
+@step
 def trait_object(found: ObjectPayload) -> Effect:
     return TraitObject(
         traits=FrozenList(
@@ -619,20 +621,17 @@ def trait_object(found: ObjectPayload) -> Effect:
     )
 
 
+@step
 def trait_bound(found: BoundPayload) -> Effect:
     return TraitBound(trait=reference(found.get("trait")))
 
 
-@do
-def object_effect(value: JsonValue) -> Steps[Effect, Malformed]:
-    fields = yield from validated(value, ObjectPayload)
-    return trait_object(fields)
+def object_effect(value: JsonValue) -> Result[Effect, Malformed]:
+    return validated(value, ObjectPayload) >> trait_object
 
 
-@do
-def bound_effect(value: JsonValue) -> Steps[Effect, Malformed]:
-    fields = yield from validated(value, BoundPayload)
-    return trait_bound(fields)
+def bound_effect(value: JsonValue) -> Result[Effect, Malformed]:
+    return validated(value, BoundPayload) >> trait_bound
 
 
 def effects(

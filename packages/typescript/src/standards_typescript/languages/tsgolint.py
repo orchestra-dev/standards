@@ -18,6 +18,7 @@ from std.effect import Environment, Steps, collected, do, effect
 from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+from std.stream import step
 
 from standards_typescript.languages.typescript import COMPILER
 from standards_typescript.rules.tsgolint import (
@@ -76,6 +77,7 @@ def frozen_document(
     return ((name, frozen_json(value)) for name, value in document.items())
 
 
+@step
 def merged_of(config: MergedConfig) -> Merged:
     document = FrozenOrderedDict.of(config)
     return Merged(
@@ -105,10 +107,8 @@ def headless_of(payload: HeadlessPayload) -> Headless:
     )
 
 
-@std.result.do
-def merged_config(text: str) -> std.result.Steps[Merged, Malformed]:
-    config = yield from Json(MergedConfig).parse(text)
-    return merged_of(config)
+def merged_config(text: str) -> Result[Merged, Malformed]:
+    return Json(MergedConfig).parse(text) >> merged_of
 
 
 @std.result.do
