@@ -41,6 +41,7 @@ def repository_checks(
                 context, shipped=shipped_paths, config=rule_config
             ),
             tools=FrozenList(("AST_GREP",)),
+            launches=Launches.PINNED,
         ),
         workflow(context),
         *rule_cases(context),
