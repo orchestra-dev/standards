@@ -254,6 +254,41 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
     )
 
 
+def test_every_part_with_an_invalid_check_is_reported(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    invalid = 'checks = ["missing"]\n'
+    commit = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": PARTS.replace(
+                'path = "one"\n', f'path = "one"\n{invalid}'
+            )
+            + invalid,
+            "one/a.py": "VALUE = 1\n",
+            "two/b.py": "VALUE = 2\n",
+        }),
+    )
+    given = shell(
+        project,
+        profile=controlled("checks.toml"),
+        known=LANGUAGES,
+        environment=GIT | cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("outcome-plan", commit)) == INVALID
+    actual = capsys.readouterr()
+    assert not actual.out
+    assert "one: the part names the check missing" in actual.err
+    assert "two: the part names the check missing" in actual.err
+    assert summaries(actual.err) == FrozenList(
+        "checks outcome-plan: could not plan one",
+        "checks outcome-plan: could not plan two",
+    )
+
+
 def test_an_unavailable_origin_prevents_an_outcome_plan(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
