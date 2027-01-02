@@ -57,7 +57,7 @@ def build(report: Report, rows: Rows[str], events: AsyncIterator[str], lines: It
     as_stream = items
     writing = store(str)
     return """
-PIPE: Final = "items(fresh) >> parse_line ^ collect()"
+PIPE: Final = "items(fresh) >> parse_line ^ FrozenList"
 
 
 def reports(

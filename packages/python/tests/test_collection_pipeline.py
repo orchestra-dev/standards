@@ -4,12 +4,11 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
-from std.collections import FrozenList
-lazy from std.collections import OrderedSequence
-
 from standards_python.languages.sourced import indexed
 from standards_python.rules import collection_pipeline, std_chains
 from standards_python.rules.source import dotted
+from std.collections import FrozenList
+lazy from std.collections import OrderedSequence
 
 HEADER: Final = """from std.effect import collected as gather, do as flow, Effect
 import std.result as result
@@ -144,7 +143,7 @@ def test_a_single_forwarding_generator_is_a_map() -> None:
         HEADER + READ.replace("map(read, paths)", "map(read, unknown)"),
         HEADER + READ.replace("at_once=1", "**options"),
         HEADER + "    def nested():\n    " + READ,
-        HEADER + "    return (yield from (paths >> stream ^ collect()))\n",
+        HEADER + "    return (yield from (paths >> stream ^ FrozenList))\n",
     )),
 )
 def test_only_a_known_one_to_one_effect_pipeline_gets_guidance(

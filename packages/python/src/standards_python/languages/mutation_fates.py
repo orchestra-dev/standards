@@ -28,7 +28,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.consumers import collect, fold
+from std.consumers import fold
 from std.effect import catching, effect, settled
 from std.record import record, replace, stateful
 from std.result import Ok, Result, Steps, collected, do, raised, value
@@ -553,7 +553,7 @@ async def scanned_sources(project: Path) -> OrderedSequence[PurePosixPath]:
     paths = value(await scan)
     sources = FrozenList(meta.with_suffix("") for meta in paths)
     found = streamed(sources) >> partial(generated_source, project=project)
-    regular_sources = value(await (found ^ collect()))
+    regular_sources = value(await (found ^ FrozenList))
     return FrozenList(
         source for source in regular_sources if source is not None
     )
