@@ -87,7 +87,7 @@ from std.files import allocate_directory
 from std.record import amend, record, stateful, to
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
-from std.stream import each
+from std.stream import each, step
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.modules import ModuleName
@@ -509,13 +509,8 @@ def parameter_edits(
     if mode is Formatting.CHECK:
         if found := FrozenList.of(parameters.findings(texts)):
             outcome = reported(found, status=1)
-            reported_edits = yield from blocking.call(
-                partial(
-                    told,
-                    context,
-                    check="format",
-                    outcome=outcome,
-                )
+            reported_edits = yield from (
+                context >> told(check="format", outcome=outcome)
             )
             return reported_edits
         return None
@@ -581,8 +576,8 @@ def formatted(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from format_checked(context, mode=mode).merged()):
         case Malformed() as error:
-            failure = yield from blocking.call(
-                partial(undecoded, context, check="format", error=error)
+            failure = yield from (
+                context >> undecoded(check="format", error=error)
             )
             return failure
         case verdict:
@@ -663,7 +658,10 @@ def stale_ruff(
         ).merged()
     ):
         case Malformed() as error:
-            return undecoded(context, check="lint", error=error)
+            failure = yield from (
+                context >> undecoded(check="lint", error=error)
+            )
+            return failure
         case outcome:
             return outcome
 
@@ -774,30 +772,34 @@ def lint_report(
     status: int,
     policy: ApiPolicy,
 ) -> std.effect.Steps[Outcome | Verdict, Never]:
-    match (yield from (context >> tool_output(name="ruff.json")).merged()):
+    found = lint_findings(context, status=status, policy=policy)
+    match (yield from found.merged()):
         case Malformed() as error:
-            return undecoded(context, check="lint", error=error)
-        case report:
-            violations = ruff_violations(report, root=context.project)
-    match violations:
-        case Ok(found):
-            pass
-        case failure:
-            return undecoded(context, check="lint", error=failure.error)
-    match scoped_findings(context, found, policy=policy, probe=Probe.ACTIVE):
-        case Ok(scoped):
-            pass
-        case failure:
-            return undecoded(context, check="lint", error=failure.error)
-    match ownership_findings(
+            failure = yield from (
+                context >> undecoded(check="lint", error=error)
+            )
+            return failure
+        case outcome:
+            return outcome
+
+
+@std.effect.do
+def lint_findings(
+    context: Context,
+    *,
+    status: int,
+    policy: ApiPolicy,
+) -> std.effect.Steps[Outcome, Malformed]:
+    report = yield from (context >> tool_output(name="ruff.json"))
+    found = yield from ruff_violations(report, root=context.project)
+    scoped = yield from scoped_findings(
+        context, found, policy=policy, probe=Probe.ACTIVE
+    )
+    remaining = yield from ownership_findings(
         context,
         found=map(ruff_finding, scoped),
         ownership=ImportOwnership.ENFORCE,
-    ):
-        case Ok(remaining):
-            pass
-        case failure:
-            return undecoded(context, check="lint", error=failure.error)
+    )
     cleared = status == 1 and found and not remaining
     return Outcome(
         findings=remaining,
@@ -850,7 +852,10 @@ def relinted(
         case Ok(configs):
             pass
         case failure:
-            return undecoded(context, check="lint", error=failure.error)
+            failure = yield from (
+                context >> undecoded(check="lint", error=failure.error)
+            )
+            return failure
     status = yield from into(
         context,
         check="lint",
@@ -878,11 +883,14 @@ def relinted(
         case Verdict() as verdict:
             return verdict
         case found:
-            return told(
-                context,
-                check="lint",
-                outcome=reported(found.findings, status=found.status),
+            verdict = yield from (
+                context
+                >> told(
+                    check="lint",
+                    outcome=reported(found.findings, status=found.status),
+                )
             )
+            return verdict
 
 
 @std.effect.do
@@ -895,7 +903,10 @@ def linted(
         case Ok(configs):
             pass
         case failure:
-            return undecoded(context, check="lint", error=failure.error)
+            failure = yield from (
+                context >> undecoded(check="lint", error=failure.error)
+            )
+            return failure
     excepted = configs.excepted
     status = yield from into(
         context,
@@ -919,7 +930,10 @@ def linted(
         case Verdict() as verdict:
             return verdict
         case outcome:
-            return told(context, check="lint", outcome=outcome)
+            verdict = yield from (
+                context >> told(check="lint", outcome=outcome)
+            )
+            return verdict
 
 
 @std.effect.do
@@ -959,7 +973,10 @@ def type_checked(
 ) -> std.effect.Steps[int | Verdict, Never]:
     match (yield from types_config(context).merged()):
         case Malformed() as error:
-            return undecoded(context, check=check, error=error)
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            return failure
         case config:
             pass
     python = (
@@ -1013,7 +1030,10 @@ def type_interpreter(
         return FAILED
     match (yield from (context >> tool_output(name=environment)).merged()):
         case Malformed() as error:
-            return undecoded(context, check=check, error=error)
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            return failure
         case interpreter:
             return interpreter.strip()
 
@@ -1033,13 +1053,16 @@ def typed(
             pass
     match (yield from type_report(context).merged()):
         case Malformed() as error:
-            return undecoded(context, check="types", error=error)
-        case found:
-            return told(
-                context,
-                check="types",
-                outcome=reported(found, status=status),
+            failure = yield from (
+                context >> undecoded(check="types", error=error)
             )
+            return failure
+        case found:
+            verdict = yield from (
+                context
+                >> told(check="types", outcome=reported(found, status=status))
+            )
+            return verdict
 
 
 def types(
@@ -1076,14 +1099,15 @@ def mapped_report(
     return mapped
 
 
-@blocking.step
+@step
+@std.effect.do
 def pytest_report(
     context: Context,
     *,
     check: str,
     contents: bytes | None,
     status: int,
-) -> Verdict:
+) -> std.effect.Steps[Verdict, Never]:
     if contents is None:
         return Verdict(status=Passed() if status == 0 else Failed())
     match decode_xml(contents.decode(errors="replace")):
@@ -1100,7 +1124,10 @@ def pytest_report(
                 ),
             )
         case failure:
-            return undecoded(context, check=check, error=failure.error)
+            rejected = yield from (
+                context >> undecoded(check=check, error=failure.error)
+            )
+            return rejected
 
 
 @std.effect.do
@@ -1341,17 +1368,15 @@ def tests(
     )
 
 
-@blocking.step
+@step
+@std.effect.do
 def mutation_verdict(
     context: Context,
     *,
     scores: OrderedSequence[FunctionScore],
-) -> Verdict:
-    verdict = told(
-        context,
-        check="mutation",
-        outcome=mutmut_outcome(scores),
-    )
+) -> std.effect.Steps[Verdict, Never]:
+    outcome = mutmut_outcome(scores)
+    verdict = yield from (context >> told(check="mutation", outcome=outcome))
     passed = FrozenOrderedSet.of(passing_functions(scores))
     owned = FrozenOrderedDict.of_pairs(function_findings(scores))
     return amend(
@@ -1408,8 +1433,8 @@ def mutated(
         ).merged()
     ):
         case Malformed() as error:
-            failed = yield from blocking.call(
-                partial(undecoded, context, check="mutation", error=error)
+            failed = yield from (
+                context >> undecoded(check="mutation", error=error)
             )
             return failed
         case OSError() as error:
@@ -1707,8 +1732,23 @@ def ready_mutations(
                     plan=amend(work.plan, to(MutationPlan, recorded=witness)),
                 ),
             )
-        case outcome:
-            return outcome
+        case MutationDecodeFailure(error=error):
+            failure = yield from (
+                tree.context >> undecoded(check="mutation", error=error)
+            )
+            return failure
+        case work:
+            return work
+
+
+def undecided(
+    failure: Malformed | MutationDecodeFailure,
+) -> Result[MutationDecodeFailure, Malformed]:
+    match failure:
+        case MutationDecodeFailure():
+            return Ok(failure)
+        case _:
+            return Err(failure)
 
 
 @blocking.step
@@ -1719,7 +1759,7 @@ def planned_mutations(
     definitions: OrderedSequence[Definition],
     plan_mutations: PlanMutations,
     unmutated: OrderedSequence[str],
-) -> Steps[MutationWork | Verdict, Malformed]:
+) -> Steps[MutationWork | MutationDecodeFailure, Malformed]:
     context = tree.context
     effective = effective_coverage(context, unmutated=unmutated)
     recorded = (
@@ -1730,15 +1770,6 @@ def planned_mutations(
     execution = yield from execution_stamp(
         context, artifacts=context.logs, excluded=unmutated
     )
-
-    def rejected(
-        failure: Malformed | MutationDecodeFailure,
-    ) -> Result[Verdict, Malformed]:
-        match failure:
-            case MutationDecodeFailure(error=error):
-                return Ok(undecoded(context, check="mutation", error=error))
-            case _:
-                return Err(failure)
 
     work = yield from (
         mutation_work(
@@ -1755,7 +1786,7 @@ def planned_mutations(
             ),
             execution=execution,
         )
-        | rejected
+        | undecided
     )
     return work
 
@@ -2033,6 +2064,24 @@ def rule_project(
 
 
 @std.effect.do
+def rule_report(
+    context: Context,
+    *,
+    scans: OrderedSequence[scanning.Scan],
+) -> std.effect.Steps[str, Verdict]:
+    match scanning.with_project(context, scans=scans):
+        case Ok(widened):
+            report = yield from scanning.ast_grep_report(context, scans=widened)
+            return report
+        case clashes:
+            verdict = yield from (
+                context >> told(check="rules", outcome=clashes.error)
+            )
+            stop = yield from Err(verdict)
+            return stop
+
+
+@std.effect.do
 def scanned(
     context: Context,
     *,
@@ -2043,23 +2092,20 @@ def scanned(
         case Ok((project, project_kind)):
             pass
         case failure:
-            return undecoded(context, check="rules", error=failure.error)
+            failure = yield from (
+                context >> undecoded(check="rules", error=failure.error)
+            )
+            return failure
     available = FrozenList.of(files)
     chosen = FrozenList.of(scanning.picked(available, selected=selected))
-    scans = scanning.with_project(
-        context,
-        scans=rule_scans(chosen, declared=project),
-    )
-    match scans:
+    match (
+        yield from rule_report(
+            context, scans=rule_scans(chosen, declared=project)
+        ).merged()
+    ):
         case Verdict() as verdict:
             return verdict
-        case _:
-            pass
-    report = yield from scanning.ast_grep_report(context, scans=scans).merged()
-    match report:
-        case Verdict() as verdict:
-            return verdict
-        case _:
+        case report:
             pass
     policy = banned.RuleScope(
         unchecked=FrozenList.of(
@@ -2078,9 +2124,7 @@ def scanned(
         owned=owned,
         policy=policy,
     )
-    verdict = yield from blocking.call(
-        partial(ruled, context, check="rules", judge=judge)
-    )
+    verdict = yield from (context >> ruled(check="rules", judge=judge))
     return verdict
 
 
@@ -2108,8 +2152,8 @@ def rules_rewritten(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from rewrite_sources(context, files=files).merged()):
         case Malformed() as error:
-            failure = yield from blocking.call(
-                partial(undecoded, context, check="rules", error=error)
+            failure = yield from (
+                context >> undecoded(check="rules", error=error)
             )
             return failure
         case verdict:
@@ -2618,14 +2662,20 @@ def imports_checked(
     )
     match shell_import_findings(context):
         case Ok(outcome) if outcome.status:
-            return told(context, check="imports", outcome=outcome)
+            verdict = yield from (
+                context >> told(check="imports", outcome=outcome)
+            )
+            return verdict
         case Ok():
             return exited(
                 status,
                 missing=NO_UV if next(iter(argv), None) == "uv" else NO_UVX,
             )
         case failure:
-            return undecoded(context, check="imports", error=failure.error)
+            failure = yield from (
+                context >> undecoded(check="imports", error=failure.error)
+            )
+            return failure
 
 
 def imports(
@@ -2694,7 +2744,7 @@ def declared_checks(
     shipped = ruff_shipped(context)
     paths = found.files()
     policy = partial(
-        defer(policies.policed),
+        policies.policed,
         standard=STANDARD_POLICY,
     )
     scan = partial(scanned, files=paths)

@@ -1,8 +1,9 @@
 from functools import partial
 from pathlib import Path, PurePath
-from typing import Final, TypeIs
+from typing import Final, Never, TypeIs
 lazy from collections.abc import Callable, Iterable
 
+import std.effect
 import std.result
 from std import blocking
 from std.collections import (
@@ -11,9 +12,20 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.files import File, Log, ensured_directory
 from std.record import amend, to
-from std.result import Err, Ok, Result, Steps, catching, collected, do
+from std.result import (
+    Err,
+    Ok,
+    Result,
+    Steps,
+    catching,
+    collected,
+    do,
+    raised,
+)
 from std.schema import Malformed
+from std.stream import step
 
 from checks.base.exceptions import EXCEPTIONS, load
 from checks.base.modules import module_name
@@ -24,6 +36,7 @@ from checks.plan.declaration import Checker
 from checks.plan.end_to_end import EndToEnd
 from checks.plan.verdicts import verdict_of
 from checks.runtime.git import resolved, shown, untracked
+from checks.runtime.process import kept
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import decode_checks, decode_exceptions
 lazy from checks.base.exceptions import Exceptions
@@ -136,10 +149,16 @@ def end_to_end_at(context: Context) -> Steps[EndToEnd, Malformed]:
     )
 
 
-def told(context: Context, *, check: str, outcome: Outcome) -> Verdict:
-    path: Path = log_of(context, name=check)
-    with path.open("ab") as log:
-        _ = log.write("".join(f"{line}\n" for line in outcome.lines).encode())
+@step
+@std.effect.do
+def told(
+    context: Context,
+    *,
+    check: str,
+    outcome: Outcome,
+) -> std.effect.Steps[Verdict, Never]:
+    lines = "".join(f"{line}\n" for line in outcome.lines)
+    yield from kept(Log(log_of(context, name=check)), text=lines.encode())
     return amend(
         verdict_of(outcome.status, findings=outcome.findings),
         to(
@@ -149,56 +168,87 @@ def told(context: Context, *, check: str, outcome: Outcome) -> Verdict:
     )
 
 
-def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
-    verdict = told(
-        context,
-        check=check,
-        outcome=Outcome(
-            lines=FrozenList(f"{check}: {error.message}"),
-            status=1,
-        ),
+@step
+@std.effect.do
+def undecoded(
+    context: Context,
+    *,
+    check: str,
+    error: Malformed,
+) -> std.effect.Steps[Verdict, Never]:
+    outcome = Outcome(
+        lines=FrozenList(f"{check}: {error.message}"),
+        status=1,
     )
+    verdict = yield from (context >> told(check=check, outcome=outcome))
     return amend(
         verdict, to(Verdict, status=Failed(reason=Reason(text=error.message)))
     )
 
 
+@step
+@std.effect.do
 def applied(
     context: Context,
     *,
     check: str,
     result: Result[Outcome, Malformed],
-) -> Outcome | Verdict:
+) -> std.effect.Steps[Outcome | Verdict, Never]:
     match result:
         case Err(error):
-            return undecoded(context, check=check, error=error)
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            return failure
         case found:
             outcome = found.value
     for path, text in outcome.writes.items():
-        target: Path = context.project / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        _ = target.write_bytes(text.encode())
+        yield from written(context.project / path, text=text)
     return outcome
 
 
-def ruled(context: Context, *, check: str, judge: Judge) -> Verdict:
-    return judged(context, check=check, result=judge())
+@std.effect.effect
+async def written(path: Path, *, text: str) -> Result[None, Never]:
+    _ = raised(await (path.parent >> ensured_directory))
+    return await kept(File(path), text=text.encode())
 
 
+@std.effect.effect
+async def result_of(
+    judge: Judge,
+) -> Result[Result[Outcome, Malformed], Never]:
+    return Ok(await blocking.call(judge))
+
+
+@step
+@std.effect.do
+def ruled(
+    context: Context,
+    *,
+    check: str,
+    judge: Judge,
+) -> std.effect.Steps[Verdict, Never]:
+    result = yield from result_of(judge)
+    verdict = yield from (context >> judged(check=check, result=result))
+    return verdict
+
+
+@step
+@std.effect.do
 def judged(
     context: Context,
     *,
     check: str,
     result: Result[Outcome, Malformed],
-) -> Verdict:
-    match applied(context, check=check, result=result):
+) -> std.effect.Steps[Verdict, Never]:
+    match (yield from (context >> applied(check=check, result=result))):
         case Verdict() as verdict:
             return verdict
         case outcome:
-            return told(context, check=check, outcome=outcome)
-
-
-verdict_logged: Final = blocking.step(judged)
+            told_verdict = yield from (
+                context >> told(check=check, outcome=outcome)
+            )
+            return told_verdict
 
 
 def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:
@@ -221,17 +271,27 @@ def checkers_of[**P, R](function: Callable[P, R]) -> OrderedSequence[Checker]:
     )
 
 
+@step
+@std.effect.do
 def accepted(
     context: Context,
     *,
     check: str,
     judge: Judge,
-) -> Outcome | Verdict:
-    match applied(context, check=check, result=judge()):
-        case Outcome() as outcome if outcome.status:
-            return told(context, check=check, outcome=outcome)
-        case returned:
-            return returned
+) -> std.effect.Steps[Outcome, Verdict]:
+    result = yield from result_of(judge)
+    match (yield from (context >> applied(check=check, result=result))):
+        case Verdict() as verdict:
+            failed = yield from Err(verdict)
+            return failed
+        case outcome if outcome.status:
+            told_verdict = yield from (
+                context >> told(check=check, outcome=outcome)
+            )
+            failed = yield from Err(told_verdict)
+            return failed
+        case outcome:
+            return outcome
 
 
 def text_of(path: Path) -> str:

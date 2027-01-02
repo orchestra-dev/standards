@@ -16,7 +16,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Effect, settled
+from std.effect import Effect
 from std.record import amend, to
 from std.result import Err, Ok, Result
 lazy from std.schema import Malformed
@@ -100,8 +100,7 @@ def checked(
 ) -> Effect[Verdict]:
     match setup:
         case Err(error):
-            failure = undecoded(context, check=RULES, error=error)
-            return settled(Ok(failure))
+            return context >> undecoded(check=RULES, error=error)
         case Ok(paths) if not paths:
             return scanned(context, scans=scans, selected=selected)
         case _:

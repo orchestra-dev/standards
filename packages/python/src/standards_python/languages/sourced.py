@@ -10,10 +10,10 @@ from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
 from checks.languages.judging import (
     exceptions_at,
+    judged,
     readable,
     readable_texts,
     told,
-    verdict_logged,
 )
 from librarian.core.python_bindings import (
     FoundModule,
@@ -248,15 +248,13 @@ def checked(
                     f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment"
                 ),
             )
-            result = yield from blocking.call(
-                partial(told, context, check=check, outcome=unavailable)
+            result = yield from (
+                context >> told(check=check, outcome=unavailable)
             )
             return result
         case Malformed() as error:
             outcome: Result[Outcome, Malformed] = Err(error)
         case found:
             outcome = Ok(found)
-    verdict = yield from (
-        context >> verdict_logged(check=check, result=outcome)
-    )
+    verdict = yield from (context >> judged(check=check, result=outcome))
     return verdict

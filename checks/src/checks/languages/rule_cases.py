@@ -98,7 +98,10 @@ def cased(
 ) -> std.effect.Steps[Verdict, Never]:
     match ruled_files(context):
         case Err(error):
-            return undecoded(context, check=RULE_CASES, error=error)
+            failure = yield from (
+                context >> undecoded(check=RULE_CASES, error=error)
+            )
+            return failure
         case loaded:
             configs = loaded.value.configs
     chosen = FrozenList.of(map(PurePosixPath, selected))

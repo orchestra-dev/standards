@@ -640,7 +640,10 @@ def linted(
 ) -> std.effect.Steps[Verdict, Never]:
     match (yield from lint_outcome(context, selected=selected).merged()):
         case Malformed() as error:
-            return undecoded(context, check="lint", error=error)
+            failure = yield from (
+                context >> undecoded(check="lint", error=error)
+            )
+            return failure
         case checked:
             return checked
 
@@ -1076,7 +1079,10 @@ def cored(
         ).merged()
     ):
         case Malformed() as error:
-            return undecoded(context, check="core", error=error)
+            failure = yield from (
+                context >> undecoded(check="core", error=error)
+            )
+            return failure
         case checked:
             return checked
 
@@ -1105,16 +1111,18 @@ def cored_outcome(
     completed = RunCompletion.INCOMPLETE if stopped else RunCompletion.COMPLETE
     diagnostics = "\n".join(report.text for report in reports)
     tracked = listed(context.snapshot, globs=("*",))
-    checked = ruled(
-        context,
-        check="core",
-        judge=partial(
-            core_outcome,
-            context,
-            diagnostics=diagnostics,
-            tracked=tracked,
-            completed=completed,
-        ),
+    checked = yield from (
+        context
+        >> ruled(
+            check="core",
+            judge=partial(
+                core_outcome,
+                context,
+                diagnostics=diagnostics,
+                tracked=tracked,
+                completed=completed,
+            ),
+        )
     )
     match checked.status:
         case Failed(reason=Reason()):
@@ -1283,10 +1291,12 @@ def apis(
             selected=selected,
             completed=RunCompletion.INCOMPLETE,
         )
-    checked = ruled(
-        context,
-        check="api",
-        judge=partial(api_of, context, built=built, completed=completed),
+    checked = yield from (
+        context
+        >> ruled(
+            check="api",
+            judge=partial(api_of, context, built=built, completed=completed),
+        )
     )
     undocumented = FrozenList.of(unfinished(statuses))
     if not undocumented:
@@ -1355,11 +1365,14 @@ def listed_flaky(
             )
         ):
             return Verdict(status=Failed())
-    return ruled(
-        context,
-        check=check,
-        judge=partial(flaked, context, junit=junit, reports=reports),
+    verdict = yield from (
+        context
+        >> ruled(
+            check=check,
+            judge=partial(flaked, context, junit=junit, reports=reports),
+        )
     )
+    return verdict
 
 
 @do
@@ -1390,22 +1403,14 @@ def flaked(
     return outcome
 
 
-def junit_run(
-    context: Context,
-    *,
-    check: str,
-    junit: Path,
-) -> NextestRun | Verdict:
-    match readable(context.project, path=junit):
-        case Err(error):
-            return undecoded(context, check=check, error=error)
-        case text:
-            parsed = nextest_document(text.value)
-    match parsed:
-        case Err(error):
-            return undecoded(context, check=check, error=error)
-        case report:
-            return report.value
+@blocking.step
+@std.result.do
+def junit_document(
+    root: Path, *, junit: Path
+) -> std.result.Steps[NextestRun, Malformed]:
+    text = yield from readable(root, path=junit)
+    run = yield from nextest_document(text)
+    return run
 
 
 @std.result.do
@@ -1416,6 +1421,25 @@ def nextest_document(
         return NextestRun()
     document = yield from decode_xml(source)
     return nextest_run(document)
+
+
+@std.effect.do
+def junit_run(
+    context: Context,
+    *,
+    check: str,
+    junit: Path,
+) -> std.effect.Steps[NextestRun, Verdict]:
+    document = context.project >> junit_document(junit=junit)
+    match (yield from document.merged()):
+        case Malformed() as error:
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            stop = yield from Err(failure)
+            return stop
+        case run:
+            return run
 
 
 @std.effect.do
@@ -1432,7 +1456,10 @@ def nextested(
     junit.unlink(missing_ok=True)
     match exceptions_at(context.project):
         case Err(error):
-            return undecoded(context, check=check, error=error)
+            failure = yield from (
+                context >> undecoded(check=check, error=error)
+            )
+            return failure
         case loaded:
             excepted = loaded.value
     flaky = excepted.paths(FLAKY)
@@ -1454,11 +1481,10 @@ def nextested(
     )
     if status == NOT_STARTED:
         return NO_CARGO
-    run = junit_run(context, check=check, junit=junit)
-    match run:
-        case Verdict():
-            return run
-        case _:
+    match (yield from junit_run(context, check=check, junit=junit).merged()):
+        case Verdict() as verdict:
+            return verdict
+        case run:
             pass
     if status:
         return Verdict(
@@ -1590,11 +1616,13 @@ def mutants_run(
     report = output / "mutants.out"
     if status not in MUTATED or not (report / "mutants.json").is_file():
         return FAILED
-    return ruled(
-        context,
-        check="mutation",
-        judge=partial(mutation_outcome, report=report),
+    verdict = yield from (
+        context
+        >> ruled(
+            check="mutation", judge=partial(mutation_outcome, report=report)
+        )
     )
+    return verdict
 
 
 @blocking.step
@@ -1602,15 +1630,15 @@ def selected_mutants(
     context: Context,
     *,
     selected: OrderedSequence[str],
-) -> FrozenList[str] | Verdict:
+) -> Result[FrozenList[str] | Verdict, Malformed]:
     absent = installed(context, MUTANTS, TESTER)
     if absent is not None:
-        return absent
+        return Ok(absent)
     match mutation_options(context):
-        case Err(error):
-            return undecoded(context, check="mutation", error=error)
-        case configured:
-            return mutants_flags(configured.value, selected=selected)
+        case Ok(configured):
+            return Ok(mutants_flags(configured, selected=selected))
+        case failure:
+            return failure
 
 
 @std.effect.do
@@ -1619,7 +1647,14 @@ def mutated(
     *,
     selected: OrderedSequence[str],
 ) -> std.effect.Steps[Verdict, Never]:
-    match (yield from (context >> selected_mutants(selected=selected))):
+    match (
+        yield from (context >> selected_mutants(selected=selected)).merged()
+    ):
+        case Malformed() as error:
+            failure = yield from (
+                context >> undecoded(check="mutation", error=error)
+            )
+            return failure
         case Verdict() as verdict:
             return verdict
         case options:
@@ -1770,7 +1805,10 @@ def unused_public_items(context: Context) -> std.effect.Steps[Verdict, Never]:
     metadata = metadata_of(context)
     match metadata:
         case Err(error):
-            return undecoded(context, check=UNUSED_PUBLIC, error=error)
+            failure = yield from (
+                context >> undecoded(check=UNUSED_PUBLIC, error=error)
+            )
+            return failure
         case _:
             pass
     libraries = unpublished_libraries(metadata.value)
@@ -1786,18 +1824,20 @@ def unused_public_items(context: Context) -> std.effect.Steps[Verdict, Never]:
     if stopped is not None:
         return stopped
     built = FrozenList.of(name for name, code in statuses.items() if not code)
-    checked = ruled(
-        context,
-        check=UNUSED_PUBLIC,
-        judge=partial(
-            public_of,
-            context,
-            metadata=metadata.value,
-            built=built,
-            completed=RunCompletion.COMPLETE
-            if len(built) == len(libraries)
-            else RunCompletion.INCOMPLETE,
-        ),
+    checked = yield from (
+        context
+        >> ruled(
+            check=UNUSED_PUBLIC,
+            judge=partial(
+                public_of,
+                context,
+                metadata=metadata.value,
+                built=built,
+                completed=RunCompletion.COMPLETE
+                if len(built) == len(libraries)
+                else RunCompletion.INCOMPLETE,
+            ),
+        )
     )
     return unused_public.settled(checked, statuses=statuses)
 
@@ -1853,10 +1893,10 @@ def core_scan(
     context: Context,
     *,
     files: Iterable[PurePosixPath],
-) -> scanning.Scan | Verdict:
+) -> scanning.Scan | Malformed:
     match metadata_of(context):
         case Err(error):
-            return undecoded(context, check="rules", error=error)
+            return error
         case metadata:
             libraries = core_crates.libraries(metadata.value)
             return scanning.Scan(
@@ -1868,11 +1908,11 @@ def core_scan(
             )
 
 
-def rule_scans(context: Context) -> FrozenList[scanning.Scan] | Verdict:
+def rule_scans(context: Context) -> FrozenList[scanning.Scan] | Malformed:
     files = FrozenOrderedSet.of(written_in(context, language="rust"))
     match core_scan(context, files=files):
-        case Verdict() as verdict:
-            return verdict
+        case Malformed() as error:
+            return error
         case core:
             return FrozenList(
                 scanning.Scan(
@@ -1961,7 +2001,7 @@ def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
     configured_cargo = FrozenList.of(cargo_configs(context))
     policy = partial(
-        defer(policies.policed),
+        policies.policed,
         standard=STANDARD_POLICY,
     )
     scan = partial(

@@ -28,8 +28,8 @@ from checks.languages.checkout import tracked_paths, unworked, worktree_step
 from checks.languages.judging import (
     checkers_of,
     exceptions_at,
+    judged,
     text_of,
-    verdict_logged,
 )
 from checks.languages.rule_files import (
     configured_files,
@@ -464,7 +464,7 @@ async def skills_drifted(
     result = await skills_judged(
         context=context, loaders=loaders, committed=contents
     )
-    return await (context >> verdict_logged(check=SKILLS_CHECK, result=result))
+    return await (context >> judged(check=SKILLS_CHECK, result=result))
 
 
 @std.effect.do
