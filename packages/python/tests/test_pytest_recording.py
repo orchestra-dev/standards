@@ -111,7 +111,7 @@ def tracked_lease(repository: pygit2.Repository) -> TreeRun:
     opening = Librarian.at(Path(repository.workdir), environment=GIT)
     library = raised(opening > run)
     assert library is not None
-    tracked = library.tree.synced()
+    tracked = raised(library.tree.syncing() > run)
     assert not isinstance(tracked, EnvironmentFailed)
     scratch = Scratch.within(
         PurePosixPath(tracked.root.parent / "runs" / "scratch")

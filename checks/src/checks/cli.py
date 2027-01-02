@@ -781,15 +781,14 @@ def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
             "checks verify: the receipt covers a different set of checks\n"
         )
         return 1
-    if status:
-        return status
-    again = raised(receipts.accepted(shell) > runtime.run(core_limit=1))
-    if again == proof:
-        return 0
-    _ = shell.tell(
-        "checks verify: execution receipt changed during verification\n"
-    )
-    return 2
+    if not status and (
+        raised(receipts.accepted(shell) > runtime.run(core_limit=1)) != proof
+    ):
+        _ = shell.tell(
+            "checks verify: execution receipt changed during verification\n"
+        )
+        return 2
+    return status
 
 
 def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
