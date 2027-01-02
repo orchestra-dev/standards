@@ -8,6 +8,7 @@ from librarian.core.keys import Key
 from librarian.core.outcomes import Observed, Passed
 from librarian.core.receipts import Receipt
 from librarian.shell.outcome_plan import (
+    UnitAddress,
     read_plan,
 )
 from librarian.shell.outcome_request import MainPublication
@@ -35,6 +36,10 @@ from tests.queue_data import (
 )
 from tests.queue_scenarios import queued
 lazy from checks.plan.host import Shell
+
+
+def planned_keys(path: Path) -> FrozenList[UnitAddress]:
+    return raised(read_plan(path) > runtime.run).keys
 
 
 def exporting(supplied: Shell, *, directory: Path) -> Shell:
@@ -175,8 +180,7 @@ def retained(
             main.folder, "HEAD^{tree}"
         )
         assert evidence.receipt.coverage.executions == executions_of(verified)
-        checked = raised(read_plan(verified) > runtime.run)
-        assert all(key in checked.keys for key in evidence.passes)
+        assert all(key in planned_keys(verified) for key in evidence.passes)
         observations = outcomes_at(repo, environment=main.environment)
         observations.put(
             FrozenOrderedDict.of_pairs(
