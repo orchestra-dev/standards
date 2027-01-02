@@ -499,20 +499,10 @@ def parameter_sources(context: Context) -> Iterator[PurePosixPath]:
 @std.effect.do
 def parameter_edits(
     context: Context,
-    *,
-    mode: Formatting,
 ) -> std.effect.Steps[Verdict | None, Malformed]:
     texts = yield from read_sources(
         context.project, files=parameter_sources(context)
     )
-    if mode is Formatting.CHECK:
-        if found := FrozenList.of(parameters.findings(texts)):
-            outcome = reported(found, status=1)
-            reported_edits = yield from (
-                context >> told(check="format", outcome=outcome)
-            )
-            return reported_edits
-        return None
     changes = FrozenOrderedDict.of_pairs(
         (path, patched)
         for path, source in texts.items()
@@ -538,33 +528,52 @@ def format_arguments(
         context,
         command="format",
         config=excepted,
-        flags=("--check",) if mode is Formatting.CHECK else (),
+        flags=("--output-format=json", "--check")
+        if mode is Formatting.CHECK
+        else (),
     )
 
 
 @std.effect.do
 def format_checked(
     context: Context,
-    *,
-    mode: Formatting,
 ) -> std.effect.Steps[Verdict, Malformed]:
-    argv = yield from (context >> format_arguments(mode=mode))
-    match (yield from parameter_edits(context, mode=mode)):
-        case None | Verdict(status=Passed()):
-            pass
-        case failure:
-            return failure
+    argv = yield from (context >> format_arguments(mode=Formatting.CHECK))
+    texts = yield from read_sources(
+        context.project, files=parameter_sources(context)
+    )
+    status = yield from into(
+        context, check="format", name="ruff-format.json", argv=argv
+    )
+    if status == NOT_STARTED:
+        return NO_UVX
+    report = yield from (context >> tool_output(name="ruff-format.json"))
+    if status and not report:
+        return FAILED
+    unformatted = yield from ruff_violations(report, root=context.project)
+    found = FrozenList(
+        *parameters.findings(texts), *map(ruff_finding, unformatted)
+    )
+    outcome = reported(found, status=1 if found else status)
+    verdict = yield from (context >> told(check="format", outcome=outcome))
+    return verdict
+
+
+@std.effect.do
+def format_fixed(
+    context: Context,
+) -> std.effect.Steps[Verdict, Malformed]:
+    argv = yield from (context >> format_arguments(mode=Formatting.FIX))
+    _ = yield from parameter_edits(context)
     invoke = executed(context, check="format", argv=argv)
     status = yield from invoke
-    if status or mode is Formatting.CHECK:
+    if status:
         return exited(status, missing=NO_UVX)
-    match (yield from parameter_edits(context, mode=mode)):
+    match (yield from parameter_edits(context)):
         case None:
             return Verdict(status=Passed())
-        case Verdict(status=Passed()):
+        case _:
             return exited((yield from invoke), missing=NO_UVX)
-        case failure:
-            return failure
 
 
 @std.effect.do
@@ -573,7 +582,12 @@ def formatted(
     *,
     mode: Formatting,
 ) -> std.effect.Steps[Verdict, Never]:
-    match (yield from format_checked(context, mode=mode).merged()):
+    steps = (
+        format_checked(context)
+        if mode is Formatting.CHECK
+        else format_fixed(context)
+    )
+    match (yield from steps.merged()):
         case Malformed() as error:
             failure = yield from (
                 context >> undecoded(check="format", error=error)
